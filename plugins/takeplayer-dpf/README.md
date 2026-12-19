@@ -50,15 +50,26 @@ shell trade are §8.4.
   it for them.
 - **Opens a shared take** (*Open a shared take (.zip)*), including one the
   Finder compressed.
-- **Plays it into the host.** The take's sound comes out of the plugin's
-  stereo output and its notes out of its MIDI out, so the DAW's mixer, its
-  effects and its synths get them. While the host's transport runs, the take
-  follows it (it starts where the host's timeline starts, and a host loop
-  loops it) and the cursor follows the host; when the host is stopped, Play
-  in the page plays it through the host on the plugin's own clock. *Play
-  through the host* turns this off, and the page plays it through the
-  computer's output as the browser page does. The standalone app plays through
-  its audio device the same way.
+- **Plays it into the host.** Every sound the page would play comes out of
+  the plugin's stereo output, mixed: the one picked with Hear (or, for a take
+  with no recording, the page's sketch synth), each part's own audio unless
+  the part is hidden, and the voice input when *Hear input* is on. Its MIDI
+  comes out of its MIDI out: notes, breath (CC2), expression (CC11), pitch
+  bend, channel and key pressure, and slide (CC74), with each bending
+  channel's range sent first (RPN 0), again whenever playing starts or jumps.
+  So the DAW's mixer, its effects and its synths get all of it. While the
+  host's transport runs, the take follows it, and the cursor follows the
+  host. When the host is stopped, Play in the page plays it through the host
+  on the plugin's own clock. *Play through the host* turns all of this off,
+  and the page plays it through the computer's output as the browser page
+  does. The standalone app plays through its audio device the same way.
+- **Follows the host's tempo.** With *Follow the host's tempo* on (the
+  default), the take's first beat (the start of its MIDI) sits on the host's
+  first beat and the take moves through its own tempo map at the host's
+  tempo: the MIDI is sent sooner or later, the sound is time-stretched with
+  its pitch kept. Off, the take plays at its own tempo from the start of the
+  host's timeline. A take with no MIDI has no tempo to follow and plays at
+  its own speed either way.
 - **Remembers which take was open**, with the host's project.
 
 It loads as an instrument (AU `aumu`), so a host gives it an audio track.
@@ -69,13 +80,21 @@ take's own notes.
 
 Said plainly, because each of these is the obvious next question:
 
-- **Through the host, only the heard sound and the notes.** One sound at a
-  time goes to the host (the one picked with Hear), not the parts' own sounds
-  or the voice input, and of the MIDI only notes, breath (CC2) and expression
-  (CC11): bends and pressure are drawn but not sent yet. A take with no
-  recorded sound sends its notes only (the sketch synth stays in the page).
-- **No time stretch.** Following the host, a take plays at its own tempo from
-  the start of the host's timeline, whatever the project's tempo.
+- **Nobody has listened to the time stretch.** It is an overlap-add of
+  40 ms grains, each placed where it best continues the one before (WSOLA),
+  checked by numbers only: at the take's own tempo it gives the sound back
+  sample for sample, at half the tempo a 1 kHz tone stays at 1 kHz with a
+  steady level. Expect the usual smear of a granular stretch on sharp attacks
+  and on large changes of tempo. It costs about 1.5% of one core per
+  stretched sound on the Linux machine it was measured on.
+- **A host's tempo changes, without following the tempo.** Where the host is
+  comes from its beats (DPF's CLAP wrapper, which the Mac and iPad builds go
+  through, reports a sample count since the plugin started where the song
+  position should be). Seconds are worked out as beats × 60 / tempo, which is
+  right for a project at one tempo and not for one that changes tempo; with
+  *Follow the host's tempo* on, that question doesn't arise.
+- **At most 16 sounds** go to the host at once; the page says if any were left
+  out.
 - **Nobody has opened it in a host or on an iPad yet.** On Linux the plugin is
   built and tested here (below), the host playback block by block in a test
   host; the Mac and iPad builds are compiled by CI only. Nobody has listened
@@ -93,7 +112,7 @@ Said plainly, because each of these is the obvious next question:
 | | |
 |---|---|
 | `core/TakePlayerCore.hpp` | the messages, without DPF (session, save and open dialogs, and the two shared handlers below) |
-| `core/HostPlayback.hpp` | the take into the host: reads the WAV, plays it and the MIDI on the host's clock or its own, ends every note it starts (`takePlayerHost…` messages) |
+| `core/HostPlayback.hpp` | the take into the host: reads the WAVs, mixes the sounds that are on, plays them and the MIDI on the host's clock or its own, at the host's tempo (the stretch) or the take's, ends every note it starts and puts back every bend and pressure (`takePlayerHost…` messages) |
 | `../consort-dpf/core/TakeMessages.hpp` | the takes folders: finding take folders, reading their files, writing `curation.json`, and the rules on what a page may reach |
 | `../consort-dpf/core/LibraryMessages.hpp` | the suite library, as every DPF shell answers it |
 | `plugins/TakePlayer/` | the DPF plugin, its Linux UI and its WKWebView page (Mac and iPad) |

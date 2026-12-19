@@ -81,15 +81,16 @@ protected:
         fCore.restoreSession(value);
     }
 
-    // The take into the host (core/HostPlayback.hpp): its sound on the stereo output, its MIDI merged in
+    // The take into the host (core/HostPlayback.hpp): its sounds on the stereo output, its MIDI merged in
     // time order with what comes in, which passes through untouched.
     void run(const float**, float** outputs, const uint32_t frames, const MidiEvent* const in, const uint32_t inCount) override
     {
+        // DPF always fills playing and frame (a host with no transport reports stopped), and the bar, beat and
+        // tempo when the host gives them. Beats win: in DPF's CLAP (the Mac and iPad builds) frame is a count
+        // since the plugin started, not the song position (core/HostPlayback.hpp says more).
         const TimePosition& tp = getTimePosition();
-        takeplayer::HostClock clock;
-        clock.valid = true;   // DPF always fills playing and frame; a host with no transport reports stopped
-        clock.playing = tp.playing;
-        clock.seconds = (double) tp.frame / getSampleRate();
+        const takeplayer::HostClock clock = takeplayer::hostClockFrom(tp.playing, tp.frame, getSampleRate(),
+            tp.bbt.valid, tp.bbt.bar, tp.bbt.beat, tp.bbt.tick, tp.bbt.ticksPerBeat, tp.bbt.beatsPerBar, tp.bbt.beatsPerMinute);
 
         uint32_t n = 0;
         fCore.host().render(outputs[0], outputs[1], frames, getSampleRate(), clock,
