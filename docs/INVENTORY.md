@@ -107,10 +107,15 @@ RND Companion talks to Cymaforma RND hardware over Web MIDI.)*
 
 ## Documentation set (docs/)
 
-CODE_CENSUS (dead code + stopped migrations, 2026-07-27) · GLOSSARY (vocabulary) · BUILD (all build commands) · HEADLESS (CLI/where
-things run) · MASTER_PLAN (roadmap spine) · PLAN_2027 (the current front map) · USE_CASES · CONTROL_PLANE ·
-WORKSPACE_PLUGIN · GLORIARP_BRIEF + GLORIARP_AUDIT · LIBRARY_SPEC +
-schemas/ · JUCE_INDEPENDENCE · A11Y_TEST_PLAN + A11Y_AUDIT + UX_AUDIT ·
-BROWSER_TEST · NOTATION_SYSTEMS · MVANE_YARD (the FM-1 firmware) · TUNING
-(a proposal) · JAM · personas · site (single-source
-site copy) · LANDSCAPE_2026-12 (every repo, every roadmap's ideas, what next) · SWIFT_LINE (the parked Swift AUv3 line, repo by repo) · **HANDOFF.md** (repo root — start there).
+The map, sorted by what a reader came for, is [README.md](README.md)
+(2026-12-19). Plain-language front doors: PLATFORMS (where each piece runs) ·
+LIBRARY_GUIDE (the shared library) · ROADMAP (which plan answers what) ·
+TESTING_PLAN (sessions waiting on people, devices and ears) · personas.
+Status and plans: STATUS · BACKLOG · PLAN_2027 · MASTER_PLAN (the summer
+spine) · RELEASE_NOTES_2026-12-19 · LANDSCAPE_2026-12. Reference: GLOSSARY ·
+BUILD (repo root) · HEADLESS · CONTROL_PLANE · LIBRARY_SPEC + schemas/ ·
+SUITE_MAP · USE_CASES · WORKSPACE_PLUGIN · GLORIARP_BRIEF + GLORIARP_AUDIT ·
+JUCE_INDEPENDENCE · DPF_MIGRATION · A11Y_TEST_PLAN + A11Y_AUDIT ·
+BROWSER_TEST · NOTATION_SYSTEMS · MVANE_YARD · TUNING · JAM · SWIFT_LINE ·
+site (single-source site copy). Dated snapshots (audits, session plans,
+CODE_CENSUS, UX_AUDIT) are in [archive/](archive/README.md).

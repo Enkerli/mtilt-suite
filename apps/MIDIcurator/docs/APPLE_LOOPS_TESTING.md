@@ -232,6 +232,6 @@ WHERE chord_data IS NOT NULL;
 
 ## References
 
-- [Apple Loops Reverse Engineering](./APPLE_LOOPS_REVERSE_ENGINEERING.md) — Format spec
+- [Apple Loops Reverse Engineering](APPLE_LOOPS_REVERSE_ENGINEERING.md) — Format spec
 - [Logic Pro Loop Browser](https://support.apple.com/guide/logicpro/loop-browser-lgcp7fe02a08/mac) — Official docs
 - [MIDIcurator Import Flow](../src/components/MidiCurator.tsx#L242) — Source code

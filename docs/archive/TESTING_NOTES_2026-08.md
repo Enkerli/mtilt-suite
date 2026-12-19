@@ -24,7 +24,7 @@ progressive pattern is the bare base — what you typed:
 
 Previously `%N` and `*N` skipped the base and only `>N` showed it. If a saved
 session or a remembered pattern sounds one step "late", that is this change and
-it is intended. See [PROGRESSIVE_PHASE](PROGRESSIVE_PHASE.md).
+it is intended. See [PROGRESSIVE_PHASE](../PROGRESSIVE_PHASE.md).
 
 **Worth an opinion:** does starting on the un-moved pattern feel right when the
 point of `%N` is movement? The decision was made on principle, not by listening.
@@ -81,7 +81,7 @@ caused four separate "the UI is broken" reports that were nothing of the kind.
 
 ## 3. The test list
 
-Reusing [A11Y_TEST_PLAN](A11Y_TEST_PLAN.md)'s reporting shape: **expected is
+Reusing [A11Y_TEST_PLAN](../A11Y_TEST_PLAN.md)'s reporting shape: **expected is
 written before testing**, observed is free text, any row may be skipped. "Weird
 flicker bottom left" is a better report than a forced pass/fail — two bugs this
 month were found exactly that way.
@@ -148,7 +148,7 @@ runtime state is new.
 ## 4. Known, already filed — please don't spend time re-finding
 
 > **First DAW session done 2026-08-01 — read
-> [SERPE_DAW_FINDINGS](SERPE_DAW_FINDINGS_2026-08.md) before testing further.**
+> [SERPE_DAW_FINDINGS](../SERPE_DAW_FINDINGS_2026-08.md) before testing further.**
 > Five findings. The one that made every progressive result non-reproducible
 > (process-wide progressive state, F1/F1a) is **fixed as of 2026-08-01** —
 > progressive state is now per instance and per lane, and it is saved with the

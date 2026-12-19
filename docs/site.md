@@ -13,51 +13,42 @@
 
 <!-- meta -->
 title: MTILT — Music Tech: Inclusive Learning & Teaching
-description: Public Domain tools for playing with music: breath and wind controllers, chords to a full section, rhythm and gesture, and a workspace where they meet. Webapps, plugins for macOS, iPadOS and Linux, and a firmware for a small synth.
+description: Public Domain tools for playing with music: breath and wind controllers, gestures you draw, takes you keep after the fact, rhythm, chords to a full section, and a workspace where they meet. Webapps, plugins for macOS, iPadOS, Linux and Windows, and a firmware for a small synth.
 
 <!-- nav -->
 brand: MTILT
 link: Tools -> #wind
 link: Start here -> doc.html?p=suite-guide
 link: The story -> doc.html?p=the-story
-link: Big bets -> doc.html?p=big-bets
-link: Excerpts -> excerpts/
+link: Where they run -> doc.html?p=platforms
+link: Roadmap -> doc.html?p=roadmap
 link: GitHub -> https://github.com/Enkerli/mtilt-suite
 
 <!-- hero -->
 eyebrow: MTILT · Music Tech: Inclusive Learning & Teaching
-heading: Play **with** music using Public Domain tools. Explore breath, chords, rhythms, tunings, and expressive sounds
+heading: Play **with** music using Public Domain tools. Explore breath, gesture, rhythms, chords, tunings, and expressive sounds
 cta: [Read the story →](doc.html?p=the-story) primary
 cta: [Browse the tools](#wind)
-cta: [The big bets](doc.html?p=big-bets)
+cta: [Where each tool runs](doc.html?p=platforms)
 
 Playing *with* music is a unique experience. It’s about trying things, listening in new ways, noticing what you can’t really describe.
 MTILT starts from what you hear and do, and explains after. It doesn’t take staff notation as the shape of music, or the piano keyboard as the shape of pitch.
 The tools below work together in threads, and since all of them are in the Public Domain, you’re free to do **whatever you want** with them.
 
-<!-- thread listen embed=excerpts/dio-smoothie-2026-11-29/ height=620 -->
-Listen
-Short recordings made with these tools: the notes and the breath that were played, against what came out, on one time line.
-flow: play a take in **Vane** → one command makes it a page → embed it anywhere (an iframe, or an MP4 for newsletters)
-
-<!-- card excerpts link=excerpts/ kind=page docs=https://github.com/Enkerli/mtilt-suite/tree/main/tools/player-kit -->
-Excerpts
-Every excerpt so far, each linked to the tool that made it, with the snippet to embed it. Or load your own MIDI, audio, screen capture or voice into the same player.
-
 <!-- thread wind -->
 Breath and wind
 Play a wind controller and hear it as an instrument, on a computer or on a small synth.
-flow: a breath controller → **Manifold** (what it actually sends) → the **Breath Router** or **Flue** (cleaned up and shaped) → **Vane** on a computer, or **mvane yard** on the FM-1 → **Cushion** (the room around it)
+flow: a breath controller → **Manifold** (what it actually sends) → the **Breath Router** or **Flue** (cleaned up and shaped) → **Vane** on a computer, or **mvane yard** on the FM-1 → **Cushion** (the room around it) → **Keep** what you just played
 
-<!-- card vane link=apps/vane/ repo=https://github.com/Enkerli/Vane -->
+<!-- card vane link=apps/vane/ repo=https://github.com/Enkerli/Vane runs=web,mac,ipad,linux,windows,module,cli -->
 Vane
-An expressive wavetable synth with support for breath, pressure, and slide. WindCore, its reed and cone model, is the same one the FM-1 plays.
+An expressive wavetable synth with support for breath, pressure, and slide. WindCore, its reed and cone model, is the same one the FM-1 plays. **Keep** saves the last stretch you played as a take, no record button needed; Frankensax is a Vane build of its own.
 
-<!-- card mvane-yard link=https://enkerli.github.io/mvane-yard/ kind=page docs=https://github.com/Enkerli/mvane-yard/blob/main/docs/MANUAL.md repo=https://github.com/Enkerli/mvane-yard -->
+<!-- card mvane-yard link=https://enkerli.github.io/mvane-yard/ kind=page docs=https://github.com/Enkerli/mvane-yard/blob/main/docs/MANUAL.md repo=https://github.com/Enkerli/mvane-yard runs=fm1 -->
 mvane yard (FM-1)
 A firmware for the M-VAVE FM-1: chords from any of the 4096 pitch-class sets, UPI rhythms for its arpeggiator, WindCore, a recorder that is always on, and the suite's arranger. Its page brings the takes to a computer as MIDI.
 
-<!-- card breath-router link=apps/breath-router/ docs=https://github.com/Enkerli/mtilt-suite/blob/main/examples/breath-router/README.md repo=https://github.com/Enkerli/Flue -->
+<!-- card breath-router link=apps/breath-router/ docs=https://github.com/Enkerli/mtilt-suite/blob/main/examples/breath-router/README.md repo=https://github.com/Enkerli/Flue runs=web,mac,ipad,linux,windows -->
 Breath Router and Flue
 Between a breath controller and a synth: filters the glitches, reshapes the breath, smooths 7-bit steps into a 14-bit curve, holds back fingering flubs. The page needs Chrome or Edge (Demo input works with no controller); Flue is the same thing as a plugin.
 
@@ -65,56 +56,82 @@ Between a breath controller and a synth: filters the glitches, reshapes the brea
 Manifold
 What expressive controllers actually send, not their marketing copy: every parameter classified, measured with a probe, marked by how well it has been checked.
 
-<!-- card cushion link=https://github.com/Enkerli/Vane/blob/main/Cushion/README.md kind=plugin docs=big-bets -->
+<!-- card cushion link=https://github.com/Enkerli/Vane/blob/main/Cushion/README.md kind=plugin docs=big-bets runs=mac,ipad,linux -->
 Cushion
-A warm room reverb for wind and voice sections: carpet, fabric and wood, not metallic, not dry. A plugin for now (VST3 and LV2 on Linux), with displays that show the room its knobs make. On the FM-1, a smaller room is an idea to try.
+A warm room reverb for wind and voice sections: carpet, fabric and wood, not metallic, not dry. It remembers the last two minutes of its sound, so when you Keep a take, the room’s sound joins it. Displays show the room its knobs make.
+
+<!-- thread gesture -->
+Gesture
+Draw a gesture and hear it: loops with a life of their own, curves that drive a synth.
+flow: **Twirl** turns a gesture into loops that drift, trade and have children, and keeps takes · **DrawnQurve** draws curves for notes, pitch or modulation that drive a synth (**Vane** included)
+
+<!-- card twirl link=apps/twirl/ docs=twirl-guide runs=web,mac,ipad,linux -->
+Twirl
+Draw a gesture and hear it. It keeps looping, drifting and spinning; loops touch, trade, have children and change over time. Follows chords from the suite, walks through a progression, plays abc tunes in its Music box. Works with a finger or a pencil on iPad, too.
+
+<!-- card drawnqurve link=apps/drawnqurve/ runs=web,mac,ipad,linux,windows -->
+DrawnQurve
+Draw a “qurve” for notes, pitch, or modulation, and loop it. You can quantize those by scale or rhythm. Works fully by keyboard, too.
+
+<!-- thread takes embed=excerpts/dio-smoothie-2026-11-29/ height=620 -->
+Takes: keep what you played, listen back
+Play first, decide after. Press **Keep** in a piece and the last stretch you played becomes a take, in one shared format, in one shared library.
+flow: play in **Vane**, **Twirl**, **Serpe**, **GloriArp**, **RND Companion** or through **Cushion** → **Keep** → the **Take Player** shows it as lanes, plays it, rates, tags and shares it → one command makes it an **excerpt** to embed anywhere
+
+<!-- card takeplayer link=excerpts/lab.html docs=library-guide runs=web,mac,ipad,linux -->
+Take Player
+Every take from every piece, as lanes side by side: notes, a pad grid, drums box by box, a spectrogram, the chord now playing. Rate, tag, add a sound of your own, share a take as a .zip. As a plugin, it plays a take into your DAW, following its tempo. Its *Manage the library…* screen tidies everything you kept.
+
+<!-- card excerpts link=excerpts/ kind=page docs=https://github.com/Enkerli/mtilt-suite/tree/main/tools/player-kit runs=web,cli -->
+Excerpts
+Short recordings made with these tools: the notes and the breath that were played, against what came out, on one time line. Each is linked to the tool that made it, with the snippet to embed it.
+
+<!-- thread rhythm -->
+Rhythm and grooves
+Patterns you can type or tap in, and grooves that learn from what you play.
+flow: **Serpe** types or hears rhythms in UPI (the notation the FM-1’s arpeggiator reads) → **GloriArp** learns a groove from your playing and plays it over new chords, drums on channel 10
+
+<!-- card serpe link=apps/serpe/ runs=web,mac,ipad,linux,windows,module,cli -->
+Serpe
+Explore rhythmic patterns and morph them: type them in UPI, or tap them in and let Serpe work out the pattern, grid and feel. Layers several patterns at once. Keeps takes, which the Take Player shows as drums.
+
+<!-- card gloriarp link=https://github.com/Enkerli/mtilt-suite/blob/main/docs/GLORIARP.md kind=plugin runs=mac,ipad,linux,module,cli -->
+GloriArp
+Learns a pattern from what you play (comping, bass, melody or drums) and plays new takes of it over any chords. Or replays the bars just heard, or a saved style. Tap to play memorized chords from pads; a chord on the chord channel switches the groove at once.
 
 <!-- thread chords -->
 Chords to a section
 Start from chords, find a melody, hear it as a section, and keep what you like. Each step offers versions, and your picks teach it your taste.
 flow: **ProgGenie** (the chords) → a melody over them (**Consort**’s own, or **MelGen** on iPad and Mac, now parked) → **Consort** (saxes, a quartet, a choir, tuned chord by chord; also on the FM-1) → **MIDIcurator** (keep, curate, vary)
 
-<!-- card proggenie link=apps/proggenie/ docs=proggenie-story -->
+<!-- card proggenie link=apps/proggenie/ docs=proggenie-story runs=web,mac,ipad,linux,windows,module,cli -->
 ProgGenie (aka “Progression Studio”)
-Generate jazz chord progressions, edit them on a leadsheet, play (with) them, understand some harmony.
+Generate jazz chord progressions, edit them on a leadsheet, play (with) them, understand some harmony. Likes and cuts teach it your taste, and go to the shared library.
 
-<!-- card arranger link=apps/arranger/ docs=big-bets -->
+<!-- card arranger link=apps/arranger/ docs=big-bets runs=web,mac,ipad,linux,cli -->
 Consort
-Chords, then a melody, then five saxes, a barbershop quartet, a choir, or lines against it. Pick the version you like at each step, and your picks teach it your taste. Each voicing says why it sounds the way it does. Every version saves as MIDI as soon as it’s made; also a plugin (formerly the Arranger) that plays it with your DAW.
+Chords, then a melody, then five saxes, a barbershop quartet, a choir, or lines against it. Pick the version you like at each step, and your picks teach it your taste. Reads a trad tune’s mode and harmonizes in it. Each voicing says why it sounds the way it does. Every version saves as MIDI as soon as it’s made; also a plugin and a Mac app that play it with your DAW.
 
 <!-- card melgen link=https://github.com/Enkerli/MelGen kind=repo -->
 MelGen
 A melody plugin for iPad and Mac (AUv3): type a leadsheet, and Apple’s on-device model writes a line over it, looped as MIDI. No network, no account. Takes are judged in passes, the way MIDIcurator judges clips. Parked since December 2026, with the rest of the Swift line.
 
-<!-- card midicurator link=apps/midicurator/ -->
+<!-- card midicurator link=apps/midicurator/ runs=web,mac,ipad,linux,windows -->
 MIDIcurator
-Collect MIDI clips and generate some variations.
-
-<!-- thread rhythm -->
-Rhythm and gesture
-Patterns you can type, gestures you can draw, curves you can play.
-flow: **Serpe** types rhythms in UPI (the notation the FM-1’s arpeggiator reads) · **Twirl** turns a gesture into loops with a life of their own · **DrawnQurve** draws curves that drive a synth (**Vane** included)
-
-<!-- card serpe link=apps/serpe/ -->
-Serpe
-Explore rhythmic patterns and morph them.
-
-<!-- card twirl link=apps/twirl/ docs=twirl-guide -->
-Twirl
-Draw a gesture and hear it. It keeps looping, drifting and spinning; loops touch, trade, have children and change over time. Works with a finger or a pencil on iPad, too.
-
-<!-- card drawnqurve link=apps/drawnqurve/ -->
-DrawnQurve
-Draw a “qurve” for notes, pitch, or modulation. You can quantize those by scale or rhythm.
+Collect MIDI clips, hear their chords named, tag and search them, and make variations. Its Suite library panel brings in takes as clips and sends learned styles to GloriArp.
 
 <!-- thread meet -->
 Where they meet
-One page where the pieces connect: modules talk over a shared bus, and keys, MIDI and the command line can drive any of them.
+One page where the pieces connect, and one library where what you keep is found again.
 flow: Vane Synth · Pattern (UPI) · Progression · GloriArp · PCS Pads · Drum Kit · Recorder · Library · Bindings · RND Companion … 22 modules in all
 
-<!-- card workspace link=apps/workspace/ docs=control-plane -->
+<!-- card workspace link=apps/workspace/ docs=control-plane runs=web,mac,ipad,linux,windows,cli -->
 Workspace
 Put the modules you want on one page and wire them: a progression into GloriArp into Vane, a UPI pattern into the drum kit, your MIDI controller onto any control. Also a plugin, so the same page works inside a DAW.
+
+<!-- card library link=doc.html?p=library-guide kind=page docs=https://github.com/Enkerli/mtilt-suite/blob/main/docs/LIBRARY_SPEC.md runs=mac,ipad,linux,windows,cli -->
+The shared library
+One folder every piece reads and writes: takes, progressions, styles, your choices. Shared between the apps on an iPad, mirrored between devices through iCloud Drive, movable to another drive. Nothing is ever written over; edits and the trash are notes kept beside each item.
 
 <!-- sides -->
 Side quests and supporting work
@@ -134,15 +151,15 @@ Chords and scales on pad grids: square (Launchpad, Push) or hex (Exquis).
 
 <!-- side pitchfold link=apps/pitchfold/ -->
 PitchFold
-A scale and pitch quantizer: build sets of pitches on the ring, snap incoming notes to them.
+A scale and pitch quantizer: build sets of pitches on the ring, snap incoming notes to them. Also a plugin on every platform.
+
+<!-- side rnd-companion link=https://github.com/Enkerli/rnd-companion -->
+RND Companion
+Capture, send and curate patch seeds on a Cymaforma RND Synth, over SysEx, and keep takes of what it played (a plugin, and a Workspace module).
 
 <!-- side style-gallery link=apps/style-gallery/ -->
 Style Gallery
 The "paper & ink" design system, live: the colours, type, and components every app is built from.
-
-<!-- side rnd-companion link=https://github.com/Enkerli/rnd-companion -->
-RND Companion
-Capture, send and curate patch seeds on a Cymaforma RND Synth, over SysEx (a plugin, and a Workspace module).
 
 <!-- side pitch-ontology link=https://enkerli.github.io/pitch-ontology/ repo=https://github.com/Enkerli/pitch-ontology -->
 Pitch Ontology
@@ -158,15 +175,37 @@ The research notes behind MTILT: workshop scenarios, a cabinet of representation
 
 <!-- docs -->
 Documentation
-Start with the suite story; the deeper docs cover ProgGenie, Twirl, and the big bets (arranging, tuning, a room reverb).
+Plain-language guides first, then each piece in depth, then the plans and the people they are for.
+
+<!-- docgroup -->
+Start here
 
 <!-- doclink suite-guide page=suite-guide -->
 Start Here — A Guide to the Suite
-Doors into every tool: hear something now, explore rhythm, plug in a keyboard. No theory needed, no fixed order.
+Doors into every tool: hear something now, explore rhythm, keep what you played, plug in a keyboard. No theory needed, no fixed order.
 
 <!-- doclink the-story page=the-story -->
 The Suite
-A plain-language tour of the whole family — what it is and how the apps fit together.
+A plain-language tour of the whole family — what it is and how the pieces fit together.
+
+<!-- doclink platforms page=platforms -->
+Where Each Tool Runs
+Browser, Mac, iPad, Linux, Windows, the Workspace, the command line: one table, piece by piece, with the gaps named.
+
+<!-- doclink library-guide page=library-guide -->
+The Shared Library
+Takes, progressions and styles kept in one place every piece can read: where it is, what is private, how to tidy it.
+
+<!-- doclink control-plane page=control-plane -->
+Connecting & Automating the Tools
+The command line, tool-to-tool messages, keyboard & MIDI shortcuts, and the workspace.
+
+<!-- docgroup -->
+Pieces in depth
+
+<!-- doclink twirl-guide page=twirl-guide -->
+Twirl — Guide
+Draw, hear, and play with loops that have a life of their own: every gesture, setting and key. Also in French.
 
 <!-- doclink proggenie-story page=proggenie-story -->
 ProgGenie — Story
@@ -176,21 +215,13 @@ What’s behind these chord progressions, anyway?
 ProgGenie User Guide
 How to use the ProgGenie chord progression generator, step by step.
 
-<!-- doclink control-plane page=control-plane -->
-Connecting & Automating the Tools
-The command line, tool-to-tool messages, keyboard & MIDI shortcuts, and the workspace.
-
-<!-- doclink architecture page=architecture -->
-Architecture
-The code: data model, theory modules, the three runtimes.
-
-<!-- doclink twirl-guide page=twirl-guide -->
-Twirl — Guide
-Draw, hear, and play with loops that have a life of their own: every gesture, setting and key.
+<!-- doclink history page=history -->
+ProgGenie — History & Roadmap
+How the progression generator got here, and where it's going.
 
 <!-- doclink big-bets page=big-bets -->
-The Big Bets: Arranging, Tuning, a Warm Room
-One line in, a section out; each chord tuned as one harmonic series; a reverb for wind and voice. How they work, what to tweak, and how to play with them.
+Arranging, Tuning and a Warm Room
+How Consort turns one line into a section, how each chord is tuned as one harmonic series, and Cushion’s room: what to tweak, and how to play with them.
 
 <!-- doclink arranging-examples page=arranging-examples -->
 Arrangements from Lead Sheets
@@ -200,16 +231,35 @@ Four public-domain tunes arranged for saxes, a barbershop quartet and a choir, a
 Chords for a Melody
 A melody in, chords suggested under it in versions, contemporary (colour, Lydian) or functional, each chord with its reasons; the one you pick goes to the arranger.
 
-<!-- doclink small-local-model page=small-local-model -->
-A Small Local Model for the Suite
-Research and a plan for small learners that answer your playing: one per musical dimension, taught by keeping or skipping what they propose, running on a Mac, an iPad or a Pi.
+<!-- docgroup -->
+Plans, people and tests
 
-<!-- doclink history page=history -->
-History & Roadmap
-How it got here, and where it's going.
+<!-- doclink roadmap page=roadmap -->
+Roadmap, Wishlist and Backlog
+Which plan answers which question, and the picture today: what to try now, what is designed, where it is going, what is parked.
+
+<!-- doclink personas page=personas -->
+Who It’s For: Six Personas
+From someone who has never called themselves musical to someone who teaches music for a living, and each piece through their eyes.
+
+<!-- doclink testing-plan page=testing-plan -->
+Testing Plan
+From passing tests to played and heard: the sessions waiting on people, devices and ears.
+
+<!-- doclink mtilt-model page=mtilt-model -->
+The MTILT Model: a Plan
+A small model that answers a take with a take, learned from open music models, running offline. A plan; nothing in it is built yet.
+
+<!-- doclink small-local-model page=small-local-model -->
+A Small Local Model: the Research
+The research before the plan: small learners, one per musical dimension, taught by keeping or skipping what they propose.
+
+<!-- doclink architecture page=architecture -->
+Architecture
+The code: data model, theory modules, the three runtimes.
 
 <!-- note -->
-**Where things run.** Cards marked “Open app” are live builds served from this site (`docs/apps/<slug>/`), built from source in the [mtilt-suite repo](https://github.com/Enkerli/mtilt-suite) on every change, including the web UIs that PitchFold, DrawnQurve, Vane, Serpe and the Workspace also run inside their plugins. Some browsers don’t support the technology behind them: most don’t work in a browser on iPad (Twirl does), and the MIDI ones need Chrome or Edge. There are plugin and standalone versions of most of them for Mac and iPad, and some for Linux. mvane yard, Pitch Ontology and Patch Panel have pages of their own; MelGen, Manifold, Cushion and RND Companion open on their repositories.
+**Where things run.** Cards marked “Open app” are live builds served from this site, built from source in the [mtilt-suite repo](https://github.com/Enkerli/mtilt-suite) on every change; most plugins show the same page. The MIDI ones need Chrome or Edge, and most don’t work in a browser on iPad (Twirl does). Each card says where else a piece runs; [Where each tool runs](doc.html?p=platforms) has the whole table. Nothing here has an account or a server: everything works offline once installed.
 
 <!-- footer -->
 MTILT · All these tools are Public Domain. ProgGenie uses transition statistics derived from the Impro-Visor imaginary-book corpus (GPL) without publishing the leadsheets. · [github.com/Enkerli/mtilt-suite](https://github.com/Enkerli/mtilt-suite)
@@ -236,37 +286,39 @@ Underneath every app sits a single **music-theory core** — a  library for know
 
 Most of these apps also share a look and feel: a calm **"paper & ink"** style, using the same colours and typography throughout. At some point, moving between tools should feel like staying in the same room.
 
-## The apps
+## The pieces
 
-- **ProgGenie** *(aka Progression Studio)* — a front door to harmony. It writes jazz chord progressions
-  drawn from the habits of 2,611 Jazz standards, lets you edit them on a leadsheet, plays them back, and quietly explains what's going on. It runs in a
-  browser, as its own app, and as a plug-in inside studio software.
-- **MIDIcurator** — a tool for musical pattern. Drop in MIDI clips, display them, play (with) them, and have their chords named for you. You can tag, rate, and search patterns in your library. You can also create variants of any pattern.
-- **PickPCS** — a playground for **sets of notes**. Build a chord or scale on
-  concentric rings laid out by the circle of fifths, and see how the bigger
-  scale families and the smaller chords nested inside them relate.
-- **Chord Dictionary** — the shared reference the others lean on: look up any
-  chord by name or by its notes, with its spelling, its fingerprint, and its
-  aliases. Plain, fast, and authoritative.
-- **Exquisite Fingerings** — chords and scales laid out on **isomorphic pad
-  grids** (square, like a Launchpad; hex, like the Exquis controller) — the way
-  you actually reach for them. Highlight a scale, work out a fingering, save the
-  shape.
-- **Style Gallery** — the "paper & ink" design system itself, on a page: the
-  colours, type, and building blocks every app is made of. If something looks
-  wrong across the suite, this is where you'd see it first.
+They come in groups, by what you do with them. The [front page](index.html) has a card for each, with where it runs.
+
+- **Breath and wind.** **Vane** is an expressive synth for wind controllers and anything with breath, pressure and slide. **Flue** (and its page, the **Breath Router**) cleans up and shapes what a breath controller sends before it reaches a synth. **Cushion** is a warm room for wind and voice sections. **mvane yard** is a firmware that puts much of the suite on a small handheld synth, the M-VAVE FM-1. **Manifold** records what expressive controllers actually send.
+- **Gesture.** **Twirl** turns a drawn gesture into loops with a life of their own. **DrawnQurve** draws curves that play notes or move a synth's controls.
+- **Takes.** Most pieces have a **Keep** button: it saves the last stretch you played, after the fact, so you never have to remember to press record. The **Take Player** shows every take from every piece side by side, plays it, and lets you rate, tag and share it.
+- **Rhythm and grooves.** **Serpe** explores rhythmic patterns, typed in a small notation (UPI) or tapped in. **GloriArp** learns a groove from what you play and plays it over new chords.
+- **Chords to a section.** **ProgGenie** *(aka Progression Studio)* writes jazz chord progressions drawn from the habits of 2,611 jazz standards, lets you edit them on a leadsheet, and quietly explains what's going on. **Consort** takes chords and a melody and voices them for a section: five saxes, a barbershop quartet, a choir. **MIDIcurator** collects MIDI clips, names their chords, and makes variations.
+- **Where they meet.** The **Workspace** puts small modules from many pieces on one page and wires them together. The **shared library** is one place where everything you keep is found again by every piece.
+- **References and side quests.** **PickPCS** (sets of notes on a ring), the **Chord Dictionary**, **Exquisite Fingerings** (chords and scales on pad grids), **PitchFold** (snaps notes to a scale), **RND Companion** (for the Cymaforma RND synth), and the **Style Gallery**, the "paper & ink" look every app shares.
 
 ## How they fit together
 
-I’m working a playflow for several of these tools. At this point, you can bring material from one tool to the other and play with it. In most cases, the transfer is about MIDI, an old protocol to get musical instruments and tools to communicate with one another. What’s brought over is musical information, not sound. Except in the case of the Vane expressive synth which produces sound.
+Material travels between the pieces in three ways. **MIDI** carries musical instructions (play this note, this hard, now), not sound; most of the pieces send and receive it. The **shared library** holds what you keep: a progression from ProgGenie shows up in MIDIcurator, a groove MIDIcurator learned goes to GloriArp, a take from Twirl opens in the Take Player. And the **Workspace**'s bus lets modules pass chords, patterns and notes on one page.
 
-Here’s a possible playflow:
+Here are a few ways to go, none of them required:
 
-> **harmony → curation → rhythm → expression → sound**
+> **breath → sound → room → keep**
+>
+> Play a wind controller through **Flue** into **Vane**, with **Cushion** around it, and **Keep** what you liked.
 
-Write a progression in **ProgGenie**, send it to **MIDIcurator** to play with it and generate some variants, explore **rhythm** with **Serpe**, shape its **expression** with **DrawnQurve**, and give it a **sound** with **Vane**. 
+> **chords → melody → section**
+>
+> Write a progression in **ProgGenie**, find a melody over it in **Consort**, hear it as a section, keep the versions you like.
 
-There are plugin versions for most of these tools, for use in a plugin host or Digital Audio Workstation (DAW). These work on both Mac and iPad. Some even work on the Raspberry Pi.
+> **gesture → loop → take**
+>
+> Draw in **Twirl**, let the loops drift, keep a take, and open it in the **Take Player**.
+
+> **rhythm → groove**
+>
+> Tap a rhythm into **Serpe** and let **GloriArp** play a groove over your chords beside it. On the command line, a GloriArp phrase can take a Serpe rhythm (`msuite accompany --rhythm`).
 
 ## A standing promise
 
@@ -276,14 +328,14 @@ themselves. The original charts never left the machine and will never get publis
 
 ## Where they run
 
-In a web browser, on a Mac, on an iPad, or inside studio software. They’re the same tools in different environments.
+Most pieces open in a web browser with nothing to install. Most are also plugins for studio software (DAWs) on a Mac, an iPad, Linux and, for many, Windows, with a small standalone app beside each. Some run from the command line, and the FM-1 firmware runs on the device. They're the same tools in different places. [Where each tool runs](doc.html?p=platforms) has the whole table, piece by piece.
 
 ---
 
 Want to go deeper on chord progressions? Read **[ProgGenie's own
 story](doc.html?p=proggenie-story)**, its **[user guide](doc.html?p=user-guide)**,
 the **[architecture](doc.html?p=architecture)**, or the
-**[history & roadmap](doc.html?p=history)**.
+**[history & roadmap](doc.html?p=history)**. For the whole suite: the **[roadmap](doc.html?p=roadmap)** and the **[shared library](doc.html?p=library-guide)**.
 
 <!-- page proggenie-story -->
 
@@ -920,31 +972,71 @@ runs where: [HEADLESS.md](https://github.com/Enkerli/mtilt-suite/blob/main/docs/
 ## Door 8 · "I make music in a DAW"
 
 A **DAW** (digital audio workstation — GarageBand, Logic, Ableton Live,
-Reaper, AUM on iPad…) can host suite tools as **plugins**: the same
+Bitwig, Reaper, AUM on iPad…) can host suite tools as **plugins**: the same
 interfaces you've seen above, docked inside your project, synced to its
-tempo and transport. Seven exist:
+tempo and transport. Most pieces have one:
 
-| Plugin | The same tool as… | Notes |
-|---|---|---|
-| ProgGenie | Door 1 | progressions follow the DAW's tempo; hears your MIDI keyboard |
-| MIDIcurator | Door 4 | clip auditioning rides the DAW's play button |
-| Serpe | Door 2 | the pattern engine drives your instruments |
-| PitchFold | Door 3 | folds any track's notes into a scale |
-| Suite Workspace | Door 6 | grooves leave as real MIDI; your hardware plays in |
-| Vane | — | the suite's own instrument: a breath-first synthesizer, happiest with a wind controller or any source of expressive, continuous control |
-| DrawnQurve | Door 5 | curves become automation for anything |
+| Plugin | What it does in a DAW |
+|---|---|
+| ProgGenie | progressions follow the DAW's tempo; hears your MIDI keyboard |
+| Consort | the version you picked plays with the DAW, a MIDI channel per part |
+| GloriArp | learns a groove from what you play, plays it over the chords you send |
+| MIDIcurator | clip auditioning rides the DAW's play button |
+| Serpe | the pattern engine drives your instruments |
+| PitchFold | folds any track's notes into a scale |
+| DrawnQurve | curves become notes or automation for anything |
+| Twirl | gestures loop as MIDI |
+| Take Player | plays a take into your project, following its tempo |
+| Suite Workspace | grooves leave as real MIDI; your hardware plays in |
+| Vane, Cushion | the suite's own instrument and its room |
+| Flue, RND Companion | a breath controller cleaned up; a Cymaforma RND synth driven and kept |
 
-They're free, like everything here. Formats: AU, VST3, and standalone
-apps on macOS; AUv3 on iPad; VST3/LV2 on Linux (plus CLAP for Vane and
-the Workspace). Building them from source is spelled out, per platform,
-in [BUILD.md](https://github.com/Enkerli/mtilt-suite/blob/main/BUILD.md) — and on iPad, run a plugin's standalone app
-once so the DAW notices it.
+They're free, like everything here. On a Mac they come as AU, VST3 and
+CLAP, with a standalone app, from an installer per piece; on iPad as AUv3;
+on Linux as LV2, VST3 and CLAP; on Windows, most as VST3 and CLAP.
+[Where each tool runs](doc.html?p=platforms) has the table, piece by piece,
+and building them from source is spelled out in
+[BUILD.md](https://github.com/Enkerli/mtilt-suite/blob/main/BUILD.md). On
+iPad, run a plugin's standalone app once so the DAW notices it.
+
+## Door 9 · "I have a tune and want to hear it as a section"
+
+Open **Consort**: <https://enkerli.github.io/mtilt-suite/apps/arranger/>
+
+Bring a tune (a lead sheet in MusicXML or abc, or a line you type), or type
+some chords and let Consort find a melody. Then pick a section: five saxes,
+a barbershop quartet, a choir, or lines against the melody. Consort offers
+several **versions** at each step and says in words how they differ; the one
+you pick teaches it your taste. Every version saves as a MIDI file as soon as
+it is made. If you'd rather start from what you hear than from what you
+read, try *Listen and choose*.
+
+## Door 10 · "I play a wind controller"
+
+Open **Vane**: <https://enkerli.github.io/mtilt-suite/apps/vane/> (Chrome or
+Edge for MIDI). Vane is played by **breath**: how hard you blow is how loud
+and how bright it sounds, and pressure and slide shape each note. If your
+controller's breath is jumpy or stepped, put the **Breath Router** (or Flue,
+its plugin) in between. In a DAW, put **Cushion** after Vane for a warm room.
+The [mvane yard](https://enkerli.github.io/mvane-yard/) firmware does much the
+same on the FM-1, a small synth you hold.
+
+## Door 11 · "I want to keep what I just played"
+
+You don't need to have pressed record. In Vane, Twirl, Serpe, GloriArp and
+RND Companion, press **Keep** and the last stretch you played becomes a
+**take**: the notes, the breath or gesture, the sound. Takes go to the
+**shared library**, where every piece can find them. Open the **Take Player**
+(<https://enkerli.github.io/mtilt-suite/excerpts/lab.html>, or its plugin) to
+see a take as lanes side by side, play it, rate and tag it, add a sound of your
+own, or share it as a `.zip`. [The shared library](doc.html?p=library-guide)
+explains where takes live and what stays private.
 
 ---
 
 ## How the pieces talk to each other
 
-No magic, four mechanisms, all inspectable:
+No magic, five mechanisms, all inspectable:
 
 1. **MIDI files** (`.mid`) — the paper mail. ProgGenie exports one,
    MIDIcurator imports it; the suite tucks the full chord information
@@ -958,26 +1050,37 @@ No magic, four mechanisms, all inspectable:
    command-line pipeline feed a browser tab on the same machine.
    Chrome is the reliable browser for this one; the details and rough
    edges are honestly listed in [BUILD.md](https://github.com/Enkerli/mtilt-suite/blob/main/BUILD.md#3-connecting-the-deployed-workspace-to-your-local-machine-the-bridge).
+5. **The shared library** — one folder every plugin and app reads and
+   writes: takes, progressions, styles. Keep something in one piece and
+   find it in another ([the shared library](doc.html?p=library-guide)).
 
 ## Where your things live
 
-Saved progressions, styles, patterns, and settings stay in your
-browser's local storage, on your machine — clearing the browser's site
-data clears them, and exporting (MIDI or JSON files) is the durable copy.
-The **Library** button in each app browses what you've saved. In plugins,
-your work saves with the DAW project. The chord statistics ProgGenie
-draws on are *derived numbers* (which chord follows which, how often) —
-the underlying songbooks are not included, browsable, or reproducible
-from them.
+**In a browser**, saved progressions, styles, patterns, and settings stay
+in your browser's own storage, on your machine — clearing the browser's
+site data clears them, and exporting (MIDI or JSON files) is the durable
+copy. The **Library** button in each app browses what you've saved.
+
+**In plugins and apps**, what you keep goes to the suite's **shared
+library**, one folder every piece reads, and takes to a Takes folder beside
+it. On an iPad the suite's apps share it; with iCloud Drive it is mirrored
+between your devices. Nothing is ever written over, and nothing is sent
+anywhere else. [The shared library](doc.html?p=library-guide) says where it
+is and how to tidy it.
+
+The chord statistics ProgGenie draws on are *derived numbers* (which chord
+follows which, how often) — the underlying songbooks are not included,
+browsable, or reproducible from them.
 
 ## Comfort
 
-Every app shares the same top-right controls: **theme** (light/dark —
-your choice sticks across all suite apps), **MIDI** status, and
-**density** ("Cozy" spreads things out; compact fits more on screen).
-Controls are keyboard-reachable, color never carries a meaning by
-itself, and touch targets are sized for fingers. If something here falls
-short for you, that's a bug worth reporting, not a fact of life.
+The suite's apps have a **Display and play** panel: light or dark, text size,
+spacing, and motion, and your choice carries across the suite's apps. You
+can also turn off single-key shortcuts everywhere, if you use a screen
+reader or type into fields a lot. Controls are keyboard-reachable, the
+keyboard focus always shows, color never carries a meaning by itself, and
+touch targets are sized for fingers. If something here falls short for
+you, that's a bug worth reporting, not a fact of life.
 
 ---
 
@@ -1415,6 +1518,18 @@ The plugin runs a **validation ladder** on every change (from the plugin repo):
 > Apple developer account in Xcode → Accounts.
 
 <!-- page big-bets src=BIG_BETS.md -->
+
+<!-- page platforms src=PLATFORMS.md -->
+
+<!-- page library-guide src=LIBRARY_GUIDE.md -->
+
+<!-- page roadmap src=ROADMAP.md -->
+
+<!-- page personas src=personas.md -->
+
+<!-- page testing-plan src=TESTING_PLAN.md -->
+
+<!-- page mtilt-model src=MTILT_MODEL_PLAN.md -->
 (This page's body is docs/BIG_BETS.md, read by build-site: edit that file, not this block.)
 
 <!-- page arranging-examples src=ARRANGING_EXAMPLES.md -->

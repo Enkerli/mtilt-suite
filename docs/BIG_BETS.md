@@ -1,12 +1,18 @@
-# The big bets of December 2026: arranging, tuning, a warm room
+# Arranging, tuning and a warm room: how they work
 
-Written 2026-12-04. This page gathers three pieces of work started from
-[PLAN_2026-12.md](PLAN_2026-12.md)'s big bets:
+*Started on 2026-12-04 as "the big bets of December 2026". All three are now
+part of the suite, so this page is no longer about bets: arranging and tuning
+live in **Consort** (and on the FM-1, in mvane yard), and the warm room is
+**Cushion**. Current status is in [STATUS.md](STATUS.md); the table below is
+from 2026-12-04 and kept as it was. The bets themselves came from
+[archive/PLAN_2026-12.md](archive/PLAN_2026-12.md).*
+
+The three are:
 - **arranging**: one line in, a section out;
 - **adaptive intonation**: each chord a slice of one harmonic series;
 - **Cushion**: a warm room reverb for wind and voice sections.
 
-For each, it gives how it works, what you can tweak and where, and the playflows (the step-by-step ways to use it).
+For each, this page gives how it works, what you can tweak and where, and the playflows (the step-by-step ways to use it).
 The detailed specs stay where they were; this page links them.
 
 The three are meant to stack, like a section in a room:
@@ -16,7 +22,7 @@ The three are meant to stack, like a section in a room:
 
 They are built separately, though. Where they don't join yet, this page says so.
 
-## Where each one stands
+## Where each one stood on 2026-12-04
 
 | | Built | Checked by numbers | Heard |
 | --- | --- | --- | --- |
@@ -367,7 +373,7 @@ Tuning is not in that chain yet: the plugin sends equal temperament, and only th
 FM-1, arranging and tuning already meet (the section is tuned as it plays). Cushion is not on the FM-1; it is a
 separate plugin.
 
-**Next**, from the list of later big bets:
+**Next**, from the list of later ideas (now tracked in [STATUS.md](STATUS.md) §4):
 - timing on the device;
 - taste files between the page and the FM-1;
 - the live, note-by-note arranger;

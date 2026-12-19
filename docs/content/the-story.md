@@ -18,37 +18,39 @@ Underneath every app sits a single **music-theory core** — a  library for know
 
 Most of these apps also share a look and feel: a calm **"paper & ink"** style, using the same colours and typography throughout. At some point, moving between tools should feel like staying in the same room.
 
-## The apps
+## The pieces
 
-- **ProgGenie** *(aka Progression Studio)* — a front door to harmony. It writes jazz chord progressions
-  drawn from the habits of 2,611 Jazz standards, lets you edit them on a leadsheet, plays them back, and quietly explains what's going on. It runs in a
-  browser, as its own app, and as a plug-in inside studio software.
-- **MIDIcurator** — a tool for musical pattern. Drop in MIDI clips, display them, play (with) them, and have their chords named for you. You can tag, rate, and search patterns in your library. You can also create variants of any pattern.
-- **PickPCS** — a playground for **sets of notes**. Build a chord or scale on
-  concentric rings laid out by the circle of fifths, and see how the bigger
-  scale families and the smaller chords nested inside them relate.
-- **Chord Dictionary** — the shared reference the others lean on: look up any
-  chord by name or by its notes, with its spelling, its fingerprint, and its
-  aliases. Plain, fast, and authoritative.
-- **Exquisite Fingerings** — chords and scales laid out on **isomorphic pad
-  grids** (square, like a Launchpad; hex, like the Exquis controller) — the way
-  you actually reach for them. Highlight a scale, work out a fingering, save the
-  shape.
-- **Style Gallery** — the "paper & ink" design system itself, on a page: the
-  colours, type, and building blocks every app is made of. If something looks
-  wrong across the suite, this is where you'd see it first.
+They come in groups, by what you do with them. The [front page](index.html) has a card for each, with where it runs.
+
+- **Breath and wind.** **Vane** is an expressive synth for wind controllers and anything with breath, pressure and slide. **Flue** (and its page, the **Breath Router**) cleans up and shapes what a breath controller sends before it reaches a synth. **Cushion** is a warm room for wind and voice sections. **mvane yard** is a firmware that puts much of the suite on a small handheld synth, the M-VAVE FM-1. **Manifold** records what expressive controllers actually send.
+- **Gesture.** **Twirl** turns a drawn gesture into loops with a life of their own. **DrawnQurve** draws curves that play notes or move a synth's controls.
+- **Takes.** Most pieces have a **Keep** button: it saves the last stretch you played, after the fact, so you never have to remember to press record. The **Take Player** shows every take from every piece side by side, plays it, and lets you rate, tag and share it.
+- **Rhythm and grooves.** **Serpe** explores rhythmic patterns, typed in a small notation (UPI) or tapped in. **GloriArp** learns a groove from what you play and plays it over new chords.
+- **Chords to a section.** **ProgGenie** *(aka Progression Studio)* writes jazz chord progressions drawn from the habits of 2,611 jazz standards, lets you edit them on a leadsheet, and quietly explains what's going on. **Consort** takes chords and a melody and voices them for a section: five saxes, a barbershop quartet, a choir. **MIDIcurator** collects MIDI clips, names their chords, and makes variations.
+- **Where they meet.** The **Workspace** puts small modules from many pieces on one page and wires them together. The **shared library** is one place where everything you keep is found again by every piece.
+- **References and side quests.** **PickPCS** (sets of notes on a ring), the **Chord Dictionary**, **Exquisite Fingerings** (chords and scales on pad grids), **PitchFold** (snaps notes to a scale), **RND Companion** (for the Cymaforma RND synth), and the **Style Gallery**, the "paper & ink" look every app shares.
 
 ## How they fit together
 
-I’m working a playflow for several of these tools. At this point, you can bring material from one tool to the other and play with it. In most cases, the transfer is about MIDI, an old protocol to get musical instruments and tools to communicate with one another. What’s brought over is musical information, not sound. Except in the case of the Vane expressive synth which produces sound.
+Material travels between the pieces in three ways. **MIDI** carries musical instructions (play this note, this hard, now), not sound; most of the pieces send and receive it. The **shared library** holds what you keep: a progression from ProgGenie shows up in MIDIcurator, a groove MIDIcurator learned goes to GloriArp, a take from Twirl opens in the Take Player. And the **Workspace**'s bus lets modules pass chords, patterns and notes on one page.
 
-Here’s a possible playflow:
+Here are a few ways to go, none of them required:
 
-> **harmony → curation → rhythm → expression → sound**
+> **breath → sound → room → keep**
+>
+> Play a wind controller through **Flue** into **Vane**, with **Cushion** around it, and **Keep** what you liked.
 
-Write a progression in **ProgGenie**, send it to **MIDIcurator** to play with it and generate some variants, explore **rhythm** with **Serpe**, shape its **expression** with **DrawnQurve**, and give it a **sound** with **Vane**. 
+> **chords → melody → section**
+>
+> Write a progression in **ProgGenie**, find a melody over it in **Consort**, hear it as a section, keep the versions you like.
 
-There are plugin versions for most of these tools, for use in a plugin host or Digital Audio Workstation (DAW). These work on both Mac and iPad. Some even work on the Raspberry Pi.
+> **gesture → loop → take**
+>
+> Draw in **Twirl**, let the loops drift, keep a take, and open it in the **Take Player**.
+
+> **rhythm → groove**
+>
+> Tap a rhythm into **Serpe** and let **GloriArp** play a groove over your chords beside it. On the command line, a GloriArp phrase can take a Serpe rhythm (`msuite accompany --rhythm`).
 
 ## A standing promise
 
@@ -58,11 +60,11 @@ themselves. The original charts never left the machine and will never get publis
 
 ## Where they run
 
-In a web browser, on a Mac, on an iPad, or inside studio software. They’re the same tools in different environments.
+Most pieces open in a web browser with nothing to install. Most are also plugins for studio software (DAWs) on a Mac, an iPad, Linux and, for many, Windows, with a small standalone app beside each. Some run from the command line, and the FM-1 firmware runs on the device. They're the same tools in different places. [Where each tool runs](doc.html?p=platforms) has the whole table, piece by piece.
 
 ---
 
 Want to go deeper on chord progressions? Read **[ProgGenie's own
 story](doc.html?p=proggenie-story)**, its **[user guide](doc.html?p=user-guide)**,
 the **[architecture](doc.html?p=architecture)**, or the
-**[history & roadmap](doc.html?p=history)**.
+**[history & roadmap](doc.html?p=history)**. For the whole suite: the **[roadmap](doc.html?p=roadmap)** and the **[shared library](doc.html?p=library-guide)**.

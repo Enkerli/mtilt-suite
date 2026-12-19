@@ -27,7 +27,7 @@ Thirteen webapps, each at `https://enkerli.github.io/mtilt-suite/apps/<slug>/`:
 | Exquisite Fingerings | `exquisite` | Chords and scales on square and hex pad grids |
 | Style Gallery | `style-gallery` | The "paper & ink" design system, live |
 
-Most of them are also plugins and standalones for macOS, iPadOS and Linux,
+Most of them are also plugins and standalones for macOS, iPadOS, Linux and (for the JUCE ones) Windows,
 built from separate repos that read their UI from `apps/` here (the
 Consort's plugin is the exception, in [plugins/consort-dpf](plugins/consort-dpf)
 for now). A thirteenth
@@ -36,6 +36,9 @@ The full list, with plugin codes and formats, is
 [docs/INVENTORY.md](docs/INVENTORY.md) (checked against the tree by
 `npm run check-inventory`); what each name means is
 [docs/GLOSSARY.md](docs/GLOSSARY.md).
+Which piece runs where (browser, Mac, iPad, Linux, Windows, the Workspace,
+the command line) is one table in [docs/PLATFORMS.md](docs/PLATFORMS.md), and
+every document is sorted by purpose in [docs/README.md](docs/README.md).
 
 One more piece is not an app: **mvane yard**, a firmware for the M-VAVE FM-1
 synth, carries the suite's pitch-class sets, UPI rhythms and WindCore onto a
@@ -46,7 +49,7 @@ and how far it got is [docs/SWIFT_LINE.md](docs/SWIFT_LINE.md). Tuning beyond 12
 is a proposal for now ([docs/TUNING.md](docs/TUNING.md)); adaptive intonation by chord, each chord a slice of one
 harmonic series, is built in `@enkerli/theory` and heard on the Consort page ([docs/INTONATION.md](docs/INTONATION.md)).
 The big bets of December 2026 (arranging, this tuning, and Cushion, a room reverb in the Vane repository) are
-gathered in [docs/BIG_BETS.md](docs/BIG_BETS.md): how each works, what can be tweaked, and the playflows.
+gathered in [docs/BIG_BETS.md](docs/BIG_BETS.md) (once "the big bets", now part of Consort and Cushion): how each works, what can be tweaked, and the playflows.
 
 ## Packages
 

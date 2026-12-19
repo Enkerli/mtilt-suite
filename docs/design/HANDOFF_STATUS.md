@@ -2,7 +2,7 @@
 
 *Serpe Poly Views & Explainability, received 2026-08-01. Source:
 [HANDOFF_SERPE_POLY_2026-08](HANDOFF_SERPE_POLY_2026-08.md), answering
-[DESIGN_BRIEF](../DESIGN_BRIEF.md) §3–4.*
+[DESIGN_BRIEF](../archive/DESIGN_BRIEF.md) §3–4.*
 
 Implemented as design only — **no behaviour changed**, per Alex: the design
 agent has limited ability to verify code, so this pass moves labels, marks and
@@ -51,7 +51,7 @@ the accent colour cannot show its own accents.
 - **Default flip to Polymeter for fresh patterns.** The handoff marks this
   "needs product sign-off". It is a UI default only, no engine change.
 - **Workspace key-listener scoping.** Real behaviour, and a11y-blocking. Filed
-  in [DESIGN_BRIEF](../DESIGN_BRIEF.md) §4 rather than done here.
+  in [DESIGN_BRIEF](../archive/DESIGN_BRIEF.md) §4 rather than done here.
 - **§3.5 accent two-channel.** Partly there already: the rings encode an accent
   as hue **and** a wedge that pokes further out. The handoff adds a transpose
   spoke tagged `+5`; worth doing with the arc work, since both touch the same

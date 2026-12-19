@@ -185,7 +185,7 @@ describe("upi --midi with LS(…) — the durational layer", () => {
    * interval is the same, so there is no long and no short and LS has nothing
    * to say — `E(8,16)LS(4)` is `E(8,16)`. That matters because the drum case
    * that wants long/short most is exactly an even one: which hi-hats ring and
-   * which choke. See docs/PRIORITIES_2026-08.md N1b.
+   * which choke. See docs/archive/PRIORITIES_2026-08.md N1b.
    */
   it("has NOTHING to say about an even grid — the open-hat gap", () => {
     expect(durs("E(8,16)LS(4)")).toEqual(durs("E(8,16)"));

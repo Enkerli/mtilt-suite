@@ -7,7 +7,7 @@ sharper. Sections marked **Alex** are his to confirm or correct before the pass.
 
 Read first:
 - [INTENT.md §B](INTENT.md): smidgen, playfulness, theory through practice, explainability;
-- [DESIGN_BRIEF.md](DESIGN_BRIEF.md) §5: the suite's technical constraints;
+- [DESIGN_BRIEF.md](archive/DESIGN_BRIEF.md) §5: the suite's technical constraints;
 - [ARRANGING_SPEC.md](ARRANGING_SPEC.md): what the arranger should do next, musically;
 - [SPICES.md](SPICES.md): the newest controls, and the clearest case of the problem.
 

@@ -762,7 +762,7 @@ function SerpeApp() {
     //
     // FOR THE DESIGN PASS: a scene chain with no '/' now renders through the
     // POLY panel as a single lane. That is correct but not obviously right —
-    // see docs/DESIGN_BRIEF.md §3.1.
+    // see docs/archive/DESIGN_BRIEF.md §3.1.
     if (splitLanes(text).length > 1 || text.includes('|')) {
       LS.set('upi', text);
       const pp = parsePolyUPI(text, { n: steps.length || 16 });

@@ -5,8 +5,8 @@ the conversations that produced the two commits below. Everything here was
 measured on the dates given, not inferred.*
 
 Companion docs, in the order you probably want them:
-[SERPE_DAW_FINDINGS_2026-08](SERPE_DAW_FINDINGS_2026-08.md) (what broke and
-why), [INTENT](INTENT.md) §D (decisions that must not be "fixed"),
+[SERPE_DAW_FINDINGS_2026-08](../SERPE_DAW_FINDINGS_2026-08.md) (what broke and
+why), [INTENT](../INTENT.md) §D (decisions that must not be "fixed"),
 [TESTING_NOTES_2026-08](TESTING_NOTES_2026-08.md) (what to tell testers).
 
 ---

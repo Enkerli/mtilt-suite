@@ -2,7 +2,7 @@
 
 *Prepared 2026-10-25 for a pass by the design agent (Claude Design), after a
 first rearrangement of the drawer done in code. Written to be read cold. Read
-the suite's [design brief](../../docs/DESIGN_BRIEF.md) and
+the suite's [design brief](../../docs/archive/DESIGN_BRIEF.md) and
 [INTENT.md §B](../../docs/INTENT.md) first: they set the tone, the tokens
 and the decisions that are not up for redesign. This brief is about Twirl
 only.*
@@ -56,7 +56,7 @@ life of its own, and you can step back in at any moment.
    (French next), so less text and more symbol is welcome, with the word kept
    as the accessible name.
 
-## 3. Where it stands (screenshots in [design/](design/))
+## 3. Where it stands (screenshots in [design/](design))
 
 | | |
 |---|---|

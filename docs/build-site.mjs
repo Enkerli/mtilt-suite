@@ -23,7 +23,10 @@ const SRC = join(HERE, "site.md");
 
 // thread: a group of tools (embed=PATH puts that page in an iframe above its cards, height=PX) that work together (heading, a sentence, a `flow:` line); the cards after it are its own.
 // sides / side: the side quests and supporting work, as compact rows.
-const KINDS = "meta|nav|hero|thread|card|sides|side|docs|doclink|note|footer|page";
+// docgroup: a heading over the doclinks that follow it (start here, pieces in depth, plans…), so the
+// documentation reads as a few short shelves instead of one long grid. Doclinks before any docgroup
+// render as before, ungrouped.
+const KINDS = "meta|nav|hero|thread|card|sides|side|docs|docgroup|doclink|note|footer|page";
 const MARKER = new RegExp(`^<!--\\s+(${KINDS})\\b([^>]*?)-->\\s*$`);
 
 // ── Parse site.md into a flat list of blocks ──
@@ -113,8 +116,11 @@ const nameBlurb = (b) => {
 };
 const toCard = (b) => ({
   id: b.attrs.id, app: b.attrs.app ?? b.attrs.id, link: b.attrs.link, docs: b.attrs.docs, repo: b.attrs.repo,
-  kind: b.attrs.kind ?? "app", ...nameBlurb(b),
+  kind: b.attrs.kind ?? "app", runs: b.attrs.runs ? b.attrs.runs.split(",") : [], ...nameBlurb(b),
 });
+// Where a piece runs (a card's runs=web,mac,ipad,… attribute), in words: one line under its blurb, so the
+// cross-platform picture is on the front page and not only in PLATFORMS.md. Keep the two in step.
+const RUNS = { web: "browser", mac: "Mac", ipad: "iPad", linux: "Linux", windows: "Windows", module: "Workspace module", cli: "command line", fm1: "FM-1" };
 
 // Threads, each with the cards that follow it (up to the next thread or the side quests).
 const threads = [];
@@ -133,10 +139,16 @@ const cards = threads.flatMap((t) => t.cards);
 const sides = headSub(first("sides").text);
 const sideRows = all("side").map((b) => ({ id: b.attrs.id, link: b.attrs.link, repo: b.attrs.repo, ...nameBlurb(b) }));
 
-const doclinks = all("doclink").map((b) => {
-  const lines = b.text.split("\n").filter((l) => l.trim() !== "");
-  return { page: b.attrs.page ?? b.attrs.id, label: lines[0], blurb: lines.slice(1).join(" ") };
-});
+// Doclinks, in shelves: each docgroup starts one; doclinks before the first docgroup go on an unnamed shelf.
+const docShelves = [];
+for (const b of blocks) {
+  if (b.kind === "docgroup") docShelves.push({ head: headSub(b.text).head, sub: headSub(b.text).sub, links: [] });
+  else if (b.kind === "doclink") {
+    if (!docShelves.length) docShelves.push({ head: "", sub: "", links: [] });
+    const lines = b.text.split("\n").filter((l) => l.trim() !== "");
+    docShelves[docShelves.length - 1].links.push({ page: b.attrs.page ?? b.attrs.id, label: lines[0], blurb: lines.slice(1).join(" ") });
+  }
+}
 
 const note = first("note").text;
 const footer = first("footer").text;
@@ -171,7 +183,7 @@ const cardHtml = (c) => {
       <div class="card-body">
         <div class="card-head"><img src="assets/icons/${c.id}.svg" alt=""><h3>${esc(c.name)}</h3></div>
         <p>${inline(c.blurb)}</p>
-        <div class="card-links"><a class="chip open" data-app="${c.app}" href="${c.link}">${OPEN[c.kind]}</a>${docsChip}${repoChip}</div>
+${c.runs.length ? `        <p class="runs"><span>Runs on:</span> ${c.runs.map((r) => { if (!RUNS[r]) throw new Error(`card ${c.id}: runs=${r} (one of ${Object.keys(RUNS).join(", ")})`); return RUNS[r]; }).join(" · ")}</p>\n` : ""}        <div class="card-links"><a class="chip open" data-app="${c.app}" href="${c.link}">${OPEN[c.kind]}</a>${docsChip}${repoChip}</div>
       </div>
     </article>`;
 };
@@ -240,9 +252,9 @@ ${sideRows.map(sideHtml).join("\n")}
 <section><div class="wrap">
   <h2>${esc(docs.head)}</h2>
   <p class="sub">${inline(docs.sub)}</p>
-  <div class="docs">
-${doclinks.map((d) => `    <a class="doc" href="doc.html?p=${d.page}"><b>${esc(d.label)}</b><span>${esc(d.blurb)}</span></a>`).join("\n")}
-  </div>
+${docShelves.map((g) => `${g.head ? `  <h3 class="docgroup">${esc(g.head)}</h3>\n` : ""}${g.sub ? `  <p class="sub">${inline(g.sub)}</p>\n` : ""}  <div class="docs">
+${g.links.map((d) => `    <a class="doc" href="doc.html?p=${d.page}"><b>${esc(d.label)}</b><span>${esc(d.blurb)}</span></a>`).join("\n")}
+  </div>`).join("\n")}
 </div></section>
 
 <section><div class="wrap">

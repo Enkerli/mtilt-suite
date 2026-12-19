@@ -3,7 +3,7 @@
 *Written 2026-12-06, from the code on disk that day, after Twirl became a plugin on macOS and the iPad
 through DPF and clap-wrapper (2026-12-05). Research only: nothing is ported here. It follows
 [JUCE_INDEPENDENCE.md](JUCE_INDEPENDENCE.md) (2026-07-01) and the "Exploring a move from JUCE to DPF" item
-in [PLAN_2026-12.md](PLAN_2026-12.md).*
+in [PLAN_2026-12.md](archive/PLAN_2026-12.md).*
 
 ## In short
 

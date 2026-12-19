@@ -15,7 +15,7 @@ Reference commit at audit time: `ab3d3df`.*
 | **D1 — one destructive idiom, recorded** | DESIGN.md now states the split the audit recommends: undo-toast for recoverable item deletes; two-tap armed confirm only for unrecoverable acts. | Doc change (the code migration is queued — see below). |
 | **D4/F5 — Vane token-sync check** | New `packages/ui/tools/vane-token-sync.mjs`: parses Vane's inlined `--vn-*` literals (both themes) and compares them to `tokens.css` through the documented mapping; exits non-zero on drift. Wired as `npm run audit-ui` together with the contrast audit. | Runs green against today's Vane (22 mapped pairs × themes); the failure path (DRIFT + exit 1) was exercised live during development. |
 | **D3/F7 — build-id cluster slot** | `global-cluster.js` gains `opts.build`: a rightmost, non-interactive `#build-chip` (span, not button). Adopters opt in by passing their stamped id. | Component test (renders, rightmost, clears on `update({build:null})`); 83 UI tests green. |
-| **Audit archived** | The audit HTML is preserved as `docs/UX_AUDIT_2026-07-19.html` (tokens link repointed so its theme toggle works on Pages); `docs/UX_AUDIT.md` marked superseded. | — |
+| **Audit archived** | The audit HTML is preserved as `docs/archive/UX_AUDIT_2026-07-19.html` (tokens link repointed so its theme toggle works on Pages); `docs/archive/UX_AUDIT.md` marked superseded. | — |
 
 ## Already satisfied before implementation (audit rows found stale)
 

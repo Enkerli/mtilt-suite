@@ -8,7 +8,7 @@ this doc carries the session knowledge that makes each item executable:
 where the seams are, what was already verified, and which traps are
 already paid for.*
 
-*Cross-cutting status as of 2026-07-20: `docs/KT_SUMMARY.md` — what
+*Cross-cutting status as of 2026-07-20: `docs/archive/KT_SUMMARY.md` — what
 shipped across items 2/4/5/8/9, a feature-availability matrix (which
 surface — webapp, plugin, CLI, MIDIcurator, Workspace — each feature
 actually reaches), and an explicit limitations section (a real
