@@ -659,6 +659,12 @@ input,textarea,[contenteditable]{ -webkit-user-select:text; user-select:text; -w
 .voct span{position:absolute;transform:translateX(-50%)}
 .vsetrow{display:flex;gap:10px;flex:none;align-items:stretch}
 .vsetrow .vb{min-height:52px}
+/* Vane FX's "listening" mark (security and privacy audit 2026-12-13, finding 8): its input is often a
+   microphone, and Keep can save the last two minutes of it, other voices in the room included. Saying so
+   on screen is the whole fix; the memory itself is a sound design. */
+.vlisten{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--vn-text-2);padding:0 6px;max-width:260px;line-height:1.25}
+.vlisten[hidden]{display:none}
+.vlisten .dot{flex:0 0 auto;width:8px;height:8px;border-radius:50%;background:var(--vn-text-2)}
 .vsetrow .vb.keep{min-width:120px;font-size:16px;background:var(--vn-text);color:var(--vn-bg);border-color:var(--vn-text)}
 .vsetrow .vb.sounds{flex:0 1 auto;justify-content:flex-start;min-width:0;max-width:36%}
 .vquick{display:flex;gap:8px;flex:1;min-width:0;overflow-x:auto}
@@ -855,6 +861,7 @@ input,textarea,[contenteditable]{ -webkit-user-select:text; user-select:text; -w
     <div class="vsetrow">
       <button class="vb sounds" onclick="vOpenSounds()"><span id="vSetBtn">Sounds</span></button>
       <div class="vquick" id="vQuick"></div>
+      <span class="vlisten" id="vListen" hidden title="Vane FX holds the last two minutes of its audio input in memory, so Keep can save what just happened. Nothing is written anywhere until you press Keep, and it is gone when Vane FX closes. A microphone hears the whole room."><span class="dot" aria-hidden="true"></span>Listening: last 2 minutes, in memory until you Keep</span>
       <button class="vb keep" onclick="vKeep(0)" title="Keep the phrase you just played">Keep</button>
       <button class="vb quiet" onclick="vKeepMore()" aria-label="Keep more">Keep more</button>
       <button class="vb" onclick="vOpenTakes()">Takes <span class="n" id="vTakeN"></span></button>
@@ -912,6 +919,8 @@ const HAS_JUCE = (typeof window.__JUCE__ !== 'undefined' && !!window.__JUCE__.ba
 // Vane FX (the effect build) says so before this page runs (window.__VANE_FX__, set by WebVaneEditor's user script).
 // There the track's audio is the input, so Played by is "audio in".
 function isFx(){ return !!window.__VANE_FX__; }
+// Only Vane FX listens to an input (often a microphone); the instrument keeps its own output.
+if(isFx()&&HAS_JUCE){ const m=document.getElementById('vListen'); if(m) m.hidden=false; }
 const Bridge = {
   send(id,p){ if(HAS_JUCE) window.__JUCE__.backend.emitEvent(id, p ?? {}); },
   on(id,fn){ (this._h[id] ||= []).push(fn);
