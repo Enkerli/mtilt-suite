@@ -11,6 +11,10 @@ on:
     paths: [ "plugins/consort-dpf/**", "packages/library/native/**", "plugins/enkerli-dpf", ".github/workflows/consort-dpf.yml" ]
   workflow_dispatch:
 
+# Builds and tests only; nothing here writes to the repository.
+permissions:
+  contents: read
+
 jobs:
   linux:
     runs-on: ubuntu-latest
@@ -18,7 +22,7 @@ jobs:
       run:
         working-directory: plugins/consort-dpf
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262   # v4
         with:
           submodules: recursive
       - name: Packages
@@ -34,7 +38,7 @@ jobs:
           git clone -q --depth 1 --branch 9.0.7 --filter=blob:none --sparse https://github.com/juce-framework/JUCE.git "$RUNNER_TEMP/JUCE"
           git -C "$RUNNER_TEMP/JUCE" sparse-checkout set modules/juce_core
           make -C ../../packages/library/native test-juce JUCE_DIR="$RUNNER_TEMP/JUCE"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02   # v4
         with:
           name: consort-linux
           path: plugins/consort-dpf/bin/
@@ -45,7 +49,7 @@ jobs:
       run:
         working-directory: plugins/consort-dpf
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262   # v4
         with:
           submodules: recursive
       - name: Build
@@ -92,7 +96,7 @@ jobs:
           ls -l mac-bundles
           test -n "$(ls mac-bundles)"
       - name: Upload Mac bundles
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02   # v4
         with:
           name: consort-macos
           retention-days: 14
@@ -104,7 +108,7 @@ jobs:
       run:
         working-directory: plugins/consort-dpf
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262   # v4
         with:
           submodules: recursive
       - name: Build (simulator, unsigned)

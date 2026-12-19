@@ -22,6 +22,10 @@ on:
              ".github/workflows/gloriarp-dpf.yml" ]
   workflow_dispatch:
 
+# Builds and tests only; nothing here writes to the repository.
+permissions:
+  contents: read
+
 jobs:
   linux:
     runs-on: ubuntu-latest
@@ -29,7 +33,7 @@ jobs:
       run:
         working-directory: plugins/gloriarp-dpf
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262   # v4
         with:
           submodules: recursive
       - name: Packages
@@ -40,7 +44,7 @@ jobs:
         run: |
           make test
           make -C tests glue
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02   # v4
         with:
           name: gloriarp-linux
           path: plugins/gloriarp-dpf/bin/
@@ -51,7 +55,7 @@ jobs:
       run:
         working-directory: plugins/gloriarp-dpf
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262   # v4
         with:
           submodules: recursive
       - name: Build
@@ -99,7 +103,7 @@ jobs:
           ls -l mac-bundles
           test -n "$(ls mac-bundles)"
       - name: Upload Mac bundles
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02   # v4
         with:
           name: gloriarp-macos
           retention-days: 14
@@ -111,7 +115,7 @@ jobs:
       run:
         working-directory: plugins/gloriarp-dpf
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262   # v4
         with:
           submodules: recursive
       - name: Build (simulator, unsigned)
