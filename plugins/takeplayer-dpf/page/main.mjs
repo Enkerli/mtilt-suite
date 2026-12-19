@@ -65,8 +65,9 @@ $("midi-open").addEventListener("click", async () => {
   say(`Playing ${name}. Add its sound (a render) under the player.`);
 });
 
-// The take's sound and notes through the host (host.mjs), unless the musicker turns it off.
-connectHost({ shell, root: $("player"), getPlayer: currentPlayer, box: $("host-on"), say: (t) => { $("host-out").textContent = t; } });
+// The take's sounds and MIDI through the host (host.mjs), unless the musicker turns it off; at the host's tempo
+// unless they turn that off.
+connectHost({ shell, root: $("player"), getPlayer: currentPlayer, box: $("host-on"), tempoBox: $("host-tempo"), say: (t) => { $("host-out").textContent = t; } });
 
 let remembered = "", first = true;
 async function look() {

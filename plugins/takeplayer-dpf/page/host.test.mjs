@@ -5,7 +5,8 @@ import { describe, it, expect, vi } from "vitest";
 import { connectHost, isWav, wavOf } from "./host.mjs";
 import { createShell, b64ToBytes } from "./shell.mjs";
 
-function rig({ sound = null } = {}) {
+function rig({ sounds = [], events = [[0, 0x90, 60, 100], [1, 0x80, 60, 0]], tempo = [] } = {}) {
+  const feed = { sounds, events, setup: [], tempo, length: 2 };
   const bridge = { posted: [] };
   bridge.post = (s) => { const { id, payload } = JSON.parse(s.slice("enkerli ".length)); bridge.posted.push({ id, payload }); };
   const shell = createShell(bridge);
@@ -15,19 +16,20 @@ function rig({ sound = null } = {}) {
   const loopBox = document.createElement("input"); loopBox.type = "checkbox";
   const api = {
     audio, loopBox,
-    hostFeed: () => ({ sound, events: [[0, 0x90, 60, 100], [1, 0x80, 60, 0]], length: 2 }),
+    hostFeed: () => ({ ...feed, sounds: feed.sounds.map((x) => ({ ...x })) }),
     setOutside: (on) => { outside = on; },
     now: () => shown ?? t,
     showAt: (x) => { shown = x; },
     at: (x) => { t = x; },
   };
   const box = document.createElement("input"); box.type = "checkbox";
+  const tempoBox = document.createElement("input"); tempoBox.type = "checkbox";
   const said = [];
   const store = new Map();
-  const host = connectHost({ shell, root, getPlayer: () => api, box, say: (x) => said.push(x),
+  const host = connectHost({ shell, root, getPlayer: () => api, box, tempoBox, say: (x) => said.push(x),
     store: { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) }, decode: async () => ({ length: 2, sampleRate: 8000, numberOfChannels: 1, getChannelData: () => new Float32Array([0.5, -0.5]) }) });
   const sent = (id) => bridge.posted.filter((m) => m.id === id);
-  return { bridge, shell, root, api, box, said, host, sent, get outside() { return outside; }, get shown() { return shown; }, setT: (x) => { t = x; } };
+  return { feed, tempoBox, bridge, shell, root, api, box, said, host, sent, get outside() { return outside; }, get shown() { return shown; }, setT: (x) => { t = x; } };
 }
 
 describe("the take through the host", () => {
@@ -38,9 +40,9 @@ describe("the take through the host", () => {
     await r.host.feed();
     const load = r.sent("takePlayerHostLoad");
     expect(load.length).toBe(1);
-    expect(load[0].payload).toEqual({ wav: "", soundStart: 0, length: 2, events: [[0, 0x90, 60, 100], [1, 0x80, 60, 0]] });
+    expect(load[0].payload).toEqual({ sounds: [], length: 2, events: [[0, 0x90, 60, 100], [1, 0x80, 60, 0]], setup: [], tempo: [] });
     expect(r.outside).toBe(true);
-    expect(r.said.at(-1)).toMatch(/no recorded sound, so its notes go out on MIDI/);
+    expect(r.said.at(-1)).toMatch(/Through the host: the notes on MIDI out/);
     await r.host.feed();
     expect(r.sent("takePlayerHostLoad").length).toBe(1);   // the same take: not sent again
   });
@@ -49,17 +51,57 @@ describe("the take through the host", () => {
     const wav = wavOf({ length: 3, sampleRate: 44100, numberOfChannels: 2, getChannelData: (c) => new Float32Array(c ? [0, 0, 0] : [1, -1, 0]) });
     expect(isWav(wav)).toBe(true);
     expect(new DataView(wav.buffer).getInt16(44, true)).toBe(32767);
-    let r = rig({ sound: { name: "Mix", offset: 0.5, bytes: wav.buffer } });
+    let r = rig({ sounds: [{ name: "Mix", offset: 0.5, bytes: wav.buffer, on: true }] });
     await r.host.feed();
     let p = r.sent("takePlayerHostLoad")[0].payload;
-    expect([...b64ToBytes(p.wav)]).toEqual([...wav]);
-    expect(p.soundStart).toBe(0.5);
-    r = rig({ sound: { name: "Bounce.m4a", offset: 0, bytes: new Uint8Array([1, 2, 3, 4]).buffer } });
+    expect([...b64ToBytes(p.sounds[0].wav)]).toEqual([...wav]);
+    expect(p.sounds[0].start).toBe(0.5);
+    r = rig({ sounds: [{ name: "Bounce.m4a", offset: 0, bytes: new Uint8Array([1, 2, 3, 4]).buffer, on: true }] });
     await r.host.feed();
     p = r.sent("takePlayerHostLoad")[0].payload;
-    const back = b64ToBytes(p.wav);
+    const back = b64ToBytes(p.sounds[0].wav);
     expect(isWav(back)).toBe(true);
     expect(new DataView(back.buffer).getUint32(24, true)).toBe(8000);
+  });
+
+  it("sends every sound, heard or not, once; afterwards only what changed", async () => {
+    const wav = wavOf({ length: 2, sampleRate: 8000, numberOfChannels: 1, getChannelData: () => new Float32Array([0.1, 0.2]) });
+    const sketch = { name: "MIDI sketch", offset: 0, bytes: wav.buffer, on: true, sketch: true };
+    const alto = { name: "Alto", offset: 0.25, bytes: wav.slice().buffer, on: false };
+    const r = rig({ sounds: [sketch, alto], tempo: [[0, 0, 96]] });
+    await r.host.feed();
+    const load = r.sent("takePlayerHostLoad")[0].payload;
+    expect(load.sounds.map((x) => [x.start, x.on, x.wav.length > 0])).toEqual([[0, true, true], [0.25, false, true]]);
+    expect(load.tempo).toEqual([[0, 0, 96]]);
+    expect(r.said.at(-1)).toMatch(/sketch synth's sound .*and the notes on MIDI out, for a synth after the Take Player/);
+    expect(r.said.at(-1)).toMatch(/At the host's tempo/);
+    // Alto shown again, the timing nudged: an update, without the WAVs.
+    r.feed.sounds[1].on = true;
+    r.feed.events = [[0.1, 0x90, 60, 100], [1.1, 0x80, 60, 0], [0.5, 0xe0, 0, 80]];
+    await r.host.feed();
+    expect(r.sent("takePlayerHostLoad").length).toBe(1);
+    const up = r.sent("takePlayerHostUpdate")[0].payload;
+    expect(up.sounds).toEqual([{ start: 0, on: true }, { start: 0.25, on: true }]);
+    expect(up.events.at(-1)).toEqual([0.5, 0xe0, 0, 80]);
+    expect(r.said.at(-1)).toMatch(/with their bends and pressure/);
+    // The plugin lost them (a new instance, say): it asks, and gets a full load.
+    r.bridge.receive("takePlayerHostLoaded", { ok: false, again: true, error: "the sounds changed" });
+    await vi.waitFor(() => expect(r.sent("takePlayerHostLoad").length).toBe(2));
+    // Another sound heard (Hear): a full load.
+    r.feed.sounds[0] = { name: "Wet", offset: 0, bytes: wav.slice().buffer, on: true };
+    await r.host.feed();
+    expect(r.sent("takePlayerHostLoad").length).toBe(3);
+  });
+
+  it("follows the host's tempo unless turned off, and remembers", async () => {
+    const r = rig();
+    expect(r.tempoBox.checked).toBe(true);
+    expect(r.sent("takePlayerHostTempo")[0].payload).toEqual({ on: true });
+    r.tempoBox.checked = false; r.tempoBox.dispatchEvent(new Event("change"));
+    expect(r.sent("takePlayerHostTempo").at(-1).payload).toEqual({ on: false });
+    expect(r.said.at(-1)).toMatch(/own tempo/);
+    r.bridge.receive("takePlayerHostState", { playing: true, at: 1, following: true, tempo: false, rate: 1 });
+    expect(r.said.at(-1)).toMatch(/at its own tempo/);
   });
 
   it("the page's play, pause, seek and loop drive the plugin's own clock", async () => {
