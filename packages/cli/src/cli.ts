@@ -211,10 +211,14 @@ const USAGE = `msuite <command> …\n  --version                      which buil
                                         Plug & Jam path (docs/JAM.md). --list enumerates ports; breath
                                         (CC2 = velocity) precedes notes for Vane's wind-model envelope
   recv                                  read NDJSON SuiteMessages from stdin, validate + summarize
-  bridge [--port 8765]                  FULL DUPLEX stdin ↔ browsers: stdin's NDJSON → SSE (localhost);
+  bridge [--port 8765] [--allow-origin URL]… [--any-origin]
+                                        FULL DUPLEX stdin ↔ browsers: stdin's NDJSON → SSE (localhost);
                                         POST /send (a browser's own actions, curl, Shortcuts) → this
                                         process's STDOUT — so 'msuite A | msuite bridge | msuite B' runs
-                                        both directions live. workspace Bridge module is the browser side
+                                        both directions live. workspace Bridge module is the browser side.
+                                        Web pages may connect only from https://enkerli.github.io or
+                                        localhost; --allow-origin adds one (repeatable), --any-origin
+                                        answers every page (the old, open behaviour). curl needs neither
   describe <app|manifest.json>          print a tool's parameter/command surface (app id e.g. vane, or a manifest file)
   bind <control-map.json> (--cc N=V [--channel C] | --note N [--velocity V] [--channel C] | --key "combo" | --validate)
                                         resolve an input through a control-map → the param/command message(s) (NDJSON)`;
@@ -228,7 +232,7 @@ function parseArgs(argv: string[]): Args {
     const a = argv[i]!;
     if (a.startsWith("--")) {
       const name = a.slice(2);
-      const boolean = ["pcs", "notes", "help", "stream", "validate", "explain", "play", "bars-only", "loop", "list", "json", "quiet", "all"].includes(name);
+      const boolean = ["pcs", "notes", "help", "stream", "validate", "explain", "play", "bars-only", "loop", "list", "json", "quiet", "all", "any-origin"].includes(name);
       const value = boolean ? "true" : argv[++i];
       if (value === undefined) throw new Error(`--${name} needs a value`);
       if (!flags.has(name)) flags.set(name, []);
@@ -1717,6 +1721,8 @@ async function main(): Promise<number> {
       const bridge = await startBridge({
         ...(one(args, "port") !== undefined && { port: Number(one(args, "port")) }),
         input: process.stdin.isTTY ? null : process.stdin,
+        allowOrigins: args.flags.get("allow-origin") ?? [],
+        anyOrigin: args.flags.has("any-origin"),
       });
       console.error(`bridge: listening on http://localhost:${bridge.port}` +
         ` — SSE at /events, POST /send; workspace Bridge module connects here`);

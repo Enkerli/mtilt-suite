@@ -175,6 +175,35 @@ int main(int argc, char** argv)
         CHECK(! fs::exists(tmp / "shareable" / "take-13131313.json") && fs::exists(tmp / "shareable" / "shared-15151515.json"), "leaving private ones");
         CHECK(lib::isLocalOnlyText("{\"localOnly\":\ttrue}") && ! lib::isLocalOnlyText("{\"localOnly\":\"true\"}")
               && ! lib::isLocalOnlyText("{\"notLocalOnly\":1}") && ! lib::isLocalOnlyText("{}"), "local-only, read loosely");
+        // Security audit 2026-12-13, finding 9: a link named like an item was followed (any file the
+        // musicker can read, copied into the library and on into iCloud), and a file of any size was read whole.
+        {
+            std::ofstream(tmp / "secret.txt") << "not an item";
+            fs::create_symlink(tmp / "secret.txt", cloud / "items" / "link-16161616.json");
+            std::ofstream(cloud / "items" / "huge-17171717.json") << std::string(lib::maxItemBytes + 1, ' ');
+            std::ofstream(cloud / "items" / "edge-18181818.json") << std::string(lib::maxItemBytes, ' ');
+            CHECK(lib::mirrorNow() == 1, "of a link, an oversized file and one at the limit, only the last comes in");
+            CHECK(! fs::exists(here / "items" / "link-16161616.json") && ! fs::exists(here / "items" / "huge-17171717.json"),
+                  "neither the link nor the oversized file is copied");
+            fs::create_symlink(tmp / "secret.txt", here / "items" / "mylink-19191919.json");
+            const auto names = lib::listItemFiles();
+            CHECK(std::find(names.begin(), names.end(), "mylink-19191919.json") == names.end(), "a link in items/ isn't listed");
+            CHECK(! lib::readItem("mylink-19191919.json", text, err) && err.find(tmp.string()) == std::string::npos
+                  && err.find("mylink-19191919.json") != std::string::npos, "nor read, and the message names the item, not the path");
+            CHECK(! lib::readItem("gone-20202020.json", text, err) && err == "couldn't open gone-20202020.json", "a missing item names no path either");
+            fs::remove(here / "items" / "mylink-19191919.json");
+            for (const char* n : { "link-16161616.json", "huge-17171717.json", "edge-18181818.json" }) { fs::remove(cloud / "items" / n); fs::remove(here / "items" / n); }
+        }
+        {
+            const std::string home = std::getenv("HOME") ? std::getenv("HOME") : "";
+            if (! home.empty())
+            {
+                CHECK(lib::folderForItem(fs::path(home) / "Music" / "Vane" / "Takes" / "Vane" / "2026-12-19 10-00 Flute")
+                          == "~/Music/Vane/Takes/Vane/2026-12-19 10-00 Flute", "a take folder at home is recorded without the account name");
+                CHECK(lib::folderForItem("/Volumes/Drive/Takes/Vane/x") == "/Volumes/Drive/Takes/Vane/x", "one elsewhere, as it is");
+                CHECK(lib::folderForItem(fs::path(home) / ".." / "other" / "x").find("..") == std::string::npos, "a path out of home is not dressed up as one in it");
+            }
+        }
         lib::setMirrorDir(fs::path());
         CHECK(lib::mirrorDir().empty(), "an empty mirror folder turns it off");
         lib::setLibraryDir(fs::path());

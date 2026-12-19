@@ -44,8 +44,12 @@ export async function openTwirl(browser, { colorScheme = "light", viewport = { w
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
   page.on("console", (m) => { if (m.type() === "error" && !/Failed to load resource|net::ERR_/.test(m.text())) errors.push(m.text()); });
-  await page.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.abort());
   await page.goto(PAGE + query);                               // query: "?lang=fr", "?template=…"
+  // Twirl's fonts are inside the file now (2026-12-19). They used to come from
+  // Google Fonts, which these tests blocked, so every check ran on fallback
+  // fonts. Wait until all four are decoded, or a canvas drawn before and after
+  // a font swaps in differs by its labels alone (the Layers check did).
+  await page.evaluate(() => Promise.all([...document.fonts].map((f) => f.load())));
   await page.waitForFunction(() => typeof loops !== "undefined" && loops.length > 0);
   return { page, context, errors };
 }

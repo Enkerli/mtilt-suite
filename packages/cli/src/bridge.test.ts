@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import { PassThrough } from "node:stream";
 import { get, request } from "node:http";
-import { startBridge, type Bridge } from "./bridge.js";
+import { startBridge, checkOrigin, type Bridge } from "./bridge.js";
 import { sendMessage, toNdjson } from "./index.js";
 
 /** Open an SSE client and hand back received `data:` payloads as they land. */
@@ -48,6 +48,17 @@ function getJson(port: number, path: string): Promise<unknown> {
   });
 }
 
+/** One request with chosen headers; resolves status + headers, body drained. */
+function raw(port: number, method: string, path: string, headers: Record<string, string>, body?: string):
+    Promise<{ status: number; headers: Record<string, string | string[] | undefined> }> {
+  return new Promise((resolve, reject) => {
+    const req = request({ port, path, method, headers },
+      (res) => { res.resume(); resolve({ status: res.statusCode ?? 0, headers: res.headers }); });
+    req.on("error", reject);
+    req.end(body);
+  });
+}
+
 /** Collects lines written to a PassThrough as an NDJSON output sink. */
 function outputLines(stream: PassThrough): { next(): Promise<string> } {
   let buf = "";
@@ -82,15 +93,48 @@ describe("startBridge (stdio-NDJSON ↔ SSE, full duplex)", () => {
     expect(status).toMatchObject({ bridge: "enkerli-suite", v: 1, clients: 0, received: 0, fromBrowsers: 0 });
   });
 
-  it("answers OPTIONS with CORS + Private Network Access headers (a public https page hitting localhost)", async () => {
-    const headers = await new Promise<Record<string, string | string[] | undefined>>((resolve, reject) => {
-      const req = request({ port: bridge.port, path: "/send", method: "OPTIONS" },
-        (res) => { res.resume(); resolve(res.headers); });
-      req.on("error", reject);
-      req.end();
-    });
-    expect(headers["access-control-allow-origin"]).toBe("*");
-    expect(headers["access-control-allow-private-network"]).toBe("true");
+  it("answers an allowed origin's preflight with its own origin + Private Network Access (a public https page hitting localhost)", async () => {
+    const res = await raw(bridge.port, "OPTIONS", "/send", { Origin: "https://enkerli.github.io" });
+    expect(res.status).toBe(204);
+    expect(res.headers["access-control-allow-origin"]).toBe("https://enkerli.github.io");
+    expect(res.headers["access-control-allow-private-network"]).toBe("true");
+    expect(res.headers["vary"]).toBe("Origin");
+  });
+
+  it("answers localhost origins on any port (dev, preview and offline copies)", async () => {
+    for (const o of ["http://localhost:5173", "http://127.0.0.1:4173", "http://[::1]:8080"]) {
+      const res = await raw(bridge.port, "OPTIONS", "/send", { Origin: o });
+      expect(res.status).toBe(204);
+      expect(res.headers["access-control-allow-origin"]).toBe(o);
+    }
+  });
+
+  // Security audit 2026-12-13, finding 5: before this, any page in any tab
+  // could drive the session while the bridge ran.
+  it("refuses a stranger's page: preflight, POST /send and the event stream, with no CORS headers", async () => {
+    const evil = { Origin: "https://evil.example" };
+    const pre = await raw(bridge.port, "OPTIONS", "/send", evil);
+    expect(pre.status).toBe(403);
+    expect(pre.headers["access-control-allow-origin"]).toBeUndefined();
+    const before = bridge.received();
+    // A "simple" text/plain POST is sent without a preflight, so the server
+    // itself has to refuse it, not just withhold headers.
+    const msg = sendMessage({ to: "vane", param: { id: "morph", value: 0.9 } });
+    const sent = await raw(bridge.port, "POST", "/send", { ...evil, "Content-Type": "text/plain" }, JSON.stringify(msg));
+    expect(sent.status).toBe(403);
+    expect(bridge.received()).toBe(before);
+    expect((await raw(bridge.port, "GET", "/events", evil)).status).toBe(403);
+    expect((await raw(bridge.port, "OPTIONS", "/send", { Origin: "null" })).status).toBe(403);
+  });
+
+  it("refuses a Host that is not this machine (DNS rebinding)", async () => {
+    expect((await raw(bridge.port, "GET", "/", { Host: "rebind.example:8765" })).status).toBe(403);
+  });
+
+  it("still answers clients with no Origin at all (curl, Shortcuts)", async () => {
+    const res = await raw(bridge.port, "GET", "/", {});
+    expect(res.status).toBe(200);
+    expect(res.headers["access-control-allow-origin"]).toBeUndefined();
   });
 
   it("fans a POST /send message out to SSE clients AND echoes it to output (full duplex)", async () => {
@@ -132,5 +176,17 @@ describe("startBridge (stdio-NDJSON ↔ SSE, full duplex)", () => {
     input.write(toNdjson(msg));
     expect(JSON.parse(await client.next())).toEqual(msg); // only the valid one arrives
     client.close();
+  });
+});
+
+describe("checkOrigin", () => {
+  it("lets --allow-origin add one origin and --any-origin open it all", () => {
+    expect(checkOrigin("https://fork.github.io")).toBe("refused");
+    expect(checkOrigin("https://fork.github.io", { allowOrigins: ["https://fork.github.io"] })).toBe("ok");
+    expect(checkOrigin("https://evil.example", { anyOrigin: true })).toBe("ok");
+    expect(checkOrigin(undefined)).toBe("none");
+    // Look-alikes are not the Pages site or localhost.
+    expect(checkOrigin("https://enkerli.github.io.evil.example")).toBe("refused");
+    expect(checkOrigin("http://localhost.evil.example")).toBe("refused");
   });
 });

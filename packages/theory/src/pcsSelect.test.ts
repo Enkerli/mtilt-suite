@@ -163,7 +163,10 @@ describe("properties", () => {
     }
   });
 
-  it("parallel modes: same root, same set class, brightness non-increasing", () => {
+  // Exhaustive: every set, every root, every mode (several hundred thousand expects). 2.7 s alone on a
+  // laptop; on a CI runner sharing the suite with the Playwright tests it took 9 s under vitest 4 and hit
+  // the 5 s default (2026-12-19). The loop is the point of the test, so it gets the time, not a sample.
+  it("parallel modes: same root, same set class, brightness non-increasing", { timeout: 30_000 }, () => {
     for (const m of ALL) for (const r of S.maskToPcs(m)) {
       const modes = S.parallelModes({ mask: m, root: r });
       expect(modes).toContain(m);

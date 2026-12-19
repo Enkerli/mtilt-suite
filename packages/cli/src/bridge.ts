@@ -23,10 +23,33 @@
  * stdout — only genuinely browser/HTTP-originated ones — so a shell pipeline
  * never gets its own input handed back to it.)
  *
- * SSE over node:http, no dependencies. CORS is wide open ON PURPOSE: the
- * bridge binds to localhost and carries validated control-plane messages —
- * the same-origin wall it crosses is the point. POST /send accepts one-shot
- * messages too (curl, Apple Shortcuts, anything that can speak HTTP).
+ * SSE over node:http, no dependencies. POST /send accepts one-shot messages
+ * too (curl, Apple Shortcuts, anything that can speak HTTP).
+ *
+ * WHO MAY TALK TO IT. Until December 2026 CORS was wide open on purpose
+ * ("the same-origin wall it crosses is the point"). The security audit of
+ * 2026-12-13 (finding 5; QUALITY_AUDIT.md flagged it in July) pointed out
+ * what that meant: while the bridge runs, ANY page in ANY tab — not just the
+ * musicker's own workspace — could POST /send and play notes or move knobs.
+ * Validation keeps that to valid control-plane traffic (no code, no files),
+ * but a stranger's page still should not be able to drive a session.
+ *
+ * So the bridge now checks two headers on every request:
+ *
+ *  - `Origin` — sent by browsers, never by curl or Shortcuts. No Origin
+ *    means a non-browser client on this machine, and that is allowed, as
+ *    before. An Origin must be on the list: the suite's Pages site
+ *    (https://enkerli.github.io) and localhost/127.0.0.1 on any port (the
+ *    apps' dev and preview servers, and the offline copies). `--allow-origin`
+ *    adds more; `--any-origin` restores the old behaviour for anyone who
+ *    wants it. A refused Origin gets 403 and no CORS headers, so the
+ *    browser also hides the answer from the page. Checking server-side (not
+ *    only in CORS headers) matters: a "simple" POST is SENT without a
+ *    preflight, so headers alone would only hide the reply, not stop the
+ *    message.
+ *  - `Host` — must name localhost, 127.0.0.1 or [::1]. That closes DNS
+ *    rebinding, where a hostile name is pointed at 127.0.0.1 so its page
+ *    looks same-origin and a GET carries no Origin at all.
  */
 import { createServer, type Server, type ServerResponse } from "node:http";
 import { createInterface } from "node:readline";
@@ -43,6 +66,39 @@ export interface BridgeOptions {
   output?: NodeJS.WritableStream;
   /** Status/diagnostic lines (default stderr keeps stdout pipe-clean). */
   log?: (line: string) => void;
+  /** Extra browser origins allowed besides DEFAULT_ORIGINS and localhost,
+   *  e.g. "https://my-fork.github.io". Exact match, scheme included. */
+  allowOrigins?: string[];
+  /** Answer every origin, as the bridge did before 2026-12. Off by default. */
+  anyOrigin?: boolean;
+}
+
+/** The suite's own published site. Every app on GitHub Pages lives here. */
+export const DEFAULT_ORIGINS = ["https://enkerli.github.io"];
+
+const LOCAL_HOSTNAMES = new Set(["localhost", "127.0.0.1", "[::1]"]);
+
+/** True for http(s)://localhost, 127.0.0.1 or [::1], on any port. */
+function isLocalOrigin(origin: string): boolean {
+  try {
+    const u = new URL(origin);
+    return (u.protocol === "http:" || u.protocol === "https:") && LOCAL_HOSTNAMES.has(u.hostname);
+  } catch { return false; }
+}
+
+/** The Host header must name this machine (see "WHO MAY TALK TO IT"). */
+function isLocalHost(host: string | undefined): boolean {
+  if (!host) return true; // HTTP/1.0 clients; nothing a browser sends
+  try { return LOCAL_HOSTNAMES.has(new URL(`http://${host}`).hostname); } catch { return false; }
+}
+
+/** Decide one request's Origin: "none" (not a browser), "ok", or "refused". */
+export function checkOrigin(origin: string | undefined,
+    opts: Pick<BridgeOptions, "allowOrigins" | "anyOrigin"> = {}): "none" | "ok" | "refused" {
+  if (origin === undefined) return "none";
+  if (opts.anyOrigin) return "ok";
+  if (DEFAULT_ORIGINS.includes(origin) || (opts.allowOrigins ?? []).includes(origin)) return "ok";
+  return isLocalOrigin(origin) ? "ok" : "refused";
 }
 
 export interface Bridge {
@@ -57,8 +113,7 @@ export interface Bridge {
   close(): Promise<void>;
 }
 
-const CORS = {
-  "Access-Control-Allow-Origin": "*",
+const CORS_BASE = {
   "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
   "Access-Control-Allow-Headers": "Content-Type",
   // A public HTTPS page (e.g. the GitHub Pages workspace) fetching this
@@ -68,6 +123,13 @@ const CORS = {
   // manual retry after the browser's first (blocked) attempt.
   "Access-Control-Allow-Private-Network": "true",
 };
+
+/** CORS headers for an allowed origin: echo it back (never "*"), and tell
+ *  caches the answer depends on it. No Origin, no CORS headers needed. */
+function corsFor(origin: string | undefined): Record<string, string> {
+  if (origin === undefined) return {};
+  return { ...CORS_BASE, "Access-Control-Allow-Origin": origin, "Vary": "Origin" };
+}
 
 export function startBridge(opts: BridgeOptions = {}): Promise<Bridge> {
   const log = opts.log ?? ((line: string) => process.stderr.write(line + "\n"));
@@ -86,6 +148,17 @@ export function startBridge(opts: BridgeOptions = {}): Promise<Bridge> {
 
   const server: Server = createServer((req, res) => {
     const url = new URL(req.url ?? "/", "http://localhost");
+    const origin = typeof req.headers.origin === "string" ? req.headers.origin : undefined;
+    if (!isLocalHost(req.headers.host) || checkOrigin(origin, opts) === "refused") {
+      // Before anything is read or broadcast. No CORS headers, so the page
+      // that asked cannot even read this refusal.
+      log(`bridge: refused a request from ${origin ?? `host ${req.headers.host}`}` +
+        ` (allow it with --allow-origin)`);
+      res.writeHead(403, { "Content-Type": "text/plain" });
+      res.end("origin not allowed");
+      return;
+    }
+    const CORS = corsFor(origin);
     if (req.method === "OPTIONS") { res.writeHead(204, CORS); res.end(); return; }
     if (req.method === "GET" && url.pathname === "/events") {
       res.writeHead(200, {
