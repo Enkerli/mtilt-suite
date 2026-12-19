@@ -51,6 +51,12 @@ realization:
      / Apple Shortcuts. A short id-keyed dedupe (in `SuiteBus` and in the
      Bridge module's own forward-filter) stops the obvious echo loop: a
      message the bridge just handed a tab is never bounced straight back.
+     **Who may connect** (since 2026-12-19, security audit finding 5): a
+     browser page only from `https://enkerli.github.io` or localhost on any
+     port; `--allow-origin URL` adds one, `--any-origin` restores the old
+     open door. Clients that send no `Origin` (curl, Shortcuts) are
+     unaffected. The threat it closes: while the bridge ran, *any* open tab
+     could play notes or move parameters in the musicker's session.
      *(shipped 2026-07-15 one-way, full duplex 2026-07-17 — the transport
      ADAPTER between 2 and 3.)*
   5. later: App-Group inbox (gated on the Apple account, per HANDOFF);
