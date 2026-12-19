@@ -132,8 +132,9 @@ export async function smoke(playwright, pageFile, monorepo) {
     check(posted.includes("enkerliTakeRead") && posted.includes("takePlayerRemember"), "its files read through the shell, and the take remembered");
     for (let i = 0; i < 50 && !hostLoads.length; i++) await page.waitForTimeout(100);
     const fed = hostLoads.at(-1);
-    check(fed && fed.wav.length > 1000 && fed.events.some((e) => (e[1] & 0xf0) === 0x90) && posted.includes("takePlayerHostFollow"),
-      "the take goes to the plugin for the host: its sound as a WAV and its notes");
+    check(fed && fed.sounds?.some((x) => x.on && x.wav.length > 1000) && fed.events.some((e) => (e[1] & 0xf0) === 0x90) && posted.includes("takePlayerHostFollow"),
+      "the take goes to the plugin for the host: its sounds as WAVs and its notes");
+    check(await page.isChecked("#host-tempo") && posted.includes("takePlayerHostTempo"), "following the host's tempo, unless turned off");
     check(await page.evaluate(() => document.querySelector("#player audio")?.muted === true) && await page.isChecked("#host-on"),
       "and the page's own sound is quiet (Play through the host is on)");
     await page.click("label[for='cur-star-4']");
@@ -199,8 +200,9 @@ export async function smoke(playwright, pageFile, monorepo) {
     check(/Logic bounce/.test(await page.textContent("#player")), "and it plays as a lane beside the others");
     const options = await page.$$eval("#player .vp-add-view option", (os) => os.map((o) => o.value));
     check(options.includes("spectrogram"), "with a spectrogram to show, now that the take has a sound");
-    for (let i = 0; i < 30 && !hostLoads.at(-1)?.wav; i++) await page.waitForTimeout(100);
-    check(hostLoads.at(-1)?.wav?.length > 1000, "and the host hears the render, not the sketch synth");
+    await page.waitForFunction(() => /Logic bounce/.test(document.getElementById("host-out").textContent), null, { timeout: 5000 }).catch(() => {});
+    const told = await page.textContent("#host-out");
+    check(hostLoads.at(-1)?.sounds?.[0]?.wav?.length > 1000 && /Logic bounce/.test(told) && !/sketch/.test(told), `and the host hears the render, not the sketch synth (${told})`);
     {
       const order = () => page.$$eval("#player .vp-lanes > [data-lane]:not([hidden])", (ls) => ls.map((l) => l.dataset.lane));
       await page.setViewportSize({ width: 1300, height: 1500 });

@@ -7,6 +7,7 @@
 
 #include <cmath>
 #include <cstdio>
+#include <cstring>
 #include <string>
 #include <vector>
 
@@ -34,6 +35,29 @@ static std::vector<uint8_t> wav16(uint32_t rate, uint32_t frames, uint16_t chann
         for (uint16_t c = 0; c < channels; ++c)
             u16((uint16_t) (int16_t) (c ? -1000 : (int) (f % 30000)));
     return w;
+}
+
+// A WAV of 32-bit float mono, at `rate`, from samples.
+static std::vector<uint8_t> wavF32(uint32_t rate, const std::vector<float>& x)
+{
+    std::vector<uint8_t> w;
+    auto u32 = [&](uint32_t v) { for (int i = 0; i < 4; ++i) w.push_back((uint8_t) (v >> (8 * i))); };
+    auto u16 = [&](uint16_t v) { w.push_back((uint8_t) v); w.push_back((uint8_t) (v >> 8)); };
+    const uint32_t data = (uint32_t) x.size() * 4;
+    w.insert(w.end(), { 'R', 'I', 'F', 'F' }); u32(36 + data); w.insert(w.end(), { 'W', 'A', 'V', 'E' });
+    w.insert(w.end(), { 'f', 'm', 't', ' ' }); u32(16); u16(3); u16(1); u32(rate); u32(rate * 4); u16(4); u16(32);
+    w.insert(w.end(), { 'd', 'a', 't', 'a' }); u32(data);
+    for (float f : x) { uint32_t v; std::memcpy(&v, &f, 4); u32(v); }
+    return w;
+}
+
+static std::string b64(const std::vector<uint8_t>& w) { return enkerli::base64Encode(w.data(), w.size()); }
+
+// The host at `beats` (quarter notes) and `bpm`, playing.
+static HostClock beatsAt(double beats, double bpm)
+{
+    HostClock h; h.valid = true; h.playing = true; h.hasBeats = true; h.beats = beats; h.bpm = bpm; h.seconds = beats * 60.0 / bpm;
+    return h;
 }
 
 struct Rig
@@ -186,6 +210,112 @@ int main()
         CHECK(! p.handle("takePlayerHello", Json::parse("{}"), none), "anything else isn't playback's");
         const Json st = Json::parse(p.stateJson());
         CHECK(st.get("playing").isBool() && st.get("at").isNumber() && st.get("following").isBool(), "the state for the page: %s", p.stateJson().c_str());
+    }
+
+    // 9. Every sound that's on is heard, added together; an update keeps the sounds and changes what's on.
+    {
+        Rig g;
+        const std::string a = b64(wavF32(48000, std::vector<float>(4800, 0.25f))), b = b64(wavF32(48000, std::vector<float>(4800, 0.5f)));
+        Json r = load(g.p, "{\"sounds\":[{\"wav\":\"" + a + "\",\"start\":0,\"on\":true},{\"wav\":\"" + b + "\",\"start\":0.05,\"on\":true},{\"wav\":\"" + a + "\",\"start\":0,\"on\":false}],\"events\":[]}");
+        CHECK(r.get("ok").asBool() && std::fabs(r.number("seconds", 0) - 0.15) < 1e-9, "three sounds; the second ends at 0.15 s (%s)", r.dump().c_str());
+        g.p.play(0.0); g.block(4800, SR);
+        CHECK(std::fabs(g.l[100] - 0.25f) < 1e-6 && std::fabs(g.l[2500] - 0.75f) < 1e-6 && std::fabs(g.r[2500] - 0.75f) < 1e-6,
+              "the first alone, then both from 0.05 s; the one marked off unheard (%g, %g)", g.l[100], g.l[2500]);
+        Json u;
+        g.p.handle("takePlayerHostUpdate", Json::parse("{\"sounds\":[{\"start\":0,\"on\":false},{\"start\":0,\"on\":true},{\"start\":0,\"on\":true}],\"events\":[[0.01,144,60,90],[0.02,128,60,0]]}"),
+                   [&](const char*, const std::string& j) { u = Json::parse(j); });
+        CHECK(u.get("ok").asBool(), "an update taken (%s)", u.dump().c_str());
+        g.p.seek(0.0); g.block(480, SR);
+        CHECK(std::fabs(g.l[100] - 0.75f) < 1e-6, "after the update: the first off, the second moved to 0, the third on (%g)", g.l[100]);
+        g.p.handle("takePlayerHostUpdate", Json::parse("{\"sounds\":[{\"start\":0}],\"events\":[]}"), [&](const char*, const std::string& j) { u = Json::parse(j); });
+        CHECK(! u.get("ok").asBool() && u.get("again").asBool(), "an update whose sounds don't match asks for a full load (%s)", u.dump().c_str());
+    }
+
+    // 10. Bends and pressure go out, and are put back to rest by a stop; the bend range goes first, again after a jump.
+    {
+        Rig g;
+        load(g.p, "{\"sounds\":[],\"length\":2,\"setup\":[[177,101,0],[177,100,0],[177,6,48]],"
+                  "\"events\":[[0.0,177,74,64],[0.0,145,60,100],[0.1,225,0,96],[0.1,209,80],[0.2,161,60,70],[1.5,129,60,0]]}");
+        g.p.play(0.0); g.block(48000 / 2, SR);   // 0 .. 0.5 s
+        CHECK(g.midi.size() >= 8 && g.midi[0].b0 == 177 && g.midi[0].b1 == 101 && g.midi[2].b2 == 48, "the bend range first (%zu sent)", g.midi.size());
+        bool bend = false, press = false, poly = false;
+        for (const Sent& s : g.midi) { bend |= s.b0 == 225 && s.b2 == 96; press |= s.b0 == 209 && s.b1 == 80; poly |= s.b0 == 161 && s.b2 == 70; }
+        CHECK(bend && press && poly, "bend, channel pressure and key pressure sent");
+        const size_t before = g.midi.size();
+        g.p.stop(); g.block(256, SR);
+        bool centred = false, released = false;
+        for (size_t i = before; i < g.midi.size(); ++i) { centred |= g.midi[i].b0 == 225 && g.midi[i].b1 == 0 && g.midi[i].b2 == 64; released |= g.midi[i].b0 == 209 && g.midi[i].b1 == 0; }
+        CHECK(g.hanging() == 0 && centred && released, "Stop: the note ended, the bend centred, the pressure at 0");
+        const size_t again = g.midi.size();
+        g.p.play(0.6); g.block(256, SR);
+        CHECK(g.midi.size() > again && g.midi[again].b0 == 177 && g.midi[again].b1 == 101, "playing from 0.6 s: the bend range sent again first");
+    }
+
+    // 11. Following the host's tempo: at the take's own tempo the sound comes back sample for sample;
+    //     at twice the tempo the notes come twice as soon.
+    {
+        std::vector<float> x(48000);
+        for (size_t i = 0; i < x.size(); ++i) x[i] = (float) (0.3 * std::sin(2 * M_PI * 220.0 * i / 48000.0) + 0.2 * std::sin(2 * M_PI * 1234.5 * i / 48000.0));
+        const std::string snd = "{\"sounds\":[{\"wav\":\"" + b64(wavF32(48000, x)) + "\",\"start\":0}],\"length\":3,\"tempo\":[[0,0,120]],\"events\":[[0.5,144,60,100],[0.75,128,60,0]]}";
+        Rig same, plain;
+        load(same.p, snd); load(plain.p, snd);
+        plain.p.setFollowTempo(false);
+        double worst = 0.0, beats = 0.0;
+        for (int i = 0; i < 60; ++i)
+        {
+            same.block(512, SR, beatsAt(beats, 120.0));
+            HostClock h; h.valid = true; h.playing = true; h.seconds = beats * 0.5;
+            plain.block(512, SR, h);
+            for (int k = 0; k < 512; ++k) worst = std::max(worst, (double) std::fabs(same.l[k] - plain.l[k]));
+            beats += 512 / SR * 2.0;
+        }
+        CHECK(same.p.followingTempo() && std::fabs(same.p.rate() - 1.0) < 1e-9 && worst < 1e-5, "at the take's tempo: the stretch gives the sound back (worst %g)", worst);
+        CHECK(same.midi.size() == plain.midi.size() && same.midi.size() == 1 && same.midi[0].block == 46 && same.midi[0].block == plain.midi[0].block && same.midi[0].frame == plain.midi[0].frame,
+              "and the notes on the same frames");
+
+        Rig fast;
+        load(fast.p, snd);
+        beats = 0.0;
+        for (int i = 0; i < 30; ++i) { fast.block(1000, SR, beatsAt(beats, 240.0)); beats += 1000 / SR * 4.0; }   // 0 .. 0.625 s of host time
+        CHECK(fast.midi.size() == 2 && fast.midi[0].block == 12 && fast.midi[0].frame == 0 && fast.midi[1].block == 18 && fast.midi[1].frame == 0,
+              "at 240 BPM the note at take 0.5 s (beat 1) is at host 0.25 s, its end at 0.375 s (blocks %u, %u)",
+              fast.midi.empty() ? 0 : fast.midi[0].block, fast.midi.size() < 2 ? 0 : fast.midi[1].block);
+        CHECK(std::fabs(fast.p.rate() - 2.0) < 1e-9 && std::fabs(fast.p.at() - 1.25) < 1e-6, "twice as fast through the take (rate %g, at %g)", fast.p.rate(), fast.p.at());
+    }
+
+    // 12. Half the tempo keeps the pitch: a 1 kHz tone is still 1 kHz, and the take goes at half speed.
+    {
+        std::vector<float> x(96000);
+        for (size_t i = 0; i < x.size(); ++i) x[i] = (float) (0.5 * std::sin(2 * M_PI * 1000.0 * i / 48000.0));
+        Rig g;
+        load(g.p, "{\"sounds\":[{\"wav\":\"" + b64(wavF32(48000, x)) + "\",\"start\":0}],\"tempo\":[[0,0,120]],\"events\":[]}");
+        double beats = 0.0;
+        std::vector<float> out;
+        for (int i = 0; i < 100; ++i) { g.block(480, SR, beatsAt(beats, 60.0)); out.insert(out.end(), g.l.begin(), g.l.end()); beats += 480 / SR; }
+        int ups = 0;
+        double peak = 0.0;
+        for (size_t i = 4800; i < out.size(); ++i) { if (out[i - 1] < 0.0f && out[i] >= 0.0f) ++ups; peak = std::max(peak, (double) std::fabs(out[i])); }
+        const double hz = ups / ((out.size() - 4800) / SR);
+        CHECK(std::fabs(hz - 1000.0) < 20.0 && peak > 0.4 && peak < 0.6, "1 kHz at half the tempo is %g Hz, peak %g", hz, peak);
+        // The grains joined in phase: no beating, the level steady from one 10 ms window to the next.
+        double lo = 1e9, hi = 0.0;
+        for (size_t w = 4800; w + 480 <= out.size(); w += 480)
+        {
+            double e = 0.0;
+            for (size_t i = w; i < w + 480; ++i) e += out[i] * out[i];
+            e = std::sqrt(e / 480);
+            lo = std::min(lo, e); hi = std::max(hi, e);
+        }
+        CHECK(lo > 0.33 && hi < 0.38, "the level steady through the joins: RMS %g to %g (a steady 0.354)", lo, hi);
+        CHECK(std::fabs(g.p.at() - 0.5) < 0.01 && std::fabs(g.p.rate() - 0.5) < 1e-9, "a second of the host is half a second of the take (%g)", g.p.at());
+    }
+
+    // 13. Where the host is: from its beats when it gives them (DPF's CLAP frame is a count since the start, not a place).
+    {
+        HostClock c = takeplayer::hostClockFrom(true, 123456789, 48000.0, true, 3, 2, 960.0, 1920.0, 4.0, 120.0);
+        CHECK(c.hasBeats && std::fabs(c.beats - 9.5) < 1e-12 && std::fabs(c.seconds - 4.75) < 1e-12, "bar 3, beat 2 and a half, at 120: 9.5 beats, 4.75 s (%g, %g)", c.beats, c.seconds);
+        c = takeplayer::hostClockFrom(true, 96000, 48000.0, false, 1, 1, 0.0, 1920.0, 4.0, 120.0);
+        CHECK(! c.hasBeats && c.seconds == 2.0, "no beats: the frame count");
     }
 
     std::printf("%d checks, %d failures\n", gChecks, gFailures);

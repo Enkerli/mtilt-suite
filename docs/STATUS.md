@@ -51,7 +51,7 @@ plugin's own build files on 2026-12-13. Manufacturer is `Enke` throughout.
 |---|---|---|---|---|---|
 | **Consort** | `plugins/consort-dpf`; page in `apps/arranger` | DPF | `aumi Arrg` | Active. Chord channel 16 or 1 (#143). Old JUCE sessions in Linux LV2 and VST3 not yet confirmed | `plugins/consort-dpf/plugins/Consort/DistrhoPluginInfo.h#DISTRHO_PLUGIN_UNIQUE_ID Arrg` |
 | **GloriArp** | `plugins/gloriarp-dpf` | DPF | `aumi GlAr` | Active. Tap to play and Follow at once built 12-12. Its Mac build has not been run on a Mac (not confirmed either way) | `plugins/gloriarp-dpf/plugins/GloriArp/DistrhoPluginInfo.h#DISTRHO_PLUGIN_UNIQUE_ID GlAr` |
-| **Take Player** | `plugins/takeplayer-dpf`; page from `docs/excerpts` | DPF | `aumu TkPl` | New 12-14. Built and tested on Linux; Mac and iPad compiled by CI only; not yet opened in a host. Plays its sound and notes into the host (tested block by block, not yet heard) | `plugins/takeplayer-dpf/plugins/TakePlayer/DistrhoPluginInfo.h#DISTRHO_PLUGIN_UNIQUE_ID TkPl` |
+| **Take Player** | `plugins/takeplayer-dpf`; page from `docs/excerpts` | DPF | `aumu TkPl` | New 12-14. Built and tested on Linux; Mac and iPad compiled by CI only; not yet opened in a host. Plays all its sounds and its MIDI (bends, pressure, slide) into the host, at the host's tempo (12-19; tested block by block, not yet heard) | `plugins/takeplayer-dpf/plugins/TakePlayer/DistrhoPluginInfo.h#DISTRHO_PLUGIN_UNIQUE_ID TkPl` |
 | **Twirl** | [twirl-dpf](https://github.com/Enkerli/twirl-dpf); page in `apps/twirl` | DPF | `aumu Twrl` | Active. abc tunes in the Music box, chord channel, Walk through bar notation (#141, #142). Features frozen until playtests (PLAN_2027) | `twirl-dpf:plugins/Twirl/DistrhoPluginInfo.h#Twrl` |
 | **ProgGenie** | [progression-studio-plugin](https://github.com/Enkerli/progression-studio-plugin) (product name *Progression Studio*); page in `apps/progression-studio` | JUCE | `aumi Prst` | Steady. Tap to play panel on the page (12-12) | `progression-studio-plugin:CMakeLists.txt#PLUGIN_CODE  Prst` |
 | **Serpe** | [rhythm_pattern_explorer](https://github.com/Enkerli/rhythm_pattern_explorer); page in `apps/serpe` | JUCE | `aumi RPEd` | Steady | `rhythm_pattern_explorer:CMakeLists.txt#PLUGIN_CODE RPEd` |
@@ -65,7 +65,7 @@ plugin's own build files on 2026-12-13. Manufacturer is `Enke` throughout.
 | **Cushion** | inside Vane | JUCE | `aufx Cush` | Built; not yet heard | `vane:Cushion/Plugin/Plugin.cmake#Cush` |
 | **mvane yard** | [mvane-yard](https://github.com/Enkerli/mvane-yard) | C firmware | none (FM-1 firmware) | Active; docs at 0.21. Built only by CI | not rechecked |
 | **Web apps** | `apps/` | TypeScript | none | 14 apps on Pages | not rechecked |
-| **enkerli-juce** | [enkerli-juce](https://github.com/Enkerli/enkerli-juce) | JUCE foundation | none | Active. `MTILT Suite.pkg` built in CI from the Mac bundles of 12 pieces; unsigned until Developer ID secrets exist | `enkerli-juce:tools/ci-mac-bundles#Enkerli/twirl-dpf` |
+| **enkerli-juce** | [enkerli-juce](https://github.com/Enkerli/enkerli-juce) | JUCE foundation | none | Active. `MTILT Suite.pkg` built in CI from the Mac bundles of every piece in `tools/ci-builds` (the Take Player since 12-19); unsigned until Developer ID secrets exist | `enkerli-juce:tools/ci-builds#Enkerli/twirl-dpf` |
 | **enkerli-dpf** | not yet a repo | DPF foundation | none | In progress (extraction from the three DPF plugins) | none yet |
 | **The Swift line** | `enkerli-swift`, MelGen, ProgGenie (Swift), SwiftSerpe and seven more | Swift AUv3 | their own codes on purpose (ProgGenie `PgGn`, SwiftSerpe `Srpe`), so they can sit beside the JUCE builds | Parked 12-13 | `docs/LANDSCAPE_2026-12.md#Parked on 2026-12-13` |
 
@@ -117,7 +117,7 @@ ideas from [BACKLOG.md](BACKLOG.md) as they are added.
 | A plugin census across platforms | PLAN_2026-12 | Faded; §2 of this file covers the suite's own | | |
 | Livecoding written by a small model | PLAN_2026-12 | Parked | PLAN_2027 §7.7 | |
 | Twirl as a plugin everywhere, the iPad first | PLAN_2026-12 | Built 12-05; Windows not tried | not rechecked | |
-| CI for every plugin | PLAN_2026-12, PLAN_2027 §7.3 | Built 12-12; Mac zips for all 12 pieces | code | `enkerli-juce:tools/ci-mac-bundles#Enkerli/Flue` |
+| CI for every plugin | PLAN_2026-12, PLAN_2027 §7.3 | Built 12-12; Mac zips for all 12 pieces | code | `enkerli-juce:tools/ci-builds#Enkerli/Flue` |
 | A suite installer for the Mac | 12-13 | Built; unsigned | code | `enkerli-juce:.github/workflows/suite-pkg.yml` |
 | A headless Vane LV2 for MODEP on a Pi 5 | PLAN_2026-12 | Parked until the DPF task decides | Alex, 12-13 | |
 | A UX redesign across the suite | PLAN_2026-12 | Open, as landmarks from playtests | not rechecked | |

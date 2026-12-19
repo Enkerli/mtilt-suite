@@ -105,6 +105,8 @@
       const r = range[n.k] ?? (mpe && n.ch !== 0 && n.ch !== 15 ? 48 : 2);
       n.bend = span(bend[n.k], n, r);
       if (n.bend && !n.bend.some((b) => Math.abs(b.v) > 0.005)) n.bend = null;
+      n.bendRange = r;   // kept so the bend can be sent on as the file had it (the Take Player into a host)
+      n.pressPoly = !!poly[n.k + ":" + n.n];   // key pressure (poly aftertouch) rather than the channel's
       n.press = span(poly[n.k + ":" + n.n] || press[n.k], n);
       n.slide = span(slide[n.k], n);
     }
@@ -1496,7 +1498,7 @@ Made with the MTILT Suite player: https://enkerli.github.io/mtilt-suite/excerpts
     play.onclick = () => { if (audio.paused) audio.play().catch((e) => (status.textContent = "Playback: " + e.message)); else audio.pause(); };
     stop.onclick = () => { audio.pause(); setAt(0); follow(); redraw(); };
     seek.oninput = () => { setAt(+seek.value); follow(); redraw(); };
-    hear.onchange = () => { voice.muted = !hear.checked; root.querySelector(".vp-in-label").textContent = hear.checked ? "Voice input (you hear it with the sound)" : "Voice input (muted unless you turn it on)"; };
+    hear.onchange = () => { voice.muted = outside || !hear.checked; root.querySelector(".vp-in-label").textContent = hear.checked ? "Voice input (you hear it with the sound)" : "Voice input (muted unless you turn it on)"; feedChanged(); };
     labels.onchange = redraw;
     audio.addEventListener("play", () => { play.textContent = "Ⅱ Pause"; play.setAttribute("aria-label", "Pause"); follow(); for (const m of followers()) m.play().catch(() => {}); cancelAnimationFrame(raf); raf = requestAnimationFrame(frame); });
     audio.addEventListener("pause", () => { play.textContent = "▶ Play"; play.removeAttribute("aria-label"); for (const m of followers()) m.pause(); redraw(); });
@@ -1598,12 +1600,12 @@ Made with the MTILT Suite player: https://enkerli.github.io/mtilt-suite/excerpts
         try { await loadSound(e); } catch (err) { status.textContent = `${e.name} unavailable: ${err.message}`; }
       }
       for (const pa of partAudio) {
-        try { const buf = await fetchBuf(partsIn[pa.i].audio); pa.buf = buf; pa.el.src = URL.createObjectURL(new Blob([buf], { type: typeOf(partsIn[pa.i].audio) })); pa.wave = await peaksOf(buf); redraw(); }
+        try { const buf = await fetchBuf(partsIn[pa.i].audio); pa.buf = buf; pa.el.src = URL.createObjectURL(new Blob([buf], { type: typeOf(partsIn[pa.i].audio) })); feedChanged(); pa.wave = await peaksOf(buf); redraw(); }
         catch (e) { status.textContent = `Audio of ${partsIn[pa.i].name || "a part"} unavailable: ${e.message}`; }
       }
       if (data.input) {
         try {
-          const inBuf = await fetchBuf(data.input); s.inBuf = inBuf;
+          const inBuf = await fetchBuf(data.input); s.inBuf = inBuf; feedChanged();
           voice.src = URL.createObjectURL(new Blob([inBuf], { type: typeOf(data.input) }));
           inLane.hidden = false;
           s.inp = await peaksOf(inBuf); redraw();
@@ -1612,32 +1614,61 @@ Made with the MTILT Suite player: https://enkerli.github.io/mtilt-suite/excerpts
     })();
 
     // ── Playing through somebody else ──
-    // Inside the Take Player plugin the host plays the take: its sound on the plugin's output and its notes on
-    // its MIDI out (plugins/takeplayer-dpf/core/HostPlayback.hpp). The page still decides everything (the sound
-    // heard, where it begins, the timing, the parts shown) and hands the result over: hostFeed() is that result,
+    // Inside the Take Player plugin the host plays the take: its sounds on the plugin's output and its MIDI on
+    // its MIDI out (plugins/takeplayer-dpf/core/HostPlayback.hpp). The page still decides everything (the sounds
+    // heard, where each begins, the timing, the parts shown) and hands the result over: hostFeed() is that result,
     // and a "vp-feed" event on the player's root says it changed. setOutside(true) silences the page's own sound
     // (its clock keeps running, for the cursor); showAt(t) puts the cursor where the host is.
     function feedChanged() { root.dispatchEvent(new CustomEvent("vp-feed")); }
     function hostFeed() {
-      const snd = soundOf(heard), events = [];
+      const events = [], setup = [], seen = new Set(), ranges = new Map();
+      const add = (e) => { const key = e.join(); if (!seen.has(key)) { seen.add(key); events.push(e); } };   // notes sharing a channel share its bends
+      const b7 = (v) => Math.max(0, Math.min(127, Math.round(v * 127)));
       const m = s.midi;
       if (m) {
-        for (const n of m.notes) { const ch = n.ch & 15; events.push([n.t, 0x90 | ch, n.n, Math.max(1, Math.min(127, n.vel || 100))], [n.end, 0x80 | ch, n.n, 0]); }
+        for (const n of m.notes) {
+          const ch = n.ch & 15;
+          add([n.t, 0x90 | ch, n.n, Math.max(1, Math.min(127, n.vel || 100))]); add([n.end, 0x80 | ch, n.n, 0]);
+          // Each note's share of its channel's streams, as the parser kept them: bend (in semitones, back to
+          // 14 bits at the file's range), pressure (key or channel), slide (CC74).
+          if (n.bend) {
+            const r = n.bendRange || 2;
+            if (!ranges.has(ch)) ranges.set(ch, r);
+            for (const b of n.bend) { const v = Math.max(0, Math.min(16383, Math.round(8192 + (b.v / r) * 8192))); add([b.t, 0xe0 | ch, v & 127, v >> 7]); }
+          }
+          for (const p of n.press || []) add(n.pressPoly ? [p.t, 0xa0 | ch, n.n, b7(p.v)] : [p.t, 0xd0 | ch, b7(p.v)]);
+          for (const p of n.slide || []) add([p.t, 0xb0 | ch, 74, b7(p.v)]);
+        }
         // Breath (CC2) and expression (CC11) on the channel of their part's first note: the parser keeps their
-        // part, not their channel. Bends and pressure are drawn here but not sent yet.
+        // part, not their channel.
         const chOf = (part) => (m.notes.find((n) => part < 0 || n.part === part)?.ch ?? 0) & 15;
-        for (const p of m.cc || []) events.push([p.t, 0xb0 | chOf(p.part), 2, p.v]);
-        for (const p of m.expr || []) events.push([p.t, 0xb0 | chOf(p.part), 11, p.v]);
+        for (const p of m.cc || []) add([p.t, 0xb0 | chOf(p.part), 2, p.v]);
+        for (const p of m.expr || []) add([p.t, 0xb0 | chOf(p.part), 11, p.v]);
+        // A synth needs each bending channel's range before its bends mean what they meant here (RPN 0, then
+        // the null RPN so a stray data entry changes nothing). The shell sends this whenever playing starts.
+        for (const [ch, r] of ranges) {
+          const semis = Math.min(127, Math.floor(r)), cents = Math.min(99, Math.round((r - Math.floor(r)) * 100));
+          setup.push([0xb0 | ch, 101, 0], [0xb0 | ch, 100, 0], [0xb0 | ch, 6, semis], [0xb0 | ch, 38, cents], [0xb0 | ch, 101, 127], [0xb0 | ch, 100, 127]);
+        }
       }
-      // In time order, a note's end before another's start at the same moment.
-      events.sort((a, b) => a[0] - b[0] || (a[1] & 0xf0) - (b[1] & 0xf0));
-      const recorded = snd.real && snd.buf ? { bytes: snd.buf, offset: snd.offset, name: snd.name } : null;
-      return { sound: recorded, events: events.filter((e) => e[0] >= 0).map((e) => [Math.round(e[0] * 1e5) / 1e5, ...e.slice(1)]), length: s.total };
+      // In time order. At the same moment: a note's end, then what sets up the next (bend, pressure, controllers),
+      // then the note, then pressure on that very key (which means nothing before the key is down).
+      const rank = (e) => ({ 0x80: 0, 0x90: 2, 0xa0: 3 })[e[1] & 0xf0] ?? 1;
+      events.sort((a, b) => a[0] - b[0] || rank(a) - rank(b));
+      // Every sound the page would play, each marked heard or not: the one picked with Hear (the recording, or
+      // the sketch synth when the take has none), each part's own audio, and the voice input.
+      const sounds = [], heardSnd = soundOf(heard);
+      if (heardSnd.buf) sounds.push({ bytes: heardSnd.buf, offset: heardSnd.offset, name: heardSnd.name, on: !clockHidden(), sketch: !heardSnd.real });
+      for (const pa of partAudio) if (pa.buf) sounds.push({ bytes: pa.buf, offset: pa.offset, name: partsIn[pa.i].name || `Part ${pa.i + 1}`, on: !s.hidden.has(pa.i) });
+      if (s.inBuf) sounds.push({ bytes: s.inBuf, offset: 0, name: "Voice input", on: !!hear.checked });
+      const tempo = (m?.tempoMap || []).map((x) => [Math.round(x.sec * 1e5) / 1e5, x.beat, Math.round(x.bpm * 1e4) / 1e4]);
+      return { sounds, events: events.filter((e) => e[0] >= 0).map((e) => [Math.round(e[0] * 1e5) / 1e5, ...e.slice(1)]), setup, tempo, length: s.total };
     }
     function setOutside(on) {
       outside = !!on;
       hearMuted();
       for (const pa of partAudio) pa.el.muted = outside || s.hidden.has(pa.i);
+      voice.muted = outside || !hear.checked;   // the voice goes through the host too, when it's heard
     }
 
     const api = {

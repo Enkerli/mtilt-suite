@@ -10,9 +10,10 @@ const here = dirname(fileURLToPath(import.meta.url));   // (happy-dom's URL take
 const src = (f) => readFileSync(join(here, f), "utf8");
 
 // A type-0 MIDI file at 120 bpm (480 ticks a beat): notes as [beat, beats, pitch, channel], markers as [beat, text],
-// controllers as [beat, cc, value].
-function smf(notes, markers = [], ccs = []) {
+// controllers as [beat, cc, value], anything else as [beat, [bytes]].
+function smf(notes, markers = [], ccs = [], raw = []) {
   const ev = [];
+  for (const [b, bytes] of raw) ev.push([b * 480, bytes]);
   for (const [b, cc, v] of ccs) ev.push([b * 480, [0xb0, cc, v]]);
   for (const [b, len, p, ch = 0] of notes) { ev.push([b * 480, [0x90 | ch, p, 90]]); ev.push([(b + len) * 480, [0x80 | ch, p, 0]]); }
   for (const [b, text] of markers) { const t = [...new TextEncoder().encode(text)]; ev.push([b * 480, [0xff, 0x06, t.length, ...t]]); }
@@ -784,13 +785,29 @@ describe("playing through the host", () => {
   it("hands over the notes in time order, ends before starts, and the timing as set", async () => {
     const { root, api } = await mountTake(smf([[0, 1, 60], [1, 1, 64, 2]], [], [[0.5, 2, 80]]));
     const f = api.hostFeed();
-    expect(f.sound).toBe(null);   // a take with no recorded sound: its notes only (the sketch is the page's)
+    expect(f.sounds.every((x) => x.sketch)).toBe(true);   // no recorded sound: the sketch synth, where the page could make one
+    expect(f.tempo).toEqual([[0, 0, 120]]);
     expect(f.events).toEqual([[0, 0x90, 60, 90], [0.25, 0xb0, 2, 80], [0.5, 0x80, 60, 0], [0.5, 0x92, 64, 90], [1, 0x82, 64, 0]]);
     let told = 0;
     root.addEventListener("vp-feed", () => told++);
     api.setTiming(0.1, api.state.bpm);
     expect(told).toBe(1);
     expect(api.hostFeed().events[0]).toEqual([0.1, 0x90, 60, 90]);
+  });
+  it("hands over bends, pressure and slide as the file had them, with the bend range to send first", async () => {
+    // Channel 1: bend range 12 semitones (RPN 0), a bend up 3 semitones, channel pressure, slide; channel 2: key pressure.
+    const raw = [[0, [0xb1, 101, 0]], [0, [0xb1, 100, 0]], [0, [0xb1, 6, 12]], [0.5, [0xe1, 0x00, 0x50]], [0.5, [0xd1, 64]], [0.5, [0xb1, 74, 100]], [1, [0xa2, 67, 50]]];
+    const { api } = await mountTake(smf([[0, 2, 60, 1], [0, 2, 67, 2]], [], [], raw));
+    const { events, setup } = api.hostFeed();
+    expect(events).toContainEqual([0.25, 0xe1, 0x00, 0x50]);   // 14 bits back as they came: 3 of 12 semitones up
+    expect(events).toContainEqual([0.25, 0xd1, 64]);
+    expect(events).toContainEqual([0.25, 0xb1, 74, 100]);
+    expect(events).toContainEqual([0.5, 0xa2, 67, 50]);
+    expect(events.filter((e) => e[1] === 0xe1 && e[0] === 0.25).length).toBe(1);   // once, not once per note on the channel
+    expect(setup).toEqual([[0xb1, 101, 0], [0xb1, 100, 0], [0xb1, 6, 12], [0xb1, 38, 0], [0xb1, 101, 127], [0xb1, 100, 127]]);
+    // At the same moment: a key's pressure after its note-on, the bend before the note it bends.
+    const at0 = events.filter((e) => e[0] === 0).map((e) => e[1] & 0xf0);
+    expect(at0.indexOf(0x90)).toBeGreaterThan(at0.lastIndexOf(0xe0));
   });
   it("goes quiet, and shows where the host is", async () => {
     const { api } = await mountTake(smf([[0, 1, 60]]));

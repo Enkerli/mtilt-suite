@@ -258,8 +258,9 @@ no on/off yet (about 46 MB, as of the 13 December notes).
   to TestFlight is ready once an App Store Connect key is added.
 
 **Tried:** CI installed and uninstalled Flue on a runner. Nobody has run the
-uninstaller on a real Mac desktop. Mac packages are unsigned until Developer ID
-secrets exist. Linux and Windows have no library component or uninstaller yet.
+uninstaller on a real Mac desktop. Mac packages are signed and notarized by CI
+(the signing and notarization steps ran for every piece on 19 December).
+Linux and Windows have no library component or uninstaller yet.
 
 ### Docs and planning
 
@@ -338,8 +339,9 @@ before deleting or merging them.
   Twirl's abc tunes, and Keep in each piece.
 - **A real-device check of the library:** keep something in one piece, see it in
   another, on iPad and Mac, and across iCloud.
-- **Signing and TestFlight:** Developer ID secrets for signed Mac packages, and an
-  App Store Connect key, app records and a TestFlight group for cloud iPad builds.
+- **TestFlight for cloud iPad builds:** an App Store Connect API key as repository
+  secrets in enkerli-juce, app records and a TestFlight group. (Mac signing is
+  already in place: an earlier version of these notes wrongly listed it here.)
 - **Trying the uninstaller** on a real Mac.
 - Whether to merge the Linux/Windows installer options branch.
 - Whether to tag a release. No tags have been made.
