@@ -104,7 +104,7 @@ Chord progressions prepared ahead, ready to call up and play.
 
 - **Related pieces:** ProgGenie (generates and saves progressions); MIDIcurator
   (annotates them); Consort (arranges them); Twirl (bar notation, abc tunes);
-  mvane yard (ProgGenie on the device, [PLAN_2026-12.md](PLAN_2026-12.md)
+  mvane yard (ProgGenie on the device, [PLAN_2026-12.md](archive/PLAN_2026-12.md)
   row 4).
 - **Earlier work:** the shared Leadsheet / Progression type
   (`packages/theory/src/leadsheet.ts`, SMF round-trip in `@enkerli/midi`);
@@ -130,3 +130,28 @@ library and the Take Player.
   [handoff/STATE_OF_PLAY.md](handoff/STATE_OF_PLAY.md) and group takes
   ([handoff/GROUP_TAKES.md](handoff/GROUP_TAKES.md)). Best started after the
   takes branch merges.
+
+---
+
+## Added 2026-12-14: the "for later" list
+
+A second list Alex gave the same day, kept here in Alex's words so the backlog
+is in one place (it had been only in the project's notes until the
+documentation review of 2026-12-19). None of these is planned or started.
+Related pieces are a first guess, not a design.
+
+| # | Idea, in Alex's words | Touches |
+|---|---|---|
+| 8 | Green Apple Loops (with chords) in library | MIDIcurator (it already reads Apple Loops), the library |
+| 9 | Scale favourites | PickPCS, PitchFold, the scale library (item 4) |
+| 10 | Shared library as a piece to "install" or uninstall/remove | **Partly built 2026-12-19:** `mtilt-library install` and `uninstall`, and the Mac installers ([LIBRARY_SPEC.md](LIBRARY_SPEC.md) §12) |
+| 11 | Try Keep in Twirl | Twirl (Keep is built; this is a listening and playing session) |
+| 12 | Curves catalogue | DrawnQurve, Flue and the Breath Router (breath curves), Vane |
+| 13 | Selectively deleting library material | **Built 2026-12-19:** trash, restore and empty, in the Take Player and `mtilt-library` ([LIBRARY_SPEC.md](LIBRARY_SPEC.md) §11) |
+| 14 | Bulk edits in library | **Built 2026-12-19:** tag, rate, retitle many items at once, same places |
+| 15 | Sync system | The iCloud mirror exists for library items ([LIBRARY_SPEC.md](LIBRARY_SPEC.md) §9); take folders don't sync yet |
+| 16 | Uninstall Mac pieces | **Built 2026-12-19:** *Uninstall MTILT Suite* and `mtilt-library pieces remove`; not yet run on a real Mac desktop |
+| 17 | Local model to emulate multisample as a synth (with polylegato, etc.) | Vane, Frankensax, the MTILT model plan ([MTILT_MODEL_PLAN.md](MTILT_MODEL_PLAN.md)) |
+| 18 | Managing sample library (especially on iPad, because storage) | The library, the Take Player, iPad storage |
+| 19 | Plan for didactic material (e.g. modal interchange), drawing on open music textbooks (CC-licensed) for ideas without copying content; set theory is an example. No gatekept sequence. Emphasis on jazz, electronic music, DAW and DAW-free musicking | Item 2 (drop-2), PickPCS, ProgGenie, Consort, [TRAINING_PLAN.md](TRAINING_PLAN.md) |
+| 20 | Staff notation in the Take Player, with MusicXML (MXL) export: discoverable but not front and centre | The Take Player, `packages/musicxml` |

@@ -131,3 +131,11 @@ footer a { text-decoration: underline; }
 
 /* An embedded page (a thread's embed=): the excerpt player */
 .embed { display: block; width: 100%; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg); margin: 0 0 18px; }
+
+/* Documentation shelves (docgroup in site.md): a small heading over each group of doc cards */
+.docgroup { font-family: var(--sans); font-size: 17px; margin: 26px 0 10px; }
+.docgroup + .sub { margin-top: -4px; }
+
+/* Where a piece runs, under its blurb (runs= in site.md) */
+.card .runs { font-size: 13px; color: var(--ink2); margin: 8px 0 0; flex: 0 0 auto; }
+.card .runs span { color: var(--muted); }

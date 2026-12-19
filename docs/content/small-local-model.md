@@ -207,7 +207,7 @@ A first draft of that record is in [`packages/learner/src/choice.ts`](https://gi
 
 - **Adapting, not one taste:** the goal isn't to learn a single taste. The model should adapt to the idea, the take and the mood at hand. The choice record does this by keeping context with every choice and weighing past choices by how close their context is.
 - **The suite library as a feed:** the information architecture work makes the suite library a way to feed the model. But the library also holds many things you keep without enjoying them much, so a saved item counts as the weakest signal, and its tags and facets act as context rather than as a vote.
-- **ProgGenie and Consort are part of it:** ProgGenie's likes, cuts and ratings and Consort's version picks write the same choice record as tap-to-play.
+- **ProgGenie and Consort are part of it:** ProgGenie's likes, cuts and ratings and Consort's version picks write the same choice record as tap-to-play. (They do now: ProgGenie's ▲/▼ and 👍/👎, Consort's chord, melody and arrangement picks, and `msuite chords --choose`, which adds each pick to a `.choices.json` beside the taste file. Each keeps picks on the device until the musicker keeps them as a `choice-log` item.)
 - **A backdrop for Vane takes:** the Coral Flower approach in mvane-yard is interesting in itself, and there are saved takes. Coral Flower chords with GloriArp playing and some expression could make a backdrop for Vane takes through a wind controller, with a good sound (some of the firmware sounds work for you). Each Vane take over it is another take on one idea, which is what the model needs to tell what stays put from what is free.
 - **Takes in Consort:** takes from Vane soloing and from mvane-yard chording could come into Consort. A take holds more than its MIDI notes. With takes in the suite library and Consort reading the library, Consort could also reach abc tunes, SynthV projects, MusicXML scores and the like.
 - **Taste in context:** the library can keep taste in context. You might like stabs at the end of one phrase and held voices through another passage. The sound used for a lead line changes how you like the line itself. Much of a groove depends on context. The choice record now keeps the passage and the sound with each choice.
@@ -251,6 +251,10 @@ You settled the plan's eight open questions on December 13. The first two set ho
 6. **Pi and Mac:** the Pi plays and answers; the Mac learns and copies the models over. Before that, the answering engine has to run without its page.
 7. **A teaching view for MTILT:** shown on request, worded as what the musicker kept, never as a grade.
 8. **After Answer:** three takes on one idea first (next step 3), before choosing between breath taught by example and your feel.
+
+## The model above the learners, December 14
+
+The plan for MTILT the model itself (a small symbolic model taught by a larger open one, with personal layers per profile, and how takes become training data) is in [MTILT_MODEL_PLAN.md](https://github.com/Enkerli/mtilt-suite/blob/main/docs/MTILT_MODEL_PLAN.md).
 
 ## Sources
 

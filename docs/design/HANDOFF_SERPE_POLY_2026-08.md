@@ -1,7 +1,7 @@
 # Handoff: Serpe Poly Views & Explainability
 
 ## Overview
-Implements the four priority items from `docs/DESIGN_BRIEF.md` §3–4 for Serpe (and its Workspace module):
+Implements the four priority items from `docs/archive/DESIGN_BRIEF.md` §3–4 for Serpe (and its Workspace module):
 - **§3.1** Poly representation — concentric rings as the single primary view for *both* polyrhythm and polymeter; stacked rows demoted to an optional linear view.
 - **§3.2** A live per-lane trigger readout inside the view header.
 - **§3.3** Rename "Poly Lock" → **Lane alignment** (Polyrhythm / Polymeter), with one-line consequences and a proposed default flip.

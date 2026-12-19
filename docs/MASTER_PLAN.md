@@ -1,7 +1,7 @@
 # Master plan
 
 > **2026-08-07.** §4's immediate next actions predate the Diosynth direction.
-> Current sequencing lives in [`PRIORITIES_2026-08.md`](PRIORITIES_2026-08.md)
+> Current sequencing lives in [`PRIORITIES_2026-08.md`](archive/PRIORITIES_2026-08.md)
 > (refreshed 08-07) and the arc itself in [`WIND_JAM.md`](WIND_JAM.md). The
 > roadmap spine in §1 and the product layer in §2 still stand — what changed is
 > the order, not the destination.
@@ -80,7 +80,7 @@ piping, shortcuts, and modulation together.
 | Every tool headless | [HEADLESS.md](HEADLESS.md) inventory | ✅ Serpe → `@enkerli/upi`, ProgGenie → `@enkerli/proggen` (`msuite generate`); **remaining:** **DrawnQurve has no headless path**; CLI verbs for PitchFold / MIDIcurator |
 | Parameter exposure for modulation | protocol envelope | ✅ **shipped**: the parameter-manifest schema + `param` verb (Vane 36 params, Serpe) |
 | Keyboard + MIDI shortcuts | protocol routing | ✅ **shipped**: `@enkerli/control` + `msuite bind`; **remaining:** in-app control-map editor UI (Track B) |
-| Preset / pattern curation (your work) | `createLibraryBrowser` shipped ([UX_AUDIT.md](UX_AUDIT.md) §4 Q2), `@enkerli/library` model | content authoring — coding-light, see §2.4 |
+| Preset / pattern curation (your work) | `createLibraryBrowser` shipped ([UX_AUDIT.md](archive/UX_AUDIT.md) §4 Q2), `@enkerli/library` model | content authoring — coding-light, see §2.4 |
 
 **Tier B — new capability (the "wait" pile; scheduled, not started):**
 
@@ -266,7 +266,7 @@ material (a curated preset set *is* a lesson).
 ## 3. What this plan is deliberately not deciding yet
 
 - The three-vs-one design-system question — owned by the Design pass
-  ([UX_AUDIT.md](UX_AUDIT.md) §4), not this document.
+  ([UX_AUDIT.md](archive/UX_AUDIT.md) §4), not this document.
 - JUCE independence — owned by [JUCE_INDEPENDENCE.md](JUCE_INDEPENDENCE.md).
 - Anything gated on the Apple Developer account (live App-Group inbox) —
   tracked in the private plan doc §6, not re-opened here.

@@ -1,7 +1,7 @@
 # Repurposing Artiphon and ROLI hardware
 
 *Parked 2026-11-26 — planning for later, not current work. Nothing here
-overrides [PRIORITIES_2026-08.md](PRIORITIES_2026-08.md) or the integration
+overrides [PRIORITIES_2026-08.md](archive/PRIORITIES_2026-08.md) or the integration
 moratorium in [HANDOFF.md](../HANDOFF.md) §1. It inherits every rule in
 [CONVENTIONS.md](../CONVENTIONS.md), leftmost = LSB above all (see §4.1).*
 

@@ -7,7 +7,7 @@ are done; A4 and the C/D/E tracks are folded in below).
 
 > ## Refresh — 2026-08-07
 >
-> **The direction has changed, and it has a brief of its own: [`WIND_JAM.md`](WIND_JAM.md).**
+> **The direction has changed, and it has a brief of its own: [`WIND_JAM.md`](../WIND_JAM.md).**
 > Alex has moved his playing attention to the **Diosynth** windsynth — MIDI
 > much like the Sylphyo, plus USB-audio — and wants interactive accompaniment
 > and automated backing tracks around it. That reorders what is below more than

@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <rect x="16" y="16" width="992" height="992" rx="208" fill="#f5f2eb"></rect>
+  <rect x="16" y="16" width="992" height="992" rx="208" fill="none" stroke="#ddd6ca" stroke-width="12"></rect>
+  <!-- The Take Player: lanes side by side from one start line, and a play button (after the plugin's icon.png) -->
+  <line x1="164" y1="245" x2="164" y2="735" stroke="#9c4423" stroke-width="30" stroke-linecap="round"/>
+  <rect x="170" y="300" width="560" height="80" rx="40" fill="#3f76bd"/>
+  <rect x="170" y="450" width="700" height="80" rx="40" fill="#d4873b"/>
+  <rect x="170" y="600" width="450" height="80" rx="40" fill="#7a7066"/>
+  <circle cx="720" cy="720" r="160" fill="#9c4423"/>
+  <path d="M 680 630 L 820 720 L 680 810 Z" fill="#fbf6ee"/>
+</svg>

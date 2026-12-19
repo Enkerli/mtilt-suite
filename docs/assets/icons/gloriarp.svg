@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <rect x="16" y="16" width="992" height="992" rx="208" fill="#f5f2eb"></rect>
+  <rect x="16" y="16" width="992" height="992" rx="208" fill="none" stroke="#ddd6ca" stroke-width="12"></rect>
+  <!-- GloriArp: a chord (three stacked notes) unfolding into a line that ends in a glowing note (after the plugin's icon.png) -->
+  <path d="M 256 350 L 256 670" stroke="#2d2b27" stroke-width="34"/>
+  <path d="M 256 510 C 330 560 350 620 404 612 C 460 604 470 450 515 452 C 570 455 580 660 628 660 C 690 660 680 380 730 350 L 795 315" fill="none" stroke="#2d2b27" stroke-width="34" stroke-linecap="round"/>
+  <g fill="#fbfaf6" stroke="#2d2b27" stroke-width="20">
+    <circle cx="256" cy="350" r="45"/><circle cx="256" cy="510" r="45"/><circle cx="256" cy="670" r="45"/>
+    <circle cx="404" cy="612" r="30"/><circle cx="515" cy="452" r="37"/><circle cx="628" cy="660" r="30"/>
+  </g>
+  <circle cx="795" cy="315" r="58" fill="#cf8330" stroke="#2d2b27" stroke-width="20"/>
+  <g stroke="#2d2b27" stroke-width="22" stroke-linecap="round"><line x1="795" y1="190" x2="795" y2="228"/><line x1="858" y1="250" x2="885" y2="224"/><line x1="882" y1="315" x2="922" y2="315"/></g>
+</svg>

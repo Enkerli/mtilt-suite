@@ -369,31 +369,71 @@ runs where: [HEADLESS.md](https://github.com/Enkerli/mtilt-suite/blob/main/docs/
 ## Door 8 · "I make music in a DAW"
 
 A **DAW** (digital audio workstation — GarageBand, Logic, Ableton Live,
-Reaper, AUM on iPad…) can host suite tools as **plugins**: the same
+Bitwig, Reaper, AUM on iPad…) can host suite tools as **plugins**: the same
 interfaces you've seen above, docked inside your project, synced to its
-tempo and transport. Seven exist:
+tempo and transport. Most pieces have one:
 
-| Plugin | The same tool as… | Notes |
-|---|---|---|
-| ProgGenie | Door 1 | progressions follow the DAW's tempo; hears your MIDI keyboard |
-| MIDIcurator | Door 4 | clip auditioning rides the DAW's play button |
-| Serpe | Door 2 | the pattern engine drives your instruments |
-| PitchFold | Door 3 | folds any track's notes into a scale |
-| Suite Workspace | Door 6 | grooves leave as real MIDI; your hardware plays in |
-| Vane | — | the suite's own instrument: a breath-first synthesizer, happiest with a wind controller or any source of expressive, continuous control |
-| DrawnQurve | Door 5 | curves become automation for anything |
+| Plugin | What it does in a DAW |
+|---|---|
+| ProgGenie | progressions follow the DAW's tempo; hears your MIDI keyboard |
+| Consort | the version you picked plays with the DAW, a MIDI channel per part |
+| GloriArp | learns a groove from what you play, plays it over the chords you send |
+| MIDIcurator | clip auditioning rides the DAW's play button |
+| Serpe | the pattern engine drives your instruments |
+| PitchFold | folds any track's notes into a scale |
+| DrawnQurve | curves become notes or automation for anything |
+| Twirl | gestures loop as MIDI |
+| Take Player | plays a take into your project, following its tempo |
+| Suite Workspace | grooves leave as real MIDI; your hardware plays in |
+| Vane, Cushion | the suite's own instrument and its room |
+| Flue, RND Companion | a breath controller cleaned up; a Cymaforma RND synth driven and kept |
 
-They're free, like everything here. Formats: AU, VST3, and standalone
-apps on macOS; AUv3 on iPad; VST3/LV2 on Linux (plus CLAP for Vane and
-the Workspace). Building them from source is spelled out, per platform,
-in [BUILD.md](https://github.com/Enkerli/mtilt-suite/blob/main/BUILD.md) — and on iPad, run a plugin's standalone app
-once so the DAW notices it.
+They're free, like everything here. On a Mac they come as AU, VST3 and
+CLAP, with a standalone app, from an installer per piece; on iPad as AUv3;
+on Linux as LV2, VST3 and CLAP; on Windows, most as VST3 and CLAP.
+[Where each tool runs](doc.html?p=platforms) has the table, piece by piece,
+and building them from source is spelled out in
+[BUILD.md](https://github.com/Enkerli/mtilt-suite/blob/main/BUILD.md). On
+iPad, run a plugin's standalone app once so the DAW notices it.
+
+## Door 9 · "I have a tune and want to hear it as a section"
+
+Open **Consort**: <https://enkerli.github.io/mtilt-suite/apps/arranger/>
+
+Bring a tune (a lead sheet in MusicXML or abc, or a line you type), or type
+some chords and let Consort find a melody. Then pick a section: five saxes,
+a barbershop quartet, a choir, or lines against the melody. Consort offers
+several **versions** at each step and says in words how they differ; the one
+you pick teaches it your taste. Every version saves as a MIDI file as soon as
+it is made. If you'd rather start from what you hear than from what you
+read, try *Listen and choose*.
+
+## Door 10 · "I play a wind controller"
+
+Open **Vane**: <https://enkerli.github.io/mtilt-suite/apps/vane/> (Chrome or
+Edge for MIDI). Vane is played by **breath**: how hard you blow is how loud
+and how bright it sounds, and pressure and slide shape each note. If your
+controller's breath is jumpy or stepped, put the **Breath Router** (or Flue,
+its plugin) in between. In a DAW, put **Cushion** after Vane for a warm room.
+The [mvane yard](https://enkerli.github.io/mvane-yard/) firmware does much the
+same on the FM-1, a small synth you hold.
+
+## Door 11 · "I want to keep what I just played"
+
+You don't need to have pressed record. In Vane, Twirl, Serpe, GloriArp and
+RND Companion, press **Keep** and the last stretch you played becomes a
+**take**: the notes, the breath or gesture, the sound. Takes go to the
+**shared library**, where every piece can find them. Open the **Take Player**
+(<https://enkerli.github.io/mtilt-suite/excerpts/lab.html>, or its plugin) to
+see a take as lanes side by side, play it, rate and tag it, add a sound of your
+own, or share it as a `.zip`. [The shared library](doc.html?p=library-guide)
+explains where takes live and what stays private.
 
 ---
 
 ## How the pieces talk to each other
 
-No magic, four mechanisms, all inspectable:
+No magic, five mechanisms, all inspectable:
 
 1. **MIDI files** (`.mid`) — the paper mail. ProgGenie exports one,
    MIDIcurator imports it; the suite tucks the full chord information
@@ -407,28 +447,37 @@ No magic, four mechanisms, all inspectable:
    command-line pipeline feed a browser tab on the same machine.
    Chrome is the reliable browser for this one; the details and rough
    edges are honestly listed in [BUILD.md](https://github.com/Enkerli/mtilt-suite/blob/main/BUILD.md#3-connecting-the-deployed-workspace-to-your-local-machine-the-bridge).
+5. **The shared library** — one folder every plugin and app reads and
+   writes: takes, progressions, styles. Keep something in one piece and
+   find it in another ([the shared library](doc.html?p=library-guide)).
 
 ## Where your things live
 
-Saved progressions, styles, patterns, and settings stay in your
-browser's local storage, on your machine — clearing the browser's site
-data clears them, and exporting (MIDI or JSON files) is the durable copy.
-The **Library** button in each app browses what you've saved. In plugins,
-your work saves with the DAW project. The chord statistics ProgGenie
-draws on are *derived numbers* (which chord follows which, how often) —
-the underlying songbooks are not included, browsable, or reproducible
-from them.
+**In a browser**, saved progressions, styles, patterns, and settings stay
+in your browser's own storage, on your machine — clearing the browser's
+site data clears them, and exporting (MIDI or JSON files) is the durable
+copy. The **Library** button in each app browses what you've saved.
+
+**In plugins and apps**, what you keep goes to the suite's **shared
+library**, one folder every piece reads, and takes to a Takes folder beside
+it. On an iPad the suite's apps share it; with iCloud Drive it is mirrored
+between your devices. Nothing is ever written over, and nothing is sent
+anywhere else. [The shared library](doc.html?p=library-guide) says where it
+is and how to tidy it.
+
+The chord statistics ProgGenie draws on are *derived numbers* (which chord
+follows which, how often) — the underlying songbooks are not included,
+browsable, or reproducible from them.
 
 ## Comfort
 
-Every app shares the same top-right controls: **Display and play**, the
-**MIDI** status and, where an app saves things, the **Library**. Display and
-play holds your colour scheme, text size, spacing and motion. Each starts on
-System (your device's own setting), and a choice you make there holds in
-every suite app on this device. Nothing about it is sent anywhere.
-Controls are keyboard-reachable, color never carries a meaning by
-itself, and touch targets are sized for fingers. If something here falls
-short for you, that's a bug worth reporting, not a fact of life.
+The suite's apps have a **Display and play** panel: light or dark, text size,
+spacing, and motion, and your choice carries across the suite's apps. You
+can also turn off single-key shortcuts everywhere, if you use a screen
+reader or type into fields a lot. Controls are keyboard-reachable, the
+keyboard focus always shows, color never carries a meaning by itself, and
+touch targets are sized for fingers. If something here falls short for
+you, that's a bug worth reporting, not a fact of life.
 
 ---
 

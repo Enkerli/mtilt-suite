@@ -13,7 +13,7 @@ They are intended to:
 
 ## 📐 Architecture & System Design
 
-### [`ARCHITECTURE.md`](./ARCHITECTURE.md)
+### [`ARCHITECTURE.md`](ARCHITECTURE.md)
 **High-level system architecture and invariants**
 
 Start here if you want to understand:
@@ -29,7 +29,7 @@ This document defines the **non-negotiable principles** that guide all developme
 
 ## 🎼 Harmonic Analysis & Spelling
 
-### [`HARMONY_ENGINE.md`](./HARMONY_ENGINE.md)
+### [`HARMONY_ENGINE.md`](HARMONY_ENGINE.md)
 **Chord detection, edge cases, and enharmonic spelling**
 
 Read this if you are working on:
@@ -48,7 +48,7 @@ This document includes:
 
 ## ✂️ Segmentation & Harmonic Scopes
 
-### [`SEGMENTATION.md`](./SEGMENTATION.md)
+### [`SEGMENTATION.md`](SEGMENTATION.md)
 **Explicit segmentation and the planned “scissors” tool**
 
 Read this if you are implementing:
@@ -66,7 +66,7 @@ It explains:
 
 ## 🧾 Embedded MIDI Metadata
 
-### [`METADATA_MIDI.md`](./METADATA_MIDI.md)
+### [`METADATA_MIDI.md`](METADATA_MIDI.md)
 **How MIDIcurator encodes segments, chords, and provenance inside MIDI files**
 
 Read this if you are working on:
@@ -86,7 +86,7 @@ This document defines:
 
 ## 🧭 Research, Open Questions & Known Issues
 
-### [`OPEN_NOTES.md`](./OPEN_NOTES.md)
+### [`OPEN_NOTES.md`](OPEN_NOTES.md)
 **Exploratory ideas, design debt, and unresolved questions**
 
 Read this if you want context on:

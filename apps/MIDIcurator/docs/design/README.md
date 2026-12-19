@@ -340,8 +340,8 @@ Every artifact connects to **#MTILT** (Music Tech: Inclusive Learning & Teaching
 - **[../../OPEN_NOTES.md](../OPEN_NOTES.md)** — Research directions, design debt
 
 ### Implementation
-- **[../../src/components/](../../src/components/)** — UI components (MidiCurator.tsx, PianoRoll.tsx, etc.)
-- **[../../src/lib/](../../src/lib/)** — Pure musical logic (chord-detect.ts, chord-dictionary.ts)
+- **[../../src/components/](../../src/components)** — UI components (MidiCurator.tsx, PianoRoll.tsx, etc.)
+- **[../../src/lib/](../../src/lib)** — Pure musical logic (chord-detect.ts, chord-dictionary.ts)
 - **[../../src/App.css](../../src/App.css)** — Design tokens (colors, spacing, typography)
 
 ### Roadmap & Planning

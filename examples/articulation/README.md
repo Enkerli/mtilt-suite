@@ -47,7 +47,7 @@ case that wants it most: which hi-hats ring and which choke.
 | `hat-alternate` | `E(8,16)LS(4){10}` | every other hit rings |
 | `hat-backbeat` | `E(8,16)LS(4){1000}` | one ring in four, overlapping the next hit |
 
-**`LS(r){mask}` is a PROPOSAL, not settled** — see `docs/PRIORITIES_2026-08.md`
+**`LS(r){mask}` is a PROPOSAL, not settled** — see `docs/archive/PRIORITIES_2026-08.md`
 N1b. It extends the durational notation that already exists rather than adding a
 second one, and its mask is indexed over ONSETS (cycling), unlike the `{…}`
 accent prefix which is per step: a rest has no duration to lengthen.

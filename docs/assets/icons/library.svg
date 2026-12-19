@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <rect x="16" y="16" width="992" height="992" rx="208" fill="#f5f2eb"></rect>
+  <rect x="16" y="16" width="992" height="992" rx="208" fill="none" stroke="#ddd6ca" stroke-width="12"></rect>
+  <!-- The shared library: items standing on one shelf, one of them a take (lanes), one marked with a small note beside it -->
+  <line x1="170" y1="790" x2="854" y2="790" stroke="#2d2b27" stroke-width="30" stroke-linecap="round"/>
+  <rect x="210" y="330" width="120" height="440" rx="16" fill="#2f6c70"/>
+  <rect x="350" y="400" width="120" height="370" rx="16" fill="#5b5f9e"/>
+  <rect x="490" y="280" width="180" height="490" rx="16" fill="#fbfaf6" stroke="#2d2b27" stroke-width="18"/>
+  <rect x="520" y="340" width="100" height="34" rx="17" fill="#3f76bd"/>
+  <rect x="520" y="400" width="125" height="34" rx="17" fill="#d4873b"/>
+  <rect x="520" y="460" width="80" height="34" rx="17" fill="#7a7066"/>
+  <rect x="690" y="360" width="120" height="410" rx="16" fill="#c2683a"/>
+  <path d="M 700 250 L 800 250 L 800 320 L 760 320 L 735 345 L 735 320 L 700 320 Z" fill="#fbfaf6" stroke="#2d2b27" stroke-width="14" stroke-linejoin="round"/>
+</svg>

@@ -13,7 +13,7 @@ which also run **inside audio-plugin windows** (JUCE WebViews) on macOS and
 iPadOS, plus a CLI. Public domain, no accounts, no uploads; work stays in the
 user's browser.
 
-**Read [INTENT.md §B](INTENT.md) before designing anything.** It is short and it
+**Read [INTENT.md §B](../INTENT.md) before designing anything.** It is short and it
 is the part that cannot be recovered from the code. The headline:
 
 - **Smidgen** — Alex's coinage for *semi-generative musicking*. The machine goes
@@ -33,14 +33,14 @@ is the part that cannot be recovered from the code. The headline:
   with your materials out, where play is how the work gets done.
 
 **Copy tone is a hard constraint**: plain and humble, no hype, no overpromising,
-never framed around "songs". All site copy lives in [site.md](site.md).
+never framed around "songs". All site copy lives in [site.md](../site.md).
 
 ---
 
 ## 2. What must not be redesigned away
 
 These are settled decisions, each re-litigated at least once by someone who did
-not know they were decisions. Full list in [INTENT.md §D](INTENT.md).
+not know they were decisions. Full list in [INTENT.md §D](../INTENT.md).
 
 | | |
 |---|---|
@@ -114,9 +114,9 @@ nature of an accent is currently invisible.
 A commitment, not a compliance exercise (INTENT B6): the documentation should
 work as a welcome **and** leave room for unplanned exploration.
 
-- [A11Y_AUDIT](A11Y_AUDIT.md) — automated (axe), clean on the ten apps that
+- [A11Y_AUDIT](../A11Y_AUDIT.md) — automated (axe), clean on the ten apps that
   existed 2026-07-11, both themes, keyboard, 24px targets.
-- [A11Y_TEST_PLAN](A11Y_TEST_PLAN.md) — the manual counterpart (screen reader,
+- [A11Y_TEST_PLAN](../A11Y_TEST_PLAN.md) — the manual counterpart (screen reader,
   keyboard-only, magnification, **cognitive** barriers). **Never run.**
 - **`workspace` has been through neither** — it shipped after both.
 
@@ -178,7 +178,7 @@ packages/ui/            the design system — DESIGN.md, tokens, components/
 apps/style-gallery/     every token and component in one page — best first stop
 apps/                   the eleven apps
 docs/INTENT.md          §B the brief, §D settled decisions, §H parked ideas
-docs/UX_AUDIT.md        the previous UX pass
+docs/archive/UX_AUDIT.md        the previous UX pass
 docs/TRAINING_PLAN.md   how a newcomer is meant to arrive (Part A)
 docs/site.md            all site copy
 ```

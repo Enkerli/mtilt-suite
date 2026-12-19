@@ -56,7 +56,7 @@ plugin's own build files on 2026-12-13. Manufacturer is `Enke` throughout.
 | **ProgGenie** | [progression-studio-plugin](https://github.com/Enkerli/progression-studio-plugin) (product name *Progression Studio*); page in `apps/progression-studio` | JUCE | `aumi Prst` | Steady. Tap to play panel on the page (12-12) | `progression-studio-plugin:CMakeLists.txt#PLUGIN_CODE  Prst` |
 | **Serpe** | [rhythm_pattern_explorer](https://github.com/Enkerli/rhythm_pattern_explorer); page in `apps/serpe` | JUCE | `aumi RPEd` | Steady | `rhythm_pattern_explorer:CMakeLists.txt#PLUGIN_CODE RPEd` |
 | **PitchFold** | [PitchFold](https://github.com/Enkerli/PitchFold) | JUCE | `aumi Pqf1` | Steady | `pitchfold:CMakeLists.txt#Pqf1` |
-| **MIDIcurator** | `apps/MIDIcurator`; plugin [midicurator-plugin](https://github.com/Enkerli/midicurator-plugin) | JUCE | `aumi Mcur` | Steady. Reads the shared library (12-12); does not write it yet | `midicurator-plugin:CMakeLists.txt#PLUGIN_CODE  Mcur` |
+| **MIDIcurator** | `apps/MIDIcurator`; plugin [midicurator-plugin](https://github.com/Enkerli/midicurator-plugin) | JUCE | `aumi Mcur` | Steady. Reads the shared library (12-12) and writes learned styles to it (12-19 release notes); shows edits, hides the trash | `midicurator-plugin:CMakeLists.txt#PLUGIN_CODE  Mcur` |
 | **Suite Workspace** | `apps/workspace`; plugin [workspace-plugin](https://github.com/Enkerli/workspace-plugin) | JUCE | `aumi Wksp` | Steady | `workspace-plugin:CMakeLists.txt#PLUGIN_CODE  Wksp` |
 | **DrawnQurve** | [DrawnQurve](https://github.com/Enkerli/DrawnQurve) | JUCE | `aumi Dqau` | Steady. Its framework waits on a decision (LANDSCAPE §9.2) | `DrawnQurve:CMakeLists.txt#Dqau` |
 | **RND Companion** | [rnd-companion](https://github.com/Enkerli/rnd-companion) | JUCE | `aumi Rndc`; the probe `aumi Rsxp` | Steady | `rnd-companion:CMakeLists.txt#Rndc` |
@@ -65,8 +65,8 @@ plugin's own build files on 2026-12-13. Manufacturer is `Enke` throughout.
 | **Cushion** | inside Vane | JUCE | `aufx Cush` | Built; not yet heard | `vane:Cushion/Plugin/Plugin.cmake#Cush` |
 | **mvane yard** | [mvane-yard](https://github.com/Enkerli/mvane-yard) | C firmware | none (FM-1 firmware) | Active; docs at 0.21. Built only by CI | not rechecked |
 | **Web apps** | `apps/` | TypeScript | none | 14 apps on Pages | not rechecked |
-| **enkerli-juce** | [enkerli-juce](https://github.com/Enkerli/enkerli-juce) | JUCE foundation | none | Active. `MTILT Suite.pkg` built in CI from the Mac bundles of every piece in `tools/ci-builds` (the Take Player since 12-19); unsigned until Developer ID secrets exist | `enkerli-juce:tools/ci-builds#Enkerli/twirl-dpf` |
-| **enkerli-dpf** | not yet a repo | DPF foundation | none | In progress (extraction from the three DPF plugins) | none yet |
+| **enkerli-juce** | [enkerli-juce](https://github.com/Enkerli/enkerli-juce) | JUCE foundation | none | Active. `MTILT Suite.pkg` built in CI from the Mac bundles of every piece in `tools/ci-builds` (the Take Player since 12-19); signed and notarized in CI (checked 12-19); an installer per piece on Mac, Linux and Windows | `enkerli-juce:tools/ci-builds#Enkerli/twirl-dpf` |
+| **enkerli-dpf** | [enkerli-dpf](https://github.com/Enkerli/enkerli-dpf), a submodule at `plugins/enkerli-dpf` | DPF foundation | none | Built: extracted 12-13, shared by Twirl, Consort, GloriArp and the Take Player. Still to do: one CMake identity function, a shared PageApple.mm | none yet |
 | **The Swift line** | `enkerli-swift`, MelGen, ProgGenie (Swift), SwiftSerpe and seven more | Swift AUv3 | their own codes on purpose (ProgGenie `PgGn`, SwiftSerpe `Srpe`), so they can sit beside the JUCE builds | Parked 12-13 | `docs/LANDSCAPE_2026-12.md#Parked on 2026-12-13` |
 
 ## 3. Work under way
@@ -78,9 +78,9 @@ pull request or commit, when it lands.
 |---|---|---|
 | A note in the suite docs that the Swift line is parked | Built | commit 72eb558 |
 | Archiving quiet repositories | In progress | coordinator, 12-13 |
-| Extracting `enkerli-dpf` from Twirl, Consort and GloriArp | In progress | coordinator, 12-13 |
-| Choice records from ProgGenie's likes and cuts, Consort's version picks and harmonize's taste updates | In progress (only tap to play writes them today) | code: `apps/progression-studio/src/tapChords.js`, GloriArp's page |
-| MIDIcurator writes the shared folder, then ProgGenie saves progressions there | In progress | coordinator, 12-13 |
+| Extracting `enkerli-dpf` from Twirl, Consort and GloriArp | Built: its own repository (12-13) | release notes 12-19 |
+| Choice records from ProgGenie's likes and cuts, Consort's version picks and harmonize's taste updates | Built for Consort's picks (`apps/arranger/src/choices.js`), ProgGenie's likes and cuts (`apps/progression-studio/src/curationChoices.js`) and tap to play; harmonize's taste updates not checked (12-19) | code, 12-19 |
+| MIDIcurator writes the shared folder, then ProgGenie saves progressions there | Built (both write it, release notes 12-19) | release notes 12-19 |
 | README pointers in MIDIcurator, PickPCS and Exquisite fingerings | In progress; MIDIcurator's is on its main, and that repository is archived (12-13) | MIDIcurator commits 2520927, cb14713 |
 | Pruning merged branches in mtilt-suite, Vane, Serpe and twirl-dpf | In progress; Alex sees the list before anything is deleted | coordinator, 12-13 |
 | This ledger, SUITE_MAP's codes, MIDIcurator's roadmap | In progress (branch `docs/status-ledger`) | this file |
@@ -94,7 +94,7 @@ ideas from [BACKLOG.md](BACKLOG.md) as they are added.
 |---|---|---|---|---|
 | Serpe plugin sends UPI straight to the C++ engine | HANDOFF | Built; a handful of parity rows partial or lost | not rechecked | |
 | A content model for the library | HANDOFF, LIBRARY_SPEC | Built; written by GloriArp and Vane, read by MIDIcurator and the Take Player | code | `packages/library/src/index.ts#export const KINDS` |
-| The choice record | SMALL_LOCAL_MODEL | Built as a draft; written only by tap to play (GloriArp, ProgGenie's page) | code | `packages/learner/src/choice.ts`, `apps/progression-studio/src/tapChords.js#choiceLogItem` |
+| The choice record | SMALL_LOCAL_MODEL | Built as a draft; written by Consort, ProgGenie (likes, cuts, tap to play) and GloriArp (12-19) | code | `packages/learner/src/choice.ts`, `apps/progression-studio/src/tapChords.js#choiceLogItem` |
 | ProgGenie to MIDIcurator inbox through an App Group | HANDOFF | Open; waits on the Apple account | not rechecked | |
 | PWA packaging, Safari WebMIDI | HANDOFF | Parked 07-01 | not rechecked | |
 | A VoiceOver pass on real pages | HANDOFF §7 | Open; test plans exist, no pass recorded | code | `docs/A11Y_TEST_PLAN.md` |
@@ -118,7 +118,7 @@ ideas from [BACKLOG.md](BACKLOG.md) as they are added.
 | Livecoding written by a small model | PLAN_2026-12 | Parked | PLAN_2027 §7.7 | |
 | Twirl as a plugin everywhere, the iPad first | PLAN_2026-12 | Built 12-05; Windows not tried | not rechecked | |
 | CI for every plugin | PLAN_2026-12, PLAN_2027 §7.3 | Built 12-12; Mac zips for all 12 pieces | code | `enkerli-juce:tools/ci-builds#Enkerli/Flue` |
-| A suite installer for the Mac | 12-13 | Built; unsigned | code | `enkerli-juce:.github/workflows/suite-pkg.yml` |
+| A suite installer for the Mac | 12-13 | Built; signed and notarized in CI (12-19) | code | `enkerli-juce:.github/workflows/suite-pkg.yml` |
 | A headless Vane LV2 for MODEP on a Pi 5 | PLAN_2026-12 | Parked until the DPF task decides | Alex, 12-13 | |
 | A UX redesign across the suite | PLAN_2026-12 | Open, as landmarks from playtests | not rechecked | |
 | Consort reads and writes MusicXML; .svp both ways | PLAN_2026-12 | Built (#92, #114, #117); not heard in SynthV | PR | |
@@ -150,6 +150,19 @@ ideas from [BACKLOG.md](BACKLOG.md) as they are added.
 | Prepping setlists and chordpads and scale lists for modulation/transposition | [BACKLOG](BACKLOG.md) §5 | Open | Alex, 12-14 | |
 | Prepared chord progs | [BACKLOG](BACKLOG.md) §6 | Open | Alex, 12-14 | |
 | Leadsheets as takes | [BACKLOG](BACKLOG.md) §7 | Open | Alex, 12-14 | |
+| Green Apple Loops (with chords) in library | [BACKLOG](BACKLOG.md) §8 | Open | Alex, 12-14; status 12-19 | |
+| Scale favourites | [BACKLOG](BACKLOG.md) §9 | Open | Alex, 12-14; status 12-19 | |
+| Shared library as a piece to install or remove | [BACKLOG](BACKLOG.md) §10 | Built 12-19 (`mtilt-library install`/`uninstall`, Mac installers); not run on a real Mac desktop | Alex, 12-14; status 12-19 | |
+| Try Keep in Twirl | [BACKLOG](BACKLOG.md) §11 | Open: Keep is built, nobody has played with it | Alex, 12-14; status 12-19 | |
+| Curves catalogue | [BACKLOG](BACKLOG.md) §12 | Open | Alex, 12-14; status 12-19 | |
+| Selectively deleting library material | [BACKLOG](BACKLOG.md) §13 | Built 12-19 (trash, restore, empty) | Alex, 12-14; status 12-19 | |
+| Bulk edits in library | [BACKLOG](BACKLOG.md) §14 | Built 12-19 | Alex, 12-14; status 12-19 | |
+| Sync system | [BACKLOG](BACKLOG.md) §15 | Partly: library items mirror through iCloud; take folders don't | Alex, 12-14; status 12-19 | |
+| Uninstall Mac pieces | [BACKLOG](BACKLOG.md) §16 | Built 12-19; not run on a real Mac desktop | Alex, 12-14; status 12-19 | |
+| Local model to emulate a multisample as a synth | [BACKLOG](BACKLOG.md) §17 | Open | Alex, 12-14; status 12-19 | |
+| Managing a sample library (iPad storage) | [BACKLOG](BACKLOG.md) §18 | Open | Alex, 12-14; status 12-19 | |
+| A plan for didactic material | [BACKLOG](BACKLOG.md) §19 | Open | Alex, 12-14; status 12-19 | |
+| Staff notation and MusicXML export in the Take Player | [BACKLOG](BACKLOG.md) §20 | Open | Alex, 12-14; status 12-19 | |
 
 ## 5. Per-piece roadmaps
 

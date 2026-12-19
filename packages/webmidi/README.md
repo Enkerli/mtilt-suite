@@ -39,6 +39,6 @@ unit-testable with a fake.
 
 This wrapper is **CC0-1.0 (Public Domain)**, like the rest of the suite. It
 depends on **WEBMIDI.js (Apache-2.0)**, which keeps its own license; that license
-and attribution are reproduced in [`THIRD_PARTY_LICENSES.md`](./THIRD_PARTY_LICENSES.md)
+and attribution are reproduced in [`THIRD_PARTY_LICENSES.md`](THIRD_PARTY_LICENSES.md)
 and must travel with any bundle that includes the library (including the deployed
 webapps). The suite's own apps and plugins remain Public Domain.

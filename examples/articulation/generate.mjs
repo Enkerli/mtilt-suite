@@ -53,7 +53,7 @@ const melodic = [
 //    one; the {mask} form says WHICH onsets are long, which is the only way to
 //    reach an EVEN grid — LS alone reads the pattern's own intervals, and
 //    E(8,16) has none to read. This is the open-hat/closed-hat case, and it is
-//    a PROPOSED spelling (docs/PRIORITIES_2026-08.md N1b), not settled.
+//    a PROPOSED spelling (docs/archive/PRIORITIES_2026-08.md N1b), not settled.
 const durational = [
   ["hat-flat.mid",   "E(8,16)",           "every hit the same — LS has nothing to say here"],
   ["hat-alternate.mid", "E(8,16)LS(4){10}",  "every other hit rings"],
