@@ -1,0 +1,24 @@
+/* The suite's web fonts, served from this site instead of Google Fonts.
+ *
+ * Security and privacy audit 2026-12-13, finding 4: loading fonts from
+ * fonts.googleapis.com told Google every visitor's IP address, and was one more
+ * outside server a page depended on. These are the same families, Latin subset
+ * (which covers French), from the @fontsource npm packages. All are under the
+ * SIL Open Font License 1.1 (OFL.txt beside this file). Offline, a page that
+ * cannot reach this file falls back to the system fonts named after each family.
+ */
+@font-face { font-family: "Inter Tight"; font-style: normal; font-weight: 400; font-display: swap; src: url("inter-tight-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "Inter Tight"; font-style: normal; font-weight: 500; font-display: swap; src: url("inter-tight-latin-500-normal.woff2") format("woff2"); }
+@font-face { font-family: "Inter Tight"; font-style: normal; font-weight: 600; font-display: swap; src: url("inter-tight-latin-600-normal.woff2") format("woff2"); }
+@font-face { font-family: "Inter Tight"; font-style: normal; font-weight: 700; font-display: swap; src: url("inter-tight-latin-700-normal.woff2") format("woff2"); }
+@font-face { font-family: "Inter"; font-style: normal; font-weight: 400; font-display: swap; src: url("inter-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "Inter"; font-style: normal; font-weight: 500; font-display: swap; src: url("inter-latin-500-normal.woff2") format("woff2"); }
+@font-face { font-family: "Inter"; font-style: normal; font-weight: 600; font-display: swap; src: url("inter-latin-600-normal.woff2") format("woff2"); }
+@font-face { font-family: "JetBrains Mono"; font-style: normal; font-weight: 400; font-display: swap; src: url("jetbrains-mono-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "JetBrains Mono"; font-style: normal; font-weight: 500; font-display: swap; src: url("jetbrains-mono-latin-500-normal.woff2") format("woff2"); }
+@font-face { font-family: "JetBrains Mono"; font-style: normal; font-weight: 600; font-display: swap; src: url("jetbrains-mono-latin-600-normal.woff2") format("woff2"); }
+@font-face { font-family: "Caveat"; font-style: normal; font-weight: 600; font-display: swap; src: url("caveat-latin-600-normal.woff2") format("woff2"); }
+@font-face { font-family: "Domine"; font-style: normal; font-weight: 500; font-display: swap; src: url("domine-latin-500-normal.woff2") format("woff2"); }
+@font-face { font-family: "Domine"; font-style: normal; font-weight: 600; font-display: swap; src: url("domine-latin-600-normal.woff2") format("woff2"); }
+/* Inter Tight italic, used by one audit page. */
+@font-face { font-family: "Inter Tight"; font-style: italic; font-weight: 400; font-display: swap; src: url("inter-tight-latin-400-italic.woff2") format("woff2"); }

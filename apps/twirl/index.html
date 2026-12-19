@@ -11,9 +11,8 @@
   // applied before first paint so Twirl matches the other apps. No choice = follow the OS.
   try { const t = localStorage.getItem("enkerli.theme"); if (t === "light" || t === "dark") document.documentElement.dataset.theme = t; } catch (_) {}
 </script>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat:wght@600&family=Inter+Tight:wght@400;600&family=JetBrains+Mono:wght@400&display=swap">
+<!-- Self-hosted fonts, no request to Google (security audit 2026-12-13, finding 4). -->
+<link rel="stylesheet" href="../../fonts/fonts.css">
 <style>
 /*
  * Twirl — a gesture toy. Public Domain (CC0-1.0), like the rest of the suite.
