@@ -194,6 +194,16 @@ int main(int argc, char** argv)
             fs::remove(here / "items" / "mylink-19191919.json");
             for (const char* n : { "link-16161616.json", "huge-17171717.json", "edge-18181818.json" }) { fs::remove(cloud / "items" / n); fs::remove(here / "items" / n); }
         }
+        {
+            const std::string home = std::getenv("HOME") ? std::getenv("HOME") : "";
+            if (! home.empty())
+            {
+                CHECK(lib::folderForItem(fs::path(home) / "Music" / "Vane" / "Takes" / "Vane" / "2026-12-19 10-00 Flute")
+                          == "~/Music/Vane/Takes/Vane/2026-12-19 10-00 Flute", "a take folder at home is recorded without the account name");
+                CHECK(lib::folderForItem("/Volumes/Drive/Takes/Vane/x") == "/Volumes/Drive/Takes/Vane/x", "one elsewhere, as it is");
+                CHECK(lib::folderForItem(fs::path(home) / ".." / "other" / "x").find("..") == std::string::npos, "a path out of home is not dressed up as one in it");
+            }
+        }
         lib::setMirrorDir(fs::path());
         CHECK(lib::mirrorDir().empty(), "an empty mirror folder turns it off");
         lib::setLibraryDir(fs::path());

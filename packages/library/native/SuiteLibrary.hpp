@@ -667,6 +667,34 @@ inline int copyNewItemsFrom(const fs::path& otherItems)
 }
 
 /**
+ * The path a take's library item records as payload.folder: "~/" and the rest
+ * when the folder is in the home folder, else the path as it is. The account
+ * name was in every take item (/Users/<name>/Music/...), and items travel:
+ * through iCloud, into a shared zip, into a bug report (security audit
+ * 2026-12-13, finding 2). findTakeFolder below reads "~/" back, and looks
+ * under the takes folder first anyway; the Take Player matches folders by
+ * their own name. Separators are written as "/" on every platform.
+ */
+inline std::string folderForItem(const fs::path& folder)
+{
+    const std::string home = env(
+#if defined(_WIN32)
+        "USERPROFILE"
+#else
+        "HOME"
+#endif
+    );
+    const fs::path f = folder.lexically_normal();
+    if (! home.empty())
+    {
+        const fs::path rel = f.lexically_relative(fs::path(home).lexically_normal());
+        if (! rel.empty() && rel.native()[0] != '.' && ! rel.is_absolute())
+            return "~/" + rel.generic_string();
+    }
+    return f.string();
+}
+
+/**
  * Where a take's folder is, from the path its library item gives
  * (payload.folder). Items are never rewritten, so after a move that path still
  * names the old place. A take folder is <Piece>/<date time name>, so the same
