@@ -469,6 +469,12 @@ kbd {
 .is-drawer .drawerhead { display: flex; align-items: center; justify-content: space-between; }
 .drawerhead h2 { margin: 0; font: 600 1.75rem/1 var(--font-hand); }
 .is-drawer .strip .group { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+/* A segmented row (Paint dark / Paint light / Erase) spans both columns and wraps: squeezed into one
+   column it ran past the drawer's edge in French ("Peindre sombre", "Peindre clair", "Effacer"), and
+   Erase sat off the screen. Hidden while the fonts came from Google and the tests ran on narrower
+   fallback fonts; seen once Twirl carried its own (2026-12-19). */
+.is-drawer .strip .group .seg { grid-column: 1 / -1; flex-wrap: wrap; max-width: 100%; }
+.is-drawer .strip .group .seg .btn { flex: 1 1 auto; }
 .is-drawer .strip .sel { width: 100%; min-width: 0; }
 .is-drawer .strip .tempo { width: 100%; box-sizing: border-box; justify-content: space-between; }
 .is-drawer .strip .btn, .is-drawer .strip .sel { box-sizing: border-box; }
