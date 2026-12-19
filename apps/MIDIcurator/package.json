@@ -12,11 +12,11 @@
   },
   "dependencies": {
     "@types/sql.js": "^1.4.9",
-    "i18next": "^23.16.8",
+    "i18next": "^26.3.4",
     "i18next-browser-languagedetector": "^7.2.2",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
-    "react-i18next": "^14.1.3",
+    "react-i18next": "^17.1.13",
     "sql.js": "^1.14.0",
     "@enkerli/accompaniment": "*",
     "@enkerli/theory": "*",
@@ -29,9 +29,9 @@
   "devDependencies": {
     "@types/react": "^18.3.12",
     "@types/react-dom": "^18.3.1",
-    "@vitejs/plugin-react": "^4.3.4",
+    "@vitejs/plugin-react": "^4.7.0",
     "typescript": "~5.6.2",
-    "vite": "^6.0.0",
-    "vitest": "^4.0.18"
+    "vite": "^6.4.6",
+    "vitest": "^4.1.12"
   }
 }
