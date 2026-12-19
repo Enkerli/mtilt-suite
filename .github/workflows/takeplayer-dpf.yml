@@ -24,6 +24,14 @@ on:
              ".github/workflows/takeplayer-dpf.yml" ]
   workflow_dispatch:
 
+# Builds and tests only; nothing here writes to the repository.
+permissions:
+  contents: read
+  # macOS runners fail to clone public dependencies (JUCE, clap-wrapper:
+  # "could not read Username") when the token lacks this; it was in the
+  # repository default before the block was added.
+  packages: read
+
 jobs:
   linux:
     runs-on: ubuntu-latest
@@ -31,12 +39,12 @@ jobs:
       run:
         working-directory: plugins/takeplayer-dpf
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262   # v4
         with:
           submodules: recursive
       - name: Packages
         run: sudo apt-get update && sudo apt-get install -y libx11-dev libxext-dev libxrandr-dev libxcursor-dev libgl1-mesa-dev libdbus-1-dev pkg-config
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020   # v4
         with:
           node-version: 22
       - name: The page is current, and works behind a pretend shell
@@ -51,7 +59,7 @@ jobs:
         run: |
           make test
           make -C tests glue
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02   # v4
         with:
           name: takeplayer-linux
           path: plugins/takeplayer-dpf/bin/
@@ -62,7 +70,7 @@ jobs:
       run:
         working-directory: plugins/takeplayer-dpf
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262   # v4
         with:
           submodules: recursive
       - name: Build
@@ -108,7 +116,7 @@ jobs:
           ls -l mac-bundles
           test -n "$(ls mac-bundles)"
       - name: Upload Mac bundles
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02   # v4
         with:
           name: takeplayer-macos
           retention-days: 14
@@ -120,7 +128,7 @@ jobs:
       run:
         working-directory: plugins/takeplayer-dpf
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262   # v4
         with:
           submodules: recursive
       - name: Build (simulator, unsigned)
