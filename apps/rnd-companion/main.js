@@ -126,11 +126,12 @@ function mount(host, bridge) {
 
   // ── Keep ─────────────────────────────────────────────────────────────────
   // The companion remembers the last ten minutes of what the RND played (its
-  // tracks arrive as notes, one channel each), so a passage can be kept after
+  // tracks arrive as notes, one channel each) and the last five minutes of its
+  // sound (its USB audio input), so a passage can be kept after
   // it was heard: no record button to remember to press first. Keep writes a
   // take in the suite's format (LIBRARY_SPEC §8) that the Take Player opens.
   const keepResult = el("p", { class: "rc-hint rc-muted", "aria-live": "polite", text:
-    "Keep saves what the RND played since its seed last changed: a take with a track per voice and the seed beside it." });
+    "Keep saves what the RND played since its seed last changed: a take with a track per voice, the RND's own sound (from its audio input, when it is plugged in) and the seed beside it." });
   const keepPanel = el("section", { class: "es-panel rc-keep" },
     el("div", { class: "es-eyebrow", text: "Takes" }),
     el("div", { class: "rc-row" },
@@ -548,7 +549,9 @@ function mount(host, bridge) {
     if (!k?.ok) { keepResult.textContent = `Nothing kept: ${k?.error || "no answer"}`; return; }
     const secs = Math.round(k.seconds ?? 0);
     const bits = [`Kept "${k.name}"`, `${secs} s`, `${k.notes} note${k.notes === 1 ? "" : "s"}`,
-                  `${k.tracks} track${k.tracks === 1 ? "" : "s"}`];
+                  `${k.tracks} track${k.tracks === 1 ? "" : "s"}`,
+                  // the RND's own sound, from its audio input (an older plugin sends no answer on it: say nothing)
+                  ...(k.audio === true ? ["with the RND's sound"] : k.audio === false ? ["notes only (the RND's audio input isn't open)"] : [])];
     keepResult.textContent = bits.join(", ") + (k.libraryItem ? ". It is in the suite library." : `. Not in the library: ${k.libraryError}.`);
   });
   bridge.on("transport", (p) => { routeSelect.value = p?.transport ?? "direct"; });
