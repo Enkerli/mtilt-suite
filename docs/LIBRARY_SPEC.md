@@ -461,6 +461,16 @@ iPad). Its keep call still lets Cushion on the RND's audio add its dry and wet
 sound (§8.1). Item facets add `seed`, `tracks` and, with sound, `audio: true`;
 tags `take`, `rnd`.
 
+**Consort** (2026-12-20, branch `takes/every-take-opens`) keeps what it
+played: the plugin remembers the last two minutes of the MIDI it sent, and its
+Keep button writes the last phrase into `Takes/Consort/<date time> <title>/` as
+`<folder>.mid` (type 1: track 0 the tempo, then a track per MIDI channel,
+named after its part) and `<folder>.json`, an `mtilt-take` with a `notes` lane
+per part and `keep.reach` `since-change`; its item is `consort-take-<id>.json`,
+tags `take`, `consort`, facets `tracks` and `notes`. The page asks with
+`consortKeep { seconds?, title?, parts? }` and hears `consortKept`. Not yet a
+group member (GROUP_TAKES.md slice 5) and no keep call yet.
+
 **Vane and Frankensax** still write `vane-take` (§ above), in
 `<Music>/<build name>/Takes` (`Vane`, `Frankensax`) on a computer and in
 `<App Group>/Takes/<build name>` on the iPad. The Take Player reads both

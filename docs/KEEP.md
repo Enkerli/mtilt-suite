@@ -2,8 +2,8 @@
 
 *Alex confirmed the definition on 2026-12-20. The renames in the table are
 done on mtilt-suite `takes/every-take-opens` (GloriArp, ProgGenie, RND
-Companion's seed list, Consort), except Consort's own Keep, which waits on
-the open question below.*
+Companion's seed list, Consort). Consort's own Keep keeps what it played
+(Alex, 2026-12-20, below).*
 
 ## The definition
 
@@ -36,7 +36,7 @@ Everything else that today says "Keep" gets its own plain word:
 | GloriArp | "Keep take": saves the take now playing | Stays (it is a take) |
 | GloriArp | "Keep these choices": saves taps and settings for learning | Save to the library |
 | ProgGenie | Saves likes and cuts, generator settings, a profile snapshot ("Keep…" in the tooltips) | Save to the library |
-| Consort, Keep menu | Exports MIDI, MusicXML, SynthV, a zip (and, since 2026-12-20, a take of the chosen version) | Menu renamed Export; Keep becomes a take of what Consort just played |
+| Consort, Keep menu | Exports MIDI, MusicXML, SynthV, a zip (and, since 2026-12-20, a take of the chosen version) | Menu renamed Export; a Keep button in the plugin keeps what Consort just played (done 2026-12-20) |
 | Consort, "Keep this bit / Not this bit" | Marks part of a melody for its taste | More like this / Less like this |
 | Consort, "Keep the bars" | Arranges a line over the bars as they are | Use these bars |
 
@@ -49,9 +49,12 @@ Everything else that today says "Keep" gets its own plain word:
   and with a spectrogram, as a recorded sound would;
 - where it reached back to (`keep.reach`), and what plays the setup again.
 
-## Open question for Alex
+## Consort's Keep: what it played (Alex, 2026-12-20)
 
-Is Consort's Keep a take of what it **played** (the stretch the musicker
-heard, reaching back like every other piece), or of the **version chosen**
-(what Consort does now from the Export zip)? The first fits the definition;
-the second is closer to Save.
+Asked whether Consort's Keep keeps what it **played** or the **version
+chosen**, Alex answered "What it played". The plugin remembers the last two
+minutes of what it sent out (`plugins/consort-dpf/core/PlayedMemory.hpp`);
+its Keep button writes the last phrase as a take in `Takes/Consort/`, a notes
+lane per part, named after the parts, and announces it to the library
+(`ConsortKeep.hpp`, messages `consortKeep` and `consortKept`). The chosen
+version as a take stays in the Export menu, as an export.
