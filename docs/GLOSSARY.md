@@ -157,6 +157,7 @@ Authority: [LIBRARY_SPEC.md](LIBRARY_SPEC.md).
   setup again. One format for every piece, `mtilt-take`
   ([LIBRARY_SPEC.md](LIBRARY_SPEC.md) §8); older takes (`vane-take`,
   Learner's `learner-take`) still open.
+  The whole system, piece by piece: [TAKES.md](TAKES.md).
 - **Keep** — the act that makes a take, and it reaches back: the musicker
   plays first and keeps afterwards, so nothing waits on a record button.
   How far back is the **reach** (since the last change, a number of bars,
