@@ -56,6 +56,7 @@ import {
   slugify, toStyleModel, wrapGloriArpStyle, wrapLearnerTake, nextTakeName, learnerSaveKind, serializeModel,
   fromTap, fromSlider, wrapChoiceLog, emptyLog, tryChord, distinctItems,
   mutatingLoop, holdCells, fromLoopHold, DEFAULT_LOOP_RHYTHM, type LoopResult,
+  playScoreLines, readScoreModel, looksLikeScoreModel, type ScoreModel, type ScoreLineResult,
   type Choice, type ChoiceContext, type Gate, type Shaping, type ShapedNote, type LoopClip, type LearnerTake, type CapturedBar, type LearnerModel, type GenerateResult, type LiveState, type Mode, type ReplayResult,
 } from "@enkerli/learner";
 import { createSMF } from "@enkerli/midi";
@@ -110,8 +111,13 @@ export type Direction = "forward" | "reverse" | "pingpong";
  * GloriArp style from the suite library, or a mutating loop (loop.ts): chord
  * tones on a Serpe rhythm that repeat, and drift as much as Change says.
  */
-export type Source = "learned" | "replay" | "style" | "loop";
-export const SOURCES: readonly Source[] = ["learned", "replay", "style", "loop"];
+export type Source = "learned" | "replay" | "style" | "loop" | "scores";
+export const SOURCES: readonly Source[] = ["learned", "replay", "style", "loop", "scores"];
+
+/** The score line model the scores source plays (tools/scores), by its library file. */
+export interface ChosenScoreModel { title: string; file: string }
+/** The scores source's settings: the model's own three steps of busy and wide, and the key. */
+export type KeyChoice = "auto" | "major" | "minor";
 
 /** The GloriArp style the style source plays, kept whole in the session. */
 export interface ChosenStyle {
@@ -153,6 +159,13 @@ export interface UiState {
   change: number;
   /** The mutating loop's held steps (Hold this pass), or null for a fresh loop from the seed. */
   loopCells: number[] | null;
+  /** The score line model the scores source plays. */
+  scoreModel: ChosenScoreModel | null;
+  /** How busy (0 sparse, 1, 2 busy) and how wide (0 narrow, 1, 2 wide) its lines are, in the model's own thirds. */
+  busy: number;
+  wide: number;
+  /** Major or minor lines; auto reads it from the first chord. */
+  keyChoice: KeyChoice;
   /** 0: the mode's own (10 for drums, 1 otherwise). */
   outChannel: number;
   /** A new take each time a loop's worth of new bars has been learned. */
@@ -198,7 +211,7 @@ export const DEFAULT_SETTINGS: Settings = {
 };
 export const DEFAULT_UI: UiState = {
   source: "learned", progression: "Dm7 | G7 | Cmaj7 | A7", follow: false, learnOver: "",
-  bars: 4, seed: 1, variation: 0.25, wander: 0.5, pocket: 0.125, rhythm: "", gate: "as-played", slide: 0, rounds: 4, change: 0.25, loopCells: null, outChannel: 0, evolve: true, names: {}, takeName: "",
+  bars: 4, seed: 1, variation: 0.25, wander: 0.5, pocket: 0.125, rhythm: "", gate: "as-played", slide: 0, rounds: 4, change: 0.25, loopCells: null, scoreModel: null, busy: 1, wide: 1, keyChoice: "auto", outChannel: 0, evolve: true, names: {}, takeName: "",
   style: null, keepTakes: true, theme: "light", memory: [], idea: "", heardAs: [],
 };
 
@@ -244,6 +257,11 @@ export class Controller {
   private styled: ReplayResult | null = null;
   /** The last mutating loop, for holding a pass and keeping the take. */
   private looped: LoopResult | null = null;
+  /** The score line model, once read, and the lines last played from it. */
+  scoreModel: ScoreModel | null = null;
+  private scored: ScoreLineResult | null = null;
+  /** The library file asked for as the score model, until it arrives. */
+  private pendingScore = "";
   /** The library file asked for as the style source, until it arrives. */
   private pendingStyle = "";
   /** The take last kept in the library, so keeping it again unchanged writes nothing new. */
@@ -338,6 +356,12 @@ export class Controller {
     if (!SOURCES.includes(this.ui.source)) this.ui.source = "learned";
     if (!(this.ui.change >= 0 && this.ui.change <= 1)) this.ui.change = DEFAULT_UI.change;
     if (!(Array.isArray(this.ui.loopCells) && this.ui.loopCells.every((v) => Number.isInteger(v) && v >= 0))) this.ui.loopCells = null;
+    const sm = this.ui.scoreModel;
+    if (!(sm && typeof sm === "object" && typeof sm.title === "string" && typeof sm.file === "string" && sm.file)) this.ui.scoreModel = null;
+    for (const k of ["busy", "wide"] as const) if (![0, 1, 2].includes(this.ui[k])) this.ui[k] = 1;
+    if (!["auto", "major", "minor"].includes(this.ui.keyChoice)) this.ui.keyChoice = "auto";
+    // The model itself lives in the library; ask for it again.
+    if (this.ui.scoreModel && this.ui.scoreModel.file !== this.scoreFile) this.askScoreModel(this.ui.scoreModel.file);
     const st = this.ui.style;
     if (st && !(typeof st === "object" && typeof st.title === "string" && looksLikeModel(st.model) && validateModel(st.model).ok)) this.ui.style = null;
     if (typeof this.ui.keepTakes !== "boolean") this.ui.keepTakes = DEFAULT_UI.keepTakes;
@@ -357,7 +381,7 @@ export class Controller {
     const pending: WireBar[] = p?.pending ?? [];
     if (pending.length) this.learnBars(pending, { quiet: true });
     // A session with nothing new keeps its take as it was saved (the plugin already plays it).
-    else if (p?.clip && (this.ui.source === "replay" ? this.heard.length : this.ui.source === "style" ? this.ui.style : this.ui.source === "loop" ? true : this.session.model())) this.retake({ send: false });
+    else if (p?.clip && (this.ui.source === "replay" ? this.heard.length : this.ui.source === "style" ? this.ui.style : this.ui.source === "loop" ? true : this.ui.source === "scores" ? this.scoreModel : this.session.model())) this.retake({ send: false });
     this.sendChordMap();
   }
 
@@ -394,6 +418,8 @@ export class Controller {
     try {
       if (/\.json$/i.test(name)) {
         const text = new TextDecoder().decode(bytes);
+        const parsed = (() => { try { return JSON.parse(text); } catch { return null; } })();
+        if (looksLikeScoreModel(parsed)) { this.adoptScoreFile(parsed, name); return; }
         const style = readStyleText(text);
         if (style) {
           this.adoptStyle({ title: style.title || name.replace(/(\.style-model)?\.json$/i, ""), model: style.model });
@@ -461,6 +487,8 @@ export class Controller {
 
   /** A new take is a new thing, so it takes a name of its own again (blank: from the model's). */
   newTake(): void {
+    // Moving on from a line from the scores without keeping it is a soft no to that line.
+    if (this.ui.source === "scores") this.recordLine("skip");
     this.setUi({ seed: (this.ui.seed % 9999) + 1, takeName: "" }, { isNew: true });
   }
 
@@ -471,7 +499,7 @@ export class Controller {
   forget(): void {
     this.session.forget();
     this.heard = [];
-    this.take = this.learned = this.replayed = this.styled = this.looped = null;
+    this.take = this.learned = this.replayed = this.styled = this.looped = this.scored = null;
     this.saveLive();
     this.host.send("gloriarpSetClip", null);
     this.newName();
@@ -524,6 +552,7 @@ export class Controller {
     const smf = toBase64(this.takeBytes(t, name));
     const fromModel = t.source === "learned" ? this.savedModelId() : undefined;
     const item = wrapLearnerTake({ ...t, smf }, { name, ...(fromModel ? { fromModel } : {}) });
+    if (t.source === "scores" && !opts.quiet) this.recordLine("take");
     item.facets = { ...item.facets, model: this.takeBase() };
     this.toLibrary(item);
     this.keptTake = { sig, id: item.id, title: name, base: this.takeBase() };
@@ -583,6 +612,7 @@ export class Controller {
   /** What a take is named after: the model, the style it plays, or a mutating loop's rhythm ("E(5,8) loop 2"). */
   private takeBase(): string {
     if (this.ui.source === "loop") return this.loopRhythmText();
+    if (this.ui.source === "scores") return this.ui.scoreModel?.title ?? "Scores";
     return this.ui.source === "style" && this.ui.style ? this.ui.style.title : this.modelName();
   }
   /** The take now playing, in the shape the library keeps. */
@@ -597,6 +627,14 @@ export class Controller {
     const shaped = { pocket, gate, slide, ...(rhythm.trim() ? { rhythm: rhythm.trim() } : {}) };
     const notes = (ns: Array<{ pitch: number; start: number; dur: number; vel: number }>) =>
       ns.map(({ pitch, start, dur, vel }) => ({ pitch, start, dur, vel }));
+    if (this.ui.source === "scores") {
+      const r = this.scored;
+      if (!r || !this.ui.scoreModel) return null;
+      return {
+        ...common, source: "scores", scoreModel: this.ui.scoreModel.title, busy: r.settings.density, wide: r.settings.span, key: r.settings.key,
+        notes: notes(r.notes), ticksPerBeat: r.ticksPerBeat, bars: r.bars, meter: r.meter,
+      };
+    }
     if (this.ui.source === "loop") {
       const r = this.looped;
       if (!r) return null;
@@ -753,7 +791,7 @@ export class Controller {
   }
 
   /** The titles of one kind of save in the library. */
-  private libraryTitles(kind: "model" | "style" | "take"): string[] {
+  private libraryTitles(kind: "model" | "style" | "take" | "scores"): string[] {
     return this.library.filter((e) => entryKind(e) === kind).map((e) => e.title);
   }
 
@@ -783,12 +821,26 @@ export class Controller {
   private describeFile(file: string): string {
     const e = this.library.find((x) => x.file === file);
     if (!e) return `“${file}”`;
-    const word = { model: "the model", style: "the GloriArp style", take: "the take" }[entryKind(e) ?? "model"];
+    const word = { model: "the model", style: "the GloriArp style", take: "the take", scores: "the score line model" }[entryKind(e) ?? "model"];
     return `${word} “${e.title}”`;
   }
 
   private libraryItem(file: string, text: unknown, error: unknown): void {
     if (typeof text !== "string") { this.message = `Couldn't open ${file}: ${String(error ?? "no text")}`; return; }
+    if (file === this.pendingScore) {
+      this.pendingScore = "";
+      try {
+        this.scoreModel = readScoreModel(JSON.parse(text));
+        this.scoreFile = file;
+        const title = this.titleOf(file) === file ? this.scoreModel.name : this.titleOf(file);
+        const isNew = this.ui.scoreModel?.file !== file;
+        this.setUi({ scoreModel: { title, file }, ...(isNew ? { source: "scores" as const, takeName: "" } : {}) }, { isNew });
+        if (isNew) this.message = `Playing lines from “${title}”.`;
+      } catch (e) {
+        this.message = `Couldn't read ${this.titleOf(file)} as a score line model: ${(e as Error).message}`;
+      }
+      return;
+    }
     if (file === this.pendingStyle) {
       this.pendingStyle = "";
       const style = readStyleText(text);
@@ -831,6 +883,11 @@ export class Controller {
       const h = heardPhrase(this.heard, this.session.mode, { maxBars: this.ui.bars });
       return h ? `Replaying the last ${h.bars} bar(s) heard (${h.notes.length} notes).` : "Nothing heard yet. Play a few bars with Listen on, and they come back over the chords.";
     }
+    if (this.ui.source === "scores") {
+      if (!this.scoreModel) return "No score model chosen yet. tools/scores trains one from public-domain scores and puts it in the suite library.";
+      return `Playing lines from “${this.ui.scoreModel?.title ?? this.scoreModel.name}”, a model trained on public-domain scores.`;
+    }
+    if (this.ui.source === "loop") return `A mutating loop on ${this.loopRhythmText()}: chord tones that repeat, and change as much as Change says.`;
     if (this.ui.source === "style") {
       const st = this.ui.style;
       if (!st) return "No style chosen yet. Pick one from the library (Save as style makes one from a model; MIDIcurator's GloriArp styles appear there too).";
@@ -860,7 +917,8 @@ export class Controller {
     if (this.ui.source === "replay") { this.replayTake(opts); return; }
     if (this.ui.source === "style") { this.styleTake(opts); return; }
     if (this.ui.source === "loop") { this.loopTake(opts); return; }
-    this.replayed = this.styled = this.looped = null;
+    if (this.ui.source === "scores") { this.scoresTake(opts); return; }
+    this.replayed = this.styled = this.looped = this.scored = null;
     if (!this.session.model()) { this.take = this.learned = null; return; }
     const pitched = this.session.mode !== "drums";
     let frames;
@@ -888,7 +946,7 @@ export class Controller {
 
   /** The bars just heard, played again over the chords the take is played over. */
   private replayTake(opts: { send?: boolean }): void {
-    this.learned = this.styled = this.looped = null;
+    this.learned = this.styled = this.looped = this.scored = null;
     const mode = this.session.mode;
     const lo = this.ui.learnOver.trim();
     const heard = heardPhrase(this.heard, mode, { maxBars: this.ui.bars, ...(lo ? { learnOver: lo } : {}) });
@@ -931,7 +989,7 @@ export class Controller {
 
   /** A GloriArp style from the library, played over the chords the take is played over. */
   private styleTake(opts: { send?: boolean }): void {
-    this.learned = this.replayed = this.looped = null;
+    this.learned = this.replayed = this.looped = this.scored = null;
     const st = this.ui.style;
     if (!st) { this.take = this.styled = null; return; }
     if (this.session.mode === "drums") {
@@ -961,6 +1019,122 @@ export class Controller {
     }
   }
 
+  // ── Lines from public-domain scores ──────────────────────────────────────
+
+  /** The library file of the score model now read (so a restore doesn't ask again). */
+  private scoreFile = "";
+  /** The settings and the line last offered from the scores, until it is kept or moved on from. */
+  private lastLine: { id: string; traits: Record<string, number> } | null = null;
+
+  /** The score line models in the suite library (tools/scores/train.py puts them there). */
+  libraryScores(): LibraryEntry[] {
+    return distinctItems(this.library.filter((e) => entryKind(e) === "scores"));
+  }
+
+  /** Plays lines from a score model in the library: asks the plugin for it, and plays once it arrives. */
+  chooseScoreModel(file: string): void {
+    if (!file) return;
+    this.askScoreModel(file);
+  }
+
+  private askScoreModel(file: string): void {
+    this.pendingScore = file;
+    this.host.send("enkerliLibraryLoad", { file });
+  }
+
+  /** A score model opened from a file: kept in the library, so the session can find it again, and played. */
+  private adoptScoreFile(json: unknown, name: string): void {
+    const model = readScoreModel(json);
+    const payload = (json as { payload?: unknown }).payload ?? json;
+    const title = uniqueName(model.name || name.replace(/\.json$/i, ""), this.libraryTitles("scores"));
+    const item = {
+      envelope: "enkerli-library-item", envelopeVersion: 1, id: `${Date.now().toString(36)}${Math.floor(Math.random() * 1e6).toString(36)}`,
+      kind: "style-model", format: "score-line-model", formatVersion: 1, title, app: "gloriarp" as const,
+      savedAt: this.now().toISOString().replace(/\.\d+Z$/, "Z"),
+      provenance: { license: "NOASSERTION", generator: { app: "gloriarp" } },
+      facets: { lines: model.trainedOn?.lines ?? 0, localOnly: true }, tags: ["score-line-model", "gloriarp", "local-only"],
+      payload: payload as Record<string, unknown>,
+    };
+    this.toLibrary(item as unknown as ReturnType<typeof wrapLearnerModel>);
+    this.scoreModel = model;
+    this.scoreFile = itemFileName(item as unknown as ReturnType<typeof wrapLearnerModel>);
+    this.setUi({ source: "scores", scoreModel: { title, file: this.scoreFile }, takeName: "" }, { isNew: true });
+    this.message = `Playing lines from “${title}”, now in the suite library too.`;
+  }
+
+  /** How adventurous each note choice is, from the Variation slider: 0.6 (safe) to 1.3 (wild). */
+  private temperature(): number {
+    return round3(0.6 + 0.7 * this.ui.variation);
+  }
+
+  /** Lines from the score model over the chords the take is played over. */
+  private scoresTake(opts: { send?: boolean }): void {
+    this.learned = this.replayed = this.styled = this.looped = null;
+    const m = this.scoreModel;
+    if (!m) {
+      this.take = this.scored = null;
+      if (!this.pendingScore) this.message = "Choose a model trained on public-domain scores (tools/scores makes one).";
+      return;
+    }
+    if (this.session.mode === "drums") {
+      this.take = this.scored = null;
+      this.message = "Lines from scores play over chords: choose comping, bass or melody to play them.";
+      return;
+    }
+    let progression = this.ui.progression;
+    if (this.ui.follow) {
+      this.followed = this.followedText();
+      if (!this.followed) { this.message = "Waiting for chords on the chord channel."; return; }
+      progression = this.followed;
+    }
+    try {
+      const r = playScoreLines(m, {
+        progression, bars: this.ui.bars, rounds: this.ui.rounds, mode: this.session.mode, seed: this.ui.seed,
+        density: this.ui.busy, span: this.ui.wide, temperature: this.temperature(),
+        ...(this.ui.keyChoice !== "auto" ? { key: this.ui.keyChoice === "minor" ? 1 : 0 } : {}),
+        ...this.outChannel(),
+      });
+      this.take = this.scored = r;
+      this.lastLoop = r.loop;
+      const st = r.settings;
+      this.lastLine = {
+        id: `scores:${this.ui.scoreModel?.title ?? m.name}:${st.part}:seed ${st.seed}:${this.ui.bars}x${this.ui.rounds}:${progression}`,
+        traits: { busy: st.density, wide: st.span, minor: st.key, temperature: st.temperature, seed: st.seed },
+      };
+      if (r.notices.length) this.message = r.notices.join(" ");
+      if (opts.send !== false) this.host.send("gloriarpSetClip", r.loop);
+    } catch (e) {
+      this.take = this.scored = null;
+      this.message = `No lines from the scores: ${(e as Error).message}`;
+    }
+  }
+
+  /**
+   * A line kept or moved on from, as a choice record: the line is named by
+   * everything that makes it (model, part, seed, length, chords) and carries
+   * its settings as traits, so the same line can be played again later and
+   * set against the others, which is what tuning the model to your choices needs.
+   */
+  private recordLine(signal: "take" | "skip"): void {
+    const l = this.lastLine;
+    if (!l) return;
+    this.choices.push({
+      at: this.now().toISOString(), app: "gloriarp", dimension: "line", context: this.choiceContext(),
+      offered: [{ id: l.id, traits: l.traits }], kept: signal === "skip" ? null : l.id, signal,
+    });
+    this.settling = null;
+    this.lastLine = null;
+  }
+
+  /** What the score model learned from, in a line, for the page. */
+  scoreModelNote(): string {
+    const m = this.scoreModel;
+    if (!m) return this.pendingScore ? "Opening the model…" : "";
+    const t = m.trainedOn;
+    const who = t ? Object.keys(t.composers).slice(0, 4).map((c) => c === "traditional" ? "traditional tunes" : c[0]!.toUpperCase() + c.slice(1)).join(", ") : "";
+    return t ? `Learned from ${t.lines.toLocaleString("en")} lines of public-domain scores${who ? `, most from ${who}` : ""}.` : "";
+  }
+
   // ── The mutating loop ────────────────────────────────────────────────────
 
   /**
@@ -971,7 +1145,7 @@ export class Controller {
    * holds before it repeats. It needs no learning, so it plays at once.
    */
   private loopTake(opts: { send?: boolean }): void {
-    this.learned = this.replayed = this.styled = null;
+    this.learned = this.replayed = this.styled = this.scored = null;
     if (this.session.mode === "drums") {
       this.take = this.looped = null;
       this.message = "A mutating loop plays chord tones: choose comping, bass or melody to play it.";
@@ -1317,7 +1491,7 @@ export function fromBase64(b64: string): Uint8Array {
 }
 
 /** What a library entry is; an entry without kind and format (an older plugin's listing) was a model. */
-function entryKind(e: LibraryEntry): "model" | "style" | "take" | null {
+function entryKind(e: LibraryEntry): "model" | "style" | "take" | "scores" | null {
   return e.kind === undefined && e.format === undefined ? "model" : learnerSaveKind(e);
 }
 

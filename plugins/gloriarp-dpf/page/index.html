@@ -70,6 +70,15 @@
     <label title="The last bars heard, played again over the chords, GloriArp's way"><input type="radio" name="source" value="replay" /> The bars just heard</label>
     <label title="A GloriArp style from the suite library or a file, played over the chords"><input type="radio" name="source" value="style" id="sourceStyle" /> A GloriArp style</label>
     <label title="Chord tones on a Serpe rhythm, in a loop that repeats and drifts as much as Change says, like a Turing Machine; it needs nothing learned"><input type="radio" name="source" value="loop" id="sourceLoop" /> A mutating loop</label>
+    <label title="Lines from a small model trained on public-domain scores (composers who died by 1950, and traditional tunes), played over the chords"><input type="radio" name="source" value="scores" id="sourceScores" /> Lines from public-domain scores</label>
+  </div>
+  <div class="row" id="scoresRow" role="group" aria-label="Lines from public-domain scores">
+    <label>Model <select id="scoreModel"></select></label>
+    <label title="How many notes, in the model's own three steps">Busy <select id="busy"><option value="0">Sparse</option><option value="1">Medium</option><option value="2">Busy</option></select></label>
+    <label title="How wide the line ranges, in the model's own three steps">Range <select id="wide"><option value="0">Narrow</option><option value="1">Medium</option><option value="2">Wide</option></select></label>
+    <label title="Lines in major or minor; from the chords reads the first chord">Key <select id="keyChoice"><option value="auto">From the chords</option><option value="major">Major</option><option value="minor">Minor</option></select></label>
+    <button type="button" id="notThis" title="A new line; this one counts as one you moved on from, for tuning the model to your choices">Not this one</button>
+    <span class="muted" id="scoresNote"></span>
   </div>
   <div class="row" id="styleRow">
     <label>Style <select id="style"></select></label>

@@ -984,3 +984,94 @@ describe("the mutating loop source", () => {
     expect(c.message).toMatch(/chord tones/);
   });
 });
+
+describe("the scores source: lines from a model trained on public-domain scores", () => {
+  const model = JSON.parse(readFileSync(join(__dirname, "../../../packages/learner/src/fixtures/score-lines-tiny.json"), "utf8"));
+  const item = { envelope: "enkerli-library-item", envelopeVersion: 1, id: "abcd1234", kind: "style-model", format: "score-line-model", title: "Scores test", savedAt: "", payload: model };
+  const entry = { file: "scores-test-abcd1234.json", id: "abcd1234", kind: "style-model", format: "score-line-model", title: "Scores test", savedAt: "", facets: { lines: 94 } };
+
+  const ready = () => {
+    const h = fakeHost();
+    const c = new Controller(h);
+    c.now = () => new Date(2026, 11, 21, 0, 10);
+    c.receive("gloriarpSession", { settings: {}, ui: { progression: "Dm7 | G7 | Cmaj7 | A7", bars: 4, rounds: 2, keepTakes: false }, live: null, pending: [], clip: null });
+    c.setMode("melody");
+    c.receive("enkerliLibrary", { dir: "/lib", items: [entry] });
+    return { h, c };
+  };
+
+  it("lists the models in the library, opens one, and plays lines over the chords", () => {
+    const { h, c } = ready();
+    expect(c.libraryScores().map((e) => e.file)).toEqual([entry.file]);
+    c.chooseScoreModel(entry.file);
+    expect(h.last("enkerliLibraryLoad")).toEqual({ file: entry.file });
+    c.receive("enkerliLibraryItem", { file: entry.file, text: JSON.stringify(item) });
+    expect(c.ui.source).toBe("scores");
+    expect(c.ui.scoreModel).toEqual({ title: "Scores test", file: entry.file });
+    const clip = h.last("gloriarpSetClip");
+    expect(clip.lengthQ).toBe(32);
+    const p = clip.notes.map((n: CapturedNote) => n.pitch);
+    const reps = p.filter((x: number, i: number) => i && x === p[i - 1]).length;
+    expect(reps / p.length).toBeLessThan(0.1);
+    expect(c.summary()).toContain("Scores test");
+  });
+
+  it("records a line moved on from and a line kept, each nameable again by its seed", () => {
+    const { h, c } = ready();
+    c.chooseScoreModel(entry.file);
+    c.receive("enkerliLibraryItem", { file: entry.file, text: JSON.stringify(item) });
+    const first = h.last("gloriarpSetClip");
+    c.newTake();
+    expect(h.last("gloriarpSetClip")).not.toEqual(first);
+    expect(c.choices.at(-1)).toMatchObject({ dimension: "line", signal: "skip", kept: null });
+    expect(c.choices.at(-1)!.offered[0]!.id).toMatch(/^scores:Scores test:melody:seed 1:4x2:/);
+    const kept = c.keepTake()!;
+    expect(kept.facets).toMatchObject({ source: "scores", scoreModel: "Scores test" });
+    expect(c.choices.at(-1)).toMatchObject({ signal: "take" });
+    expect(c.choices.at(-1)!.offered[0]!.id).toMatch(/seed 2/);
+  });
+
+  it("asks for its model again when a session comes back", () => {
+    const { h, c } = ready();
+    c.chooseScoreModel(entry.file);
+    c.receive("enkerliLibraryItem", { file: entry.file, text: JSON.stringify(item) });
+    const h2 = fakeHost();
+    const c2 = new Controller(h2);
+    c2.receive("gloriarpSession", { settings: {}, ui: h.last("gloriarpUi"), live: null, pending: [], clip: h.last("gloriarpSetClip") });
+    expect(h2.last("enkerliLibraryLoad")).toEqual({ file: entry.file });
+    c2.receive("enkerliLibraryItem", { file: entry.file, text: JSON.stringify(item) });
+    expect(c2.take).not.toBeNull();
+  });
+
+  it("shows its model, Busy, Range and Key on the built page", async () => {
+    // @ts-ignore: jsdom ships no types here; the test only needs JSDOM.
+    const { JSDOM } = await import("jsdom");
+    const dom = new JSDOM(readFileSync(WEBUI, "utf8"), {
+      runScripts: "dangerously",
+      beforeParse(w: any) { w.TextEncoder = TextEncoder; w.__ENKERLI__ = { framework: "test", post: () => {} }; },
+    });
+    const doc = dom.window.document;
+    const receive = (dom.window as any).__ENKERLI__.receive;
+    receive("gloriarpSession", { settings: {}, ui: { progression: "Dm7 | G7" }, live: null, pending: [], clip: null });
+    (doc.querySelector('#modes button[data-mode="melody"]') as HTMLButtonElement).click();
+    receive("enkerliLibrary", { dir: "/lib", items: [entry] });
+    (doc.querySelector('#source input[value="scores"]') as HTMLInputElement).click();
+    expect((doc.getElementById("scoresRow") as HTMLElement).hidden).toBe(false);
+    expect((doc.getElementById("wanderLabel") as HTMLElement).hidden).toBe(true);
+    expect((doc.getElementById("shaping") as HTMLElement).hidden).toBe(true);
+    const opts = [...(doc.getElementById("scoreModel") as HTMLSelectElement).options].map((o) => o.textContent);
+    expect(opts).toContain("Scores test (94 lines)");
+    dom.window.close();
+  });
+
+  it("opens a model from a file, keeps it in the library, and plays it", () => {
+    const h = fakeHost();
+    const c = new Controller(h);
+    c.receive("gloriarpSession", { settings: {}, ui: { progression: "C | F | G7 | C" }, live: null, pending: [], clip: null });
+    c.setMode("bass");
+    c.receive("fileOpened", { name: "score-lines.json", b64: toBase64(new TextEncoder().encode(JSON.stringify(model))) });
+    expect(h.last("enkerliLibrarySave").file).toMatch(/^tiny-test-model-/);
+    expect(c.ui.source).toBe("scores");
+    expect(h.last("gloriarpSetClip").notes.every((n: CapturedNote) => n.pitch < 64)).toBe(true);
+  });
+});

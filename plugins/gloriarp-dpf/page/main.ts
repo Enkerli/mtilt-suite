@@ -63,6 +63,10 @@ const gate = $<HTMLSelectElement>("gate");
 const slide = $<HTMLInputElement>("slide");
 const rhythm = $<HTMLInputElement>("rhythm");
 const change = $<HTMLInputElement>("change");
+const scoreModel = $<HTMLSelectElement>("scoreModel");
+const busy = $<HTMLSelectElement>("busy");
+const wide = $<HTMLSelectElement>("wide");
+const keyChoice = $<HTMLSelectElement>("keyChoice");
 const patternCh = $<HTMLSelectElement>("patternCh");
 const chordCh = $<HTMLSelectElement>("chordCh");
 const outCh = $<HTMLSelectElement>("outCh");
@@ -132,6 +136,11 @@ rhythm.onchange = () => c.setUi({ rhythm: rhythm.value.trim() });
 change.onchange = () => c.setSlider("change", Number(change.value));
 $("holdPass").onclick = () => c.holdPass();
 $("releasePass").onclick = () => c.releasePass();
+scoreModel.onchange = () => c.chooseScoreModel(scoreModel.value);
+busy.onchange = () => c.setUi({ busy: Number(busy.value) });
+wide.onchange = () => c.setUi({ wide: Number(wide.value) });
+keyChoice.onchange = () => c.setUi({ keyChoice: keyChoice.value as "auto" | "major" | "minor" });
+$("notThis").onclick = () => c.newTake();
 outCh.onchange = () => c.setUi({ outChannel: Number(outCh.value) });
 const sources = [...document.querySelectorAll<HTMLInputElement>('input[name="source"]')];
 for (const r of sources) r.onchange = () => { if (r.checked) c.setUi({ source: r.value as Source }); };
@@ -203,8 +212,12 @@ const SLIDERS: Record<Source, { variation: string; wander: string }> = {
     variation: "A mutating loop uses Change instead",
     wander: "A mutating loop uses Change instead",
   },
+  scores: {
+    variation: "How adventurous each note choice is: to the left the model's likeliest moves, to the right its rarer ones",
+    wander: "Lines from scores don't use Wander",
+  },
 };
-const TAKE_WORD: Record<Source, string> = { learned: "Take", replay: "Replay", style: "Style take", loop: "Loop" };
+const TAKE_WORD: Record<Source, string> = { learned: "Take", replay: "Replay", style: "Style take", loop: "Loop", scores: "Line" };
 
 /*
  * Playback, the suite's shared control (@enkerli/ui/transport, docs: Playback
@@ -298,20 +311,28 @@ function draw() {
   set(slide, String(c.ui.slide));
   set(rhythm, c.ui.rhythm);
   set(change, String(c.ui.change));
+  set(busy, String(c.ui.busy));
+  set(wide, String(c.ui.wide));
+  set(keyChoice, c.ui.keyChoice);
   set(outCh, String(c.ui.outChannel));
 
   const drums = mode === "drums";
   const source = c.ui.source;
   ($("sourceStyle") as HTMLInputElement).disabled = drums;
   ($("sourceLoop") as HTMLInputElement).disabled = drums;
+  ($("sourceScores") as HTMLInputElement).disabled = drums;
+  const scoring = source === "scores" && !drums;
+  $("scoresRow").hidden = !scoring;
+  if (scoring) drawScoreModels();
   $("styleRow").hidden = source !== "style";
   // GloriArp's shaping: only where its engine plays (the bars heard, a style), and not for drums.
   // A mutating loop has its own row: Change and Hold, then the rhythm and the gate.
   const looping = source === "loop" && !drums;
-  const shaping = source !== "learned" && !drums;
+  const shaping = source !== "learned" && source !== "scores" && !drums;
   $("shaping").hidden = $("rhythmRow").hidden = !shaping;
   $("loopRow").hidden = !looping;
-  $("variationLabel").hidden = $("wanderLabel").hidden = looping;
+  $("variationLabel").hidden = looping;
+  $("wanderLabel").hidden = looping || scoring;
   for (const id of ["pocket", "slide"]) ($(id).closest("label") as HTMLElement).hidden = looping;
   rhythm.placeholder = source === "style" ? "blank: the style's own; or UPI, like E(3,8) or 10010010"
     : source === "loop" ? "blank: E(5,8); or UPI, like tresillo, E(7,16) or 10110110"
@@ -338,7 +359,7 @@ function draw() {
   set(modelName, c.ui.names[mode] ?? (hasModel ? c.modelName() : ""));
   modelName.placeholder = "named from the mode and the time when you save";
   set(takeName, c.ui.takeName);
-  takeName.placeholder = c.take ? c.takeName() : source === "style" ? "named after the style" : source === "loop" ? "named after the rhythm" : "named after the model";
+  takeName.placeholder = c.take ? c.takeName() : source === "style" ? "named after the style" : source === "loop" ? "named after the rhythm" : source === "scores" ? "named after the score model" : "named after the model";
   takeName.disabled = !c.take;
   drawLibrary();
   drawStyles();
@@ -386,6 +407,25 @@ function drawTapping(drums: boolean) {
         : `Pads ${noteName(base)} to ${noteName(base + SLOTS - 1)} on channel ${c.settings.tapChannel} choose a chord; ${noteName(base + SLOTS)} rests.`
           + (c.settings.steer && c.settings.chordChannel ? ` A chord on channel ${c.settings.chordChannel} chooses at once too.` : "")
           + " Nothing plays until the first tap.";
+}
+
+/** The score line models in the library, for the scores source. */
+function drawScoreModels() {
+  const models = c.libraryScores();
+  const chosen = c.ui.scoreModel;
+  const listed = models.some((e) => e.file === chosen?.file);
+  const keys = models.map((e) => e.file).join("\n") + "\n" + (listed ? "" : chosen?.file ?? "");
+  if (scoreModel.dataset.keys !== keys) {
+    scoreModel.replaceChildren(new Option(models.length || chosen ? "(choose a model)" : "(none in the library yet)", ""));
+    if (chosen && !listed) scoreModel.add(new Option(chosen.title, chosen.file));
+    for (const e of models) {
+      const n = e.facets?.lines;
+      scoreModel.add(new Option(typeof n === "number" && n ? `${e.title} (${n.toLocaleString("en")} lines)` : e.title, e.file));
+    }
+    scoreModel.dataset.keys = keys;
+  }
+  set(scoreModel, chosen?.file ?? "");
+  $("scoresNote").textContent = c.scoreModelNote() || (models.length ? "" : "tools/scores trains one on your computer and puts it here.");
 }
 
 /** The styles to play: the library's GloriArp styles, and one opened from a file. */
