@@ -12,7 +12,15 @@
  * site.md is a sequence of blocks, each introduced by an HTML-comment marker
  * `<!-- kind [id] [key=value …] -->`. Everything until the next marker is that
  * block's body (plain Markdown). Markers: meta, nav, hero, apps, card, docs,
- * doclink, note, footer, page.
+ * doclink, download, note, footer, page.
+ *
+ * The Download section's links come from docs/downloads.json when it exists: a
+ * copy of https://mtilt.ca/downloads/latest.json, which enkerli-juce's
+ * tools/downloads-site writes beside the installers and deploy-pages.yml
+ * fetches just before running this. Without it (a fresh checkout, or before the
+ * host is set up) the section says where the installers are instead, so the
+ * page never links to a file that isn't there. MTILT_DOWNLOADS=FILE reads
+ * another copy, for trying the section out.
  */
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -26,7 +34,7 @@ const SRC = join(HERE, "site.md");
 // docgroup: a heading over the doclinks that follow it (start here, pieces in depth, plans…), so the
 // documentation reads as a few short shelves instead of one long grid. Doclinks before any docgroup
 // render as before, ungrouped.
-const KINDS = "meta|nav|hero|thread|card|sides|side|docs|docgroup|doclink|note|footer|page";
+const KINDS = "meta|nav|hero|thread|card|sides|side|docs|docgroup|doclink|download|note|footer|page";
 const MARKER = new RegExp(`^<!--\\s+(${KINDS})\\b([^>]*?)-->\\s*$`);
 
 // ── Parse site.md into a flat list of blocks ──
@@ -150,6 +158,66 @@ for (const b of blocks) {
   }
 }
 
+// ── Download: what the block says, and the installers, if the host has published any ──
+const PLATFORM_NAMES = { mac: "Mac", linux: "Linux", windows: "Windows", ipad: "iPad" };
+const download = (() => {
+  const b = first("download");
+  if (!b) return null;
+  const k = parseKeyed(b.text);
+  const prose = b.text.split("\n").filter((l) => l.trim() && !/^\w+:/.test(l));
+  return { id: b.attrs.id ?? "download", base: b.attrs.base, head: prose[0] ?? "", sub: prose.slice(1).join(" "),
+    notes: Object.fromEntries(Object.keys(PLATFORM_NAMES).filter((p) => k[p]).map((p) => [p, k[p].join(" ")])),
+    pending: (k.pending ?? []).join(" ") };
+})();
+// The manifest comes off the network at deploy time, so nothing in it reaches the page unchecked:
+// paths must look like the ones downloads-site writes, and the base must be the one site.md names.
+const SAFE_PATH = /^(mac|linux|windows)\/[a-z0-9][a-z0-9._-]*$/;
+function readDownloads() {
+  const file = process.env.MTILT_DOWNLOADS ?? join(HERE, "downloads.json");
+  if (!download || !existsSync(file)) return null;
+  let m;
+  try { m = JSON.parse(readFileSync(file, "utf8")); } catch { console.warn(`! ${file} is not JSON; Download section shows its pending text`); return null; }
+  if (m?.format !== "mtilt-downloads" || m.version !== 1 || !Array.isArray(m.files)) {
+    console.warn(`! ${file} is not a downloads manifest this build knows; Download section shows its pending text`);
+    return null;
+  }
+  const files = m.files.filter((f) => typeof f.path === "string" && SAFE_PATH.test(f.path) && Number.isFinite(f.bytes));
+  return { generated: String(m.generated ?? "").slice(0, 10), files };
+}
+const dlManifest = readDownloads();
+const humanSize = (n) => (n >= 1 << 30 ? `${(n / (1 << 30)).toFixed(1)} GB` : n >= 1 << 20 ? `${Math.round(n / (1 << 20))} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
+const KIND_LABEL = { pkg: ".pkg", deb: ".deb", tar: ".tar.gz", exe: "setup .exe" };
+function downloadHtml() {
+  if (!download) return "";
+  const d = download;
+  let body;
+  if (dlManifest) {
+    const suite = dlManifest.files.filter((f) => f.slug === "mtilt-suite");
+    const col = (p) => {
+      const mine = suite.filter((f) => f.platform === p);
+      const links = mine.map((f, i) =>
+        `<a class="btn${i === 0 ? " primary" : ""}" href="${d.base}${f.path}">MTILT Suite <span class="dl-meta">${esc(KIND_LABEL[f.kind] ?? f.kind)} · ${humanSize(f.bytes)}</span></a>`).join("\n      ");
+      return `    <div class="dl">
+      <h3>${PLATFORM_NAMES[p]}</h3>
+      ${links || "<p>Not built for this platform yet.</p>"}
+      ${d.notes[p] ? `<p>${inline(d.notes[p])}</p>` : ""}
+    </div>`;
+    };
+    body = `  <div class="dl-grid">
+${["mac", "linux", "windows"].map(col).join("\n")}
+${d.notes.ipad ? `    <div class="dl">\n      <h3>iPad</h3>\n      <p>${inline(d.notes.ipad)}</p>\n    </div>` : ""}
+  </div>
+  <p class="dl-all"><a class="btn" href="${d.base}">Every piece, one at a time, with checksums →</a>${dlManifest.generated ? ` <span class="dl-meta">Built ${esc(dlManifest.generated)}.</span>` : ""}</p>`;
+  } else {
+    body = `  <p class="note">${inline(d.pending)}</p>`;
+  }
+  return `<section class="downloads" id="${d.id}"><div class="wrap">
+  <h2>${esc(d.head)}</h2>
+  <p class="sub">${inline(d.sub)}</p>
+${body}
+</div></section>`;
+}
+
 const note = first("note").text;
 const footer = first("footer").text;
 // A page's body is its block's text, or, with `src=FILE.md`, a file in docs/ (so a page kept in the repo
@@ -236,10 +304,12 @@ ${hero.ctas.map((c) => `    <a class="btn${c.primary ? " primary" : ""}" href="$
 
 <nav class="threads-nav wrap" aria-label="Threads">
 ${threads.map((t) => `  <a href="#${t.id}">${esc(t.head)}</a>`).join("\n")}
-  <a href="#side-quests">${esc(sides.head)}</a>
+${download ? `  <a href="#${download.id}">${esc(download.head)}</a>\n` : ""}  <a href="#side-quests">${esc(sides.head)}</a>
 </nav>
 
 ${threads.map(threadHtml).join("\n\n")}
+
+${downloadHtml()}
 
 <section id="side-quests"><div class="wrap">
   <h2>${esc(sides.head)}</h2>
@@ -277,4 +347,5 @@ for (const p of pages) {
   writeFileSync(join(HERE, "content", `${p.slug}.md`), p.body.trim() + "\n");
   console.log(`✓ docs/content/${p.slug}.md`);
 }
+console.log(dlManifest ? `✓ Download section: ${dlManifest.files.length} installers listed` : "· Download section: no downloads.json, showing the pending text");
 console.log(`\nDone — ${cards.length} cards, ${pages.length} doc pages. Commit docs/ to publish.`);

@@ -139,3 +139,13 @@ footer a { text-decoration: underline; }
 /* Where a piece runs, under its blurb (runs= in site.md) */
 .card .runs { font-size: 13px; color: var(--ink2); margin: 8px 0 0; flex: 0 0 auto; }
 .card .runs span { color: var(--muted); }
+
+/* Download section (build-site.mjs downloadHtml): one column per platform, the
+   suite's installer as the main button, the plain-language note under it. */
+.downloads { scroll-margin-top: 64px; }
+.dl-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 18px; }
+.dl { background: var(--raised); border: 1px solid var(--border); border-radius: var(--radius); padding: 18px; display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
+.dl h3 { font-family: var(--sans); font-size: 17px; margin: 0; }
+.dl p { font-size: 14px; color: var(--ink2); margin: 0; }
+.dl-meta { font-weight: 400; opacity: .85; font-size: .9em; }
+.dl-all { margin-top: 18px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }

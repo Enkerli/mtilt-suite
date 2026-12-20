@@ -18,6 +18,7 @@ description: Public Domain tools for playing with music: breath and wind control
 <!-- nav -->
 brand: MTILT
 link: Tools -> #wind
+link: Download -> #download
 link: Start here -> doc.html?p=suite-guide
 link: The story -> doc.html?p=the-story
 link: Where they run -> doc.html?p=platforms
@@ -132,6 +133,15 @@ Put the modules you want on one page and wire them: a progression into GloriArp 
 <!-- card library link=doc.html?p=library-guide kind=page docs=https://github.com/Enkerli/mtilt-suite/blob/main/docs/LIBRARY_SPEC.md runs=mac,ipad,linux,windows,cli -->
 The shared library
 One folder every piece reads and writes: takes, progressions, styles, your choices. Shared between the apps on an iPad, mirrored between devices through iCloud Drive, movable to another drive. Nothing is ever written over; edits and the trash are notes kept beside each item.
+
+<!-- download id=download base=https://mtilt.ca/downloads/ -->
+Download and install
+The plug-ins and their small standalone apps, as installers: AU on a Mac, VST3 and CLAP everywhere, LV2 on Linux. Take the whole suite in one go, or one piece at a time. Nothing asks for an account.
+mac: Signed and notarized by Apple. Open the .pkg; Customize picks pieces and formats. To remove it: Applications › MTILT Suite › Uninstall MTILT Suite.
+linux: The .deb is for Debian and Ubuntu (sudo apt install ./FILE). The .tar.gz works on any distribution: unpack it and run ./install.sh, no sudo needed.
+windows: Not signed yet, so Windows says it “protected your PC”: choose More info, then Run anyway. The checksum on the full list tells you it is the file CI built.
+ipad: The iPad versions (AUv3) aren’t offered here yet; they will come through Apple’s TestFlight.
+pending: The installers are moving to mtilt.ca, where they’ll be one click away with no account. Until then they are built on every change by the [enkerli-juce workflows](https://github.com/Enkerli/enkerli-juce/actions) (a GitHub sign-in is needed to download them there).
 
 <!-- sides -->
 Side quests and supporting work

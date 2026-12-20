@@ -1,0 +1,71 @@
+# mtilt.ca: Apache settings for the suite's own host (Koumbit shared hosting,
+# AlternC). deploy-pages.yml uploads this file as /.htaccess beside the site;
+# it lives here, not in docs/, so GitHub Pages never serves it.
+#
+# Why a file like this matters at all: GitHub Pages cannot send HTTP headers,
+# so the site's Content Security Policy could only be a <meta> tag, and a meta
+# policy cannot say who may frame a page (security audit, finding 4). Apache
+# can. Everything below needs only mod_rewrite, mod_headers and mod_mime,
+# which shared Apache hosts usually allow in .htaccess.
+# NOT YET CHECKED on Koumbit's servers: if one of these modules is missing, the
+# <IfModule> guards mean that part is skipped rather than the site breaking.
+# docs/HOSTING.md says how to check each one with curl once the site is up.
+
+Options -Indexes
+DirectoryIndex index.html
+AddDefaultCharset utf-8
+
+# ── HTTPS, and one name ────────────────────────────────────────────────────
+# Only once Let's Encrypt has issued the certificate (HOSTING.md step 3):
+# before that, this redirect would send every visitor to a page that fails.
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  RewriteCond %{HTTPS} !=on
+  RewriteCond %{HTTP:X-Forwarded-Proto} !=https
+  RewriteRule ^ https://mtilt.ca%{REQUEST_URI} [R=301,L]
+  RewriteCond %{HTTP_HOST} ^www\.mtilt\.ca$ [NC]
+  RewriteRule ^ https://mtilt.ca%{REQUEST_URI} [R=301,L]
+</IfModule>
+
+# ── Types the default Debian config may not know ──────────────────────────
+<IfModule mod_mime.c>
+  AddType text/javascript .mjs
+  AddType application/wasm .wasm
+  AddType application/json .json
+  AddType text/markdown .md
+  AddType audio/midi .mid .midi
+  AddType font/woff2 .woff2
+  AddType application/octet-stream .pkg .deb .exe
+  AddType application/gzip .gz
+</IfModule>
+
+<IfModule mod_headers.c>
+  # Browsers only honour this over HTTPS, so it does nothing until step 3.
+  # A year, without preload: preload is a list that is slow to leave.
+  Header always set Strict-Transport-Security "max-age=31536000"
+  Header always set X-Content-Type-Options "nosniff"
+  Header always set Referrer-Policy "strict-origin-when-cross-origin"
+
+  # Who may put a page of this site in a frame. The site itself, always. The
+  # excerpts are made to be embedded anywhere (a blog, a course page), so they
+  # say so; nothing else does. Each page's own <meta> policy (tools/csp.mjs)
+  # still applies on top: browsers enforce both.
+  <If "%{REQUEST_URI} =~ m#^/excerpts/#">
+    Header always set Content-Security-Policy "frame-ancestors *"
+  </If>
+  <Else>
+    Header always set Content-Security-Policy "frame-ancestors 'self'"
+  </Else>
+
+  # Installers download rather than open, whatever the browser thinks.
+  <FilesMatch "\.(pkg|deb|exe|tar\.gz)$">
+    Header set Content-Disposition "attachment"
+    Header set Cache-Control "public, max-age=300"
+  </FilesMatch>
+
+  # Pages and the lists that point at installers change on every deploy;
+  # ask the server each time so a page never names a file it has replaced.
+  <FilesMatch "\.(html|json|md)$">
+    Header set Cache-Control "no-cache"
+  </FilesMatch>
+</IfModule>

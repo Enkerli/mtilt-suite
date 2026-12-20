@@ -10,6 +10,10 @@ name: Deploy site to GitHub Pages
 #   2. build-site.mjs → regenerates index.html + content/* from docs/site.md.
 # The whole docs/ tree is then uploaded as the Pages artifact (nothing committed
 # back), so the live site always matches source.
+#
+# The same tree also goes to https://mtilt.ca (the `mtilt-ca` job), the suite's
+# own host, once its FTP secrets exist; until then that job is skipped and says
+# so. docs/HOSTING.md has the plan and the steps.
 
 on:
   push:
@@ -59,6 +63,14 @@ jobs:
         run: npm run check-inventory
       - name: Rebuild in-repo apps into docs/apps
         run: npm run sync-apps -- --monorepo
+      # The landing page's Download section lists the installers mtilt.ca
+      # serves. Without this file (host not set up, or unreachable) the section
+      # says where the installers are instead of linking to nothing.
+      - name: Fetch the list of installers from mtilt.ca
+        run: |
+          curl -fsS --max-time 20 --retry 2 "${{ vars.MTILT_SITE_URL || 'https://mtilt.ca' }}/downloads/latest.json" -o docs/downloads.json \
+            && echo "listing $(jq '.files | length' docs/downloads.json) installers" \
+            || { rm -f docs/downloads.json; echo "no installers list on mtilt.ca yet; the Download section shows its pending text"; }
       - name: Build site from docs/site.md
         run: node docs/build-site.mjs
       # Last, so it covers every page the steps above wrote. Every Enkerli site
@@ -83,3 +95,77 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e   # v4.0.5
+
+  # The same site, on the suite's own host (Koumbit shared hosting, AlternC).
+  # No SSH there, so lftp over FTP with TLS; it refuses to connect in the clear
+  # (ftp:ssl-force). It never touches downloads/, which enkerli-juce's
+  # publish-downloads.yml owns, and it adds the Apache settings in
+  # hosting/mtilt.ca/htaccess, which GitHub Pages cannot use.
+  #   secrets   MTILT_FTP_HOST, MTILT_FTP_USER, MTILT_FTP_PASSWORD
+  #   variables MTILT_FTP_DIR (the folder mtilt.ca is served from, default /),
+  #             MTILT_SITE_URL (default https://mtilt.ca)
+  mtilt-ca:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+    env:
+      HAS_FTP: ${{ secrets.MTILT_FTP_PASSWORD != '' && secrets.MTILT_FTP_HOST != '' && secrets.MTILT_FTP_USER != '' }}
+      SITE_URL: ${{ vars.MTILT_SITE_URL || 'https://mtilt.ca' }}
+    steps:
+      - name: Say what is missing
+        if: env.HAS_FTP != 'true'
+        run: echo "::notice title=mtilt.ca not deployed::MTILT_FTP_HOST, MTILT_FTP_USER and MTILT_FTP_PASSWORD are not all set; docs/HOSTING.md has the steps."
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262   # v4
+        if: env.HAS_FTP == 'true'
+        with:
+          sparse-checkout: hosting
+      # The exact tree GitHub Pages got, so the two sites never differ.
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093   # v4.3.0
+        if: env.HAS_FTP == 'true'
+        with:
+          name: github-pages
+          path: pages
+      - name: Unpack it and add the Apache settings
+        if: env.HAS_FTP == 'true'
+        run: |
+          set -euo pipefail
+          mkdir site && tar -xf pages/artifact.tar -C site
+          cp hosting/mtilt.ca/htaccess site/.htaccess
+          rm -f site/downloads.json
+          du -sh site
+      - name: Upload to mtilt.ca
+        if: env.HAS_FTP == 'true'
+        env:
+          FTP_HOST: ${{ secrets.MTILT_FTP_HOST }}
+          FTP_USER: ${{ secrets.MTILT_FTP_USER }}
+          LFTP_PASSWORD: ${{ secrets.MTILT_FTP_PASSWORD }}
+          FTP_DIR: ${{ vars.MTILT_FTP_DIR || '/' }}
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq && sudo apt-get install -y -qq lftp
+          # Pages and their files first, .htaccess last, so a half-finished
+          # upload never serves new headers over old pages. --delete takes away
+          # what the site no longer has, except downloads/ and the host's own
+          # files (AlternC keeps logs and stats beside the site on some setups).
+          lftp --env-password -u "$FTP_USER" "ftp://$FTP_HOST" <<EOF
+          set cmd:fail-exit true
+          set ftp:ssl-force true
+          set ftp:ssl-protect-data true
+          set ssl:verify-certificate true
+          set net:max-retries 3
+          set net:timeout 60
+          mkdir -p -f "$FTP_DIR"
+          mirror --reverse --delete --verbose --parallel=4 --exclude ^downloads/ --exclude ^\.htaccess$ --exclude ^\.well-known/ --exclude ^logs?/ --exclude ^stats?/ site "$FTP_DIR"
+          put site/.htaccess -o "${FTP_DIR%/}/.htaccess"
+          bye
+          EOF
+      - name: Check what the site now serves
+        if: env.HAS_FTP == 'true'
+        run: |
+          set -euo pipefail
+          curl -fsS --retry 3 "$SITE_URL/index.html" -o served.html
+          cmp served.html site/index.html && echo "index.html on $SITE_URL matches this run"
+          curl -fsSI "$SITE_URL/" | grep -i '^content-security-policy: frame-ancestors' \
+            || echo "::warning::$SITE_URL sends no frame-ancestors header: .htaccess or mod_headers may not be in effect (docs/HOSTING.md, Checking)"
