@@ -15,7 +15,8 @@
  * `files` are a take folder's own files, with those of its lanes/ and state/
  * folders as "lanes/<name>" and "state/<name>", the names the Take Player's
  * pages already use (docs/excerpts/lab-library.mjs). A take folder is one that
- * holds take.json or take.mid; the search goes three folders down from each
+ * holds take.json or take.mid, or files named after it ("<folder>.json",
+ * "<folder>.mid"); the search goes three folders down from each
  * root, so a root can be MTILT/Takes (a folder per piece) or one piece's folder.
  *
  * What a page may do is narrow on purpose, since the page is web content:
@@ -119,7 +120,7 @@ inline std::vector<fs::path> takesFoldersFromItems()
         if (format != "vane-take" && format != "mtilt-take")
             continue;
         const fs::path folder = suitelib::findTakeFolder(o.get("payload").text("folder"));
-        if (folder.empty() || ! (fs::is_regular_file(folder / "take.json", fe) || fs::is_regular_file(folder / "take.mid", fe)))
+        if (folder.empty() || ! suitelib::isTakeFolder(folder))
             continue;
         for (const fs::path& up : { folder.parent_path(), folder.parent_path().parent_path() })
             if (up.filename() == "Takes")
@@ -185,12 +186,8 @@ struct Folder
 
 inline bool hidden(const std::string& name) { return name.empty() || name[0] == '.'; }
 
-/** A take folder holds take.json or take.mid. */
-inline bool isTakeFolder(const fs::path& dir)
-{
-    std::error_code ec;
-    return fs::is_regular_file(dir / "take.json", ec) || fs::is_regular_file(dir / "take.mid", ec);
-}
+/** A take folder holds a manifest or a MIDI file: take.json or take.mid, or named after the folder. */
+inline bool isTakeFolder(const fs::path& dir) { return suitelib::isTakeFolder(dir); }
 
 /** The files a page may ask for, sorted: the folder's own, then lanes/ and state/. */
 inline std::vector<std::string> takeFiles(const fs::path& dir)

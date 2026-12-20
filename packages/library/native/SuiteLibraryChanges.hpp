@@ -626,7 +626,8 @@ inline bool moveToSystemTrash(const fs::path& path, std::string& error)
 }
 
 /**
- * Whether a folder is a take folder this may remove: it holds a take.json and
+ * Whether a folder is a take folder this may remove: it holds a manifest
+ * (takeManifest: take.json, or one named after the folder) and
  * sits inside a folder named Takes, at most two levels up
  * (Takes/<Piece>/<take> for the suite, Takes/<take> for Vane's own), or inside
  * takesDir(). Anything else is left where it is and named in the report, so a
@@ -636,7 +637,7 @@ inline bool isRemovableTakeFolder(const fs::path& folder)
 {
     std::error_code ec;
     if (folder.empty() || fs::is_symlink(folder, ec) || ! fs::is_directory(folder, ec)
-        || ! fs::is_regular_file(folder / "take.json", ec))
+        || takeManifest(folder).empty())
         return false;
     const fs::path takes = takesDir();
     if (! takes.empty() && isWithin(folder, takes) && folder.lexically_normal() != takes.lexically_normal())
@@ -691,7 +692,7 @@ inline EmptyReport emptyTrash(const std::vector<std::string>& ids, const std::st
             if (folder.empty())
                 {} // its files are already gone, or on a drive that isn't here: nothing to remove
             else if (! isRemovableTakeFolder(folder))
-                r.kept.push_back(folder.string() + " (not inside a Takes folder, or no take.json in it)");
+                r.kept.push_back(folder.string() + " (not inside a Takes folder, or no manifest in it)");
             else
             {
                 std::string why;

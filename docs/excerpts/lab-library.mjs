@@ -22,7 +22,7 @@ import { readZip } from "./zip-read.mjs";
 import { shareEntries, shareName, takesInZip, patternIdsOf } from "./take-zip.mjs";
 import {
   takesFrom, searchTakes, describeTake, takeFiles, smfBytes, pieceName, flowMarks, addonSounds, patternMarks,
-  takeKey, splitTags, curation, newerCuration, readCuration, curationText, filterTakes, tagCounts, stars,
+  takeKey, splitTags, curation, newerCuration, readCuration, curationText, filterTakes, tagCounts, stars, isTakeFolderNames,
 } from "./take-library.mjs";
 
 const $ = (id) => document.getElementById(id);
@@ -347,7 +347,7 @@ function mount(t, midi, audio, screen = null, marks = null, sounds = []) {
     headingLevel: 2, indexHref: shell ? undefined : "./", suiteHref: shell ? undefined : "../",
   });
   const also = sounds.length ? `, with ${sounds.map((x) => x.name).join(" and ")} (pick what you hear beside each sound)` : "";
-  status(`Playing "${t.title}"${audio ? "" : t.source === "vane" ? " (its folder has no take.wav, so the sketch synth plays it)" : " through the sketch synth"}${also}.`);
+  status(`Playing "${t.title}"${audio ? "" : t.source === "vane" ? " (its folder has no sound file, so the sketch synth plays it)" : " through the sketch synth"}${also}.`);
   playerRoot.scrollIntoView({ behavior: "smooth", block: "start" });
 }
 
@@ -404,14 +404,14 @@ const SUBS = ["lanes", "state"];
 
 // A folder handle: one take's own folder, a takes folder (its subfolders are takes), or a folder of those
 // (MTILT/Takes holds a folder per piece, and MTILT holds Takes). A take's folder is one with take.mid or
-// take.json in it; the search goes three folders down at most. Its lanes/ folder, where other pieces add
+// take.json in it, or files named after it; the search goes three folders down at most. Its lanes/ folder, where other pieces add
 // their sound, is read too: its files are named "lanes/<name>".
 async function useHandle(h) {
   const dirs = new Map(), names = new Map();
   const visit = async (d, depth) => {
     const files = [], subs = [];
     for await (const entry of d.values()) (entry.kind === "directory" ? subs : files).push(entry.name);
-    if (files.includes("take.mid") || files.includes("take.json")) {
+    if (isTakeFolderNames(d.name, files)) {
       for (const sub of SUBS.filter((x) => subs.includes(x))) for await (const entry of (await d.getDirectoryHandle(sub)).values()) if (entry.kind === "file") files.push(`${sub}/${entry.name}`);
       dirs.set(d.name, d); names.set(d.name, files); return;
     }

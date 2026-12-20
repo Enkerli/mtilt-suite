@@ -190,6 +190,16 @@ describe("Opening a zip", () => {
     const [t] = takesFrom(back.items);
     expect(t).toMatchObject({ source: "vane", product: "Frankensax", sound: "Alto", folderName: dir, seconds: 6.5, bpm: 96, notes: 12 });
     expect(takeFiles(t, namesOf(back.folders))).toMatchObject({ midi: "take.mid", audio: "take.wav" });
+    // Since 2026-12-20 Vane names a take's files after its folder: found the same way.
+    const named = "2026-12-20 11-00-00 Tenor";
+    const back2 = takesInZip([
+      { name: `${named}/${named}.json`, data: enc.encode(JSON.stringify({ ...takeJson, sound: "Tenor", files: [`${named}.mid`, `${named}.wav`, `${named}.vanepreset`] })) },
+      { name: `${named}/${named}.mid`, data: mid },
+      { name: `${named}/${named}.wav`, data: enc.encode("RIFF....WAVE") },
+    ]);
+    const [t2] = takesFrom(back2.items);
+    expect(t2).toMatchObject({ source: "vane", sound: "Tenor", folderName: named });
+    expect(takeFiles(t2, namesOf(back2.folders))).toMatchObject({ midi: `${named}.mid`, audio: `${named}.wav` });
     // A folder whose take.json is neither Vane's nor the suite's still lists nothing.
     expect(takesInZip([{ name: "x/take.json", data: enc.encode("{}") }, { name: "x/take.mid", data: mid }]).items).toEqual([]);
   });

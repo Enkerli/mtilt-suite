@@ -35,6 +35,19 @@ const PIECES = {
 };
 export const pieceName = (id) => PIECES[id] || str(id);
 
+/**
+ * A take folder's own file by name: since 2026-12-20 a take's files are named after its folder
+ * ("2026-12-20 10-30-00 Alto.json", ".mid", ".wav"), so a file that leaves its folder still says which take it
+ * is; older takes use take.json, take.mid and take.wav. `names` are the folder's file names. Null when neither.
+ */
+export function takeFileName(folderName, names, ext, older) {
+  const own = `${folderName}${ext}`;
+  return folderName && names.includes(own) ? own : names.includes(older) ? older : null;
+}
+/** A take folder holds a manifest or a MIDI file, by either name. */
+export const isTakeFolderNames = (folderName, names) =>
+  !!(takeFileName(folderName, names, ".json", "take.json") || takeFileName(folderName, names, ".mid", "take.mid"));
+
 /** The lane kinds of an mtilt-take (LIBRARY_SPEC §8). */
 const KINDS = new Set(["notes", "breath", "expression", "pressure", "slide", "curve", "gesture", "chords", "markers", "audio", "video", "seed"]);
 
@@ -69,6 +82,7 @@ export function takeEntry(file, text) {
       sound: str(f.sound) || str(take.sound), seconds: num(f.seconds) || num(take.seconds),
       bpm: num(f.bpm) || num(take.bpm), notes: num(f.notes) || num(take.notes),
       meter: str(f.meter) || str(take.timeSignature),
+      files: Array.isArray(take.files) ? take.files.filter((n) => typeof n === "string") : [],
     };
   }
   if (o.format === "mtilt-take") {
@@ -80,7 +94,7 @@ export function takeEntry(file, text) {
     const files = take.files && typeof take.files === "object" ? take.files : {};
     const notesLanes = lanes.filter((l) => l.kind === "notes");
     return {
-      ...base, source: "mtilt", piece, folderName, lanes, midiFile: str(files.midi) || "take.mid",
+      ...base, source: "mtilt", piece, folderName, lanes, midiFile: str(files.midi),
       drums: notesLanes.length > 0 && notesLanes.every((l) => l.role === "drums"),
       patterns: num(f.patterns), families: str(f.families), readings: str(f.readings), taps: num(f.taps),
       title: base.title || [pieceName(piece), str(take.title) || str(take.when).slice(0, 10)].filter(Boolean).join(", ") || folderName,
@@ -159,10 +173,15 @@ export function takeFiles(take, folders) {
     const video = take.lanes.find((l) => l.kind === "video" && has(l.file));
     const gesture = take.lanes.find((l) => l.kind === "gesture" && has(l.file));
     const seeds = take.lanes.filter((l) => l.kind === "seed" && has(l.file)).map((l) => l.file);
-    return { midi: has(take.midiFile) ? take.midiFile : null, audio: main ? main.file : null, screen: video ? video.file : null, gesture: gesture ? gesture.file : null, seeds, addons };
+    const midi = has(take.midiFile) ? take.midiFile : takeFileName(take.folderName, names, ".mid", "take.mid");
+    return { midi, audio: main ? main.file : null, screen: video ? video.file : null, gesture: gesture ? gesture.file : null, seeds, addons };
   }
-  if (!has("take.mid")) return null;
-  return { midi: "take.mid", audio: has("take.wav") ? "take.wav" : null, addons };
+  // Vane's take.json lists its files ("<folder>.mid", ".wav" since 2026-12-20; take.mid, take.wav before).
+  const listed = take.files || [];
+  const midi = listed.find((n) => /\.midi?$/i.test(n) && has(n)) || takeFileName(take.folderName, names, ".mid", "take.mid");
+  if (!midi) return null;
+  const audio = listed.find((n) => /\.wav$/i.test(n) && has(n)) || takeFileName(take.folderName, names, ".wav", "take.wav");
+  return { midi, audio, addons };
 }
 
 /**

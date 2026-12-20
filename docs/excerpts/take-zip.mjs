@@ -15,7 +15,7 @@
  * Opening reads that layout, a zip a Keep made, and a take folder compressed by the Finder (no library
  * item there: one is made from take.json so the take still lists), a Vane or Frankensax take folder too.
  */
-import { folderNameOf, pieceName, curationText, isCurated } from "./take-library.mjs";
+import { folderNameOf, pieceName, curationText, isCurated, takeFileName, isTakeFolderNames } from "./take-library.mjs";
 
 const enc = new TextEncoder(), dec = new TextDecoder();
 const str = (v) => (typeof v === "string" ? v : "");
@@ -119,7 +119,7 @@ export function takesInZip(entries) {
     byDir.get(dir).set(leaf, e.data);
   }
   // A take folder: one holding take.json or take.mid, named as a folder can be (not "." or "..").
-  const isTake = (dir) => { const m = byDir.get(dir); return !!m && (m.has("take.json") || m.has("take.mid")) && !/^\.\.?$/.test(folderNameOf(dir)); };
+  const isTake = (dir) => { const m = byDir.get(dir); return !!m && isTakeFolderNames(folderNameOf(dir), [...m.keys()]) && !/^\.\.?$/.test(folderNameOf(dir)); };
   const folders = new Map(), paths = new Map(), items = [];
   let views = null;
   for (const [dir, files] of byDir) {
@@ -148,9 +148,10 @@ export function takesInZip(entries) {
   // Take folders no item points at: an item from take.json, so the take lists (a Finder zip of the folder).
   const covered = new Set(items.map((it) => { const o = parse(it.text); return folderNameOf(o && o.payload && o.payload.folder); }).filter(Boolean));
   for (const [name, files] of folders) {
-    if (covered.has(name) || !files.has("take.json")) continue;
-    const take = parse(dec.decode(files.get("take.json")));
-    if (isVaneTake(take, files)) {   // a Vane or Frankensax take folder: its take.json has no format, but it is Vane's
+    const manifest = takeFileName(name, [...files.keys()], ".json", "take.json");
+    if (covered.has(name) || !manifest) continue;
+    const take = parse(dec.decode(files.get(manifest)));
+    if (isVaneTake(take, files, name)) {   // a Vane or Frankensax take folder: its take.json has no format, but it is Vane's
       const product = str(take.product) || "Vane";
       const vane = {
         envelope: "enkerli-library-item", envelopeVersion: 1, id: `zip-${name}`, kind: "clip", format: "vane-take", formatVersion: 1,
@@ -174,10 +175,12 @@ export function takesInZip(entries) {
 
 /**
  * A take folder Vane's Keep wrote (Vane, or Frankensax and any other build of Vane): take.json with no
- * format of its own but Vane's fields (when, and sound or product), beside take.mid.
+ * format of its own but Vane's fields (when, and sound or product), beside its MIDI (take.mid, or named after
+ * the folder since 2026-12-20).
  */
-export function isVaneTake(take, files) {
-  return !!take && typeof take === "object" && !take.format && files.has("take.mid") && !!str(take.when) && (!!str(take.sound) || !!str(take.product));
+export function isVaneTake(take, files, folderName = "") {
+  return !!take && typeof take === "object" && !take.format && !!takeFileName(folderName, [...files.keys()], ".mid", "take.mid")
+    && !!str(take.when) && (!!str(take.sound) || !!str(take.product));
 }
 
 /** The text entries (JSON, text) whose text holds a home path (a folder under /Users/, /home/, ~/ or $HOME). */

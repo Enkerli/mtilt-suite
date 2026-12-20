@@ -242,6 +242,16 @@ int main()
     CHECK(std::any_of(found.begin(), found.end(), [](const auto& f) { return f.name == "2026-12-20 10-00-00 Flute"; }), "the renamed build's take is listed");
     unsetenv("ENKERLI_LIBRARY_DIR");
 
+    // 8. A take whose files are named after its folder (Vane since 2026-12-20): found, and its files listed.
+    const fs::path named = tmp / "home" / "Music" / "Vane" / "Takes" / "2026-12-20 11-00-00 Alto";
+    fs::create_directories(named);
+    { std::ofstream(named / "2026-12-20 11-00-00 Alto.json") << "{}"; std::ofstream(named / "2026-12-20 11-00-00 Alto.mid") << "MThd"; }
+    CHECK(enkerli::takes::isTakeFolder(named), "a folder with <its name>.json is a take folder");
+    CHECK(enkerli::suitelib::takeMidi(named).filename() == "2026-12-20 11-00-00 Alto.mid", "its MIDI is <its name>.mid");
+    const auto vaneFound = enkerli::takes::findTakeFolders({ tmp / "home" / "Music" / "Vane" / "Takes" });
+    CHECK(std::any_of(vaneFound.begin(), vaneFound.end(), [](const auto& f) { return f.name == "2026-12-20 11-00-00 Alto" && f.files.size() == 2; }),
+          "it is listed with both files");
+
     fs::remove_all(tmp);
     std::printf("%d checks, %d failures\n", gChecks, gFailures);
     return gFailures ? 1 : 0;

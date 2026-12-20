@@ -18,7 +18,7 @@ export async function smoke(playwright, pageFile, monorepo) {
   const folders = [];
   const walk = (d, depth) => {
     const names = readdirSync(d);
-    if (names.includes("take.json") || names.includes("take.mid")) {
+    if (names.includes("take.json") || names.includes("take.mid") || names.includes(`${basename(d)}.json`) || names.includes(`${basename(d)}.mid`)) {
       const files = [];
       for (const n of names) {
         const p = join(d, n);
