@@ -50,7 +50,7 @@ The same learner works wherever there are named features. Built for lines; the o
 | Patches | glassy | Built in Vane (`WindCore/tools/words.py`, `teach.py`): fifteen named features of a patch heard on one phrase, from upper partials and breath noise to attack, wavering and ring |
 | Reverb (Cushion) | woody | decay by band, early against late energy, brightness of the tail (to measure from Cushion's renders) |
 | Chords | spicy | Built: `tools/lines/chordwords.py`, sixteen named features of a voiced progression (added and altered tensions, half-step clashes, close seconds, tritones, roughness, notes and roots outside the key, root moves, voice movement, spread, chord kinds) |
-| Arrangements | smooth, cinematic | harmonize's named costs (tension, motion, color), voice-leading distance, spread, register span, density (Consort and ProgGenie already compute most of these) |
+| Arrangements | smooth | Built: `tools/lines/arrwords.py`, sixteen named features of how the parts move (steps, holds, leaps, bass movement, contrary motion, parallel fifths, crossings, spacing, roughness...). Cinematic will need orchestration features (register, doubling, swells) |
 | Tuning | richer | theory's intonation: harmonicity of the held chords, drift, common tones kept |
 
 ## Where it fits the suite
@@ -149,3 +149,26 @@ outside the key, added tones, altered tensions, roughness and unexpected root mo
 idea's at 0.84). Made more spicy by the word, 30 of 30 progressions came out spicier than as written, by the hidden
 idea. Number of notes and closeness of the voicing still go together in this pool (added tones and close seconds
 correlate at 0.95), so a word can't yet tell "rich" from "crunchy" well; voicings that spread the same notes would.
+
+## Arrangements: smooth (2026-12-20, later)
+
+`tools/lines/arrangements.mjs` has Consort's arranger set four bars of a melody from the line corpus for a choir
+or a sax section, four ways per melody: with its own weights, then with its voice-leading weights pushed toward or
+away from smoothness at random. `arrwords.py` reads how the parts move together (sixteen named features) and the
+asking page has "arrangements", with "Make an arrangement more smooth": the arranger's own version beside the
+version of the same melody the word scores highest.
+
+A scripted listener with a hidden idea of smooth (parts moving by step or holding, few leaps, a quiet bass, few
+parallel fifths and crossings, contrary motion, a stepwise melody, less roughness), 400 arrangements, eight runs:
+
+| answers | 5 | 10 | 20 | 30 | 40 | 60 |
+|---|---|---|---|---|---|---|
+| pairs chosen where the word is least sure | 78% | 83% | 87% | 87% | 89% | 92% |
+| pairs chosen at random | 79% | 83% | 87% | 89% | 92% | 92% |
+
+Here asking where the word is least sure did no better than asking at random: the features that carry smoothness
+(steps, holds, leaps, distance moved, the biggest moves, the bass) all move together (correlations 0.83 to 0.96),
+so there is little to choose between pairs. After 40 answers it named more stepwise parts, fewer leaps, less
+movement, a quieter bass and fewer crossings (weights matched the hidden idea's at 0.79). Choosing among the four
+versions of each melody, its pick was at least as smooth as the arranger's own in 97 of 100 melodies, and the
+smoothest of the four in 87.
