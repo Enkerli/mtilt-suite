@@ -197,3 +197,27 @@ and less beating (weights matched the hidden idea's at 0.94). Asked which of the
 progressions, it chose the suite's adaptive just intonation 23 times and its dominant-only setting 6 times, close
 to the hidden idea's own choices (25 and 4). "Richer" is the most open of the words so far: one musicker may mean
 purer, another more beating and shimmer. The weights will show which, and the page says so in plain words.
+
+## Phrases: surprising (2026-12-20, later)
+
+`tools/lines/phrasewords.py` adds six features to the lines' eighteen, five of them read from the line model
+itself: how many bits of surprise each next interval and each next rhythm cost it, given everything before (the
+average in pitch and in rhythm, the most surprising moment, whether surprise comes late, how uneven it is), and how
+often a three-note shape comes back. So "surprising" can mean what the model didn't see coming, and not only big
+leaps or notes outside the chord. The asking page has "phrases": the line model writes melodies at temperatures
+from 0.5 to 1.9, and "Make a phrase more surprising" writes twelve over the same chords and shape and plays the one
+the word scores highest beside a plain one.
+
+A scripted listener with a hidden idea of surprising (the model's surprise in pitch and rhythm, a big peak,
+surprise late in the phrase, notes outside, bigger moves), 240 phrases, eight runs:
+
+| answers | 5 | 10 | 20 | 30 | 40 | 60 |
+|---|---|---|---|---|---|---|
+| pairs chosen where the word is least sure | 82% | 83% | 87% | 89% | 91% | 92% |
+| pairs chosen at random | 80% | 83% | 85% | 86% | 87% | 88% |
+
+After 40 answers it named the model's surprise in pitch, the most surprising moment, surprise saved for the end,
+notes outside, fewer repeated notes and uneven surprise (weights matched the hidden idea's at 0.70; the peak and the
+unevenness move together, at 0.91, so they share the credit). Made more surprising by the word, all 20 phrases came
+out more surprising than a plain one over the same chords, by the hidden idea. The model's surprise is only as good
+as what it has heard: as it learns from more marked takes, what surprises it will shift, and so will the word.
