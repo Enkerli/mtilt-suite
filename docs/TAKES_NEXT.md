@@ -98,7 +98,7 @@ hundreds of takes will need, in the order it will hurt:
 | Flow | What it is | Builds on |
 |---|---|---|
 | **New since you last looked** | An inbox of takes kept since the last visit, to listen, rate or let be | Item `savedAt`, a "seen" record beside the items |
-| **Cut a stretch** | Mark a stretch of a take and keep it as a new take that points at its parent; the original is never cut | The add-only rule; a `parent` field and a `span` |
+| **Cut a stretch** | Mark a stretch of a take and keep it as a new take that points at its parent; the original is never cut (Alex, 2026-12-20: yes) | The add-only rule; a `parent` field and a `span` |
 | **Mark inside a take** | Named moments and stretches (call, answer, "this voicing", "lost the thread") laid on a marks lane | `markers` lanes, add-ons |
 | **Sets and shelves** | Named collections (a workshop, "for Consort", "breath studies") that hold references, not copies | A `collection` item kind |
 | **Versions and answers** | Links between takes: this take answers that one; these are three takes on one idea | A `relates` field on items |
@@ -211,11 +211,10 @@ Each one answerable in a line. Alex settled the others on 2026-12-20:
 - old takes on disk are listed for him to tick, never brought in on their own;
 - take folders sync whole (the Mac, not the iPad, is short of space);
 - call and answer are marked by footswitch, by breath phrase ends, and
-  afterwards in the Take Player.
+  afterwards in the Take Player;
+- a stretch cut from a take becomes a new take that points at its parent.
 
 Still open:
 
-1. When you cut a stretch from a take, is a new take that points at its
-   parent right?
-2. Should the takes branch merge in every repo at once after you've tried it
+1. Should the takes branch merge in every repo at once after you've tried it
    on the Mac, or piece by piece?
