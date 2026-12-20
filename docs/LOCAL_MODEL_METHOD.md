@@ -136,6 +136,20 @@ records, so a later step can learn which amounts of change, which rhythms and wh
 
 Still open: steps with chances and conditions (Elektron's trigs), and arpeggio orders over chord tones.
 
+## Learning from real music: public-domain scores
+
+The loop holds nothing for a model to learn, so the model now learns from real lines. Alex chose PDMX's
+public-domain scores (over 250,000, CC BY 4.0), kept to composers who died in 1950 or earlier and traditional tunes.
+
+**Built (2026-12-20):** [tools/scores](../tools/scores/README.md). A small GRU learns, note by note, when the
+next note comes, the interval to it given the chord where it lands, and how long it sounds, with melody or bass,
+major or minor, busy and wide as settings. It trains on the Mac, goes to the suite library, and plays in GloriArp
+("Lines from public-domain scores"). The trainer reports, on lines it never saw, how often it guesses the next
+step against always guessing the commonest one, and its repeated-note and chord-tone rates against the real lines.
+
+Next: tune it toward Alex's keeps and skips (preference tuning, as NotaGen does after pretraining), judged on a
+fixed set of prompts.
+
 ## What stays and what goes
 
 - **Stays:** the choice records, the Teach a word page as an interface, the choosers, the riff writer, and the

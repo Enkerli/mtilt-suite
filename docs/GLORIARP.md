@@ -134,6 +134,31 @@ choice naming the pass kept, how far it had drifted and at what Change, and a
 kept take carries its rhythm, Change and held steps in the library. *Save
 these choices* keeps them with the taps.
 
+## Lines from public-domain scores
+
+Added 2026-12-20, after Alex asked how a model could learn from the mutating
+loop (it can't: a typed rhythm and one knob hold nothing to learn). Choose
+**Lines from public-domain scores** under *Take from*, then a model from the
+library.
+
+The model is trained on the musicker's own computer from PDMX's public-domain
+scores, kept to composers who died in 1950 or earlier and traditional tunes
+([tools/scores](../tools/scores/README.md)), and saved to the suite library.
+It plays melody lines (melody and comping) or bass lines (bass), note by note,
+over the chords GloriArp plays over; harmony is learned relative to the chord,
+so it plays over ProgGenie's chords as well as anything typed.
+
+- **Busy** and **Range**: three steps each, the corpus's own thirds.
+- **Key**: major or minor lines; *From the chords* reads the first chord.
+- **Variation**: how adventurous each note choice is.
+- **Bars** and **Changes over**: one line per pass, a new line each pass.
+- **Not this one**: a new line, recorded as one moved on from.
+- **Keep take** keeps the line, recorded as kept.
+
+Repeated notes are held back as it plays. Both kinds of record name the line by
+model, part, seed, length and chords, so it can be played again for tuning the
+model to the musicker's choices; *Save these choices* keeps them.
+
 ## Its part in the harmony side of the suite
 
 The harmony side, roughly: **ProgGenie** writes and edits progressions;
