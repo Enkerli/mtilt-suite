@@ -114,9 +114,12 @@ needs from the take system:
   piece, or by a piece answering the musicker.
 - **A consent field, per take and per member.** Proposed `learn` values:
   `mine` (may shape your own personal layers), `shared` (may help a model
-  others use), `no`. Group takes carry one per member, since a workshop jam
-  holds other people's playing. Takes that came from someone else's zip start
-  at `no`.
+  others use), `no`. **Every take starts at `no`, Alex's own included: only
+  takes he marks teach the model** (Alex, 2026-12-20: "No, only marked
+  takes"). Group takes carry one per member, since a workshop jam holds
+  other people's playing. Marking is a curation act (Phase 4, "Keep for
+  learning"), so it should be quick: a mark on one take, a stretch, or many
+  takes at once in *Manage the library…*.
 - **Withdrawal that works.** Every training example carries its take's id
   (and stretch); withdrawing a take, trashing it, or changing its `learn` to
   `no` rebuilds the personal layers without it, which takes minutes.
@@ -178,13 +181,11 @@ them audioreactive ones.
 
 ## Open questions for Alex
 
-Each one answerable in a line. Two earlier questions were settled by Alex on
-2026-12-20: each imported file is its own take (so a folder of loose files
-with no manifest is one take per file), and a qurve goes into the library
-once it is created.
+Each one answerable in a line. Three earlier questions were settled by Alex
+on 2026-12-20: each imported file is its own take (so a folder of loose files
+with no manifest is one take per file); a qurve goes into the library once it
+is created; and only takes he marks count as training material.
 
-1. Should your own takes count as training material by default (`learn:
-   mine`), unless you mark one otherwise?
 2. Should takes from other musickers, in a shared zip or a group take, stay
    out of training until they say yes?
 3. Are personal layers learned from your takes private, like the takes
