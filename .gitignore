@@ -28,3 +28,4 @@ docs/downloads.json
 # The line model: outputs and trained models stay local (they learned from private takes)
 /build/lines/
 __pycache__/
+/build/listen/
