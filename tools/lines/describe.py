@@ -61,11 +61,13 @@ def line_features(notes, chords=(), bpm=100.0):
 
 class Word:
     """One descriptor: its answers, and the score fitted to them."""
-    def __init__(self, word, path=None, l2=1.0):
+    def __init__(self, word, path=None, l2=1.0, features=None, counted=None):
+        """features: (key, plain name) pairs, lines' by default; chordwords.py passes its own."""
         self.word = word; self.path = path; self.l2 = l2
+        self.F = list(features or FEATURES); self.C = set(COUNTED if counted is None else counted)
         self.items = {}            # id -> feature vector (what was compared)
         self.answers = []          # ("pair", a, b) a judged more X than b | ("yes", a, bool) | ("same", a, b)
-        self.w = np.zeros(len(FEATURES)); self.b = 0.0; self.mu = None; self.sd = None
+        self.w = np.zeros(len(self.F)); self.b = 0.0; self.mu = None; self.sd = None
         if path and os.path.exists(path): self.load()
 
     # answers
@@ -80,8 +82,8 @@ class Word:
     # fitting
     def _norm(self):
         X = np.array(list(self.items.values()))
-        self.mu = X.mean(0) if len(X) else np.zeros(len(FEATURES))
-        self.sd = X.std(0) + 1e-3 if len(X) > 1 else np.ones(len(FEATURES))
+        self.mu = X.mean(0) if len(X) else np.zeros(len(self.F))
+        self.sd = X.std(0) + 1e-3 if len(X) > 1 else np.ones(len(self.F))
 
     def z(self, x): return (np.asarray(x, float) - self.mu) / self.sd
 
@@ -92,7 +94,7 @@ class Word:
         for a in ans:
             if a[0] == "pair": rows.append(np.append(self.z(self.items[a[1]]) - self.z(self.items[a[2]]), 0.0)); ys.append(1.0)
             elif a[0] == "yes": rows.append(np.append(self.z(self.items[a[1]]), 1.0)); ys.append(1.0 if a[2] else 0.0)
-        d = len(FEATURES) + 1; theta = np.zeros(d)
+        d = len(self.F) + 1; theta = np.zeros(d)
         if rows:
             A = np.array(rows); y = np.array(ys); R = self.l2 * np.eye(d); R[-1, -1] = 1e-3
             for _ in range(iters):
@@ -113,15 +115,15 @@ class Word:
         right = 0
         for i in pairs:
             rest = self.answers[:i] + self.answers[i + 1:]
-            w = Word(self.word, l2=self.l2); w.items = self.items; w.fit(rest)
+            w = Word(self.word, l2=self.l2, features=self.F, counted=self.C); w.items = self.items; w.fit(rest)
             a = self.answers[i]; right += w.score(self.items[a[1]]) > w.score(self.items[a[2]])
         return right / len(pairs)
 
     def meaning(self, top=5):
         """What the word means so far: the features that weigh most, and which way."""
         order = np.argsort(-np.abs(self.w))[:top]
-        return [dict(feature=FEATURES[i][0], name=FEATURES[i][1], weight=round(float(self.w[i]), 2),
-                     says=("more " if self.w[i] > 0 else "fewer " if FEATURES[i][0] in COUNTED else "less ") + FEATURES[i][1]) for i in order if abs(self.w[i]) > 0.05]
+        return [dict(feature=self.F[i][0], name=self.F[i][1], weight=round(float(self.w[i]), 2),
+                     says=("more " if self.w[i] > 0 else "fewer " if self.F[i][0] in self.C else "less ") + self.F[i][1]) for i in order if abs(self.w[i]) > 0.05]
 
     def next_pair(self, keys, rng):
         """The pair to ask about: scores close together (unsure), features far apart (informative)."""
@@ -137,13 +139,14 @@ class Word:
 
     # saved as a plain file: the word, every answer, the weights
     def save(self):
-        json.dump(dict(word=self.word, kind="descriptor", features=[k for k, _ in FEATURES],
+        json.dump(dict(word=self.word, kind="descriptor", features=[k for k, _ in self.F],
                        weights=[round(float(v), 4) for v in self.w], threshold=round(float(-self.b), 4),
                        answers=self.answers, items={k: [round(float(v), 4) for v in x] for k, x in self.items.items()}),
                   open(self.path, "w"), indent=1)
 
     def load(self):
         d = json.load(open(self.path))
+        if d.get("features") and d["features"] != [k for k, _ in self.F]: raise ValueError("%s was taught with other features" % self.path)
         self.items = {k: np.array(v) for k, v in d.get("items", {}).items()}
         self.answers = [tuple(a) for a in d.get("answers", [])]
         self.fit() if self.answers else self._norm()
