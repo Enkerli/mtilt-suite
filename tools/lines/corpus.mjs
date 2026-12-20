@@ -11,7 +11,8 @@
  * with times in beats. No breath or velocity: the generators write none, so the model learns
  * expression only from takes.
  */
-import { writeFileSync, readFileSync } from "node:fs";
+import { writeFileSync, readFileSync, mkdirSync } from "node:fs";
+import { dirname } from "node:path";
 import { createRequire } from "node:module";
 import { generateLabels, realizeLabel, mulberry32 } from "../../packages/proggen/src/index.js";
 import { framesFromLeadsheet } from "../../packages/arrange/dist/index.js";
@@ -50,5 +51,6 @@ for (let i = 0; i < count; i++) {
     }));
   } catch (e) { skipped++; if (process.env.DEBUG) console.error(e); }
 }
+mkdirSync(dirname(out), { recursive: true });
 writeFileSync(out, rows.join("\n") + "\n");
 console.log(`wrote ${rows.length} lines to ${out} (${skipped} skipped)`);
