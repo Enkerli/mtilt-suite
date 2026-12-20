@@ -1,0 +1,319 @@
+/**
+ * The score line model, played: lines learned from public-domain scores
+ * (tools/scores: PDMX, composers who died in 1950 or earlier), played over
+ * the chords GloriArp is given.
+ *
+ * The model is trained in Python (tools/scores/train.py) and saved as JSON:
+ * its feature lists (spec), a small GRU and three heads, as base64 float32.
+ * This file builds the same feature vectors as tools/scores/spec.py and runs
+ * the same network, so a line played here is one the trained model would
+ * play; scoremodel.test.ts holds the two to the file's own check.
+ *
+ * Each note is predicted from the notes before it, in three steps: when the
+ * next note comes, the interval to it (given the chord where it lands, as
+ * seen from the note before), and how much of the gap the note fills.
+ * Harmony is relative throughout, so the model plays over any chords.
+ *
+ * Repeated notes: real lines repeat notes now and then, and the model learns
+ * that, but repeats read as stuck in a loop like this, so the interval 0 is
+ * held back (repeatPenalty, twice as hard right after a repeat). The register
+ * is kept by refusing moves that leave it.
+ *
+ * Every draw is seeded (@enkerli/upi's rng): a model, its settings and a seed
+ * give the same line each time, so a skipped line can be played again from
+ * its seed, which is what preference tuning later needs.
+ */
+
+import { rng } from "@enkerli/upi";
+import { MODEL_TPB } from "./cells.js";
+import { chordShape } from "./harmony.js";
+import { spansFromBars } from "./ingest.js";
+import type { LoopClip } from "./live.js";
+import type { ShapedNote } from "./replay.js";
+import type { ChordSpan, Meter, Mode } from "./types.js";
+
+export const SCORE_MODEL_FORMAT = "score-line-model";
+
+interface Spec {
+  ioi: number[]; intervals: number[]; gates: number[]; parts: string[]; modes: string[];
+  buckets: number; center: Record<string, number>; ticks: number; nIn: number; nIvCtx: number;
+}
+
+interface Tensor { shape: number[]; data: Float32Array }
+
+/** A trained model, ready to play. */
+export interface ScoreModel {
+  name: string;
+  spec: Spec;
+  hidden: number;
+  w: Record<string, Tensor>;
+  /** What it was trained on and how it did on lines it never saw, as train.py wrote them. */
+  trainedOn?: { lines: number; notes: number; composers: Record<string, number> };
+  heldOut?: Record<string, unknown>;
+  check?: { x: number[][]; ivc: number[][]; ioi: number[]; iv: number[]; out: number[][][] } | null;
+}
+
+function fromBase64(b64: string): Uint8Array {
+  if (typeof atob === "function") {
+    const s = atob(b64);
+    const out = new Uint8Array(s.length);
+    for (let i = 0; i < s.length; i++) out[i] = s.charCodeAt(i);
+    return out;
+  }
+  const B = (globalThis as { Buffer?: { from(s: string, enc: string): Uint8Array } }).Buffer;
+  if (!B) throw new Error("no base64 decoder here");
+  return new Uint8Array(B.from(b64, "base64"));
+}
+
+const NEEDED = ["gru.weight_ih_l0", "gru.weight_hh_l0", "gru.bias_ih_l0", "gru.bias_hh_l0", "ioi.weight", "ioi.bias", "iv1.weight", "iv1.bias", "iv2.weight", "iv2.bias", "gate.weight", "gate.bias"];
+
+/** Whether something read from a file or the library looks like a score line model (the payload, or the library item around it). */
+export function looksLikeScoreModel(x: unknown): boolean {
+  const o = x as { format?: string; payload?: { format?: string } } | null;
+  return !!o && typeof o === "object" && (o.format === SCORE_MODEL_FORMAT || o.payload?.format === SCORE_MODEL_FORMAT);
+}
+
+/** A model from its JSON (train.py's file, or the library item holding it). */
+export function readScoreModel(json: unknown): ScoreModel {
+  const o = json as Record<string, any>;
+  // A library item carries the format too, around the model in its payload.
+  const m = o?.payload?.format === SCORE_MODEL_FORMAT ? o.payload : o?.format === SCORE_MODEL_FORMAT && o.weights ? o : null;
+  if (!m) throw new Error("this isn't a score line model");
+  if (m.version !== 1) throw new Error(`score line model version ${m.version} isn't one this GloriArp reads`);
+  const w: Record<string, Tensor> = {};
+  for (const k of NEEDED) {
+    const t = m.weights?.[k];
+    if (!t) throw new Error(`the model has no ${k}`);
+    const bytes = fromBase64(t.data);
+    const f = new Float32Array(bytes.buffer, bytes.byteOffset, bytes.byteLength / 4);
+    w[k] = { shape: t.shape, data: Float32Array.from(f) };
+  }
+  return { name: m.name ?? o?.title ?? "Scores", spec: m.spec, hidden: m.hidden, w, trainedOn: m.trainedOn, heldOut: m.heldOut, check: m.check ?? null };
+}
+
+// ── The network ─────────────────────────────────────────────────────────────
+
+/** out += W·x for W of shape [rows, cols], starting at row r0. */
+function matvec(W: Tensor, x: ArrayLike<number>, r0: number, rows: number, out: Float64Array): void {
+  const cols = W.shape[1]!;
+  for (let r = 0; r < rows; r++) {
+    let s = 0;
+    const base = (r0 + r) * cols;
+    for (let c = 0; c < cols; c++) { const xc = x[c]!; if (xc !== 0) s += W.data[base + c]! * xc; }
+    out[r] = out[r]! + s;
+  }
+}
+
+const sig = (v: number) => 1 / (1 + Math.exp(-v));
+
+/** One GRU step (PyTorch's gate order: reset, update, new). */
+export function gruStep(m: ScoreModel, x: ArrayLike<number>, h: ArrayLike<number>): Float64Array {
+  const H = m.hidden;
+  const gi = new Float64Array(3 * H), gh = new Float64Array(3 * H);
+  for (let i = 0; i < 3 * H; i++) { gi[i] = m.w["gru.bias_ih_l0"]!.data[i]!; gh[i] = m.w["gru.bias_hh_l0"]!.data[i]!; }
+  matvec(m.w["gru.weight_ih_l0"]!, x, 0, 3 * H, gi);
+  matvec(m.w["gru.weight_hh_l0"]!, h, 0, 3 * H, gh);
+  const out = new Float64Array(H);
+  for (let i = 0; i < H; i++) {
+    const r = sig(gi[i]! + gh[i]!);
+    const z = sig(gi[H + i]! + gh[H + i]!);
+    const n = Math.tanh(gi[2 * H + i]! + r * gh[2 * H + i]!);
+    out[i] = (1 - z) * n + z * h[i]!;
+  }
+  return out;
+}
+
+function linear(m: ScoreModel, name: string, x: ArrayLike<number>): Float64Array {
+  const W = m.w[`${name}.weight`]!, b = m.w[`${name}.bias`]!;
+  const out = Float64Array.from(b.data);
+  matvec(W, x, 0, W.shape[0]!, out);
+  return out;
+}
+
+const cat = (...xs: ArrayLike<number>[]): number[] => xs.flatMap((x) => Array.from(x));
+
+export function ioiLogits(m: ScoreModel, h: Float64Array): Float64Array { return linear(m, "ioi", h); }
+export function ivLogits(m: ScoreModel, h: Float64Array, ivc: number[]): Float64Array {
+  return linear(m, "iv2", Array.from(linear(m, "iv1", cat(h, ivc)), Math.tanh));
+}
+export function gateLogits(m: ScoreModel, h: Float64Array, ioiK: number, ivK: number): Float64Array {
+  return linear(m, "gate", cat(h, one(m.spec.ioi.length, ioiK), one(m.spec.intervals.length, ivK)));
+}
+
+// ── Features (tools/scores/spec.py) ─────────────────────────────────────────
+
+function one(n: number, k: number): number[] {
+  const v = new Array<number>(n).fill(0);
+  v[Math.max(0, Math.min(n - 1, k))] = 1;
+  return v;
+}
+const mod12 = (n: number) => ((n % 12) + 12) % 12;
+const rot = (mask: number, by: number): number[] => Array.from({ length: 12 }, (_, k) => (mask >> mod12(by + k)) & 1);
+
+export function ioiClass(s: Spec, gap: number): number {
+  const g = Math.max(1, gap);
+  let best = 0, bd = Infinity;
+  s.ioi.forEach((v, k) => {
+    const d = g < v ? Math.abs(g / v - 1) : Math.abs(v / g - 1);
+    if (d < bd) { best = k; bd = d; }
+  });
+  return best;
+}
+
+export function condVec(s: Spec, part: number, mode: number, density: number, span: number): number[] {
+  return [...one(s.parts.length, part), ...one(s.modes.length, mode), ...one(s.buckets, density), ...one(s.buckets, span)];
+}
+
+function beatOf(s: Spec, onset: number, num: number): [number, number] {
+  return [onset % s.ticks, Math.min(3, Math.floor(onset / s.ticks) % num)];
+}
+
+export function eventVec(s: Spec, ioiK: number, ivK: number, gateK: number, onset: number, num: number, pitch: number,
+  root: number, mask: number, center: number, first: boolean, cond: number[]): number[] {
+  const [pos, beat] = beatOf(s, onset, num);
+  return [
+    ...one(s.ioi.length, ioiK), ...one(s.intervals.length, ivK), ...one(s.gates.length, gateK), ...one(s.ticks, pos), ...one(4, beat),
+    num % 3 ? 1 : 0, num % 3 === 0 ? 1 : 0,
+    ...one(12, mod12(pitch - root)), (mask >> mod12(pitch)) & 1, ...rot(mask, root),
+    (pitch - center) / 12, first ? 1 : 0, ...cond,
+  ];
+}
+
+export function ivCtx(s: Spec, ioiK: number, onset: number, num: number, prevPitch: number, root: number, mask: number): number[] {
+  const [pos, beat] = beatOf(s, onset, num);
+  return [...one(s.ioi.length, ioiK), ...one(s.ticks, pos), ...one(4, beat), ...rot(mask, mod12(prevPitch)), ...one(12, mod12(root - prevPitch))];
+}
+
+// ── Playing ─────────────────────────────────────────────────────────────────
+
+export interface ScoreLineOptions {
+  /** Chords to play over, bar notation. */
+  progression: string;
+  bars?: number;
+  /** Times round the progression in one clip, each a new line (1–16). Default 1. */
+  rounds?: number;
+  meter?: Meter;
+  /** Bass plays the model's bass lines; comping and melody its melodies. */
+  mode?: Mode;
+  /** 0 major, 1 minor; default: from the first chord. */
+  key?: number;
+  /** How busy (0–2) and how wide (0–2): the model's own three steps of each. Default 1, 1. */
+  density?: number;
+  span?: number;
+  /** How adventurous each draw is: 0.5 safe to 1.4 wild. Default 0.9. */
+  temperature?: number;
+  /** How hard repeated notes are held back. Default 2.5. */
+  repeatPenalty?: number;
+  seed?: number;
+  channel?: number;
+}
+
+export interface ScoreLineResult {
+  loop: LoopClip;
+  notes: ShapedNote[];
+  bars: number;
+  meter: Meter;
+  ticksPerBeat: number;
+  /** The settings it played with, after defaults: what a choice record keeps. */
+  settings: { part: string; key: number; density: number; span: number; temperature: number; repeatPenalty: number; seed: number };
+  notices: string[];
+}
+
+function draw(logits: Float64Array | number[], temp: number, r: () => number): number {
+  const t = Math.max(1e-3, temp);
+  let mx = -Infinity;
+  for (const v of logits) if (v > mx) mx = v;
+  const p = Array.from(logits, (v) => Math.exp((v - mx) / t));
+  const sum = p.reduce((a, b) => a + b, 0);
+  let x = r() * sum;
+  for (let k = 0; k < p.length; k++) { x -= p[k]!; if (x < 0) return k; }
+  return p.length - 1;
+}
+
+const pcsMask = (pcs: number[]) => pcs.reduce((m, pc) => m | (1 << mod12(pc)), 0);
+
+/** Lines from the model over a progression, rendered for `rounds` passes, each a new line. */
+export function playScoreLines(m: ScoreModel, opts: ScoreLineOptions): ScoreLineResult {
+  const s = m.spec;
+  const mode = opts.mode ?? "melody";
+  if (mode === "drums") throw new Error("lines from scores play over chords: choose comping, bass or melody");
+  const part = mode === "bass" ? "bass" : "melody";
+  const partK = Math.max(0, s.parts.indexOf(part));
+  const meter = opts.meter ?? { numerator: 4, denominator: 4 };
+  const num = Math.max(2, Math.min(4, meter.numerator));
+  const bars = Math.max(1, Math.min(16, Math.round(opts.bars ?? 4)));
+  const rounds = Math.max(1, Math.min(16, Math.round(opts.rounds ?? 1)));
+  const total = bars * rounds;
+  const spans = spansFromBars(opts.progression, MODEL_TPB, meter, total);
+  if (!spans.length) throw new Error("no chords to play over: type some, or follow the chord channel");
+  const tickOf = (on: number) => Math.round((on * MODEL_TPB) / s.ticks);
+  const chordAt = (on: number): ChordSpan["chord"] => {
+    const t = tickOf(on);
+    return (spans.find((x) => t >= x.start && t < x.end) ?? spans[spans.length - 1]!).chord;
+  };
+  const first = chordShape(spans[0]!.chord).quality;
+  const key = opts.key ?? (["minor", "half-diminished", "diminished"].includes(first) ? 1 : 0);
+  const density = Math.max(0, Math.min(2, Math.round(opts.density ?? 1)));
+  const span = Math.max(0, Math.min(2, Math.round(opts.span ?? 1)));
+  const temperature = Math.max(0.3, Math.min(1.6, opts.temperature ?? 0.9));
+  const repeatPenalty = Math.max(0, opts.repeatPenalty ?? 2.5);
+  const seed = Math.round(opts.seed ?? 1);
+  const cond = condVec(s, partK, key, density, span);
+  const center = s.center[part] ?? (part === "bass" ? 43 : 72);
+  const low = center - 14, high = center + 16;
+  const barLen = num * s.ticks;
+  const REPEAT = s.intervals.indexOf(0);
+  const lastGate = s.gates.length - 1;
+
+  const events: Array<{ on: number; pitch: number; dur: number }> = [];
+  for (let k = 0; k < rounds; k++) {
+    const r = rng(seed, k);
+    const start = k * bars * barLen, end = (k + 1) * bars * barLen;
+    let chord = chordAt(start);
+    let mask = pcsMask(chord.pcs);
+    const tones: number[] = [];
+    for (let q = center - 6; q <= center + 6; q++) if ((mask >> mod12(q)) & 1) tones.push(q);
+    // A new pass starts near where the last one ended, so the clip doesn't jump.
+    const near = events.length ? events[events.length - 1]!.pitch : center;
+    let pitch = tones.length
+      ? (part === "bass" || events.length ? tones.reduce((a, b) => (Math.abs(b - near) < Math.abs(a - near) ? b : a)) : tones[Math.floor(r() * tones.length)]!)
+      : center;
+    if (events.length && pitch === events[events.length - 1]!.pitch && tones.length > 1) pitch = tones.find((q) => q !== pitch)!;
+    let on = start;
+    let h: Float64Array = new Float64Array(m.hidden);
+    let ioiK = ioiClass(s, s.ticks), ivK = s.intervals.indexOf(0), gateK = lastGate, prevRep = false, firstNote = true;
+    for (let guard = 0; guard < 4096; guard++) {
+      chord = chordAt(on);
+      mask = pcsMask(chord.pcs);
+      h = gruStep(m, eventVec(s, ioiK, ivK, gateK, on - start, num, pitch, chord.rootPc, mask, center, firstNote, cond), h);
+      const kIoi = draw(ioiLogits(m, h), temperature, r);
+      const next = on + s.ioi[kIoi]!;
+      if (next >= end) { events.push({ on, pitch, dur: Math.max(1, end - on) }); break; }
+      const c2 = chordAt(next);
+      const lo = Array.from(ivLogits(m, h, ivCtx(s, kIoi, next - start, num, pitch, c2.rootPc, pcsMask(c2.pcs))));
+      lo[REPEAT] = lo[REPEAT]! - repeatPenalty * (prevRep ? 2 : 1);
+      s.intervals.forEach((iv, k2) => { if (pitch + iv < low || pitch + iv > high) lo[k2] = -1e9; });
+      const kIv = draw(lo, temperature, r);
+      const kGate = draw(gateLogits(m, h, kIoi, kIv), temperature, r);
+      events.push({ on, pitch, dur: Math.max(1, Math.round(s.gates[kGate]! * s.ioi[kIoi]!)) });
+      prevRep = s.intervals[kIv] === 0;
+      pitch += s.intervals[kIv]!;
+      on = next; ioiK = kIoi; ivK = kIv; gateK = kGate; firstNote = false;
+    }
+  }
+
+  const ch = opts.channel ?? 1;
+  const notes: ShapedNote[] = events.map((e, i) => ({
+    pitch: e.pitch, start: tickOf(e.on), dur: Math.max(10, tickOf(e.dur)),
+    vel: Math.max(1, Math.min(127, 78 + (e.on % barLen === 0 ? 12 : e.on % s.ticks === 0 ? 4 : -4) + ((i * 7) % 5) - 2)),
+  } as ShapedNote));
+  const q = 4 / (meter.denominator * MODEL_TPB);
+  const barQ = (meter.numerator * 4) / meter.denominator;
+  return {
+    loop: { lengthQ: total * barQ, notes: notes.map((n) => ({ start: n.start * q, len: Math.max(1 / 64, n.dur * q), pitch: n.pitch, vel: n.vel, ch })) },
+    notes, bars: total, meter, ticksPerBeat: MODEL_TPB,
+    settings: { part, key, density, span, temperature, repeatPenalty, seed },
+    notices: meter.denominator !== 4 || meter.numerator > 4 ? ["The model learned 2/4, 3/4 and 4/4; other meters are played as the nearest of those."] : [],
+  };
+}
+

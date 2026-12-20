@@ -29,6 +29,10 @@ export {
   mutatingLoop, mutate, placePitch, loopRhythm, holdCells, fromLoopHold, DEFAULT_LOOP_RHYTHM,
   type LoopOptions, type LoopResult,
 } from "./loop.js";
+export {
+  playScoreLines, readScoreModel, looksLikeScoreModel, SCORE_MODEL_FORMAT,
+  type ScoreModel, type ScoreLineOptions, type ScoreLineResult,
+} from "./scoremodel.js";
 export { playStyle, sampledSource, STYLE_SOURCE_BARS, type StyleTakeOptions } from "./style.js";
 export {
   DIMENSIONS, SIGNALS, SIGNAL_STRENGTH, CHOICE_LOG_FORMAT, CHOICE_LOG_V,
