@@ -32,7 +32,7 @@ FEATURES = [
     ("span", "span from bass to top (semitones)"),
 ]
 KEYS = [k for k, _ in FEATURES]
-COUNTED = {"leaps", "crossing", "held", "melody_steps", "wide", "par58"}
+COUNTED = {"steps", "leaps", "crossing", "held", "melody_steps", "wide", "par58"}
 
 
 def load(path): return [json.loads(r) for r in open(path) if r.strip()]

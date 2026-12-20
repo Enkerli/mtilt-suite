@@ -37,7 +37,7 @@ FEATURES = [
     ("sus", "suspended chords"),
 ]
 KEYS = [k for k, _ in FEATURES]
-COUNTED = {"added", "altered", "dominant", "minor", "symmetric", "sus"}
+COUNTED = {"added", "altered", "clash", "tritones", "dominant", "minor", "symmetric", "sus"}
 
 SCALES = dict(major={0, 2, 4, 5, 7, 9, 11}, minor={0, 2, 3, 5, 7, 8, 10, 11})
 TENSION_NAMES = {10: "7", 11: "maj7", 1: "♭9", 2: "9", 3: "♯9", 5: "11", 6: "♯11", 8: "♭13", 9: "13"}

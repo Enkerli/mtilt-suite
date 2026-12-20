@@ -61,10 +61,10 @@ def line_features(notes, chords=(), bpm=100.0):
 
 class Word:
     """One descriptor: its answers, and the score fitted to them."""
-    def __init__(self, word, path=None, l2=1.0, features=None, counted=None):
+    def __init__(self, word, path=None, l2=1.0, features=None, counted=None, domain=None):
         """features: (key, plain name) pairs, lines' by default; chordwords.py passes its own."""
         self.word = word; self.path = path; self.l2 = l2
-        self.F = list(features or FEATURES); self.C = set(COUNTED if counted is None else counted)
+        self.F = list(features or FEATURES); self.C = set(COUNTED if counted is None else counted); self.domain = domain
         self.items = {}            # id -> feature vector (what was compared)
         self.answers = []          # ("pair", a, b) a judged more X than b | ("yes", a, bool) | ("same", a, b)
         self.w = np.zeros(len(self.F)); self.b = 0.0; self.mu = None; self.sd = None
@@ -139,7 +139,7 @@ class Word:
 
     # saved as a plain file: the word, every answer, the weights
     def save(self):
-        json.dump(dict(word=self.word, kind="descriptor", features=[k for k, _ in self.F],
+        json.dump(dict(word=self.word, kind="descriptor", **(dict(domain=self.domain) if self.domain else {}), features=[k for k, _ in self.F],
                        weights=[round(float(v), 4) for v in self.w], threshold=round(float(-self.b), 4),
                        answers=self.answers, items={k: [round(float(v), 4) for v in x] for k, x in self.items.items()}),
                   open(self.path, "w"), indent=1)
