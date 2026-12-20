@@ -71,11 +71,12 @@ int main()
     takeplayer::TakePlayerCore core;
     Recorder r;
 
-    // 1. Listing: both sample takes, with their lanes/ and state/ files, nothing hidden.
+    // 1. Listing: the three sample takes (Twirl's, Serpe's and the group take in Groups/), with their lanes/ and
+    // state/ files, nothing hidden.
     std::puts("listing the takes folders");
     send(core, r, "enkerliTakesList", "{}");
     const Json list = r.last("enkerliTakes");
-    CHECK(list.get("folders").size() == 2, "two take folders, got %zu", list.get("folders").size());
+    CHECK(list.get("folders").size() == 3, "three take folders, got %zu", list.get("folders").size());
     std::string tw, sp;
     for (const Json& f : list.get("folders").items())
     {

@@ -237,8 +237,9 @@ export async function smoke(playwright, pageFile, monorepo) {
 
     console.log("managing the library");
     await page.click("#mg-open");
-    await page.waitForFunction(() => document.querySelectorAll("#mg-list li").length === 4, null, { timeout: 15000 }).catch(() => {});
-    check(await page.$$eval("#mg-list li", (l) => l.length) === 4 && await page.isHidden("#lib-list"), "Manage the library lists every item, in the takes list's place");
+    // five sample items: Twirl's take, Serpe's take and its two patterns, the group take (LIBRARY_SPEC §8.5)
+    await page.waitForFunction(() => document.querySelectorAll("#mg-list li").length === 5, null, { timeout: 15000 }).catch(() => {});
+    check(await page.$$eval("#mg-list li", (l) => l.length) === 5 && await page.isHidden("#lib-list"), "Manage the library lists every item, in the takes list's place");
     check(await page.isDisabled("#mg-trash") && await page.isDisabled("#mg-rename"), "with nothing chosen, nothing can be done to nothing");
     await page.fill("#mg-q", "serpe");
     await page.waitForTimeout(100);
@@ -256,14 +257,14 @@ export async function smoke(playwright, pageFile, monorepo) {
     await page.waitForFunction(() => /Moved 3 items to the trash/.test(document.getElementById("mg-status").textContent), null, { timeout: 15000 }).catch(() => {});
     await page.fill("#mg-q", "");
     await page.waitForTimeout(100);
-    check(await page.$$eval("#mg-list li", (l) => l.length) === 1, "Move chosen to the trash takes them out of the library");
+    check(await page.$$eval("#mg-list li", (l) => l.length) === 2, "Move chosen to the trash takes them out of the library");
     await page.click("#mg-shelf-trash");
     await page.waitForFunction(() => document.querySelectorAll("#mg-list li").length === 3, null, { timeout: 15000 }).catch(() => {});
     check(await page.$$eval("#mg-list li", (l) => l.length) === 3 && /in the trash since/.test(await page.textContent("#mg-list")), "The trash shows them, and since when");
     await page.click("#mg-list label:has-text('Take 1')");   // the take the reopened project below expects
     await page.click("#mg-restore");
     await page.waitForFunction(() => /Put 1 item back/.test(document.getElementById("mg-status").textContent), null, { timeout: 15000 }).catch(() => {});
-    check(await page.$$eval("#mg-list li", (l) => l.length) === 2, "Put chosen back takes one out of the trash");
+    check(await page.$$eval("#mg-list li", (l) => l.length) === 3, "Put chosen back takes one out of the trash");
     await page.click("#mg-empty");
     check(await page.isVisible("#mg-confirm") && /Remove 2 items for good/.test(await page.textContent("#mg-confirm-q")) && !posted.includes("enkerliLibraryEmptyTrash"),
       "Empty the trash asks first, in the page, and sends nothing yet");
