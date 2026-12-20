@@ -45,7 +45,7 @@ chords: it plays over the chords it is given.
 |---|---|---|
 | model | `style-model` (`enkerli.learner`) | the cells and how they follow each other |
 | GloriArp style | `style-model` (`gloriarp-style-model`) | the model folded into one bar of per-slot statistics, for GloriArp |
-| take | `clip` (`learner-take`) | notes it played, with the chords, seed and settings |
+| take | `clip` (`learner-take`) | notes it played, with the chords, seed and settings (a mutating loop's rhythm, Change and held steps too) |
 
 Models stay on the musicker's computer (`localOnly`), since they hold the
 gestures of whatever was played into them.
@@ -94,6 +94,45 @@ from.
 
 Drums have no chords: with Tap to play on, the first pad plays the take and the
 rest note stops it.
+
+## The mutating loop
+
+Added 2026-12-20, after the line model fell short (it wrote less interesting
+lines than Consort, and stood apart from the suite): a tested sequencer
+technique first, built from the suite's own pieces, with choices to learn from
+on top. Choose **A mutating loop** under *Take from*. It needs nothing learned.
+
+The technique is the Turing Machine's (Music Thing Modular) and the "déjà vu"
+of Mutable Instruments' Marbles: a short loop of steps that repeats, and one
+knob for how likely each step is to change on each pass.
+
+- **Where notes fall:** the *Rhythm* box, in Serpe's UPI, spread over one bar
+  (blank: `E(5,8)`, the cinquillo). Accents in `{…}` and the downbeat play
+  louder.
+- **What plays:** each step is a chord tone kept as GloriArp keeps tones, a
+  function (1, 3, 5, 7) and an octave, so a step that plays the 3rd of Dm7
+  plays the 3rd of G7 next. Bass, comping and melody each have their register.
+  No step repeats the note before it.
+- **Over what:** the chords in *Play over*, or the chord channel with *Follow
+  the chord channel*, which is how ProgGenie's chords reach it.
+- **Change:** at *repeat* the loop plays the same every pass; at *new* every
+  step is redrawn every pass; in between it drifts. New steps stay near their
+  neighbours on the ladder of chord tones, so a drift reads as a variation.
+- **Bars** is one pass; **Changes over** is how many passes the clip holds
+  before it repeats. **Gate** sets how long the notes sound.
+- **Hold this pass** keeps the pass playing now as the loop's start (a Turing
+  Machine's lock, over chords). With Change at *repeat* it stays exactly;
+  above that it drifts from there. **Let go** returns to a fresh loop.
+
+Every draw is seeded (`@enkerli/upi`'s mulberry32), so a seed, a rhythm and a
+Change setting give the same loop each time, and moving Change keeps the steps
+it would have kept.
+
+What it records for learning (`packages/learner/src/loop.ts`): where Change
+settles is a steering choice (dimension `line`), each **Hold** is a `hold`
+choice naming the pass kept, how far it had drifted and at what Change, and a
+kept take carries its rhythm, Change and held steps in the library. *Save
+these choices* keeps them with the taps.
 
 ## Its part in the harmony side of the suite
 

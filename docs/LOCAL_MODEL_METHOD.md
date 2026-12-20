@@ -122,6 +122,20 @@ From you: about fifteen minutes per change you want judged.
 compares lines before and after the repeated-notes fix, with your marked takes as real playing; melodies only are
 heard against the takes, since those are wind lines.
 
+## Next: tested techniques inside the suite
+
+After the first listening, Alex found that Consort writes more interesting lines than the line model, that the
+model stood apart from the suite, and that blind comparison didn't help. So the line model is set aside, and
+the work starts from techniques sequencer players already trust, built from the suite's pieces, with the
+musicker's choices learned on top of them.
+
+**Chosen and built (2026-12-20): the mutating loop in GloriArp** ([GLORIARP.md](GLORIARP.md#the-mutating-loop)).
+Serpe's rhythm, GloriArp's chord tones as functions, the chords GloriArp plays over (ProgGenie's through the
+chord channel), and one Change knob from repeat to new. Holds, Change settings and kept takes are choice
+records, so a later step can learn which amounts of change, which rhythms and which held loops you keep.
+
+Still open: steps with chances and conditions (Elektron's trigs), and arpeggio orders over chord tones.
+
 ## What stays and what goes
 
 - **Stays:** the choice records, the Teach a word page as an interface, the choosers, the riff writer, and the
