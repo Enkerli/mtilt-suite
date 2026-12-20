@@ -286,7 +286,7 @@ def load(path):
 
 @torch.no_grad()
 def write(net, shape, seconds=8.0, start_pitch=62, chords=(), take_style=True, temperature=0.85, seed=1,
-          breath_from_model=True, bpm=None, repeat_penalty=2.0, low=28, high=96):
+          breath_from_model=True, bpm=None, repeat_penalty=2.0, low=28, high=96, legacy=False):
     """A new line that follows `shape` (a function from seconds to a MIDI pitch, the drawn contour), over
     `chords` [(onset s, root, pcs, ...)] if any. With `bpm` the line has a pulse: its rhythm comes in beats
     (sixteenths, triplets, dotted values) and it knows where each note falls in the bar.
@@ -294,8 +294,10 @@ def write(net, shape, seconds=8.0, start_pitch=62, chords=(), take_style=True, t
     after a repeat), since the generators the model learned from repeat far more than players do (Alex,
     2026-12-20: "there should likely be way fewer of those, throughout"). Moves that would leave low..high are
     not drawn (pitches used to be clipped, which turned a low bass line into the same note over and over).
+    legacy=True writes as before that change (no penalty, pitches clipped to 36..96), for listening comparisons.
     Returns notes [(onset, duration, pitch)] and breath [(t, 0..1)]."""
     net.eval(); rng = np.random.default_rng(seed)
+    if legacy: repeat_penalty, low, high = 0.0, 36, 96
     line_chords = sorted(chords, key=lambda c: c[0]); spb = 60.0 / bpm if bpm else None
     def chord_now(t):
         c = None
@@ -318,7 +320,7 @@ def write(net, shape, seconds=8.0, start_pitch=62, chords=(), take_style=True, t
         li = out["int"].clone()
         if repeat_penalty: li[0, 0, 12] -= repeat_penalty * (2.0 if prev_int == 12 else 1.0)
         ivs = torch.arange(NINT) - 12
-        li[0, 0, (p + ivs < low) | (p + ivs > high)] = -1e9
+        if not legacy: li[0, 0, (p + ivs < low) | (p + ivs > high)] = -1e9
         iv = draw(li) - 12
         if spb:
             dur = float(BEAT_DURS[draw(out["beat"])]) * spb; io = ioi_class(dur)
