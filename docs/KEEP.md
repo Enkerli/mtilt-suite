@@ -28,9 +28,9 @@ Everything else that today says "Keep" gets its own plain word:
 |---|---|---|
 | Twirl | Keeps a take, reaching back (marks what you did) | Stays |
 | Serpe (page and plugin) | Keeps a take of what the engine played | Stays |
-| Vane, Frankensax | Keeps a take: notes and sound, the last phrase up to two minutes ("Keep more") | Stays |
+| Vane, Frankensax | Keeps a take: notes and sound, the last phrase up to two minutes ("Keep more"). With a Group set (2026-12-20), keeps one take for everyone in the group, each adding its part (LIBRARY_SPEC §8.5) | Stays |
 | Vane FX | Keeps a take of its input, two minutes | Stays |
-| Cushion | No button: answers another piece's Keep with its dry and wet sound | Stays |
+| Cushion | No button: answers another piece's Keep with its dry and wet sound, only for its group's takes and takes it heard (2026-12-20) | Stays |
 | RND Companion | Keeps a take since the seed changed (notes; its sound since 2026-12-20) | Stays |
 | RND Companion, seed list | Rates a seed "keep" or "pass" | Like / Pass |
 | GloriArp | "Keep take": saves the take now playing | Stays (it is a take) |
