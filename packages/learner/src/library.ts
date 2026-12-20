@@ -251,7 +251,7 @@ export function wrapGloriArpStyle(style: StyleModel, opts: WrapStyleOptions): Li
 // ── Takes ───────────────────────────────────────────────────────────────────
 
 /** Where a take came from: the model, the bars just heard, or a GloriArp style. */
-export type TakeSource = "learned" | "replay" | "style";
+export type TakeSource = "learned" | "replay" | "style" | "loop";
 
 /** A take as the plugin keeps it: notes in ticks, and how it was made. */
 export interface LearnerTake {
@@ -273,11 +273,14 @@ export interface LearnerTake {
   rhythm?: string;
   gate?: string;
   slide?: number;
+  /** A mutating loop's Change (0: repeats, 1: new every pass) and its held steps, when it is one (loop.ts). */
+  change?: number;
+  cells?: number[];
   /** The same notes as a standard MIDI file, base64, for apps that read SMF. */
   smf?: string;
 }
 
-const SOURCE_WORD: Record<TakeSource, string> = { learned: "take", replay: "replay", style: "take" };
+const SOURCE_WORD: Record<TakeSource, string> = { learned: "take", replay: "replay", style: "take", loop: "loop" };
 
 /**
  * A name for a take that no take in `taken` has: the model's name, then
@@ -328,6 +331,8 @@ export function wrapLearnerTake(take: LearnerTake, opts: WrapTakeOptions): Libra
       bpm: take.bpm,
       seed: take.seed,
       ...(take.chords ? { chords: take.chords } : {}),
+      ...(take.change !== undefined ? { change: take.change } : {}),
+      ...(take.rhythm ? { rhythm: take.rhythm } : {}),
       localOnly: true,
     },
     tags: [take.mode, "take", "local-only"],
