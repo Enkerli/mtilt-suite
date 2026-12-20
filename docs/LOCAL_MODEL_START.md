@@ -121,6 +121,16 @@ move mostly by step where the takes run and leap. Breath is learned only a
 little so far (0.163 against 0.177 for the average breath). Details and how to
 run it in [tools/lines/README.md](../tools/lines/README.md).
 
+**Steering and theory, later the same day.** After Alex found the first results
+unimpressive and asked for proper tools to steer and judge, the line model got
+a chooser (`tools/lines/steer_lines.py`: rank four lines a round, the model
+learns from the order) and, at his request, harmony and rhythm: the chords
+now and next, a pulse, rhythm in beats, and measures of chord tones, tensions,
+resolutions, syncopation and triplets to read, target and rank by. Over
+ProgGenie progressions its lines put chord tones on 73% of strong beats
+(34% untrained); the generators' plainness is now the limit, which the chooser
+and richer teachers are for.
+
 ### Under all three
 
 - **The reader**: one script that lists library takes marked for learning and

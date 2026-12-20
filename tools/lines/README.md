@@ -10,6 +10,8 @@ interval, rhythm, articulation and breath come out. Track 3 of [LOCAL_MODEL_STAR
 | `linemodel.py` | The model: features, the network (one GRU layer of 128, about 110,000 numbers), training, measuring, writing a line, MIDI out |
 | `demo.py` | Trains in stages (untrained, generators, then marked takes), measures each on takes it did not train on, and writes lines at each stage as MIDI and as WindCore audio |
 | `marked.txt` | The takes Alex marked for learning. Only takes listed here teach the model |
+| `measures.py` | Harmony and rhythm in a line as plain numbers: chord tones on strong beats, tensions, notes that resolve by step, syncopation, triplets, variety, density |
+| `steer_lines.py` | The chooser: a page on your own computer where you rank four lines a round and the model learns from your order |
 
 ## First results (2026-12-20)
 
@@ -29,6 +31,49 @@ guessing. The generators alone are confidently wrong about wind playing (Consort
 step; the takes run and leap), but starting from them still beats the takes alone. Breath is learned only a
 little (8% closer than the average breath): 234 notes are few for it.
 
+## Harmony and rhythm (2026-12-20, later)
+
+Alex asked for harmonic language and rhythmic sophistication. The model now reads, at each note, the chord
+sounding and the next one (with how soon it comes), and, when the line has a pulse, where the note falls in
+the beat and the bar; with a pulse it writes its rhythm in beats (sixteenths, triplets, dotted values) from a
+head of its own. Retrained the same way (each marked take held out in turn):
+
+| | interval, bits per note | rhythm, bits per note | breath error |
+|---|---|---|---|
+| Untrained | 4.71 | 3.30 | |
+| Generators, then the marked takes | 3.77 | **2.45** | **0.153** |
+| The marked takes alone | 3.63 | 2.70 | 0.157 |
+| Always the average breath | | | 0.177 |
+
+On generator lines it never trained on, over their chords: 1.73 bits for the interval and 1.76 for rhythm in
+beats, from 4.7 and 3.3 untrained. Lines it writes over ProgGenie progressions at 100 bpm (40 progressions,
+the same shape):
+
+| | chord tones on strong beats | tensions | other notes | resolve by step | syncopation | triplets |
+|---|---|---|---|---|---|---|
+| Consort's own lines | 90% | 22% | 2% | 63% | 19% | 4% |
+| Untrained | 34% | 48% | 15% | 9% | 58% | 14% |
+| After the generators | 73% | 31% | 5% | 45% | 25% | 5% |
+| After the marked takes | 66% | 32% | 4% | 49% | 25% | 9% |
+
+So it has learned the generators' harmonic language, and the limit is now theirs: Consort's lines are mostly
+chord tones and plain rhythms. Richer harmony and rhythm need richer teachers (GloriArp's cells, Alex's own
+takes over chords, open corpora once their licences are checked) and the chooser, where a ranking can pull
+the model past what the generators know.
+
+## The chooser
+
+`steer_lines.py` serves a page on this computer only. Each round the model writes twelve lines over the drawn
+shape and, if asked, a progression from the corpus at a tempo; four are shown, as a piano roll with the
+shape, beats, chord symbols and breath, and as audio through WindCore. Rank them; every pair in your order
+is a preference, and the model is nudged toward it (direct preference optimization against the model as the
+session started, plus a little imitation of the first pick). Two targets, tensions and syncopation, choose
+which four of the twelve you hear, without teaching anything by themselves. Everything goes to
+`choices.jsonl`; the steered model to `lines-steered.pt`.
+
+A scripted ear that liked tensions and syncopation, 20 rounds, no targets set: the share of tensions in the
+lines offered rose from 29% to 46%; syncopation did not move in that time.
+
 ## Running it
 
 Needs Node (for the corpus, with the suite's packages built) and Python with torch, numpy and mido; audio
@@ -38,6 +83,7 @@ needs a Vane checkout (`vane=`) for WindCore.
 npm run build-packages
 node tools/lines/corpus.mjs build/lines/corpus.jsonl count=3000
 python3 tools/lines/demo.py corpus=build/lines/corpus.jsonl vane=../Vane out=build/lines/demo patch=<controls.json>
+python3 tools/lines/steer_lines.py model=build/lines/demo/lines-tuned.pt corpus=build/lines/corpus.jsonl vane=../Vane patch=<controls.json>
 ```
 
 `patch=` takes the `fitted.controls.json` that `WindCore/tools/match.py` writes (Vane branch
