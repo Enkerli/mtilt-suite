@@ -243,7 +243,8 @@ found in the code).
 - Vane and Frankensax takes live outside `MTILT/Takes`; Serpe's plugin writes
   items to the old library; four pieces don't use the iPad App Group; Twirl's
   plugin has no suite library code.
-- Take folders don't sync between devices.
+- Take folders don't sync between devices yet; Alex wants them to travel whole
+  (2026-12-20, [TAKES_NEXT.md](TAKES_NEXT.md) Phase 1).
 - A folder of loose files whose names don't match the folder, with no
   manifest, may not be recognised as a take yet (a take folder is one holding
   a manifest or a matching `.mid`). Alex's rule settles what it should be:

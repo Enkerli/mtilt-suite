@@ -33,6 +33,13 @@ six repos and unmerged. Before more is built on it:
    twirl-dpf so the Twirl plugin keeps straight into the library.
 4. **Small Take Player fixes**: hide trashed takes; put it in the build
    script and the installers.
+5. **Take folders travel whole** between devices (Alex, 2026-12-20: "Whole
+   folders"): the iCloud mirror, and a Syncthing mirror on Linux and Windows,
+   carry each take folder with its WAV, video and add-ons, not only library
+   items. The same add-only rule: a folder is copied once and never written
+   over; an add-on that arrives later is added beside it. On an iPad short of
+   space, iCloud's own "download on demand" can leave a folder's large files
+   in the cloud until a take is played (to check on device).
 
 Gate: a take kept in any piece shows in the Take Player on the same device,
 and a take from the Mac's library shows on the iPad's.
@@ -193,10 +200,8 @@ with no manifest is one take per file); a qurve goes into the library once it
 is created; only takes he marks count as training material; other
 musickers' takes stay out of training until they say yes; and personal
 layers are private, like the takes; and old takes on disk are listed for him
-to tick, never brought in on their own.
+to tick, never brought in on their own; and take folders sync whole.
 
-5. Should take folders sync between devices, given that WAV and video are
-   large, or only their MIDI and manifests?
 6. How would you like to mark call and answer in a self-dialogue: a
    footswitch, a key, breath phrase ends, or marking afterwards?
 7. When you cut a stretch from a take, is a new take that points at its
