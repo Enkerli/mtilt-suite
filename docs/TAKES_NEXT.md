@@ -17,15 +17,15 @@ is ever trained.
 
 ## Phase 1. Land what exists
 
-The take work of 20 December is green in CI on `takes/every-take-opens` in
-six repos and unmerged. Before more is built on it:
+The take work of 20 December was merged into main in all six repos at once,
+the same day (Alex: "Merge all six"). Before more is built on it:
 
 1. **Try it on the Mac**: keep a take in Vane, Frankensax, Consort and RND
    Companion; open each in the Take Player; import a loose MIDI file; draw a
    qurve and find it in the library; one group take with two Frankensax and a
    Cushion in Bitwig.
-2. **Merge the branch in every repo at once**, after the try on the Mac
-   (Alex, 2026-12-20: "All at once"), since the library copies are checked
+2. **Merge the branch in every repo at once**: done 2026-12-20 (Alex: "All
+   at once", then "Merge all six"), since the library copies are checked
    against each other.
 3. **Close the path gaps** ([TAKES.md](TAKES.md) §5): Vane and Frankensax
    takes into `MTILT/Takes/<build>` (older folders still read); Serpe's
