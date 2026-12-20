@@ -58,14 +58,18 @@ def write_riff(net, chords, seconds, bpm, rng, base=36, settings=None):
                 act = rng.random(); pcs = set(_chord_at(chords, t)[2])
                 if act < 0.4: q = _nearest(q + int(rng.choice([-3, 3, 7])), pcs)
                 elif act < 0.7: continue                                    # a note drops out
-                else: notes.append((t + d / 2, d / 2, q))                  # a ghost note after it
+                else: notes.append((t + d / 2, d / 2, q + int(rng.choice([-12, 7, 12]))))   # a ghost note after it, an octave or fifth away
             notes.append((t, min(d, seconds - t), q))
     notes.sort()
     if s["fit"]:
         out = []
         for o, d, p in notes:
             beat = (o / spb) % 1.0; pcs = set(_chord_at(chords, o)[2])
-            out.append((o, d, _nearest(p, pcs) if (beat < 0.05 or beat > 0.95) and p % 12 not in pcs else p))
+            if (beat < 0.05 or beat > 0.95) and p % 12 not in pcs:
+                prev = out[-1][2] if out else None
+                cands = sorted((p + k for k in range(-6, 7) if (p + k) % 12 in pcs and p + k != prev), key=lambda q: (abs(q - p), q))
+                p = cands[0] if cands else _nearest(p, pcs)            # a chord tone, but not the note just played
+            out.append((o, d, p))
         notes = out
     if s["approach"] > 0:
         for c in chords[1:]:
