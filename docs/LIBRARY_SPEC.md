@@ -530,6 +530,11 @@ piece, so two instances never take the same one.
 }
 ```
 
+Since 2026-12-20 Cushion names its sounds after the take folder too
+(`<take folder> cushion-wet.wav`, `<take folder> cushion-dry.wav`), so each
+file still says which take it is out of its folder; the add-on lists the names,
+so readers need no change, and older takes keep `cushion-wet.wav`.
+
 File times start at the take's start, like every lane; `start` says where a
 file begins in the take (later than 0 only when the effect's memory began late). A player reads
 `take.json` and then every `lanes/*.json`, adding their lanes; a take with
@@ -565,6 +570,7 @@ to the piece that saved it. Two copies are kept instead.
   "format": "mtilt-take-curation", "formatVersion": 1,
   "rating": 4,                       // 0 for no rating, else 1 to 5
   "tags": ["walking", "jazz"],       // trimmed, no leading #, 40 characters at most, no case-only duplicates
+  "title": "Bridge, second try",     // optional (2026-12-20): a name given later; shown before take.json's own title
   "updatedAt": "2026-12-13T21:40:00Z"
 }
 ```
@@ -703,6 +709,114 @@ answer these with one call, `handleTakeMessage`), tested in
 `plugins/takeplayer-dpf/tests/core_test.cpp`. Page side:
 `plugins/takeplayer-dpf/page/shell.mjs` and `lab-library.mjs`'s
 `openFromShell`.
+
+### 8.5 Group takes: one take, several pieces (2026-12-20, draft v1)
+
+> A group take is one take folder whose lanes come from several pieces and
+> instances, cut from the same stretch of time on the shared clock.
+
+It is not a new format: an `mtilt-take` whose manifest names a **group**, with
+add-ons (§8.1) from instruments as well as effects. A player that reads add-ons
+already reads it, without grouping its lanes by member until it learns to. The
+design and the slices still to come are in `docs/handoff/GROUP_TAKES.md`.
+
+**Words.** A *group* is a name a musicker gives some instances (*Horns*, *RND*),
+a setting in each, saved with the host session; its id is the name's slug
+(`Horns` and `horns ` meet as `horns`). A *member* is an instance in a group that
+answers a call with its part. The *caller* is the instance where Keep was
+pressed: it writes the folder, the manifest and the call.
+
+**The call** (§8.1) keeps `formatVersion: 1` and gains optional fields, which
+older readers ignore:
+
+```jsonc
+{
+  "format": "mtilt-keep-call", "formatVersion": 1, "id": "4f0c…", "piece": "frankensax",
+  "when": "2026-12-20T20:30:00Z", "take": "/…/Takes/Groups/2026-12-20 15-30-00 Horns",
+  "clock": "steady", "start": 123456789000, "end": 131456789000,
+  "group": { "id": "horns", "name": "Horns" },  // absent: no group, as before
+  "invite": "members",       // "effects" (the default: pieces with a memory of sound) or "members" (instruments too)
+  "answerBy": 151456789000,  // shared clock: after this the take is closed
+  "title": "Bridge",         // the name given at Keep, when one was
+  "host": { "bpm": 96, "meter": "4/4", "beat": 33.0 },  // the host's clock at `start`, when followed
+  "from": "…"                // the instance that wrote it, so it never answers itself
+}
+```
+
+**Who answers.** A piece answers when its memory reaches the stretch, its group
+matches (the call's group is its own, or either side has none), the call invites
+it (effects always; instruments only with `invite: "members"`), it heard or
+played something then, and it is still before `answerBy`. It answers once. An
+instrument with no group answers no group's call, so a session's other
+instruments never join a take by accident.
+
+**Which sound an effect heard.** An effect on a track (Cushion) compares its dry
+input with the sounds already in the take, the manifest's `main` audio lane and
+members' `stem` lanes, by their loudness envelopes with a small lag allowed
+(Vane repo, `Cushion/Source/Follows.h`). A call with no group is answered only
+when it heard one of them, so a Cushion on another track adds nothing; a
+group's call is answered either way. A take with no sound to compare with is
+answered as before.
+
+**A member's add-on** is §8.1's `lanes/<piece>[-n].json` with three additions:
+
+```jsonc
+{
+  "format": "mtilt-take-lanes", "formatVersion": 1, "piece": "frankensax", "call": "4f0c…",
+  "member": { "label": "Tenor",                         // the host's track name when it gives one, else "Frankensax 2"
+              "track": { "name": "Tenor", "color": "#c86b2a" },   // from the host, when given
+              "group": "Horns",
+              "follows": null },                         // an effect: the member (or the take) whose sound it heard
+  "files": { "midi": "2026-12-20 15-30-00 Horns frankensax-2.mid" },   // its own MIDI: its lanes' tracks are in it
+  "lanes": [
+    { "id": "frankensax-2-notes", "kind": "notes", "name": "Tenor", "track": 1 },
+    { "id": "frankensax-2-breath", "kind": "breath", "name": "Tenor breath", "track": 1, "cc": 2 },
+    { "id": "frankensax-2-out", "kind": "audio", "role": "stem", "name": "Tenor (sound)",
+      "file": "2026-12-20 15-30-00 Horns frankensax-2.wav", "start": 0, "seconds": 8 }
+  ],
+  "state": { "preset": "Breathy tenor", "edited": false, "file": "state/frankensax-2/take.vanepreset",
+             "changes": "state/frankensax-2/sounds/" },
+  "titleHint": null,
+  "align": { "clock": "steady" }
+}
+```
+
+A member's MIDI file is type 1, its tempo and markers in track 0 and its MIDI
+in track 1, starting at the take's start like every lane; at the call's `host`
+tempo when it gives one. Each file is named after the take folder, then the
+member's stem, so out of its folder it still says which take it is. Lanes are
+listed only when they hold something; a member that heard and played nothing
+adds nothing. An add-on only adds: the manifest stays the caller's.
+
+**Where it lives.** `<MTILT>/Takes/Groups/<yyyy-mm-dd hh-mm-ss> <title or group>/`
+(the App Group's `Takes/Groups` on the iPad), whichever piece pressed Keep. The
+manifest is named after the folder (`<folder>.json`, take.json in older takes
+and other writers) and its `piece` names the caller. It gains:
+
+```jsonc
+"group": { "id": "horns", "name": "Horns", "call": "4f0c…", "answerBy": "2026-12-20T20:30:28Z" },
+"state": { "preset": "Alto", "edited": false, "file": "state/frankensax/take.vanepreset" }
+```
+
+**Open and closed; the library item.** A take is open until `answerBy`, then
+closed: nobody adds to it. The caller writes its one library item after
+`answerBy` (items are never replaced, §7, so one late item is simpler than an
+early one corrected): kind `clip`, format `mtilt-take`, tags `take`, `group`,
+facets `group` (its name), `members` (the caller's piece, then each answering
+piece, comma-separated), `lanes` and `seconds`, `localOnly: true`. A folder with
+a manifest and no item (the host quit first) is still a take.
+
+**Who does this today** (2026-12-20, branch `takes/every-take-opens` in each repo):
+
+| Piece | Group setting | Keep in a group | Answers |
+|---|---|---|---|
+| Vane, Frankensax | under Keep more, saved with the session (not in presets or takes) | writes the group take and calls its members (`invite: "members"`, closes 20 s after the end) | as a member: MIDI, sound, Sounds |
+| Cushion | beside its hints | (later: GROUP_TAKES.md slice 3) | as an effect, its group's calls and takes it heard; `member.follows` |
+| Others | not yet | not yet | Cushion-style effects only |
+
+Schemas: `docs/schemas/mtilt-take.schema.json` (`group`, `state`),
+`mtilt-keep-call.schema.json`, `mtilt-take-lanes.schema.json`. A sample is in
+`docs/excerpts/samples/Takes/Groups/`.
 
 ## 9. Sharing between the Mac and the iPad through iCloud (2026-12-13)
 
