@@ -69,6 +69,7 @@
     <label title="What GloriArp learned in this mode, played over the chords"><input type="radio" name="source" value="learned" /> What it learned</label>
     <label title="The last bars heard, played again over the chords, GloriArp's way"><input type="radio" name="source" value="replay" /> The bars just heard</label>
     <label title="A GloriArp style from the suite library or a file, played over the chords"><input type="radio" name="source" value="style" id="sourceStyle" /> A GloriArp style</label>
+    <label title="Chord tones on a Serpe rhythm, in a loop that repeats and drifts as much as Change says, like a Turing Machine; it needs nothing learned"><input type="radio" name="source" value="loop" id="sourceLoop" /> A mutating loop</label>
   </div>
   <div class="row" id="styleRow">
     <label>Style <select id="style"></select></label>
@@ -112,6 +113,12 @@
     <label id="variationLabel">Variation <input type="range" id="variation" min="0" max="1" step="0.05" /></label>
     <label id="wanderLabel">Wander <input type="range" id="wander" min="0" max="1" step="0.05" /></label>
     <label title="The loop changes each time round the progression, and repeats after this many">Changes over <select id="rounds"><option value="1">1 time round</option><option value="2">2 times round</option><option value="4">4 times round</option><option value="8">8 times round</option></select></label>
+  </div>
+  <div class="row" id="loopRow" role="group" aria-label="The mutating loop">
+    <label id="changeLabel" title="How likely each step is to change on each pass: at the left the loop repeats exactly, at the right every step is new every pass">Change <span class="muted">repeat</span> <input type="range" id="change" min="0" max="1" step="0.05" /> <span class="muted">new</span></label>
+    <button type="button" id="holdPass" title="Keep the pass playing now as the loop's start; with Change at repeat it stays exactly">Hold this pass</button>
+    <button type="button" id="releasePass" title="Let go of the held pass: the loop starts fresh from its seed">Let go</button>
+    <span class="muted" id="loopNote" aria-live="polite"></span>
   </div>
   <div class="row" id="shaping" role="group" aria-label="GloriArp's shaping">
     <label title="Push and pull in time, with dynamics: 0 plays on the grid">Pocket <input type="range" id="pocket" min="0" max="1" step="0.05" /></label>

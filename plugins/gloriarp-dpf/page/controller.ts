@@ -55,6 +55,7 @@ import {
   heardPhrase, replay, playStyle, isGate, rhythmProblem, MODES, defaultModelName, uniqueName, wrapLearnerModel, itemFileName, serializeItem, readModelText,
   slugify, toStyleModel, wrapGloriArpStyle, wrapLearnerTake, nextTakeName, learnerSaveKind, serializeModel,
   fromTap, fromSlider, wrapChoiceLog, emptyLog, tryChord, distinctItems,
+  mutatingLoop, holdCells, fromLoopHold, DEFAULT_LOOP_RHYTHM, type LoopResult,
   type Choice, type ChoiceContext, type Gate, type Shaping, type ShapedNote, type LoopClip, type LearnerTake, type CapturedBar, type LearnerModel, type GenerateResult, type LiveState, type Mode, type ReplayResult,
 } from "@enkerli/learner";
 import { createSMF } from "@enkerli/midi";
@@ -62,16 +63,17 @@ import { serializeModel as serializeStyleModel, looksLikeModel, validateModel, t
 import { detectChord, prettyChordText } from "@enkerli/theory";
 
 /** The sliders that steer how a take is played, and the ends each runs between (low, high). */
-export type SliderName = "variation" | "wander" | "pocket" | "slide";
+export type SliderName = "variation" | "wander" | "pocket" | "slide" | "change";
 export const SLIDER_ENDS: Readonly<Record<SliderName, [string, string]>> = {
   variation: ["close to what it learned", "loose"],
   wander: ["in the order learned", "wandering"],
   pocket: ["on the grid", "deep in the pocket"],
   slide: ["detached", "sliding"],
+  change: ["repeats", "new every pass"],
 };
 /** What each slider's choice is about (choice.ts DIMENSIONS): Slides shapes articulation, the rest how it moves. */
-const SLIDER_DIMENSION: Readonly<Record<SliderName, "rhythm" | "expression">> = {
-  variation: "rhythm", wander: "rhythm", pocket: "rhythm", slide: "expression",
+const SLIDER_DIMENSION: Readonly<Record<SliderName, "rhythm" | "expression" | "line">> = {
+  variation: "rhythm", wander: "rhythm", pocket: "rhythm", slide: "expression", change: "line",
 };
 
 export interface Settings {
@@ -104,10 +106,12 @@ export type Direction = "forward" | "reverse" | "pingpong";
 
 /**
  * Where a take comes from: a new phrase from what the mode's model learned,
- * the bars just heard, played again over the chords (GloriArp's way), or a
- * GloriArp style from the suite library.
+ * the bars just heard, played again over the chords (GloriArp's way), a
+ * GloriArp style from the suite library, or a mutating loop (loop.ts): chord
+ * tones on a Serpe rhythm that repeat, and drift as much as Change says.
  */
-export type Source = "learned" | "replay" | "style";
+export type Source = "learned" | "replay" | "style" | "loop";
+export const SOURCES: readonly Source[] = ["learned", "replay", "style", "loop"];
 
 /** The GloriArp style the style source plays, kept whole in the session. */
 export interface ChosenStyle {
@@ -145,6 +149,10 @@ export interface UiState {
   slide: number;
   /** Times round the progression in one loop: the loop drifts round to round and repeats after this many. */
   rounds: number;
+  /** The mutating loop's Change: 0 repeats it exactly, 1 makes every step new every pass. */
+  change: number;
+  /** The mutating loop's held steps (Hold this pass), or null for a fresh loop from the seed. */
+  loopCells: number[] | null;
   /** 0: the mode's own (10 for drums, 1 otherwise). */
   outChannel: number;
   /** A new take each time a loop's worth of new bars has been learned. */
@@ -190,7 +198,7 @@ export const DEFAULT_SETTINGS: Settings = {
 };
 export const DEFAULT_UI: UiState = {
   source: "learned", progression: "Dm7 | G7 | Cmaj7 | A7", follow: false, learnOver: "",
-  bars: 4, seed: 1, variation: 0.25, wander: 0.5, pocket: 0.125, rhythm: "", gate: "as-played", slide: 0, rounds: 4, outChannel: 0, evolve: true, names: {}, takeName: "",
+  bars: 4, seed: 1, variation: 0.25, wander: 0.5, pocket: 0.125, rhythm: "", gate: "as-played", slide: 0, rounds: 4, change: 0.25, loopCells: null, outChannel: 0, evolve: true, names: {}, takeName: "",
   style: null, keepTakes: true, theme: "light", memory: [], idea: "", heardAs: [],
 };
 
@@ -234,6 +242,8 @@ export class Controller {
   private learned: GenerateResult | null = null;
   private replayed: ReplayResult | null = null;
   private styled: ReplayResult | null = null;
+  /** The last mutating loop, for holding a pass and keeping the take. */
+  private looped: LoopResult | null = null;
   /** The library file asked for as the style source, until it arrives. */
   private pendingStyle = "";
   /** The take last kept in the library, so keeping it again unchanged writes nothing new. */
@@ -325,7 +335,9 @@ export class Controller {
     if (typeof this.ui.rhythm !== "string") this.ui.rhythm = "";
     if (!ROUNDS.includes(this.ui.rounds)) this.ui.rounds = DEFAULT_UI.rounds;
     if (typeof this.ui.takeName !== "string") this.ui.takeName = "";
-    if (!["learned", "replay", "style"].includes(this.ui.source)) this.ui.source = "learned";
+    if (!SOURCES.includes(this.ui.source)) this.ui.source = "learned";
+    if (!(this.ui.change >= 0 && this.ui.change <= 1)) this.ui.change = DEFAULT_UI.change;
+    if (!(Array.isArray(this.ui.loopCells) && this.ui.loopCells.every((v) => Number.isInteger(v) && v >= 0))) this.ui.loopCells = null;
     const st = this.ui.style;
     if (st && !(typeof st === "object" && typeof st.title === "string" && looksLikeModel(st.model) && validateModel(st.model).ok)) this.ui.style = null;
     if (typeof this.ui.keepTakes !== "boolean") this.ui.keepTakes = DEFAULT_UI.keepTakes;
@@ -345,7 +357,7 @@ export class Controller {
     const pending: WireBar[] = p?.pending ?? [];
     if (pending.length) this.learnBars(pending, { quiet: true });
     // A session with nothing new keeps its take as it was saved (the plugin already plays it).
-    else if (p?.clip && (this.ui.source === "replay" ? this.heard.length : this.ui.source === "style" ? this.ui.style : this.session.model())) this.retake({ send: false });
+    else if (p?.clip && (this.ui.source === "replay" ? this.heard.length : this.ui.source === "style" ? this.ui.style : this.ui.source === "loop" ? true : this.session.model())) this.retake({ send: false });
     this.sendChordMap();
   }
 
@@ -459,7 +471,7 @@ export class Controller {
   forget(): void {
     this.session.forget();
     this.heard = [];
-    this.take = this.learned = this.replayed = this.styled = null;
+    this.take = this.learned = this.replayed = this.styled = this.looped = null;
     this.saveLive();
     this.host.send("gloriarpSetClip", null);
     this.newName();
@@ -568,8 +580,9 @@ export class Controller {
     return { pocket, gate, slide, ...(rhythm && !problem ? { rhythm } : {}) };
   }
 
-  /** What a take is named after: the model, or the style it plays. */
+  /** What a take is named after: the model, the style it plays, or a mutating loop's rhythm ("E(5,8) loop 2"). */
   private takeBase(): string {
+    if (this.ui.source === "loop") return this.loopRhythmText();
     return this.ui.source === "style" && this.ui.style ? this.ui.style.title : this.modelName();
   }
   /** The take now playing, in the shape the library keeps. */
@@ -584,6 +597,14 @@ export class Controller {
     const shaped = { pocket, gate, slide, ...(rhythm.trim() ? { rhythm: rhythm.trim() } : {}) };
     const notes = (ns: Array<{ pitch: number; start: number; dur: number; vel: number }>) =>
       ns.map(({ pitch, start, dur, vel }) => ({ pitch, start, dur, vel }));
+    if (this.ui.source === "loop") {
+      const r = this.looped;
+      if (!r) return null;
+      return {
+        ...common, gate, rhythm: r.rhythm, change: this.ui.change, ...(this.ui.loopCells ? { cells: this.ui.loopCells } : {}),
+        source: "loop", notes: notes(r.notes), ticksPerBeat: r.ticksPerBeat, bars: r.bars, meter: r.meter,
+      };
+    }
     if (this.ui.source !== "learned") {
       const r = this.ui.source === "replay" ? this.replayed : this.styled;
       if (!r) return null;
@@ -838,7 +859,8 @@ export class Controller {
     this.lastLoop = null;
     if (this.ui.source === "replay") { this.replayTake(opts); return; }
     if (this.ui.source === "style") { this.styleTake(opts); return; }
-    this.replayed = this.styled = null;
+    if (this.ui.source === "loop") { this.loopTake(opts); return; }
+    this.replayed = this.styled = this.looped = null;
     if (!this.session.model()) { this.take = this.learned = null; return; }
     const pitched = this.session.mode !== "drums";
     let frames;
@@ -866,7 +888,7 @@ export class Controller {
 
   /** The bars just heard, played again over the chords the take is played over. */
   private replayTake(opts: { send?: boolean }): void {
-    this.learned = this.styled = null;
+    this.learned = this.styled = this.looped = null;
     const mode = this.session.mode;
     const lo = this.ui.learnOver.trim();
     const heard = heardPhrase(this.heard, mode, { maxBars: this.ui.bars, ...(lo ? { learnOver: lo } : {}) });
@@ -909,7 +931,7 @@ export class Controller {
 
   /** A GloriArp style from the library, played over the chords the take is played over. */
   private styleTake(opts: { send?: boolean }): void {
-    this.learned = this.replayed = null;
+    this.learned = this.replayed = this.looped = null;
     const st = this.ui.style;
     if (!st) { this.take = this.styled = null; return; }
     if (this.session.mode === "drums") {
@@ -939,6 +961,84 @@ export class Controller {
     }
   }
 
+  // ── The mutating loop ────────────────────────────────────────────────────
+
+  /**
+   * A mutating loop over the chords the take is played over (loop.ts): the
+   * Rhythm box's Serpe pattern says where notes fall (blank: E(5,8)), chord
+   * tones as functions say what plays, Change how much each pass drifts, and
+   * Bars and Loop length how long a pass is and how many passes the clip
+   * holds before it repeats. It needs no learning, so it plays at once.
+   */
+  private loopTake(opts: { send?: boolean }): void {
+    this.learned = this.replayed = this.styled = null;
+    if (this.session.mode === "drums") {
+      this.take = this.looped = null;
+      this.message = "A mutating loop plays chord tones: choose comping, bass or melody to play it.";
+      return;
+    }
+    let progression = this.ui.progression;
+    if (this.ui.follow) {
+      this.followed = this.followedText();
+      if (!this.followed) { this.message = "Waiting for chords on the chord channel."; return; }
+      progression = this.followed;
+    }
+    try {
+      const r = mutatingLoop({
+        progression, rhythm: this.ui.rhythm, bars: this.ui.bars, rounds: this.ui.rounds,
+        change: this.ui.change, seed: this.ui.seed, mode: this.session.mode, gate: this.ui.gate,
+        ...(this.ui.loopCells ? { cells: this.ui.loopCells } : {}),
+        ...this.outChannel(),
+      });
+      if (r.notices.length) this.message = r.notices.join(" ");
+      else if (this.message.startsWith(RHYTHM_PROBLEM)) this.message = "";
+      this.take = this.looped = r;
+      this.lastLoop = r.loop;
+      if (opts.send !== false) this.host.send("gloriarpSetClip", r.loop);
+    } catch (e) {
+      this.take = this.looped = null;
+      this.message = `No loop: ${(e as Error).message}`;
+    }
+  }
+
+  /** The rhythm the loop plays, for the page to show beside the box (the default when it's blank). */
+  loopRhythmText(): string {
+    return this.looped?.rhythm ?? (this.ui.rhythm.trim() || DEFAULT_LOOP_RHYTHM);
+  }
+
+  /** Which pass of the loop is playing now (0-based), or -1 when it isn't. */
+  loopPass(): number {
+    const r = this.looped;
+    if (!r || this.ui.source !== "loop" || this.transport.beat < 0) return -1;
+    return holdCells(r, this.transport.beat, this.ui.bars).pass;
+  }
+
+  /**
+   * Hold this pass: the pass playing now becomes the loop's start, so it
+   * stays, and drifts from there as much as Change says (set Change to 0 to
+   * keep it exactly). Like a Turing Machine's lock, but over chords: the
+   * steps are chord functions, so the held loop follows the chords. The hold
+   * is a choice record too: which pass you kept, and at what Change.
+   */
+  holdPass(): void {
+    const r = this.looped;
+    if (!r || this.ui.source !== "loop") { this.message = "Hold works on a mutating loop: choose Mutating loop as the source."; this.onChange(); return; }
+    const beat = this.transport.beat >= 0 ? this.transport.beat : 0;
+    const { pass, cells } = holdCells(r, beat, this.ui.bars);
+    this.choices.push(fromLoopHold(r, pass, this.ui.change, { context: this.choiceContext(), at: this.now().toISOString() }));
+    this.settling = null;
+    this.setUi({ loopCells: cells });
+    this.message = `Holding pass ${pass + 1}. Turn Change to 0 to keep it exactly.`;
+    this.onChange();
+  }
+
+  /** Let go of a held pass: the loop starts fresh from the seed again. */
+  releasePass(): void {
+    if (!this.ui.loopCells) return;
+    this.setUi({ loopCells: null });
+    this.message = "";
+  }
+
   // ── Tap to play ──────────────────────────────────────────────────────────
 
   /** The memorized chords that are filled, with their slots. */
@@ -961,7 +1061,7 @@ export class Controller {
     const ui = this.ui;
     const notes: Array<LoopClip["notes"][number] & { group: number }> = [];
     let lengthQ = 0;
-    let first: { take: TakeView | null; learned: GenerateResult | null; replayed: ReplayResult | null; styled: ReplayResult | null } | null = null;
+    let first: { take: TakeView | null; learned: GenerateResult | null; replayed: ReplayResult | null; styled: ReplayResult | null; looped: LoopResult | null } | null = null;
     try {
       for (const { slot, chord } of this.memorySlots()) {
         this.ui = { ...ui, follow: false, progression: Array.from({ length: ui.bars }, () => chord).join(" | ") };
@@ -970,12 +1070,12 @@ export class Controller {
         if (!loop) continue;
         lengthQ = Math.max(lengthQ, loop.lengthQ);
         for (const n of loop.notes) notes.push({ ...n, group: slot });
-        first ??= { take: this.take, learned: this.learned, replayed: this.replayed, styled: this.styled };
+        first ??= { take: this.take, learned: this.learned, replayed: this.replayed, styled: this.styled, looped: this.looped };
       }
     } finally {
       this.ui = ui;
     }
-    if (first) ({ take: this.take, learned: this.learned, replayed: this.replayed, styled: this.styled } = first);
+    if (first) ({ take: this.take, learned: this.learned, replayed: this.replayed, styled: this.styled, looped: this.looped } = first);
     this.lastLoop = notes.length ? { notes, lengthQ } : null;
     if (this.lastLoop && opts.send !== false) this.host.send("gloriarpSetClip", this.lastLoop);
   }

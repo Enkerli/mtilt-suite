@@ -62,6 +62,7 @@ const pocket = $<HTMLInputElement>("pocket");
 const gate = $<HTMLSelectElement>("gate");
 const slide = $<HTMLInputElement>("slide");
 const rhythm = $<HTMLInputElement>("rhythm");
+const change = $<HTMLInputElement>("change");
 const patternCh = $<HTMLSelectElement>("patternCh");
 const chordCh = $<HTMLSelectElement>("chordCh");
 const outCh = $<HTMLSelectElement>("outCh");
@@ -128,6 +129,9 @@ pocket.onchange = () => c.setSlider("pocket", Number(pocket.value));
 gate.onchange = () => c.setUi({ gate: gate.value as typeof c.ui.gate });
 slide.onchange = () => c.setSlider("slide", Number(slide.value));
 rhythm.onchange = () => c.setUi({ rhythm: rhythm.value.trim() });
+change.onchange = () => c.setSlider("change", Number(change.value));
+$("holdPass").onclick = () => c.holdPass();
+$("releasePass").onclick = () => c.releasePass();
 outCh.onchange = () => c.setUi({ outChannel: Number(outCh.value) });
 const sources = [...document.querySelectorAll<HTMLInputElement>('input[name="source"]')];
 for (const r of sources) r.onchange = () => { if (r.checked) c.setUi({ source: r.value as Source }); };
@@ -195,8 +199,12 @@ const SLIDERS: Record<Source, { variation: string; wander: string }> = {
     variation: "How loosely it plays the style: GloriArp's variety (octaves, other chord tones, passing tones)",
     wander: "How much each time round changes what it takes from the style",
   },
+  loop: {
+    variation: "A mutating loop uses Change instead",
+    wander: "A mutating loop uses Change instead",
+  },
 };
-const TAKE_WORD: Record<Source, string> = { learned: "Take", replay: "Replay", style: "Style take" };
+const TAKE_WORD: Record<Source, string> = { learned: "Take", replay: "Replay", style: "Style take", loop: "Loop" };
 
 /*
  * Playback, the suite's shared control (@enkerli/ui/transport, docs: Playback
@@ -289,16 +297,33 @@ function draw() {
   set(gate, c.ui.gate);
   set(slide, String(c.ui.slide));
   set(rhythm, c.ui.rhythm);
+  set(change, String(c.ui.change));
   set(outCh, String(c.ui.outChannel));
 
   const drums = mode === "drums";
   const source = c.ui.source;
   ($("sourceStyle") as HTMLInputElement).disabled = drums;
+  ($("sourceLoop") as HTMLInputElement).disabled = drums;
   $("styleRow").hidden = source !== "style";
   // GloriArp's shaping: only where its engine plays (the bars heard, a style), and not for drums.
+  // A mutating loop has its own row: Change and Hold, then the rhythm and the gate.
+  const looping = source === "loop" && !drums;
   const shaping = source !== "learned" && !drums;
   $("shaping").hidden = $("rhythmRow").hidden = !shaping;
-  rhythm.placeholder = source === "style" ? "blank: the style's own; or UPI, like E(3,8) or 10010010" : "blank: the rhythm heard; or UPI, like E(3,8) or 10010010";
+  $("loopRow").hidden = !looping;
+  $("variationLabel").hidden = $("wanderLabel").hidden = looping;
+  for (const id of ["pocket", "slide"]) ($(id).closest("label") as HTMLElement).hidden = looping;
+  rhythm.placeholder = source === "style" ? "blank: the style's own; or UPI, like E(3,8) or 10010010"
+    : source === "loop" ? "blank: E(5,8); or UPI, like tresillo, E(7,16) or 10110110"
+    : "blank: the rhythm heard; or UPI, like E(3,8) or 10010010";
+  if (looping) {
+    const pass = c.loopPass();
+    const held = !!c.ui.loopCells;
+    ($("releasePass") as HTMLButtonElement).disabled = !held;
+    ($("holdPass") as HTMLButtonElement).disabled = !c.take;
+    $("loopNote").textContent = (pass >= 0 ? `Pass ${pass + 1} of ${c.ui.rounds}` : `${c.ui.rounds} passes`)
+      + ` on ${c.loopRhythmText()}` + (held ? ", from a held pass" : "");
+  }
   $("variationLabel").title = SLIDERS[source].variation;
   $("wanderLabel").title = SLIDERS[source].wander;
   $("harmony").hidden = drums;
@@ -313,7 +338,7 @@ function draw() {
   set(modelName, c.ui.names[mode] ?? (hasModel ? c.modelName() : ""));
   modelName.placeholder = "named from the mode and the time when you save";
   set(takeName, c.ui.takeName);
-  takeName.placeholder = c.take ? c.takeName() : source === "style" ? "named after the style" : "named after the model";
+  takeName.placeholder = c.take ? c.takeName() : source === "style" ? "named after the style" : source === "loop" ? "named after the rhythm" : "named after the model";
   takeName.disabled = !c.take;
   drawLibrary();
   drawStyles();

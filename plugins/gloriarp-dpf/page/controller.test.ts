@@ -865,3 +865,122 @@ describe("the suite library's messages", () => {
     expect(c.message).toContain("Couldn't save");
   });
 });
+
+describe("the mutating loop source", () => {
+  const session = (ui: Record<string, unknown>) => ({ settings: {}, ui: { source: "loop", progression: "Dm7 | G7", bars: 2, rounds: 4, ...ui }, live: null, pending: [], clip: null });
+
+  it("plays at once, with nothing learned, on the Serpe rhythm typed", () => {
+    const h = fakeHost();
+    const c = new Controller(h);
+    c.receive("gloriarpSession", session({ rhythm: "E(3,8)", rounds: 1 }));
+    c.setMode("bass");
+    const loop = h.last("gloriarpSetClip");
+    expect(loop.lengthQ).toBe(8);
+    expect(loop.notes.map((x: CapturedNote) => x.start)).toEqual([0, 1.5, 3, 4, 5.5, 7]);
+    expect(c.take?.notes.length).toBe(6);
+  });
+
+  it("repeats at Change 0, drifts as Change rises, and keeps Change as a steering choice", () => {
+    const h = fakeHost();
+    const c = new Controller(h);
+    c.receive("gloriarpSession", session({ change: 0 }));
+    c.setMode("melody");
+    const still = h.last("gloriarpSetClip").notes.map((x: CapturedNote) => x.pitch);
+    const pass = still.length / 4;
+    for (let k = 1; k < 4; k++) expect(still.slice(k * pass, (k + 1) * pass)).toEqual(still.slice(0, pass));
+    c.setSlider("change", 0.8);
+    const moving = h.last("gloriarpSetClip").notes.map((x: CapturedNote) => x.pitch);
+    expect(moving.slice(0, pass)).toEqual(still.slice(0, pass));     // the first pass is the same loop
+    expect(moving.slice(pass)).not.toEqual(still.slice(pass));
+    expect(c.choices.at(-1)).toMatchObject({ dimension: "line", signal: "slider", kept: "new every pass" });
+  });
+
+  it("holds the pass playing, records the hold, and lets go", () => {
+    const h = fakeHost();
+    const c = new Controller(h);
+    c.now = () => new Date(2026, 11, 20, 23, 30);
+    c.receive("gloriarpSession", session({ change: 0.6 }));
+    c.setMode("bass");
+    const before = h.last("gloriarpSetClip").notes.map((x: CapturedNote) => x.pitch);
+    const pass = before.length / 4;
+    c.receive("transport", { playing: true, beat: 2 * 8 + 3 });          // the third pass of four
+    expect(c.loopPass()).toBe(2);
+    c.holdPass();
+    expect(c.ui.loopCells).toHaveLength(pass);
+    expect(c.choices.at(-1)).toMatchObject({ dimension: "line", signal: "hold" });
+    c.setSlider("change", 0);
+    const held = h.last("gloriarpSetClip").notes.map((x: CapturedNote) => x.pitch);
+    expect(held.slice(0, pass)).toEqual(before.slice(2 * pass, 3 * pass));
+    for (let k = 1; k < 4; k++) expect(held.slice(k * pass, (k + 1) * pass)).toEqual(held.slice(0, pass));
+    // The hold survives a reload.
+    const c2 = new Controller(fakeHost());
+    c2.receive("gloriarpSession", { settings: {}, ui: h.last("gloriarpUi"), live: null, pending: [], clip: null });
+    expect(c2.ui.loopCells).toEqual(c.ui.loopCells);
+    c.releasePass();
+    expect(c.ui.loopCells).toBeNull();
+  });
+
+  it("keeps the loop's settings with the take in the library", () => {
+    const h = fakeHost();
+    const c = new Controller(h);
+    c.receive("gloriarpSession", session({ change: 0.3, rhythm: "tresillo", keepTakes: false }));
+    c.setMode("bass");
+    const item = c.keepTake()!;
+    expect(item.title).toBe("tresillo loop 1");
+    expect(item.facets).toMatchObject({ source: "loop", change: 0.3, rhythm: "tresillo", localOnly: true });
+    expect((item.payload as any).change).toBe(0.3);
+  });
+
+  it("follows chords as functions, so each step moves with the chord", () => {
+    const h = fakeHost();
+    const c = new Controller(h);
+    c.receive("gloriarpSession", session({ progression: "C | F", rounds: 1, change: 0 }));
+    c.setMode("bass");
+    const notes = h.last("gloriarpSetClip").notes as CapturedNote[];
+    for (const x of notes) expect((x.start < 4 ? [0, 4, 7, 11] : [5, 9, 0, 4])).toContain(x.pitch % 12);
+  });
+
+  it("shows Change and Hold on the built page, and plays the loop from them", async () => {
+    // @ts-ignore: jsdom ships no types here; the test only needs JSDOM.
+    const { JSDOM } = await import("jsdom");
+    const posted: Array<{ id: string; payload: any }> = [];
+    const dom = new JSDOM(readFileSync(WEBUI, "utf8"), {
+      runScripts: "dangerously",
+      // jsdom has no TextEncoder; WebKit and Chromium do (keeping a take writes a .mid).
+      beforeParse(w: any) { w.TextEncoder = TextEncoder; w.__ENKERLI__ = { framework: "test", post: (s: string) => posted.push(JSON.parse(s.slice("enkerli ".length))) }; },
+    });
+    const doc = dom.window.document;
+    const receive = (dom.window as any).__ENKERLI__.receive;
+    receive("gloriarpSession", { settings: {}, ui: { progression: "Dm7 | G7", bars: 2, rounds: 4 }, live: null, pending: [], clip: null });
+    (doc.querySelector('#modes button[data-mode="bass"]') as HTMLButtonElement).click();
+    const loopRow = doc.getElementById("loopRow") as HTMLElement;
+    expect(loopRow.hidden).toBe(true);
+    (doc.querySelector('#source input[value="loop"]') as HTMLInputElement).click();
+    expect(loopRow.hidden).toBe(false);
+    expect((doc.getElementById("variationLabel") as HTMLElement).hidden).toBe(true);
+    expect((doc.getElementById("rhythmRow") as HTMLElement).hidden).toBe(false);
+    expect((doc.getElementById("rhythm") as HTMLInputElement).placeholder).toMatch(/E\(5,8\)/);
+    const clip = () => posted.filter((m) => m.id === "gloriarpSetClip").pop()!.payload;
+    expect(clip().lengthQ).toBe(32);
+    const change = doc.getElementById("change") as HTMLInputElement;
+    change.value = "0";
+    change.dispatchEvent(new dom.window.Event("change"));
+    const pitches = clip().notes.map((n: CapturedNote) => n.pitch);
+    expect(pitches.slice(0, 10)).toEqual(pitches.slice(10, 20));
+    receive("transport", { playing: true, beat: 9 });
+    expect(doc.getElementById("loopNote")!.textContent).toBe("Pass 2 of 4 on E(5,8)");
+    (doc.getElementById("holdPass") as HTMLButtonElement).click();
+    expect(doc.getElementById("loopNote")!.textContent).toContain("from a held pass");
+    expect((doc.getElementById("releasePass") as HTMLButtonElement).disabled).toBe(false);
+    dom.window.close();
+  });
+
+  it("says a loop needs chords when the mode is drums", () => {
+    const h = fakeHost();
+    const c = new Controller(h);
+    c.receive("gloriarpSession", session({}));
+    c.setMode("drums");
+    expect(c.take).toBeNull();
+    expect(c.message).toMatch(/chord tones/);
+  });
+});
