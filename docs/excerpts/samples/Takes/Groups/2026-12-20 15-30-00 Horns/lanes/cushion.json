@@ -1,0 +1,45 @@
+{
+  "format": "mtilt-take-lanes",
+  "formatVersion": 1,
+  "piece": "cushion",
+  "call": "sample-group-call",
+  "when": "2026-12-20T20:30:06Z",
+  "member": {
+    "label": "Tenor room",
+    "track": {
+      "name": "Tenor"
+    },
+    "group": "Horns",
+    "follows": "Tenor"
+  },
+  "lanes": [
+    {
+      "id": "cushion-wet",
+      "kind": "audio",
+      "role": "wet",
+      "name": "Cushion (wet)",
+      "file": "2026-12-20 15-30-00 Horns cushion-wet.wav",
+      "start": 0,
+      "seconds": 5.5
+    },
+    {
+      "id": "cushion-dry",
+      "kind": "audio",
+      "role": "input",
+      "name": "Cushion input (dry)",
+      "file": "2026-12-20 15-30-00 Horns cushion-dry.wav",
+      "start": 0,
+      "seconds": 4.0
+    }
+  ],
+  "align": {
+    "clock": "steady",
+    "refine": "input"
+  },
+  "tailSeconds": 1.5,
+  "lateSeconds": 0,
+  "state": {
+    "preset": "Studio",
+    "edited": false
+  }
+}
