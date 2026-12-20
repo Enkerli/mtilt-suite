@@ -270,7 +270,6 @@ span.ar-part-role { grid-column: 3 / 5; text-align: end; }
 .ar-w-narrow .ar-brand { font-size: var(--es-text-md); }
 .ar-w-narrow .ar-profile .ar-field > span:first-child { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 .ar-w-narrow .ar-profile-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
-.ar-w-narrow .ar-profile-current { max-width: 10rem; }
 .ar-w-narrow .ar-transport .ar-played { display: none; }
 .ar-w-narrow .ar-transport select { max-width: 9rem; }
 .ar-layer-body > * { min-width: 0; }
@@ -347,9 +346,11 @@ summary.es-btn::-webkit-details-marker { display: none; }
 .ar-layers-intro { margin: 0; }
 
 /* 2. The profile picker: what's on now in the summary; each profile with what it would change. */
-.ar-profile-summary { display: inline-flex; align-items: center; gap: var(--es-space-1); max-width: 100%; }
+.ar-profile-summary { display: inline-flex; align-items: center; gap: var(--es-space-1); max-width: 100%; text-align: start; line-height: 1.25;
+  padding-block: 4px; }
 .ar-profile-label { color: var(--es-fg-2); }
-.ar-profile-current { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 16rem; }
+/* The profile's name in full ("Exquis, hex layout, changed"), on two lines when the header is tight, never cut short. */
+.ar-profile-current { overflow-wrap: anywhere; min-width: 0; max-width: 20rem; }
 .ar-pick-panel { width: min(32rem, calc(100vw - 24px)); }
 .ar-pick-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--es-space-1); }
 .ar-pick-row { display: grid; gap: 2px; width: 100%; text-align: left; font: inherit; color: var(--es-fg-2); cursor: pointer;
