@@ -132,9 +132,10 @@ needs from the take system:
   iCloud library is yours; a rented GPU is not, so takes would stay home and
   only teacher answers and generator material would go there.
 - **What learned layers are.** A personal layer is made from private takes,
-  so it is private by default, and travels to your own iPad and Pi through
-  the library like any item. Sharing one is your act, asked first, as for a
-  private take.
+  so it is **private, like the takes themselves** (Alex, 2026-12-20: "Yes,
+  private"): `localOnly`, travelling to your own iPad and Pi through the
+  library like any item, and asked about before any share or export, as for
+  a private take.
 - **A record of what it learned from.** A plain page listing which takes,
   stretches and choices shaped each layer, so "why did it play that?" has an
   answer, worded as what you kept, never as a grade.
@@ -188,11 +189,10 @@ them audioreactive ones.
 Each one answerable in a line. Three earlier questions were settled by Alex
 on 2026-12-20: each imported file is its own take (so a folder of loose files
 with no manifest is one take per file); a qurve goes into the library once it
-is created; only takes he marks count as training material; and other
-musickers' takes stay out of training until they say yes.
+is created; only takes he marks count as training material; other
+musickers' takes stay out of training until they say yes; and personal
+layers are private, like the takes.
 
-3. Are personal layers learned from your takes private, like the takes
-   themselves?
 4. Old takes on disk: should a sweep bring them in on its own, or list them
    for you to tick?
 5. Should take folders sync between devices, given that WAV and video are
