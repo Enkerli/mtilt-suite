@@ -47,7 +47,7 @@ The same learner works wherever there are named features. Built for lines; the o
 | Domain | Words Alex named | Features that already exist |
 |---|---|---|
 | Lines and basslines | funky, surprising, inspiring | `tools/lines/measures.py` and `describe.py`: syncopation, sixteenths, offbeats, triplets, rests, short notes, repeats, leaps, octave jumps, range, register, chord tones on strong beats, tensions, resolutions. "Surprising" can also be checked against the line model's own surprise (bits per note) |
-| Patches | glassy | Vane's `listen.py`: spectral shape, brightness and tilt with breath, attack movement, noise; plus the WindCore character controls themselves |
+| Patches | glassy | Built in Vane (`WindCore/tools/words.py`, `teach.py`): fifteen named features of a patch heard on one phrase, from upper partials and breath noise to attack, wavering and ring |
 | Reverb (Cushion) | woody | decay by band, early against late energy, brightness of the tail (to measure from Cushion's renders) |
 | Chords and arrangements | spicy, smooth, cinematic | harmonize's named costs (tension, motion, color), voice-leading distance, spread, register span, density (Consort and ProgGenie already compute most of these) |
 | Tuning | richer | theory's intonation: harmonicity of the held chords, drift, common tones kept |
@@ -112,3 +112,15 @@ After 60 answers the word's weights matched the hidden rule's at a correlation o
 features read: more syncopation, more octave jumps, more sixteenths, more chord tones on strong beats, more
 rests, fewer triplets. A real ear will be less tidy than a rule; the same numbers on the page (agreement when
 each answer is left out) will say how tidy.
+
+## Patches: glassy (2026-12-20, later)
+
+Built in Vane, branch `local-model/patch-toward-take`: `WindCore/tools/words.py` (the features and the word),
+`teach.py` (the asking page, port 8768) and a "Lean toward a word" control in `steer.py`. Details and tables in
+Vane's `docs/patch-toward-take.md`. With a scripted listener whose hidden idea of glassy was more upper partials
+and purity, less breath noise and wavering, a quicker attack:
+
+- agreement with the hidden idea: 79% after 10 answers, 85% after 20, 91% after 60;
+- a search on the learned word found a patch the hidden idea rates glassier than all 240 it was asked about;
+- leaning toward the word while fitting a take kept the fit closer to the take than the start (0.72 of the way
+  back) while turning it glassy (2.0 on the hidden idea, against -0.9 without the lean).
