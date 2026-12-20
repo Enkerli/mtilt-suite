@@ -3,11 +3,11 @@ listening protocol first").
 
    python3 tools/listen/make_session.py name=<session> [kind=lines|folders] [out=build/listen]
        lines:   model=build/lines/demo/lines-tuned.pt corpus=build/lines/corpus.jsonl vane=<Vane folder>
-                [before=legacy] [after=now] [items=12] [marked=tools/lines/marked.txt] [patch=controls.json]
+                [before=legacy] [after=now] [model_before=<an older model>] [items=12] [marked=tools/lines/marked.txt] [patch=controls.json]
        folders: folders=name1:dir1,name2:dir2[,...]   (any .wav files; same file names are paired)
        either:  [repeats=0.25] [seed=1]
 
-kind=lines (the default) writes the same lines twice, over the same chords, shapes and random draws: once as the
+kind=lines (the default) writes the same lines twice (with model_before=, the "before" lines come from that model), over the same chords, shapes and random draws: once as the
 line model wrote before a change ("before"), once as it writes now ("after"). Half are bass lines, half melodies.
 Every clip is played by WindCore with one patch, so only the writing differs. Your marked takes (marked.txt),
 played by the same patch, are a third version, "reference": real playing, cut to the same length.
@@ -43,11 +43,11 @@ def lines_session(kv, clips, rng):
     vane = kv["vane"]; sys.path.insert(0, os.path.join(vane, "WindCore", "tools")); import match, wc
     patch = match.default_patch()
     if "patch" in kv: patch.update(json.load(open(kv["patch"])))
-    net, _ = lm.load(kv["model"])
+    net, _ = lm.load(kv["model"]); net_before = lm.load(kv["model_before"])[0] if "model_before" in kv else net
     progs = [[(c["t"], c["root"], c["pcs"], c.get("sym", "")) for c in json.loads(r)["chords"]] for r in open(kv["corpus"]) if r.strip()]
     before, after = kv.get("before", "legacy"), kv.get("after", "now")
     n, bpm, secs = int(kv.get("items", 12)), 100.0, 9.6; spb = 60.0 / bpm
-    versions = {"before": SETUPS[before]["label"], "after": SETUPS[after]["label"], "reference": "your marked takes, played by the same patch"}
+    versions = {"before": SETUPS[before]["label"] + (", the model as it was" if "model_before" in kv else ""), "after": SETUPS[after]["label"], "reference": "your marked takes, played by the same patch"}
     items = []
     for i in range(n):
         reg = (36, 5) if i % 2 == 0 else (62, 7)
@@ -55,7 +55,7 @@ def lines_session(kv, clips, rng):
         base = reg[0] + int(rng.integers(-2, 3)); w = float(rng.uniform(0, reg[1])); ph = float(rng.uniform(0, 6))
         temp = float(rng.uniform(0.7, 1.3)); seed = int(rng.integers(1 << 30)); name = "%s%02d" % ("bass" if i % 2 == 0 else "melody", i)
         for v, setup in (("before", before), ("after", after)):
-            notes, breath = lm.write(net, lambda t: base + w * np.sin(1.3 * t + ph), secs, start_pitch=base, chords=ch,
+            notes, breath = lm.write(net_before if v == "before" else net, lambda t: base + w * np.sin(1.3 * t + ph), secs, start_pitch=base, chords=ch,
                                      temperature=temp, seed=seed, bpm=bpm, legacy=SETUPS[setup]["legacy"])
             x = match.render(lm.events_for_windcore(notes, breath), patch)
             f = "%s-%s.wav" % (name, v); write_wav(os.path.join(clips, f), x)
