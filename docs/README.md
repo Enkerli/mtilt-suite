@@ -57,7 +57,7 @@ on it is written in [site.md](site.md) and built with `npm run build-site`.*
 | [SWIFT_LINE.md](SWIFT_LINE.md) | The parked Swift AUv3 line |
 | [HOSTING.md](HOSTING.md) | The site and the installers on mtilt.ca: what runs, the steps in Koumbit's panel, what is not known yet |
 | Engine designs | [ARRANGE.md](ARRANGE.md), [ROLES.md](ROLES.md), [INTONATION.md](INTONATION.md), [TUNING.md](TUNING.md), [OVER_CHORD.md](OVER_CHORD.md), [COMPING_STYLES.md](COMPING_STYLES.md), [SERPE_POLY.md](SERPE_POLY.md), [NOTATION_SYSTEMS.md](NOTATION_SYSTEMS.md) |
-| The small local model | [MTILT_MODEL_PLAN.md](MTILT_MODEL_PLAN.md) (the plan), [SMALL_LOCAL_MODEL.md](SMALL_LOCAL_MODEL.md) (the research before it), [TAKES_NEXT.md](TAKES_NEXT.md) (takes as training material) |
+| The small local model | [LOCAL_MODEL_START.md](LOCAL_MODEL_START.md) (what each piece teaches, the first demo, the three tracks), [MTILT_MODEL_PLAN.md](MTILT_MODEL_PLAN.md) (the plan), [SMALL_LOCAL_MODEL.md](SMALL_LOCAL_MODEL.md) (the research before it), [TAKES_NEXT.md](TAKES_NEXT.md) (takes as training material) |
 
 ## The archive
 
