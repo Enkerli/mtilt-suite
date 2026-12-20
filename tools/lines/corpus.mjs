@@ -47,7 +47,7 @@ for (let i = 0; i < count; i++) {
     rows.push(JSON.stringify({
       source: "consort-melody", key, mode, tpb, bpm: Math.round(70 + 70 * r()),
       notes: m.notes.map((n) => ({ t: n.startTick / tpb, d: n.durationTicks / tpb, p: n.pitch })),
-      chords: frames.map((f) => ({ t: f.start / tpb, root: f.chord.rootPc, pcs: f.chord.pcs })),
+      chords: frames.map((f) => ({ t: f.start / tpb, root: f.chord.rootPc, pcs: f.chord.pcs, sym: f.chord.symbol })),
     }));
   } catch (e) { skipped++; if (process.env.DEBUG) console.error(e); }
 }
