@@ -118,6 +118,10 @@ for first-person notes. Nothing counts as better until it wins there. It becomes
 
 From you: about fifteen minutes per change you want judged.
 
+**Chosen and built (2026-12-20):** `tools/listen/` ([README](../tools/listen/README.md)). The first session
+compares lines before and after the repeated-notes fix, with your marked takes as real playing; melodies only are
+heard against the takes, since those are wind lines.
+
 ## What stays and what goes
 
 - **Stays:** the choice records, the Teach a word page as an interface, the choosers, the riff writer, and the
