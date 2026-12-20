@@ -1,0 +1,74 @@
+# Lines from public-domain scores
+
+A small model that learns melody and bass lines from public-domain scores, and
+plays them in GloriArp over any chords ("Lines from public-domain scores"
+under *Take from*). Chosen 2026-12-20 ([LOCAL_MODEL_METHOD.md](../../docs/LOCAL_MODEL_METHOD.md)).
+
+## The corpus
+
+[PDMX](https://arxiv.org/abs/2409.10831) (Long et al., 2024): over 250,000
+MusicXML scores that MuseScore users marked Public Domain or CC0, published on
+Zenodo under CC BY 4.0. The mark is each uploader's word, so `composers.py`
+keeps a score only when its composer died in 1950 or earlier (out of copyright
+in Canada, the EU and most life-plus-70 countries), or it says it is
+traditional. It also drops scores whose own file disagrees with their page's
+licence, and duplicate arrangements. `build/scores/kept.csv` lists every
+score with the reason it was kept or left out.
+
+## What the model learns
+
+Each note, from the notes before it, in three steps (`spec.py`): when the next
+note comes, the interval to it given the chord where it lands (seen from the
+note before, so it learns moves toward chord tones, not keys), and how much of
+the gap the note fills. Each line carries four settings, measured on the line
+itself: melody or bass, major or minor, how busy and how wide (each in the
+corpus's own thirds). A GRU with three heads; GloriArp runs the same network
+in TypeScript (`packages/learner/src/scoremodel.ts`), checked against the
+trainer number for number.
+
+Repeated notes are held back when it plays (twice as hard after a repeat), and
+`train.py` prints how often its lines repeat a note next to how often the real
+ones do.
+
+## On the Mac
+
+Everything runs locally: the download, the training and the model. The
+corpus is about 450 MB (the table and the MIDI files; the PDFs and MusicXML
+are left out). Paste-ready steps are in the task thread; in short:
+
+```
+cd /Users/alex/Documents/Coding/mtilt-suite
+git switch local-model/first-gain && git pull
+mkdir -p build/pdmx && cd build/pdmx
+curl -L -o PDMX.csv "https://zenodo.org/records/15571083/files/PDMX.csv?download=1"
+curl -L -o mid.tar.gz "https://zenodo.org/records/15571083/files/mid.tar.gz?download=1"
+tar -xzf mid.tar.gz
+cd ../..
+build/lines-venv/bin/python tools/scores/extract.py build/pdmx
+build/lines-venv/bin/python tools/scores/train.py minutes=20
+```
+
+`train.py` puts the model in the suite library
+(`~/Library/Application Support/MTILT/Library/items`), where GloriArp lists it.
+
+## Without the download
+
+`fixture.py` writes a few made-up two-part pieces in PDMX's shape, to try the
+pipeline end to end (they prove the plumbing, never the music):
+
+```
+python3 tools/scores/fixture.py build/scores-test/pdmx
+python3 tools/scores/extract.py build/scores-test/pdmx out=build/scores-test/lines.jsonl
+python3 tools/scores/train.py lines=build/scores-test/lines.jsonl out=build/scores-test/score-lines.json minutes=0.5 hidden=32 install=0
+```
+
+The tiny model in `packages/learner/src/fixtures/` was made this way, for the tests.
+
+## Steering, next
+
+In GloriArp, **Keep take** and **Not this one** are choice records: each names
+the line by everything that makes it (model, part, seed, length, chords), so
+it can be played again and set against the others. *Save these choices* keeps
+them in the suite library. With a few dozen, the next step tunes the model
+toward what you kept (preference tuning, as in NotaGen's), and a fixed set of
+prompts compares the tuned and untuned models.

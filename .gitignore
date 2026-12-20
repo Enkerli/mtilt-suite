@@ -29,3 +29,6 @@ docs/downloads.json
 /build/lines/
 __pycache__/
 /build/listen/
+/build/scores/
+/build/scores-test/
+/build/pdmx/
