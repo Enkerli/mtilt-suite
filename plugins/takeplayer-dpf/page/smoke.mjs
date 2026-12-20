@@ -264,7 +264,7 @@ export async function smoke(playwright, pageFile, monorepo) {
     await page.click("#mg-list label:has-text('Take 1')");   // the take the reopened project below expects
     await page.click("#mg-restore");
     await page.waitForFunction(() => /Put 1 item back/.test(document.getElementById("mg-status").textContent), null, { timeout: 15000 }).catch(() => {});
-    check(await page.$$eval("#mg-list li", (l) => l.length) === 3, "Put chosen back takes one out of the trash");
+    check(await page.$$eval("#mg-list li", (l) => l.length) === 2, "Put chosen back takes one out of the trash");
     await page.click("#mg-empty");
     check(await page.isVisible("#mg-confirm") && /Remove 2 items for good/.test(await page.textContent("#mg-confirm-q")) && !posted.includes("enkerliLibraryEmptyTrash"),
       "Empty the trash asks first, in the page, and sends nothing yet");
