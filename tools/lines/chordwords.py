@@ -142,10 +142,10 @@ def features(it):
     return [x[k] for k in KEYS]
 
 
-def render(it, rate=RATE):
+def render(it, rate=RATE, seconds=None):
     """A soft electric-piano-like tone: six partials each, the higher ones dying sooner, a little detune, and a
     rounder bass."""
-    n = int((SECONDS + 1.2) * rate); y = np.zeros(n); rng = np.random.default_rng(len(it["notes"]))
+    n = int(((seconds or it.get("seconds") or SECONDS) + 1.2) * rate); y = np.zeros(n); rng = np.random.default_rng(len(it["notes"]))
     for s, d, p in it["notes"]:
         f0 = 440 * 2 ** ((p - 69) / 12); a = int(s * rate); m = int((d + 1.0) * rate); t = np.arange(m) / rate
         env = np.minimum(1, t / 0.006) * np.where(t < d, 1.0, np.exp(-(t - d) / 0.12))
