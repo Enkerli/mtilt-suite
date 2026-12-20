@@ -1007,8 +1007,12 @@ lists the pieces in both places, moves what is picked (one place at a time)
 to the Trash through Finder (so Put Back works, and Finder asks once for the
 password `/Library` needs), forgets the package's receipts in the domain each
 copy came from, and takes the library only when it is picked, by the rules
-above. *Clean Up Duplicates* keeps the newest copy of a piece installed in
-both places (the higher version, else the newest files) or the one chosen.
+above. Its *Tidy Up* keeps the newest copy of a piece installed in both
+places (the higher version, else the newest files) or the one chosen,
+gathers every piece in one place of the person's choosing (the newest copy
+of each format is copied there, then the others go to the Trash), and
+offers to clear bundles of ours that are not pieces of the suite (test
+builds, retired or unknown names), listed first.
 The *Installers (Mac)* workflow installs one package on a runner in both
 places and uninstalls it again.
 
