@@ -13,7 +13,7 @@
  * folder under /Users/…, ~ or $HOME) leaves the computer. Its `localOnly` stays as it was.
  *
  * Opening reads that layout, a zip a Keep made, and a take folder compressed by the Finder (no library
- * item there: one is made from take.json so the take still lists).
+ * item there: one is made from take.json so the take still lists), a Vane or Frankensax take folder too.
  */
 import { folderNameOf, pieceName, curationText, isCurated } from "./take-library.mjs";
 
@@ -150,6 +150,17 @@ export function takesInZip(entries) {
   for (const [name, files] of folders) {
     if (covered.has(name) || !files.has("take.json")) continue;
     const take = parse(dec.decode(files.get("take.json")));
+    if (isVaneTake(take, files)) {   // a Vane or Frankensax take folder: its take.json has no format, but it is Vane's
+      const product = str(take.product) || "Vane";
+      const vane = {
+        envelope: "enkerli-library-item", envelopeVersion: 1, id: `zip-${name}`, kind: "clip", format: "vane-take", formatVersion: 1,
+        title: "", creator: "user", app: "vane", savedAt: str(take.when),
+        facets: { product, sound: str(take.sound), localOnly: true }, tags: ["take", ...(product === "Vane" ? [] : [product.toLowerCase()])],
+        payload: { folder: paths.get(name), take },
+      };
+      items.push({ name: `${vane.id}.json`, text: JSON.stringify(vane) });
+      continue;
+    }
     if (!take || take.format !== "mtilt-take") continue;
     const item = {
       envelope: "enkerli-library-item", envelopeVersion: 1, id: `zip-${name}`, kind: "clip", format: "mtilt-take", formatVersion: 1,
@@ -159,6 +170,14 @@ export function takesInZip(entries) {
     items.push({ name: `${item.id}.json`, text: JSON.stringify(item) });
   }
   return { items, folders, views };
+}
+
+/**
+ * A take folder Vane's Keep wrote (Vane, or Frankensax and any other build of Vane): take.json with no
+ * format of its own but Vane's fields (when, and sound or product), beside take.mid.
+ */
+export function isVaneTake(take, files) {
+  return !!take && typeof take === "object" && !take.format && files.has("take.mid") && !!str(take.when) && (!!str(take.sound) || !!str(take.product));
 }
 
 /** The text entries (JSON, text) whose text holds a home path (a folder under /Users/, /home/, ~/ or $HOME). */
