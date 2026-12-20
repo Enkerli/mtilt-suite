@@ -19,6 +19,9 @@ way ("more syncopation, more octave jumps, fewer triplets"), how often the word,
 would have agreed with it, and how many answers it rests on. "Show me" writes new lines and plays the ones
 the word scores highest, so you can tell it whether it got it right; those answers count too.
 
+For phrases, the line model writes melodies at a wide range of temperatures, and each is also measured by how
+much it surprises the model itself, note by note (phrasewords.py).
+
 For tuning, it plays chords.mjs's progressions as written in one of twelve tunings (equal temperament, the
 suite's adaptive just intonation in three settings via tunings.mjs, fixed just, Pythagorean, meantone, 19, 22 and
 31 equal steps, stretched octaves, a chorus) and measures how the tuning sits (tunewords.py).
@@ -27,11 +30,12 @@ For arrangements, it takes four-bar arrangements by Consort's arranger (arrangem
 each melody arranged four ways) and measures how the parts move together (arrwords.py).
 
 "Make a progression more <word>" (chords) plays a progression as written beside the variation the word scores
-highest; "Make the tuning more <word>" plays the same chords in equal temperament beside the tuning the word scores
+highest; "Make a phrase more <word>" writes twelve phrases over the same chords and shape and plays the one the
+word scores highest beside a plain one; "Make the tuning more <word>" plays the same chords in equal temperament beside the tuning the word scores
 highest; "Make an arrangement more <word>" plays the arranger's own version of a melody beside the one of its four
 versions that the word scores highest.
 
-Every word is a file, out/<word>.json (chord, arrangement and tuning words in out/chords/, out/arrangements/, out/tuning/): the answers, the lines' features, the weights. Every answer also goes
+Every word is a file, out/<word>.json (chord, arrangement, tuning and phrase words in out/chords/, out/arrangements/, out/tuning/, out/phrases/): the answers, the lines' features, the weights. Every answer also goes
 to out/choices.jsonl. Both stay on this computer. The lines chooser (steer_lines.py words=out) can then aim
 at a word you've taught.
 """
@@ -39,9 +43,9 @@ import sys, os, json, time, threading, re
 import numpy as np, torch
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
-import linemodel as lm, describe as ds, chordwords as cw, arrwords as aw, tunewords as tw
+import linemodel as lm, describe as ds, chordwords as cw, arrwords as aw, tunewords as tw, phrasewords as pw
 
-REGISTERS = dict(bass=(36, 6), melody=(62, 8), chords=None, arrangements=None, tuning=None)      # centre MIDI note, how far the shape wanders
+REGISTERS = dict(bass=(36, 6), melody=(62, 8), phrases=(62, 8), chords=None, arrangements=None, tuning=None)      # centre MIDI note, how far the shape wanders
 
 
 class Asker:
@@ -98,20 +102,25 @@ class Asker:
         if self.register == "tuning": return self.write_tuned()
         return self.write_chords() if self.register == "chords" else self.write_arr() if self.register == "arrangements" else self.write_line()
 
-    def write_line(self, temperature=None):
-        prog = self.progs[int(self.rng.integers(len(self.progs)))]; spb = 60.0 / self.bpm
+    def write_line(self, temperature=None, prog=None, shape=None):
+        """A line over a progression and a shape (both drawn at random unless given). For phrases, temperatures
+        range wider, and the line is measured by how much it surprises the model too."""
+        phr = self.register == "phrases"
+        prog = prog or self.progs[int(self.rng.integers(len(self.progs)))]; spb = 60.0 / self.bpm
         ch = [(b * spb, r, pcs, sym) for b, r, pcs, sym in prog if b * spb < self.seconds]
-        c, wob = REGISTERS[self.register]; base = c + int(self.rng.integers(-3, 4)); w = float(self.rng.uniform(0, wob)); ph = float(self.rng.uniform(0, 6))
+        c, wob = REGISTERS[self.register]
+        base, w, ph = shape or (c + int(self.rng.integers(-3, 4)), float(self.rng.uniform(0, wob)), float(self.rng.uniform(0, 6)))
         shape = lambda t: base + w * np.sin(1.3 * t + ph)
-        t = temperature or float(self.rng.uniform(0.7, 1.4)); self.n += 1
+        t = temperature or (float(self.rng.uniform(0.5, 1.9)) if phr else float(self.rng.uniform(0.7, 1.4))); self.n += 1
         notes, breath = lm.write(self.net, shape, self.seconds, start_pitch=base, chords=ch, take_style=True, temperature=t,
                                  seed=int(self.rng.integers(1 << 30)), bpm=self.bpm)
-        key = "L%04d" % self.n; audio = None
+        key = ("P%04d" if phr else "L%04d") % self.n; audio = None
         if self.render:
             x = self.render(notes, breath); self.wc.write_wav16(os.path.join(self.out, "audio", key + ".wav"), 0.5 * x / max(1e-6, np.abs(x).max()), self.rate)
             audio = "audio/%s.wav" % key
         line = dict(id=key, notes=[[round(s, 3), round(d, 3), p] for s, d, p in notes], breath=[[round(a, 3), round(b, 3)] for a, b in breath],
-                    chords=[[round(c_[0], 3), c_[3]] for c_ in ch], audio=audio, x=ds.line_features(notes, ch, self.bpm))
+                    chords=[[round(c_[0], 3), c_[3]] for c_ in ch], audio=audio,
+                    x=pw.features(self.net, notes, ch, self.bpm) if phr else ds.line_features(notes, ch, self.bpm))
         self.lines[key] = line
         if self.word: self.word.add_item(key, line["x"])
         return line
@@ -127,7 +136,7 @@ class Asker:
         if self.register == "chords" and not self.chord_pool: raise ValueError("no chord progressions: start ask.py with chords=build/lines/chords.jsonl")
         if self.register == "arrangements" and not self.arr_pool: raise ValueError("no arrangements: start ask.py with arrangements=build/lines/arrangements.jsonl")
         if self.register == "tuning" and not self.readings: raise ValueError("no tunings: start ask.py with chords= and tunings= made from the same chords.jsonl")
-        dom = {"chords": (cw, "C"), "arrangements": (aw, "A"), "tuning": (tw, "T")}.get(self.register)
+        dom = {"chords": (cw, "C"), "arrangements": (aw, "A"), "tuning": (tw, "T"), "phrases": (pw, "P")}.get(self.register)
         if dom:
             os.makedirs(os.path.join(self.out, self.register), exist_ok=True)
             self.word = ds.Word(word, os.path.join(self.out, self.register, word.replace(" ", "-") + ".json"), features=dom[0].FEATURES, counted=dom[0].COUNTED)
@@ -157,6 +166,13 @@ class Asker:
             written = self.keep_item(cw.item_from(prog, 1, self.rng), prog)
             best = cw.spice_up(prog, self.word, self.rng)[0]; pick = self.keep_item(best, prog)
             self.question = dict(kind="spice", ids=[pick["id"], written["id"]])
+        elif kind == "spice" and self.register == "phrases":
+            prog = self.progs[int(self.rng.integers(len(self.progs)))]
+            shape = (62 + int(self.rng.integers(-3, 4)), float(self.rng.uniform(0, 8)), float(self.rng.uniform(0, 6)))
+            plain = self.write_line(0.7, prog, shape)
+            cands = [self.write_line(float(t), prog, shape) for t in np.linspace(0.6, 1.9, 12)]
+            best = max(cands, key=lambda l: self.word.score(l["x"]))
+            self.question = dict(kind="spice", ids=[best["id"], plain["id"]])
         elif kind == "spice" and self.register == "tuning":
             j = int(self.rng.integers(len(self.chord_pool)))
             cands = [(t, c) for t in tw.TUNINGS if t not in ("equal", "chorus") for c in (False, True)] + [("chorus", True)]
@@ -188,7 +204,7 @@ class Asker:
         w = self.word
         lines = [{k: v for k, v in self.lines[i].items() if k not in ("x", "prog")} | (dict(score=round(w.score(self.lines[i]["x"]), 2)) if w and w.answers else {})
                  for i in (self.question["ids"] if self.question else [])]
-        wdir = os.path.join(self.out, self.register) if self.register in ("chords", "arrangements", "tuning") else self.out
+        wdir = os.path.join(self.out, self.register) if self.register in ("chords", "arrangements", "tuning", "phrases") else self.out
         words = sorted(f[:-5] for f in os.listdir(wdir) if f.endswith(".json")) if os.path.isdir(wdir) else []
         return dict(word=w.word if w else None, register=self.register, question=self.question, lines=lines, words=words,
                     answers=len(w.answers) if w else 0, meaning=w.meaning(6) if w else [],
@@ -209,7 +225,7 @@ button{font-size:1rem;padding:.4rem .9rem;margin:.2rem .3rem .2rem 0}.row{displa
 </style></head><body>
 <h1>Teach a word</h1>
 <div class="row"><label>Word <input id="word" list="words" placeholder="funky" style="width:10rem"><datalist id="words"></datalist></label>
- <label>Describes <select id="reg"><option value="bass">bass lines</option><option value="melody">melodies</option><option value="chords">chords</option><option value="arrangements">arrangements</option><option value="tuning">tuning</option></select></label><button id="go">Start</button>
+ <label>Describes <select id="reg"><option value="bass">bass lines</option><option value="melody">melodies</option><option value="phrases">phrases (with the model's surprise)</option><option value="chords">chords</option><option value="arrangements">arrangements</option><option value="tuning">tuning</option></select></label><button id="go">Start</button>
  <span class="muted" id="info"></span></div>
 <div id="ask"></div>
 <div class="row" id="more" style="display:none"><span class="muted">Ask me:</span>
@@ -227,14 +243,14 @@ function draw(){
  document.getElementById("words").innerHTML=S.words.map(w=>`<option>${w}</option>`).join("");
  document.getElementById("info").textContent=S.word?`${S.answers} answers`+(S.agreement!==null?`, agrees with ${Math.round(S.agreement*100)}% of them when each is left out`:""):"";
  document.getElementById("more").style.display=S.word?"flex":"none";
- document.getElementById("spicebtn").style.display=["chords","arrangements","tuning"].includes(S.register)?"inline-block":"none";
- if(S.word)document.getElementById("spicebtn").textContent=`Make ${S.register==="chords"?"a progression":S.register==="tuning"?"the tuning":"an arrangement"} more ${S.word}`;
+ document.getElementById("spicebtn").style.display=["chords","arrangements","tuning","phrases"].includes(S.register)?"inline-block":"none";
+ if(S.word)document.getElementById("spicebtn").textContent=`Make ${S.register==="chords"?"a progression":S.register==="tuning"?"the tuning":S.register==="phrases"?"a phrase":"an arrangement"} more ${S.word}`;
  if(S.error)document.getElementById("info").textContent=S.error;
  const q=S.question, w=S.word, A=document.getElementById("ask"); if(!q){A.innerHTML="";return;}
  if(q.kind==="pair"){A.innerHTML=`<div class="q">Which is more ${w}?</div>`+card(S.lines[0],"A")+card(S.lines[1],"B")+
   `<button data-a="0">A</button><button data-a="1">B</button><button data-a="same">About the same</button><button data-a="skip">Can't say</button>`;}
- else if(q.kind==="spice"){const ch=S.register==="chords", tu=S.register==="tuning", other=ch?"As written":tu?"Equal temperament":"The arranger's own";
-  A.innerHTML=`<div class="q">${ch?"The same chords, as written":tu?"The same chords in equal temperament":"The same melody, as the arranger set it"} and as it would make ${ch?"them":"it"} more ${w}. Which is more ${w}?</div>`+
+ else if(q.kind==="spice"){const ch=S.register==="chords", tu=S.register==="tuning", ph=S.register==="phrases", other=ch?"As written":tu?"Equal temperament":ph?"A plain one":"The arranger's own";
+  A.innerHTML=`<div class="q">${ch?"The same chords, as written":tu?"The same chords in equal temperament":ph?"Over the same chords and shape, a plain phrase":"The same melody, as the arranger set it"} ${ph?`and the one of twelve it finds most ${w}`:`and as it would make ${ch?"them":"it"} more ${w}`}. Which is more ${w}?</div>`+
   card(S.lines[0],tu?`Its tuning (${S.lines[0].tuning})`:"Its version")+card(S.lines[1],other)+`<button data-a="0">Its version</button><button data-a="1">${other}</button><button data-a="skip">Can't say</button>`;}
  else if(q.kind==="best"){A.innerHTML=`<div class="q">Which is the most ${w}?</div>`+S.lines.map((l,i)=>card(l,"ABCD"[i],`<button data-a="${i}">This one</button>`)).join("");}
  else{const lab=q.kind==="show"?["Its pick","Second","Third","Its least"]:["This one"];
