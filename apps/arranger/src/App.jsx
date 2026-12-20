@@ -1244,7 +1244,16 @@ export default function App() {
       seconds: (frames[frames.length - 1].end / TPB) * (60 / bpm), chords: frames.map((f) => f.chord.symbol).join(" "), prefix,
     });
   }
-  /** Keep the chosen version as a take: a zip the Take Player opens (and the player kit files away). */
+  /** Keep (docs/KEEP.md): a take of what Consort just played, the last phrase, from the plugin's memory of what it sent. */
+  function keepPlayed(seconds = 0) {
+    if (!inPlugin) { say("Keep works in the plugin: it keeps what Consort played to your instruments. Export has the chosen version as a take."); return; }
+    const i = aPick ?? (shown.length ? 0 : null);
+    const parts = i !== null && shown[i] ? shown[i].result.parts.map((p) => ({ channel: (p.part.channel ?? 0) + 1, name: p.part.name })) : [];
+    if (withPad) parts.push({ channel: padChannel + 1, name: "Chord pad" });
+    const title = tune?.title || (i !== null && shown[i] ? `${textureFile}, version ${i + 1}` : "What Consort played");
+    bridge.send("consortKeep", { seconds, title, parts: parts.filter((x) => Number.isInteger(x.channel) && x.channel >= 1 && x.channel <= 16 && typeof x.name === "string") });
+  }
+  /** Export the chosen version as a take: a zip the Take Player opens (and the player kit files away). */
   function saveTake() {
     const entries = takeEntries();
     if (!entries.length) { say("Pick a version first: the take is the version you chose."); return; }
@@ -1407,6 +1416,9 @@ export default function App() {
       }),
       // A pick the suite library folder refused (no home folder, a full disk): say so, since the pick was
       // announced as noted. The taste learned from it all the same.
+      bridge.on("consortKept", (r) => say(r?.ok
+        ? `Kept ${Number(r.seconds ?? 0).toFixed(1)} s of what Consort played, ${r.notes ?? 0} notes: the Take Player has it.`
+        : `Nothing kept: ${r?.error ?? "unknown error"}.`)),
       bridge.on("enkerliLibrarySaved", (r) => { if (r && r.ok === false) say(`Couldn't note that pick in the suite library: ${r.error ?? "unknown error"}.`); }),
       bridge.on("fileOpened", ({ name, b64 }) => {
         const bin = atob(b64), bytes = new Uint8Array(bin.length);
@@ -1724,6 +1736,8 @@ export default function App() {
           )}
           {inPlugin && <HostChip host={host} playing={playing} bpm={bpm} waitForHost={waitForHost} setWaitForHost={setWaitForHost} onStop={stop} />}
         </div>
+        {inPlugin && <button type="button" className="es-btn ar-keep-now" onClick={() => keepPlayed(0)}
+          title="Keep what Consort just played as a take: the last phrase, every part, for the Take Player and the library">Keep</button>}
         <span className="ar-head-extra"><KeepMenu {...{
           frames, mPick, aPick, cVersions, lines, chordModel, melodyModel, arrangeModel, counterModel, armedReset, prefs, setPrefs,
           onAll: downloadAll, onTake: saveTake, onChords: () => saveMidi(chordsFile()), onMelody: () => saveMidi(melodyFile(mPick)),

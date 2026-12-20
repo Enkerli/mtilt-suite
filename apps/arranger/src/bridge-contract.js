@@ -88,6 +88,14 @@ export const PAGE_TO_SHELL = {
   },
   consortWaitForHost: { check: fields({ on: [bool, "a boolean"] }), doc: "Auditions wait for the host's Play instead of the own clock." },
   consortRecord: { check: onBpm, doc: "Start/stop a recording; the free clock restarts at beat 0." },
+  consortKeep: {
+    check: fields({
+      seconds: [(v) => num(v) && v >= 0, "a number ≥ 0 (0: the last phrase)", true],
+      title: [str, "a string", true],
+      parts: [(v) => Array.isArray(v) && v.every((x) => obj(x) && int(x.channel, 1, 16) && str(x.name)), "an array of { channel 1–16, name }", true],
+    }),
+    doc: "Keep (docs/KEEP.md): a take of what Consort just played, from its memory of what it sent: the last phrase, or the last `seconds`. Added 2026-12-20; the shell answers consortKept.",
+  },
 };
 
 export const SHELL_TO_PAGE = {
@@ -118,6 +126,13 @@ export const SHELL_TO_PAGE = {
     doc: "Answer to enkerliLibrarySave: whether the file was written, and why not.",
   },
   fileOpened: { check: fields({ name: [str, "a string"], b64: [str, "base64"] }), doc: "A file chosen in the native picker." },
+  consortKept: {
+    check: fields({
+      ok: [bool, "a boolean"], path: [str, "a string", true], item: [str, "a string", true],
+      seconds: [num, "a number", true], notes: [num, "a number", true], error: [str, "a string", true],
+    }),
+    doc: "Answer to consortKeep: the take's folder and its library item, or why nothing was kept.",
+  },
 };
 
 /** Problems with one message, [] when it honours the contract. Unknown ids are problems. */
