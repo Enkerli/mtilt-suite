@@ -310,12 +310,7 @@ export function buildIndex() {
 ${items.length ? items.map(row).join("\n") : "<p>No excerpts yet.</p>"}
 <p class="ex-meta">Make your own: <a href="lab.html">load files into the player</a>, or see <a href="https://github.com/Enkerli/mtilt-suite/tree/main/tools/player-kit">tools/player-kit</a>.</p>
 </main>
-<script>
-for (const b of document.querySelectorAll("[data-copy]")) b.onclick = async () => {
-  try { await navigator.clipboard.writeText(b.dataset.copy); b.textContent = "Copied"; } catch { b.textContent = "Select and copy"; }
-  setTimeout(() => (b.textContent = "Copy"), 1600);
-};
-</script>
+<script src="copy-buttons.js"></script>
 </body>
 </html>
 `;
