@@ -340,8 +340,10 @@ announces it:
   state/        what the piece needs to play it again (a preset, a seed)
 ```
 
-On the iPad the folder is the app's own `Documents/Takes/<Piece>/…` until
-the App Group exists. A piece never writes over a take; keeping again makes
+On the iPad the folder is `<App Group>/Takes/<Piece>/…` once the app is in
+the suite's App Group (since 2026-12-20; takes an app kept in its own
+`Documents/MTILT/Takes` before then are copied over, none replaced), so the
+Take Player sees every app's takes; without the group, the app's own folder. A piece never writes over a take; keeping again makes
 a new folder.
 
 **The library item.** `kind: "clip"`, `format: "mtilt-take"`,
@@ -434,7 +436,11 @@ tempo the RND reports isn't proven to match its note grid. The companion hears
 no sound; its keep call lets Cushion on the RND's audio add it (§8.1). Item
 facets add `seed` and `tracks`; tags `take`, `rnd`.
 
-**Vane and Frankensax** still write `vane-take` (§ above). Since 2026-12-14
+**Vane and Frankensax** still write `vane-take` (§ above), in
+`<Music>/<build name>/Takes` (`Vane`, `Frankensax`) on a computer and in
+`<App Group>/Takes/<build name>` on the iPad. The Take Player reads both
+computer folders, and any other Takes folder a take item points at, so a
+build under another name is found too. Since 2026-12-14
 their take.json and item facets carry `product` (`Vane`, or `Frankensax` for
 the private build), and a Frankensax item is tagged `frankensax` and titled
 `Frankensax: <Sound>, <date>`.
