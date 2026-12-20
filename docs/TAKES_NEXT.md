@@ -37,9 +37,12 @@ six repos and unmerged. Before more is built on it:
    folders"): the iCloud mirror, and a Syncthing mirror on Linux and Windows,
    carry each take folder with its WAV, video and add-ons, not only library
    items. The same add-only rule: a folder is copied once and never written
-   over; an add-on that arrives later is added beside it. On an iPad short of
-   space, iCloud's own "download on demand" can leave a folder's large files
-   in the cloud until a take is played (to check on device).
+   over; an add-on that arrives later is added beside it. The device short of
+   space is the Mac, not the iPad (Alex's iPad Pro has much more free
+   storage, 2026-12-20). So the iPad can hold every take, and the Mac can
+   keep its takes on another drive (the library move) or let iCloud's
+   "Optimize Mac Storage" leave large files in the cloud until a take is
+   played (to check: whether pieces and training read such files cleanly).
 
 Gate: a take kept in any piece shows in the Take Player on the same device,
 and a take from the Mac's library shows on the iPad's.
