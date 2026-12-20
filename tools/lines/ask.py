@@ -1,11 +1,13 @@
 """Teach the model a word by answering small questions about lines: "Which is funkier?"
 
    python3 tools/lines/ask.py model=build/lines/demo/lines-tuned.pt corpus=build/lines/corpus.jsonl
-          vane=<Vane folder> [patch=controls.json] [out=build/lines/words] [port=8767]
+          vane=<Vane folder> [patch=controls.json] [chords=build/lines/chords.jsonl] [out=build/lines/words] [port=8767]
    then open http://localhost:8767 (this computer only)
 
-Type any word (funky, spicy, surprising, inspiring...) and pick a register (bass or melody). The line model
-writes a pool of lines over ProgGenie progressions at a tempo, and the page asks about them:
+Type any word (funky, spicy, surprising, inspiring...) and pick what it describes: bass lines, melodies, or
+chords. For lines, the line model writes a pool over ProgGenie progressions at a tempo; for chords, it takes
+four-chord progressions from chords.mjs (ProgGenie's chords, some with Consort's colours) and plays each plain,
+as written, or with tensions added, voiced and sounded by chordwords.py. The page asks about them:
 
   Which is more <word>?            two lines; A, B, about the same, or can't say
   Which is the most <word>?        four lines; pick one
@@ -16,7 +18,9 @@ way ("more syncopation, more octave jumps, fewer triplets"), how often the word,
 would have agreed with it, and how many answers it rests on. "Show me" writes new lines and plays the ones
 the word scores highest, so you can tell it whether it got it right; those answers count too.
 
-Every word is a file, out/<word>.json: the answers, the lines' features, the weights. Every answer also goes
+"Spice up a progression" (chords) plays a progression as written beside the variation the word scores highest.
+
+Every word is a file, out/<word>.json (chord words in out/chords/): the answers, the lines' features, the weights. Every answer also goes
 to out/choices.jsonl. Both stay on this computer. The lines chooser (steer_lines.py words=out) can then aim
 at a word you've taught.
 """
@@ -24,13 +28,14 @@ import sys, os, json, time, threading, re
 import numpy as np, torch
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
-import linemodel as lm, describe as ds
+import linemodel as lm, describe as ds, chordwords as cw
 
-REGISTERS = dict(bass=(36, 6), melody=(62, 8))      # centre MIDI note, how far the shape wanders
+REGISTERS = dict(bass=(36, 6), melody=(62, 8), chords=None)      # centre MIDI note, how far the shape wanders
 
 
 class Asker:
-    def __init__(self, model, corpus, out, vane, patch_path=None):
+    def __init__(self, model, corpus, out, vane, patch_path=None, chords=None):
+        self.chord_pool = cw.load(chords) if chords and os.path.exists(chords) else []
         self.out = out; os.makedirs(os.path.join(out, "audio"), exist_ok=True)
         self.net, _ = lm.load(model)
         self.progs = [[(c["t"], c["root"], c["pcs"], c.get("sym", "")) for c in json.loads(r)["chords"]] for r in open(corpus) if r.strip()]
@@ -49,6 +54,23 @@ class Asker:
         self.log = open(os.path.join(out, "choices.jsonl"), "a"); self.lock = threading.Lock()
 
     # lines
+    def write_chords(self, prog=None, level=None, amount=None):
+        prog = prog or self.chord_pool[int(self.rng.integers(len(self.chord_pool)))]
+        level = int(self.rng.choice(3, p=[0.25, 0.35, 0.4])) if level is None else level
+        return self.keep_item(cw.item_from(prog, level, self.rng, amount), prog)
+
+    def keep_item(self, it, prog=None):
+        self.n += 1; key = "C%04d" % self.n
+        cw.write_wav(os.path.join(self.out, "audio", key + ".wav"), cw.render(it))
+        line = dict(id=key, notes=it["notes"], breath=[], chords=it["labels"], audio="audio/%s.wav" % key, seconds=cw.SECONDS,
+                    x=cw.features(it), prog=prog)
+        self.lines[key] = line
+        if self.word: self.word.add_item(key, line["x"])
+        return line
+
+    def write_item(self):
+        return self.write_chords() if self.register == "chords" else self.write_line()
+
     def write_line(self, temperature=None):
         prog = self.progs[int(self.rng.integers(len(self.progs)))]; spb = 60.0 / self.bpm
         ch = [(b * spb, r, pcs, sym) for b, r, pcs, sym in prog if b * spb < self.seconds]
@@ -68,15 +90,22 @@ class Asker:
         return line
 
     def fill(self, n=24):
-        while sum(1 for k in self.lines if k in (self.word.items if self.word else {})) < n: self.write_line()
+        while sum(1 for k in self.lines if k in (self.word.items if self.word else {})) < n: self.write_item()
 
     # words
     def set_word(self, word, register):
         word = re.sub(r"[^a-z0-9 -]", "", word.lower()).strip()[:40]
         if not word: return
         self.register = register if register in REGISTERS else self.register
-        self.word = ds.Word(word, os.path.join(self.out, word.replace(" ", "-") + ".json"))
+        if self.register == "chords" and not self.chord_pool: raise ValueError("no chord progressions: start ask.py with chords=build/lines/chords.jsonl")
+        if self.register == "chords":
+            os.makedirs(os.path.join(self.out, "chords"), exist_ok=True)
+            self.word = ds.Word(word, os.path.join(self.out, "chords", word.replace(" ", "-") + ".json"), features=cw.FEATURES, counted=cw.COUNTED)
+        else:
+            self.word = ds.Word(word, os.path.join(self.out, word.replace(" ", "-") + ".json"))
+        self.lines = {k: l for k, l in self.lines.items() if k.startswith("C") == (self.register == "chords")}
         for k, l in self.lines.items(): self.word.add_item(k, l["x"])
+        self.history = []
         self.fill(); self.ask("pair")
 
     def ask(self, kind):
@@ -89,13 +118,18 @@ class Asker:
         elif kind == "yes":
             self.question = dict(kind="yes", ids=[str(self.rng.choice(keys))])
         elif kind == "show":
-            fresh = [self.write_line()["id"] for _ in range(12)]
+            fresh = [self.write_item()["id"] for _ in range(12)]
             ranked = sorted(fresh, key=lambda k: -self.word.score(self.lines[k]["x"]))
             self.question = dict(kind="show", ids=ranked[:3] + ranked[-1:])
+        elif kind == "spice" and self.register == "chords":
+            prog = self.chord_pool[int(self.rng.integers(len(self.chord_pool)))]
+            written = self.keep_item(cw.item_from(prog, 1, self.rng), prog)
+            best = cw.spice_up(prog, self.word, self.rng)[0]; pick = self.keep_item(best, prog)
+            self.question = dict(kind="spice", ids=[pick["id"], written["id"]])
 
     def answer(self, body):
         q = self.question; w = self.word; a = body.get("answer")
-        if q["kind"] == "pair":
+        if q["kind"] in ("pair", "spice"):
             if a in (0, 1): w.more(q["ids"][a], q["ids"][1 - a])
             elif a == "same": w.same(*q["ids"])
         elif q["kind"] == "best" and a in range(len(q["ids"])):
@@ -106,17 +140,18 @@ class Asker:
         self.log.write(json.dumps(dict(t=time.strftime("%Y-%m-%dT%H:%M:%S"), kind="describe", word=w.word, question=q["kind"],
                                        offered=q["ids"], answer=a, register=self.register)) + "\n"); self.log.flush()
         self.history.append(w.agreement())
-        self.ask(body.get("next", q["kind"] if q["kind"] != "show" else "pair"))
+        self.ask(body.get("next", q["kind"] if q["kind"] not in ("show", "spice") else "pair"))
 
     def state(self):
         w = self.word
-        lines = [{k: v for k, v in self.lines[i].items() if k != "x"} | (dict(score=round(w.score(self.lines[i]["x"]), 2)) if w and w.answers else {})
+        lines = [{k: v for k, v in self.lines[i].items() if k not in ("x", "prog")} | (dict(score=round(w.score(self.lines[i]["x"]), 2)) if w and w.answers else {})
                  for i in (self.question["ids"] if self.question else [])]
-        words = sorted(f[:-5] for f in os.listdir(self.out) if f.endswith(".json"))
+        wdir = os.path.join(self.out, "chords") if self.register == "chords" else self.out
+        words = sorted(f[:-5] for f in os.listdir(wdir) if f.endswith(".json")) if os.path.isdir(wdir) else []
         return dict(word=w.word if w else None, register=self.register, question=self.question, lines=lines, words=words,
                     answers=len(w.answers) if w else 0, meaning=w.meaning(6) if w else [],
                     agreement=(None if not self.history or self.history[-1] is None else round(self.history[-1], 2)),
-                    history=[h for h in self.history if h is not None][-60:], seconds=self.seconds)
+                    history=[h for h in self.history if h is not None][-60:], seconds=self.seconds, chords_ok=bool(self.chord_pool))
 
 
 PAGE = r"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Teach a word</title>
@@ -132,17 +167,17 @@ button{font-size:1rem;padding:.4rem .9rem;margin:.2rem .3rem .2rem 0}.row{displa
 </style></head><body>
 <h1>Teach a word</h1>
 <div class="row"><label>Word <input id="word" list="words" placeholder="funky" style="width:10rem"><datalist id="words"></datalist></label>
- <label>Lines <select id="reg"><option>bass</option><option>melody</option></select></label><button id="go">Start</button>
+ <label>Describes <select id="reg"><option value="bass">bass lines</option><option value="melody">melodies</option><option value="chords">chords</option></select></label><button id="go">Start</button>
  <span class="muted" id="info"></span></div>
 <div id="ask"></div>
 <div class="row" id="more" style="display:none"><span class="muted">Ask me:</span>
- <button data-next="pair">which of two</button><button data-next="best">the most, of four</button><button data-next="yes">is this one</button><button data-next="show">Show me the most</button></div>
+ <button data-next="pair">which of two</button><button data-next="best">the most, of four</button><button data-next="yes">is this one</button><button data-next="show">Show me the most</button><button data-next="spice" id="spicebtn">Spice up a progression</button></div>
 <div id="meaning"></div>
 <script>
 let S=null;
 async function call(path, body){document.getElementById("info").textContent="writing lines…";
  const r=await fetch(path,{method:body?"POST":"GET",headers:{"Content-Type":"application/json"},body:body?JSON.stringify(body):undefined});S=await r.json();draw();}
-function roll(l){const n=S.seconds, ps=l.notes.map(x=>x[2]), lo=Math.min(...ps)-2, hi=Math.max(...ps)+2, X=t=>t/n*1000, Y=p=>14+80*(hi-p)/(hi-lo);
+function roll(l){const n=l.seconds||S.seconds, ps=l.notes.map(x=>x[2]), lo=Math.min(...ps)-2, hi=Math.max(...ps)+2, X=t=>t/n*1000, Y=p=>14+80*(hi-p)/(hi-lo);
  const ch=(l.chords||[]).map(c=>`<line x1="${X(c[0])}" x2="${X(c[0])}" y1="0" y2="100" stroke="#2a9d5c66"/><text x="${X(c[0])+3}" y="10" font-size="10" fill="#2a9d5c">${c[1]}</text>`).join("");
  return `<svg class="roll" viewBox="0 0 1000 110" preserveAspectRatio="none">${ch}${l.notes.map(x=>`<rect x="${X(x[0])}" y="${Y(x[2])-3}" width="${Math.max(2,X(x[1]))}" height="6" rx="2" fill="#2a6fdb"/>`).join("")}</svg>`;}
 function card(l,label,extra){return `<div class="card"><b>${label}</b> ${l.score!==undefined?`<span class="muted">(${S.word} so far: ${l.score})</span>`:""}${roll(l)}${l.audio?`<audio controls src="${l.audio}"></audio>`:""}${extra||""}</div>`;}
@@ -150,9 +185,14 @@ function draw(){
  document.getElementById("words").innerHTML=S.words.map(w=>`<option>${w}</option>`).join("");
  document.getElementById("info").textContent=S.word?`${S.answers} answers`+(S.agreement!==null?`, agrees with ${Math.round(S.agreement*100)}% of them when each is left out`:""):"";
  document.getElementById("more").style.display=S.word?"flex":"none";
+ document.getElementById("spicebtn").style.display=S.register==="chords"?"inline-block":"none";
+ if(S.word)document.getElementById("spicebtn").textContent=`Make a progression more ${S.word}`;
+ if(S.error)document.getElementById("info").textContent=S.error;
  const q=S.question, w=S.word, A=document.getElementById("ask"); if(!q){A.innerHTML="";return;}
  if(q.kind==="pair"){A.innerHTML=`<div class="q">Which is more ${w}?</div>`+card(S.lines[0],"A")+card(S.lines[1],"B")+
   `<button data-a="0">A</button><button data-a="1">B</button><button data-a="same">About the same</button><button data-a="skip">Can't say</button>`;}
+ else if(q.kind==="spice"){A.innerHTML=`<div class="q">The same chords, as written and as it would make them more ${w}. Which is more ${w}?</div>`+
+  card(S.lines[0],"Its version")+card(S.lines[1],"As written")+`<button data-a="0">Its version</button><button data-a="1">As written</button><button data-a="skip">Can't say</button>`;}
  else if(q.kind==="best"){A.innerHTML=`<div class="q">Which is the most ${w}?</div>`+S.lines.map((l,i)=>card(l,"ABCD"[i],`<button data-a="${i}">This one</button>`)).join("");}
  else{const lab=q.kind==="show"?["Its pick","Second","Third","Its least"]:["This one"];
   A.innerHTML=`<div class="q">${q.kind==="show"?`The lines it finds most ${w}, and the least. Is each one ${w}?`:`Is this ${w}?`}</div>`+
@@ -205,7 +245,8 @@ def main(argv):
     out = kv.get("out", os.path.join(root, "build", "lines", "words"))
     vane = kv.get("vane", os.path.join(os.path.dirname(root), "Vane"))
     torch.set_num_threads(max(1, min(4, os.cpu_count() or 1)))
-    serve(Asker(kv["model"], kv["corpus"], out, vane, kv.get("patch")), int(kv.get("port", 8767)))
+    chords = kv.get("chords", os.path.join(root, "build", "lines", "chords.jsonl"))
+    serve(Asker(kv["model"], kv["corpus"], out, vane, kv.get("patch"), chords), int(kv.get("port", 8767)))
 
 
 if __name__ == "__main__":
