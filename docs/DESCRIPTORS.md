@@ -7,6 +7,10 @@ interactions: "Which of these is funkier?", "Are these chords spicy?", "What mak
 cinematic?" Builds on [LOCAL_MODEL_START.md](LOCAL_MODEL_START.md) and the choosers in `tools/lines`
 and Vane's `WindCore/tools`.*
 
+> **2026-12-20, later:** Alex found that none of this sounds right yet: the words attach to the wrong features.
+> Why, and the method proposed instead, are in [LOCAL_MODEL_METHOD.md](LOCAL_MODEL_METHOD.md). The scripted-listener
+> numbers below test the machinery only.
+
 ## In short
 
 - **Yes, and the first piece works.** A word becomes a score over named features of the thing, fitted to
