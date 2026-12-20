@@ -137,7 +137,7 @@ One folder every piece reads and writes: takes, progressions, styles, your choic
 <!-- download id=download base=https://mtilt.ca/downloads/ -->
 Download and install
 The plug-ins and their small standalone apps, as installers: AU on a Mac, VST3 and CLAP everywhere, LV2 on Linux. Take the whole suite in one go, or one piece at a time. Nothing asks for an account.
-mac: Signed and notarized by Apple. Open the .pkg; Customize picks pieces and formats. To remove it: Applications › MTILT Suite › Uninstall MTILT Suite.
+mac: Signed and notarized by Apple. Open the .pkg; Customize picks pieces and formats. Installer asks whether to install for all users or for you only. To remove it: Applications › MTILT Suite › Uninstall MTILT Suite (in your home folder's Applications if you chose for you only).
 linux: The .deb is for Debian and Ubuntu (sudo apt install ./FILE). The .tar.gz works on any distribution: unpack it and run ./install.sh, no sudo needed.
 windows: Not signed yet, so Windows says it “protected your PC”: choose More info, then Run anyway. The checksum on the full list tells you it is the file CI built.
 ipad: The iPad versions (AUv3) aren’t offered here yet; they will come through Apple’s TestFlight.

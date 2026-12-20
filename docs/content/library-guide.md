@@ -76,11 +76,13 @@ thing that removes anything, and it asks first.
 ## Installing and removing it
 
 Each piece makes the library the first time it keeps something, so there is
-nothing to set up. On a Mac, the installers also put the library in place
-and add **Uninstall MTILT Suite**, which moves the suite's pieces, and the
-library if you ask, to the Trash. `mtilt-library pieces` lists the suite's
+nothing to set up. On a Mac, the installers ask whether to install for every
+account or for you only, put the library in place, and add **Uninstall MTILT
+Suite**, which moves the suite's pieces, and the library if you ask, to the
+Trash, and keeps the newest copy of a piece installed in both places. `mtilt-library pieces` lists the suite's
 plugins and apps on a Mac, and `mtilt-library uninstall` moves the library to
-the Trash. Linux and Windows have no uninstaller yet.
+the Trash. On Linux, `uninstall.sh` in the download does the same for every
+place a piece can be; on Windows, Settings, Apps removes each install.
 
 ## What has not been tried
 
