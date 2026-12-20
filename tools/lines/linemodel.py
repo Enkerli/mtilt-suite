@@ -286,10 +286,14 @@ def load(path):
 
 @torch.no_grad()
 def write(net, shape, seconds=8.0, start_pitch=62, chords=(), take_style=True, temperature=0.85, seed=1,
-          breath_from_model=True, bpm=None):
+          breath_from_model=True, bpm=None, repeat_penalty=2.0, low=28, high=96):
     """A new line that follows `shape` (a function from seconds to a MIDI pitch, the drawn contour), over
     `chords` [(onset s, root, pcs, ...)] if any. With `bpm` the line has a pulse: its rhythm comes in beats
     (sixteenths, triplets, dotted values) and it knows where each note falls in the bar.
+    Repeated notes are held back: the same pitch again costs `repeat_penalty` (in logits; twice as much right
+    after a repeat), since the generators the model learned from repeat far more than players do (Alex,
+    2026-12-20: "there should likely be way fewer of those, throughout"). Moves that would leave low..high are
+    not drawn (pitches used to be clipped, which turned a low bass line into the same note over and over).
     Returns notes [(onset, duration, pitch)] and breath [(t, 0..1)]."""
     net.eval(); rng = np.random.default_rng(seed)
     line_chords = sorted(chords, key=lambda c: c[0]); spb = 60.0 / bpm if bpm else None
@@ -311,14 +315,18 @@ def write(net, shape, seconds=8.0, start_pitch=62, chords=(), take_style=True, t
         out, h = net(torch.tensor(x)[None, None, :], h)
         def draw(logits):
             q = torch.softmax(logits[0, 0] / temperature, -1).numpy(); return int(rng.choice(len(q), p=q / q.sum()))
-        iv = draw(out["int"]) - 12
+        li = out["int"].clone()
+        if repeat_penalty: li[0, 0, 12] -= repeat_penalty * (2.0 if prev_int == 12 else 1.0)
+        ivs = torch.arange(NINT) - 12
+        li[0, 0, (p + ivs < low) | (p + ivs > high)] = -1e9
+        iv = draw(li) - 12
         if spb:
             dur = float(BEAT_DURS[draw(out["beat"])]) * spb; io = ioi_class(dur)
         else:
             io = draw(out["ioi"]); dur = ioi_seconds(io)
         det = float(torch.sigmoid(out["det"][0, 0]) > rng.random())
         ex = tuple(float(v) for v in out["exp"][0, 0])
-        q = int(np.clip(p + iv, 36, 96))
+        q = int(np.clip(p + iv, low, high))
         notes.append((t, dur * (0.75 if det else 0.98), q)); exprs.append(ex if breath_from_model else (0.55, 0.65, 0.55))
         prev_int = int(np.clip(q - p, -12, 12)) + 12; prev_ioi = io; prev_det = det; prev_expr = ex if take_style else (0, 0, 0)
         p, t, first, nip = q, t + dur, False, nip + 1
