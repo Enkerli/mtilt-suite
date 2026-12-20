@@ -480,7 +480,8 @@ inline bool importFileName(const std::string& name)
 }
 
 inline fs::path importTake(const std::string& piece, const std::string& folder, const std::vector<ImportFile>& files,
-                           const std::string& itemText, std::string& itemFile, std::string& error)
+                           const std::string& itemText, std::string& itemFile, std::string& error,
+                           const std::string& itemPrefix = "take-import-")
 {
     constexpr std::uintmax_t kMaxImportBytes = 1024u * 1024u * 1024u;
     if (! plainFolderName(piece) || ! plainFolderName(folder)) { error = "not a folder name a take may have"; return {}; }
@@ -503,7 +504,7 @@ inline fs::path importTake(const std::string& piece, const std::string& folder, 
     std::string id = item.text("id"), safeId;
     for (char c : id) safeId += ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '-' || c == '_') ? c : '-';
     if (safeId.empty()) { error = "the take's item has no id"; return {}; }
-    itemFile = "take-import-" + safeId.substr(0, 90) + ".json";
+    itemFile = itemPrefix + safeId.substr(0, 90) + ".json";
     std::error_code ec;
     const fs::path items = suitelib::itemsDir();
     if (! items.empty() && fs::exists(items / itemFile, ec)) { error = "already in the library"; return {}; }

@@ -11,6 +11,8 @@
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
+#include <fstream>
+#include <iterator>
 #include <new>
 #include <set>
 #include <string>
@@ -632,6 +634,59 @@ static void testDirection()
     p.setFreeRun(false, 0.0);
 }
 
+static void testKeep()
+{
+    // Keep (docs/KEEP.md, Alex 2026-12-20): a take of what Consort just played, into the takes folder and the library.
+    std::puts("Keep: a take of what Consort just played");
+    namespace fs = std::filesystem;
+    const fs::path root = fs::temp_directory_path() / ("consort-keep-test-" + std::to_string((long) std::rand()));
+    fs::remove_all(root);
+    setenv("ENKERLI_TAKES_DIR", (root / "Takes").string().c_str(), 1);
+    setenv("ENKERLI_LIBRARY_DIR", (root / "Library").string().c_str(), 1);
+
+    ConsortCore p;
+    FakeShell shell;
+    const auto wire = [&](const std::string& s) { return p.handleWire(s.data(), s.size(), shell); };
+    wire("enkerli {\"id\":\"consortKeep\",\"payload\":{}}");
+    CHECK(shell.last("consortKept") && ! Json::parse(*shell.last("consortKept")).flag("ok", true), "nothing played yet: nothing kept, and it says so");
+
+    Host head;
+    head.playing = true;
+    // Two parts and a held chord, four beats looping, for 3 s of host time; then the host stops and 3 s go by.
+    p.applyClip(clip({ note(0, 1, 72, 1), note(1, 1, 74, 1), note(2, 2, 76, 1), note(0, 2, 60, 2), note(2, 2, 62, 2) }, 4, true));
+    head.run(p, (int) (3.0 * 48000 / 512));
+    head.playing = false;
+    head.run(p, (int) (3.0 * 48000 / 512));
+    wire("enkerli {\"id\":\"consortKeep\",\"payload\":{\"title\":\"Soli: chorus 2\",\"parts\":[{\"channel\":1,\"name\":\"Alto\"},{\"channel\":2,\"name\":\"Tenor\"}]}}");
+    const Json got = Json::parse(*shell.last("consortKept"));
+    CHECK(got.flag("ok", false), "the take is kept: %s", got.text("error").c_str());
+    const double secs = got.number("seconds", 0);
+    CHECK(secs > 3.0 && secs < 5.0, "the last phrase: from its first note to the last one's end and a tail (%.2f s)", secs);
+    const fs::path dir = got.text("path");
+    CHECK(dir.parent_path().filename() == "Consort", "in Takes/Consort: %s", dir.string().c_str());
+    CHECK(dir.filename().string().find(" Soli chorus 2") != std::string::npos, "named after the time and its title: %s", dir.filename().string().c_str());
+    const std::string stem = dir.filename().string();
+    bool ok = false;
+    std::ifstream in(dir / (stem + ".json"));
+    const Json take = Json::parse(std::string((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>()), &ok);
+    CHECK(ok && take.text("format") == "mtilt-take" && take.text("piece") == "consort", "its manifest, named after the folder");
+    CHECK(take.get("lanes").size() == 2 && take.get("lanes")[0].text("name") == "Alto" && take.get("lanes")[1].text("name") == "Tenor",
+          "a notes lane per part, named as the page says");
+    CHECK(take.get("files").text("midi") == stem + ".mid", "the MIDI named after the folder too");
+    std::ifstream mid(dir / (stem + ".mid"), std::ios::binary);
+    const std::string m((std::istreambuf_iterator<char>(mid)), std::istreambuf_iterator<char>());
+    CHECK(m.size() > 40 && m.compare(0, 4, "MThd") == 0 && m[9] == 1 && m[11] == 3, "a type-1 MIDI file: tempo, then a track per part");
+    const fs::path item = root / "Library" / "items" / got.text("item");
+    CHECK(got.text("item").rfind("consort-take-", 0) == 0 && fs::exists(item), "and its item in the library: %s", got.text("item").c_str());
+
+    wire("enkerli {\"id\":\"consortKeep\",\"payload\":{\"seconds\":2}}");
+    const Json two = Json::parse(*shell.last("consortKept"));
+    CHECK(! two.flag("ok", true), "the last two seconds were silent: nothing kept (%s)", two.text("error").c_str());
+    unsetenv("ENKERLI_TAKES_DIR");
+    unsetenv("ENKERLI_LIBRARY_DIR");
+    fs::remove_all(root);
+}
+
 int main()
 {
     testPlaybackAndSession();
@@ -642,6 +697,7 @@ int main()
     testMessages();
     testJson();
     testThreads();
+    testKeep();
     std::printf("%d checks, %d failures\n", gChecks, gFailures);
     return gFailures == 0 ? 0 : 1;
 }

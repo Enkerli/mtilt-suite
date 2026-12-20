@@ -15,6 +15,8 @@
  *     host's Play; an audition that was playing with the host waits for it
  *     once it stops;
  *   - captures notes from MIDI in with their beat positions (recording);
+ *   - remembers the last two minutes of what it sent out, and keeps the last phrase (or the last seconds) as a
+ *     take on the page's Keep: consortKeep → consortKept (ConsortKeep.hpp, PlayedMemory.hpp);
  *   - lists, reads and writes the suite library folder for the page (its
  *     choices, one new file per item, never replacing one; LibraryMessages.hpp): the
  *     record MTILT learns from (docs/SMALL_LOCAL_MODEL.md);
@@ -31,6 +33,7 @@
 #define CONSORT_CORE_HPP_INCLUDED
 
 #include "ClipScheduler.hpp"
+#include "ConsortKeep.hpp"
 #include "ExpressionLane.hpp"
 #include "Json.hpp"
 #include "LibraryMessages.hpp"
@@ -116,6 +119,7 @@ public:
         if (id == "consortDirection") { setDirection(p.text("direction", "forward")); return true; }
         if (id == "consortWaitForHost") { setWaitForHost(p.flag("on", false)); return true; }
         if (id == "consortRecord") { setRecording(p.flag("on", false), p.number("bpm", 0.0)); return true; }
+        if (id == "consortKeep") { shell.emit("consortKept", keepPlayed(fPlayed, p, fHostPlaying.load(std::memory_order_relaxed))); return true; }
         return false;
     }
 
@@ -354,6 +358,8 @@ public:
         fScheduler.process(t, sampleRate, frames, out);
         fExpression.process(fScheduler.travelBeat(), fScheduler.runningBpm() / 60.0 / sampleRate, frames, out);
         out.sort();
+        // what went out, for Keep (no lock, no allocation)
+        fPlayed.add(out, frames, sampleRate, t.valid && t.bpm > 0.0 ? t.bpm : fScheduler.runningBpm());
     }
 
     /** All the clip's sounding notes off (the plugin deactivates). Audio thread. */
@@ -472,6 +478,7 @@ private:
 
     enkerli::ClipScheduler fScheduler;
     enkerli::ExpressionLane fExpression;
+    PlayedMemory fPlayed;   // what went out, for Keep
 
     mutable std::mutex fMutex;
     Json fUiState, fKeptClip;
