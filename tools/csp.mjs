@@ -26,16 +26,28 @@
  *   - Pages may only talk to the site itself (connect-src), so a script that
  *     got in cannot post what it read to another server. The one exception is
  *     the Workspace, which talks to the msuite bridge on this computer.
- *   - Pages that still carry inline scripts or inline event handlers (the
- *     landing page, Vane, Twirl, the excerpt players) need 'unsafe-inline' for
- *     scripts. That is weaker: an injected inline script would run. They keep
- *     the other limits, including connect-src. Moving their handlers into files
- *     would let them drop it; that is listed as follow-up work, not done here.
+ *   - Inline scripts are allowed by their hash, never wholesale. A page's own
+ *     code lives in files where it can (the landing page, the excerpts index
+ *     and lab), but some pages are single files on purpose: an excerpt player
+ *     is one .html that can be mailed or downloaded and still play, Twirl is one
+ *     file that works offline, and the Breath Router page is what Flue's panel
+ *     embeds. Their inline scripts get a 'sha256-…' source each, computed here
+ *     from the finished page, so exactly those scripts run and an injected one,
+ *     whose text nobody hashed, does not.
+ *   - Inline event handlers (onclick="…") and javascript: links cannot be
+ *     allowed by hash without 'unsafe-hashes', and a handler written into the
+ *     page at run time could not be hashed ahead of time at all. A page that
+ *     still has them gets 'unsafe-inline', which is weaker: an injected inline
+ *     script would run. It keeps the other limits, including connect-src.
+ *     Vane is the one page left like that (about 270 handlers, many built at
+ *     run time, and its plugin embeds the page as a single file); csp.test.mjs
+ *     holds the list, so a new page that slips back fails the test.
  *   - A page that already sets its own policy (doc.html, SLM-report.html) is
  *     left as it is.
  *   - A <meta> policy cannot set frame-ancestors; GitHub Pages cannot send
  *     headers, so framing by other sites is not limited by this.
  */
+import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync, readdirSync, statSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -55,16 +67,39 @@ export const EXTRAS = {
 const META_RE = /<meta\s+http-equiv=["']Content-Security-Policy["'][^>]*>/i;
 const STAMP_MARK = 'data-stamped="tools/csp.mjs"';
 
-/** True when the page runs script that a 'self'-only policy would refuse. */
-export function needsInline(html) {
-  // A <script type="application/json"> (a take's data, say) never runs, so it
-  // needs nothing; module, classic and importmap scripts all fall under script-src.
-  const runs = /^(|module|importmap|text\/javascript|application\/javascript)$/i;
-  const inlineScript = [...html.matchAll(/<script\b([^>]*)>\s*\S/gi)].some(([, attrs]) =>
-    !/\bsrc\s*=/i.test(attrs) && runs.test((attrs.match(/\btype\s*=\s*["']?([^"'\s>]*)/i) || [, ""])[1]));
+// module, classic and importmap scripts all fall under script-src; a
+// <script type="application/json"> (a take's data, say) or "text/vnd.abc"
+// (Twirl's tunes) never runs, so it needs nothing.
+const RUNS = /^(|module|importmap|text\/javascript|application\/javascript)$/i;
+
+/** The text of every inline script on the page that the browser would run. */
+export function inlineScripts(html) {
+  return [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi)]
+    .filter(([, attrs, body]) => !/\bsrc\s*=/i.test(attrs) && body.length > 0 &&
+      RUNS.test((attrs.match(/\btype\s*=\s*["']?([^"'\s>]*)/i) || [, ""])[1]))
+    .map(([, , body]) => body);
+}
+
+/** True when the page has inline event handlers or javascript: links, which no hash can allow. */
+export function hasInlineHandlers(html) {
   const handler = /<[a-z][^>]*\son[a-z]+\s*=\s*["']/i.test(html);
   const jsUrl = /\shref\s*=\s*["']\s*javascript:/i.test(html);
-  return inlineScript || handler || jsUrl;
+  return handler || jsUrl;
+}
+
+/** True when the page runs any script that a 'self'-only policy would refuse. */
+export function needsInline(html) {
+  return inlineScripts(html).some((b) => b.trim() !== "") || hasInlineHandlers(html);
+}
+
+/**
+ * The CSP source that allows exactly this inline script. The browser hashes the
+ * script's text as parsed, and HTML parsing turns CRLF and lone CR into LF, so
+ * the same is done here before hashing.
+ */
+export function scriptHash(body) {
+  const text = body.replace(/\r\n?/g, "\n");
+  return `'sha256-${createHash("sha256").update(text, "utf8").digest("base64")}'`;
 }
 
 /** The policy for one page, as a directive → sources map (order kept for readability). */
@@ -84,7 +119,8 @@ export function policyFor(relPath, html) {
     "base-uri": ["'none'"],
     "form-action": ["'self'"],
   };
-  if (needsInline(html)) p["script-src"].push("'unsafe-inline'");
+  if (hasInlineHandlers(html)) p["script-src"].push("'unsafe-inline'");
+  else for (const h of new Set(inlineScripts(html).map(scriptHash))) p["script-src"].push(h);
   const rel = relPath.split(sep).join("/");
   for (const [prefix, extra] of Object.entries(EXTRAS)) {
     if (!rel.startsWith(prefix)) continue;

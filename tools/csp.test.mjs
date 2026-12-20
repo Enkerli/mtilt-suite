@@ -15,7 +15,7 @@ import { createServer } from "node:http";
 import { readFileSync, existsSync, statSync } from "node:fs";
 import { join, extname, relative } from "node:path";
 import { fileURLToPath } from "node:url";
-import { policyFor, serialize, stamp, needsInline, htmlFiles, hasPolicy } from "./csp.mjs";
+import { policyFor, serialize, stamp, needsInline, hasInlineHandlers, inlineScripts, scriptHash, htmlFiles, hasPolicy } from "./csp.mjs";
 
 const ROOT = fileURLToPath(new URL("../docs/", import.meta.url));
 
@@ -38,6 +38,22 @@ describe("policy text", () => {
     expect(needsInline('<p>no scripts, and the word onion="x" in text</p>')).toBe(false);
   });
 
+  it("allows an inline script by its hash, and only handlers force 'unsafe-inline'", () => {
+    const page = "<html><head></head><body><script>go()</script><script type=\"application/json\">{}</script></body></html>";
+    const p = serialize(policyFor("x.html", page));
+    expect(inlineScripts(page)).toEqual(["go()"]);
+    expect(p).toContain(`script-src 'self' ${scriptHash("go()")};`);
+    expect(p).not.toMatch(/script-src [^;]*'unsafe-inline'/);
+    // Known value: printf 'go()' | openssl dgst -sha256 -binary | base64
+    expect(scriptHash("go()")).toBe("'sha256-5KYv+PUboo5h+0+YAtGRPbwv5d/QxzHslP4YGnUaxRw='");
+    // The parser turns CRLF into LF before the browser hashes, so the same text hashes the same.
+    expect(scriptHash("a()\r\nb()")).toBe(scriptHash("a()\nb()"));
+    const handlers = serialize(policyFor("x.html", '<button onclick="go()">'));
+    expect(hasInlineHandlers('<a href="javascript:go()">')).toBe(true);
+    expect(handlers).toContain("script-src 'self' 'unsafe-inline';");
+    expect(handlers).not.toContain("sha256");
+  });
+
   it("lets only the Workspace reach the msuite bridge", () => {
     const ws = serialize(policyFor("apps/workspace/index.html", ""));
     const other = serialize(policyFor("apps/serpe/index.html", ""));
@@ -53,6 +69,26 @@ describe("policy text", () => {
     const own = '<html><head><meta http-equiv="Content-Security-Policy" content="default-src \'none\'"></head></html>';
     expect(stamp("x.html", own)).toBe(own);
     expect(hasPolicy(once) && hasPolicy(own)).toBe(true);
+  });
+});
+
+// Pages allowed to keep inline event handlers, and so 'unsafe-inline'. Vane has
+// about 270 of them, many written into the page at run time, and the Vane
+// plugin embeds this page as a single file (Vane/CMakeLists.txt, VaneWebUI), so
+// moving them is its own piece of work. Anything else here is a page that
+// slipped back: move its handlers into a file (addEventListener) instead.
+const STILL_INLINE = ["apps/vane/index.html"];
+
+describe("no page relies on 'unsafe-inline' except the known ones", () => {
+  it("matches the list", () => {
+    // style-src keeps 'unsafe-inline' everywhere (inline style attributes); this is about script-src.
+    // A page with its own hand-written policy (doc.html, SLM-report.html) is not stamped and not counted.
+    const scriptInline = htmlFiles(ROOT)
+      .map((f) => [relative(ROOT, f).split("\\").join("/"), readFileSync(f, "utf8")])
+      .filter(([, html]) => !hasPolicy(html))
+      .filter(([rel, html]) => /script-src [^;]*'unsafe-inline'/.test(serialize(policyFor(rel, html))))
+      .map(([rel]) => rel);
+    expect(scriptInline).toEqual(STILL_INLINE);
   });
 });
 
