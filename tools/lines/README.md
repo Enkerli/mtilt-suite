@@ -13,8 +13,9 @@ interval, rhythm, articulation and breath come out. Track 3 of [LOCAL_MODEL_STAR
 | `measures.py` | Harmony and rhythm in a line as plain numbers: chord tones on strong beats, tensions, notes that resolve by step, syncopation, triplets, variety, density |
 | `steer_lines.py` | The chooser: a page on your own computer where you rank four lines a round and the model learns from your order |
 | `describe.py` | Words learned from answers: a word as a score over named features of a line, fitted to comparisons ([DESCRIPTORS.md](../../docs/DESCRIPTORS.md)) |
-| `ask.py` | The asking page: "which is funkier?", "which is the most funky?", "is this funky?", and what the word means so far; for bass lines, melodies or chords |
+| `ask.py` | The Teach a word page, one for every word: bass lines, melodies, chords, arrangements, tuning and Vane's patches; which is more, the most, is this one, show me, make it more, mix words, and your words in one list |
 | `arrangements.mjs`, `arrwords.py` | Arrangement words (smooth, open, busy): four bars set by Consort's arranger for a choir or a sax section, four ways per melody, with sixteen named features of how the parts move together |
+| `groovewords.py` | Bass lines and melodies, all thirty features: the lines' own, the model's surprise, and groove (riff, twist, approach notes, roots on the changes, drive, room) |
 | `phrasewords.py` | Phrase words (surprising, predictable): the lines' features plus six about surprise, read from the line model itself (bits per note, in pitch and rhythm) |
 | `tunings.mjs`, `tunewords.py` | Tuning words (richer, sweeter): the same progressions in twelve tunings, the suite's adaptive just intonation (packages/theory) among them, with twelve named features |
 | `chords.mjs`, `chordwords.py` | Chord words (spicy, smooth, dark): four-chord progressions from ProgGenie and Consort's colours, seasoned plain, as written or with tensions, voiced and sounded, with sixteen named features |

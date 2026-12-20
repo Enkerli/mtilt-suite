@@ -221,3 +221,36 @@ notes outside, fewer repeated notes and uneven surprise (weights matched the hid
 unevenness move together, at 0.91, so they share the credit). Made more surprising by the word, all 20 phrases came
 out more surprising than a plain one over the same chords, by the hidden idea. The model's surprise is only as good
 as what it has heard: as it learns from more marked takes, what surprises it will shift, and so will the word.
+
+## Bass lines: inspiring, and the words brought together (2026-12-20, later)
+
+**Inspiring.** `tools/lines/groovewords.py` adds six groove features to the phrase features: a riff that comes
+back from bar to bar, a twist in its last bar, approach notes into the chord changes, roots on the changes, a steady
+drive and room left. A scripted listener with a hidden idea of inspiring (riff, twist, approach notes, syncopation,
+room, some surprise, octave jumps, few triplets), 240 bass lines, eight runs:
+
+| answers | 5 | 10 | 20 | 30 | 40 | 60 |
+|---|---|---|---|---|---|---|
+| pairs chosen where the word is least sure | 57% | 63% | 72% | 76% | 78% | 82% |
+| pairs chosen at random | 62% | 65% | 70% | 77% | 78% | 81% |
+
+The slowest word yet: thirty features, and the line model rarely writes a real riff (its bass lines repeat a bar's
+shape about a tenth of the time), so the features that would carry "inspiring" barely vary in what it hears. After 40
+answers it still found riff and twist first (weights matched the hidden idea's at 0.62), and "Make a bass line more
+inspiring" beat a plain one in 20 of 20. A riff writer (a bar, repeated with variations) would give it more to hear.
+
+**Together.** Alex: "And let's bring these together." What changed:
+
+- **One page for every word.** `ask.py` now covers bass lines, melodies, chords, arrangements, tuning and Vane's
+  patches (through Vane's `WindCore/tools/words.py`, from the `vane=` folder), with the same questions everywhere
+  and "Make it more <word>" for each.
+- **One vocabulary for lines.** Bass lines and melodies share every feature (the lines' own, the model's surprise,
+  groove) and one folder of words, so funky, surprising and inspiring can all be taught on either and compared.
+  The separate "phrases" choice is gone: melodies are phrases. Words taught on the earlier version of the page
+  (before the features were shared) start again; their old files stay where they were.
+- **Your words.** One list of every word taught, in every domain, with how many answers and what each means so far.
+- **Mix words.** Two or more words of one domain at once: the page plays the new ones they agree on most (each
+  word's score standardized, summed), and the lines chooser can aim at two words together. A mix answer is kept in
+  the choice record and not fitted, since it says which item came closest to both, not what either word means.
+- **Shared files.** Words are plain files in one folder (`build/lines/words/<domain>/`), each marked with its
+  domain; Vane's steer.py reads patch words from there.
