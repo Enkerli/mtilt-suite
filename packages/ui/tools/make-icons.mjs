@@ -158,6 +158,14 @@ ${dot(796, 316, 60, ACCENT.pressure)}
     <line x1="920" y1="316" x2="886" y2="316"/>
   </g>`),
 
+  // Flue (the Breath Router as a plugin) — ragged breath goes in, passes
+  // through a narrow channel (the flue), and leaves as one smooth line.
+  flue: tile(`
+  <polyline points="176,560 222,560 248,420 276,636 304,444 332,612 360,470 388,580 420,512" fill="none" stroke="${INK}" stroke-width="22" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="420" y="372" width="152" height="280" rx="48" fill="${RAISED}" stroke="${INK}" stroke-width="16"/>
+  <path d="M 572 512 C 664 512 660 360 752 360 C 778 360 794 352 806 346" fill="none" stroke="${ACCENT.breath}" stroke-width="38" stroke-linecap="round"/>
+${dot(818, 340, 60, ACCENT.breath)}`),
+
   // Style gallery — the palette itself.
   "style-gallery": tile(`
   <g stroke="${INK}" stroke-width="14">
