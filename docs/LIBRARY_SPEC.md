@@ -432,9 +432,14 @@ lane on track 0 with a marker per seed, and a `seed` lane, `state/rnd.json`:
 ```
 
 No `clock`: `take.mid` is at 120 BPM with its times right in seconds, since the
-tempo the RND reports isn't proven to match its note grid. The companion hears
-no sound; its keep call lets Cushion on the RND's audio add it (§8.1). Item
-facets add `seed` and `tracks`; tags `take`, `rnd`.
+tempo the RND reports isn't proven to match its note grid. Since 2026-12-20
+(rnd-companion `takes/keep-rnd-audio`) the companion opens the RND's USB audio
+input once its MIDI port is open, remembers five minutes of it, and writes the
+take's stretch as `rnd.wav`, an `audio` lane with `role: "main"` (silent where
+the memory doesn't reach back; left out when the input isn't open, as on the
+iPad). Its keep call still lets Cushion on the RND's audio add its dry and wet
+sound (§8.1). Item facets add `seed`, `tracks` and, with sound, `audio: true`;
+tags `take`, `rnd`.
 
 **Vane and Frankensax** still write `vane-take` (§ above), in
 `<Music>/<build name>/Takes` (`Vane`, `Frankensax`) on a computer and in
