@@ -111,6 +111,16 @@ microtiming and breath. First user: Consort's melody, as material it arranges.
 Gain to show: held-out likelihood on marked takes, and blind listening against
 Consort's current melodies.
 
+**Started 2026-12-20** (Alex chose it after the sound demo, and marked the
+Dio Smoothie take and the six WindCore bench phrases): `tools/lines/`. With
+each marked take held out in turn, training on the generators and then the
+other takes brings the interval down from 4.67 to 3.41 bits per note (-27%)
+and the rhythm from 3.26 to 2.51 (-23%); the takes alone reach 3.64 and 2.71,
+and the generators alone are worse than guessing (6.59), since Consort's lines
+move mostly by step where the takes run and leap. Breath is learned only a
+little so far (0.163 against 0.177 for the average breath). Details and how to
+run it in [tools/lines/README.md](../tools/lines/README.md).
+
 ### Under all three
 
 - **The reader**: one script that lists library takes marked for learning and
