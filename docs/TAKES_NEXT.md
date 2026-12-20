@@ -50,11 +50,11 @@ the project folder.
   yet, and brings in what you tick. Nothing is moved or renamed: the new item
   points at the folder where it is, or the files are copied into
   `Takes/Imported/` when they sit somewhere temporary.
-- **Any shape**: a folder with a manifest; a folder of loose files (proposed:
-  one take per folder, its files as lanes, since files kept together were
-  usually made together); loose files (one take each, as now); zips of any of
-  these; GloriArp's in-item takes copied out to folders so they share
-  everything else.
+- **Any shape**: a folder with a manifest; loose files, each one a take of
+  its own (Alex, 2026-12-20: "Each file import should be its own take"),
+  which also settles a folder of loose files with no manifest: one take per
+  file; zips of any of these; GloriArp's in-item takes copied out to folders
+  so they share everything else.
 - **Provenance on every item**: which piece, which build, which device, when,
   and whether it was kept, imported or swept. The model needs this, and so do
   you when a take turns up in an odd place.
@@ -153,9 +153,10 @@ library:
 3. **The model's own answers are takes too.** When GloriArp or the model
    answers, that answer is kept with the exchange, so you can rate it later
    and so the next layer learns from what you kept of its proposals.
-4. **Qurves and gestures as steering.** A qurve kept as a shape (Phase 2
-   items) and a qurve as played inside a take are both material: the shape
-   says what you meant, the playing says how it landed.
+4. **Qurves and gestures as steering.** Every qurve goes into the library
+   once it is created (Alex, 2026-12-20; built on the branch), so the shapes
+   are there. A qurve as played inside a take would add how it landed beside
+   what was meant; that part is not built or decided.
 5. **Group takes as ensemble sense.** Who answers whom, who lays out, where
    the room is: the part piano-trained open models know least about.
 
@@ -177,7 +178,10 @@ them audioreactive ones.
 
 ## Open questions for Alex
 
-Each one answerable in a line.
+Each one answerable in a line. Two earlier questions were settled by Alex on
+2026-12-20: each imported file is its own take (so a folder of loose files
+with no manifest is one take per file), and a qurve goes into the library
+once it is created.
 
 1. Should your own takes count as training material by default (`learn:
    mine`), unless you mark one otherwise?
@@ -187,15 +191,11 @@ Each one answerable in a line.
    themselves?
 4. Old takes on disk: should a sweep bring them in on its own, or list them
    for you to tick?
-5. A folder of loose files with no manifest: one take for the folder, or one
-   take per file?
-6. Should take folders sync between devices, given that WAV and video are
+5. Should take folders sync between devices, given that WAV and video are
    large, or only their MIDI and manifests?
-7. How would you like to mark call and answer in a self-dialogue: a
+6. How would you like to mark call and answer in a self-dialogue: a
    footswitch, a key, breath phrase ends, or marking afterwards?
-8. When you cut a stretch from a take, is a new take that points at its
+7. When you cut a stretch from a take, is a new take that points at its
    parent right?
-9. For qurves: keep the shape when made (as on the branch), the qurve as
-   played inside takes, or both?
-10. Should the takes branch merge in every repo at once after you've tried it
-    on the Mac, or piece by piece?
+8. Should the takes branch merge in every repo at once after you've tried it
+   on the Mac, or piece by piece?

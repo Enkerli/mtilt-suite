@@ -78,7 +78,7 @@ Other actions that used to say "Keep" were renamed on the branch:
 | **GloriArp** | "Keep take": the take now playing | A `learner-take` item that carries its MIDI inside it (no folder) | main |
 | **Consort** | A Keep button in the plugin: what Consort just **played**, the last phrase (Alex's choice, 2026-12-20) | A notes lane per part, named after the parts, from a two-minute memory of what it sent (`PlayedMemory.hpp`, `ConsortKeep.hpp`) | branch |
 | | The chosen version as a take, in the **Export** menu | | branch |
-| **DrawnQurve** | No takes. Every qurve made (drawn, recorded, typed, brought back) goes to the library once it has been still for 2 s, and when the editor closes | A `qurve` item: 256 values, lane and slot, that lane's settings; the same shape is kept once | branch |
+| **DrawnQurve** | No takes. Every qurve made (drawn, recorded, typed, brought back) goes to the library once it has been still for 2 s, and when the editor closes, as Alex asked ("Once a qurve is created, it should go in the library") | A `qurve` item: 256 values, lane and slot, that lane's settings; the same shape is kept once | branch |
 | **Take Player** | Imports: every take it opens goes into the library; each loose MIDI or sound file becomes its own take in `Takes/Imported/` | Whatever came in | branch |
 
 Not keeping takes yet: ProgGenie (saves progressions, likes and cuts),
@@ -245,8 +245,9 @@ found in the code).
   plugin has no suite library code.
 - Take folders don't sync between devices.
 - A folder of loose files whose names don't match the folder, with no
-  manifest, may not be recognised as a take (a take folder is one holding a
-  manifest or a matching `.mid`).
+  manifest, may not be recognised as a take yet (a take folder is one holding
+  a manifest or a matching `.mid`). Alex's rule settles what it should be:
+  each file its own take, as for imported files.
 - No consent or training field on a take; no way to mark call and answer in
   a self-dialogue (see [TAKES_NEXT.md](TAKES_NEXT.md)).
 - Group takes: slices 3 to 8 not started; the Take Player doesn't yet group
