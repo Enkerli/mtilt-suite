@@ -13,7 +13,8 @@ interval, rhythm, articulation and breath come out. Track 3 of [LOCAL_MODEL_STAR
 | `measures.py` | Harmony and rhythm in a line as plain numbers: chord tones on strong beats, tensions, notes that resolve by step, syncopation, triplets, variety, density |
 | `steer_lines.py` | The chooser: a page on your own computer where you rank four lines a round and the model learns from your order |
 | `describe.py` | Words learned from answers: a word as a score over named features of a line, fitted to comparisons ([DESCRIPTORS.md](../../docs/DESCRIPTORS.md)) |
-| `ask.py` | The asking page: "which is funkier?", "which is the most funky?", "is this funky?", and what the word means so far |
+| `ask.py` | The asking page: "which is funkier?", "which is the most funky?", "is this funky?", and what the word means so far; for bass lines, melodies or chords |
+| `chords.mjs`, `chordwords.py` | Chord words (spicy, smooth, dark): four-chord progressions from ProgGenie and Consort's colours, seasoned plain, as written or with tensions, voiced and sounded, with sixteen named features |
 
 ## First results (2026-12-20)
 
@@ -85,6 +86,7 @@ needs a Vane checkout (`vane=`) for WindCore.
 npm run build-packages
 node tools/lines/corpus.mjs build/lines/corpus.jsonl count=3000
 python3 tools/lines/demo.py corpus=build/lines/corpus.jsonl vane=../Vane out=build/lines/demo patch=<controls.json>
+node tools/lines/chords.mjs build/lines/chords.jsonl count=600
 python3 tools/lines/ask.py model=build/lines/demo/lines-tuned.pt corpus=build/lines/corpus.jsonl vane=../Vane
 python3 tools/lines/steer_lines.py model=build/lines/demo/lines-tuned.pt corpus=build/lines/corpus.jsonl words=build/lines/words vane=../Vane patch=<controls.json>
 ```

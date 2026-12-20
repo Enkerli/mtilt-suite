@@ -49,7 +49,8 @@ The same learner works wherever there are named features. Built for lines; the o
 | Lines and basslines | funky, surprising, inspiring | `tools/lines/measures.py` and `describe.py`: syncopation, sixteenths, offbeats, triplets, rests, short notes, repeats, leaps, octave jumps, range, register, chord tones on strong beats, tensions, resolutions. "Surprising" can also be checked against the line model's own surprise (bits per note) |
 | Patches | glassy | Built in Vane (`WindCore/tools/words.py`, `teach.py`): fifteen named features of a patch heard on one phrase, from upper partials and breath noise to attack, wavering and ring |
 | Reverb (Cushion) | woody | decay by band, early against late energy, brightness of the tail (to measure from Cushion's renders) |
-| Chords and arrangements | spicy, smooth, cinematic | harmonize's named costs (tension, motion, color), voice-leading distance, spread, register span, density (Consort and ProgGenie already compute most of these) |
+| Chords | spicy | Built: `tools/lines/chordwords.py`, sixteen named features of a voiced progression (added and altered tensions, half-step clashes, close seconds, tritones, roughness, notes and roots outside the key, root moves, voice movement, spread, chord kinds) |
+| Arrangements | smooth, cinematic | harmonize's named costs (tension, motion, color), voice-leading distance, spread, register span, density (Consort and ProgGenie already compute most of these) |
 | Tuning | richer | theory's intonation: harmonicity of the held chords, drift, common tones kept |
 
 ## Where it fits the suite
@@ -124,3 +125,27 @@ and purity, less breath noise and wavering, a quicker attack:
 - a search on the learned word found a patch the hidden idea rates glassier than all 240 it was asked about;
 - leaning toward the word while fitting a take kept the fit closer to the take than the start (0.72 of the way
   back) while turning it glassy (2.0 on the hidden idea, against -0.9 without the lean).
+
+## Chords: spicy (2026-12-20, later)
+
+`tools/lines/chords.mjs` writes four-chord progressions with ProgGenie (some with Consort's chord colours:
+substitutes, constant structure, augmented passing chords, modal colour...). `chordwords.py` plays each one
+plain, as written, or with tensions added (ninths, elevenths, thirteenths, altered on dominants), voices it (a
+bass and close upper voices moving to the nearest notes), sounds it with a soft electric-piano-like tone made in
+Python, and measures sixteen named features. The asking page has "chords" beside bass lines and melodies, and a
+"Make a progression more spicy" question: the same chords as written beside the version the word scores highest.
+
+A scripted listener with a hidden idea of spicy (altered tensions, half-step clashes, notes outside the key,
+added tones, roughness, unexpected root moves, fewer moves by fifths) on 240 progressions, mean of eight runs:
+
+| answers | 5 | 10 | 20 | 30 | 40 | 60 |
+|---|---|---|---|---|---|---|
+| pairs chosen where the word is least sure | 85% | 88% | 91% | 92% | 94% | 95% |
+| pairs chosen at random | 85% | 86% | 89% | 91% | 91% | 92% |
+
+It starts high because the pool runs from plain triads to thirteenth chords, so "more notes" alone gets most
+pairs right; the questions where it is least sure are what teach it the rest. After 40 answers it named notes
+outside the key, added tones, altered tensions, roughness and unexpected root moves (weights matched the hidden
+idea's at 0.84). Made more spicy by the word, 30 of 30 progressions came out spicier than as written, by the hidden
+idea. Number of notes and closeness of the voicing still go together in this pool (added tones and close seconds
+correlate at 0.95), so a word can't yet tell "rich" from "crunchy" well; voicings that spread the same notes would.
