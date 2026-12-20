@@ -844,7 +844,7 @@ select.es-control option { background: var(--es-bg-raised); color: var(--es-fg);
 .facet-row[aria-pressed="true"] .box { background: var(--es-accent); border-color: var(--es-accent); }
 .facet-row[aria-pressed="true"] { color: var(--es-fg); font-weight: 500; }
 .facet-row .lbl { flex: 1; display: flex; align-items: center; gap: 7px; min-width: 0; }
-.facet-row .lbl .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.facet-row .lbl .nm { overflow-wrap: anywhere; line-height: 1.3; }   /* a facet's name in full, wrapped when long */
 .facet-row .cnt { font-family: var(--es-font-mono); font-size: 11px; color: var(--es-fg-muted); font-variant-numeric: tabular-nums; }
 .facet-row:disabled { opacity: 0.4; cursor: default; }
 .facet-row:disabled:hover { background: transparent; }
@@ -936,7 +936,7 @@ select.es-control option { background: var(--es-bg-raised); color: var(--es-fg);
 .fav-btn:focus-visible { outline: var(--es-focus-ring); outline-offset: 1px; }
 .row-main { min-width: 0; }
 .row-name { font-size: var(--es-text-md); font-weight: 500; letter-spacing: -0.01em;
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  line-height: 1.3; overflow-wrap: anywhere; }   /* names wrap rather than end in an ellipsis */
 .row-name input { font: inherit; font-weight: 500; width: 100%; border: 1px solid var(--es-accent);
   border-radius: 6px; padding: 2px 6px; background: var(--es-bg); color: var(--es-fg); }
 .row-meta { display: flex; align-items: center; gap: 10px; margin-top: 3px; flex-wrap: wrap; }
