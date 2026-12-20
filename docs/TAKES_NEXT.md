@@ -116,9 +116,12 @@ needs from the take system:
 
 - **Call and answer marked.** A self-dialogue (you play a call, then answer
   it yourself) is the most useful material and needs no model. The take needs
-  to know which stretch is which: a footswitch or key during play, breath
-  phrase ends, or marks added afterwards in the Take Player. Each becomes a
-  `role` on a stretch of a lane.
+  to know which stretch is which. Alex chose three ways, used together
+  (2026-12-20): a **footswitch** during play, **breath phrase ends** found
+  by the piece, and **marks added afterwards** in the Take Player. Each
+  becomes a `role` on a stretch of a lane, with where it came from
+  (`footswitch`, `breath`, `marked`), so a mark made by hand can correct one
+  found from breath, and a stretch marked two ways counts as surer.
 - **Who played what.** `you: 1` already marks the musicker's own changes in
   Twirl; RND takes say which tracks were muted; group takes name members.
   Every writer should say whether a lane was played by the musicker, by a
@@ -197,17 +200,22 @@ them audioreactive ones.
 
 ## Open questions for Alex
 
-Each one answerable in a line. Three earlier questions were settled by Alex
-on 2026-12-20: each imported file is its own take (so a folder of loose files
-with no manifest is one take per file); a qurve goes into the library once it
-is created; only takes he marks count as training material; other
-musickers' takes stay out of training until they say yes; and personal
-layers are private, like the takes; and old takes on disk are listed for him
-to tick, never brought in on their own; and take folders sync whole.
+Each one answerable in a line. Alex settled the others on 2026-12-20:
 
-6. How would you like to mark call and answer in a self-dialogue: a
-   footswitch, a key, breath phrase ends, or marking afterwards?
-7. When you cut a stretch from a take, is a new take that points at its
+- each imported file is its own take, so a folder of loose files with no
+  manifest is one take per file;
+- a qurve goes into the library once it is created;
+- only takes he marks count as training material;
+- other musickers' takes stay out of training until they say yes;
+- personal layers are private, like the takes;
+- old takes on disk are listed for him to tick, never brought in on their own;
+- take folders sync whole (the Mac, not the iPad, is short of space);
+- call and answer are marked by footswitch, by breath phrase ends, and
+  afterwards in the Take Player.
+
+Still open:
+
+1. When you cut a stretch from a take, is a new take that points at its
    parent right?
-8. Should the takes branch merge in every repo at once after you've tried it
+2. Should the takes branch merge in every repo at once after you've tried it
    on the Mac, or piece by piece?
