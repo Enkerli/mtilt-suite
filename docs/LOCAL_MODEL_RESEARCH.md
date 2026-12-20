@@ -19,16 +19,20 @@ from memory.*
   small personal ones (SocialEQ, Sequential Gallery, Wekinator) reach useful results in 5 to 40 answers when
   the questions are chosen well and repeats measure the ear's own consistency.
 - **Built today** (Vane branch `local-model/from-research`): a check of which measure points toward the right
-  WindCore patch, and a small network that guesses a patch from a recording in one step, for the search to
-  refine. Results in [the Vane note](https://github.com/Enkerli/Vane/blob/local-model/from-research/docs/guess-and-concordance.md).
+  WindCore patch, and a guesser trained on WindCore's own renders whose checked shortlist the search can start
+  from. On a patch WindCore can make, the shortlist beats 20 generations of search with a twelfth of the
+  renders (3.05 against 3.52 dB) and gets closer with every batch of lessons; on Alex's Dio Smoothie take the
+  gain is small (12.2 to 11.3 dB). The check found that brightness, noise and tilt lose their way when the take
+  rings on in a room, while shape and attack hold. Results in
+  [the Vane note](https://github.com/Enkerli/Vane/blob/local-model/from-research/docs/guess-and-concordance.md).
 
 ## Three recommendations, in order of how clearly they should be heard
 
 1. **Guess, then refine, for patches (built).** A network trained on WindCore's own renders guesses a patch from
    a take's sound; match.py's search and the steer page start from that guess, not from the default. Checked
    with concordance first, so the search's measure is one that points the right way, with and without a room
-   ringing on in the take. Gain to hear: renders after zero generations already closer, and refined patches
-   that don't drift away from the take.
+   ringing on in the take. Heard so far: clear on a patch WindCore can make, small on Alex's take, where the
+   next gain is lessons drawn around kept and factory patches rather than at random.
 2. **A personal layer, and richer teachers, for lines.** MIDI-RWKV tunes only a model's starting state on a
    musicker's material, in about four minutes on a CPU, and listeners preferred it to the base model and to
    LoRA. The line model is a GRU: its starting state is the same kind of personal layer, small enough to keep
