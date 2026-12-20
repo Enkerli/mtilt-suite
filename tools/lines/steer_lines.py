@@ -20,7 +20,8 @@ symbols show over the roll; "new chords" draws another), and with a pulse (a tem
 sixteenths, triplets, dotted values, and knows where each note falls in the bar. Every line shows measures.py's
 numbers (chord tones on strong beats, tensions, notes that resolve by step, syncopation, triplets, variety,
 density), and two targets pick which four of twelve written lines you hear: more tensions or more chord
-tones, straighter or more syncopated. With words= (the folder ask.py keeps words in), a word you've taught
+tones, straighter or more syncopated. "Riffs" makes every other line a riff (riffs.py): one or two bars the model writes, played again over the
+chords with variations; ranking them teaches the model to riff too. With words= (the folder ask.py keeps words in), a word you've taught
 for bass lines or melodies (funky, inspiring...), or two at once, can pick them instead: the four they score highest. Targets and words only choose what you
 hear; your order is what it learns.
 
@@ -36,7 +37,7 @@ import sys, os, json, copy, time, threading, math
 import numpy as np, torch
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
-import linemodel as lm, groovewords as gw
+import linemodel as lm, groovewords as gw, riffs
 import measures as ms
 import describe as ds
 from demo import SHAPES, qurve_shape
@@ -93,8 +94,12 @@ class Session:
         pool = []
         for j in range(write):
             self.seed += 1; t = T * (0.85, 1.0, 1.0, 1.2)[j % 4]
-            notes, breath = lm.write(self.net, sh, st["seconds"], start_pitch=int(round(sh(0))), chords=ch, temperature=t,
-                                     seed=self.seed, bpm=bpm)
+            if st.get("riffs") and bpm and ch and j % 2:
+                # every other line from the riff writer: a riff the model writes, played again over the chords
+                notes, breath, _ = riffs.write_riff(self.net, ch, st["seconds"], bpm, np.random.default_rng(self.seed), base=int(round(sh(0))))
+            else:
+                notes, breath = lm.write(self.net, sh, st["seconds"], start_pitch=int(round(sh(0))), chords=ch, temperature=t,
+                                         seed=self.seed, bpm=bpm)
             m = ms.measure(notes, ch, bpm)
             pool.append((notes, breath, t, m))
         targets = {k: st[k] for k in ("tensions", "syncopation") if st.get(k) is not None}
@@ -189,7 +194,7 @@ class Session:
 
     def set(self, body):
         if body.get("new_chords"): self.new_progression()
-        for k in ("pulse", "chords"):
+        for k in ("pulse", "chords", "riffs"):
             if k in body: self.settings[k] = bool(body[k])
         if "bpm" in body: self.settings["bpm"] = float(np.clip(float(body["bpm"]), 40, 220))
         for k in ("tensions", "syncopation"):
@@ -236,6 +241,7 @@ button{font-size:.95rem;padding:.35rem .8rem;margin:.2rem .2rem .2rem 0}.row{dis
  <label>Seconds <input id="secs" type="number" min="3" max="20" step="1" style="width:3.5rem"></label>
 </div>
 <div class="row">
+ <label><input id="riffs" type="checkbox"> Riffs (half the lines built from a repeated bar; needs pulse and chords)</label>
  <label><input id="pulse" type="checkbox"> Pulse at <input id="bpm" type="number" min="40" max="220" step="2" style="width:4rem"> bpm</label>
  <label><input id="chords" type="checkbox"> Over chords</label><button id="newchords">New chords</button>
  <label><input id="ten_on" type="checkbox"> Tensions <input id="ten" type="range" min="0" max="0.6" step="0.05"> <span id="tenv"></span></label>
@@ -268,7 +274,7 @@ function draw(){
  document.getElementById("secs").value=S.settings.seconds;
  const st=S.settings; document.getElementById("word").innerHTML=`<option value="">(none)</option>`+(S.words||[]).map(w=>`<option ${w===st.word?"selected":""}>${w}</option>`).join("");
  document.getElementById("word2").innerHTML=`<option value="">(none)</option>`+(S.words||[]).map(w=>`<option ${w===st.word2?"selected":""}>${w}</option>`).join("");
- document.getElementById("pulse").checked=st.pulse; document.getElementById("bpm").value=st.bpm;
+ document.getElementById("pulse").checked=st.pulse; document.getElementById("riffs").checked=!!st.riffs; document.getElementById("bpm").value=st.bpm;
  document.getElementById("chords").checked=st.chords; document.getElementById("chords").disabled=!S.has_progressions; document.getElementById("newchords").disabled=!S.has_progressions;
  for(const [k,id] of [["tensions","ten"],["syncopation","syn"]]){document.getElementById(id+"_on").checked=st[k]!==null;
   document.getElementById(id).value=st[k]===null?0.2:st[k]; document.getElementById(id+"v").textContent=st[k]===null?"off":st[k];}
@@ -290,6 +296,7 @@ document.getElementById("shape").onchange=e=>call("/set",{shape:e.target.value})
 document.getElementById("temp").onchange=e=>call("/set",{temperature:+e.target.value});
 document.getElementById("secs").onchange=e=>call("/set",{seconds:+e.target.value});
 document.getElementById("pulse").onchange=e=>call("/set",{pulse:e.target.checked});
+document.getElementById("riffs").onchange=e=>call("/set",{riffs:e.target.checked});
 document.getElementById("bpm").onchange=e=>call("/set",{bpm:+e.target.value});
 document.getElementById("chords").onchange=e=>call("/set",{chords:e.target.checked});
 document.getElementById("newchords").onclick=()=>call("/set",{new_chords:true});
