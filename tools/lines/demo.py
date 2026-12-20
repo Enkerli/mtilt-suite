@@ -108,8 +108,8 @@ def main(argv):
     s1 = copy.deepcopy(s0)
     def every(ep):
         g = lm.evaluate(s1, gen_val); k = lm.evaluate(s1, T, as_generator=True)
-        curve1.append((g, k)); say("stage 1 epoch %2d  generator lines %.2f / %.2f bits   your takes %.2f / %.2f bits" % (
-            ep, g["interval_bits"], g["rhythm_bits"], k["interval_bits"], k["rhythm_bits"]))
+        curve1.append((g, k)); say("stage 1 epoch %2d  generator lines %.2f / %.2f bits (rhythm in beats %.2f)   your takes %.2f / %.2f bits" % (
+            ep, g["interval_bits"], g["rhythm_bits"], g["beat_rhythm_bits"] or 0, k["interval_bits"], k["rhythm_bits"]))
     lm.train(s1, gen_train, int(kv.get("epochs", 4)), seed=seed, every=every)
     say("stage 1 trained in %.0f s" % (time.time() - t0))
 
