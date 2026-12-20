@@ -13,7 +13,7 @@
  * Each pick on the stage teaches a taste (chords, melody, voicing, counterpoint), kept on this device and
  * exportable as the files `msuite chords`, `msuite melody`, `msuite arrange` and `msuite counter` read.
  * The same pick is also kept as a choice record (choices.js): in the plugin, in the suite library folder on
- * this computer, for MTILT to learn from; in a browser, on this device, and in the Keep menu's zip.
+ * this computer, for MTILT to learn from; in a browser, on this device, and in the Export menu's zip.
  * Nothing leaves the computer.
  */
 import React, { useEffect, useMemo, useRef, useState } from "react";
@@ -278,7 +278,7 @@ export default function App() {
   const [mVersions, setMVersions] = useState([]);
   const [mPick, setMPick] = useState(null);
   const [mLearned, setMLearned] = useState(false);
-  /** The bars a span mark is about, on the picked melody ("keep this bit", "not this bit"), counted from 1. */
+  /** The bars a span mark is about, on the picked melody ("more like this", "less like this"), counted from 1. */
   const [markBars, setMarkBars] = useState({ from: 1, to: 2 });
   const [aVersions, setAVersions] = useState([]);
   const [aPick, setAPick] = useState(null);
@@ -790,7 +790,7 @@ export default function App() {
   }
 
   /**
-   * A mark on part of the picked melody: "keep this bit" or "not this bit". The taste learns from the
+   * A mark on part of the picked melody: "more like this" or "less like this". The taste learns from the
    * stretch against the rest of the same line (@enkerli/melody learnSpan), and the mark is kept as a
    * choice record beside the picks (choices.js spanChoice).
    */
@@ -820,7 +820,7 @@ export default function App() {
         + noteChoice(lines ? "counterlines" : "arrangement", aVersions, i, sectionId);
     }
     setAPick(i);
-    say(`Version ${i + 1} chosen${inPlugin ? ": it loops with the host's transport" : ""}.${taught} Keep it from the Keep menu.`);
+    say(`Version ${i + 1} chosen${inPlugin ? ": it loops with the host's transport" : ""}.${taught} Export it from the Export menu.`);
   }
 
   // ── Chords for a melody (docs/HARMONIZE.md), in the Harmony layer's language ──
@@ -858,7 +858,7 @@ export default function App() {
     say(`Chords ${LETTER(i)} are now the bars, with ${cLine.source} as the melody.${taught}`);
   }
 
-  /** A line from a file (MIDI, or a SynthV take): chords are suggested for it; "Keep the bars" arranges it over the bars instead. */
+  /** A line from a file (MIDI, or a SynthV take): chords are suggested for it; "Use these bars" arranges it over the bars instead. */
   async function openLine(file) {
     if (isSvpName(file.name)) { openSvp(file); return; }
     const smf = readSmfNotes(new Uint8Array(await file.arrayBuffer()));
@@ -1903,7 +1903,7 @@ export default function App() {
                       }}>Use {name}</button>{" "}</>;
                   })()}
                   Play each with the line; the one you pick becomes the bars. Your chord taste: {chordModel.choices} pick{chordModel.choices === 1 ? "" : "s"}.
-                  {frames.length > 0 && !sheet && <> <button type="button" className="es-btn es-small" onClick={() => { takeLine(cLine.notes, cLine.source); say(`${cLine.source}, arranged over the bars as they are.`); }}>Keep the bars, arrange the line over them</button></>}
+                  {frames.length > 0 && !sheet && <> <button type="button" className="es-btn es-small" onClick={() => { takeLine(cLine.notes, cLine.source); say(`${cLine.source}, arranged over the bars as they are.`); }}>Use these bars, arrange the line over them</button></>}
                 </p>
                 <ol className="ar-versions">
                   {cVersions.map((v, i) => visible(i) && (
@@ -1965,9 +1965,9 @@ export default function App() {
                             </select>
                           </label>
                           <button type="button" className="es-btn es-small" onClick={() => markMelody(true)}
-                            title={`Teaches your melody taste to lean toward what ${markLabel} ${mark.from === mark.to ? "does" : "do"}, compared with the rest of this line`}>Keep this bit</button>
+                            title={`Teaches your melody taste to lean toward what ${markLabel} ${mark.from === mark.to ? "does" : "do"}, compared with the rest of this line`}>More like this</button>
                           <button type="button" className="es-btn es-small" onClick={() => markMelody(false)}
-                            title={`Teaches your melody taste to lean away from what ${markLabel} ${mark.from === mark.to ? "does" : "do"}, compared with the rest of this line`}>Not this bit</button>
+                            title={`Teaches your melody taste to lean away from what ${markLabel} ${mark.from === mark.to ? "does" : "do"}, compared with the rest of this line`}>Less like this</button>
                         </div>
                       )}
                     </li>
@@ -2177,13 +2177,13 @@ function HostChip({ host, playing, bpm, waitForHost, setWaitForHost, onStop }) {
   );
 }
 
-/** Keep (§1.2, §10): files of the chosen versions, everything at once, the session, the tastes, and the preferences. */
+/** Export (§1.2, §10; was "Keep" until 2026-12-20, docs/KEEP.md): files of the chosen versions, everything at once, a take, the session, the tastes. */
 function KeepMenu(p) {
   const { FileButton } = p;
   const taste = (n, k) => `${n}: ${k.choices} pick${k.choices === 1 ? "" : "s"}`;
   return (
     <details className="ar-menu ar-keep">
-      <summary className="es-btn">Keep</summary>
+      <summary className="es-btn">Export</summary>
       <div className="ar-menu-panel">
         <div className="ar-keep-group">
           <h3 className="es-eyebrow">The chosen version</h3>

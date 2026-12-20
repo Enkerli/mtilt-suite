@@ -1,7 +1,9 @@
-# What Keep means, piece by piece (draft for Alex, 2026-12-20)
+# What Keep means, piece by piece (2026-12-20)
 
-*A proposal: nothing here has changed any piece yet. Alex confirms the
-definition first; then each piece follows it.*
+*Alex confirmed the definition on 2026-12-20. The renames in the table are
+done on mtilt-suite `takes/every-take-opens` (GloriArp, ProgGenie, RND
+Companion's seed list, Consort), except Consort's own Keep, which waits on
+the open question below.*
 
 ## The definition
 

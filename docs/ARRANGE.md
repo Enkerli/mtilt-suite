@@ -511,7 +511,7 @@ versions, a logistic update over features, a local JSON model):
 
 **Span marks (2026-12-13).** A pick is about a whole line, but a meh line
 can hold two good bars and a liked one a bar to cut. On the picked melody,
-Consort lets you name bars and say **Keep this bit** or **Not this bit**.
+Consort lets you name bars and say **More like this** or **Less like this** (until 2026-12-20, "Keep this bit" and "Not this bit").
 The taste learns from that stretch against the rest of the same line
 (`learnSpan`: same chords and register, so what differs is what the stretch
 does), using only local features as rates: no form, cadence or high point.

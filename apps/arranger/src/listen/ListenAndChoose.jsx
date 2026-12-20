@@ -235,7 +235,7 @@ export default function ListenAndChoose() {
                         {playing === id ? "■ Stop" : `▶ Version ${i + 1}`}
                       </button>
                       <p className="lc-headline">{o.headline}</p>
-                      <button type="button" className="es-btn es-primary" onClick={() => pick(i)}>Keep version {i + 1}</button>
+                      <button type="button" className="es-btn es-primary" onClick={() => pick(i)}>Choose version {i + 1}</button>
                     </li>
                   );
                 })}

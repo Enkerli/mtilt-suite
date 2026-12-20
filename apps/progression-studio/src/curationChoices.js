@@ -17,7 +17,7 @@
  * uses ("IIm7 → V7"), so a like in C and a like in E♭ are the same choice.
  *
  * Choices wait on this device (localStorage) until the musicker keeps them,
- * as tap to play's do: "Keep these choices" puts them in the library as one
+ * as tap to play's do: "Save these choices" puts them in the library as one
  * local-only `choice-log` item. Pure apart from the storage helpers.
  */
 import { fromProgGenieTransition, fromProgGenieRating, emptyLog, wrapChoiceLog } from "@enkerli/learner";

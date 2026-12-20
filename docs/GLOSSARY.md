@@ -161,7 +161,11 @@ Authority: [LIBRARY_SPEC.md](LIBRARY_SPEC.md).
   plays first and keeps afterwards, so nothing waits on a record button.
   How far back is the **reach** (since the last change, a number of bars,
   since play started, everything still in memory). Each piece keeps its
-  last stretch in memory for this.
+  last stretch in memory for this. Keep means only this, in every piece
+  (Alex, 2026-12-20; [KEEP.md](KEEP.md)): saving settings, styles, models
+  or picks is **Save**, files for another program are **Export**, marking
+  part of a version for a taste is **More like this / Less like this**, and
+  rating something in a list is **Like / Pass**.
 - **Keep call** — the note a piece leaves when it keeps a take, so an
   effect that heard the same stretch (Cushion) can add its own sound to
   that take ([LIBRARY_SPEC.md](LIBRARY_SPEC.md) §8.1).
