@@ -233,22 +233,21 @@ body {
 /* Quick-filter problem buttons */
 .mc-quick-filters {
   display: flex;
+  flex-wrap: wrap;   /* a narrow sidebar puts a button on the next line rather than cutting its label */
   gap: 6px;
   margin-bottom: 8px;
 }
 
 .mc-quick-filter {
-  flex: 1;
+  flex: 1 1 auto;
   padding: 4px 6px;
   font-size: 11px;
+  line-height: 1.25;
   background: var(--mc-bg-card);
   border: 1px solid var(--mc-border);
   border-radius: 4px;
   color: var(--mc-text-dim);
   cursor: pointer;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
   transition: background 0.15s, color 0.15s, border-color 0.15s;
 }
 
@@ -1214,9 +1213,8 @@ body {
 
 .mc-suite-lib__title {
   font-size: 12px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  min-width: 0;
+  overflow-wrap: anywhere;   /* a take's or style's name in full, wrapped when long */
 }
 
 .mc-suite-lib__what {
