@@ -1,0 +1,114 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://enkerli.github.io/music-suite/schemas/mtilt-take-lanes.schema.json",
+  "title": "MTILT take add-on (lanes/<piece>[-n].json)",
+  "description": "What a piece adds to another piece's take when it answers a keep call: its lanes and the files beside the manifest that hold them. LIBRARY_SPEC §8.1; member, files and titleHint §8.5. It only adds: the manifest stays the caller's.",
+  "type": "object",
+  "required": [
+    "format",
+    "formatVersion",
+    "piece",
+    "lanes"
+  ],
+  "properties": {
+    "format": {
+      "const": "mtilt-take-lanes"
+    },
+    "formatVersion": {
+      "const": 1
+    },
+    "piece": {
+      "type": "string",
+      "minLength": 1
+    },
+    "call": {
+      "type": "string"
+    },
+    "when": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "member": {
+      "type": "object",
+      "required": [
+        "label"
+      ],
+      "properties": {
+        "label": {
+          "type": "string",
+          "minLength": 1
+        },
+        "track": {
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string"
+            },
+            "color": {
+              "type": "string",
+              "pattern": "^#[0-9a-fA-F]{6}$"
+            }
+          }
+        },
+        "group": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "follows": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "An effect: the member, or the take, whose sound it heard."
+        }
+      }
+    },
+    "files": {
+      "type": "object",
+      "properties": {
+        "midi": {
+          "type": "string",
+          "description": "The member's own MIDI file; its lanes' tracks are in it."
+        }
+      }
+    },
+    "lanes": {
+      "type": "array",
+      "items": {
+        "$ref": "mtilt-take.schema.json#/$defs/lane"
+      }
+    },
+    "state": {
+      "$ref": "mtilt-take.schema.json#/$defs/state"
+    },
+    "titleHint": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "align": {
+      "type": "object",
+      "properties": {
+        "clock": {
+          "const": "steady"
+        },
+        "refine": {
+          "enum": [
+            "input"
+          ]
+        }
+      }
+    },
+    "tailSeconds": {
+      "type": "number",
+      "minimum": 0
+    },
+    "lateSeconds": {
+      "type": "number",
+      "minimum": 0
+    }
+  }
+}
