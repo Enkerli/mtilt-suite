@@ -24,8 +24,9 @@ six repos and unmerged. Before more is built on it:
    Companion; open each in the Take Player; import a loose MIDI file; draw a
    qurve and find it in the library; one group take with two Frankensax and a
    Cushion in Bitwig.
-2. **Merge the branch in every repo together**, since the library copies are
-   checked against each other.
+2. **Merge the branch in every repo at once**, after the try on the Mac
+   (Alex, 2026-12-20: "All at once"), since the library copies are checked
+   against each other.
 3. **Close the path gaps** ([TAKES.md](TAKES.md) §5): Vane and Frankensax
    takes into `MTILT/Takes/<build>` (older folders still read); Serpe's
    plugin onto the shared `SuiteLibrary.hpp`; the App Group in RND Companion,
@@ -198,9 +199,9 @@ becomes a core piece: its own standalone and plugins, library access,
 curation written back, exports (lead sheet, MusicXML) and more views, among
 them audioreactive ones.
 
-## Open questions for Alex
+## Decisions so far
 
-Each one answerable in a line. Alex settled the others on 2026-12-20:
+Alex settled every question this plan asked, on 2026-12-20:
 
 - each imported file is its own take, so a folder of loose files with no
   manifest is one take per file;
@@ -212,9 +213,7 @@ Each one answerable in a line. Alex settled the others on 2026-12-20:
 - take folders sync whole (the Mac, not the iPad, is short of space);
 - call and answer are marked by footswitch, by breath phrase ends, and
   afterwards in the Take Player;
-- a stretch cut from a take becomes a new take that points at its parent.
+- a stretch cut from a take becomes a new take that points at its parent;
+- the takes branch merges in every repo at once, after a try on the Mac.
 
-Still open:
-
-1. Should the takes branch merge in every repo at once after you've tried it
-   on the Mac, or piece by piece?
+New questions go here as the phases start.
