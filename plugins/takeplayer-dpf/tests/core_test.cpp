@@ -219,6 +219,28 @@ int main()
     setenv("ENKERLI_TAKES_DIR", root.c_str(), 1);
     const auto rs = enkerli::takes::takesRoots();
     CHECK(rs.size() == 2 && rs[0] == fs::weakly_canonical(root), "ENKERLI_TAKES_DIR first");
+    unsetenv("ENKERLI_TAKES_DIR");
+
+    // 7. Frankensax keeps its takes in Music/Frankensax/Takes, and a renamed Vane build somewhere of its own:
+    // the first is always looked in, the second because a take item in the library points there.
+    fs::create_directories(tmp / "home" / "Music" / "Frankensax" / "Takes");
+    CHECK(enkerli::takes::takesRoots().size() == 3, "the suite's, Vane's and Frankensax's, got %zu", enkerli::takes::takesRoots().size());
+    const fs::path nightly = tmp / "home" / "Music" / "Vane Nightly" / "Takes" / "2026-12-20 10-00-00 Flute";
+    fs::create_directories(nightly);
+    { std::ofstream(nightly / "take.mid") << "MThd"; }
+    const fs::path libDir = tmp / "library";
+    fs::create_directories(libDir / "items");
+    setenv("ENKERLI_LIBRARY_DIR", libDir.c_str(), 1);
+    { std::ofstream(libDir / "items" / "vane-take-2026-12-20-10-00-00-abcd1234.json")
+        << R"({"envelope":"enkerli-library-item","kind":"clip","format":"vane-take","payload":{"folder":"~/Music/Vane Nightly/Takes/2026-12-20 10-00-00 Flute","take":{}}})"; }
+    { std::ofstream(libDir / "items" / "elsewhere.json")   // points at a folder that isn't a take under a Takes folder
+        << R"({"envelope":"enkerli-library-item","kind":"clip","format":"vane-take","payload":{"folder":")" << tmp.string() << R"("}})"; }
+    const auto withItems = enkerli::takes::takesRoots();
+    CHECK(withItems.size() == 4 && withItems.back() == fs::weakly_canonical(nightly.parent_path()),
+          "a Takes folder a take item points at is read too, and nothing else: %zu roots", withItems.size());
+    const auto found = enkerli::takes::findTakeFolders(withItems);
+    CHECK(std::any_of(found.begin(), found.end(), [](const auto& f) { return f.name == "2026-12-20 10-00-00 Flute"; }), "the renamed build's take is listed");
+    unsetenv("ENKERLI_LIBRARY_DIR");
 
     fs::remove_all(tmp);
     std::printf("%d checks, %d failures\n", gChecks, gFailures);

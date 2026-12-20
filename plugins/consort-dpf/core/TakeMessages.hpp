@@ -78,7 +78,65 @@ inline void setTakesRoots(std::vector<fs::path> roots) { rootsSlot() = std::move
  */
 inline fs::path takesDir() { return suitelib::takesDir(); }
 
-/** Every folder takes may be in, that exists: the suite's, Vane's older one, the iPad's. */
+inline bool hiddenName(const std::string& name) { return name.empty() || name[0] == '.'; }
+
+/**
+ * The Takes folders the library's take items point at. Vane keeps its takes in
+ * <Music>/<its build's name>/Takes, so Frankensax (Vane under another name)
+ * keeps them in <Music>/Frankensax/Takes, and a build under yet another name
+ * somewhere else again; their items say where (payload.folder). For each
+ * vane-take or mtilt-take item whose folder is here and is a take folder, the
+ * nearest folder above it named "Takes" (its parent, or the one above
+ * <Piece>/) becomes a root. Only a folder named Takes that holds that take is
+ * ever added, so an item can't open the page onto anything else.
+ */
+inline std::vector<fs::path> takesFoldersFromItems()
+{
+    std::vector<fs::path> out;
+    const fs::path items = suitelib::itemsDir();
+    std::error_code ec;
+    if (items.empty() || ! fs::is_directory(items, ec))
+        return out;
+    for (fs::directory_iterator it(items, ec), end; ! ec && it != end; it.increment(ec))
+    {
+        const fs::path f = it->path();
+        std::error_code fe;
+        if (f.extension() != ".json" || hiddenName(f.filename().string()) || ! it->is_regular_file(fe) || fs::file_size(f, fe) > (1u << 20))
+            continue;
+        std::string text;
+        {
+            FILE* const in = std::fopen(f.string().c_str(), "rb");
+            if (in == nullptr) continue;
+            char buf[8192];
+            for (size_t n; (n = std::fread(buf, 1, sizeof buf, in)) > 0;) text.append(buf, n);
+            std::fclose(in);
+        }
+        if (text.find("\"vane-take\"") == std::string::npos && text.find("\"mtilt-take\"") == std::string::npos)
+            continue;   // not a take: no need to read it whole
+        bool ok = false;
+        const Json o = Json::parse(text, &ok);
+        const std::string format = ok && o.isObject() ? o.text("format") : std::string();
+        if (format != "vane-take" && format != "mtilt-take")
+            continue;
+        const fs::path folder = suitelib::findTakeFolder(o.get("payload").text("folder"));
+        if (folder.empty() || ! (fs::is_regular_file(folder / "take.json", fe) || fs::is_regular_file(folder / "take.mid", fe)))
+            continue;
+        for (const fs::path& up : { folder.parent_path(), folder.parent_path().parent_path() })
+            if (up.filename() == "Takes")
+            {
+                if (std::find(out.begin(), out.end(), up) == out.end())
+                    out.push_back(up);
+                break;
+            }
+    }
+    return out;
+}
+
+/**
+ * Every folder takes may be in, that exists: the suite's, Vane's and
+ * Frankensax's own, the iPad's, and any other Takes folder a take item in the
+ * library points at (takesFoldersFromItems).
+ */
 inline std::vector<fs::path> takesRoots()
 {
     if (! rootsSlot().empty())
@@ -93,6 +151,7 @@ inline std::vector<fs::path> takesRoots()
     if (! home.empty())
     {
         wanted.push_back(fs::path(home) / "Music" / "Vane" / "Takes");
+        wanted.push_back(fs::path(home) / "Music" / "Frankensax" / "Takes");   // Vane built as Frankensax keeps its own
 #if defined(__APPLE__) && TARGET_OS_IPHONE
         wanted.push_back(fs::path(home) / "Documents" / "Takes");   // the app's own, until the App Group holds them
 #endif
@@ -101,6 +160,8 @@ inline std::vector<fs::path> takesRoots()
     if (! suitelib::sharedContainerSlot().empty())
         wanted.insert(wanted.begin(), suitelib::sharedContainerSlot() / "Takes");
 #endif
+    for (const fs::path& p : takesFoldersFromItems())
+        wanted.push_back(p);
     std::vector<fs::path> roots;
     for (const fs::path& p : wanted)
     {
