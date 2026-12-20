@@ -11,6 +11,7 @@
  *   enkerliTakeRead   { path, file }            → enkerliTakeFile    { path, file, b64 } or { path, file, error }
  *   enkerliTakeWrite  { path, file, text }      → enkerliTakeWritten { path, file, ok, error? }
  *   enkerliTakeAddSound { path, name, b64, laneName? } → enkerliTakeSoundAdded { path, ok, file?, error? }
+ *   enkerliTakeImport { piece, folder, files: [{ name, b64 }], item } → enkerliTakeImported { folder, ok, path?, item?, already?, error? }
  *
  * `files` are a take folder's own files, with those of its lanes/ and state/
  * folders as "lanes/<name>" and "state/<name>", the names the Take Player's
@@ -449,6 +450,143 @@ inline std::string addTakeSound(const std::vector<fs::path>& roots, const std::s
     return file;
 }
 
+/**
+ * Brings a take from outside the library in (Alex, 2026-12-20: every take
+ * the Take Player opens goes into the shared library): its files into a new
+ * folder takesDir()/<piece>/<folder>, then its library item, with
+ * payload.folder made the new folder's. Nothing is ever written over: a
+ * folder that exists gets " 2", " 3"… A file name may be plain or one level
+ * into lanes/, state/ or sounds/. The item must be a take's (kind clip,
+ * format mtilt-take, vane-take or learner-take); a take already in the
+ * library (an item file of the same name) isn't brought in twice.
+ * Returns the folder, or empty with `error` set; `itemFile` names the item.
+ */
+struct ImportFile { std::string name; std::vector<uint8_t> bytes; };
+
+inline bool plainFolderName(const std::string& n)
+{
+    if (n.empty() || n.size() > 160 || n[0] == '.' || n[0] == ' ') return false;
+    for (unsigned char c : n)
+        if (c < 0x20 || c == '/' || c == '\\' || c == ':' || c == '*' || c == '?' || c == '"' || c == '<' || c == '>' || c == '|') return false;
+    return n != "." && n != "..";
+}
+
+inline bool importFileName(const std::string& name)
+{
+    const size_t slash = name.find('/');
+    if (slash != std::string::npos && name.compare(0, slash, "sounds") == 0)
+        return safeTakeFileName("state" + name.substr(slash));   // sounds/x: the same rules as state/x
+    return safeTakeFileName(name);
+}
+
+inline fs::path importTake(const std::string& piece, const std::string& folder, const std::vector<ImportFile>& files,
+                           const std::string& itemText, std::string& itemFile, std::string& error)
+{
+    constexpr std::uintmax_t kMaxImportBytes = 1024u * 1024u * 1024u;
+    if (! plainFolderName(piece) || ! plainFolderName(folder)) { error = "not a folder name a take may have"; return {}; }
+    if (files.empty()) { error = "nothing to bring in"; return {}; }
+    std::uintmax_t total = 0;
+    for (const ImportFile& f : files)
+    {
+        if (! importFileName(f.name)) { error = "not a file name a take may have: " + f.name; return {}; }
+        total += f.bytes.size();
+    }
+    if (total > kMaxImportBytes) { error = "too large to bring in"; return {}; }
+    bool ok = false;
+    Json item = Json::parse(itemText, &ok);
+    const std::string format = ok && item.isObject() ? item.text("format") : std::string();
+    if (! ok || item.text("envelope") != "enkerli-library-item" || item.text("kind") != "clip"
+        || (format != "mtilt-take" && format != "vane-take" && format != "learner-take"))
+    { error = "not a take's library item"; return {}; }
+
+    // The item's file name, from its id: the same take brought in twice is found by it.
+    std::string id = item.text("id"), safeId;
+    for (char c : id) safeId += ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '-' || c == '_') ? c : '-';
+    if (safeId.empty()) { error = "the take's item has no id"; return {}; }
+    itemFile = "take-import-" + safeId.substr(0, 90) + ".json";
+    std::error_code ec;
+    const fs::path items = suitelib::itemsDir();
+    if (! items.empty() && fs::exists(items / itemFile, ec)) { error = "already in the library"; return {}; }
+
+    const fs::path root = takesDir();
+    if (root.empty()) { error = "there is no takes folder here"; return {}; }
+    const fs::path pieceDir = root / piece;
+    fs::create_directories(pieceDir, ec);
+    fs::path dir = pieceDir / folder;
+    for (int n = 2; fs::exists(dir, ec) && n < 100; ++n)
+        dir = pieceDir / (folder + " " + std::to_string(n));
+    if (! fs::create_directory(dir, ec)) { error = "couldn't make the take's folder"; return {}; }
+    // A folder that had to take another name: files named after the folder, and the JSON that names them, follow.
+    const std::string now = dir.filename().string();
+    const auto renamed = [&](const std::string& text) {
+        if (now == folder) return text;
+        std::string out = text;
+        const std::string from = "\"" + folder + ".", to = "\"" + now + ".";
+        for (size_t at = out.find(from); at != std::string::npos; at = out.find(from, at + to.size()))
+            out.replace(at, from.size(), to);
+        return out;
+    };
+    for (const ImportFile& f : files)
+    {
+        std::string name = f.name;
+        if (now != folder && name.rfind(folder + ".", 0) == 0) name = now + name.substr(folder.size());
+        const bool isJson = name.size() > 5 && name.compare(name.size() - 5, 5, ".json") == 0;
+        const std::string text = isJson && now != folder ? renamed(std::string(f.bytes.begin(), f.bytes.end())) : std::string();
+        const std::vector<uint8_t> bytes = isJson && now != folder ? std::vector<uint8_t>(text.begin(), text.end()) : f.bytes;
+        const fs::path target = dir / fs::path(name);
+        fs::create_directories(target.parent_path(), ec);
+        FILE* const out = std::fopen(target.string().c_str(), "wb");
+        const bool wrote = out != nullptr && (bytes.empty() || std::fwrite(bytes.data(), 1, bytes.size(), out) == bytes.size());
+        if (out == nullptr || std::fclose(out) != 0 || ! wrote)
+        {
+            fs::remove_all(dir, ec);   // nothing half brought in
+            error = "couldn't write " + f.name;
+            return {};
+        }
+    }
+    if (! isTakeFolder(dir)) { fs::remove_all(dir, ec); error = "no manifest or MIDI file among the files"; return {}; }
+
+    if (now != folder)
+    {
+        bool reparsed = false;
+        Json again = Json::parse(renamed(item.dump()), &reparsed);
+        if (reparsed) item = std::move(again);
+    }
+    Json payload = item.get("payload").isObject() ? item.get("payload") : Json::object();
+    payload.set("folder", Json::string(suitelib::folderForItem(dir)));
+    item.set("payload", std::move(payload));
+    std::string why;
+    if (! suitelib::writeNewItem(itemFile, item.dump(), why))
+    {
+        error = "the take is in its folder, but not in the library: " + why;   // the folder stays: the take isn't lost
+        itemFile.clear();
+    }
+    return dir;
+}
+
+/** { ok, path?, item?, already?, error? } for enkerliTakeImport { piece, folder, files: [{ name, b64 }], item } */
+inline std::string importJson(const Json& p)
+{
+    std::vector<ImportFile> files;
+    std::string error, itemFile;
+    for (const Json& f : p.get("files").items())
+    {
+        ImportFile x { f.text("name"), {} };
+        if (! base64Decode(f.text("b64"), x.bytes)) { error = "a file didn't arrive whole"; break; }
+        files.push_back(std::move(x));
+    }
+    fs::path dir;
+    if (error.empty()) dir = importTake(p.text("piece"), p.text("folder"), files, p.text("item"), itemFile, error);
+    Json o = Json::object();
+    o.set("folder", Json::string(p.text("folder")));
+    o.set("ok", Json::boolean(! dir.empty()));
+    if (! dir.empty()) o.set("path", Json::string(dir.string()));
+    if (! itemFile.empty()) o.set("item", Json::string(itemFile));
+    if (error == "already in the library") o.set("already", Json::boolean(true));
+    if (! error.empty()) o.set("error", Json::string(error));
+    return o.dump();
+}
+
 /** { roots, folders: [{ path, name, files }] } */
 inline std::string listingJson(const std::vector<fs::path>& roots)
 {
@@ -513,7 +651,7 @@ inline std::string addSoundJson(const std::vector<fs::path>& roots, const Json& 
     return o.dump();
 }
 
-/** Answers enkerliTakesList, enkerliTakeRead, enkerliTakeWrite and enkerliTakeAddSound; false for any other id. */
+/** Answers enkerliTakesList, enkerliTakeRead, enkerliTakeWrite, enkerliTakeAddSound and enkerliTakeImport; false for any other id. */
 template <typename Shell>
 bool handleTakeMessage(const std::string& id, const Json& p, Shell& shell)
 {
@@ -521,6 +659,7 @@ bool handleTakeMessage(const std::string& id, const Json& p, Shell& shell)
     if (id == "enkerliTakeRead") { shell.emit("enkerliTakeFile", readJson(takesRoots(), p.text("path"), p.text("file"))); return true; }
     if (id == "enkerliTakeWrite") { shell.emit("enkerliTakeWritten", writeJson(takesRoots(), p.text("path"), p.text("file"), p.text("text"))); return true; }
     if (id == "enkerliTakeAddSound") { shell.emit("enkerliTakeSoundAdded", addSoundJson(takesRoots(), p)); return true; }
+    if (id == "enkerliTakeImport") { shell.emit("enkerliTakeImported", importJson(p)); return true; }
     return false;
 }
 

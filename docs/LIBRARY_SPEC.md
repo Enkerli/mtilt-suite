@@ -628,6 +628,7 @@ for the takes the way every page asks for the library (§7):
 | `enkerliTakeRead` `{ path, file }` | `enkerliTakeFile` `{ path, file, b64 }` or `{ path, file, error }` |
 | `enkerliTakeWrite` `{ path, file, text }` | `enkerliTakeWritten` `{ path, file, ok, error? }` |
 | `enkerliTakeAddSound` `{ path, name, b64, laneName? }` | `enkerliTakeSoundAdded` `{ path, ok, file?, error? }` |
+| `enkerliTakeImport` `{ piece, folder, files: [{ name, b64 }], item }` | `enkerliTakeImported` `{ folder, ok, path?, item?, already?, error? }` |
 
 - **Where the shell looks:** `takesDir()` (the suite's takes folder,
   `ENKERLI_TAKES_DIR` first), Vane's older `Music/Vane/Takes`, and on the
@@ -652,6 +653,22 @@ for the takes the way every page asks for the library (§7):
   Lanes already in that file are kept; a file there that isn't a lanes file is
   refused rather than replaced. It never replaces a file, and if the lanes file
   can't be written the sound is taken away again.
+- **Bringing a take in** (`enkerliTakeImport`, 2026-12-20; Alex: every take
+  the Take Player opens goes into the shared library): a zip's takes, and a
+  loose MIDI file or sound as a take of its own (`docs/excerpts/take-import.mjs`:
+  an `mtilt-take` in `Takes/Imported/<yyyy-mm-dd hh-mm-ss> <file name>/`, its
+  files named after that folder). The shell writes the files into
+  `takesDir()/<piece>/<folder>` (a folder that exists gets " 2"…, and files and
+  JSON named after it follow), then the take's item as
+  `take-import-<id>.json` with `payload.folder` made the new folder's. Names
+  are plain or one level into `lanes/`, `state/` or `sounds/`; the item must be
+  a take's; one already brought in is refused as `already`. A GloriArp take (its
+  MIDI inside its item) still opens from the zip without coming in.
+- **Take files named after their folder** (2026-12-20): `<folder>.json`,
+  `<folder>.mid`, `<folder>.wav`… so a file out of its folder still says which
+  take it is. Readers take either that name or the older `take.json`,
+  `take.mid`, `take.wav` (`SuiteLibrary.hpp` `takeManifest`, `takeMidi`;
+  `take-library.mjs` `takeFileName`). Vane writes so; imports too.
 - Answers carry what they answer (`path` and `file`), so a page can have
   several reads out at once. Files travel as base64, which is fine for takes
   of minutes and slow for an hour of WAV.

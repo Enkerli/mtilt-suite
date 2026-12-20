@@ -31,7 +31,7 @@ export function folderNameOf(path) {
 /** The pieces by their library app id, as their names are written. */
 const PIECES = {
   twirl: "Twirl", drawnqurve: "DrawnQurve", "rnd-companion": "RND Companion", vane: "Vane", gloriarp: "GloriArp",
-  consort: "Consort", cushion: "Cushion", serpe: "Serpe", proggenie: "ProgGenie", midicurator: "MIDIcurator", pitchfold: "PitchFold",
+  consort: "Consort", cushion: "Cushion", imported: "Imported", serpe: "Serpe", proggenie: "ProgGenie", midicurator: "MIDIcurator", pitchfold: "PitchFold",
 };
 export const pieceName = (id) => PIECES[id] || str(id);
 

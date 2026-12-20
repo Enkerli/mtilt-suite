@@ -93,6 +93,13 @@ export function createShell(bridge, { timeoutMs = 20000 } = {}) {
     },
     saveFile: (name, bytes) => send("enkerliSaveFile", { name, b64: bytesToB64(bytes) }),
     /** The open dialog; resolves with { name, bytes }, or never, when the musicker cancels (no answer comes). */
+    /**
+     * Brings a take into the library (TakeMessages.hpp, enkerliTakeImport): `files` [{ name, data: Uint8Array }]
+     * into Takes/<piece>/<folder>, then its item. Resolves with { ok, path?, item?, already?, error? }.
+     */
+    importTake: ({ piece, folder, files, itemText }) => ask("enkerliTakeImport",
+      { piece, folder, files: files.map((f) => ({ name: f.name, b64: bytesToB64(f.data) })), item: itemText },
+      "enkerliTakeImported", (p) => p.folder === folder),
     openFile: (patterns) => new Promise((ok) => {
       const once = (p) => { const l = listeners.get("fileOpened"); l.splice(l.indexOf(once), 1); ok({ name: p.name || "take.zip", bytes: b64ToBytes(p.b64 || "") }); };
       on("fileOpened", once);
