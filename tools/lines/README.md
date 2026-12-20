@@ -15,6 +15,7 @@ interval, rhythm, articulation and breath come out. Track 3 of [LOCAL_MODEL_STAR
 | `describe.py` | Words learned from answers: a word as a score over named features of a line, fitted to comparisons ([DESCRIPTORS.md](../../docs/DESCRIPTORS.md)) |
 | `ask.py` | The Teach a word page, one for every word: bass lines, melodies, chords, arrangements, tuning and Vane's patches; which is more, the most, is this one, show me, make it more, mix words, and your words in one list |
 | `arrangements.mjs`, `arrwords.py` | Arrangement words (smooth, open, busy): four bars set by Consort's arranger for a choir or a sax section, four ways per melody, with sixteen named features of how the parts move together |
+| `riffs.py` | The riff writer: a bar or two written by the line model, played again over the chords with variations, approach notes, chord-tone fitting and a twist at the end |
 | `groovewords.py` | Bass lines and melodies, all thirty features: the lines' own, the model's surprise, and groove (riff, twist, approach notes, roots on the changes, drive, room) |
 | `phrasewords.py` | Phrase words (surprising, predictable): the lines' features plus six about surprise, read from the line model itself (bits per note, in pitch and rhythm) |
 | `tunings.mjs`, `tunewords.py` | Tuning words (richer, sweeter): the same progressions in twelve tunings, the suite's adaptive just intonation (packages/theory) among them, with twelve named features |

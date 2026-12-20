@@ -254,3 +254,24 @@ inspiring" beat a plain one in 20 of 20. A riff writer (a bar, repeated with var
   the choice record and not fitted, since it says which item came closest to both, not what either word means.
 - **Shared files.** Words are plain files in one folder (`build/lines/words/<domain>/`), each marked with its
   domain; Vane's steer.py reads patch words from there.
+
+## The riff writer (2026-12-20, later)
+
+`tools/lines/riffs.py` builds bass lines the way many bass players do: the line model writes a riff (one or two
+bars, over the first chord), and the riff is played again over the rest of the progression, moved to each chord's
+root, with variations (a note moved to another chord tone, dropped or doubled by a ghost note), approach notes into
+the changes, chord-tone fitting on strong beats and a run into the next downbeat at the end. How much of each is
+drawn at random. Half the bass lines on the Teach a word page now come from it, "Make a bass line more inspiring"
+chooses among six model lines and six riffs, and the lines chooser has a "Riffs" switch (every other line a riff):
+ranking riffs there teaches the line model to riff too.
+
+With riffs in the pool, the riff measure varies twice as much (its spread went from 0.11 to 0.22) and the same
+scripted listener's "inspiring" was learned faster:
+
+| answers | 5 | 10 | 20 | 30 | 40 | 60 |
+|---|---|---|---|---|---|---|
+| model lines only (before) | 57% | 63% | 72% | 76% | 78% | 82% |
+| half riffs | 66% | 71% | 76% | 79% | 82% | 86% |
+
+After 40 answers it named a twist at the end, a riff that comes back, approach notes, chord tones on strong beats,
+the model's surprise in pitch and octave jumps.
