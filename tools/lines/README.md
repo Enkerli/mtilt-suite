@@ -15,6 +15,7 @@ interval, rhythm, articulation and breath come out. Track 3 of [LOCAL_MODEL_STAR
 | `describe.py` | Words learned from answers: a word as a score over named features of a line, fitted to comparisons ([DESCRIPTORS.md](../../docs/DESCRIPTORS.md)) |
 | `ask.py` | The asking page: "which is funkier?", "which is the most funky?", "is this funky?", and what the word means so far; for bass lines, melodies or chords |
 | `arrangements.mjs`, `arrwords.py` | Arrangement words (smooth, open, busy): four bars set by Consort's arranger for a choir or a sax section, four ways per melody, with sixteen named features of how the parts move together |
+| `tunings.mjs`, `tunewords.py` | Tuning words (richer, sweeter): the same progressions in twelve tunings, the suite's adaptive just intonation (packages/theory) among them, with twelve named features |
 | `chords.mjs`, `chordwords.py` | Chord words (spicy, smooth, dark): four-chord progressions from ProgGenie and Consort's colours, seasoned plain, as written or with tensions, voiced and sounded, with sixteen named features |
 
 ## First results (2026-12-20)
@@ -88,6 +89,7 @@ npm run build-packages
 node tools/lines/corpus.mjs build/lines/corpus.jsonl count=3000
 python3 tools/lines/demo.py corpus=build/lines/corpus.jsonl vane=../Vane out=build/lines/demo patch=<controls.json>
 node tools/lines/chords.mjs build/lines/chords.jsonl count=600
+node tools/lines/tunings.mjs build/lines/chords.jsonl build/lines/tunings.jsonl
 node tools/lines/arrangements.mjs build/lines/corpus.jsonl build/lines/arrangements.jsonl count=400
 python3 tools/lines/ask.py model=build/lines/demo/lines-tuned.pt corpus=build/lines/corpus.jsonl vane=../Vane
 python3 tools/lines/steer_lines.py model=build/lines/demo/lines-tuned.pt corpus=build/lines/corpus.jsonl words=build/lines/words vane=../Vane patch=<controls.json>

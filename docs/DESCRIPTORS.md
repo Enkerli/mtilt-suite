@@ -51,7 +51,7 @@ The same learner works wherever there are named features. Built for lines; the o
 | Reverb (Cushion) | woody | decay by band, early against late energy, brightness of the tail (to measure from Cushion's renders) |
 | Chords | spicy | Built: `tools/lines/chordwords.py`, sixteen named features of a voiced progression (added and altered tensions, half-step clashes, close seconds, tritones, roughness, notes and roots outside the key, root moves, voice movement, spread, chord kinds) |
 | Arrangements | smooth | Built: `tools/lines/arrwords.py`, sixteen named features of how the parts move (steps, holds, leaps, bass movement, contrary motion, parallel fifths, crossings, spacing, roughness...). Cinematic will need orchestration features (register, doubling, swells) |
-| Tuning | richer | theory's intonation: harmonicity of the held chords, drift, common tones kept |
+| Tuning | richer | Built: `tools/lines/tunewords.py`, twelve named features (purity of the intervals, beating, thirds and fifths against pure, 7/4 sevenths, drift, retuning, chorus, stretched octaves, and two about the chords themselves) |
 
 ## Where it fits the suite
 
@@ -172,3 +172,28 @@ so there is little to choose between pairs. After 40 answers it named more stepw
 movement, a quieter bass and fewer crossings (weights matched the hidden idea's at 0.79). Choosing among the four
 versions of each melody, its pick was at least as smooth as the arranger's own in 97 of 100 melodies, and the
 smoothest of the four in 87.
+
+## Tuning: richer (2026-12-20, later)
+
+`tools/lines/tunings.mjs` reads each progression of chords.jsonl with the suite's adaptive just intonation
+(packages/theory, intonation.ts) in its three settings of the harmonic seventh. `tunewords.py` plays the same
+chords, voiced, in one of twelve tunings (equal temperament, those three, five-limit just fixed on the tonic,
+Pythagorean, quarter-comma meantone, 19, 22 and 31 equal steps, stretched octaves, a chorus of doubled notes a
+few cents apart; any of them can also get the chorus), with float note numbers through chordwords.render, and
+measures twelve named features. Two are about the chords (added tones, minor chords), so a word can tell what the
+tuning does from what the chords do. The asking page has "tuning", with "Make the tuning more richer": the same
+chords in equal temperament beside the tuning the word scores highest, named.
+
+A scripted listener with a hidden idea of richer (purer intervals, less beating, harmonic sevenths, a chorus,
+notes retuned from chord to chord, added tones), 240 tuned progressions, eight runs:
+
+| answers | 5 | 10 | 20 | 30 | 40 | 60 |
+|---|---|---|---|---|---|---|
+| pairs chosen where the word is least sure | 78% | 83% | 88% | 89% | 91% | 94% |
+| pairs chosen at random | 74% | 78% | 86% | 88% | 89% | 91% |
+
+After 40 answers it named purer intervals, a chorus, added tones, retuning from chord to chord, harmonic sevenths
+and less beating (weights matched the hidden idea's at 0.94). Asked which of the twelve tunings is richest for 30
+progressions, it chose the suite's adaptive just intonation 23 times and its dominant-only setting 6 times, close
+to the hidden idea's own choices (25 and 4). "Richer" is the most open of the words so far: one musicker may mean
+purer, another more beating and shimmer. The weights will show which, and the page says so in plain words.
