@@ -47,7 +47,8 @@ the project folder.
 
 - **A sweep**: the Take Player (and `mtilt-library sweep`) looks through the
   takes folders and any folder you point at, lists what isn't in the library
-  yet, and brings in what you tick. Nothing is moved or renamed: the new item
+  yet, and brings in what you tick (Alex, 2026-12-20: "List them for me";
+  nothing comes in on its own). Nothing is moved or renamed: the new item
   points at the folder where it is, or the files are copied into
   `Takes/Imported/` when they sit somewhere temporary.
 - **Any shape**: a folder with a manifest; loose files, each one a take of
@@ -191,10 +192,9 @@ on 2026-12-20: each imported file is its own take (so a folder of loose files
 with no manifest is one take per file); a qurve goes into the library once it
 is created; only takes he marks count as training material; other
 musickers' takes stay out of training until they say yes; and personal
-layers are private, like the takes.
+layers are private, like the takes; and old takes on disk are listed for him
+to tick, never brought in on their own.
 
-4. Old takes on disk: should a sweep bring them in on its own, or list them
-   for you to tick?
 5. Should take folders sync between devices, given that WAV and video are
    large, or only their MIDI and manifests?
 6. How would you like to mark call and answer in a self-dialogue: a
