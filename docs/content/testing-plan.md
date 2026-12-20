@@ -91,8 +91,11 @@ no), kept, changed or dropped, in Alex's words.
 *For anyone trying the suite and deciding against it. Settles: the
 uninstaller rows.*
 
-Run **Uninstall MTILT Suite** with and without the library. Expected: the
+Run **Uninstall MTILT Suite.command** with and without the library. Expected: the
 pieces, and the library if asked, are in the Trash; nothing else moved.
+Then install one piece twice, once with *Install for all users* and once with
+*Install for me only*, and type `duplicates`. Expected: it names both
+copies, one password prompt, and only the older copy is in the Trash.
 
 ### 7. First minutes, with people who didn't build it
 
