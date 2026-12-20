@@ -12,6 +12,8 @@ interval, rhythm, articulation and breath come out. Track 3 of [LOCAL_MODEL_STAR
 | `marked.txt` | The takes Alex marked for learning. Only takes listed here teach the model |
 | `measures.py` | Harmony and rhythm in a line as plain numbers: chord tones on strong beats, tensions, notes that resolve by step, syncopation, triplets, variety, density |
 | `steer_lines.py` | The chooser: a page on your own computer where you rank four lines a round and the model learns from your order |
+| `describe.py` | Words learned from answers: a word as a score over named features of a line, fitted to comparisons ([DESCRIPTORS.md](../../docs/DESCRIPTORS.md)) |
+| `ask.py` | The asking page: "which is funkier?", "which is the most funky?", "is this funky?", and what the word means so far |
 
 ## First results (2026-12-20)
 
@@ -83,7 +85,8 @@ needs a Vane checkout (`vane=`) for WindCore.
 npm run build-packages
 node tools/lines/corpus.mjs build/lines/corpus.jsonl count=3000
 python3 tools/lines/demo.py corpus=build/lines/corpus.jsonl vane=../Vane out=build/lines/demo patch=<controls.json>
-python3 tools/lines/steer_lines.py model=build/lines/demo/lines-tuned.pt corpus=build/lines/corpus.jsonl vane=../Vane patch=<controls.json>
+python3 tools/lines/ask.py model=build/lines/demo/lines-tuned.pt corpus=build/lines/corpus.jsonl vane=../Vane
+python3 tools/lines/steer_lines.py model=build/lines/demo/lines-tuned.pt corpus=build/lines/corpus.jsonl words=build/lines/words vane=../Vane patch=<controls.json>
 ```
 
 `patch=` takes the `fitted.controls.json` that `WindCore/tools/match.py` writes (Vane branch

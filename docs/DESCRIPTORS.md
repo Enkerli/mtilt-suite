@@ -1,0 +1,114 @@
+# Descriptors: words the model learns from a musicker's answers
+
+*Written 2026-12-20, after Alex asked whether the model could learn what words like funky (a bassline),
+glassy (a patch), smooth (a voice-led arrangement), woody (a reverb), spicy (chords), richer (a tuning),
+surprising (a phrase), inspiring (a bassline) or cinematic (an arrangement) mean, through practice and
+interactions: "Which of these is funkier?", "Are these chords spicy?", "What makes this arrangement
+cinematic?" Builds on [LOCAL_MODEL_START.md](LOCAL_MODEL_START.md) and the choosers in `tools/lines`
+and Vane's `WindCore/tools`.*
+
+## In short
+
+- **Yes, and the first piece works.** A word becomes a score over named features of the thing, fitted to
+  the musicker's answers to small questions. On bass lines from the line model, a scripted rater with a
+  hidden idea of "funky" was matched 64% of the time after 5 answers, 80% after 20 and 89% after 60, and
+  the word's weights named what the rater meant (syncopation, octave jumps, sixteenths, rests, fewer triplets).
+- **The questions are the interface.** Which of two is more X; which of four is the most X; is this one X.
+  Each answer is saved, refits the word, and the next question is asked where the word is least sure.
+- **"What makes it X?" has an answer** because the features have names: the ones that weigh most, and which
+  way. The musicker can read it, disagree, and answer more.
+- **Words steer the choosers.** A word taught in `ask.py` can pick which lines the lines chooser plays (the
+  ones it scores highest), so "more funky" becomes a direction to explore, while the musicker's ranking
+  remains what the model learns from.
+- **A word is personal and contextual.** Each word is a private file of answers, per musicker, and can be
+  kept per register or style: funky in a bassline and funky in comping need not mean the same.
+
+## What a descriptor is here
+
+A word and a score: how much of that word something has, as one musicker hears it. Not a label from a
+dictionary, not a consensus: a record of answers and the simplest score that agrees with them.
+
+| Question | What it teaches | How it is fitted |
+|---|---|---|
+| Which is more X? (two) | A is more X than B | Bradley-Terry: the chance A wins is the logistic of score(A) - score(B) |
+| Which is the most X? (four) | the pick beats each of the other three | three pairs, as above |
+| Is this X? (one) | above or below the word's own threshold | logistic on the same score, plus a threshold |
+| About the same / can't say | kept, not yet used | a later model can learn ties and uncertainty from them |
+| "Show me the most X" | the word's own picks, judged yes or no | its mistakes become the most useful answers |
+
+The score is a weighted sum of standardized features, with a pull toward zero so that a handful of answers
+can't make strong claims. Which pair to ask next: two things whose scores are close (the word can't tell them
+apart yet) and whose features differ a lot (the answer will say something).
+
+## What each domain can be described by
+
+The same learner works wherever there are named features. Built for lines; the others reuse what exists.
+
+| Domain | Words Alex named | Features that already exist |
+|---|---|---|
+| Lines and basslines | funky, surprising, inspiring | `tools/lines/measures.py` and `describe.py`: syncopation, sixteenths, offbeats, triplets, rests, short notes, repeats, leaps, octave jumps, range, register, chord tones on strong beats, tensions, resolutions. "Surprising" can also be checked against the line model's own surprise (bits per note) |
+| Patches | glassy | Vane's `listen.py`: spectral shape, brightness and tilt with breath, attack movement, noise; plus the WindCore character controls themselves |
+| Reverb (Cushion) | woody | decay by band, early against late energy, brightness of the tail (to measure from Cushion's renders) |
+| Chords and arrangements | spicy, smooth, cinematic | harmonize's named costs (tension, motion, color), voice-leading distance, spread, register span, density (Consort and ProgGenie already compute most of these) |
+| Tuning | richer | theory's intonation: harmonicity of the held chords, drift, common tones kept |
+
+## Where it fits the suite
+
+- **The asking page**: `tools/lines/ask.py`. Type a word, pick bass or melody, answer. It shows what the word
+  means so far, how often it agrees with your answers when each is left out, and its own picks to judge.
+- **The choosers**: the lines chooser takes `words=` and can aim at a taught word. The patch chooser can do
+  the same once the patch domain has its word files.
+- **The choice record**: every answer goes to `choices.jsonl` with the word, the question, what was offered
+  and the answer. In `packages/learner/src/choice.ts` terms it is a new dimension (`descriptor`) with a
+  `compare` signal; adding them there is the next step, so ProgGenie, Consort and the Take Player can ask too.
+- **The library**: a word file is a natural library item (`kind: descriptor`, private, `localOnly`): the
+  answers, the features they were about, the weights. It travels to the iPad like a take, and is withdrawn
+  by deleting answers.
+
+## Beyond named features
+
+Named features are the honest start, because they can be read. They will miss things (a timbre, a feel no
+measure captures). Two next steps, in order:
+
+1. **Features the model learns.** The line model's own state at the end of a line (128 numbers) carries what
+   it noticed. Fitted beside the named features, it can catch what they miss, at the price of being harder to
+   explain; the named weights stay as the readable part.
+2. **Words that change what the model writes.** Today a word chooses among lines the model already wrote. A
+   word given as an input, trained from the lines it scores high and low (or by preference learning, as the
+   chooser does), would let "a bit funkier" change the writing itself.
+
+## Prior work (named from memory, not re-read for this page)
+
+- Semantic audio descriptors gathered from users of audio plugins with the settings they used (the SAFE
+  project, Queen Mary), and studies of timbre semantics that find a few underlying dimensions (often
+  described as luminance, texture and mass): words do carry shared structure, and also personal variation.
+- Pairwise comparison models (Bradley-Terry, Thurstone) and active selection of comparisons, the same idea
+  that reward models for language models are built on: comparisons are easier and more consistent to give
+  than ratings.
+- Interactive machine learning in music (Wekinator, Co-Explorer): the training set is the design, and the
+  musicker learns their own vocabulary while teaching it.
+
+## The MTILT angle
+
+Naming what one hears is part of learning music, and it is personal: the same word means different things
+to different musickers, and that is not a mistake to correct. The model shows back what a word seems to mean
+from someone's answers ("so far, funky means more syncopation and octave jumps, fewer triplets"), worded as
+what they chose, never as a grade. The musicker can agree, disagree or refine, and in doing so sharpens their
+own ear and vocabulary (experience before explanation; the descriptor is negotiated, not given).
+
+## First result (2026-12-20)
+
+240 bass lines written by the line model over ProgGenie progressions at 100 bpm. A scripted rater answered
+"which is funkier?" from a hidden rule (more syncopation, sixteenths, octave jumps, short notes, rests,
+repeated notes and chord tones, fewer triplets), with its own inconsistency (a logistic ear, not a perfect
+one). Agreement with the rule on 2,000 pairs never asked, mean of eight runs:
+
+| answers | 5 | 10 | 20 | 30 | 40 | 60 |
+|---|---|---|---|---|---|---|
+| pairs chosen where the word is least sure | 64% | 71% | 80% | 84% | 86% | 89% |
+| pairs chosen at random | 62% | 70% | 76% | 78% | 84% | 88% |
+
+After 60 answers the word's weights matched the hidden rule's at a correlation of 0.85, and its top
+features read: more syncopation, more octave jumps, more sixteenths, more chord tones on strong beats, more
+rests, fewer triplets. A real ear will be less tidy than a rule; the same numbers on the page (agreement when
+each answer is left out) will say how tidy.
