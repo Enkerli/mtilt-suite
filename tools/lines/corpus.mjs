@@ -43,6 +43,9 @@ for (let i = 0; i < count; i++) {
       ticksPerBeat: tpb, beatsPerBar: 4, seed: seed0 * 31 + i, tries: 24,
       range: [lo, lo + 14 + Math.floor(r() * 8)], density: 2 + 3.5 * r(),
       rhythm: r() < 0.5 ? "eighths" : "figures", chromatic: 0.4 * r(), variety: 0.5 + 0.5 * r(),
+      // Fewer repeated notes than Consort's own default (Alex, 2026-12-20: "way fewer of those, throughout"):
+      // the line model learns how often to repeat from this corpus.
+      weights: { repeats: 1.0 },
     });
     rows.push(JSON.stringify({
       source: "consort-melody", key, mode, tpb, bpm: Math.round(70 + 70 * r()),
