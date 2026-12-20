@@ -37,7 +37,7 @@ function walk(dir, base = "") {
 }
 const itemFiles = () => readdirSync(join(samples, "Library/items")).map((n) => ({ name: n, text: readFileSync(join(samples, "Library/items", n), "utf8") }));
 const libraryTakes = () => takesFrom(itemFiles()).filter((t) => t.source === "mtilt");
-const takeFolder = (t) => join(samples, "Takes", t.piece === "serpe" ? "Serpe" : "Twirl", t.folderName);
+const takeFolder = (t) => join(samples, "Takes", t.group ? "Groups" : t.piece === "serpe" ? "Serpe" : "Twirl", t.folderName);
 const namesOf = (folders) => new Map([...folders].map(([k, v]) => [k, [...v.keys()]]));
 const textIn = (folders, folder, name) => dec.decode(folders.get(folder).get(name));
 
@@ -110,7 +110,7 @@ describe("Sharing a take · each sample take comes back the same", () => {
       expect(homePathsIn(entries)).toEqual([]);
       for (const e of entries.filter((x) => x.name.startsWith("Library/items/"))) {
         const o = JSON.parse(dec.decode(e.data));
-        if (o.kind === "clip") expect(o.payload.folder).toBe(takeDirIn(t.piece, t.folderName));   // (Serpe's pattern items have no folder)
+        if (o.kind === "clip") expect(o.payload.folder).toBe(takeDirIn(t.piece, t.folderName, t.group));   // (Serpe's pattern items have no folder)
         expect(o.facets.localOnly).toBe(true);
       }
     }

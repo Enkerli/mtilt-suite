@@ -93,8 +93,11 @@ export function takeEntry(file, text) {
     const clock = take.clock && typeof take.clock === "object" ? take.clock : {};
     const files = take.files && typeof take.files === "object" ? take.files : {};
     const notesLanes = lanes.filter((l) => l.kind === "notes");
+    // a group take (LIBRARY_SPEC §8.5): the group that kept it; its folder is in Takes/Groups whichever piece called
+    const g = take.group && typeof take.group === "object" && str(take.group.id) ? { id: str(take.group.id), name: str(take.group.name) || str(take.group.id) } : null;
     return {
-      ...base, source: "mtilt", piece, folderName, lanes, midiFile: str(files.midi),
+      ...base, source: "mtilt", piece, folderName, lanes, midiFile: str(files.midi), group: g,
+      members: str(f.members),
       drums: notesLanes.length > 0 && notesLanes.every((l) => l.role === "drums"),
       patterns: num(f.patterns), families: str(f.families), readings: str(f.readings), taps: num(f.taps),
       title: base.title || [pieceName(piece), str(take.title) || str(take.when).slice(0, 10)].filter(Boolean).join(", ") || folderName,
