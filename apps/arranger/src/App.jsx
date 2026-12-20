@@ -41,6 +41,7 @@ import { midiSchedule, midiOutputs, playMidi, hasWebMidi } from "./midiout.js";
 import { createBridge } from "./bridge.js";
 import { playhead, follow, fromTick, pluginTick } from "./playhead.js";
 import { makeZip } from "./zip.js";
+import { consortTakeEntries } from "./take.js";
 import { pickChoice, spanChoice, pickContext, keepChoice, browserChoiceItem } from "./choices.js";
 import { svpTracks, SYNTHV_VOICES } from "./synthv.js";
 import { svpLines, svpLine, singerMap, isSvpName } from "./svp-import.js";
@@ -1224,8 +1225,32 @@ export default function App() {
     const picks = inPlugin ? null : browserChoiceItem();
     if (picks) entries.push({ name: `${root}/choices/consort-picks.choice-log.json`, data: JSON.stringify(picks, null, 1) });
     entries.push({ name: `${root}/session.consort.json`, data: JSON.stringify(sessionState(), null, 2) });
+    // The chosen version (or the first) as a take, laid out as the Take Player opens it (take.js).
+    const take = takeEntries(root);
+    entries.push(...take);
     save(`${root} - ${keyLabel()}, ${bpm} bpm.zip`.replace(/[/\\:*?"<>|]/g, "-"), makeZip(entries), "application/zip");
-    say(`Saved ${files.length} MIDI file${files.length === 1 ? "" : "s"}${scores.length ? `, ${scores.length} score${scores.length === 1 ? "" : "s"} (MusicXML)` : ""}${projects.length ? `, ${projects.length} SynthV project${projects.length === 1 ? "" : "s"}` : ""}, the four tastes${picks ? `, your ${picks.payload.choices.length} pick${picks.payload.choices.length === 1 ? "" : "s"}` : ""} and the session, in one zip.`);
+    say(`Saved ${files.length} MIDI file${files.length === 1 ? "" : "s"}${scores.length ? `, ${scores.length} score${scores.length === 1 ? "" : "s"} (MusicXML)` : ""}${projects.length ? `, ${projects.length} SynthV project${projects.length === 1 ? "" : "s"}` : ""}, the four tastes${picks ? `, your ${picks.payload.choices.length} pick${picks.payload.choices.length === 1 ? "" : "s"}` : ""}${take.length ? ", a take the Take Player opens" : ""} and the session, in one zip.`);
+  }
+
+  /** The chosen arrangement (or the first) as a take's zip entries under `prefix`, or [] when there is none yet. */
+  function takeEntries(prefix = "") {
+    const i = aPick ?? (shown.length ? 0 : null);
+    if (i === null || !shown[i] || !frames.length) return [];
+    const tracks = withChordTrack(partTracks(shown[i].result), frames);
+    const time = sheet?.time ?? { beats: 4, beatType: 4 };
+    return consortTakeEntries({
+      midi: smf(tracks, frames), tracks: tracks.map((t) => t.name),
+      title: tune?.title || `${textureFile}, version ${i + 1}`, bpm, meter: `${time.beats}/${time.beatType}`,
+      seconds: (frames[frames.length - 1].end / TPB) * (60 / bpm), chords: frames.map((f) => f.chord.symbol).join(" "), prefix,
+    });
+  }
+  /** Keep the chosen version as a take: a zip the Take Player opens (and the player kit files away). */
+  function saveTake() {
+    const entries = takeEntries();
+    if (!entries.length) { say("Pick a version first: the take is the version you chose."); return; }
+    const name = `${entries[0].name.split("/")[2]}.mtilt-take.zip`.replace(/[/\\:*?"<>|]/g, "-");
+    save(name, makeZip(entries), "application/zip");
+    say(`Saved ${name}: open it in the Take Player (Open a shared take).`);
   }
 
   // ── The session: this piece, kept by the host, or as a .consort.json file in a browser (§10) ──
@@ -1701,7 +1726,7 @@ export default function App() {
         </div>
         <span className="ar-head-extra"><KeepMenu {...{
           frames, mPick, aPick, cVersions, lines, chordModel, melodyModel, arrangeModel, counterModel, armedReset, prefs, setPrefs,
-          onAll: downloadAll, onChords: () => saveMidi(chordsFile()), onMelody: () => saveMidi(melodyFile(mPick)),
+          onAll: downloadAll, onTake: saveTake, onChords: () => saveMidi(chordsFile()), onMelody: () => saveMidi(melodyFile(mPick)),
           onMidi: () => saveMidi(arrangementFile(aPick)), onScore: () => saveScore(arrangementScoreFile(aPick)), onSvp: () => saveSvp(arrangementSvpFile(aPick)),
           onLeadsheet: () => saveScore(leadsheetScoreFile(mPick)), onSession: () => save(`Consort ${stampOf()} - ${tune?.title ?? keyLabel()}.consort.json`.replace(/[/\\:*?"<>|]/g, "-"), JSON.stringify(sessionState(), null, 2), "application/json"),
           onOpenSession: openSession, onTaste: (name, m) => save(`${name}-taste.json`, serializePreferenceModel(m), "application/json"),
@@ -2165,6 +2190,7 @@ function KeepMenu(p) {
           <button type="button" className="es-btn es-small" disabled={p.aPick === null} onClick={p.onMidi}>MIDI, a track per part</button>
           <button type="button" className="es-btn es-small" disabled={p.aPick === null} onClick={p.onScore}>MusicXML, a part per voice</button>
           <button type="button" className="es-btn es-small" disabled={p.aPick === null} onClick={p.onSvp}>For SynthV (.svp)</button>
+          <button type="button" className="es-btn es-small" disabled={p.aPick === null} onClick={p.onTake}>A take, for the Take Player (.zip)</button>
           {p.aPick === null && <p className="ar-note">Pick a version (This one) to keep it.</p>}
         </div>
         <div className="ar-keep-group">
