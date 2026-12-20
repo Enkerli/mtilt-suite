@@ -72,12 +72,11 @@ describe("policy text", () => {
   });
 });
 
-// Pages allowed to keep inline event handlers, and so 'unsafe-inline'. Vane has
-// about 270 of them, many written into the page at run time, and the Vane
-// plugin embeds this page as a single file (Vane/CMakeLists.txt, VaneWebUI), so
-// moving them is its own piece of work. Anything else here is a page that
-// slipped back: move its handlers into a file (addEventListener) instead.
-const STILL_INLINE = ["apps/vane/index.html"];
+// Pages allowed to keep inline event handlers, and so 'unsafe-inline' for
+// scripts. None, since Vane's moved to data-on-* keys (apps/vane, PAGE_HANDLERS).
+// A page that turns up here slipped back: move its handlers into a script
+// (addEventListener, or Vane's data-on-* table) instead of adding it.
+const STILL_INLINE = [];
 
 describe("no page relies on 'unsafe-inline' except the known ones", () => {
   it("matches the list", () => {

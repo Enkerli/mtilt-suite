@@ -39,9 +39,9 @@
  *     page at run time could not be hashed ahead of time at all. A page that
  *     still has them gets 'unsafe-inline', which is weaker: an injected inline
  *     script would run. It keeps the other limits, including connect-src.
- *     Vane is the one page left like that (about 270 handlers, many built at
- *     run time, and its plugin embeds the page as a single file); csp.test.mjs
- *     holds the list, so a new page that slips back fails the test.
+ *     No published page has any now: Vane's ~190 moved to data-on-* keys
+ *     looked up in a table (apps/vane/index.html, PAGE_HANDLERS), and
+ *     csp.test.mjs fails if a page slips back.
  *   - A page that already sets its own policy (doc.html, SLM-report.html) is
  *     left as it is.
  *   - A <meta> policy cannot set frame-ancestors; GitHub Pages cannot send

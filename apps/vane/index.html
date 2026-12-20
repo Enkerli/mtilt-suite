@@ -757,19 +757,19 @@ input,textarea,[contenteditable]{ -webkit-user-select:text; user-select:text; -w
   <div class="header">
     <div class="brand"><span class="mark">Vane</span></div>
     <div class="preset-nav" style="position:relative">
-      <button onclick="Preset.step(-1)" aria-label="Previous preset">‹</button>
-      <span class="name" onclick="openPresetMenu(event)" style="cursor:pointer" title="Browse presets"><span class="unsaved" id="unsaved" title="Unsaved changes"></span><span id="presetName"></span><span style="opacity:.45;font-size:11px;margin-left:3px">▾</span></span>
-      <button onclick="Preset.step(1)" aria-label="Next preset">›</button>
+      <button data-on-click="Preset.step(-1)" aria-label="Previous preset">‹</button>
+      <span class="name" data-on-click="openPresetMenu(event)" style="cursor:pointer" title="Browse presets"><span class="unsaved" id="unsaved" title="Unsaved changes"></span><span id="presetName"></span><span style="opacity:.45;font-size:11px;margin-left:3px">▾</span></span>
+      <button data-on-click="Preset.step(1)" aria-label="Next preset">›</button>
       <div class="menu" id="presetMenu" style="left:50%;transform:translateX(-50%);max-height:300px;overflow:auto;min-width:210px"></div>
     </div>
     <div class="spacer"></div>
-    <span class="chip" id="ctrlChip" onclick="openCtrlMenu(event)" style="position:relative;cursor:pointer" title="Select controller"><span class="dot expr"></span><span id="ctrlName">Sylphyo</span><span style="opacity:.45;margin-left:3px">▾</span>
+    <span class="chip" id="ctrlChip" data-on-click="openCtrlMenu(event)" style="position:relative;cursor:pointer" title="Select controller"><span class="dot expr"></span><span id="ctrlName">Sylphyo</span><span style="opacity:.45;margin-left:3px">▾</span>
       <div class="menu" id="ctrlMenu" style="left:0;right:auto"></div></span>
-    <span class="chip ghost" id="tuningChip" onclick="toggleMts()" title="MTS-ESP — click to (re)connect">MTS-ESP</span>
-    <button class="icon-btn" id="monoBtn" onclick="toggleMono()" style="width:auto;max-width:none;min-width:62px;padding:0 16px">Mono</button>
-    <button class="icon-btn warn" title="Panic" onclick="Bridge.send('panic')">!</button>
+    <span class="chip ghost" id="tuningChip" data-on-click="toggleMts()" title="MTS-ESP — click to (re)connect">MTS-ESP</span>
+    <button class="icon-btn" id="monoBtn" data-on-click="toggleMono()" style="width:auto;max-width:none;min-width:62px;padding:0 16px">Mono</button>
+    <button class="icon-btn warn" title="Panic" data-on-click="Bridge.send('panic')">!</button>
     <button class="icon-btn" id="theme-toggle" title="Switch theme"
-      style="width:auto;max-width:none;padding:0 12px" onclick="toggleTheme()">● Dark</button>
+      style="width:auto;max-width:none;padding:0 12px" data-on-click="toggleTheme()">● Dark</button>
   </div>
 
   <!-- Main -->
@@ -780,10 +780,10 @@ input,textarea,[contenteditable]{ -webkit-user-select:text; user-select:text; -w
         <div class="stage-head">
           <span class="eyebrow">Stage · live</span>
           <div class="viewseg" id="viewseg">
-            <button class="active" data-view="breath" onclick="setView('breath')">Sources</button>
-            <button data-view="spectrum" onclick="setView('spectrum')">Spectrum</button>
-            <button data-view="outputs" onclick="setView('outputs')">Outputs</button>
-            <button data-view="tuning" onclick="setView('tuning')">Notes</button>
+            <button class="active" data-view="breath" data-on-click="setView('breath')">Sources</button>
+            <button data-view="spectrum" data-on-click="setView('spectrum')">Spectrum</button>
+            <button data-view="outputs" data-on-click="setView('outputs')">Outputs</button>
+            <button data-view="tuning" data-on-click="setView('tuning')">Notes</button>
           </div>
         </div>
         <div class="vis">
@@ -808,9 +808,9 @@ input,textarea,[contenteditable]{ -webkit-user-select:text; user-select:text; -w
     <div class="inspector">
       <div class="panel pad tabbody" id="tabbodyOld"></div>
       <div class="tabs">
-        <button class="active" data-tab="patch" onclick="setTab('patch')">Patch</button>
-        <button data-tab="matrix" onclick="setTab('matrix')">Matrix</button>
-        <button data-tab="presets" onclick="setTab('presets')">Presets</button>
+        <button class="active" data-tab="patch" data-on-click="setTab('patch')">Patch</button>
+        <button data-tab="matrix" data-on-click="setTab('matrix')">Matrix</button>
+        <button data-tab="presets" data-on-click="setTab('presets')">Presets</button>
       </div>
     </div>
   </div>
@@ -821,50 +821,50 @@ input,textarea,[contenteditable]{ -webkit-user-select:text; user-select:text; -w
 <div id="vshell" data-mode="play" role="main">
   <div class="vtop">
     <div class="vseg dark" role="tablist" aria-label="Mode">
-      <button id="vmPlay" class="active" onclick="vSetMode('play')">Play</button>
-      <button id="vmDesign" onclick="vSetMode('design')">Design</button>
+      <button id="vmPlay" class="active" data-on-click="vSetMode('play')">Play</button>
+      <button id="vmDesign" data-on-click="vSetMode('design')">Design</button>
     </div>
     <div class="line play-only grow" id="vSetLine"></div>
     <div class="design-only grow" style="display:flex;align-items:center;gap:8px;min-width:0">
       <span class="vname" id="vDName"></span><span class="vedited" id="vEdited" title="Edited since it was loaded"></span>
     </div>
-    <div class="design-only vseg" aria-label="A or B"><button id="vA" class="active" onclick="vSide('A')">A</button><button id="vB" onclick="vSide('B')">B</button></div>
-    <button class="vb design-only" id="vUndo" onclick="doUndo()">Undo <span class="n" id="vUndoN"></span></button>
-    <button class="vb design-only" onclick="vSnapshot()">Snapshot <span class="n" id="vSnapN"></span></button>
-    <button class="vb design-only" onclick="savePreset()">Save</button>
-    <button class="vb design-only quiet" id="vListenBtn" onclick="vToggleListen()">Listen</button>
+    <div class="design-only vseg" aria-label="A or B"><button id="vA" class="active" data-on-click="vSide('A')">A</button><button id="vB" data-on-click="vSide('B')">B</button></div>
+    <button class="vb design-only" id="vUndo" data-on-click="doUndo()">Undo <span class="n" id="vUndoN"></span></button>
+    <button class="vb design-only" data-on-click="vSnapshot()">Snapshot <span class="n" id="vSnapN"></span></button>
+    <button class="vb design-only" data-on-click="savePreset()">Save</button>
+    <button class="vb design-only quiet" id="vListenBtn" data-on-click="vToggleListen()">Listen</button>
     <div class="vlights play-only" id="vLights"></div>
-    <button class="vb warn" onclick="Bridge.send('panic')">Panic</button>
-    <button class="vb quiet" aria-label="Settings" onclick="vOpenSettings()">Settings</button>
+    <button class="vb warn" data-on-click="Bridge.send('panic')">Panic</button>
+    <button class="vb quiet" aria-label="Settings" data-on-click="vOpenSettings()">Settings</button>
   </div>
   <!-- Preset↔profile association notice -->
   <div id="profileBanner" class="profile-banner">
     <span>This patch was built for controller profile <b class="pb-name"></b>.</span>
-    <button class="btn primary" onclick="applySuggestedProfile()">Apply profile</button>
-    <button class="btn" onclick="dismissProfileBanner()">Keep current</button>
+    <button class="btn primary" data-on-click="applySuggestedProfile()">Apply profile</button>
+    <button class="btn" data-on-click="dismissProfileBanner()">Keep current</button>
   </div>
 
   <div id="vplay">
     <div class="vhero">
-      <button class="vb step" aria-label="Previous Sound" onclick="vStep(-1)">‹</button>
+      <button class="vb step" aria-label="Previous Sound" data-on-click="vStep(-1)">‹</button>
       <div class="vcard vsound">
         <span class="over" id="vOver"></span>
-        <span class="bigrow"><span class="big" id="vBig"></span><button class="vb quiet vstar" id="vBigStar" onclick="vFav(curSoundName())" aria-pressed="false" aria-label="Add to favourites">☆</button></span>
+        <span class="bigrow"><span class="big" id="vBig"></span><button class="vb quiet vstar" id="vBigStar" data-on-click="vFav(curSoundName())" aria-pressed="false" aria-label="Add to favourites">☆</button></span>
         <span class="src" id="vSrc"></span>
         <div class="vchips" id="vChips"></div>
       </div>
       <div class="vlive" id="vLive"></div>
-      <button class="vb step" aria-label="Next Sound" onclick="vStep(1)">›</button>
+      <button class="vb step" aria-label="Next Sound" data-on-click="vStep(1)">›</button>
     </div>
     <div class="vcard vperf" id="vPerf"></div>
     <div class="vcard vrange" id="vRange"></div>
     <div class="vsetrow">
-      <button class="vb sounds" onclick="vOpenSounds()"><span id="vSetBtn">Sounds</span></button>
+      <button class="vb sounds" data-on-click="vOpenSounds()"><span id="vSetBtn">Sounds</span></button>
       <div class="vquick" id="vQuick"></div>
       <span class="vlisten" id="vListen" hidden title="Vane FX holds the last two minutes of its audio input in memory, so Keep can save what just happened. Nothing is written anywhere until you press Keep, and it is gone when Vane FX closes. A microphone hears the whole room."><span class="dot" aria-hidden="true"></span>Listening: last 2 minutes, in memory until you Keep</span>
-      <button class="vb keep" onclick="vKeep(0)" title="Keep the phrase you just played">Keep</button>
-      <button class="vb quiet" onclick="vKeepMore()" aria-label="Keep more">Keep more</button>
-      <button class="vb" onclick="vOpenTakes()">Takes <span class="n" id="vTakeN"></span></button>
+      <button class="vb keep" data-on-click="vKeep(0)" title="Keep the phrase you just played">Keep</button>
+      <button class="vb quiet" data-on-click="vKeepMore()" aria-label="Keep more">Keep more</button>
+      <button class="vb" data-on-click="vOpenTakes()">Takes <span class="n" id="vTakeN"></span></button>
     </div>
   </div>
   <div id="vdesign">
@@ -873,12 +873,12 @@ input,textarea,[contenteditable]{ -webkit-user-select:text; user-select:text; -w
     <aside class="vcard" id="listen" aria-label="Listen"></aside>
   </div>
 </div>
-<div id="vsheet" onclick="if(event.target===this)vCloseSheet()"><div class="box" role="dialog" aria-modal="true">
-  <div class="bh"><h3 id="vSheetTitle"></h3><button class="vb" onclick="vCloseSheet()">Close</button></div>
+<div id="vsheet" data-on-click="if(event.target===this)vCloseSheet()"><div class="box" role="dialog" aria-modal="true">
+  <div class="bh"><h3 id="vSheetTitle"></h3><button class="vb" data-on-click="vCloseSheet()">Close</button></div>
   <div class="bb" id="vSheetBody"></div></div></div>
 
 <!-- Modal scrim (import/export + rename) -->
-<div class="scrim" id="scrim" onclick="if(event.target===this)closeModal()">
+<div class="scrim" id="scrim" data-on-click="if(event.target===this)closeModal()">
   <div class="modal" id="modal"></div>
 </div>
 
@@ -1377,17 +1377,17 @@ function voicePanel(){
   const osc=Math.round(state.patch.WaveguideOn)!==1;
   return `<div class="num" style="grid-column:1/-1;color:var(--vn-text);font-size:12px;padding-top:10px"><b>Voice</b> <span style="color:var(--vn-muted)">A voice on the audio input articulates the notes: the plugin's input, or in this browser version the Mic chip at the top (headphones please).</span></div>
        <div class="pslider" style="grid-column:1/-1"><div class="top"><span class="lbl">Voice tongue</span></div>
-         <div class="seg" style="width:100%">${["Off","On"].map((n,i)=>`<button class="${Math.round(state.patch.VoiceTongue||0)===i?'active':''}" onclick="setChoice('VoiceTongue',${i})" style="flex:1">${n}</button>`).join('')}</div>
+         <div class="seg" style="width:100%">${["Off","On"].map((n,i)=>`<button class="${Math.round(state.patch.VoiceTongue||0)===i?'active':''}" data-on-click="setChoice('VoiceTongue',JSON.parse(a[0]))" data-click-0="${i}" style="flex:1">${n}</button>`).join('')}</div>
          <div class="num" style="color:var(--vn-muted);font-size:12px;padding-top:5px">On: ${osc?'the oscillator is silent':'the reed stops'} while your mouth is closed and starts again at each consonant ("t", "k", "p"), so with no voice there is no sound. Each consonant also fires the Transient sample, if one is chosen. </div></div>`
     + `<div class="pslider" style="grid-column:1/-1"><div class="top"><span class="lbl">Voice pitch</span></div>
-         <div class="seg" style="width:100%">${["Off","Notes","Follow"].map((n,i)=>`<button class="${Math.round(state.patch.VoicePitch||0)===i?'active':''}" onclick="setChoice('VoicePitch',${i})" style="flex:1">${n}</button>`).join('')}</div>
+         <div class="seg" style="width:100%">${["Off","Notes","Follow"].map((n,i)=>`<button class="${Math.round(state.patch.VoicePitch||0)===i?'active':''}" data-on-click="setChoice('VoicePitch',JSON.parse(a[0]))" data-click-0="${i}" style="flex:1">${n}</button>`).join('')}</div>
          <div class="num" style="color:var(--vn-muted);font-size:12px;padding-top:5px">Your sung pitch plays the notes, with no MIDI needed. Notes: a new note at each sung note (after a consonant, or on a clear move), with some of your pitch's movement as bend. Follow: the instrument follows your pitch continuously, smoothed by Voice pitch slew, with no re-attacks.</div></div>`
     + pslider('VoicePitchSlew','Voice pitch slew','--vn-expr')
     + pslider('VoicePitchBend','Voice pitch bend','--vn-expr')
     + `<div class="num" style="grid-column:1/-1;color:var(--vn-muted);font-size:12px;padding:0 0 6px">How much of your pitch's wander around each note is heard: 0 locks to the note, 100% keeps every scoop and waver. Notes change at consonants, and between them only on a clear move.</div>`
     + pslider('VoiceTranspose','Voice transpose','--vn-expr')
     + `<div class="pslider" style="grid-column:1/-1"><div class="top"><span class="lbl">Voice MIDI out</span></div>
-         <div class="seg" style="width:100%">${["Off","On"].map((n,i)=>`<button class="${Math.round(state.patch.VoiceMidiOut||0)===i?'active':''}" onclick="setChoice('VoiceMidiOut',${i})" style="flex:1">${n}</button>`).join('')}</div>
+         <div class="seg" style="width:100%">${["Off","On"].map((n,i)=>`<button class="${Math.round(state.patch.VoiceMidiOut||0)===i?'active':''}" data-on-click="setChoice('VoiceMidiOut',JSON.parse(a[0]))" data-click-0="${i}" style="flex:1">${n}</button>`).join('')}</div>
          <div class="num" style="color:var(--vn-muted);font-size:12px;padding-top:5px">Sends what your voice plays out of the plugin on channel 1, for other instruments: the notes and bends (with Voice pitch on), loudness as CC2, vowel as CC74, each consonant's brightness as CC71.</div></div>`
     + pslider('VoiceVowel', osc ? 'Voice vowel (to Vowel filter)' : 'Voice vowel (to Mouth)','--vn-expr')
     + `<div class="num" style="grid-column:1/-1;color:var(--vn-muted);font-size:12px;padding:0 0 6px">${osc?'Your first two formants set the Vowel filter (F1 opens it, F2 fronts it) at this strength, with the loudness kept the same; it works whether or not that filter is on, and replaces its Open and Front.':'The two vowel resonances sit on your own first two formants (any vowel) while your mouth is open, at this strength, up to 10 dB; it replaces Mouth shape and Mouth strength.'} Off at 0. For more, route Voice Vowel (back to front, scaled to the range you use), Voice Level or Voice Brightness in the modulation matrix.</div>`
@@ -1400,7 +1400,7 @@ function voicePanel(){
 function windPanel(){
   return WIND.groups.map((g,gi)=>`<div class="num" style="grid-column:1/-1;color:var(--vn-text);font-size:12px;padding-top:10px"><b>${g.label}</b> <span style="color:var(--vn-muted)">${g.hint}</span></div>`
     + WIND.controls.filter(c=>c.group===g.id).map(c=>windSlider(c, gi%2 ? '--vn-breath' : '--vn-expr')).join('')).join('')
-    + `<div class="pslider" style="grid-column:1/-1"><div class="seg" style="width:100%"><button onclick="windReset()" style="flex:1">Reset character to default</button></div>
+    + `<div class="pslider" style="grid-column:1/-1"><div class="seg" style="width:100%"><button data-on-click="windReset()" style="flex:1">Reset character to default</button></div>
        <div class="num" style="color:var(--vn-muted);font-size:12px;padding-top:5px">Tuning and level are corrected as each control moves, to within about 10 cents. Embouchure, Reed Stiffness and the other MiniSax sliders do nothing in WindCore, so they are hidden here.</div></div>`;
 }
 function pslider(key,label,color="--vn-breath"){
@@ -1430,7 +1430,7 @@ function grpNote(name){
   if(name==='Voice' && !seen.voice) return voiceInUse() ? 'set, no voice heard yet' : 'connect a voice to use';
   if(name==='Synthetic breath' && seen.breath && Math.round(state.patch.SbMode)===1) return 'standing aside: breath is coming in';
   return ''; }
-function gh(name){ return `<div class="grp-head" onclick="toggleGroup('${name}')"><span class="eyebrow">${name} <span class="grp-note">${grpNote(name)}</span></span><span class="chev">${isColl(name)?'▸':'▾'}</span></div>`; }
+function gh(name){ return `<div class="grp-head" data-on-click="toggleGroup(a[0])" data-click-0="${name}"><span class="eyebrow">${name} <span class="grp-note">${grpNote(name)}</span></span><span class="chev">${isColl(name)?'▸':'▾'}</span></div>`; }
 function grp(name, hidden){ return `<div class="group ${isColl(name)?'collapsed':''}" data-grp="${name}"${hidden?' hidden':''}>${gh(name)}`; }
 function toggleGroup(name){
   const g=document.querySelector(`.group[data-grp="${name}"]`); collapsed[name]=!isColl(name);
@@ -1480,7 +1480,7 @@ function renderPatchLegacy(){   // the pre-redesign Patch tab (kept for referenc
   $('#tabbody').innerHTML=`<div class="params">
     ${grp('Sound source')}
       <div class="pslider" style="grid-column:1/-1">
-        <div class="seg" style="width:100%">${sourceChoices().map(([n,i])=>`<button class="${soundSource()===i?'active':''}" onclick="setSource(${i})" style="flex:1">${n}</button>`).join('')}</div>
+        <div class="seg" style="width:100%">${sourceChoices().map(([n,i])=>`<button class="${soundSource()===i?'active':''}" data-on-click="setSource(JSON.parse(a[0]))" data-click-0="${i}" style="flex:1">${n}</button>`).join('')}</div>
         <div class="num" style="color:var(--vn-muted);font-size:12px;padding-top:5px">${soundSource()===0
           ? 'The wavetable oscillator. Breath and the other sources shape it through the Modulation matrix.'
           : (REED_SAYS[state.reedModels[reedModel()]] || 'A reed model in this build. Breath blows the reed directly.')}
@@ -1492,21 +1492,21 @@ function renderPatchLegacy(){   // the pre-redesign Patch tab (kept for referenc
         <div class="top"><span class="lbl">Wavetable</span>
           <span class="num" id="wtFrame" style="color:var(--vn-text-2)">frame —</span></div>
         <div style="display:flex;gap:4px;flex-wrap:wrap;margin:3px 0">
-          <button class="btn" onclick="openLibraryBrowser()" title="Browse the factory wavetable library (CC0)">Library…</button>
-          <button class="btn" onclick="useBuiltinWavetable()" title="Revert to the built-in Harmonic Stack">Built-in</button>
-          <button class="btn ${morphSnap?'primary':''}" id="wtSnapBtn" onclick="toggleMorphSnap()" title="Snap Morph to exact frames">Snap</button>
-          <button class="btn ${state.wt.phaseAlign?'primary':''}" id="wtAlignBtn" onclick="toggleMorphAlign()" title="Phase-align morph — interpolate magnitudes so the morph never cancels (no effect on phase-coherent tables)">Phase-align</button>
-          <button class="btn" onclick="loadWavetableFile()">Load .wav…</button>
+          <button class="btn" data-on-click="openLibraryBrowser()" title="Browse the factory wavetable library (CC0)">Library…</button>
+          <button class="btn" data-on-click="useBuiltinWavetable()" title="Revert to the built-in Harmonic Stack">Built-in</button>
+          <button class="btn ${morphSnap?'primary':''}" id="wtSnapBtn" data-on-click="toggleMorphSnap()" title="Snap Morph to exact frames">Snap</button>
+          <button class="btn ${state.wt.phaseAlign?'primary':''}" id="wtAlignBtn" data-on-click="toggleMorphAlign()" title="Phase-align morph — interpolate magnitudes so the morph never cancels (no effect on phase-coherent tables)">Phase-align</button>
+          <button class="btn" data-on-click="loadWavetableFile()">Load .wav…</button>
         </div>
         <svg id="wtWave" viewBox="0 0 240 60" preserveAspectRatio="none" style="width:100%;height:58px;background:var(--vn-sub);border-radius:8px;margin-top:4px;display:block"></svg>
-        <svg id="wtStrip" viewBox="0 0 280 34" preserveAspectRatio="none" onclick="stripClick(event)" title="Table overview — click to jump" style="width:100%;height:32px;background:var(--vn-sub);border-radius:6px;margin-top:4px;display:block;cursor:pointer"></svg>
+        <svg id="wtStrip" viewBox="0 0 280 34" preserveAspectRatio="none" data-on-click="stripClick(event)" title="Table overview — click to jump" style="width:100%;height:32px;background:var(--vn-sub);border-radius:6px;margin-top:4px;display:block;cursor:pointer"></svg>
         <div class="num" id="wtInfo" style="color:var(--vn-muted);font-size:12px;padding-top:3px">${(state.wt.name||'Harmonic Stack')} · ${state.wt.frames||16} frames</div></div>
       ${pslider('Morph','Morph','--vn-slide')}${pslider('PW','Pulse Width','--vn-slide')}
       ${pslider('Fold','Wavefold','--vn-slide')}${pslider('Inharm','Inharmonicity','--vn-slide')}
       ${pslider('Sync','Sync (transpose)','--vn-slide')}
       ${pslider('Noise','Noise','--vn-slide')}
       <div class="pslider"><div class="top"><span class="lbl">Noise Type</span></div>
-        <div class="seg">${["White","Pink","Brown"].map((n,i)=>`<button class="${state.patch.NoiseType===i?'active':''}" onclick="setChoice('NoiseType',${i})">${n}</button>`).join('')}</div></div>
+        <div class="seg">${["White","Pink","Brown"].map((n,i)=>`<button class="${state.patch.NoiseType===i?'active':''}" data-on-click="setChoice('NoiseType',JSON.parse(a[0]))" data-click-0="${i}">${n}</button>`).join('')}</div></div>
     </div>
     ${grp('Reed: '+(state.reedModels[reedModel()]||'WindCore'), soundSource()===0)}
       ${Math.round(state.patch.WaveguideOn)===1 ? `
@@ -1520,7 +1520,7 @@ function renderPatchLegacy(){   // the pre-redesign Patch tab (kept for referenc
     ${grp('Synthetic breath', soundSource()===0)}
         <div class="pslider" style="grid-column:1/-1">
           <div class="top"><span class="lbl">Mode</span></div>
-          <div class="seg" style="width:100%">${["Off","Auto","Always"].map((n,i)=>`<button class="${Math.round(state.patch.SbMode)===i?'active':''}" onclick="setChoice('SbMode',${i})" style="flex:1">${n}</button>`).join('')}</div>
+          <div class="seg" style="width:100%">${["Off","Auto","Always"].map((n,i)=>`<button class="${Math.round(state.patch.SbMode)===i?'active':''}" data-on-click="setChoice('SbMode',JSON.parse(a[0]))" data-click-0="${i}" style="flex:1">${n}</button>`).join('')}</div>
           <div class="num" style="color:var(--vn-muted);font-size:12px;padding-top:5px">A sequencer, a piano roll and most keyboards send notes but no breath, so the reed gets nothing and stays silent. This blows it with an envelope instead. <b style="color:var(--vn-text)">Auto</b> steps aside as soon as a real breath, expression or pressure message arrives. It joins the same maximum as every other breath source, so it never overrides someone actually blowing — and a slur keeps one breath across several notes.</div>
         </div>
         ${Math.round(state.patch.SbMode)!==0 ? `
@@ -1533,26 +1533,26 @@ function renderPatchLegacy(){   // the pre-redesign Patch tab (kept for referenc
     </div>
     ${grp('Unison and chords')}
       <div class="pslider" style="grid-column:1/-1"><div class="top"><span class="lbl">Unison</span></div>
-        <div class="seg">${["1","2","3","4","6"].map((n,i)=>`<button class="${Math.round(state.patch.UniVox)===i?'active':''}" onclick="setChoice('UniVox',${i})">${n}</button>`).join('')}</div></div>
+        <div class="seg">${["1","2","3","4","6"].map((n,i)=>`<button class="${Math.round(state.patch.UniVox)===i?'active':''}" data-on-click="setChoice('UniVox',JSON.parse(a[0]))" data-click-0="${i}">${n}</button>`).join('')}</div></div>
       <div class="pslider" style="grid-column:1/-1"><div class="top"><span class="lbl">Unison mode</span></div>
-        <div class="seg">${["Detune","Chord"].map((n,i)=>`<button class="${Math.round(state.patch.UniMode)===i?'active':''}" onclick="setChoice('UniMode',${i})">${n}</button>`).join('')}</div></div>
+        <div class="seg">${["Detune","Chord"].map((n,i)=>`<button class="${Math.round(state.patch.UniMode)===i?'active':''}" data-on-click="setChoice('UniMode',JSON.parse(a[0]))" data-click-0="${i}">${n}</button>`).join('')}</div></div>
       ${Math.round(state.patch.UniMode)===1 ? chordSeqEditorHTML() : pslider('UniDet','Uni Detune','--vn-slide')}
       ${pslider('UniWid','Uni Width','--vn-slide')}
     </div>
     ${grp('Filter')}
       ${pslider('Cutoff','Cutoff','--vn-breath')}${pslider('Reso','Resonance','--vn-breath')}
       <div class="pslider"><div class="top"><span class="lbl">Mode</span></div>
-        <div class="seg">${["LP","BP","HP"].map((n,i)=>`<button class="${state.patch.Mode===i?'active':''}" onclick="setChoice('Mode',${i})">${n}</button>`).join('')}</div></div>
+        <div class="seg">${["LP","BP","HP"].map((n,i)=>`<button class="${state.patch.Mode===i?'active':''}" data-on-click="setChoice('Mode',JSON.parse(a[0]))" data-click-0="${i}">${n}</button>`).join('')}</div></div>
     </div>
     ${grp('Vowel filter')}
       <div class="pslider" style="grid-column:1/-1"><div class="top"><span class="lbl">On</span></div>
-        <div class="seg">${["Off","On"].map((n,i)=>`<button class="${Math.round(state.patch.VowelEn)===i?'active':''}" onclick="setChoice('VowelEn',${i})">${n}</button>`).join('')}</div></div>
+        <div class="seg">${["Off","On"].map((n,i)=>`<button class="${Math.round(state.patch.VowelEn)===i?'active':''}" data-on-click="setChoice('VowelEn',JSON.parse(a[0]))" data-click-0="${i}">${n}</button>`).join('')}</div></div>
       <div class="pslider" style="grid-column:1/-1"><div class="top"><span class="lbl">Mode</span></div>
-        <div class="seg">${["Vowel","Wah"].map((n,i)=>`<button class="${Math.round(state.patch.VowelMode)===i?'active':''}" onclick="setChoice('VowelMode',${i})">${n}</button>`).join('')}</div></div>
+        <div class="seg">${["Vowel","Wah"].map((n,i)=>`<button class="${Math.round(state.patch.VowelMode)===i?'active':''}" data-on-click="setChoice('VowelMode',JSON.parse(a[0]))" data-click-0="${i}">${n}</button>`).join('')}</div></div>
       ${Math.round(state.patch.VowelMode)===1
         ? pslider('Vowel','Sweep','--vn-breath')
         : `<div class="pslider" style="grid-column:1/-1"><div class="top"><span class="lbl">Cardinal vowels</span></div>
-            <div class="seg">${[['i',.05,1,0],['e',.30,.85,0],['a',1,.5,0],['o',.35,.10,.85],['u',.05,0,1],['y',.05,1,1],['ø',.30,.85,.9]].map(v=>`<button onclick="setVowelPreset(${v[1]},${v[2]},${v[3]})">${v[0]}</button>`).join('')}</div></div>
+            <div class="seg">${[['i',.05,1,0],['e',.30,.85,0],['a',1,.5,0],['o',.35,.10,.85],['u',.05,0,1],['y',.05,1,1],['ø',.30,.85,.9]].map(v=>`<button data-on-click="setVowelPreset(JSON.parse(a[0]),JSON.parse(a[1]),JSON.parse(a[2]))" data-click-0="${v[1]}" data-click-1="${v[2]}" data-click-2="${v[3]}">${v[0]}</button>`).join('')}</div></div>
            ${pslider('Vowel','Open (close→open)','--vn-breath')}${pslider('VowFront','Front (back→front)','--vn-breath')}${pslider('VowRound','Round','--vn-breath')}`}
       ${pslider('VowelAmt','Amount','--vn-breath')}${pslider('VowelBite','Bite','--vn-breath')}
       ${pslider('VowelMove','Move','--vn-breath')}
@@ -1567,25 +1567,25 @@ function renderPatchLegacy(){   // the pre-redesign Patch tab (kept for referenc
       ${pslider('Detune','Fine tune','--vn-pressure')}
       <div class="row2">
         <div class="pslider"><div class="top"><span class="lbl">Portamento mode</span></div>
-          <div class="seg">${["Time","Rate"].map((n,i)=>`<button class="${state.patch.GlideMode===i?'active':''}" onclick="setChoice('GlideMode',${i})">${n}</button>`).join('')}</div></div>
+          <div class="seg">${["Time","Rate"].map((n,i)=>`<button class="${state.patch.GlideMode===i?'active':''}" data-on-click="setChoice('GlideMode',JSON.parse(a[0]))" data-click-0="${i}">${n}</button>`).join('')}</div></div>
         <div class="pslider"><div class="top"><span class="lbl">Portamento curve</span></div>
-          <div class="seg">${["Lin","Exp","RC","Béz"].map((n,i)=>`<button class="${state.patch.GlideCurve===i?'active':''}" onclick="setChoice('GlideCurve',${i})">${n}</button>`).join('')}</div></div>
+          <div class="seg">${["Lin","Exp","RC","Béz"].map((n,i)=>`<button class="${state.patch.GlideCurve===i?'active':''}" data-on-click="setChoice('GlideCurve',JSON.parse(a[0]))" data-click-0="${i}">${n}</button>`).join('')}</div></div>
       </div>
       ${Math.round(state.patch.GlideCurve)===3?glideEditorHTML():''}
     </div>
     ${grp('Attack sample')}
       <div class="pslider" style="grid-column:1/-1"><div class="top"><span class="lbl">Sample</span>
           <span class="val num">${(state.transients||['None'])[Math.round(state.patch.TrChoice)]||'None'}</span></div>
-        <div class="seg" style="flex-wrap:wrap">${(state.transients||['None']).map((n,i)=>`<button class="${Math.round(state.patch.TrChoice)===i?'active':''}" onclick="trChoice(${i})">${n}</button>`).join('')}</div>
+        <div class="seg" style="flex-wrap:wrap">${(state.transients||['None']).map((n,i)=>`<button class="${Math.round(state.patch.TrChoice)===i?'active':''}" data-on-click="trChoice(JSON.parse(a[0]))" data-click-0="${i}">${n}</button>`).join('')}</div>
       </div>
       ${pslider('TrGain','Gain','--vn-vel')}${pslider('TrDecay','Decay','--vn-vel')}
       ${pslider('TrVar','Variation','--vn-vel')}${pslider('TrDyn','Dynamics','--vn-vel')}
       ${pslider('TrReso','Resonate','--vn-vel')}${pslider('TrDamp','Damping','--vn-vel')}
       ${pslider('TrMorph','Morph','--vn-vel')}
       <div class="pslider"><div class="top"><span class="lbl">Trigger</span></div>
-        <div class="seg">${["Always","Non-legato"].map((n,i)=>`<button class="${Math.round(state.patch.TrTrigger)===i?'active':''}" onclick="setChoice('TrTrigger',${i})">${n}</button>`).join('')}</div></div>
+        <div class="seg">${["Always","Non-legato"].map((n,i)=>`<button class="${Math.round(state.patch.TrTrigger)===i?'active':''}" data-on-click="setChoice('TrTrigger',JSON.parse(a[0]))" data-click-0="${i}">${n}</button>`).join('')}</div></div>
       <div class="pslider"><div class="top"><span class="lbl">Filter Route</span></div>
-        <div class="seg">${["Off","On"].map((n,i)=>`<button class="${Math.round(state.patch.TrFilt)===i?'active':''}" onclick="setChoice('TrFilt',${i})">${n}</button>`).join('')}</div></div>
+        <div class="seg">${["Off","On"].map((n,i)=>`<button class="${Math.round(state.patch.TrFilt)===i?'active':''}" data-on-click="setChoice('TrFilt',JSON.parse(a[0]))" data-click-0="${i}">${n}</button>`).join('')}</div></div>
     </div>
     <p class="fine-hint">Drag any slider to adjust · hold <kbd>Shift</kbd>/<kbd>Alt</kbd> or drag vertically for fine control · double-click the value to type · <kbd>↑</kbd><kbd>↓</kbd> to nudge · hover for ± steppers.</p>
   </div>`;
@@ -1650,20 +1650,20 @@ function renderMatrix(){
   const canAdd=state.slots.some(s=>s.src===0);
   const usedSrc=[...new Set(all.map(x=>SOURCES[x.s.src]))];
   const filterBtns=['all','active',...usedSrc].map(f=>
-    `<button class="${mmFilter===f?'active':''}" onclick="setMmFilter('${f}')">${f==='all'?'All':f==='active'?'Active':f}</button>`).join('');
+    `<button class="${mmFilter===f?'active':''}" data-on-click="setMmFilter(a[0])" data-click-0="${f}">${f==='all'?'All':f==='active'?'Active':f}</button>`).join('');
   let body;
   if(all.length===0){
     body=`<div class="empty-state"><div class="big">No routes yet</div><div>Add a route to map a source onto a destination.</div></div>
-      <div class="empty-add" onclick="addSlot()">+ add a route — pick source, destination, amount</div>`;
+      <div class="empty-add" data-on-click="addSlot()">+ add a route — pick source, destination, amount</div>`;
   } else {
     body=`<div class="slots">${shown.map(({s,i})=>slotRow(s,i)).join('')||'<div class="empty-state">No routes match this filter.</div>'}
-      ${canAdd?`<div class="empty-add" onclick="addSlot()">+ add a route</div>`:''}</div>`;
+      ${canAdd?`<div class="empty-add" data-on-click="addSlot()">+ add a route</div>`:''}</div>`;
   }
   $('#tabbody').innerHTML=`
     <div class="mm-toolbar">
       <span class="eyebrow" style="flex:1">Routes · ${all.length}/${NUM_SLOTS}</span>
       <div class="mm-filters">${filterBtns}</div>
-      ${canAdd?'<button class="btn primary" onclick="addSlot()">+ New route</button>':''}
+      ${canAdd?'<button class="btn primary" data-on-click="addSlot()">+ New route</button>':''}
     </div>
     ${body}
     <p class="fine-hint">Drag the amount bar · <kbd>Shift</kbd>/vertical for fine · double-click a number to type · toggle enables a route without deleting its settings.</p>`;
@@ -1719,8 +1719,8 @@ function curveEditorHTML(i){
   const s=state.slots[i],name=SOURCES[s.src],bip=curveIsBipolar(name),col=SRC_COLOR[name]||'--vn-muted',W=360,H=150,nA=anchorsForSlot(s).length;
   return `<div class="curve-ed" style="color:var(${col})">
     <div class="ce-head"><span class="lbl">Response curve</span>${bip?'<span class="biCh">bipolar ±1</span>':''}<span class="sp"></span>
-      <button class="pbtn" onclick="curveAddPoint(${i})" ${nA>=3?'disabled':''}>+ point</button>
-      <button class="pbtn" onclick="curveRemovePoint(${i})" ${nA<=1?'disabled':''}>− point</button></div>
+      <button class="pbtn" data-on-click="curveAddPoint(JSON.parse(a[0]))" data-click-0="${i}" ${nA>=3?'disabled':''}>+ point</button>
+      <button class="pbtn" data-on-click="curveRemovePoint(JSON.parse(a[0]))" data-click-0="${i}" ${nA<=1?'disabled':''}>− point</button></div>
     <svg class="curve-svg" data-slot="${i}" data-bip="${bip?1:0}" viewBox="0 0 ${W} ${H}" style="height:${H}px" preserveAspectRatio="none"></svg>
     <div class="ce-foot"><span class="hint">Drag a point to shape the response · amount × curve(source).${bip?' Negative input mirrors.':''}</span></div></div>`;
 }
@@ -1788,8 +1788,8 @@ Bridge.on('glideCurve',({anchors})=>{ if(Array.isArray(anchors)) state.glideAnch
 function glideEditorHTML(){
   return `<div class="curve-ed" style="color:var(--vn-pressure);grid-column:1/-1">
     <div class="ce-head"><span class="lbl">Glide trajectory · time → pitch</span><span class="sp"></span>
-      <button class="pbtn" onclick="glideAddPoint()" ${glideAnchors().length>=3?'disabled':''}>+ point</button>
-      <button class="pbtn" onclick="glideRemovePoint()" ${glideAnchors().length<=1?'disabled':''}>− point</button></div>
+      <button class="pbtn" data-on-click="glideAddPoint()" ${glideAnchors().length>=3?'disabled':''}>+ point</button>
+      <button class="pbtn" data-on-click="glideRemovePoint()" ${glideAnchors().length<=1?'disabled':''}>− point</button></div>
     <svg class="curve-svg glide-svg" viewBox="0 0 360 150" style="height:150px" preserveAspectRatio="none"></svg>
     <div class="ce-foot"><span class="hint">Shape how pitch travels from the old note to the new one over the glide time. Diagonal = linear.</span></div></div>`;
 }
@@ -1851,14 +1851,14 @@ function chordShapeGlyph(seqs,w,h){
 }
 function chordLibraryHTML(){
   const cards=(state.chordConfigs||[]).map(c=>`<div class="cshape ${c.name===chordCfgName?'sel':''}"
-      data-n="${escH(c.name)}" onclick="chordConfigLoad(this.dataset.n)" title="Load ${escH(c.name)}">
+      data-n="${escH(c.name)}" data-on-click="chordConfigLoad(this.dataset.n)" title="Load ${escH(c.name)}">
       <svg class="cgl" viewBox="0 0 110 42" preserveAspectRatio="none">${chordShapeGlyph(c.seqs,110,42)}</svg>
       <div class="cnm">${escH(c.name)}</div><div class="cmeta">${c.voices} voices</div></div>`).join('');
   return `<div class="clib">
     <div class="clib-head"><span class="t">Chord library</span>
-      <input type="text" placeholder="save as…" value="${escH(chordCfgName)}" oninput="chordCfgName=this.value" aria-label="shape name">
-      <button class="btn" onclick="chordConfigSave()" title="Save the current shape (intervals, voices, mode)">Save</button>
-      <button class="btn" onclick="chordConfigDelete()" title="Delete the named shape">✕</button></div>
+      <input type="text" placeholder="save as…" value="${escH(chordCfgName)}" data-on-input="chordCfgName=this.value" aria-label="shape name">
+      <button class="btn" data-on-click="chordConfigSave()" title="Save the current shape (intervals, voices, mode)">Save</button>
+      <button class="btn" data-on-click="chordConfigDelete()" title="Delete the named shape">✕</button></div>
     <div class="cshelf">${cards||'<span class="hint" style="padding:4px 2px">No saved shapes yet — name one and Save to start your library.</span>'}</div></div>`;
 }
 // ── Rotating-chord cell editor (R4 visualise rotation + R5 ratio/cents/semi) ──
@@ -1891,7 +1891,7 @@ function chordSeqEditorHTML(){
   if(nH===0) return `<div class="curve-ed" id="chordEd" style="grid-column:1/-1;color:var(--vn-slide)">${bar}
     <div class="ce-foot"><span class="hint">Chord mode needs 2+ unison voices — the extra voices play the rotating intervals. Load a shape above (or add a voice once you raise the count).</span></div></div>`;
   const vs=chordVoices(), rot=state.chordRot||0;
-  const seg=(m,l)=>`<button class="${chordDisp===m?'on':''}" onclick="chordSetDisp('${m}')">${l}</button>`;
+  const seg=(m,l)=>`<button class="${chordDisp===m?'on':''}" data-on-click="chordSetDisp(a[0])" data-click-0="${m}">${l}</button>`;
   let rows='';
   for(let vi=0;vi<nH;vi++){
     const v=vs[vi]||[], col=`var(${CHORD_VCOL[vi%CHORD_VCOL.length]})`, len=v.length;
@@ -1899,16 +1899,16 @@ function chordSeqEditorHTML(){
     let cells='';
     v.forEach((tok,si)=>{ const p=chordParseTok(tok); const below=p.cents<0;
       cells+=`<div class="ccell ${si===cur?'cur':''} ${below?'below':''}" style="color:${col}"
-        onclick="openChordPicker(${vi},${si})" title="Tap to change interval">
+        data-on-click="openChordPicker(JSON.parse(a[0]),JSON.parse(a[1]))" data-click-0="${vi}" data-click-1="${si}" title="Tap to change interval">
         <span class="rt">${chordFmtTok(p)}</span><span class="ct">${chordSubTok(p)}</span></div>`; });
-    if(len===0) cells=`<div class="ccell" style="color:${col};opacity:.6" onclick="chordStepAdd(${vi})" title="Add a step"><span class="rt">+</span><span class="ct">step</span></div>`;
+    if(len===0) cells=`<div class="ccell" style="color:${col};opacity:.6" data-on-click="chordStepAdd(JSON.parse(a[0]))" data-click-0="${vi}" title="Add a step"><span class="rt">+</span><span class="ct">step</span></div>`;
     rows+=`<div class="vrow">
       <div class="vname"><span class="vd" style="background:${col}"></span><span>Voice ${vi+2}<br><span class="vlen">loop ${len}</span></span></div>
       <div class="ctrack">${cells}</div>
       <div class="crowbtns">
-        <button onclick="chordStepAdd(${vi})" title="Add step">+</button>
-        <button onclick="chordStepDel(${vi})" title="Remove last step" ${len<=0?'disabled':''}>−</button>
-        <button onclick="chordVoiceDel(${vi})" title="Delete this voice">✕</button>
+        <button data-on-click="chordStepAdd(JSON.parse(a[0]))" data-click-0="${vi}" title="Add step">+</button>
+        <button data-on-click="chordStepDel(JSON.parse(a[0]))" data-click-0="${vi}" title="Remove last step" ${len<=0?'disabled':''}>−</button>
+        <button data-on-click="chordVoiceDel(JSON.parse(a[0]))" data-click-0="${vi}" title="Delete this voice">✕</button>
       </div></div>`;
   }
   const canAdd=Math.round(state.patch.UniVox)<4;
@@ -1916,16 +1916,16 @@ function chordSeqEditorHTML(){
     ${bar}
     <div class="chord-bar">
       <span class="crot">rotation <b>${rot}</b></span>
-      <button class="pbtn" onclick="chordResetRot()" title="Reset the rotation to step 1">⟲ Reset</button>
+      <button class="pbtn" data-on-click="chordResetRot()" title="Reset the rotation to step 1">⟲ Reset</button>
       <span class="sp"></span>
       <span class="lbl" style="font-size:9.5px">Show</span>
       <div class="cdisp">${seg('ratio','Ratio')}${seg('cents','Cents')}${seg('semi','Semi')}</div>
     </div>
     ${rows}
-    ${canAdd?`<button class="caddvoice" onclick="chordVoiceAdd()">+ Add harmony voice</button>`:''}
+    ${canAdd?`<button class="caddvoice" data-on-click="chordVoiceAdd()">+ Add harmony voice</button>`:''}
     <div class="craw"><span class="lbl2" title="Whole shape as one line: voices split by ; steps by ,">Seq</span>
       <input type="text" value="${escH(state.chordSeqs||'')}" placeholder="3/2,5/4,9/8 ; 5/4,4/3,3/2 ; 2/1"
-        oninput="chordRawApply(this.value)" onchange="renderPatch()" aria-label="one-line sequence" spellcheck="false"></div>
+        data-on-input="chordRawApply(this.value)" data-on-change="renderPatch()" aria-label="one-line sequence" spellcheck="false"></div>
     <div class="ce-foot"><span class="hint">Tap a step to set its interval — a just ratio above (<code>3/2</code>) or below (<code>2/3</code>) the played note, or plain semitones — or type the whole shape on the <b>Seq</b> line (voices split by <code>;</code>, steps by <code>,</code>). Each voice loops its own list; the rotation advances one step per played note and the lit cell follows it. Voice 1 is your melody.</span></div></div>`;
 }
 // Single-line entry: commit live to the engine (no re-render, so the cursor
@@ -1970,7 +1970,7 @@ function ensureChordPicker(){
   if(document.getElementById('cpick')) return;
   const sc=document.createElement('div'); sc.className='cscrim'; sc.id='cscrim'; sc.onclick=closeChordPicker;
   const pk=document.createElement('div'); pk.className='cpick'; pk.id='cpick';
-  pk.innerHTML=`<div class="ph"><span class="t">Choose interval</span><button class="x" onclick="closeChordPicker()">×</button></div>
+  pk.innerHTML=`<div class="ph"><span class="t">Choose interval</span><button class="x" data-on-click="closeChordPicker()">×</button></div>
     <div class="lim" id="cpLim">
       <button data-lim="all" class="on">All</button><button data-lim="3">3-limit</button>
       <button data-lim="5">5-limit</button><button data-lim="7">7-limit</button></div>
@@ -1978,7 +1978,7 @@ function ensureChordPicker(){
       <div class="cpcol"><span class="clbl">Above ▲</span><div class="cpgrid" id="cpUp"></div></div>
       <div class="cpcol"><span class="clbl" style="color:var(--vn-pressure)">Below ▼</span><div class="cpgrid" id="cpDn"></div></div></div>
     <div class="typ"><input type="text" id="cpType" placeholder="or type: 7  ·  3:2  ·  -5  ·  9/8" />
-      <button onclick="chordPickType()">Set</button></div>`;
+      <button data-on-click="chordPickType()">Set</button></div>`;
   document.body.appendChild(sc); document.body.appendChild(pk);
   pk.querySelector('#cpLim').onclick=e=>{ const b=e.target.closest('button'); if(!b)return;
     [...pk.querySelectorAll('#cpLim button')].forEach(x=>x.classList.remove('on')); b.classList.add('on');
@@ -1988,7 +1988,7 @@ function ensureChordPicker(){
 function renderChordPickerOpts(){
   const mk=(arr,dn)=>arr.filter(o=>cPickLim==='all'||o.lim==+cPickLim||o.lim===1).map(o=>{
     const c=1200*Math.log2(o.n/o.d);
-    return `<button class="popt ${dn?'dn':''}" onclick="chordPickRatio(${o.n},${o.d})">
+    return `<button class="popt ${dn?'dn':''}" data-on-click="chordPickRatio(JSON.parse(a[0]),JSON.parse(a[1]))" data-click-0="${o.n}" data-click-1="${o.d}">
       <span class="r">${o.n}/${o.d}</span><span class="nm">${o.nm}</span>
       <span class="c">${c>=0?'+':''}${c.toFixed(0)}¢</span></button>`; }).join('');
   document.getElementById('cpUp').innerHTML=mk(C_UP,false);
@@ -2025,21 +2025,21 @@ function slotRow(s,i){
     <div class="srccell">
       <div class="srctop">
         <span class="dot ${SRC_DOT[srcName]||''}"></span>
-        <select onchange="slotSet(${i},'src',+this.value)" aria-label="source">${SOURCES.map((n,k)=>`<option value="${k}" ${k===s.src?'selected':''}>${srcLabel(k)}</option>`).join('')}</select>
+        <select data-on-change="slotSet(JSON.parse(a[0]),'src',+this.value)" data-change-0="${i}" aria-label="source">${SOURCES.map((n,k)=>`<option value="${k}" ${k===s.src?'selected':''}>${srcLabel(k)}</option>`).join('')}</select>
       </div>
       <div style="display:flex;align-items:center;gap:8px">
-        <span class="cc ${BINDABLE[srcName]?'bindable':''}" ${BINDABLE[srcName]?`ondblclick="ccEdit(${i},'${srcName}',this)" title="double-click to rebind CC#"`:isAux?'title="bind in Controller setup"':''}>${ccTxt}</span>
+        <span class="cc ${BINDABLE[srcName]?'bindable':''}" ${BINDABLE[srcName]?`data-on-dblclick="ccEdit(JSON.parse(a[0]),a[1],this)" data-dblclick-0="${i}" data-dblclick-1="${srcName}" title="double-click to rebind CC#"`:isAux?'title="bind in Controller setup"':''}>${ccTxt}</span>
         <span class="rowmeter" style="flex:1"><span class="f" data-rowmeter="${srcName}" style="background:var(${col})"></span></span>
       </div>
     </div>
     <span class="arrow">→</span>
     <div class="destcell">
-      <select onchange="slotSet(${i},'dst',+this.value)" aria-label="destination" style="width:100%">${DESTS.map((n,k)=>`<option value="${k}" ${k===s.dst?'selected':''}>${n}</option>`).join('')}</select>
+      <select data-on-change="slotSet(JSON.parse(a[0]),'dst',+this.value)" data-change-0="${i}" aria-label="destination" style="width:100%">${DESTS.map((n,k)=>`<option value="${k}" ${k===s.dst?'selected':''}>${n}</option>`).join('')}</select>
       <div class="scalecell"><span class="xlbl">amount ×</span>
-        <select onchange="slotSet(${i},'scale',+this.value)" aria-label="scale source" title="scale this route's amount by another source (mod-of-mod)">${SOURCES.map((n,k)=>`<option value="${k}" ${k===(s.scale||0)?'selected':''}>${k===0?'source only':'× '+srcLabel(k)}</option>`).join('')}</select></div>
+        <select data-on-change="slotSet(JSON.parse(a[0]),'scale',+this.value)" data-change-0="${i}" aria-label="scale source" title="scale this route's amount by another source (mod-of-mod)">${SOURCES.map((n,k)=>`<option value="${k}" ${k===(s.scale||0)?'selected':''}>${k===0?'source only':'× '+srcLabel(k)}</option>`).join('')}</select></div>
     </div>
     <div class="amt">
-      <div class="head"><span>−1</span><span class="v num" ondblclick="slotType(${i},this)">${(pos?'+':'−')+mag.toFixed(2)}</span><span>+1</span></div>
+      <div class="head"><span>−1</span><span class="v num" data-on-dblclick="slotType(JSON.parse(a[0]),this)" data-dblclick-0="${i}">${(pos?'+':'−')+mag.toFixed(2)}</span><span>+1</span></div>
       <div class="bipolar" role="slider" aria-label="amount" style="color:var(${col})">
         <div class="fill" data-bipfill style="background:var(${col})"></div>
         <div class="center"></div>
@@ -2047,18 +2047,18 @@ function slotRow(s,i){
       </div>
     </div>
     <div class="slotctl">
-      <button class="curve-thumb ${curveOpen===i?'open':''}" data-cthumb="${i}" onclick="toggleCurve(${i})" aria-label="response curve" title="edit response curve" style="color:var(${col})">${curveThumb(s,srcName)}</button>
+      <button class="curve-thumb ${curveOpen===i?'open':''}" data-cthumb="${i}" data-on-click="toggleCurve(JSON.parse(a[0]))" data-click-0="${i}" aria-label="response curve" title="edit response curve" style="color:var(${col})">${curveThumb(s,srcName)}</button>
       <div class="slotctl-r">
         <div class="ar">
-          <span class="arf">↑<span class="arv" ondblclick="arEdit(${i},'atk',this)">${s.atk}</span>ms</span>
-          <span class="arf">↓<span class="arv" ondblclick="arEdit(${i},'rel',this)">${s.rel}</span>ms</span>
+          <span class="arf">↑<span class="arv" data-on-dblclick="arEdit(JSON.parse(a[0]),'atk',this)" data-dblclick-0="${i}">${s.atk}</span>ms</span>
+          <span class="arf">↓<span class="arv" data-on-dblclick="arEdit(JSON.parse(a[0]),'rel',this)" data-dblclick-0="${i}">${s.rel}</span>ms</span>
         </div>
-        <button class="tog ${s.on?'on':''}" onclick="slotSet(${i},'on',${s.on?0:1})" aria-label="enable route" title="${s.on?'enabled':'disabled'}"></button>
+        <button class="tog ${s.on?'on':''}" data-on-click="slotSet(JSON.parse(a[0]),'on',JSON.parse(a[1]))" data-click-0="${i}" data-click-1="${s.on?0:1}" aria-label="enable route" title="${s.on?'enabled':'disabled'}"></button>
         <div class="rowops">
-          <button title="Move up" onclick="slotMove(${i},-1)" ${slotCanMove(i,-1)?'':'disabled'}>↑</button>
-          <button title="Move down" onclick="slotMove(${i},1)" ${slotCanMove(i,1)?'':'disabled'}>↓</button>
-          <button title="Duplicate route" onclick="slotDuplicate(${i})" ${state.slots.some(x=>x.src===0)?'':'disabled'}>⧉</button>
-          <button class="del" title="Remove route" onclick="slotDelete(${i})">✕</button>
+          <button title="Move up" data-on-click="slotMove(JSON.parse(a[0]),-1)" data-click-0="${i}" ${slotCanMove(i,-1)?'':'disabled'}>↑</button>
+          <button title="Move down" data-on-click="slotMove(JSON.parse(a[0]),1)" data-click-0="${i}" ${slotCanMove(i,1)?'':'disabled'}>↓</button>
+          <button title="Duplicate route" data-on-click="slotDuplicate(JSON.parse(a[0]))" data-click-0="${i}" ${state.slots.some(x=>x.src===0)?'':'disabled'}>⧉</button>
+          <button class="del" title="Remove route" data-on-click="slotDelete(JSON.parse(a[0]))" data-click-0="${i}">✕</button>
         </div>
       </div>
     </div>
@@ -2185,29 +2185,29 @@ function renderPresets(){
   const ctrls=[...new Set(PRESETS.map(p=>p.ctrl).filter(Boolean))];
   const tags=[...new Set(PRESETS.flatMap(p=>p.tags||[]).filter(Boolean))];
   const scales=[...new Set(PRESETS.map(p=>p.scale).filter(Boolean))];
-  const f=(type,value,label,count)=>`<div class="filter ${pFilter.type===type&&pFilter.value===value?'on':''}" onclick="setPFilter('${type}','${value}')"><span>${label}</span><span class="c num">${count}</span></div>`;
+  const f=(type,value,label,count)=>`<div class="filter ${pFilter.type===type&&pFilter.value===value?'on':''}" data-on-click="setPFilter(a[0],a[1])" data-click-0="${type}" data-click-1="${value}"><span>${label}</span><span class="c num">${count}</span></div>`;
   const grp=(title,items)=> items.length?`<div class="filter-group"><span class="eyebrow">${title}</span>${items}</div>`:'';
   const list=PRESETS.map((p,i)=>({p,i})).filter(x=>pmatch(x.p));
-  const listHtml = list.length? list.map(({p,i})=>`<div class="preset-item ${i===selPreset?'sel':''}" data-idx="${i}" onclick="pickPreset(${i})">
+  const listHtml = list.length? list.map(({p,i})=>`<div class="preset-item ${i===selPreset?'sel':''}" data-idx="${i}" data-on-click="pickPreset(JSON.parse(a[0]))" data-click-0="${i}">
       <span class="glyph">${glyphSvg(i)}</span>
       <div><div class="nm">${p.name}</div><div class="tags">${p.tags.map(t=>`<span class="tag" style="background:var(${TAGC[t]||'--vn-muted'})">${t}</span>`).join('')}</div></div>
-      <span class="fav" onclick="event.stopPropagation();toggleFav(${i})">${p.fav?'★':'☆'}</span>
-      <span class="kebab" onclick="event.stopPropagation();toggleMenu(${i},this)">⋯<div class="menu" id="menu_${i}">
-        <button onclick="event.stopPropagation();renamePreset(${i})">Rename</button>
-        <button onclick="event.stopPropagation();duplicatePreset(${i})">Duplicate</button>
-        <button class="danger" onclick="event.stopPropagation();deletePreset(${i})">Delete</button></div></span>
+      <span class="fav" data-on-click="event.stopPropagation();toggleFav(JSON.parse(a[0]))" data-click-0="${i}">${p.fav?'★':'☆'}</span>
+      <span class="kebab" data-on-click="event.stopPropagation();toggleMenu(JSON.parse(a[0]),this)" data-click-0="${i}">⋯<div class="menu" id="menu_${i}">
+        <button data-on-click="event.stopPropagation();renamePreset(JSON.parse(a[0]))" data-click-0="${i}">Rename</button>
+        <button data-on-click="event.stopPropagation();duplicatePreset(JSON.parse(a[0]))" data-click-0="${i}">Duplicate</button>
+        <button class="danger" data-on-click="event.stopPropagation();deletePreset(JSON.parse(a[0]))" data-click-0="${i}">Delete</button></div></span>
     </div>`).join('')
     : `<div class="empty-state"><div class="big">No presets match</div><div>Clear filters or save a new patch.</div></div>`;
   $('#tabbody').innerHTML=`<div class="preset-grid">
     <div class="preset-side">
-      <input class="search" placeholder="search presets…" value="${pQuery}" oninput="pQuery=this.value;renderPresets()" />
+      <input class="search" placeholder="search presets…" value="${pQuery}" data-on-input="pQuery=this.value;renderPresets()" />
       ${PRESETS.some(p=>p.fav)?grp('Favorites',f('fav','1','★ Favorites',PRESETS.filter(p=>p.fav).length)):''}
       ${grp('Controller',ctrls.map(c=>f('ctrl',c,c,PRESETS.filter(p=>p.ctrl===c).length)).join(''))}
       ${grp('Tag',tags.map(t=>f('tag',t,t,PRESETS.filter(p=>(p.tags||[]).includes(t)).length)).join(''))}
       ${grp('Scale',scales.map(s=>f('scale',s,s,PRESETS.filter(p=>p.scale===s).length)).join(''))}
       <div style="display:flex;gap:8px;flex-wrap:wrap">
-        <button class="btn primary" onclick="savePreset()">+ Save current</button>
-        <button class="btn" onclick="importExport()">Import / Export</button>
+        <button class="btn primary" data-on-click="savePreset()">+ Save current</button>
+        <button class="btn" data-on-click="importExport()">Import / Export</button>
       </div>
     </div>
     <div class="preset-list">${listHtml}</div>
@@ -2238,7 +2238,7 @@ function savePreset(){
   const suggested = (PRESETS[selPreset] && PRESETS[selPreset].name) || '';
   openModal(`<h3>Save preset</h3><p>Name this patch — it is written to disk and shows up in the browser.</p>
     <input class="rn" id="spInp" placeholder="My Patch" value="${suggested.replace(/"/g,'&quot;')}" />
-    <div class="actions"><button class="btn" onclick="closeModal()">Cancel</button><button class="btn primary" onclick="commitSave()">Save</button></div>`);
+    <div class="actions"><button class="btn" data-on-click="closeModal()">Cancel</button><button class="btn primary" data-on-click="commitSave()">Save</button></div>`);
   setTimeout(()=>{ const e=$('#spInp'); if(e){ e.focus(); e.select(); e.onkeydown=ev=>{ if(ev.key==='Enter')commitSave(); }; } },30);
 }
 function commitSave(){ const v=$('#spInp').value.trim(); if(!v){ $('#spInp').focus(); return; }
@@ -2277,7 +2277,7 @@ function closeModal(){ $('#scrim').classList.remove('open'); }
 function renamePreset(i){
   openModal(`<h3>Rename preset</h3><p>Give this patch a memorable name.</p>
     <input class="rn" id="rnInp" value="${PRESETS[i].name}" />
-    <div class="actions"><button class="btn" onclick="closeModal()">Cancel</button><button class="btn primary" onclick="commitRename(${i})">Save</button></div>`);
+    <div class="actions"><button class="btn" data-on-click="closeModal()">Cancel</button><button class="btn primary" data-on-click="commitRename(JSON.parse(a[0]))" data-click-0="${i}">Save</button></div>`);
   setTimeout(()=>{const e=$('#rnInp');e.focus();e.select();e.onkeydown=ev=>{if(ev.key==='Enter')commitRename(i);};},30);
 }
 function commitRename(i){ const v=$('#rnInp').value.trim(); if(v){PRESETS[i].name=v; if(i===selPreset)$('#presetName').textContent=v; persistStandalonePresets();} closeModal(); renderPresets(); }
@@ -2287,7 +2287,7 @@ function importExport(){
   // state via requestExport/exportData/importState.
   openModal(`<h3>Export / Import patch</h3><p>Portable text of the <b>current patch</b> — every parameter. Copy to share, or paste a patch and Import.</p>
     <textarea id="ioTxt" placeholder="requesting current patch…"></textarea>
-    <div class="actions"><button class="btn" onclick="closeModal()">Close</button>${HAS_JUCE?'<button class="btn" onclick="importPresetFile()" title="Pick a .vanepreset file (Files, AirDrop, Finder); it is added to your presets and loaded">Import file…</button>':''}<button class="btn" onclick="copyIo()">Copy</button><button class="btn primary" onclick="applyIo()">Import</button></div>`);
+    <div class="actions"><button class="btn" data-on-click="closeModal()">Close</button>${HAS_JUCE?'<button class="btn" data-on-click="importPresetFile()" title="Pick a .vanepreset file (Files, AirDrop, Finder); it is added to your presets and loaded">Import file…</button>':''}<button class="btn" data-on-click="copyIo()">Copy</button><button class="btn primary" data-on-click="applyIo()">Import</button></div>`);
   Bridge.send('requestExport');
   if(!HAS_JUCE){ const t=$('#ioTxt'); if(t)t.value='(export reflects the live patch when running inside the plugin)'; }
 }
@@ -2295,7 +2295,7 @@ function importExport(){
 // also opens inside an AUv3 on iPadOS. The plugin copies the file into its presets and
 // loads it, then pushes the new state and preset list.
 function importPresetFile(){ closeModal(); Bridge.send('importPresetFile'); }
-Bridge.on('presetImportResult',({ok})=>{ if(!ok) openModal(`<h3>Import preset</h3><p>That file isn't a Vane preset (or couldn't be read).</p><div class="actions"><button class="btn primary" onclick="closeModal()">OK</button></div>`); });
+Bridge.on('presetImportResult',({ok})=>{ if(!ok) openModal(`<h3>Import preset</h3><p>That file isn't a Vane preset (or couldn't be read).</p><div class="actions"><button class="btn primary" data-on-click="closeModal()">OK</button></div>`); });
 function copyIo(){ const t=$('#ioTxt'); t.select(); try{document.execCommand('copy');}catch(e){} }
 function applyIo(){ const t=$('#ioTxt').value.trim(); if(t){ Bridge.send('importState',{text:t}); state.dirty=true; closeModal(); } }
 
@@ -2330,7 +2330,7 @@ function closeMenus(){ document.querySelectorAll('.menu.open').forEach(x=>x.clas
 function openPresetMenu(e){ if(e)e.stopPropagation(); const m=$('#presetMenu'); const willOpen=!m.classList.contains('open');
   closeMenus(); if(!willOpen) return;
   m.innerHTML = PRESETS.length
-    ? PRESETS.map((p,i)=>`<button onclick="event.stopPropagation();pickPreset(${i});closeMenus()">${i===selPreset?'● ':'&nbsp;&nbsp;&nbsp;'}${p.name}</button>`).join('')
+    ? PRESETS.map((p,i)=>`<button data-on-click="event.stopPropagation();pickPreset(JSON.parse(a[0]));closeMenus()" data-click-0="${i}">${i===selPreset?'● ':'&nbsp;&nbsp;&nbsp;'}${p.name}</button>`).join('')
     : '<button disabled>No presets</button>';
   m.classList.add('open'); }
 // Controller chip → opens the Controllers / profile setup (binding + MIDI-learn).
@@ -2457,7 +2457,7 @@ function loadProfileByName(name){ if(!name)return; state.profileName=name; updat
 function saveProfileAs(){
   openModal(`<h3>Save rig</h3><p>Reusable across patches — the controllers you play through Vane and what they send.</p>
     <input class="rn" id="pfInp" value="${(state.profileName||'').replace(/"/g,'&quot;')}" placeholder="My Rig" />
-    <div class="actions"><button class="btn" onclick="renderControllers()">Cancel</button><button class="btn primary" onclick="commitProfileSave()">Save</button></div>`);
+    <div class="actions"><button class="btn" data-on-click="renderControllers()">Cancel</button><button class="btn primary" data-on-click="commitProfileSave()">Save</button></div>`);
   setTimeout(()=>{const e=$('#pfInp');if(e){e.focus();e.select();e.onkeydown=ev=>{if(ev.key==='Enter')commitProfileSave();};}},30);
 }
 function commitProfileSave(){ const v=$('#pfInp').value.trim(); if(!v){$('#pfInp').focus();return;} Bridge.send('saveProfile',{name:v}); state.profileName=v; updateCtrlPill(); renderControllers(); }
@@ -2470,14 +2470,14 @@ function ctrlNote(name){ const c=catEntry(name); return c&&c.note?`<p class="fin
 function instCard(it,i,n){
   return `<div style="margin-top:10px">
     <div class="ctrl-row" style="border:none">
-      <select class="ctrl-lbl" style="grid-column:1/3;width:auto" onchange="setInstanceCtrl(${i},this.value)">${ctrlOpts(it.ctrl)}</select>
-      ${n>1?`<button class="btn" onclick="removeInstance(${i})">Remove</button>`:''}
+      <select class="ctrl-lbl" style="grid-column:1/3;width:auto" data-on-change="setInstanceCtrl(JSON.parse(a[0]),this.value)" data-change-0="${i}">${ctrlOpts(it.ctrl)}</select>
+      ${n>1?`<button class="btn" data-on-click="removeInstance(JSON.parse(a[0]))" data-click-0="${i}">Remove</button>`:''}
     </div>
     <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:2px 0 4px">
       <span class="num" style="color:var(--vn-muted)">Role</span>
-      <button class="btn ${it.notes?'primary':''}" onclick="toggleRole(${i},'notes')" title="Contributes sounding notes">Notes</button>
-      <button class="btn ${it.mod?'primary':''}" onclick="toggleRole(${i},'mod')" title="Contributes modulation">Mod</button>
-      <span class="num" style="color:var(--vn-muted)">ch <input class="ctrl-cc num" style="width:60px" value="${(it.ch||'any').replace(/"/g,'&quot;')}" onchange="setInstanceCh(${i},this.value)" title="channel / zone match — e.g. 1, 2-16, any" /></span>
+      <button class="btn ${it.notes?'primary':''}" data-on-click="toggleRole(JSON.parse(a[0]),'notes')" data-click-0="${i}" title="Contributes sounding notes">Notes</button>
+      <button class="btn ${it.mod?'primary':''}" data-on-click="toggleRole(JSON.parse(a[0]),'mod')" data-click-0="${i}" title="Contributes modulation">Mod</button>
+      <span class="num" style="color:var(--vn-muted)">ch <input class="ctrl-cc num" style="width:60px" value="${(it.ch||'any').replace(/"/g,'&quot;')}" data-on-change="setInstanceCh(JSON.parse(a[0]),this.value)" data-change-0="${i}" title="channel / zone match — e.g. 1, 2-16, any" /></span>
     </div>
     ${ctrlNote(it.ctrl)}</div>`;
 }
@@ -2489,14 +2489,14 @@ function renderControllers(){
   const anyBreath = insts.some(it=>{const c=catEntry(it.ctrl); return c && typeof c.breathCC==='number';});
   const breathRow = !anyBreath ? '' : `<div class="ctrl-row">
       <span class="meter-label"><span class="dot breath"></span>Breath</span>
-      <span class="num" style="color:var(--vn-muted)">CC <input class="ctrl-cc num" type="number" min="0" max="127" value="${state.cc.Breath??2}" onchange="breathCCedit(this.value)" /></span>
+      <span class="num" style="color:var(--vn-muted)">CC <input class="ctrl-cc num" type="number" min="0" max="127" value="${state.cc.Breath??2}" data-on-change="breathCCedit(this.value)" /></span>
       <span class="num" style="color:var(--vn-muted)">CC2 default · CC11 on some winds</span></div>`;
   const auxRows=state.aux.map((a,i)=>{
     const learning=learnAux===i;
     return `<div class="ctrl-row">
-      <input class="ctrl-lbl" value="${(a.label||('Aux '+(i+1))).replace(/"/g,'&quot;')}" onchange="auxLabel(${i},this.value)" />
-      <span class="num" style="color:var(--vn-muted)">CC <input class="ctrl-cc num" type="number" min="0" max="127" value="${a.cc||0}" onchange="auxCC(${i},this.value)" /></span>
-      <button class="btn ${learning?'primary':''}" onclick="auxLearnToggle(${i})">${learning?'Listening… move a control':'Learn'}</button>
+      <input class="ctrl-lbl" value="${(a.label||('Aux '+(i+1))).replace(/"/g,'&quot;')}" data-on-change="auxLabel(JSON.parse(a[0]),this.value)" data-change-0="${i}" />
+      <span class="num" style="color:var(--vn-muted)">CC <input class="ctrl-cc num" type="number" min="0" max="127" value="${a.cc||0}" data-on-change="auxCC(JSON.parse(a[0]),this.value)" data-change-0="${i}" /></span>
+      <button class="btn ${learning?'primary':''}" data-on-click="auxLearnToggle(JSON.parse(a[0]))" data-click-0="${i}">${learning?'Listening… move a control':'Learn'}</button>
     </div>`;
   }).join('');
   const pOpts=`<option value="">— unsaved —</option>`+state.profiles.map(n=>`<option ${n===state.profileName?'selected':''}>${n}</option>`).join('');
@@ -2505,12 +2505,12 @@ function renderControllers(){
     <p>A <b>rig</b> is what you're playing through Vane — one or more controllers. Each adds per-note MPE plus its global controls; assign extras to <b>Aux</b> and route in the Matrix. <b>Notes</b> / <b>Mod</b> per channel are live: e.g. a sequencer on ch 1 (Notes only) + a wind on ch 2 (Mod only) = the sequencer's notes shaped by breath.</p>
     <div class="ctrl-sec" style="margin-top:0"><span class="eyebrow">Rig</span>
       <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
-        <select class="ctrl-lbl" style="width:auto" onchange="loadProfileByName(this.value)">${pOpts}</select>
-        <button class="btn" onclick="saveProfileAs()">Save as…</button>
-        ${state.profileName?'<button class="btn" onclick="saveProfileCur()">Save</button><button class="btn" onclick="deleteProfileCur()">Delete</button>':''}
+        <select class="ctrl-lbl" style="width:auto" data-on-change="loadProfileByName(this.value)">${pOpts}</select>
+        <button class="btn" data-on-click="saveProfileAs()">Save as…</button>
+        ${state.profileName?'<button class="btn" data-on-click="saveProfileCur()">Save</button><button class="btn" data-on-click="deleteProfileCur()">Delete</button>':''}
       </div></div>
     <div class="ctrl-sec"><span class="eyebrow">Controllers</span>${instCards}
-      <div style="margin-top:10px"><button class="btn" onclick="addInstance()">+ Add controller</button></div></div>
+      <div style="margin-top:10px"><button class="btn" data-on-click="addInstance()">+ Add controller</button></div></div>
     <div class="ctrl-sec"><span class="eyebrow">Per-note (MPE)</span>${perNote}</div>
     ${breathRow?`<div class="ctrl-sec"><span class="eyebrow">Global</span>${breathRow}</div>`:''}
     <div class="ctrl-sec"><span class="eyebrow">Aux — assignable global sources</span>${auxRows}
@@ -2518,11 +2518,11 @@ function renderControllers(){
     <div class="ctrl-sec"><span class="eyebrow">Diagnostics · MIDI probe</span>
       <p class="fine-hint">What can Vane see about incoming MIDI here? — the channels the host routes to us, the named sources the system exposes, and two <b>test input ports</b> Vane publishes ("Vane Notes" / "Vane Mod"). Route a source to one in your host's matrix (AUM, apeMatrix…) and watch its counter — that's the port-as-role idea, live. Stop removes the ports.</p>
       <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px">
-        <button class="btn ${probeRunning?'primary':''}" onclick="toggleProbe()">${probeRunning?'Stop probe':'Start MIDI probe'}</button>
-        <button class="btn" onclick="resetProbe()">Reset counts</button>
+        <button class="btn ${probeRunning?'primary':''}" data-on-click="toggleProbe()">${probeRunning?'Stop probe':'Start MIDI probe'}</button>
+        <button class="btn" data-on-click="resetProbe()">Reset counts</button>
       </div>
       <div id="probeOut" class="num" style="font-size:12px;line-height:1.7;color:var(--vn-muted)">${probeReadout()}</div></div>
-    <div class="actions"><button class="btn primary" onclick="closeControllers()">Done</button></div>`);
+    <div class="actions"><button class="btn primary" data-on-click="closeControllers()">Done</button></div>`);
 }
 function probeReadout(){
   const p=state.probe;
@@ -2779,7 +2779,7 @@ Bridge.on('transientList',({names})=>{ if(Array.isArray(names)&&names.length){ s
   if(tab==='patch') renderPatch(); } });
 function renderLibRows(el){
   el.innerHTML=(state.library||[]).map(t=>`
-    <div class="lib-row ${t.active?'active':''}" onclick="pickLibTable('${t.id}')">
+    <div class="lib-row ${t.active?'active':''}" data-on-click="pickLibTable(a[0])" data-click-0="${t.id}">
       <div><div class="lr-title">${t.title}${t.active?' ◆':''}</div>
         <div class="lr-meta">${t.frameCount} frames · ${MORPH_INTENT_LABELS[t.morphIntent]||t.morphIntent} · ${t.family}</div>
       </div>
@@ -2798,7 +2798,7 @@ function openLibraryBrowser(){
     <div id="libRows" class="lib-list">${(state.library||[]).length===0
       ? '<p style="color:var(--vn-muted);font-size:12px">Loading…</p>'
       : ''}</div>
-    <div class="actions"><button class="btn primary" onclick="closeModal()">Done</button></div>`);
+    <div class="actions"><button class="btn primary" data-on-click="closeModal()">Done</button></div>`);
   const el=$('#libRows'); if(el) renderLibRows(el);
 }
 function toggleMorphAlign(){ state.wt.phaseAlign=!state.wt.phaseAlign;
@@ -2939,17 +2939,17 @@ state.aux = AUX.map((a,i)=>({label:a,cc:0}));   // default until controllerState
 // Single-tap typed entry on touch (Claude Design, area 6). The value fields open
 // number editors via ondblclick, which is unreliable on touch; bridge tap→edit
 // for coarse pointers only, leaving desktop double-click untouched. Drag controls
-// set their dblclick in JS (no [ondblclick] attribute), so a tap that begins a
+// set their dblclick in JS (no data-on-dblclick attribute), so a tap that begins a
 // drag can't accidentally open an editor.
 (function(){
   const coarse = matchMedia('(pointer:coarse)').matches || ('ontouchstart' in window);
   if(!coarse) return;
   document.documentElement.classList.add('is-touch');
   document.addEventListener('click', e=>{
-    const el=e.target.closest('[ondblclick]'); if(!el) return;
+    const el=e.target.closest('[data-on-dblclick]'); if(!el) return;
     if(el.querySelector('input')) return;            // already editing
     e.preventDefault(); e.stopPropagation();
-    if(typeof el.ondblclick==='function') el.ondblclick.call(el, e);
+    runPageHandler(el, 'dblclick', e);
   }, true);
 })();
 // Install the Focus reflow (one-pane-at-a-time on ≤860px / AUv3; desktop grid
@@ -3124,14 +3124,14 @@ function markRoutes(){ document.querySelectorAll('#tabbody .vc[data-pk]').forEac
 // ── Control builders (text behind a tap on the name; one line of ends, value, dim reason).
 function vctl(key,color='--vn-breath'){ const i=ctlInfo(key);
   return `<div class="pslider vc" data-pk="${key}">
-    <div class="top"><button class="lbl" onclick="vInfo('${key}')" aria-label="${escH(i.label)}: what it does">${escH(i.label)} <span class="rt"></span></button>
+    <div class="top"><button class="lbl" data-on-click="vInfo(a[0])" data-click-0="${key}" aria-label="${escH(i.label)}: what it does">${escH(i.label)} <span class="rt"></span></button>
       <span class="valwrap"><button class="stepper" data-step="-1" aria-label="decrease ${escH(i.label)}">−</button>
         <span class="val num" tabindex="0">…</span><button class="stepper" data-step="1" aria-label="increase ${escH(i.label)}">+</button></span></div>
     <div class="track" role="slider" aria-label="${escH(i.label)}${i.lo?', from '+escH(i.lo)+' to '+escH(i.hi):''}"><div class="fill" style="background:var(${color})"></div><div class="thumb" style="border-color:var(${color})"></div></div>
     <div class="ends"><span>${escH(i.lo)}</span><span class="why"></span><span>${escH(i.hi)}</span></div></div>`; }
 function vchoice(key,opts){ const c=CHOICE[key]; const names=opts||c[1]; const cur=Math.round(state.patch[key]||0);
-  return `<div class="dchoice" data-ck="${key}"><button class="lbl vc-lbl" style="border:0;background:none;padding:0;min-height:32px;cursor:pointer;font:inherit;font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.08em;color:var(--vn-text)" onclick="vInfo('${key}')">${escH(c[0])}</button>
-    <div class="vseg">${names.map((n,i)=>`<button class="${cur===i?'active':''}" onclick="vChoose('${key}',${i})">${escH(n)}</button>`).join('')}</div></div>`; }
+  return `<div class="dchoice" data-ck="${key}"><button class="lbl vc-lbl" style="border:0;background:none;padding:0;min-height:32px;cursor:pointer;font:inherit;font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.08em;color:var(--vn-text)" data-on-click="vInfo(a[0])" data-click-0="${key}">${escH(c[0])}</button>
+    <div class="vseg">${names.map((n,i)=>`<button class="${cur===i?'active':''}" data-on-click="vChoose(a[0],JSON.parse(a[1]))" data-click-0="${key}" data-click-1="${i}">${escH(n)}</button>`).join('')}</div></div>`; }
 function vChoose(key,i){ setChoice(key,i); }   // a deliberate choice may change what is drawn (setChoice re-renders)
 function offLine(what){ return `<p class="dline">${what} is off; turn it on to see its controls.</p>`; }
 function group(label,body,hint){ return `<div class="dgroup"><span class="eyebrow">${escH(label)}</span>${body}</div>`; }
@@ -3184,8 +3184,8 @@ function vSnapshot(){ const d=new Date(); const n=V.snaps.length+1;
   V.snaps.push({name:'Snapshot '+n,at:d.toTimeString().slice(0,5),data:vCapture()}); vPaintTop(); vOpenSnaps(); }
 function vOpenSnaps(){ vSheet('Snapshots of '+escH(V.soundName||'this Sound'), V.snaps.length
   ? `<div class="vrows">${V.snaps.map((s,i)=>`<div class="vrow"><div class="t"><b>${escH(s.name)}</b><span>${s.at}</span></div>
-      <button class="vb" onclick="vApply(V.snaps[${i}].data,true);markDirty();vCloseSheet()">Restore</button>
-      <button class="vb quiet" onclick="vApply(V.snaps[${i}].data,true);vCloseSheet();savePreset()">Save as a Sound</button></div>`).join('')}</div>
+      <button class="vb" data-on-click="vApply(V.snaps[JSON.parse(a[0])].data,true);markDirty();vCloseSheet()" data-click-0="${i}">Restore</button>
+      <button class="vb quiet" data-on-click="vApply(V.snaps[JSON.parse(a[0])].data,true);vCloseSheet();savePreset()" data-click-0="${i}">Save as a Sound</button></div>`).join('')}</div>
      <p class="dline" style="margin-top:12px">Snapshots last until Vane closes. Restoring one is a step you can undo.</p>`
   : '<p class="dline">No snapshots yet.</p>'); }
 
@@ -3244,7 +3244,7 @@ function vRenderPlay(){ if(!$('#vplay')) return; const S=soundSummary(), m=setMe
   vBuildLive(); vBuildPerf(); vBuildRange();
   $('#vSetBtn').textContent=setName()+' · '+(pos>=0?(pos+1)+' of '+m.length:m.length+' Sounds');
   { const quick=(V.favs.length?V.favs:V.recent).filter(n=>n!==cur&&PRESETS.some(p=>p.name===n)).slice(0,5);
-    $('#vQuick').innerHTML=quick.map(n=>`<button class="vb quiet" onclick="loadSoundByName(${JSON.stringify(n).replace(/"/g,'&quot;')})">${V.favs.includes(n)?'★ ':''}<span>${escH(n)}</span></button>`).join(''); }
+    $('#vQuick').innerHTML=quick.map(n=>`<button class="vb quiet" data-on-click="loadSoundByName(JSON.parse(a[0]))" data-click-0="${JSON.stringify(n).replace(/"/g,'&quot;')}">${V.favs.includes(n)?'★ ':''}<span>${escH(n)}</span></button>`).join(''); }
   vPaintTop(); vPaintLights(); vPaintLive(); vPaintPerf(); vPaintRange(); }   // painted once even when nothing is arriving
 function diffText(o,S){ const d=[]; if(o.source!==S.source) d.push(o.source); if(o.tuning!==S.tuning) d.push(o.tuning);
   if(!!o.mpe!==!!S.mpe) d.push(o.mpe?'per-note bend':'bend from the controller'); if(o.playedBy!==S.playedBy) d.push('by '+o.playedBy);
@@ -3378,8 +3378,8 @@ const _tickMeters=tickMeters; tickMeters=function(){ _tickMeters(); vTick(); };
 // ── Design: sections ────────────────────────────────────────────────────
 const SECTIONS=[['playedby','Played by'],['source','Source'],['shape','Shape'],['space','Space'],['movement','Movement'],['playing','Playing'],['tuning','Tuning']];
 function vSection(s){ V.section=s; lsSet('vane.section',s);
-  $('#dsecs').innerHTML=SECTIONS.map(([id,n])=>`<button class="vb ${id===s?'on':''}" onclick="vSection('${id}')">${n}</button>`).join('')
-    +`<span style="flex:1"></span><button class="vb quiet ${s==='library'?'on':''}" onclick="vSection('library')">Sound library</button>`;
+  $('#dsecs').innerHTML=SECTIONS.map(([id,n])=>`<button class="vb ${id===s?'on':''}" data-on-click="vSection(a[0])" data-click-0="${id}">${n}</button>`).join('')
+    +`<span style="flex:1"></span><button class="vb quiet ${s==='library'?'on':''}" data-on-click="vSection('library')">Sound library</button>`;
   tab=s==='movement'?'matrix':s==='library'?'presets':'patch'; render(); }
 function secHead(t,extra=''){ return `<div class="dsec-title"><h2>${t}</h2>${extra}</div>`; }
 function renderDesign(){ if(tab!=='patch') return; const el=$('#tabbody'); if(!el) return; const sc=el.scrollTop;
@@ -3395,7 +3395,7 @@ function renderDesign(){ if(tab!=='patch') return; const el=$('#tabbody'); if(!e
   updateDims(); markRoutes(); el.scrollTop=sc; }
 function sbCtls(){ return Math.round(state.patch.SbMode)===0?offLine('Keyboard breath'):vctl('SbAtk')+vctl('SbDec')+vctl('SbSus')+vctl('SbRel'); }
 function secPlayedBy(){ const pb=V.playedBy||derivePlayedBy(), P=state.patch;
-  const chooser=`<div class="vseg" style="margin-bottom:14px">${Object.keys(PLAYED).map(k=>`<button class="${k===pb?'active':''}" onclick="V.playedBy='${k}';renderDesign()">${k==='mpe'?'MPE touch':k==='voice'&&isFx()?'Audio in':k[0].toUpperCase()+k.slice(1)}</button>`).join('')}</div>`;
+  const chooser=`<div class="vseg" style="margin-bottom:14px">${Object.keys(PLAYED).map(k=>`<button class="${k===pb?'active':''}" data-on-click="V.playedBy=a[0];renderDesign()" data-click-0="${k}">${k==='mpe'?'MPE touch':k==='voice'&&isFx()?'Audio in':k[0].toUpperCase()+k.slice(1)}</button>`).join('')}</div>`;
   let body='';
   if(pb==='breath'){ const vca=state.slots.find(s=>SOURCES[s.src]==='Breath'&&DESTS[s.dst]==='VCA'&&s.on);
     const later='<span class="later">set in Flue; Vane has none of its own yet</span>';
@@ -3412,10 +3412,10 @@ function secPlayedBy(){ const pb=V.playedBy||derivePlayedBy(), P=state.patch;
     const rows=state.slots.map((s,i)=>({s,i})).filter(x=>x.s.src>0&&['Pressure','Slide','Pitchbend','Velocity'].includes(SOURCES[x.s.src]));
     body=group('Per note',`<p style="font-size:15px;line-height:1.6;margin:0 0 12px">${per.length?per.map(escH).join(' · '):'No per-note routes yet'}</p>
       <p class="dline">Each note is its own reed: pressure blows it, slide and bend belong to that note.</p>`
-      +`<div class="dchoice"><span class="lbl">Voices</span><div class="vseg"><button class="${mono?'active':''}" onclick="if(!mono)toggleMono();renderDesign()">Mono</button><button class="${!mono?'active':''}" onclick="if(mono)toggleMono();renderDesign()">Poly (one voice per note)</button></div></div>`)
+      +`<div class="dchoice"><span class="lbl">Voices</span><div class="vseg"><button class="${mono?'active':''}" data-on-click="if(!mono)toggleMono();renderDesign()">Mono</button><button class="${!mono?'active':''}" data-on-click="if(mono)toggleMono();renderDesign()">Poly (one voice per note)</button></div></div>`)
       +group('Bend',vctl('PBRange','--vn-bend')+vctl('PBRangeStd','--vn-bend'))
       +`<div class="dgroup" style="column-span:all"><span class="eyebrow">Per-note routes</span><div class="slots">${rows.map(({s,i})=>slotRow(s,i)).join('')}</div>
-        <button class="vb" onclick="vSection('movement')">All routes and new ones, in Movement</button></div>`;
+        <button class="vb" data-on-click="vSection('movement')">All routes and new ones, in Movement</button></div>`;
     V._wireSlots=rows.map(r=>r.i);
   } else { body=audioInLine()+group('Voice',vchoice('VoiceTongue')+vchoice('VoicePitch')+(Math.round(P.VoicePitch||0)===0?offLine('Voice pitch'):vctl('VoicePitchSlew','--vn-expr')+vctl('VoicePitchBend','--vn-expr')+vctl('VoiceTranspose','--vn-expr')))
       +group('What the voice shapes',vctl('VoiceVowel','--vn-expr')+(isReed()?vctl('VoiceUpper','--vn-expr'):'')+vctl('VoiceBreath','--vn-expr')+(isReed()?vctl('VoiceChiff','--vn-expr'):'')+vchoice('VoiceMidiOut'))
@@ -3427,37 +3427,37 @@ function secPlayedBy(){ const pb=V.playedBy||derivePlayedBy(), P=state.patch;
 // at 0 (Vane's defaults), the input is heard by the tracker but changes nothing in the sound.
 function audioInLine(){ const heard=now()-V.lastVoice<10000;
   const state_=`<p style="font-size:15px;line-height:1.6;margin:0 0 8px"><b>Audio in:</b> ${heard?'a voice is heard':'nothing heard on the input yet'}${voiceInUse()?'':' · nothing follows it yet'}</p>`;
-  return `<div class="dgroup" style="column-span:all">${state_}${voiceInUse()?'':`<button class="vb" onclick="followInput()">Follow the input</button>
+  return `<div class="dgroup" style="column-span:all">${state_}${voiceInUse()?'':`<button class="vb" data-on-click="followInput()">Follow the input</button>
     <p class="dline">Turns on Voice tongue, Breath follow and Vowel, so the input's loudness, consonants and vowels play the sound. Each one can be changed or turned off below.</p>`}</div>`; }
 function followInput(){ const set=(k,v)=>{ state.patch[k]=v; Bridge.send('setParam',{id:k,value:v}); };
   set('VoiceTongue',1); set('VoiceBreath',1); set('VoiceVowel',0.6); markDirty(); renderPatch(); renderDesign(); }
 function secSource(){ const ch=sourceChoices(), cur=soundSource();
-  const chooser=ch.length<=4?`<div class="vseg">${ch.map(([n,i])=>`<button class="${cur===i?'active':''}" onclick="setSource(${i})">${escH(n)}</button>`).join('')}</div>`
-    :`<select class="vb" onchange="setSource(+this.value)">${ch.map(([n,i])=>`<option value="${i}" ${cur===i?'selected':''}>${escH(n)}</option>`).join('')}</select>`;
+  const chooser=ch.length<=4?`<div class="vseg">${ch.map(([n,i])=>`<button class="${cur===i?'active':''}" data-on-click="setSource(JSON.parse(a[0]))" data-click-0="${i}">${escH(n)}</button>`).join('')}</div>`
+    :`<select class="vb" data-on-change="setSource(+this.value)">${ch.map(([n,i])=>`<option value="${i}" ${cur===i?'selected':''}>${escH(n)}</option>`).join('')}</select>`;
   let body='';
   if(!isReed()){ body=group('Wavetable',`<div style="display:flex;gap:6px;flex-wrap:wrap;margin:0 0 8px">
-        <button class="vb" onclick="openLibraryBrowser()">Library…</button><button class="vb" onclick="useBuiltinWavetable()">Built-in</button>
-        <button class="vb ${morphSnap?'on':''}" id="wtSnapBtn" onclick="toggleMorphSnap()">Snap</button><button class="vb ${state.wt.phaseAlign?'on':''}" id="wtAlignBtn" onclick="toggleMorphAlign()">Phase-align</button>
-        <button class="vb" onclick="loadWavetableFile()">Load .wav…</button></div>
+        <button class="vb" data-on-click="openLibraryBrowser()">Library…</button><button class="vb" data-on-click="useBuiltinWavetable()">Built-in</button>
+        <button class="vb ${morphSnap?'on':''}" id="wtSnapBtn" data-on-click="toggleMorphSnap()">Snap</button><button class="vb ${state.wt.phaseAlign?'on':''}" id="wtAlignBtn" data-on-click="toggleMorphAlign()">Phase-align</button>
+        <button class="vb" data-on-click="loadWavetableFile()">Load .wav…</button></div>
       <svg id="wtWave" viewBox="0 0 240 60" preserveAspectRatio="none" style="width:100%;height:58px;background:var(--vn-field);border-radius:8px;display:block"></svg>
-      <svg id="wtStrip" viewBox="0 0 280 34" preserveAspectRatio="none" onclick="stripClick(event)" style="width:100%;height:34px;background:var(--vn-field);border-radius:6px;margin-top:4px;display:block;cursor:pointer"></svg>
+      <svg id="wtStrip" viewBox="0 0 280 34" preserveAspectRatio="none" data-on-click="stripClick(event)" style="width:100%;height:34px;background:var(--vn-field);border-radius:6px;margin-top:4px;display:block;cursor:pointer"></svg>
       <p class="dline" id="wtInfo" style="margin-top:4px">${escH(state.wt.name||'Harmonic Stack')} · ${state.wt.frames||16} frames <span id="wtFrame"></span></p>`
       +WAVETABLE_KEYS.slice(0,2).map(k=>vctl(k,'--vn-slide')).join(''))
       +group('Character',WAVETABLE_KEYS.slice(2).map(k=>vctl(k,'--vn-slide')).join('')+vchoice('NoiseType'));
   } else { const mi=MODEL_INFO[modelName()];
     body=mi?mi.groups.map((g,gi)=>group(g.label,g.keys.map(k=>CHOICE[k]?vchoice(k):vctl(k,gi%2?'--vn-breath':'--vn-expr')).join('')+(g.html?g.html():''))).join('')
-      +(modelName()==='WindCore'?`<div class="dgroup"><button class="vb" onclick="windReset()">Reset WindCore’s character</button></div>`:'')
+      +(modelName()==='WindCore'?`<div class="dgroup"><button class="vb" data-on-click="windReset()">Reset WindCore’s character</button></div>`:'')
       :`<p class="dline">This build’s ${escH(modelName())} model is not described to the panel yet; its controls are in Settings › Compatibility.</p>`; }
   return secHead('Source',chooser)+`<p class="dline">${isReed()?escH(modelName())+': breath blows the reed directly. Tuning and level are corrected as each control moves.':'The wavetable oscillator; breath shapes it through Movement.'}</p><div class="dgroups">${body}</div>`; }
 function secShape(){ const P=state.patch, wah=Math.round(P.VowelMode)===1;
   return secHead('Shape')+`<div class="dgroups">`+group('Filter',vctl('Cutoff')+vctl('Reso')+vchoice('Mode'))
-    +group('Vowel filter',vchoice('VowelEn')+(Math.round(P.VowelEn)===0?offLine('The vowel filter'):vchoice('VowelMode')+(wah?vctl('Vowel'):`<div class="dchoice"><span class="lbl">Cardinal vowels</span><div class="vseg">${[['i',.05,1,0],['e',.30,.85,0],['a',1,.5,0],['o',.35,.10,.85],['u',.05,0,1],['y',.05,1,1],['ø',.30,.85,.9]].map(v=>`<button onclick="setVowelPreset(${v[1]},${v[2]},${v[3]})">${v[0]}</button>`).join('')}</div></div>`+vctl('Vowel')+vctl('VowFront')+vctl('VowRound'))+vctl('VowelAmt')+vctl('VowelBite')+vctl('VowelMove')))
-    +group('Attack sample',`<div class="dchoice"><span class="lbl">Sample</span><div class="vseg">${(state.transients||['None']).map((n,i)=>`<button class="${Math.round(P.TrChoice)===i?'active':''}" onclick="trChoice(${i})">${escH(n)}</button>`).join('')}</div></div>`
+    +group('Vowel filter',vchoice('VowelEn')+(Math.round(P.VowelEn)===0?offLine('The vowel filter'):vchoice('VowelMode')+(wah?vctl('Vowel'):`<div class="dchoice"><span class="lbl">Cardinal vowels</span><div class="vseg">${[['i',.05,1,0],['e',.30,.85,0],['a',1,.5,0],['o',.35,.10,.85],['u',.05,0,1],['y',.05,1,1],['ø',.30,.85,.9]].map(v=>`<button data-on-click="setVowelPreset(JSON.parse(a[0]),JSON.parse(a[1]),JSON.parse(a[2]))" data-click-0="${v[1]}" data-click-1="${v[2]}" data-click-2="${v[3]}">${v[0]}</button>`).join('')}</div></div>`+vctl('Vowel')+vctl('VowFront')+vctl('VowRound'))+vctl('VowelAmt')+vctl('VowelBite')+vctl('VowelMove')))
+    +group('Attack sample',`<div class="dchoice"><span class="lbl">Sample</span><div class="vseg">${(state.transients||['None']).map((n,i)=>`<button class="${Math.round(P.TrChoice)===i?'active':''}" data-on-click="trChoice(JSON.parse(a[0]))" data-click-0="${i}">${escH(n)}</button>`).join('')}</div></div>`
       +(Math.round(P.TrChoice)===0?'<p class="dline">No sample: choose one to see its controls.</p>':['TrGain','TrDecay','TrVar','TrDyn','TrReso','TrDamp','TrMorph'].map(k=>vctl(k,'--vn-vel')).join('')+vchoice('TrTrigger')+vchoice('TrFilt')))+`</div>`; }
 function secSpace(){ return secHead('Space')+`<div class="dgroups">`+group('Room',vctl('RoomMix','--vn-expr')+vctl('RoomSize','--vn-expr')+vctl('RoomTone','--vn-expr'))
     +group('Level',vctl('Output','--vn-pressure'))+`</div><p class="dline">This Room is a short space for one instrument. For a whole section, Cushion is a separate reverb plugin, used after Vane on the track.</p>`; }
 function secPlaying(){ const P=state.patch;
-  return secHead('Playing')+`<div class="dgroups">`+group('Voices',`<div class="dchoice"><span class="lbl">Mono or poly</span><div class="vseg"><button class="${mono?'active':''}" onclick="if(!mono)toggleMono();renderDesign()">Mono</button><button class="${!mono?'active':''}" onclick="if(mono)toggleMono();renderDesign()">Poly</button></div></div>
+  return secHead('Playing')+`<div class="dgroups">`+group('Voices',`<div class="dchoice"><span class="lbl">Mono or poly</span><div class="vseg"><button class="${mono?'active':''}" data-on-click="if(!mono)toggleMono();renderDesign()">Mono</button><button class="${!mono?'active':''}" data-on-click="if(mono)toggleMono();renderDesign()">Poly</button></div></div>
       <p class="dline">${mono?'Mono is legato, always: a new attack needs a tongued start (a breath break), never note overlap.':'Poly and MPE: one voice per note, each reed its own instrument.'}</p>`
       +((isReed()&&MODEL_INFO[modelName()]&&MODEL_INFO[modelName()].playing)?MODEL_INFO[modelName()].playing():''))
     +group('Portamento',vctl('Glide','--vn-pressure')+vchoice('GlideMode')+vchoice('GlideCurve')+(Math.round(P.GlideCurve)===3?glideEditorHTML():''))
@@ -3483,10 +3483,10 @@ const _renderPresets=renderPresets; renderPresets=function(){ if(tab!=='presets'
 
 // ── Listen panel and What moved? (v1: from meters, route outputs and parameter changes).
 function vToggleListen(){ const l=$('#listen'); l.classList.toggle('open'); vRenderListen(); }
-function vRenderListen(){ $('#listen').innerHTML=`<div class="lhead"><span class="eyebrow">Listen · last 8 s</span><button class="vb quiet" onclick="V.spec=!V.spec;vRenderListen()">${V.spec?'Breath':'Spectrum'}</button></div>
+function vRenderListen(){ $('#listen').innerHTML=`<div class="lhead"><span class="eyebrow">Listen · last 8 s</span><button class="vb quiet" data-on-click="V.spec=!V.spec;vRenderListen()">${V.spec?'Breath':'Spectrum'}</button></div>
     <svg id="lTrace" viewBox="0 0 300 96" preserveAspectRatio="none" aria-label="Breath over the last 8 seconds; drag to pick a span"></svg>
     <div class="lnotes" id="lNotes"></div>
-    <div class="lhead"><span class="eyebrow">What moved?</span><button class="vb" onclick="vWhatMoved()">Find out</button></div>
+    <div class="lhead"><span class="eyebrow">What moved?</span><button class="vb" data-on-click="vWhatMoved()">Find out</button></div>
     <div class="lmoved" id="lMoved"><div class="q">Ranks what changed most in the last 4 s, or in a span you drag on the trace.</div></div>`;
   const svg=$('#lTrace'); let x0=null; const tAt=e=>{ const r=svg.getBoundingClientRect(); return now()-8000+clamp((e.clientX-r.left)/r.width,0,1)*8000; };
   svg.onpointerdown=e=>{ x0=tAt(e); svg.setPointerCapture(e.pointerId); };
@@ -3528,7 +3528,7 @@ V.takes=[];
 function vKeep(seconds){ if(!HAS_JUCE){ showToast('Keep works in the plugin: it keeps what the plugin heard and played.'); return; }
   Bridge.send('keep',{seconds}); }
 function vKeepMore(){ vSheet('Keep more',`<div class="vrows">${[[0,'The last phrase','since a note started after two seconds of silence'],[30,'The last 30 seconds',''],[60,'The last minute',''],[120,'The last two minutes','all Vane keeps']].map(([s,t,d])=>
-  `<div class="vrow"><button class="vpick" onclick="vCloseSheet();vKeep(${s})"><b>${t}</b><span>${d}</span></button></div>`).join('')}</div>
+  `<div class="vrow"><button class="vpick" data-on-click="vCloseSheet();vKeep(JSON.parse(a[0]))" data-click-0="${s}"><b>${t}</b><span>${d}</span></button></div>`).join('')}</div>
   <p class="dline" style="margin-top:12px">A pedal or button can Keep too: set its CC in Settings › Keep.</p>`); }
 Bridge.on('takeKept',({take})=>{ if(!take) return; if(take.error){ showToast('Nothing kept: '+take.error); return; }
   V.takes.unshift(take); vPaintTakes(); showToast(`Kept ${(+take.seconds).toFixed(1)} s of ${take.sound}`,'Takes',()=>vOpenTakes(),7000); });
@@ -3543,9 +3543,9 @@ function vTakesSheet(){ const q=x=>JSON.stringify(x).replace(/"/g,'&quot;');
     const names=[...new Set(ss.map(x=>x.name).filter(Boolean))];
     const title=names.length>1?names.join(' → '):(t.sound||'Take');
     return `<div class="vrow vtake"><div class="t"><b>${escH(title)}</b><span>${escH(when)} · ${(+t.seconds||0).toFixed(1)} s · ${t.notes||0} notes${ss.length>1?' · '+ss.length+' Sounds':''}</span></div>
-      <button class="vb" onclick="vOpenTake(${q(t.path)})">Open in Design</button>
-      <button class="vb quiet" onclick="Bridge.send('revealTake',{path:${q(t.path)}})">${V.takeShare?'Save to Files…':'Show in Finder'}</button>
-      ${ss.length>1?`<div class="vtakesounds">${ss.map(x=>`<button class="vb quiet" onclick="vOpenTake(${q(t.path)},${q(x.file)})"><span class="n">${mss(x.at)}</span> ${escH(x.name||'Unsaved Sound')}${x.edit?' (edited)':''}</button>`).join('')}</div>`:''}</div>`; }).join('')}</div>`
+      <button class="vb" data-on-click="vOpenTake(JSON.parse(a[0]))" data-click-0="${q(t.path)}">Open in Design</button>
+      <button class="vb quiet" data-on-click="Bridge.send('revealTake',{path:JSON.parse(a[0])})" data-click-0="${q(t.path)}">${V.takeShare?'Save to Files…':'Show in Finder'}</button>
+      ${ss.length>1?`<div class="vtakesounds">${ss.map(x=>`<button class="vb quiet" data-on-click="vOpenTake(JSON.parse(a[0]),JSON.parse(a[1]))" data-click-0="${q(t.path)}" data-click-1="${q(x.file)}"><span class="n">${mss(x.at)}</span> ${escH(x.name||'Unsaved Sound')}${x.edit?' (edited)':''}</button>`).join('')}</div>`:''}</div>`; }).join('')}</div>`
     :`<p class="dline">${HAS_JUCE?'No takes yet. Play, then press Keep.':'Takes are kept by the plugin.'}</p>`)
     +`<p class="dline" style="margin-top:12px">Each take is a folder with take.mid (the MIDI as it arrived), take.wav (Vane's output) and take.vanepreset (the Sound it starts with). If you changed Sound or edited it during the take, each one is in sounds/ and marked in take.mid where it happened. Drag take.mid into your host to play it again; load take.vanepreset as a preset to get its Sound back.${V.takeShare?' On iPad, Save to Files… puts a copy of the take (its folder, zipped) where you pick: On My iPad, iCloud Drive, another app.':''}</p>`);
   const close=$('#vsheet .bh .vb'); if(close) close.onclick=()=>{ V.takesOpen=false; vCloseSheet(); }; }
@@ -3561,20 +3561,20 @@ function vOpenSounds(){ const sets=V.sets.sets, cur=V.sets.cur, F=V.facet, cs=cu
   const row=p=>{ const o=V.info[p.name], on=p.name===cs, fav=V.favs.includes(p.name);
     const src=factSource(p), tun=factTuning(p);
     const line=(src||tun)?escH([src,tun,KIND_NAME[kindOf(p)],factCtrl(p)].filter(Boolean).join(' · ')+(on?' · playing now':o?' · '+diffText(o,S):'')):'not opened on this device yet';
-    return `<div class="vrow ${on?'cur':''}"><button class="vpick" onclick="loadSoundByName(${q(p.name)});vCloseSheet()" aria-label="Choose ${escH(p.name)}"><b>${escH(p.name)}</b><span>${line}</span></button>
-      ${cur>=0?(inSet(p.name)?`<button class="vb quiet" aria-label="earlier in the set" onclick="vMove(${q(p.name)},-1)">↑</button><button class="vb quiet" aria-label="later in the set" onclick="vMove(${q(p.name)},1)">↓</button><button class="vb" onclick="vToggleInSet(${q(p.name)})">In set ✓</button>`:`<button class="vb quiet" onclick="vToggleInSet(${q(p.name)})">Add to set</button>`):''}
-      <button class="vb quiet vstar ${fav?'on':''}" aria-pressed="${fav}" aria-label="${fav?'Remove from':'Add to'} favourites" onclick="vFav(${q(p.name)})">${fav?'★':'☆'}</button></div>`; };
+    return `<div class="vrow ${on?'cur':''}"><button class="vpick" data-on-click="loadSoundByName(JSON.parse(a[0]));vCloseSheet()" data-click-0="${q(p.name)}" aria-label="Choose ${escH(p.name)}"><b>${escH(p.name)}</b><span>${line}</span></button>
+      ${cur>=0?(inSet(p.name)?`<button class="vb quiet" aria-label="earlier in the set" data-on-click="vMove(JSON.parse(a[0]),-1)" data-click-0="${q(p.name)}">↑</button><button class="vb quiet" aria-label="later in the set" data-on-click="vMove(JSON.parse(a[0]),1)" data-click-0="${q(p.name)}">↓</button><button class="vb" data-on-click="vToggleInSet(JSON.parse(a[0]))" data-click-0="${q(p.name)}">In set ✓</button>`:`<button class="vb quiet" data-on-click="vToggleInSet(JSON.parse(a[0]))" data-click-0="${q(p.name)}">Add to set</button>`):''}
+      <button class="vb quiet vstar ${fav?'on':''}" aria-pressed="${fav}" aria-label="${fav?'Remove from':'Add to'} favourites" data-on-click="vFav(JSON.parse(a[0]))" data-click-0="${q(p.name)}">${fav?'★':'☆'}</button></div>`; };
   const list=(title,ps)=>ps.length?`<div class="vsheet-sec"><span class="eyebrow">${title} · ${ps.length}</span><div class="vrows">${ps.map(row).join('')}</div></div>`:'';
   const byName=n=>PRESETS.find(p=>p.name===n);
   const filtered=Object.values(F).some(Boolean);
-  vSheet('Sounds',`<div class="vseg" style="margin-bottom:8px"><button class="${cur<0?'active':''}" onclick="V.sets.cur=-1;vSaveSets();vOpenSounds()">All sounds</button>
-      ${sets.map((s,i)=>`<button class="${cur===i?'active':''}" onclick="V.sets.cur=${i};vSaveSets();vOpenSounds()">${escH(s.name)} <span class="n">${s.items.length}</span></button>`).join('')}
-      <button onclick="vNewSet()">+ New set</button></div>
-    ${cur>=0?`<div style="display:flex;gap:8px;margin-bottom:8px"><button class="vb quiet" onclick="vRenameSet()">Rename set</button><button class="vb quiet" onclick="vDeleteSet()">Delete set</button></div>`:''}
-    <div class="vfacets">${FAC.map(([n,f])=>{ const vals=facetVals(n,f); if(!vals.length) return ''; return `<div class="vfacet"><span>${n}</span>${vals.map(v=>`<button class="vb ${F[n]===v?'on':'quiet'}" onclick="V.facet[${q(n)}]=V.facet[${q(n)}]===${q(v)}?null:${q(v)};vOpenSounds()">${escH(v)}</button>`).join('')}</div>`; }).join('')}</div>
+  vSheet('Sounds',`<div class="vseg" style="margin-bottom:8px"><button class="${cur<0?'active':''}" data-on-click="V.sets.cur=-1;vSaveSets();vOpenSounds()">All sounds</button>
+      ${sets.map((s,i)=>`<button class="${cur===i?'active':''}" data-on-click="V.sets.cur=JSON.parse(a[0]);vSaveSets();vOpenSounds()" data-click-0="${i}">${escH(s.name)} <span class="n">${s.items.length}</span></button>`).join('')}
+      <button data-on-click="vNewSet()">+ New set</button></div>
+    ${cur>=0?`<div style="display:flex;gap:8px;margin-bottom:8px"><button class="vb quiet" data-on-click="vRenameSet()">Rename set</button><button class="vb quiet" data-on-click="vDeleteSet()">Delete set</button></div>`:''}
+    <div class="vfacets">${FAC.map(([n,f])=>{ const vals=facetVals(n,f); if(!vals.length) return ''; return `<div class="vfacet"><span>${n}</span>${vals.map(v=>`<button class="vb ${F[n]===v?'on':'quiet'}" data-on-click="V.facet[JSON.parse(a[0])]=V.facet[JSON.parse(a[1])]===JSON.parse(a[2])?null:JSON.parse(a[3]);vOpenSounds()" data-click-0="${q(n)}" data-click-1="${q(n)}" data-click-2="${q(v)}" data-click-3="${q(v)}">${escH(v)}</button>`).join('')}</div>`; }).join('')}</div>
     ${filtered?'':list('Favourites',V.favs.map(byName).filter(Boolean))+list('Recent',V.recent.map(byName).filter(Boolean))}
     ${KINDS.map(([kind,title])=>list(title,PRESETS.filter(p=>pass(p)).filter(p=>kindOf(p)===kind))).join('')||'<p class="dline">No Sound matches.</p>'}
-    ${HAS_JUCE?'<div style="margin-top:12px"><button class="vb quiet" onclick="vCloseSheet();importPresetFile()">Import a preset file…</button></div>':''}
+    ${HAS_JUCE?'<div style="margin-top:12px"><button class="vb quiet" data-on-click="vCloseSheet();importPresetFile()">Import a preset file…</button></div>':''}
     <p class="dline" style="margin-top:12px">Sets, favourites and recent Sounds are kept on this device (per host app). Sounds are described once they have been opened here.</p>`); }
 // Sounds grouped by what plays them: wind (mono) apart from touch (poly, MPE). Known once opened on this device.
 const KINDS=[['wind','Wind and breath · mono'],['mpe','Touch · poly and MPE'],['keys','Keys'],['voice','Voice'],['unknown','Not opened on this device yet']];
@@ -3598,10 +3598,10 @@ function vNoteRecent(n){ if(!n||!PRESETS.some(p=>p.name===n)) return; V.recent=[
 function vFav(n){ const i=V.favs.indexOf(n); if(i>=0) V.favs.splice(i,1); else V.favs.push(n); lsSet('vane.favs.v1',V.favs); if(document.querySelector('#vsheet.open .vfacets')) vOpenSounds(); vRenderPlay(); }
 function vSaveSets(){ lsSet('vane.sets.v1',V.sets); vRenderPlay(); }
 function vNewSet(){ vSheet('New set',`<input class="rn" id="vSetName" placeholder="Sunday session" style="width:100%;min-height:44px;font-size:16px;padding:8px 12px;border:1px solid var(--vn-line);border-radius:10px;background:var(--vn-field);color:var(--vn-text)">
-  <div style="display:flex;gap:8px;margin-top:12px"><button class="vb" onclick="vOpenSounds()">Cancel</button><button class="vb on" onclick="const n=$('#vSetName').value.trim();if(n){V.sets.sets.push({name:n,items:[curSoundName()].filter(x=>PRESETS.some(p=>p.name===x))});V.sets.cur=V.sets.sets.length-1;vSaveSets();}vOpenSounds()">Create</button></div>`);
+  <div style="display:flex;gap:8px;margin-top:12px"><button class="vb" data-on-click="vOpenSounds()">Cancel</button><button class="vb on" data-on-click="const n=$('#vSetName').value.trim();if(n){V.sets.sets.push({name:n,items:[curSoundName()].filter(x=>PRESETS.some(p=>p.name===x))});V.sets.cur=V.sets.sets.length-1;vSaveSets();}vOpenSounds()">Create</button></div>`);
   setTimeout(()=>{ const e=$('#vSetName'); if(e) e.focus(); },30); }
 function vRenameSet(){ const s=V.sets.sets[V.sets.cur]; vSheet('Rename set',`<input class="rn" id="vSetName" value="${escH(s.name)}" style="width:100%;min-height:44px;font-size:16px;padding:8px 12px;border:1px solid var(--vn-line);border-radius:10px;background:var(--vn-field);color:var(--vn-text)">
-  <div style="display:flex;gap:8px;margin-top:12px"><button class="vb" onclick="vOpenSounds()">Cancel</button><button class="vb on" onclick="const n=$('#vSetName').value.trim();if(n){V.sets.sets[V.sets.cur].name=n;vSaveSets();}vOpenSounds()">Rename</button></div>`); }
+  <div style="display:flex;gap:8px;margin-top:12px"><button class="vb" data-on-click="vOpenSounds()">Cancel</button><button class="vb on" data-on-click="const n=$('#vSetName').value.trim();if(n){V.sets.sets[V.sets.cur].name=n;vSaveSets();}vOpenSounds()">Rename</button></div>`); }
 function vDeleteSet(){ V.sets.sets.splice(V.sets.cur,1); V.sets.cur=-1; vSaveSets(); vOpenSounds(); }
 function vToggleInSet(n){ const s=V.sets.sets[V.sets.cur]; const i=s.items.indexOf(n); if(i>=0) s.items.splice(i,1); else s.items.push(n); vSaveSets(); vOpenSounds(); }
 function vMove(n,d){ const it=V.sets.sets[V.sets.cur].items, i=it.indexOf(n), j=i+d; if(i<0||j<0||j>=it.length) return; [it[i],it[j]]=[it[j],it[i]]; vSaveSets(); vOpenSounds(); }
@@ -3617,11 +3617,11 @@ function vOpenSettings(){ const p=state.probe||{}, used=new Set(isReed()?modelUs
       <dt>Bend</dt><dd>${p.bends?p.bends+' bend messages, last on channel '+p.bendCh:'no bend heard'}</dd>
       <dt>Breath</dt><dd>on CC${state.cc.Breath} (14-bit pairs are combined when they arrive)</dd>
       <dt>Audio in</dt><dd>${now()-V.lastVoice<10000?'a voice is heard':'nothing heard on the input'}</dd></dl>
-      ${state.profiles&&state.profiles.length?`<div style="display:flex;gap:6px;flex-wrap:wrap">${state.profiles.map(n=>`<button class="vb ${n===state.profileName?'on':'quiet'}" onclick="state.profileName=${JSON.stringify(n).replace(/"/g,'&quot;')};Bridge.send('loadProfile',{name:${JSON.stringify(n).replace(/"/g,'&quot;')}});vOpenSettings()">${escH(n)}</button>`).join('')}</div><p class="dline">Saved controller profiles (applying one sets Vane’s breath and expression CCs).</p>`:''}</div>
+      ${state.profiles&&state.profiles.length?`<div style="display:flex;gap:6px;flex-wrap:wrap">${state.profiles.map(n=>`<button class="vb ${n===state.profileName?'on':'quiet'}" data-on-click="state.profileName=JSON.parse(a[0]);Bridge.send('loadProfile',{name:JSON.parse(a[1])});vOpenSettings()" data-click-0="${JSON.stringify(n).replace(/"/g,'&quot;')}" data-click-1="${JSON.stringify(n).replace(/"/g,'&quot;')}">${escH(n)}</button>`).join('')}</div><p class="dline">Saved controller profiles (applying one sets Vane’s breath and expression CCs).</p>`:''}</div>
     <div class="vsheet-sec"><span class="eyebrow">Keep</span>${vctl('KeepCC','--vn-text-2')}</div>
     <div class="vsheet-sec"><span class="eyebrow">Tuning source</span>${precSegInline()} <span class="dline">${escH(sourceName())}</span></div>
-    <div class="vsheet-sec"><span class="eyebrow">Theme</span><div class="vseg"><button class="${resolvedTheme()==='light'?'active':''}" onclick="if(resolvedTheme()!=='light')toggleTheme();vOpenSettings()">Light</button><button class="${resolvedTheme()==='dark'?'active':''}" onclick="if(resolvedTheme()!=='dark')toggleTheme();vOpenSettings()">Dark</button></div></div>
-    ${!HAS_JUCE?`<div class="vsheet-sec"><span class="eyebrow">Simulated input (browser version)</span><div class="vseg">${[['off','Off'],['wind','Wind phrase'],['mpe','MPE chords']].map(([k,n])=>`<button class="${V.sim===k?'active':''}" onclick="V.sim='${k}';lsSet('vane.sim','${k}');vOpenSettings();vRenderPlay()">${n}</button>`).join('')}</div></div>`:''}
+    <div class="vsheet-sec"><span class="eyebrow">Theme</span><div class="vseg"><button class="${resolvedTheme()==='light'?'active':''}" data-on-click="if(resolvedTheme()!=='light')toggleTheme();vOpenSettings()">Light</button><button class="${resolvedTheme()==='dark'?'active':''}" data-on-click="if(resolvedTheme()!=='dark')toggleTheme();vOpenSettings()">Dark</button></div></div>
+    ${!HAS_JUCE?`<div class="vsheet-sec"><span class="eyebrow">Simulated input (browser version)</span><div class="vseg">${[['off','Off'],['wind','Wind phrase'],['mpe','MPE chords']].map(([k,n])=>`<button class="${V.sim===k?'active':''}" data-on-click="V.sim=a[0];lsSet('vane.sim',a[1]);vOpenSettings();vRenderPlay()" data-click-0="${k}" data-click-1="${k}">${n}</button>`).join('')}</div></div>`:''}
     <div class="vsheet-sec"><span class="eyebrow">Compatibility</span><div class="vwarn">Controls this Sound’s source and model don’t use. They are kept so older Sounds load and sound the same; changing them may do nothing, or change another model.</div>
       <div class="dgroups">${compat.map(k=>vctl(k,'--vn-muted')).join('')}</div></div>
     <p class="dline">${window.__CPP_COMPILED__?'This Vane was compiled '+escH(window.__CPP_COMPILED__)+'.':'Browser version.'}</p>`);
@@ -3645,6 +3645,236 @@ setInterval(()=>{ if(HAS_JUCE||V.sim==='off'||now()-V.lastReal<2000) return; con
 // ── Start: the mode and section the player left, light theme, the current Sound described.
 vSection(lsGet('vane.section','source')); vSetMode('play');   // Play is where Vane opens
 vSoundChanged(); vRenderListen(); if(HAS_JUCE) Bridge.send('requestTakes');
+</script>
+<script>
+// ════════════════════════════════════════════════════════════════════════
+// Page handlers: what used to be onclick="…", onchange="…", oninput="…" and
+// ondblclick="…" attributes.
+//
+// Why: the published site's Content Security Policy (mtilt-suite
+// tools/csp.mjs) allows this page's own <script> blocks by their hash, but an
+// inline event handler can only be allowed by also allowing ANY inline script,
+// which is what an injected script needs. So the markup now says
+//
+//     <button data-on-click="toggleMono()">
+//
+// and the code that runs is the entry with that exact text in PAGE_HANDLERS
+// below. The plugin (which embeds this file whole, Vane/CMakeLists.txt
+// VaneWebUI) behaves the same; it simply has no policy to satisfy.
+//
+// Adding a control: write data-on-click="whatever()" in the markup and add the
+// same text as a key here. A key with no entry logs "Vane: no page handler"
+// to the console and does nothing.
+//
+// Values from a template: a handler written inside a `…${i}…` template keeps
+// its value in a numbered attribute rather than in the code, because the code
+// has to be fixed text to be looked up:
+//
+//     data-on-click="pickPreset(JSON.parse(a[0]))" data-click-0="${i}"
+//     data-on-click="vInfo(a[0])"                  data-click-0="${key}"
+//
+// a[k] is the attribute's text: JSON.parse turns 3 or "name" back into the
+// value the old inline code saw; a value that was in quotes ('${key}') is
+// used as text directly.
+//
+// Behaviour kept from inline handlers: `this` is the element, `event` is the
+// event, returning false cancels the default action, and event.stopPropagation()
+// stops outer elements' handlers AND the document-level listeners (closing
+// menus, line ~2223), because the dispatcher listens on <html>, one step below
+// document.
+// ════════════════════════════════════════════════════════════════════════
+const PAGE_HANDLERS = {
+  "ccEdit(JSON.parse(a[0]),a[1],this)": function (event, a) { ccEdit(JSON.parse(a[0]),a[1],this) },
+  "Preset.step(-1)": function (event, a) { Preset.step(-1) },
+  "openPresetMenu(event)": function (event, a) { openPresetMenu(event) },
+  "Preset.step(1)": function (event, a) { Preset.step(1) },
+  "openCtrlMenu(event)": function (event, a) { openCtrlMenu(event) },
+  "toggleMts()": function (event, a) { toggleMts() },
+  "toggleMono()": function (event, a) { toggleMono() },
+  "Bridge.send('panic')": function (event, a) { Bridge.send('panic') },
+  "toggleTheme()": function (event, a) { toggleTheme() },
+  "setView('breath')": function (event, a) { setView('breath') },
+  "setView('spectrum')": function (event, a) { setView('spectrum') },
+  "setView('outputs')": function (event, a) { setView('outputs') },
+  "setView('tuning')": function (event, a) { setView('tuning') },
+  "setTab('patch')": function (event, a) { setTab('patch') },
+  "setTab('matrix')": function (event, a) { setTab('matrix') },
+  "setTab('presets')": function (event, a) { setTab('presets') },
+  "vSetMode('play')": function (event, a) { vSetMode('play') },
+  "vSetMode('design')": function (event, a) { vSetMode('design') },
+  "vSide('A')": function (event, a) { vSide('A') },
+  "vSide('B')": function (event, a) { vSide('B') },
+  "doUndo()": function (event, a) { doUndo() },
+  "vSnapshot()": function (event, a) { vSnapshot() },
+  "savePreset()": function (event, a) { savePreset() },
+  "vToggleListen()": function (event, a) { vToggleListen() },
+  "vOpenSettings()": function (event, a) { vOpenSettings() },
+  "applySuggestedProfile()": function (event, a) { applySuggestedProfile() },
+  "dismissProfileBanner()": function (event, a) { dismissProfileBanner() },
+  "vStep(-1)": function (event, a) { vStep(-1) },
+  "vFav(curSoundName())": function (event, a) { vFav(curSoundName()) },
+  "vStep(1)": function (event, a) { vStep(1) },
+  "vOpenSounds()": function (event, a) { vOpenSounds() },
+  "vKeep(0)": function (event, a) { vKeep(0) },
+  "vKeepMore()": function (event, a) { vKeepMore() },
+  "vOpenTakes()": function (event, a) { vOpenTakes() },
+  "if(event.target===this)vCloseSheet()": function (event, a) { if(event.target===this)vCloseSheet() },
+  "vCloseSheet()": function (event, a) { vCloseSheet() },
+  "if(event.target===this)closeModal()": function (event, a) { if(event.target===this)closeModal() },
+  "setChoice('VoiceTongue',JSON.parse(a[0]))": function (event, a) { setChoice('VoiceTongue',JSON.parse(a[0])) },
+  "setChoice('VoicePitch',JSON.parse(a[0]))": function (event, a) { setChoice('VoicePitch',JSON.parse(a[0])) },
+  "setChoice('VoiceMidiOut',JSON.parse(a[0]))": function (event, a) { setChoice('VoiceMidiOut',JSON.parse(a[0])) },
+  "windReset()": function (event, a) { windReset() },
+  "toggleGroup(a[0])": function (event, a) { toggleGroup(a[0]) },
+  "setSource(JSON.parse(a[0]))": function (event, a) { setSource(JSON.parse(a[0])) },
+  "openLibraryBrowser()": function (event, a) { openLibraryBrowser() },
+  "useBuiltinWavetable()": function (event, a) { useBuiltinWavetable() },
+  "toggleMorphSnap()": function (event, a) { toggleMorphSnap() },
+  "toggleMorphAlign()": function (event, a) { toggleMorphAlign() },
+  "loadWavetableFile()": function (event, a) { loadWavetableFile() },
+  "stripClick(event)": function (event, a) { stripClick(event) },
+  "setChoice('NoiseType',JSON.parse(a[0]))": function (event, a) { setChoice('NoiseType',JSON.parse(a[0])) },
+  "setChoice('SbMode',JSON.parse(a[0]))": function (event, a) { setChoice('SbMode',JSON.parse(a[0])) },
+  "setChoice('UniVox',JSON.parse(a[0]))": function (event, a) { setChoice('UniVox',JSON.parse(a[0])) },
+  "setChoice('UniMode',JSON.parse(a[0]))": function (event, a) { setChoice('UniMode',JSON.parse(a[0])) },
+  "setChoice('Mode',JSON.parse(a[0]))": function (event, a) { setChoice('Mode',JSON.parse(a[0])) },
+  "setChoice('VowelEn',JSON.parse(a[0]))": function (event, a) { setChoice('VowelEn',JSON.parse(a[0])) },
+  "setChoice('VowelMode',JSON.parse(a[0]))": function (event, a) { setChoice('VowelMode',JSON.parse(a[0])) },
+  "setVowelPreset(JSON.parse(a[0]),JSON.parse(a[1]),JSON.parse(a[2]))": function (event, a) { setVowelPreset(JSON.parse(a[0]),JSON.parse(a[1]),JSON.parse(a[2])) },
+  "setChoice('GlideMode',JSON.parse(a[0]))": function (event, a) { setChoice('GlideMode',JSON.parse(a[0])) },
+  "setChoice('GlideCurve',JSON.parse(a[0]))": function (event, a) { setChoice('GlideCurve',JSON.parse(a[0])) },
+  "trChoice(JSON.parse(a[0]))": function (event, a) { trChoice(JSON.parse(a[0])) },
+  "setChoice('TrTrigger',JSON.parse(a[0]))": function (event, a) { setChoice('TrTrigger',JSON.parse(a[0])) },
+  "setChoice('TrFilt',JSON.parse(a[0]))": function (event, a) { setChoice('TrFilt',JSON.parse(a[0])) },
+  "setMmFilter(a[0])": function (event, a) { setMmFilter(a[0]) },
+  "addSlot()": function (event, a) { addSlot() },
+  "curveAddPoint(JSON.parse(a[0]))": function (event, a) { curveAddPoint(JSON.parse(a[0])) },
+  "curveRemovePoint(JSON.parse(a[0]))": function (event, a) { curveRemovePoint(JSON.parse(a[0])) },
+  "glideAddPoint()": function (event, a) { glideAddPoint() },
+  "glideRemovePoint()": function (event, a) { glideRemovePoint() },
+  "chordConfigLoad(this.dataset.n)": function (event, a) { chordConfigLoad(this.dataset.n) },
+  "chordCfgName=this.value": function (event, a) { chordCfgName=this.value },
+  "chordConfigSave()": function (event, a) { chordConfigSave() },
+  "chordConfigDelete()": function (event, a) { chordConfigDelete() },
+  "chordSetDisp(a[0])": function (event, a) { chordSetDisp(a[0]) },
+  "openChordPicker(JSON.parse(a[0]),JSON.parse(a[1]))": function (event, a) { openChordPicker(JSON.parse(a[0]),JSON.parse(a[1])) },
+  "chordStepAdd(JSON.parse(a[0]))": function (event, a) { chordStepAdd(JSON.parse(a[0])) },
+  "chordStepDel(JSON.parse(a[0]))": function (event, a) { chordStepDel(JSON.parse(a[0])) },
+  "chordVoiceDel(JSON.parse(a[0]))": function (event, a) { chordVoiceDel(JSON.parse(a[0])) },
+  "chordResetRot()": function (event, a) { chordResetRot() },
+  "chordVoiceAdd()": function (event, a) { chordVoiceAdd() },
+  "chordRawApply(this.value)": function (event, a) { chordRawApply(this.value) },
+  "renderPatch()": function (event, a) { renderPatch() },
+  "closeChordPicker()": function (event, a) { closeChordPicker() },
+  "chordPickType()": function (event, a) { chordPickType() },
+  "chordPickRatio(JSON.parse(a[0]),JSON.parse(a[1]))": function (event, a) { chordPickRatio(JSON.parse(a[0]),JSON.parse(a[1])) },
+  "slotSet(JSON.parse(a[0]),'src',+this.value)": function (event, a) { slotSet(JSON.parse(a[0]),'src',+this.value) },
+  "slotSet(JSON.parse(a[0]),'dst',+this.value)": function (event, a) { slotSet(JSON.parse(a[0]),'dst',+this.value) },
+  "slotSet(JSON.parse(a[0]),'scale',+this.value)": function (event, a) { slotSet(JSON.parse(a[0]),'scale',+this.value) },
+  "slotType(JSON.parse(a[0]),this)": function (event, a) { slotType(JSON.parse(a[0]),this) },
+  "toggleCurve(JSON.parse(a[0]))": function (event, a) { toggleCurve(JSON.parse(a[0])) },
+  "arEdit(JSON.parse(a[0]),'atk',this)": function (event, a) { arEdit(JSON.parse(a[0]),'atk',this) },
+  "arEdit(JSON.parse(a[0]),'rel',this)": function (event, a) { arEdit(JSON.parse(a[0]),'rel',this) },
+  "slotSet(JSON.parse(a[0]),'on',JSON.parse(a[1]))": function (event, a) { slotSet(JSON.parse(a[0]),'on',JSON.parse(a[1])) },
+  "slotMove(JSON.parse(a[0]),-1)": function (event, a) { slotMove(JSON.parse(a[0]),-1) },
+  "slotMove(JSON.parse(a[0]),1)": function (event, a) { slotMove(JSON.parse(a[0]),1) },
+  "slotDuplicate(JSON.parse(a[0]))": function (event, a) { slotDuplicate(JSON.parse(a[0])) },
+  "slotDelete(JSON.parse(a[0]))": function (event, a) { slotDelete(JSON.parse(a[0])) },
+  "setPFilter(a[0],a[1])": function (event, a) { setPFilter(a[0],a[1]) },
+  "pickPreset(JSON.parse(a[0]))": function (event, a) { pickPreset(JSON.parse(a[0])) },
+  "event.stopPropagation();toggleFav(JSON.parse(a[0]))": function (event, a) { event.stopPropagation();toggleFav(JSON.parse(a[0])) },
+  "event.stopPropagation();toggleMenu(JSON.parse(a[0]),this)": function (event, a) { event.stopPropagation();toggleMenu(JSON.parse(a[0]),this) },
+  "event.stopPropagation();renamePreset(JSON.parse(a[0]))": function (event, a) { event.stopPropagation();renamePreset(JSON.parse(a[0])) },
+  "event.stopPropagation();duplicatePreset(JSON.parse(a[0]))": function (event, a) { event.stopPropagation();duplicatePreset(JSON.parse(a[0])) },
+  "event.stopPropagation();deletePreset(JSON.parse(a[0]))": function (event, a) { event.stopPropagation();deletePreset(JSON.parse(a[0])) },
+  "pQuery=this.value;renderPresets()": function (event, a) { pQuery=this.value;renderPresets() },
+  "importExport()": function (event, a) { importExport() },
+  "closeModal()": function (event, a) { closeModal() },
+  "commitSave()": function (event, a) { commitSave() },
+  "commitRename(JSON.parse(a[0]))": function (event, a) { commitRename(JSON.parse(a[0])) },
+  "importPresetFile()": function (event, a) { importPresetFile() },
+  "copyIo()": function (event, a) { copyIo() },
+  "applyIo()": function (event, a) { applyIo() },
+  "event.stopPropagation();pickPreset(JSON.parse(a[0]));closeMenus()": function (event, a) { event.stopPropagation();pickPreset(JSON.parse(a[0]));closeMenus() },
+  "renderControllers()": function (event, a) { renderControllers() },
+  "commitProfileSave()": function (event, a) { commitProfileSave() },
+  "setInstanceCtrl(JSON.parse(a[0]),this.value)": function (event, a) { setInstanceCtrl(JSON.parse(a[0]),this.value) },
+  "removeInstance(JSON.parse(a[0]))": function (event, a) { removeInstance(JSON.parse(a[0])) },
+  "toggleRole(JSON.parse(a[0]),'notes')": function (event, a) { toggleRole(JSON.parse(a[0]),'notes') },
+  "toggleRole(JSON.parse(a[0]),'mod')": function (event, a) { toggleRole(JSON.parse(a[0]),'mod') },
+  "setInstanceCh(JSON.parse(a[0]),this.value)": function (event, a) { setInstanceCh(JSON.parse(a[0]),this.value) },
+  "breathCCedit(this.value)": function (event, a) { breathCCedit(this.value) },
+  "auxLabel(JSON.parse(a[0]),this.value)": function (event, a) { auxLabel(JSON.parse(a[0]),this.value) },
+  "auxCC(JSON.parse(a[0]),this.value)": function (event, a) { auxCC(JSON.parse(a[0]),this.value) },
+  "auxLearnToggle(JSON.parse(a[0]))": function (event, a) { auxLearnToggle(JSON.parse(a[0])) },
+  "loadProfileByName(this.value)": function (event, a) { loadProfileByName(this.value) },
+  "saveProfileAs()": function (event, a) { saveProfileAs() },
+  "saveProfileCur()": function (event, a) { saveProfileCur() },
+  "deleteProfileCur()": function (event, a) { deleteProfileCur() },
+  "addInstance()": function (event, a) { addInstance() },
+  "toggleProbe()": function (event, a) { toggleProbe() },
+  "resetProbe()": function (event, a) { resetProbe() },
+  "closeControllers()": function (event, a) { closeControllers() },
+  "pickLibTable(a[0])": function (event, a) { pickLibTable(a[0]) },
+  "vInfo(a[0])": function (event, a) { vInfo(a[0]) },
+  "vChoose(a[0],JSON.parse(a[1]))": function (event, a) { vChoose(a[0],JSON.parse(a[1])) },
+  "vApply(V.snaps[JSON.parse(a[0])].data,true);markDirty();vCloseSheet()": function (event, a) { vApply(V.snaps[JSON.parse(a[0])].data,true);markDirty();vCloseSheet() },
+  "vApply(V.snaps[JSON.parse(a[0])].data,true);vCloseSheet();savePreset()": function (event, a) { vApply(V.snaps[JSON.parse(a[0])].data,true);vCloseSheet();savePreset() },
+  "loadSoundByName(JSON.parse(a[0]))": function (event, a) { loadSoundByName(JSON.parse(a[0])) },
+  "vSection(a[0])": function (event, a) { vSection(a[0]) },
+  "vSection('library')": function (event, a) { vSection('library') },
+  "V.playedBy=a[0];renderDesign()": function (event, a) { V.playedBy=a[0];renderDesign() },
+  "if(!mono)toggleMono();renderDesign()": function (event, a) { if(!mono)toggleMono();renderDesign() },
+  "if(mono)toggleMono();renderDesign()": function (event, a) { if(mono)toggleMono();renderDesign() },
+  "vSection('movement')": function (event, a) { vSection('movement') },
+  "followInput()": function (event, a) { followInput() },
+  "setSource(+this.value)": function (event, a) { setSource(+this.value) },
+  "V.spec=!V.spec;vRenderListen()": function (event, a) { V.spec=!V.spec;vRenderListen() },
+  "vWhatMoved()": function (event, a) { vWhatMoved() },
+  "vCloseSheet();vKeep(JSON.parse(a[0]))": function (event, a) { vCloseSheet();vKeep(JSON.parse(a[0])) },
+  "vOpenTake(JSON.parse(a[0]))": function (event, a) { vOpenTake(JSON.parse(a[0])) },
+  "Bridge.send('revealTake',{path:JSON.parse(a[0])})": function (event, a) { Bridge.send('revealTake',{path:JSON.parse(a[0])}) },
+  "vOpenTake(JSON.parse(a[0]),JSON.parse(a[1]))": function (event, a) { vOpenTake(JSON.parse(a[0]),JSON.parse(a[1])) },
+  "loadSoundByName(JSON.parse(a[0]));vCloseSheet()": function (event, a) { loadSoundByName(JSON.parse(a[0]));vCloseSheet() },
+  "vMove(JSON.parse(a[0]),-1)": function (event, a) { vMove(JSON.parse(a[0]),-1) },
+  "vMove(JSON.parse(a[0]),1)": function (event, a) { vMove(JSON.parse(a[0]),1) },
+  "vToggleInSet(JSON.parse(a[0]))": function (event, a) { vToggleInSet(JSON.parse(a[0])) },
+  "vFav(JSON.parse(a[0]))": function (event, a) { vFav(JSON.parse(a[0])) },
+  "V.sets.cur=-1;vSaveSets();vOpenSounds()": function (event, a) { V.sets.cur=-1;vSaveSets();vOpenSounds() },
+  "V.sets.cur=JSON.parse(a[0]);vSaveSets();vOpenSounds()": function (event, a) { V.sets.cur=JSON.parse(a[0]);vSaveSets();vOpenSounds() },
+  "vNewSet()": function (event, a) { vNewSet() },
+  "vRenameSet()": function (event, a) { vRenameSet() },
+  "vDeleteSet()": function (event, a) { vDeleteSet() },
+  "V.facet[JSON.parse(a[0])]=V.facet[JSON.parse(a[1])]===JSON.parse(a[2])?null:JSON.parse(a[3]);vOpenSounds()": function (event, a) { V.facet[JSON.parse(a[0])]=V.facet[JSON.parse(a[1])]===JSON.parse(a[2])?null:JSON.parse(a[3]);vOpenSounds() },
+  "vCloseSheet();importPresetFile()": function (event, a) { vCloseSheet();importPresetFile() },
+  "const n=$('#vSetName').value.trim();if(n){V.sets.sets.push({name:n,items:[curSoundName()].filter(x=>PRESETS.some(p=>p.name===x))});V.sets.cur=V.sets.sets.length-1;vSaveSets();}vOpenSounds()": function (event, a) { const n=$('#vSetName').value.trim();if(n){V.sets.sets.push({name:n,items:[curSoundName()].filter(x=>PRESETS.some(p=>p.name===x))});V.sets.cur=V.sets.sets.length-1;vSaveSets();}vOpenSounds() },
+  "const n=$('#vSetName').value.trim();if(n){V.sets.sets[V.sets.cur].name=n;vSaveSets();}vOpenSounds()": function (event, a) { const n=$('#vSetName').value.trim();if(n){V.sets.sets[V.sets.cur].name=n;vSaveSets();}vOpenSounds() },
+  "state.profileName=JSON.parse(a[0]);Bridge.send('loadProfile',{name:JSON.parse(a[1])});vOpenSettings()": function (event, a) { state.profileName=JSON.parse(a[0]);Bridge.send('loadProfile',{name:JSON.parse(a[1])});vOpenSettings() },
+  "if(resolvedTheme()!=='light')toggleTheme();vOpenSettings()": function (event, a) { if(resolvedTheme()!=='light')toggleTheme();vOpenSettings() },
+  "if(resolvedTheme()!=='dark')toggleTheme();vOpenSettings()": function (event, a) { if(resolvedTheme()!=='dark')toggleTheme();vOpenSettings() },
+  "V.sim=a[0];lsSet('vane.sim',a[1]);vOpenSettings();vRenderPlay()": function (event, a) { V.sim=a[0];lsSet('vane.sim',a[1]);vOpenSettings();vRenderPlay() }
+};
+
+/** Run el's handler for this event type, if it has one. Returns false if it asked to cancel. */
+function runPageHandler(el, type, event) {
+  const key = el.getAttribute('data-on-' + type);
+  if (key === null) return;
+  const fn = PAGE_HANDLERS[key];
+  if (!fn) { console.warn('Vane: no page handler for', type, JSON.stringify(key)); return; }
+  const a = [];
+  for (let k = 0; el.hasAttribute('data-' + type + '-' + k); k++) a.push(el.getAttribute('data-' + type + '-' + k));
+  if (fn.call(el, event, a) === false) event.preventDefault();
+}
+
+for (const type of ['click', 'change', 'input', 'dblclick']) {
+  document.documentElement.addEventListener(type, (event) => {
+    // Innermost first, outward, as the browser ran inline handlers while the event bubbled.
+    for (let el = event.target; el && el.nodeType === 1; el = el.parentNode) {
+      runPageHandler(el, type, event);
+      if (event.cancelBubble) break;
+    }
+  });
+}
 </script>
 <!-- Standalone-only: with no JUCE host, load the Web Audio synth (WASM voice +
      AudioWorklet, driven by Web MIDI). In the plugin (__JUCE__ present) this is
