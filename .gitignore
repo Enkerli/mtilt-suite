@@ -24,3 +24,7 @@ apps/exquisite-fingerings/Exquis_Dev_Mode_EN.pdf
 scratch/
 !docs/excerpts/samples/zips/*.zip
 docs/downloads.json
+
+# The line model: outputs and trained models stay local (they learned from private takes)
+/build/lines/
+__pycache__/
