@@ -8,7 +8,8 @@
 
 One page for every word, whatever it describes (docs/DESCRIPTORS.md). Type a word and pick what it describes:
 
-  bass lines, melodies   written by the line model over ProgGenie progressions; 30 named features: the lines' own
+  bass lines, melodies   written by the line model over ProgGenie progressions (half the bass lines by the riff
+                         writer, riffs.py: a bar or two repeated with variations); 30 named features: the lines' own
                          (groove, harmony, register), how much each note surprises the model, and groove (riff,
                          twist, approach notes, roots, drive, room). phrasewords.py, groovewords.py
   chords                 chords.mjs's progressions, plain, as written or with tensions. chordwords.py
@@ -32,7 +33,7 @@ import sys, os, json, time, threading, re
 import numpy as np, torch
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
-import linemodel as lm, describe as ds, chordwords as cw, arrwords as aw, tunewords as tw, groovewords as gw
+import linemodel as lm, describe as ds, chordwords as cw, arrwords as aw, tunewords as tw, groovewords as gw, riffs
 
 # Every domain: its label on the page, the folder its words live in, the prefix of its items' ids, what "make it
 # more" is called. Lines also have a register: the centre MIDI note of their shape, and how far it wanders.
@@ -96,15 +97,20 @@ class Asker:
         if self.word: self.word.add_item(key, item["x"])
         return item
 
-    def write_line(self, domain=None, temperature=None, prog=None, shape=None):
-        """A line over a progression and a shape (drawn at random unless given), at a temperature from calm to wild."""
+    def write_line(self, domain=None, temperature=None, prog=None, shape=None, riff=None):
+        """A line over a progression and a shape (drawn at random unless given), at a temperature from calm to wild;
+        for bass lines, half of them (or riff=True) from the riff writer."""
         domain = domain or self.domain; c, wob = DOMAINS[domain]["register"]
         prog = prog or self.progs[int(self.rng.integers(len(self.progs)))]; spb = 60.0 / self.bpm
         ch = [(b * spb, r, pcs, sym) for b, r, pcs, sym in prog if b * spb < self.seconds]
         base, w, ph = shape or (c + int(self.rng.integers(-3, 4)), float(self.rng.uniform(0, wob)), float(self.rng.uniform(0, 6)))
         t = temperature or float(self.rng.uniform(0.5, 1.9))
-        notes, breath = lm.write(self.net, lambda s: base + w * np.sin(1.3 * s + ph), self.seconds, start_pitch=base, chords=ch,
-                                 take_style=True, temperature=t, seed=int(self.rng.integers(1 << 30)), bpm=self.bpm)
+        if riff is None: riff = domain == "bass" and temperature is None and self.rng.random() < 0.5
+        if riff:
+            notes, breath, _ = riffs.write_riff(self.net, ch, self.seconds, self.bpm, self.rng, base=base)
+        else:
+            notes, breath = lm.write(self.net, lambda s: base + w * np.sin(1.3 * s + ph), self.seconds, start_pitch=base, chords=ch,
+                                     take_style=True, temperature=t, seed=int(self.rng.integers(1 << 30)), bpm=self.bpm)
         x = self.render(notes, breath) if self.render else None
         return self.keep(domain, [[round(s, 3), round(d, 3), p] for s, d, p in notes], [[round(c_[0], 3), c_[3]] for c_ in ch],
                          self.seconds, gw.features(self.net, notes, ch, self.bpm), x, self.rate if x is not None else None)
@@ -198,8 +204,10 @@ class Asker:
         if d in ("bass", "melody"):
             prog = self.progs[int(self.rng.integers(len(self.progs)))]; c, wob = DOMAINS[d]["register"]
             shape = (c + int(self.rng.integers(-3, 4)), float(self.rng.uniform(0, wob)), float(self.rng.uniform(0, 6)))
-            plain = self.write_line(d, 0.7, prog, shape)
-            best = max((self.write_line(d, float(t), prog, shape) for t in np.linspace(0.6, 1.9, 12)), key=lambda i: w.score(i["x"]))
+            plain = self.write_line(d, 0.7, prog, shape, riff=False)
+            cands = [self.write_line(d, float(t), prog, shape, riff=False) for t in np.linspace(0.6, 1.9, 6 if d == "bass" else 12)]
+            if d == "bass": cands += [self.write_line(d, 1.0, prog, shape, riff=True) for _ in range(6)]
+            best = max(cands, key=lambda i: w.score(i["x"]))
             return [best["id"], plain["id"]]
         if d == "chords":
             prog = self.chord_pool[int(self.rng.integers(len(self.chord_pool)))]
