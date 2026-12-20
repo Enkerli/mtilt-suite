@@ -21,7 +21,7 @@ sixteenths, triplets, dotted values, and knows where each note falls in the bar.
 numbers (chord tones on strong beats, tensions, notes that resolve by step, syncopation, triplets, variety,
 density), and two targets pick which four of twelve written lines you hear: more tensions or more chord
 tones, straighter or more syncopated. With words= (the folder ask.py keeps words in), a word you've taught
-(funky, spicy...) can pick them instead: the four it scores highest. Targets and words only choose what you
+for bass lines or melodies (funky, inspiring...), or two at once, can pick them instead: the four they score highest. Targets and words only choose what you
 hear; your order is what it learns.
 
 Ways to steer: the order; the shape (built-in shapes, or a DrawnQurve qurve with qurve=); the chords, the
@@ -36,7 +36,7 @@ import sys, os, json, copy, time, threading, math
 import numpy as np, torch
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
-import linemodel as lm
+import linemodel as lm, groovewords as gw
 import measures as ms
 import describe as ds
 from demo import SHAPES, qurve_shape
@@ -51,7 +51,7 @@ class Session:
         self.shapes = dict(SHAPES)
         if qurve: self.shapes["qurve"] = qurve_shape(qurve)
         self.settings = dict(shape=next(iter(self.shapes)), temperature=0.85, seconds=8.0, pulse=True, bpm=100.0,
-                             chords=True, tensions=None, syncopation=None, word=None)
+                             chords=True, tensions=None, syncopation=None, word=None, word2=None)
         self.words_dir = words
         # progressions to write over: the generator corpus's own (ProgGenie's engine), in beats
         self.progressions = []
@@ -98,11 +98,13 @@ class Session:
             m = ms.measure(notes, ch, bpm)
             pool.append((notes, breath, t, m))
         targets = {k: st[k] for k in ("tensions", "syncopation") if st.get(k) is not None}
-        word = self.load_word(st.get("word"))
-        if word is not None and word.answers:
-            # aim at a word taught in ask.py: the four lines it scores highest
-            score = lambda c: word.score(ds.line_features(c[0], ch, bpm or 100.0))
-            pool.sort(key=lambda c: -score(c)); chosen = pool[:4]
+        aim = [w for w in (self.load_word(st.get("word")), self.load_word(st.get("word2"))) if w is not None and w.answers]
+        if aim:
+            # aim at words taught in ask.py: the four lines they score highest together (each word's score
+            # standardized over this round's lines, summed)
+            X = [gw.features(self.net, c[0], ch, bpm or 100.0) for c in pool]
+            S = np.array([[w.score(x) for x in X] for w in aim]); S = (S - S.mean(1, keepdims=True)) / (S.std(1, keepdims=True) + 1e-6)
+            order = np.argsort(-S.sum(0)); chosen = [pool[i] for i in order[:4]]
         elif targets:
             far = lambda m: sum(abs((m.get(k) or 0) - v) for k, v in targets.items())
             pool.sort(key=lambda c: far(c[3])); chosen = pool[:4]
@@ -170,12 +172,13 @@ class Session:
             self.net.load_state_dict(self.undo.pop()); self.agree = self.agree[:-1]; self.record("back"); self.new_round()
 
     def words(self):
-        if not self.words_dir or not os.path.isdir(self.words_dir): return []
-        return sorted(f[:-5] for f in os.listdir(self.words_dir) if f.endswith(".json"))
+        """Words taught for bass lines and melodies on the Teach a word page (ask.py keeps them in words/lines/)."""
+        d = os.path.join(self.words_dir or "", "lines")
+        return sorted(f[:-5] for f in os.listdir(d) if f.endswith(".json")) if self.words_dir and os.path.isdir(d) else []
 
     def load_word(self, name):
         if not name or name not in self.words(): return None
-        return ds.Word(name, os.path.join(self.words_dir, name + ".json"))
+        return ds.Word(name, os.path.join(self.words_dir, "lines", name + ".json"), features=gw.FEATURES, counted=gw.COUNTED)
 
     def keep(self, i):
         c = self.cands[int(i)]; name = "line-%02d" % (len(self.kept) + 1)
@@ -192,6 +195,7 @@ class Session:
         for k in ("tensions", "syncopation"):
             if k in body: self.settings[k] = None if body[k] is None else float(np.clip(float(body[k]), 0, 1))
         if "word" in body: self.settings["word"] = body["word"] if body["word"] in self.words() else None
+        if "word2" in body: self.settings["word2"] = body["word2"] if body["word2"] in self.words() else None
         if body.get("shape") in self.shapes: self.settings["shape"] = body["shape"]
         if "temperature" in body: self.settings["temperature"] = float(np.clip(float(body["temperature"]), 0.3, 2.0))
         if "seconds" in body: self.settings["seconds"] = float(np.clip(float(body["seconds"]), 3, 20))
@@ -236,7 +240,7 @@ button{font-size:.95rem;padding:.35rem .8rem;margin:.2rem .2rem .2rem 0}.row{dis
  <label><input id="chords" type="checkbox"> Over chords</label><button id="newchords">New chords</button>
  <label><input id="ten_on" type="checkbox"> Tensions <input id="ten" type="range" min="0" max="0.6" step="0.05"> <span id="tenv"></span></label>
  <label><input id="syn_on" type="checkbox"> Syncopation <input id="syn" type="range" min="0" max="0.6" step="0.05"> <span id="synv"></span></label>
- <label>Aim at a word <select id="word"></select></label>
+ <label>Aim at a word <select id="word"></select></label><label>and <select id="word2"></select></label>
 </div>
 <div id="cands"></div>
 <div class="row"><button id="use">Use my order</button><button id="none">None of these</button><button id="back">Back</button><span class="muted" id="info"></span></div>
@@ -263,6 +267,7 @@ function draw(){
  document.getElementById("temp").value=S.settings.temperature; document.getElementById("tempv").textContent=S.settings.temperature;
  document.getElementById("secs").value=S.settings.seconds;
  const st=S.settings; document.getElementById("word").innerHTML=`<option value="">(none)</option>`+(S.words||[]).map(w=>`<option ${w===st.word?"selected":""}>${w}</option>`).join("");
+ document.getElementById("word2").innerHTML=`<option value="">(none)</option>`+(S.words||[]).map(w=>`<option ${w===st.word2?"selected":""}>${w}</option>`).join("");
  document.getElementById("pulse").checked=st.pulse; document.getElementById("bpm").value=st.bpm;
  document.getElementById("chords").checked=st.chords; document.getElementById("chords").disabled=!S.has_progressions; document.getElementById("newchords").disabled=!S.has_progressions;
  for(const [k,id] of [["tensions","ten"],["syncopation","syn"]]){document.getElementById(id+"_on").checked=st[k]!==null;
@@ -289,6 +294,7 @@ document.getElementById("bpm").onchange=e=>call("/set",{bpm:+e.target.value});
 document.getElementById("chords").onchange=e=>call("/set",{chords:e.target.checked});
 document.getElementById("newchords").onclick=()=>call("/set",{new_chords:true});
 document.getElementById("word").onchange=e=>call("/set",{word:e.target.value||null});
+document.getElementById("word2").onchange=e=>call("/set",{word2:e.target.value||null});
 for(const [k,id] of [["tensions","ten"],["syncopation","syn"]]){
  const send=()=>call("/set",{[k]:document.getElementById(id+"_on").checked?+document.getElementById(id).value:null});
  document.getElementById(id+"_on").onchange=send; document.getElementById(id).onchange=send;}
