@@ -1,7 +1,8 @@
 """Steer the line model by ear: a page on your own computer where you hear lines over a drawn shape and rank them.
 
    python3 tools/lines/steer_lines.py model=build/lines/demo/lines-tuned.pt vane=<Vane folder>
-           [corpus=build/lines/corpus.jsonl] [patch=controls.json] [qurve=item.json] [out=build/lines/steer] [port=8766]
+           [corpus=build/lines/corpus.jsonl] [words=build/lines/words] [patch=controls.json] [qurve=item.json]
+           [out=build/lines/steer] [port=8766]
    then open http://localhost:8766 (nothing leaves the machine; the page talks only to this script)
 
 Each round the model writes four lines over the shape you picked. You hear each (WindCore, with the patch
@@ -19,7 +20,9 @@ symbols show over the roll; "new chords" draws another), and with a pulse (a tem
 sixteenths, triplets, dotted values, and knows where each note falls in the bar. Every line shows measures.py's
 numbers (chord tones on strong beats, tensions, notes that resolve by step, syncopation, triplets, variety,
 density), and two targets pick which four of twelve written lines you hear: more tensions or more chord
-tones, straighter or more syncopated. The targets only choose what you hear; your order is what it learns.
+tones, straighter or more syncopated. With words= (the folder ask.py keeps words in), a word you've taught
+(funky, spicy...) can pick them instead: the four it scores highest. Targets and words only choose what you
+hear; your order is what it learns.
 
 Ways to steer: the order; the shape (built-in shapes, or a DrawnQurve qurve with qurve=); the chords, the
 tempo or free time; the tension and syncopation targets; how adventurous the lines are (temperature); their
@@ -35,11 +38,12 @@ from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 import linemodel as lm
 import measures as ms
+import describe as ds
 from demo import SHAPES, qurve_shape
 
 
 class Session:
-    def __init__(self, model, out, vane, patch_path=None, qurve=None, corpus=None):
+    def __init__(self, model, out, vane, patch_path=None, qurve=None, corpus=None, words=None):
         self.out = out
         for d in ("audio", "kept"): os.makedirs(os.path.join(out, d), exist_ok=True)
         self.net, self.meta = lm.load(model); self.ref = copy.deepcopy(self.net).eval()
@@ -47,7 +51,8 @@ class Session:
         self.shapes = dict(SHAPES)
         if qurve: self.shapes["qurve"] = qurve_shape(qurve)
         self.settings = dict(shape=next(iter(self.shapes)), temperature=0.85, seconds=8.0, pulse=True, bpm=100.0,
-                             chords=True, tensions=None, syncopation=None)
+                             chords=True, tensions=None, syncopation=None, word=None)
+        self.words_dir = words
         # progressions to write over: the generator corpus's own (ProgGenie's engine), in beats
         self.progressions = []
         if corpus and os.path.exists(corpus):
@@ -93,7 +98,12 @@ class Session:
             m = ms.measure(notes, ch, bpm)
             pool.append((notes, breath, t, m))
         targets = {k: st[k] for k in ("tensions", "syncopation") if st.get(k) is not None}
-        if targets:
+        word = self.load_word(st.get("word"))
+        if word is not None and word.answers:
+            # aim at a word taught in ask.py: the four lines it scores highest
+            score = lambda c: word.score(ds.line_features(c[0], ch, bpm or 100.0))
+            pool.sort(key=lambda c: -score(c)); chosen = pool[:4]
+        elif targets:
             far = lambda m: sum(abs((m.get(k) or 0) - v) for k, v in targets.items())
             pool.sort(key=lambda c: far(c[3])); chosen = pool[:4]
         else:
@@ -159,6 +169,14 @@ class Session:
         if self.undo:
             self.net.load_state_dict(self.undo.pop()); self.agree = self.agree[:-1]; self.record("back"); self.new_round()
 
+    def words(self):
+        if not self.words_dir or not os.path.isdir(self.words_dir): return []
+        return sorted(f[:-5] for f in os.listdir(self.words_dir) if f.endswith(".json"))
+
+    def load_word(self, name):
+        if not name or name not in self.words(): return None
+        return ds.Word(name, os.path.join(self.words_dir, name + ".json"))
+
     def keep(self, i):
         c = self.cands[int(i)]; name = "line-%02d" % (len(self.kept) + 1)
         notes = [tuple(n) for n in c["notes"]]; breath = [tuple(b) for b in c["breath"]]
@@ -173,6 +191,7 @@ class Session:
         if "bpm" in body: self.settings["bpm"] = float(np.clip(float(body["bpm"]), 40, 220))
         for k in ("tensions", "syncopation"):
             if k in body: self.settings[k] = None if body[k] is None else float(np.clip(float(body[k]), 0, 1))
+        if "word" in body: self.settings["word"] = body["word"] if body["word"] in self.words() else None
         if body.get("shape") in self.shapes: self.settings["shape"] = body["shape"]
         if "temperature" in body: self.settings["temperature"] = float(np.clip(float(body["temperature"]), 0.3, 2.0))
         if "seconds" in body: self.settings["seconds"] = float(np.clip(float(body["seconds"]), 3, 20))
@@ -187,7 +206,7 @@ class Session:
     def state(self):
         a = self.agree
         return dict(round=self.round, settings=self.settings, shapes=list(self.shapes), shape=self.shape_curve,
-                    chords=self.chord_marks, beats=self.beats, has_progressions=bool(self.progressions),
+                    chords=self.chord_marks, beats=self.beats, has_progressions=bool(self.progressions), words=self.words(),
                     cands=[{k: v for k, v in c.items() if k != "enc"} for c in self.cands], kept=self.kept,
                     agree=a, agree_recent=(round(sum(a[-5:]) / len(a[-5:]), 2) if a else None),
                     last=getattr(self, "last", None), can_back=bool(self.undo))
@@ -217,6 +236,7 @@ button{font-size:.95rem;padding:.35rem .8rem;margin:.2rem .2rem .2rem 0}.row{dis
  <label><input id="chords" type="checkbox"> Over chords</label><button id="newchords">New chords</button>
  <label><input id="ten_on" type="checkbox"> Tensions <input id="ten" type="range" min="0" max="0.6" step="0.05"> <span id="tenv"></span></label>
  <label><input id="syn_on" type="checkbox"> Syncopation <input id="syn" type="range" min="0" max="0.6" step="0.05"> <span id="synv"></span></label>
+ <label>Aim at a word <select id="word"></select></label>
 </div>
 <div id="cands"></div>
 <div class="row"><button id="use">Use my order</button><button id="none">None of these</button><button id="back">Back</button><span class="muted" id="info"></span></div>
@@ -242,7 +262,8 @@ function draw(){
  const sel=document.getElementById("shape"); sel.innerHTML=S.shapes.map(s=>`<option ${s===S.settings.shape?"selected":""}>${s}</option>`).join("");
  document.getElementById("temp").value=S.settings.temperature; document.getElementById("tempv").textContent=S.settings.temperature;
  document.getElementById("secs").value=S.settings.seconds;
- const st=S.settings; document.getElementById("pulse").checked=st.pulse; document.getElementById("bpm").value=st.bpm;
+ const st=S.settings; document.getElementById("word").innerHTML=`<option value="">(none)</option>`+(S.words||[]).map(w=>`<option ${w===st.word?"selected":""}>${w}</option>`).join("");
+ document.getElementById("pulse").checked=st.pulse; document.getElementById("bpm").value=st.bpm;
  document.getElementById("chords").checked=st.chords; document.getElementById("chords").disabled=!S.has_progressions; document.getElementById("newchords").disabled=!S.has_progressions;
  for(const [k,id] of [["tensions","ten"],["syncopation","syn"]]){document.getElementById(id+"_on").checked=st[k]!==null;
   document.getElementById(id).value=st[k]===null?0.2:st[k]; document.getElementById(id+"v").textContent=st[k]===null?"off":st[k];}
@@ -267,6 +288,7 @@ document.getElementById("pulse").onchange=e=>call("/set",{pulse:e.target.checked
 document.getElementById("bpm").onchange=e=>call("/set",{bpm:+e.target.value});
 document.getElementById("chords").onchange=e=>call("/set",{chords:e.target.checked});
 document.getElementById("newchords").onclick=()=>call("/set",{new_chords:true});
+document.getElementById("word").onchange=e=>call("/set",{word:e.target.value||null});
 for(const [k,id] of [["tensions","ten"],["syncopation","syn"]]){
  const send=()=>call("/set",{[k]:document.getElementById(id+"_on").checked?+document.getElementById(id).value:null});
  document.getElementById(id+"_on").onchange=send; document.getElementById(id).onchange=send;}
@@ -316,7 +338,7 @@ def main(argv):
     vane = kv.get("vane", os.path.join(os.path.dirname(root), "Vane"))
     torch.set_num_threads(max(1, min(4, os.cpu_count() or 1)))
     print("writing the first round…")
-    serve(Session(kv["model"], out, vane, kv.get("patch"), kv.get("qurve"), kv.get("corpus")), int(kv.get("port", 8766)))
+    serve(Session(kv["model"], out, vane, kv.get("patch"), kv.get("qurve"), kv.get("corpus"), kv.get("words")), int(kv.get("port", 8766)))
 
 
 if __name__ == "__main__":
