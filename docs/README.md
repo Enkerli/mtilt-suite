@@ -53,6 +53,7 @@ on it is written in [site.md](site.md) and built with `npm run build-site`.*
 | [HEADLESS.md](HEADLESS.md) | What runs with no window, and the `msuite` commands |
 | [DPF_MIGRATION.md](DPF_MIGRATION.md), [JUCE_INDEPENDENCE.md](JUCE_INDEPENDENCE.md) | The two plugin frameworks |
 | [SWIFT_LINE.md](SWIFT_LINE.md) | The parked Swift AUv3 line |
+| [HOSTING.md](HOSTING.md) | The site and the installers on mtilt.ca: what runs, the steps in Koumbit's panel, what is not known yet |
 | Engine designs | [ARRANGE.md](ARRANGE.md), [ROLES.md](ROLES.md), [INTONATION.md](INTONATION.md), [TUNING.md](TUNING.md), [OVER_CHORD.md](OVER_CHORD.md), [COMPING_STYLES.md](COMPING_STYLES.md), [SERPE_POLY.md](SERPE_POLY.md), [NOTATION_SYSTEMS.md](NOTATION_SYSTEMS.md) |
 | The small local model | [MTILT_MODEL_PLAN.md](MTILT_MODEL_PLAN.md) (the plan), [SMALL_LOCAL_MODEL.md](SMALL_LOCAL_MODEL.md) (the research before it) |
 
