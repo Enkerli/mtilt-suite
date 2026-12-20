@@ -13,6 +13,7 @@ on it is written in [site.md](site.md) and built with `npm run build-site`.*
 | [Start here](https://enkerli.github.io/mtilt-suite/doc.html?p=suite-guide) (the suite guide, in [site.md](site.md)) | Doors into the tools, no theory needed |
 | [PLATFORMS.md](PLATFORMS.md) | Which piece runs in a browser, on a Mac, iPad, Linux or Windows, in the Workspace, on the command line |
 | [LIBRARY_GUIDE.md](LIBRARY_GUIDE.md) | The shared library and takes, in plain words |
+| [TAKES.md](TAKES.md) | Takes in full: Keep, which pieces keep takes, where they go, who reads them, curation, export and transfer |
 | [GLOSSARY.md](GLOSSARY.md) | The suite's words |
 | [SETUPS.md](SETUPS.md) | Ready-made ways to wire pieces together |
 | [CONTROL_PLANE.md](CONTROL_PLANE.md) | The command line, messages between tools, MIDI and key bindings |
@@ -26,6 +27,7 @@ on it is written in [site.md](site.md) and built with `npm run build-site`.*
 | [ROADMAP.md](ROADMAP.md) | Which plan answers which question, and the picture in one screen |
 | [RELEASE_NOTES_2026-12-19.md](RELEASE_NOTES_2026-12-19.md) | What changed from 10 to 19 December, and what nobody has tried |
 | [BACKLOG.md](BACKLOG.md) | Alex's ideas, not yet planned |
+| [TAKES_NEXT.md](TAKES_NEXT.md) | The take system's next phases, curation, and consent for the model |
 | [PLAN_2027.md](PLAN_2027.md) | The plan for 2027 |
 | [LANDSCAPE_2026-12.md](LANDSCAPE_2026-12.md) | All 40 repositories, mapped |
 | [handoff/STATE_OF_PLAY.md](handoff/STATE_OF_PLAY.md) | Branches with unmerged work, for sessions on Alex's Mac |
@@ -55,7 +57,7 @@ on it is written in [site.md](site.md) and built with `npm run build-site`.*
 | [SWIFT_LINE.md](SWIFT_LINE.md) | The parked Swift AUv3 line |
 | [HOSTING.md](HOSTING.md) | The site and the installers on mtilt.ca: what runs, the steps in Koumbit's panel, what is not known yet |
 | Engine designs | [ARRANGE.md](ARRANGE.md), [ROLES.md](ROLES.md), [INTONATION.md](INTONATION.md), [TUNING.md](TUNING.md), [OVER_CHORD.md](OVER_CHORD.md), [COMPING_STYLES.md](COMPING_STYLES.md), [SERPE_POLY.md](SERPE_POLY.md), [NOTATION_SYSTEMS.md](NOTATION_SYSTEMS.md) |
-| The small local model | [MTILT_MODEL_PLAN.md](MTILT_MODEL_PLAN.md) (the plan), [SMALL_LOCAL_MODEL.md](SMALL_LOCAL_MODEL.md) (the research before it) |
+| The small local model | [MTILT_MODEL_PLAN.md](MTILT_MODEL_PLAN.md) (the plan), [SMALL_LOCAL_MODEL.md](SMALL_LOCAL_MODEL.md) (the research before it), [TAKES_NEXT.md](TAKES_NEXT.md) (takes as training material) |
 
 ## The archive
 
