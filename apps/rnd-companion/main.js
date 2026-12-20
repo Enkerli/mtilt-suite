@@ -24,6 +24,10 @@ import { formatSeed, parseSeed, rootName, scaleName, NUM_SCALES, NUM_ROOTS, MAX_
 import { libraryItemToSeed } from "@enkerli/rnd/library";
 
 import { createRndBridge } from "./bridge.js";
+
+// A seed's rating as the page says it. The stored values stay "keep", "pass" and "unrated" (the seed
+// library's format); the word for "keep" is "Like", since Keep means only making a take (docs/KEEP.md).
+const RATING_WORD = { keep: "Like", pass: "Pass", unrated: "New" };
 import shellCss from "./rnd-companion.css";
 
 const el = (tag, attrs = {}, ...kids) => {
@@ -126,11 +130,12 @@ function mount(host, bridge) {
 
   // ── Keep ─────────────────────────────────────────────────────────────────
   // The companion remembers the last ten minutes of what the RND played (its
-  // tracks arrive as notes, one channel each), so a passage can be kept after
+  // tracks arrive as notes, one channel each) and the last five minutes of its
+  // sound (its USB audio input), so a passage can be kept after
   // it was heard: no record button to remember to press first. Keep writes a
   // take in the suite's format (LIBRARY_SPEC §8) that the Take Player opens.
   const keepResult = el("p", { class: "rc-hint rc-muted", "aria-live": "polite", text:
-    "Keep saves what the RND played since its seed last changed: a take with a track per voice and the seed beside it." });
+    "Keep saves what the RND played since its seed last changed: a take with a track per voice, the RND's own sound (from its audio input, when it is plugged in) and the seed beside it." });
   const keepPanel = el("section", { class: "es-panel rc-keep" },
     el("div", { class: "es-eyebrow", text: "Takes" }),
     el("div", { class: "rc-row" },
@@ -284,7 +289,8 @@ function mount(host, bridge) {
     libraryList,
     noteInput,
     el("div", { class: "rc-row rc-actions" },
-      el("button", { class: "es-btn es-primary", text: "Keep",
+      // "Like", not "Keep": Keep is only ever the take (docs/KEEP.md). The stored rating stays "keep".
+      el("button", { class: "es-btn es-primary", text: "Like",
         onclick: bulkAct((seed) => bridge.send("rate", { seed, rating: "keep" })) }),
       el("button", { class: "es-btn", text: "Pass",
         onclick: bulkAct((seed) => bridge.send("rate", { seed, rating: "pass" })) }),
@@ -428,10 +434,10 @@ function mount(host, bridge) {
     facetRow.replaceChildren(
       // Rating filters first: they are the question asked most often.
       ...["keep", "unrated", "pass"].map((rating) =>
-        chip(rating === "unrated" ? "New" : rating[0].toUpperCase() + rating.slice(1),
+        chip(RATING_WORD[rating],
              state.filters[rating],
              () => { state.filters[rating] = !state.filters[rating]; renderLibrary(); },
-             `Show ${rating} seeds`)),
+             `Show ${RATING_WORD[rating].toLowerCase()} seeds`)),
       el("span", { class: "rc-facet-sep", "aria-hidden": "true" }),
       ...chips.map(({ key, value, n }) => {
         const on = state.facet?.key === key && String(state.facet.value) === String(value);
@@ -464,9 +470,9 @@ function mount(host, bridge) {
         } });
 
       // Rating as a WORD in its own colour, not a letter at the far edge, plus
-      // a thick left bar. At a glance, across a full list: which did I keep.
+      // a thick left bar. At a glance, across a full list: which did I like.
       const ratingChip = el("span", { class: `rc-rating rc-rating-${seed.rating}`,
-        text: seed.rating === "keep" ? "Keep" : seed.rating === "pass" ? "Pass" : "New" });
+        text: RATING_WORD[seed.rating] ?? "New" });
 
       return el("div", {
         class: `rc-item rc-${seed.rating}${isSelected ? " is-selected" : ""}${isChecked ? " is-checked" : ""}`,
@@ -548,7 +554,9 @@ function mount(host, bridge) {
     if (!k?.ok) { keepResult.textContent = `Nothing kept: ${k?.error || "no answer"}`; return; }
     const secs = Math.round(k.seconds ?? 0);
     const bits = [`Kept "${k.name}"`, `${secs} s`, `${k.notes} note${k.notes === 1 ? "" : "s"}`,
-                  `${k.tracks} track${k.tracks === 1 ? "" : "s"}`];
+                  `${k.tracks} track${k.tracks === 1 ? "" : "s"}`,
+                  // the RND's own sound, from its audio input (an older plugin sends no answer on it: say nothing)
+                  ...(k.audio === true ? ["with the RND's sound"] : k.audio === false ? ["notes only (the RND's audio input isn't open)"] : [])];
     keepResult.textContent = bits.join(", ") + (k.libraryItem ? ". It is in the suite library." : `. Not in the library: ${k.libraryError}.`);
   });
   bridge.on("transport", (p) => { routeSelect.value = p?.transport ?? "direct"; });

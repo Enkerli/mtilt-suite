@@ -57,8 +57,8 @@ describe("Listen and choose, rendered", () => {
       expect(played).toHaveLength(3);
       expect(played[1].notes).not.toEqual(played[2].notes);
 
-      // Keep version 1: the workbench name shows up only now, as the name for what was heard.
-      await click(byText(".lc-option button", "Keep version 1"));
+      // Choose version 1: the workbench name shows up only now, as the name for what was heard.
+      await click(byText(".lc-option button", "Choose version 1"));
       expect(status()).toMatch(/^Noted: you chose .+ In the full workbench, this is .+ layer\./);
       expect(document.querySelectorAll(".lc-ear-list li")).toHaveLength(1);
       expect(document.querySelector(".lc-ear-name").textContent).toMatch(/^In the workbench: .+ layer\.$/);
@@ -68,7 +68,7 @@ describe("Listen and choose, rendered", () => {
       // Something different: the ensemble question, then pick the other ensemble.
       await click(byText(".lc-row button", "Something different"));
       expect(document.querySelector(".lc-ask").textContent).toMatch(/^Which ensemble suits this tune\?/);
-      await click(byText(".lc-option button", "Keep version 2"));
+      await click(byText(".lc-option button", "Choose version 2"));
       expect(byText(".lc-yours button", "▶ Play Ode to Joy as a")).toBeTruthy();
       expect(byText(".lc-yours button", "▶ Play Ode to Joy as a choir")).toBeFalsy();
       expect(document.querySelectorAll(".lc-ear-list li")).toHaveLength(2);

@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 // Tap to play, rendered: the panel in happy-dom with a fake MIDI output and a
 // fake plugin bridge. Checks what a tap sends, how the pads refill, and what
-// "Use these chords" and "Keep these choices" hand back.
+// "Use these chords" and "Save these choices" hand back.
 import React, { act } from "react";
 import { createRoot } from "react-dom/client";
 import { describe, expect, it, beforeEach } from "vitest";
@@ -94,11 +94,11 @@ describe("ProgGenie's tap to play panel", () => {
     // Taps this close together are held a half bar each; the last gets a bar.
     expect(got.used).toBe("IIm7 V7 | V7");
 
-    await act(async () => { byText("Keep these choices").dispatchEvent(new MouseEvent("click", { bubbles: true })); });
+    await act(async () => { byText("Save these choices").dispatchEvent(new MouseEvent("click", { bubbles: true })); });
     expect(got.kept.kind).toBe("choice-log");
     expect(got.kept.payload.choices.map((c) => c.kept)).toEqual(["IIm7", "V7"]);
     expect(got.kept.payload.choices[1].offered[0].id).toBe("V7");
-    expect(byText("Keep these choices").textContent).toContain("(0)"); // a new take starts
+    expect(byText("Save these choices").textContent).toContain("(0)"); // a new take starts
     await act(async () => root.unmount());
   });
 });

@@ -206,13 +206,33 @@ A library on disk is: `library-index.json` (array of envelopes with
 | MIDIcurator clip library | C++-owned `library.json` in app-data (bridge round-trip) | clip entries + Apple-Loops metadata | `kind: clip`, one envelope per clip; the file becomes a `library-index.json` | App Group pending → standalone↔AUv3 split (known) |
 | Vane presets | files in `userApplicationDataDirectory` via `PresetManager` | per-preset file | `kind: preset`, `payloadRef` | file format not self-identifying; wrap, don't rewrite |
 | Serpe presets/scenes | `PresetManager` (ValueTree→XML embedded), app-data or Documents | XML state + name/description | `kind: preset`, `payloadRef` (XML), description→envelope | XML not self-versioned; scenes live only inside state |
-| DrawnQurve qurves | **plugin state chunks only** (`getStateInformation`) | opaque binary state | `kind: qurve` — **blocked** | **finding: qurves are not first-class content yet**; no save/load-as-file exists. Queue item for DrawnQurve's WebUI migration |
+| DrawnQurve qurves | plugin state chunks, and since 2026-12-20 one library item per qurve made (DrawnQurve branch `takes/every-take-opens`) | 256 values plus the lane's settings | `kind: qurve`, format `drawnqurve-qurve` (§5.1) | the page's own shelf (`dq-library`, the browser's storage) isn't in the library yet; iPad needs the App Group, as for takes |
 | vane-wavetable-library | repo: `metadata/sources.json` + `tables.schema.json` + WAV banks | richest metadata in the suite (license evidence, curationStatus, family, morphIntent, analysis) | `kind: wavetable`, `payloadRef` to WAV; its fields map ~1:1 (it inspired §1–§4) | none; it's the model citizen |
 | manifold controller profiles | repo: YAML per controller, `schema_version: 0.2`, `meta.slug/category/status` | capability database | `kind: controller-profile`; slug = the authority key other items reference | YAML stays canonical in its repo; envelopes reference, not copy |
 | Corpus-derived tables | monorepo `packages/proggen/src/data/transitions.json`, `…/trigrams.json` (+ private `regenerated/`) | derived statistics | `kind: derived-table`; provenance chain: Bunks corpus + Impro-Visor imaginary book (attribute both), extractor version | provenance currently in prose (REGENERATION.md) — envelope makes it structured |
 | Learner models, GloriArp styles and takes | the suite library folder (one envelope file per item, `items/`), written by the GloriArp plugin (formerly Learner) on every save | `enkerli.learner` model (cells, transitions, step statistics); GloriArp `StyleModel`; `learner-take` (notes, SMF, chords, seed) | models and styles `kind: style-model`, takes `kind: clip`; inline payloads; `title` = the name given in the plugin; facets `mode`/`role`, `bars`, `meter`, `chords`, `model`, `localOnly` | first writer of the shared folder; Learner also reads GloriArp styles from it (its style source); MIDIcurator reads the folder too (Suite library panel: styles and models to its GloriArp list, takes to its clips; plugin over the bridge, `enkerliLibraryList`/`enkerliLibraryLoad`, or a folder picked in a desktop browser through a folder input, since Chromium's showDirectoryPicker refuses ~/Library and %APPDATA%) |
 | Consort's picks | the suite library folder, one `choice-log` item per pick (the plugin, through `enkerliLibrarySave`); in a browser, `localStorage` `consort.choices`, carried by the Keep menu's zip as one item (`choices/consort-picks.choice-log.json`) | `enkerli-choice-log`: what was offered (every version, its features as traits), what was kept, the context (the tune as `idea`, key, metre, texture and harmony language as tags) | `kind: choice-log`, `app: consort`, title "Consort melody pick, *tune*" | written beside Consort's own tastes, which stay in `localStorage` and are not replaced; only first picks from two or more versions are recorded, the same picks the tastes learn from (2026-12-13) |
 | SMF interchange files | user-chosen locations; `MCURATOR:v1 PROG` text-meta | format-0 SMF carrying a `Progression` | already self-carrying; an envelope with `payloadRef` describes exported copies in a library | none |
+
+### 5.1 Qurves: `drawnqurve-qurve` (2026-12-20, draft v1)
+
+Every qurve a musicker makes in DrawnQurve goes into the library once it
+settles: drawn, recorded from MIDI, typed with the keys, or brought back from
+the page's shelf. The plugin waits until the qurve has been still for two
+seconds (or the window closes), so a run of key presses gives one item.
+
+- `kind: qurve`, `format: drawnqurve-qurve`, `formatVersion: 1`,
+  `app: drawnqurve`, `creator: user`, tags `["qurve"]`, facets
+  `{ piece: "drawnqurve", points: 256, localOnly: true }` (private, §9).
+- `payload`: `values` (256 numbers from 0 to 1, left to right, kept to 4
+  decimals), `lane` and `qurve` (where it was made, from 0), and `settings`,
+  that lane's `l<n>_` parameters at the time, by name and as actual values
+  (`ccNumber`, `msgType`, `minOutput`, …): what the qurve played.
+- The id is `qurve-` and a hash of the kept values, and the file is
+  `drawnqurve-qurve-<hash>.json`, so one shape is kept once however often it
+  is made. A qurve with another shape is another item.
+- Written by `Source/Library/QurveItem.hpp` in the DrawnQurve repo, through
+  this repo's `SuiteLibrary.hpp` copy (checked by `tools/library-copies.test.mjs`).
 
 ## 6. What implementation looks like (staged MVP)
 
@@ -290,7 +310,7 @@ included, now uses the `enkerliLibrary*` names.
 
 | Piece | What it writes | Into | Since |
 |---|---|---|---|
-| GloriArp | models and styles (`style-model`), takes (`clip`, `learner-take`), choice logs: taps, and Variation, Wander, Pocket and Slides set by hand, when you press Keep these choices | the folder | 2026-12 (sliders 2026-12-13) |
+| GloriArp | models and styles (`style-model`), takes (`clip`, `learner-take`), choice logs: taps, and Variation, Wander, Pocket and Slides set by hand, when you press Save these choices | the folder | 2026-12 (sliders 2026-12-13) |
 | Consort | a choice log per pick: chords (`progression`), melody and counterlines (`line`), arrangement (`voicing`) | the folder (plugin); this device (browser) | 2026-12-13 |
 | Vane | takes | the folder (through the shared header since 2026-12-13) | 2026-12 |
 | ProgGenie (Progression Studio) | Tap to play's choice logs, progressions, patches, curation profiles; in the plugin, *Save to library* also writes the progression (`progression`) | its web library (`proggenie.library.v1`); the folder too from the plugin (progression-studio-plugin branch `claude/suite-library-write`) | 2026-12-13 (folder) |
@@ -340,8 +360,10 @@ announces it:
   state/        what the piece needs to play it again (a preset, a seed)
 ```
 
-On the iPad the folder is the app's own `Documents/Takes/<Piece>/…` until
-the App Group exists. A piece never writes over a take; keeping again makes
+On the iPad the folder is `<App Group>/Takes/<Piece>/…` once the app is in
+the suite's App Group (since 2026-12-20; takes an app kept in its own
+`Documents/MTILT/Takes` before then are copied over, none replaced), so the
+Take Player sees every app's takes; without the group, the app's own folder. A piece never writes over a take; keeping again makes
 a new folder.
 
 **The library item.** `kind: "clip"`, `format: "mtilt-take"`,
@@ -430,11 +452,30 @@ lane on track 0 with a marker per seed, and a `seed` lane, `state/rnd.json`:
 ```
 
 No `clock`: `take.mid` is at 120 BPM with its times right in seconds, since the
-tempo the RND reports isn't proven to match its note grid. The companion hears
-no sound; its keep call lets Cushion on the RND's audio add it (§8.1). Item
-facets add `seed` and `tracks`; tags `take`, `rnd`.
+tempo the RND reports isn't proven to match its note grid. Since 2026-12-20
+(rnd-companion `takes/keep-rnd-audio`) the companion opens the RND's USB audio
+input once its MIDI port is open, remembers five minutes of it, and writes the
+take's stretch as `rnd.wav`, an `audio` lane with `role: "main"` (silent where
+the memory doesn't reach back; left out when the input isn't open, as on the
+iPad). Its keep call still lets Cushion on the RND's audio add its dry and wet
+sound (§8.1). Item facets add `seed`, `tracks` and, with sound, `audio: true`;
+tags `take`, `rnd`.
 
-**Vane and Frankensax** still write `vane-take` (§ above). Since 2026-12-14
+**Consort** (2026-12-20, branch `takes/every-take-opens`) keeps what it
+played: the plugin remembers the last two minutes of the MIDI it sent, and its
+Keep button writes the last phrase into `Takes/Consort/<date time> <title>/` as
+`<folder>.mid` (type 1: track 0 the tempo, then a track per MIDI channel,
+named after its part) and `<folder>.json`, an `mtilt-take` with a `notes` lane
+per part and `keep.reach` `since-change`; its item is `consort-take-<id>.json`,
+tags `take`, `consort`, facets `tracks` and `notes`. The page asks with
+`consortKeep { seconds?, title?, parts? }` and hears `consortKept`. Not yet a
+group member (GROUP_TAKES.md slice 5) and no keep call yet.
+
+**Vane and Frankensax** still write `vane-take` (§ above), in
+`<Music>/<build name>/Takes` (`Vane`, `Frankensax`) on a computer and in
+`<App Group>/Takes/<build name>` on the iPad. The Take Player reads both
+computer folders, and any other Takes folder a take item points at, so a
+build under another name is found too. Since 2026-12-14
 their take.json and item facets carry `product` (`Vane`, or `Frankensax` for
 the private build), and a Frankensax item is tagged `frankensax` and titled
 `Frankensax: <Sound>, <date>`.
@@ -499,6 +540,11 @@ piece, so two instances never take the same one.
 }
 ```
 
+Since 2026-12-20 Cushion names its sounds after the take folder too
+(`<take folder> cushion-wet.wav`, `<take folder> cushion-dry.wav`), so each
+file still says which take it is out of its folder; the add-on lists the names,
+so readers need no change, and older takes keep `cushion-wet.wav`.
+
 File times start at the take's start, like every lane; `start` says where a
 file begins in the take (later than 0 only when the effect's memory began late). A player reads
 `take.json` and then every `lanes/*.json`, adding their lanes; a take with
@@ -534,6 +580,7 @@ to the piece that saved it. Two copies are kept instead.
   "format": "mtilt-take-curation", "formatVersion": 1,
   "rating": 4,                       // 0 for no rating, else 1 to 5
   "tags": ["walking", "jazz"],       // trimmed, no leading #, 40 characters at most, no case-only duplicates
+  "title": "Bridge, second try",     // optional (2026-12-20): a name given later; shown before take.json's own title
   "updatedAt": "2026-12-13T21:40:00Z"
 }
 ```
@@ -617,6 +664,7 @@ for the takes the way every page asks for the library (§7):
 | `enkerliTakeRead` `{ path, file }` | `enkerliTakeFile` `{ path, file, b64 }` or `{ path, file, error }` |
 | `enkerliTakeWrite` `{ path, file, text }` | `enkerliTakeWritten` `{ path, file, ok, error? }` |
 | `enkerliTakeAddSound` `{ path, name, b64, laneName? }` | `enkerliTakeSoundAdded` `{ path, ok, file?, error? }` |
+| `enkerliTakeImport` `{ piece, folder, files: [{ name, b64 }], item }` | `enkerliTakeImported` `{ folder, ok, path?, item?, already?, error? }` |
 
 - **Where the shell looks:** `takesDir()` (the suite's takes folder,
   `ENKERLI_TAKES_DIR` first), Vane's older `Music/Vane/Takes`, and on the
@@ -641,6 +689,22 @@ for the takes the way every page asks for the library (§7):
   Lanes already in that file are kept; a file there that isn't a lanes file is
   refused rather than replaced. It never replaces a file, and if the lanes file
   can't be written the sound is taken away again.
+- **Bringing a take in** (`enkerliTakeImport`, 2026-12-20; Alex: every take
+  the Take Player opens goes into the shared library): a zip's takes, and a
+  loose MIDI file or sound as a take of its own (`docs/excerpts/take-import.mjs`:
+  an `mtilt-take` in `Takes/Imported/<yyyy-mm-dd hh-mm-ss> <file name>/`, its
+  files named after that folder). The shell writes the files into
+  `takesDir()/<piece>/<folder>` (a folder that exists gets " 2"…, and files and
+  JSON named after it follow), then the take's item as
+  `take-import-<id>.json` with `payload.folder` made the new folder's. Names
+  are plain or one level into `lanes/`, `state/` or `sounds/`; the item must be
+  a take's; one already brought in is refused as `already`. A GloriArp take (its
+  MIDI inside its item) still opens from the zip without coming in.
+- **Take files named after their folder** (2026-12-20): `<folder>.json`,
+  `<folder>.mid`, `<folder>.wav`… so a file out of its folder still says which
+  take it is. Readers take either that name or the older `take.json`,
+  `take.mid`, `take.wav` (`SuiteLibrary.hpp` `takeManifest`, `takeMidi`;
+  `take-library.mjs` `takeFileName`). Vane writes so; imports too.
 - Answers carry what they answer (`path` and `file`), so a page can have
   several reads out at once. Files travel as base64, which is fine for takes
   of minutes and slow for an hour of WAV.
@@ -655,6 +719,114 @@ answer these with one call, `handleTakeMessage`), tested in
 `plugins/takeplayer-dpf/tests/core_test.cpp`. Page side:
 `plugins/takeplayer-dpf/page/shell.mjs` and `lab-library.mjs`'s
 `openFromShell`.
+
+### 8.5 Group takes: one take, several pieces (2026-12-20, draft v1)
+
+> A group take is one take folder whose lanes come from several pieces and
+> instances, cut from the same stretch of time on the shared clock.
+
+It is not a new format: an `mtilt-take` whose manifest names a **group**, with
+add-ons (§8.1) from instruments as well as effects. A player that reads add-ons
+already reads it, without grouping its lanes by member until it learns to. The
+design and the slices still to come are in `docs/handoff/GROUP_TAKES.md`.
+
+**Words.** A *group* is a name a musicker gives some instances (*Horns*, *RND*),
+a setting in each, saved with the host session; its id is the name's slug
+(`Horns` and `horns ` meet as `horns`). A *member* is an instance in a group that
+answers a call with its part. The *caller* is the instance where Keep was
+pressed: it writes the folder, the manifest and the call.
+
+**The call** (§8.1) keeps `formatVersion: 1` and gains optional fields, which
+older readers ignore:
+
+```jsonc
+{
+  "format": "mtilt-keep-call", "formatVersion": 1, "id": "4f0c…", "piece": "frankensax",
+  "when": "2026-12-20T20:30:00Z", "take": "/…/Takes/Groups/2026-12-20 15-30-00 Horns",
+  "clock": "steady", "start": 123456789000, "end": 131456789000,
+  "group": { "id": "horns", "name": "Horns" },  // absent: no group, as before
+  "invite": "members",       // "effects" (the default: pieces with a memory of sound) or "members" (instruments too)
+  "answerBy": 151456789000,  // shared clock: after this the take is closed
+  "title": "Bridge",         // the name given at Keep, when one was
+  "host": { "bpm": 96, "meter": "4/4", "beat": 33.0 },  // the host's clock at `start`, when followed
+  "from": "…"                // the instance that wrote it, so it never answers itself
+}
+```
+
+**Who answers.** A piece answers when its memory reaches the stretch, its group
+matches (the call's group is its own, or either side has none), the call invites
+it (effects always; instruments only with `invite: "members"`), it heard or
+played something then, and it is still before `answerBy`. It answers once. An
+instrument with no group answers no group's call, so a session's other
+instruments never join a take by accident.
+
+**Which sound an effect heard.** An effect on a track (Cushion) compares its dry
+input with the sounds already in the take, the manifest's `main` audio lane and
+members' `stem` lanes, by their loudness envelopes with a small lag allowed
+(Vane repo, `Cushion/Source/Follows.h`). A call with no group is answered only
+when it heard one of them, so a Cushion on another track adds nothing; a
+group's call is answered either way. A take with no sound to compare with is
+answered as before.
+
+**A member's add-on** is §8.1's `lanes/<piece>[-n].json` with three additions:
+
+```jsonc
+{
+  "format": "mtilt-take-lanes", "formatVersion": 1, "piece": "frankensax", "call": "4f0c…",
+  "member": { "label": "Tenor",                         // the host's track name when it gives one, else "Frankensax 2"
+              "track": { "name": "Tenor", "color": "#c86b2a" },   // from the host, when given
+              "group": "Horns",
+              "follows": null },                         // an effect: the member (or the take) whose sound it heard
+  "files": { "midi": "2026-12-20 15-30-00 Horns frankensax-2.mid" },   // its own MIDI: its lanes' tracks are in it
+  "lanes": [
+    { "id": "frankensax-2-notes", "kind": "notes", "name": "Tenor", "track": 1 },
+    { "id": "frankensax-2-breath", "kind": "breath", "name": "Tenor breath", "track": 1, "cc": 2 },
+    { "id": "frankensax-2-out", "kind": "audio", "role": "stem", "name": "Tenor (sound)",
+      "file": "2026-12-20 15-30-00 Horns frankensax-2.wav", "start": 0, "seconds": 8 }
+  ],
+  "state": { "preset": "Breathy tenor", "edited": false, "file": "state/frankensax-2/take.vanepreset",
+             "changes": "state/frankensax-2/sounds/" },
+  "titleHint": null,
+  "align": { "clock": "steady" }
+}
+```
+
+A member's MIDI file is type 1, its tempo and markers in track 0 and its MIDI
+in track 1, starting at the take's start like every lane; at the call's `host`
+tempo when it gives one. Each file is named after the take folder, then the
+member's stem, so out of its folder it still says which take it is. Lanes are
+listed only when they hold something; a member that heard and played nothing
+adds nothing. An add-on only adds: the manifest stays the caller's.
+
+**Where it lives.** `<MTILT>/Takes/Groups/<yyyy-mm-dd hh-mm-ss> <title or group>/`
+(the App Group's `Takes/Groups` on the iPad), whichever piece pressed Keep. The
+manifest is named after the folder (`<folder>.json`, take.json in older takes
+and other writers) and its `piece` names the caller. It gains:
+
+```jsonc
+"group": { "id": "horns", "name": "Horns", "call": "4f0c…", "answerBy": "2026-12-20T20:30:28Z" },
+"state": { "preset": "Alto", "edited": false, "file": "state/frankensax/take.vanepreset" }
+```
+
+**Open and closed; the library item.** A take is open until `answerBy`, then
+closed: nobody adds to it. The caller writes its one library item after
+`answerBy` (items are never replaced, §7, so one late item is simpler than an
+early one corrected): kind `clip`, format `mtilt-take`, tags `take`, `group`,
+facets `group` (its name), `members` (the caller's piece, then each answering
+piece, comma-separated), `lanes` and `seconds`, `localOnly: true`. A folder with
+a manifest and no item (the host quit first) is still a take.
+
+**Who does this today** (2026-12-20, branch `takes/every-take-opens` in each repo):
+
+| Piece | Group setting | Keep in a group | Answers |
+|---|---|---|---|
+| Vane, Frankensax | under Keep more, saved with the session (not in presets or takes) | writes the group take and calls its members (`invite: "members"`, closes 20 s after the end) | as a member: MIDI, sound, Sounds |
+| Cushion | beside its hints | (later: GROUP_TAKES.md slice 3) | as an effect, its group's calls and takes it heard; `member.follows` |
+| Others | not yet | not yet | Cushion-style effects only |
+
+Schemas: `docs/schemas/mtilt-take.schema.json` (`group`, `state`),
+`mtilt-keep-call.schema.json`, `mtilt-take-lanes.schema.json`. A sample is in
+`docs/excerpts/samples/Takes/Groups/`.
 
 ## 9. Sharing between the Mac and the iPad through iCloud (2026-12-13)
 

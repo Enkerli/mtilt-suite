@@ -13,9 +13,9 @@
  * folder under /Users/…, ~ or $HOME) leaves the computer. Its `localOnly` stays as it was.
  *
  * Opening reads that layout, a zip a Keep made, and a take folder compressed by the Finder (no library
- * item there: one is made from take.json so the take still lists).
+ * item there: one is made from take.json so the take still lists), a Vane or Frankensax take folder too.
  */
-import { folderNameOf, pieceName, curationText, isCurated } from "./take-library.mjs";
+import { folderNameOf, pieceName, curationText, isCurated, takeFileName, isTakeFolderNames } from "./take-library.mjs";
 
 const enc = new TextEncoder(), dec = new TextDecoder();
 const str = (v) => (typeof v === "string" ? v : "");
@@ -27,8 +27,8 @@ export function shareName(title) {
   return `${base || "Take"}.mtilt-take.zip`;
 }
 
-/** Where a take's folder goes in a shared zip: "Takes/<Piece>/<folder>". */
-export const takeDirIn = (piece, folderName) => `Takes/${pieceName(piece) || "Other"}/${folderName}`;
+/** Where a take's folder goes in a shared zip: "Takes/<Piece>/<folder>", and a group take's "Takes/Groups/<folder>". */
+export const takeDirIn = (piece, folderName, group = null) => `Takes/${group ? "Groups" : pieceName(piece) || "Other"}/${folderName}`;
 
 // ── The views (views.json) ──
 // What the player keeps in a download about how the take is shown (the views beside the lanes, their place
@@ -67,8 +67,10 @@ export function sharedItemText(text, dir) {
   return JSON.stringify(o, null, 2) + "\n";
 }
 
-/** A name a file may have in a take's folder: plain names, or one level into lanes/ or state/. */
-const safeName = (n) => /^(?:(?:lanes|state)\/)?[^/\\]+$/.test(n) && !/^\.\.?$|\/\.\.?$/.test(n) && !/^\./.test(n.split("/").pop());
+/** A name a file may have in a take's folder (below). */
+// A take's own files: at its top, in lanes/ or sounds/, or in state/ up to two folders down (a group take's
+// state/<member>/sounds/…, LIBRARY_SPEC §8.5); no part starts with a dot.
+const safeName = (n) => /^(?:lanes\/|sounds\/|state\/(?:[^/\\]+\/){0,2})?[^/\\]+$/.test(n) && n.split("/").every((part) => part && !part.startsWith("."));
 
 /**
  * The entries of a shared take's zip: [{ name, data: Uint8Array }].
@@ -79,7 +81,7 @@ const safeName = (n) => /^(?:(?:lanes|state)\/)?[^/\\]+$/.test(n) && !/^\.\.?$|\
  *  - views: the player's exportData(), or null.
  */
 export function shareEntries({ take, itemText, patternItems = [], files, curation = null, views = null }) {
-  const dir = takeDirIn(take.piece, take.folderName), out = [];
+  const dir = takeDirIn(take.piece, take.folderName, take.group), out = [];
   for (const f of files) {
     if (!safeName(f.name) || f.name === "curation.json") continue;   // the page's own copy of the rating and tags is written below
     out.push({ name: `${dir}/${f.name}`, data: f.data instanceof Uint8Array ? f.data : enc.encode(String(f.data)) });
@@ -119,7 +121,7 @@ export function takesInZip(entries) {
     byDir.get(dir).set(leaf, e.data);
   }
   // A take folder: one holding take.json or take.mid, named as a folder can be (not "." or "..").
-  const isTake = (dir) => { const m = byDir.get(dir); return !!m && (m.has("take.json") || m.has("take.mid")) && !/^\.\.?$/.test(folderNameOf(dir)); };
+  const isTake = (dir) => { const m = byDir.get(dir); return !!m && isTakeFolderNames(folderNameOf(dir), [...m.keys()]) && !/^\.\.?$/.test(folderNameOf(dir)); };
   const folders = new Map(), paths = new Map(), items = [];
   let views = null;
   for (const [dir, files] of byDir) {
@@ -129,11 +131,17 @@ export function takesInZip(entries) {
       for (const [leaf, data] of files) folders.get(name).set(leaf, data);
       continue;
     }
-    const parts = dir.split("/"), sub = parts.pop(), parent = parts.join("/");
-    if ((sub === "lanes" || sub === "state") && isTake(parent)) {
-      const name = folderNameOf(parent) || "Take";
-      if (!folders.has(name)) { folders.set(name, new Map()); paths.set(name, parent); }
-      for (const [leaf, data] of files) folders.get(name).set(`${sub}/${leaf}`, data);
+    const parts = dir.split("/"), sub = parts[parts.length - 1];
+    // a folder inside a take: lanes/, sounds/, or state/ up to two folders down (state/<member>/sounds/, §8.5)
+    let inside = null;
+    for (let up = 1; up <= 3 && up < parts.length + 1 && !inside; up++) {
+      const parent = parts.slice(0, parts.length - up).join("/"), rel = parts.slice(parts.length - up);
+      if (isTake(parent) && (rel[0] === "lanes" || rel[0] === "sounds" ? up === 1 : rel[0] === "state")) inside = { parent, rel: rel.join("/") };
+    }
+    if (inside) {
+      const name = folderNameOf(inside.parent) || "Take";
+      if (!folders.has(name)) { folders.set(name, new Map()); paths.set(name, inside.parent); }
+      for (const [leaf, data] of files) folders.get(name).set(`${inside.rel}/${leaf}`, data);
       continue;
     }
     for (const [leaf, data] of files) {
@@ -148,8 +156,20 @@ export function takesInZip(entries) {
   // Take folders no item points at: an item from take.json, so the take lists (a Finder zip of the folder).
   const covered = new Set(items.map((it) => { const o = parse(it.text); return folderNameOf(o && o.payload && o.payload.folder); }).filter(Boolean));
   for (const [name, files] of folders) {
-    if (covered.has(name) || !files.has("take.json")) continue;
-    const take = parse(dec.decode(files.get("take.json")));
+    const manifest = takeFileName(name, [...files.keys()], ".json", "take.json");
+    if (covered.has(name) || !manifest) continue;
+    const take = parse(dec.decode(files.get(manifest)));
+    if (isVaneTake(take, files, name)) {   // a Vane or Frankensax take folder: its take.json has no format, but it is Vane's
+      const product = str(take.product) || "Vane";
+      const vane = {
+        envelope: "enkerli-library-item", envelopeVersion: 1, id: `zip-${name}`, kind: "clip", format: "vane-take", formatVersion: 1,
+        title: "", creator: "user", app: "vane", savedAt: str(take.when),
+        facets: { product, sound: str(take.sound), localOnly: true }, tags: ["take", ...(product === "Vane" ? [] : [product.toLowerCase()])],
+        payload: { folder: paths.get(name), take },
+      };
+      items.push({ name: `${vane.id}.json`, text: JSON.stringify(vane) });
+      continue;
+    }
     if (!take || take.format !== "mtilt-take") continue;
     const item = {
       envelope: "enkerli-library-item", envelopeVersion: 1, id: `zip-${name}`, kind: "clip", format: "mtilt-take", formatVersion: 1,
@@ -159,6 +179,16 @@ export function takesInZip(entries) {
     items.push({ name: `${item.id}.json`, text: JSON.stringify(item) });
   }
   return { items, folders, views };
+}
+
+/**
+ * A take folder Vane's Keep wrote (Vane, or Frankensax and any other build of Vane): take.json with no
+ * format of its own but Vane's fields (when, and sound or product), beside its MIDI (take.mid, or named after
+ * the folder since 2026-12-20).
+ */
+export function isVaneTake(take, files, folderName = "") {
+  return !!take && typeof take === "object" && !take.format && !!takeFileName(folderName, [...files.keys()], ".mid", "take.mid")
+    && !!str(take.when) && (!!str(take.sound) || !!str(take.product));
 }
 
 /** The text entries (JSON, text) whose text holds a home path (a folder under /Users/, /home/, ~/ or $HOME). */

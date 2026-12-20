@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 // ProgGenie's likes and cuts, rendered: rating the progression waits as a
-// choice, and "Keep these choices" puts one choice log in the library.
+// choice, and "Save these choices" puts one choice log in the library.
 import React, { act } from "react";
 import { createRoot } from "react-dom/client";
 import { describe, expect, it, beforeEach } from "vitest";
@@ -8,7 +8,7 @@ import App from "./App.jsx";
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
-const keepButton = () => document.querySelector('button[title^="Keep your likes and cuts"]');
+const keepButton = () => document.querySelector('button[title^="Save your likes and cuts"]');
 const byText = (text) => [...document.querySelectorAll("button")].find((b) => b.textContent.trim().startsWith(text));
 const click = async (el) => { await act(async () => { el.click(); }); };
 
@@ -22,7 +22,7 @@ describe("ProgGenie: likes and cuts become choices to keep", () => {
     await click(byText("New take")); // a progression to rate
     await click(byText("👍 More like this"));
     await click(byText("👎 Bit meh"));
-    expect(keepButton().textContent).toBe("Keep these choices (2)");
+    expect(keepButton().textContent).toBe("Save these choices (2)");
     expect(JSON.parse(localStorage.getItem("proggenie.pending-choices.v1"))).toHaveLength(2);
     await click(keepButton());
     expect(keepButton().disabled).toBe(true);

@@ -126,7 +126,17 @@ int main(int argc, char** argv)
         lib::setSharedContainer(fresh);
         CHECK(lib::listItemFiles().empty() && ! fs::exists(fresh / "Library" / "Application Support" / "MTILT" / "Library" / ".copied-from-enkerli"),
               "no earlier folder: nothing made");
+        // Takes go in the group too, so every app sees them; ones kept in the app's own folder before come over.
+        unsetenv("ENKERLI_TAKES_DIR");
+        const fs::path ownTakes = lib::platformTakesDir() / "Serpe" / "2026-12-13 23-00-00 Take 1";
+        fs::create_directories(ownTakes);
+        std::ofstream(ownTakes / "take.json") << "{}";
+        CHECK(lib::takesDir() == fresh / "Takes", "on the iPad, takes are in the App Group: " + lib::takesDir().string());
+        CHECK(fs::exists(fresh / "Takes" / "Serpe" / "2026-12-13 23-00-00 Take 1" / "take.json"), "a take kept before the group came over");
+        CHECK(fs::exists(ownTakes / "take.json"), "and stays where it was");
         lib::setSharedContainer(fs::path());
+        CHECK(lib::takesDir() == lib::platformTakesDir(), "no group: the usual place");
+        fs::remove_all(lib::platformTakesDir());
     }
 
     // The mirror: the library and a second folder (the iCloud one) kept in step, both ways, nothing replaced.

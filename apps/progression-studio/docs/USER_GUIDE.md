@@ -153,7 +153,7 @@ reweights it. Keys **1–8** tap, **0** rests.
   tap; from the plugin, the bar line where the host starts the chord.
 - **Use these chords** writes the taps into the leadsheet, each held about as
   long as you held it, in half bars.
-- **Keep these choices** saves which chord you picked at each tap, and what
+- **Save these choices** saves which chord you picked at each tap, and what
   else was on offer, in your Library (kind *Choices*, kept on this device).
   The small local model learns from these.
 

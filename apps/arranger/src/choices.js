@@ -10,12 +10,12 @@
  *
  *   pickChoice()     one pick as a Choice: the dimension it decides, every version offered with its
  *                    features as traits, the one kept, and the context (key, metre, tune, texture…)
- *   spanChoice()     a mark on part of the picked version ("keep this bit", "not this bit"): the stretch
+ *   spanChoice()     a mark on part of the picked version ("more like this", "less like this"): the stretch
  *                    with its own features as traits, the rest of the line's beside it
  *   choiceItem()     that choice as a library item (kind "choice-log", local only, license NOASSERTION)
  *   keepChoice()     where it goes: in the plugin, a new file in the suite library folder through the
  *                    shell (enkerliLibrarySave); in a browser, a running log on this device, which the
- *                    Keep menu's "everything" zip carries as a library item
+ *                    Export menu's "everything" zip carries as a library item
  *   browserChoiceLog() / browserChoiceItem()   that running log, and the log as one item
  *
  * Why one item per pick in the plugin: the folder's rule is one file per item, never replaced
@@ -111,7 +111,7 @@ export function pickChoice(kind, versions, picked, context = {}, at = new Date()
 
 /**
  * A mark on part of one version as a choice record: `span` is { start, end, ticksPerBeat, label } in the
- * version's ticks, `keep` true for "keep this bit" and false for "not this bit", and `features` the
+ * version's ticks, `keep` true for "more like this" and false for "less like this", and `features` the
  * { span, rest } that @enkerli/melody's spanFeatures gives (the stretch's own, and the rest of the line's).
  * Null when there is no such version or the stretch is empty.
  */
@@ -151,7 +151,7 @@ export function browserChoiceLog(storage) {
   } catch { return []; }
 }
 
-/** The browser's log as one library item (for the Keep menu's zip), or null when it is empty. */
+/** The browser's log as one library item (for the Export menu's zip), or null when it is empty. */
 export function browserChoiceItem(storage, savedAt = new Date().toISOString()) {
   const choices = browserChoiceLog(storage);
   if (!choices.length) return null;

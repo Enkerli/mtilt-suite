@@ -35,7 +35,7 @@
  * records (@enkerli/learner's fromTap): how long each chord was held, and
  * whether you came back to it. Variation, Wander, Pocket and Slides, set by
  * hand, join them as steering choices (fromSlider): where each slider settled, toward which
- * end. Keep these choices saves them all to the suite library as a
+ * end. Save these choices saves them all to the suite library as a
  * local-only choice log.
  *
  * Follow at once (settings.steer, with tapping on): a chord struck on the

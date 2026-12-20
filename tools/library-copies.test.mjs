@@ -14,6 +14,7 @@
  *   Vane                       Source/SuiteLibrary.hpp, Source/SuiteLibraryCloud.h,
  *                              Source/SuiteLibraryCloud.mm
  *   rnd-companion              Source/SuiteLibrary.hpp (its takes' library items)
+ *   DrawnQurve                 Source/SuiteLibrary.hpp (its qurves' library items)
  *
  * To update a copy, from the plugin repo's folder:
  *   cp ../mtilt-suite/packages/library/native/SuiteLibrary{.hpp,Cloud.h,Cloud.mm} Source/
@@ -41,6 +42,7 @@ const COPIES = {
   "progression-studio-plugin": JUCE_PAGES,
   Vane: ["SuiteLibrary.hpp", "SuiteLibraryCloud.h", "SuiteLibraryCloud.mm"],
   "rnd-companion": ["SuiteLibrary.hpp"],
+  DrawnQurve: ["SuiteLibrary.hpp"],
 };
 
 /** Copies whose source is not in packages/library/native. */

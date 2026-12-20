@@ -1,0 +1,88 @@
+{
+  "envelope": "enkerli-library-item",
+  "envelopeVersion": 1,
+  "id": "6f1d2c3b-8e4a-4f21-b7d9-0c5e3a91f2d6",
+  "kind": "clip",
+  "format": "mtilt-take",
+  "formatVersion": 1,
+  "title": "Horns, 2026-12-20 15:30",
+  "creator": "user",
+  "app": "vane",
+  "savedAt": "2026-12-20T20:30:29Z",
+  "provenance": {
+    "license": "NOASSERTION",
+    "generator": {
+      "app": "vane",
+      "version": "sample"
+    }
+  },
+  "facets": {
+    "piece": "frankensax",
+    "seconds": 4.0,
+    "group": "Horns",
+    "members": "frankensax,frankensax,cushion",
+    "lanes": "notes,breath,audio",
+    "localOnly": true
+  },
+  "tags": [
+    "take",
+    "group"
+  ],
+  "payload": {
+    "folder": "~/Music/MTILT/Takes/Groups/2026-12-20 15-30-00 Horns",
+    "take": {
+      "format": "mtilt-take",
+      "formatVersion": 1,
+      "piece": "frankensax",
+      "title": "Horns",
+      "when": "2026-12-20T20:30:00Z",
+      "seconds": 4.0,
+      "clock": {
+        "bpm": 96,
+        "meter": "4/4",
+        "followed": true
+      },
+      "keep": {
+        "reach": "since-change"
+      },
+      "files": {
+        "midi": "2026-12-20 15-30-00 Horns.mid"
+      },
+      "lanes": [
+        {
+          "id": "frankensax-notes",
+          "kind": "notes",
+          "name": "Alto",
+          "track": 1
+        },
+        {
+          "id": "frankensax-breath",
+          "kind": "breath",
+          "name": "Alto breath",
+          "track": 1,
+          "cc": 2
+        },
+        {
+          "id": "frankensax-out",
+          "kind": "audio",
+          "role": "main",
+          "name": "Alto (sound)",
+          "file": "2026-12-20 15-30-00 Horns.wav",
+          "start": 0,
+          "seconds": 4.0
+        }
+      ],
+      "group": {
+        "id": "horns",
+        "name": "Horns",
+        "call": "sample-group-call",
+        "answerBy": "2026-12-20T20:30:28Z"
+      },
+      "state": {
+        "preset": "Alto",
+        "edited": false,
+        "file": "state/frankensax/take.vanepreset"
+      }
+    }
+  }
+}

@@ -72,7 +72,7 @@ one. GitHub's `gloriarp-dpf` check compiles the app unsigned on every push.
 4. **Play** on: the take loops in time with the host. Type what to play over
    ("Dm7 | G7 | Cmaj7 | A7"), or tick **Follow the chord channel** to play over
    the last bars of chords that came in. **New take** changes the seed;
-   **Keep learning into new takes** makes a new take each time a loop's worth
+   **Go on learning into new takes** makes a new take each time a loop's worth
    of new bars has been learned.
    **Wander** is how often the take leaves the order the bars were learned
    in (a long performance otherwise comes back nearly in order), and how
@@ -115,7 +115,7 @@ one. GitHub's `gloriarp-dpf` check compiles the app unsigned on every push.
    tap channel (15 by default) from the first pad note (36) up choose chords
    one to eight, the next note (44) rests, and the page's pads do the same.
    The chord changes at once, in the groove. Each tap is noted (how long you
-   stayed on a chord, which ones you came back to); **Keep these choices**
+   stayed on a chord, which ones you came back to); **Save these choices**
    saves them to the suite library, on your computer only, under the
    **Idea** you typed, for the small local model to learn from
    (`docs/GLORIARP.md`, Tap to play). With **Follow at once** on as well, a

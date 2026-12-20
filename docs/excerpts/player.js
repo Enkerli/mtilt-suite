@@ -1036,7 +1036,8 @@ Made with the MTILT Suite player: https://enkerli.github.io/mtilt-suite/excerpts
     const tubsOpts = el("span", { class: "vp-tubs-opts" }, el("label", { class: "vp-check" }, "Box ", tubsSel), tubsAbout);
     const gridCv = el("canvas", { class: "vp-grid", role: "img" });
     const tubsCv = el("canvas", { class: "vp-tubs", role: "img" });
-    // The spectrogram: offered when the take has recorded sound (not the built-in sketch), worked out when first shown.
+    // The spectrogram: of the sound heard, the take's recorded sound or, when it has none, the built-in sketch synth's
+    // (what the host hears then too), worked out when first shown.
     const specLine = el("input", { type: "checkbox", class: "vp-spec-bright" });
     const specAbout = el("span", { class: "vp-hint vp-spec-about" });
     const specOpts = el("span", { class: "vp-spec-opts" }, el("label", { class: "vp-check" }, specLine, "Brightness line"), specAbout);
@@ -1299,7 +1300,6 @@ Made with the MTILT Suite player: https://enkerli.github.io/mtilt-suite/excerpts
     async function ensureSpec() {
       const key = heard, snd = soundOf(key);
       if (specs.has(key) || specBusy || !snd.buf) return;
-      if (!snd.real) { specAbout.textContent = "The sketch synth has no spectrogram: pick a recorded sound to hear."; return; }
       specBusy = true; specAbout.textContent = "Working out the spectrogram\u2026";
       try {
         const ctx = new (window.OfflineAudioContext || window.webkitOfflineAudioContext)(1, 1, 44100);
@@ -1316,12 +1316,12 @@ Made with the MTILT Suite player: https://enkerli.github.io/mtilt-suite/excerpts
     }
     function describeSpec() {
       const lit = [...spec.centroid].filter((v) => !Number.isNaN(v)).sort((x, y) => x - y), med = lit.length ? lit[lit.length >> 1] : NaN;
-      specAbout.textContent = (extra.length ? `${soundOf(heard).name}: ` : "") + `${hz(spec.fLo)} to ${hz(spec.fHi)}, log scale` + (Number.isNaN(med) ? "" : `; brightness mostly near ${hz(med)}`);
+      specAbout.textContent = (extra.length || !soundOf(heard).real ? `${soundOf(heard).name}: ` : "") + `${hz(spec.fLo)} to ${hz(spec.fHi)}, log scale` + (Number.isNaN(med) ? "" : `; brightness mostly near ${hz(med)}`);
       specCv.setAttribute("aria-label", `Spectrogram of ${soundOf(heard).name}: frequencies from ${hz(spec.fLo)} to ${hz(spec.fHi)} on a log scale over time, louder darker.` +
         (Number.isNaN(med) ? "" : ` The brightness (spectral centroid) is mostly near ${hz(med)}, ranging from ${hz(lit[Math.floor(lit.length * 0.05)])} to ${hz(lit[Math.floor(lit.length * 0.95)])}.`));
     }
     // Which views the take has something for, which are shown, and where.
-    const available = (v) => v === "grid" ? !!grid : v === "tubs" ? !!tubs?.rows.length : v === "spectrogram" ? hasSound || extra.length > 0 : false;
+    const available = (v) => v === "grid" ? !!grid : v === "tubs" ? !!tubs?.rows.length : v === "spectrogram" ? hasSound || extra.length > 0 || s.base.notes.length > 0 : false;
     const shown = (v) => s.views.includes(v) && available(v);
     const laneViews = () => s.views.filter((v) => !(v === "grid" && gridSide));
     function layoutViews() {

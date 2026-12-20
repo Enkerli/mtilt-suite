@@ -1193,7 +1193,7 @@ export default function App() {
     if (item) bridge.send("enkerliLibrarySave", { file: item.file, text: item.text });
   }
 
-  /** Keep a snapshot of the curation profile in the Library (kind: profile).
+  /** Save a snapshot of the curation profile in the Library (kind: profile).
    *  File export/import stays in the curation panel for cross-device sharing. */
   function saveProfileToLibrary() {
     const savedAt = new Date().toISOString();
@@ -1537,7 +1537,7 @@ export default function App() {
           <span style={{ alignSelf: "stretch", width: 1, background: "var(--es-border)", margin: "0 4px" }} />
           {/* Patch save/recall moved to the Library (drawer, kind: patch);
               MIDI out moved to the cluster's chip. */}
-          <button className="es-btn es-small" title="Keep these generator settings in the Library (recall them from the drawer)"
+          <button className="es-btn es-small" title="Save these generator settings in the Library (recall them from the drawer)"
             onClick={savePatchToLibrary}>Save patch</button>
           {profileError && <span style={{ color: "var(--es-danger, #b3261e)", fontSize: "var(--es-text-sm)" }}>{profileError}</span>}
           <span style={{ flex: 1 }} />
@@ -1669,10 +1669,10 @@ export default function App() {
             <button
               className="es-btn es-small"
               disabled={!pendingChoices.length}
-              title="Keep your likes and cuts in the library, on this device only, for the model to learn from"
+              title="Save your likes and cuts in the library, on this device only, for the model to learn from"
               onClick={keepChoices}
             >
-              {pendingChoices.length ? `Keep these choices (${pendingChoices.length})` : "Keep these choices"}
+              {pendingChoices.length ? `Save these choices (${pendingChoices.length})` : "Save these choices"}
             </button>
             <button
               className="es-btn es-small" style={{ marginLeft: "auto" }}
@@ -1839,7 +1839,7 @@ export default function App() {
                 onClick={() => navigator.clipboard?.writeText(exportCuration(curation, { savedAt: new Date().toISOString() }))}>
                 Copy profile
               </button>
-              <button className="es-btn es-small" title="Keep a snapshot of this profile in the Library"
+              <button className="es-btn es-small" title="Save a snapshot of this profile in the Library"
                 onClick={saveProfileToLibrary}>Save to Library</button>
               <button className="es-btn es-small" title="Save the profile to a file (share it across devices)" onClick={saveProfile}>Save file…</button>
               <button className="es-btn es-small" title="Load a profile file" onClick={loadProfile}>Load file…</button>

@@ -1,0 +1,102 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://enkerli.github.io/music-suite/schemas/mtilt-keep-call.schema.json",
+  "title": "MTILT keep call (<library>/calls/keep-<stamp>-<id8>.json)",
+  "description": "Left by a piece that kept a take, so pieces with a memory of the same stretch add their part to the same take folder. LIBRARY_SPEC §8.1; the group fields §8.5. Every field after `end` is optional, so a reader of version 1 ignores what it doesn't know.",
+  "type": "object",
+  "required": [
+    "format",
+    "formatVersion",
+    "id",
+    "piece",
+    "when",
+    "take",
+    "clock",
+    "start",
+    "end"
+  ],
+  "properties": {
+    "format": {
+      "const": "mtilt-keep-call"
+    },
+    "formatVersion": {
+      "const": 1
+    },
+    "id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "piece": {
+      "type": "string",
+      "minLength": 1
+    },
+    "when": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "take": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The take folder's full path."
+    },
+    "clock": {
+      "const": "steady"
+    },
+    "start": {
+      "type": "integer",
+      "description": "Nanoseconds on the shared clock (steady_clock)."
+    },
+    "end": {
+      "type": "integer"
+    },
+    "group": {
+      "type": "object",
+      "required": [
+        "id"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+        },
+        "name": {
+          "type": "string"
+        }
+      }
+    },
+    "invite": {
+      "enum": [
+        "effects",
+        "members"
+      ],
+      "description": "effects (the default): pieces with a memory of sound; members: instruments too."
+    },
+    "answerBy": {
+      "type": "integer",
+      "description": "On the shared clock: the take closes then."
+    },
+    "title": {
+      "type": "string"
+    },
+    "host": {
+      "type": "object",
+      "properties": {
+        "bpm": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "meter": {
+          "type": "string",
+          "pattern": "^[0-9]+/[0-9]+$"
+        },
+        "beat": {
+          "type": "number"
+        }
+      }
+    },
+    "from": {
+      "type": "string",
+      "description": "The instance that wrote the call, so it doesn't answer itself."
+    }
+  }
+}

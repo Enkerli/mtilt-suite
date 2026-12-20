@@ -18,7 +18,7 @@ export async function smoke(playwright, pageFile, monorepo) {
   const folders = [];
   const walk = (d, depth) => {
     const names = readdirSync(d);
-    if (names.includes("take.json") || names.includes("take.mid")) {
+    if (names.includes("take.json") || names.includes("take.mid") || names.includes(`${basename(d)}.json`) || names.includes(`${basename(d)}.mid`)) {
       const files = [];
       for (const n of names) {
         const p = join(d, n);
@@ -83,6 +83,9 @@ export async function smoke(playwright, pageFile, monorepo) {
         return ["enkerliTakeWritten", { path: p.path, file: p.file, ok: true }];
       case "enkerliSaveFile": saved.push({ name: p.name, bytes: Buffer.from(p.b64, "base64") }); return null;
       case "enkerliOpenFile": return toOpen ? ["fileOpened", toOpen] : null;
+      case "enkerliTakeImport":   // checked by tests/core_test.cpp; here, refused, so the file still plays as before
+        imports.push(p);
+        return ["enkerliTakeImported", { folder: p.folder, ok: false, error: "not in this test" }];
       case "enkerliTakeAddSound": {   // as TakeMessages.hpp's addTakeSound, minus the checks it has its own tests for
         const f = folders.find((x) => x.path === p.path);
         if (!f) return ["enkerliTakeSoundAdded", { path: p.path, ok: false, error: "not a take folder" }];
@@ -99,7 +102,7 @@ export async function smoke(playwright, pageFile, monorepo) {
   };
   let session = "", toOpen = null;
   const edits = new Map(), changes = [];   // the pretend library's change records, by item id
-  const hostLoads = [];
+  const hostLoads = [], imports = [];
 
   const browser = await playwright.chromium.launch();
   const fail = [];
@@ -223,7 +226,10 @@ export async function smoke(playwright, pageFile, monorepo) {
     toOpen = { name: "Loose.mid", b64: readFileSync(join(twirl, "take.mid")).toString("base64") };
     await page.click("#midi-open");
     await page.waitForFunction(() => /Loose/.test(document.querySelector("#player h2, #player h3")?.textContent || ""), null, { timeout: 15000 }).catch(() => {});
-    check(/Loose/.test(await page.textContent("#player")), "Play a MIDI file… plays a file of no take");
+    check(/Loose/.test(await page.textContent("#player")), "Open files… plays a file it couldn't bring into the library");
+    const asked = imports.at(-1);
+    check(asked && asked.piece === "Imported" && / Loose$/.test(asked.folder) && asked.files.map((f) => f.name).join() === `${asked.folder}.mid,${asked.folder}.json`
+      && JSON.parse(asked.item).format === "mtilt-take", "and asked first to bring it in as a take of its own, its files named after its folder");
     toOpen = { name: "Loose render.wav", b64: toOpen.b64 && readFileSync(join(twirl, "cushion-dry.wav")).toString("base64") };
     await page.click("#add-sound");
     await page.waitForFunction(() => /Loose render/.test(document.getElementById("player").textContent), null, { timeout: 15000 }).catch(() => {});
@@ -231,8 +237,9 @@ export async function smoke(playwright, pageFile, monorepo) {
 
     console.log("managing the library");
     await page.click("#mg-open");
-    await page.waitForFunction(() => document.querySelectorAll("#mg-list li").length === 4, null, { timeout: 15000 }).catch(() => {});
-    check(await page.$$eval("#mg-list li", (l) => l.length) === 4 && await page.isHidden("#lib-list"), "Manage the library lists every item, in the takes list's place");
+    // five sample items: Twirl's take, Serpe's take and its two patterns, the group take (LIBRARY_SPEC §8.5)
+    await page.waitForFunction(() => document.querySelectorAll("#mg-list li").length === 5, null, { timeout: 15000 }).catch(() => {});
+    check(await page.$$eval("#mg-list li", (l) => l.length) === 5 && await page.isHidden("#lib-list"), "Manage the library lists every item, in the takes list's place");
     check(await page.isDisabled("#mg-trash") && await page.isDisabled("#mg-rename"), "with nothing chosen, nothing can be done to nothing");
     await page.fill("#mg-q", "serpe");
     await page.waitForTimeout(100);
@@ -250,7 +257,7 @@ export async function smoke(playwright, pageFile, monorepo) {
     await page.waitForFunction(() => /Moved 3 items to the trash/.test(document.getElementById("mg-status").textContent), null, { timeout: 15000 }).catch(() => {});
     await page.fill("#mg-q", "");
     await page.waitForTimeout(100);
-    check(await page.$$eval("#mg-list li", (l) => l.length) === 1, "Move chosen to the trash takes them out of the library");
+    check(await page.$$eval("#mg-list li", (l) => l.length) === 2, "Move chosen to the trash takes them out of the library");
     await page.click("#mg-shelf-trash");
     await page.waitForFunction(() => document.querySelectorAll("#mg-list li").length === 3, null, { timeout: 15000 }).catch(() => {});
     check(await page.$$eval("#mg-list li", (l) => l.length) === 3 && /in the trash since/.test(await page.textContent("#mg-list")), "The trash shows them, and since when");

@@ -9,6 +9,7 @@
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
+#include <iterator>
 #include <string>
 #include <vector>
 
@@ -70,11 +71,12 @@ int main()
     takeplayer::TakePlayerCore core;
     Recorder r;
 
-    // 1. Listing: both sample takes, with their lanes/ and state/ files, nothing hidden.
+    // 1. Listing: the three sample takes (Twirl's, Serpe's and the group take in Groups/), with their lanes/ and
+    // state/ files, nothing hidden.
     std::puts("listing the takes folders");
     send(core, r, "enkerliTakesList", "{}");
     const Json list = r.last("enkerliTakes");
-    CHECK(list.get("folders").size() == 2, "two take folders, got %zu", list.get("folders").size());
+    CHECK(list.get("folders").size() == 3, "three take folders, got %zu", list.get("folders").size());
     std::string tw, sp;
     for (const Json& f : list.get("folders").items())
     {
@@ -219,6 +221,71 @@ int main()
     setenv("ENKERLI_TAKES_DIR", root.c_str(), 1);
     const auto rs = enkerli::takes::takesRoots();
     CHECK(rs.size() == 2 && rs[0] == fs::weakly_canonical(root), "ENKERLI_TAKES_DIR first");
+    unsetenv("ENKERLI_TAKES_DIR");
+
+    // 7. Frankensax keeps its takes in Music/Frankensax/Takes, and a renamed Vane build somewhere of its own:
+    // the first is always looked in, the second because a take item in the library points there.
+    fs::create_directories(tmp / "home" / "Music" / "Frankensax" / "Takes");
+    CHECK(enkerli::takes::takesRoots().size() == 3, "the suite's, Vane's and Frankensax's, got %zu", enkerli::takes::takesRoots().size());
+    const fs::path nightly = tmp / "home" / "Music" / "Vane Nightly" / "Takes" / "2026-12-20 10-00-00 Flute";
+    fs::create_directories(nightly);
+    { std::ofstream(nightly / "take.mid") << "MThd"; }
+    const fs::path libDir = tmp / "library";
+    fs::create_directories(libDir / "items");
+    setenv("ENKERLI_LIBRARY_DIR", libDir.c_str(), 1);
+    { std::ofstream(libDir / "items" / "vane-take-2026-12-20-10-00-00-abcd1234.json")
+        << R"({"envelope":"enkerli-library-item","kind":"clip","format":"vane-take","payload":{"folder":"~/Music/Vane Nightly/Takes/2026-12-20 10-00-00 Flute","take":{}}})"; }
+    { std::ofstream(libDir / "items" / "elsewhere.json")   // points at a folder that isn't a take under a Takes folder
+        << R"({"envelope":"enkerli-library-item","kind":"clip","format":"vane-take","payload":{"folder":")" << tmp.string() << R"("}})"; }
+    const auto withItems = enkerli::takes::takesRoots();
+    CHECK(withItems.size() == 4 && withItems.back() == fs::weakly_canonical(nightly.parent_path()),
+          "a Takes folder a take item points at is read too, and nothing else: %zu roots", withItems.size());
+    const auto found = enkerli::takes::findTakeFolders(withItems);
+    CHECK(std::any_of(found.begin(), found.end(), [](const auto& f) { return f.name == "2026-12-20 10-00-00 Flute"; }), "the renamed build's take is listed");
+    unsetenv("ENKERLI_LIBRARY_DIR");
+
+    // 8. A take whose files are named after its folder (Vane since 2026-12-20): found, and its files listed.
+    const fs::path named = tmp / "home" / "Music" / "Vane" / "Takes" / "2026-12-20 11-00-00 Alto";
+    fs::create_directories(named);
+    { std::ofstream(named / "2026-12-20 11-00-00 Alto.json") << "{}"; std::ofstream(named / "2026-12-20 11-00-00 Alto.mid") << "MThd"; }
+    CHECK(enkerli::takes::isTakeFolder(named), "a folder with <its name>.json is a take folder");
+    CHECK(enkerli::suitelib::takeMidi(named).filename() == "2026-12-20 11-00-00 Alto.mid", "its MIDI is <its name>.mid");
+    const auto vaneFound = enkerli::takes::findTakeFolders({ tmp / "home" / "Music" / "Vane" / "Takes" });
+    CHECK(std::any_of(vaneFound.begin(), vaneFound.end(), [](const auto& f) { return f.name == "2026-12-20 11-00-00 Alto" && f.files.size() == 2; }),
+          "it is listed with both files");
+
+    // 9. Bringing a take in (a zip's, a loose file's): its files into Takes/<piece>/<folder>, its item into the
+    // library with the folder made the new one's; never twice, never over anything, never a strange name.
+    {
+        const fs::path takesHere = tmp / "import-takes", libHere = tmp / "import-library";
+        setenv("ENKERLI_TAKES_DIR", takesHere.c_str(), 1);
+        setenv("ENKERLI_LIBRARY_DIR", libHere.c_str(), 1);
+        const std::string stem = "2026-12-20 12-00-00 Loose";
+        const std::string item = R"({"envelope":"enkerli-library-item","id":"import-abc123","kind":"clip","format":"mtilt-take","payload":{"folder":"x","take":{}}})";
+        std::vector<enkerli::takes::ImportFile> files { { stem + ".mid", { 'M', 'T', 'h', 'd' } }, { stem + ".json", { '{', '}' } } };
+        std::string itemFile, error;
+        const fs::path in = enkerli::takes::importTake("Imported", stem, files, item, itemFile, error);
+        CHECK(! in.empty() && in == takesHere / "Imported" / stem, "brought in: %s", error.c_str());
+        CHECK(fs::exists(in / (stem + ".mid")) && itemFile == "take-import-import-abc123.json", "its files and its item (%s)", itemFile.c_str());
+        std::ifstream itemIn(libHere / "items" / itemFile);
+        const std::string written((std::istreambuf_iterator<char>(itemIn)), std::istreambuf_iterator<char>());
+        CHECK(written.find(stem) != std::string::npos && written.find("\"folder\":\"x\"") == std::string::npos, "the item names the new folder");
+        error.clear();
+        CHECK(enkerli::takes::importTake("Imported", stem, files, item, itemFile, error).empty() && error == "already in the library", "not twice: %s", error.c_str());
+        error.clear();
+        const std::string other = R"({"envelope":"enkerli-library-item","id":"other","kind":"clip","format":"mtilt-take"})";
+        CHECK(enkerli::takes::importTake("Imported", stem, files, other, itemFile, error) == takesHere / "Imported" / (stem + " 2"), "a folder that exists gets \" 2\" (%s)", error.c_str());
+        error.clear();
+        std::vector<enkerli::takes::ImportFile> evil { { "../evil.mid", { 'M' } } };
+        CHECK(enkerli::takes::importTake("Imported", "X", evil, other, itemFile, error).empty(), "a name out of the folder is refused");
+        error.clear();
+        CHECK(enkerli::takes::importTake("../up", "X", files, other, itemFile, error).empty(), "a piece that isn't a plain name is refused");
+        error.clear();
+        const std::string notTake = R"({"envelope":"enkerli-library-item","id":"p","kind":"pattern","format":"x"})";
+        CHECK(enkerli::takes::importTake("Imported", "Y", files, notTake, itemFile, error).empty() && ! fs::exists(takesHere / "Imported" / "Y"), "only a take's item");
+        unsetenv("ENKERLI_TAKES_DIR");
+        unsetenv("ENKERLI_LIBRARY_DIR");
+    }
 
     fs::remove_all(tmp);
     std::printf("%d checks, %d failures\n", gChecks, gFailures);

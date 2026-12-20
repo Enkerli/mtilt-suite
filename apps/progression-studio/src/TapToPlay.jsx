@@ -17,7 +17,7 @@
  * plugin, at the bar line where the host starts the clip.
  *
  * The taps can go into the leadsheet ("Use these chords") and be kept as
- * choices ("Keep these choices"), which the small local model learns from.
+ * choices ("Save these choices"), which the small local model learns from.
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { padsFor, tapDurations, leadsheetFromTaps, choicesFromTaps, choiceLogItem, PADS } from "./tapChords.js";
@@ -183,7 +183,7 @@ export default function TapToPlay({
           </button>
           <button type="button" className="es-btn es-small" disabled={!taps.length} onClick={keepChoices}
             title="Save which chord you picked at each tap, and what else was on offer, in your library (it stays on this device)">
-            Keep these choices ({taps.length})
+            Save these choices ({taps.length})
           </button>
           <button type="button" className="es-btn es-small" disabled={!taps.length} onClick={startOver}>Start over</button>
         </div>

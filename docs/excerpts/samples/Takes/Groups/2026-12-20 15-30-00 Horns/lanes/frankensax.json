@@ -1,0 +1,52 @@
+{
+  "format": "mtilt-take-lanes",
+  "formatVersion": 1,
+  "piece": "frankensax",
+  "call": "sample-group-call",
+  "when": "2026-12-20T20:30:02Z",
+  "member": {
+    "label": "Tenor",
+    "track": {
+      "name": "Tenor",
+      "color": "#c86b2a"
+    },
+    "group": "Horns",
+    "follows": null
+  },
+  "files": {
+    "midi": "2026-12-20 15-30-00 Horns frankensax-2.mid"
+  },
+  "lanes": [
+    {
+      "id": "frankensax-2-notes",
+      "kind": "notes",
+      "name": "Tenor",
+      "track": 1
+    },
+    {
+      "id": "frankensax-2-breath",
+      "kind": "breath",
+      "name": "Tenor breath",
+      "track": 1,
+      "cc": 2
+    },
+    {
+      "id": "frankensax-2-out",
+      "kind": "audio",
+      "role": "stem",
+      "name": "Tenor (sound)",
+      "file": "2026-12-20 15-30-00 Horns frankensax-2.wav",
+      "start": 0,
+      "seconds": 4.0
+    }
+  ],
+  "state": {
+    "preset": "Breathy tenor",
+    "edited": false,
+    "file": "state/frankensax-2/take.vanepreset"
+  },
+  "titleHint": null,
+  "align": {
+    "clock": "steady"
+  }
+}

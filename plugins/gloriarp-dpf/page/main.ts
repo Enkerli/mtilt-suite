@@ -349,7 +349,7 @@ function drawTapping(drums: boolean) {
   }
   const n = c.choices.length;
   ($("keepChoices") as HTMLButtonElement).disabled = n === 0;
-  ($("keepChoices") as HTMLButtonElement).textContent = n ? `Keep these choices (${n})` : "Keep these choices";
+  ($("keepChoices") as HTMLButtonElement).textContent = n ? `Save these choices (${n})` : "Save these choices";
   $("tapNote").textContent = !on
     ? "Turn on Tap to play, then choose chords with the pads here or on a pad controller."
     : drums

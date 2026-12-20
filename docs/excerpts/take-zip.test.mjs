@@ -37,7 +37,7 @@ function walk(dir, base = "") {
 }
 const itemFiles = () => readdirSync(join(samples, "Library/items")).map((n) => ({ name: n, text: readFileSync(join(samples, "Library/items", n), "utf8") }));
 const libraryTakes = () => takesFrom(itemFiles()).filter((t) => t.source === "mtilt");
-const takeFolder = (t) => join(samples, "Takes", t.piece === "serpe" ? "Serpe" : "Twirl", t.folderName);
+const takeFolder = (t) => join(samples, "Takes", t.group ? "Groups" : t.piece === "serpe" ? "Serpe" : "Twirl", t.folderName);
 const namesOf = (folders) => new Map([...folders].map(([k, v]) => [k, [...v.keys()]]));
 const textIn = (folders, folder, name) => dec.decode(folders.get(folder).get(name));
 
@@ -110,7 +110,7 @@ describe("Sharing a take · each sample take comes back the same", () => {
       expect(homePathsIn(entries)).toEqual([]);
       for (const e of entries.filter((x) => x.name.startsWith("Library/items/"))) {
         const o = JSON.parse(dec.decode(e.data));
-        if (o.kind === "clip") expect(o.payload.folder).toBe(takeDirIn(t.piece, t.folderName));   // (Serpe's pattern items have no folder)
+        if (o.kind === "clip") expect(o.payload.folder).toBe(takeDirIn(t.piece, t.folderName, t.group));   // (Serpe's pattern items have no folder)
         expect(o.facets.localOnly).toBe(true);
       }
     }
@@ -176,6 +176,32 @@ describe("Opening a zip", () => {
     expect(takeFiles(t, names)).toMatchObject({ midi: "take.mid", addons: ["lanes/cushion.json"] });
     expect(addonSounds(textIn(back.folders, t.folderName, "lanes/cushion.json"), names.get(t.folderName)).map((s) => s.file)).toEqual(["cushion-wet.wav", "cushion-dry.wav"]);
     expect(back.folders.get(t.folderName).get("take.mid")).toEqual(new Uint8Array(readFileSync(join(samples, "Takes/Twirl", t.folderName, "take.mid"))));
+  });
+
+  it("a Vane or Frankensax take folder zipped by the Finder: listed as that build's take, with its sound", () => {
+    const mid = new Uint8Array(readFileSync(join(samples, "Takes/Twirl/2026-12-13 18-30-00 Two rings/take.mid")));
+    const dir = "2026-12-20 10-00-00 Alto";
+    const takeJson = { product: "Frankensax", sound: "Alto", when: "2026-12-20T15:00:00Z", seconds: 6.5, bpm: 96, notes: 12, files: ["take.mid", "take.wav", "take.vanepreset"] };
+    const back = takesInZip([
+      { name: `${dir}/take.json`, data: enc.encode(JSON.stringify(takeJson)) },
+      { name: `${dir}/take.mid`, data: mid },
+      { name: `${dir}/take.wav`, data: enc.encode("RIFF....WAVE") },
+    ]);
+    const [t] = takesFrom(back.items);
+    expect(t).toMatchObject({ source: "vane", product: "Frankensax", sound: "Alto", folderName: dir, seconds: 6.5, bpm: 96, notes: 12 });
+    expect(takeFiles(t, namesOf(back.folders))).toMatchObject({ midi: "take.mid", audio: "take.wav" });
+    // Since 2026-12-20 Vane names a take's files after its folder: found the same way.
+    const named = "2026-12-20 11-00-00 Tenor";
+    const back2 = takesInZip([
+      { name: `${named}/${named}.json`, data: enc.encode(JSON.stringify({ ...takeJson, sound: "Tenor", files: [`${named}.mid`, `${named}.wav`, `${named}.vanepreset`] })) },
+      { name: `${named}/${named}.mid`, data: mid },
+      { name: `${named}/${named}.wav`, data: enc.encode("RIFF....WAVE") },
+    ]);
+    const [t2] = takesFrom(back2.items);
+    expect(t2).toMatchObject({ source: "vane", sound: "Tenor", folderName: named });
+    expect(takeFiles(t2, namesOf(back2.folders))).toMatchObject({ midi: `${named}.mid`, audio: `${named}.wav` });
+    // A folder whose take.json is neither Vane's nor the suite's still lists nothing.
+    expect(takesInZip([{ name: "x/take.json", data: enc.encode("{}") }, { name: "x/take.mid", data: mid }]).items).toEqual([]);
   });
 
   it("reads deflated entries, data descriptors and UTF-8 names; checks each CRC", async () => {

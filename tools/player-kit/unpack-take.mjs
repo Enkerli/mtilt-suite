@@ -38,7 +38,8 @@ export function unpackPlan(entries, { music, library, exists = () => false }) {
   for (const [folder, files] of got.folders) {
     if (!plain(folder)) { skip.push({ path: folder, why: "not a folder name" }); continue; }
     let piece = "";
-    try { piece = String(JSON.parse(dec.decode(files.get("take.json"))).piece || ""); } catch { /* no take.json: Other */ }
+    // A suite take names its piece; a Vane take names its build (Vane, Frankensax), which is the folder it goes in.
+    try { const t = JSON.parse(dec.decode(files.get("take.json"))); piece = String(t.piece || t.product || ""); } catch { /* no take.json: Other */ }
     const pieceDir = plain(pieceName(piece)) ? pieceName(piece) : "Other";
     const dir = join(music, "Takes", pieceDir, folder);
     where.set(folder, dir);

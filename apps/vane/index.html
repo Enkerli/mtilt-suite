@@ -3535,10 +3535,16 @@ function vKeep(seconds){ if(!HAS_JUCE){ showToast('Keep works in the plugin: it 
   Bridge.send('keep',{seconds}); }
 function vKeepMore(){ vSheet('Keep more',`<div class="vrows">${[[0,'The last phrase','since a note started after two seconds of silence'],[30,'The last 30 seconds',''],[60,'The last minute',''],[120,'The last two minutes','all Vane keeps']].map(([s,t,d])=>
   `<div class="vrow"><button class="vpick" data-on-click="vCloseSheet();vKeep(JSON.parse(a[0]))" data-click-0="${s}"><b>${t}</b><span>${d}</span></button></div>`).join('')}</div>
-  <p class="dline" style="margin-top:12px">A pedal or button can Keep too: set its CC in Settings › Keep.</p>`); }
+  <p class="dline" style="margin-top:12px">A pedal or button can Keep too: set its CC in Settings › Keep.</p>
+  ${HAS_JUCE?`<div class="vsheet-sec" style="margin-top:12px"><label class="eyebrow" for="vTakeGroup">Group</label>
+    <input class="rn" id="vTakeGroup" maxlength="40" placeholder="None" value="${escH(V.takeGroup||'')}" data-on-change="vSetTakeGroup(this.value)" style="width:100%;min-height:44px;font-size:16px;padding:8px 12px;border:1px solid var(--vn-line);border-radius:10px;background:var(--vn-field);color:var(--vn-text)">
+    <p class="dline">A name you give the pieces that play together, such as Horns. With a group, Keep keeps everyone in it as one take: each one's MIDI and sound, and each Cushion's room. This one also adds its part when another piece in the group keeps. Group takes go in MTILT › Takes › Groups, where the Take Player finds them.</p></div>`:''}`); }
+function vSetTakeGroup(g){ V.takeGroup=String(g||'').trim().slice(0,40); if(HAS_JUCE) Bridge.send('setTakeGroup',{group:V.takeGroup}); }
+Bridge.on('takeGroup',({group})=>{ V.takeGroup=group||''; });
 Bridge.on('takeKept',({take})=>{ if(!take) return; if(take.error){ showToast('Nothing kept: '+take.error); return; }
+  if(take.group){ showToast(`Kept ${(+take.seconds).toFixed(1)} s for ${take.group.name}: the others in the group add their parts`,null,null,7000); return; }
   V.takes.unshift(take); vPaintTakes(); showToast(`Kept ${(+take.seconds).toFixed(1)} s of ${take.sound}`,'Takes',()=>vOpenTakes(),7000); });
-Bridge.on('takes',({takes,share})=>{ V.takes=Array.isArray(takes)?takes:[]; V.takeShare=!!share; vPaintTakes(); if(V.takesOpen) vTakesSheet(); });
+Bridge.on('takes',({takes,share,group})=>{ V.takes=Array.isArray(takes)?takes:[]; V.takeShare=!!share; if(typeof group==='string') V.takeGroup=group; vPaintTakes(); if(V.takesOpen) vTakesSheet(); });
 // iPad: the take's button saved a copy (a zip of its folder) where the person picked, or not.
 Bridge.on('takeSaved',({ok,cancelled})=>{ if(ok) showToast('Take saved: tap the zip in Files to open its folder.'); else if(!cancelled) showToast('The take could not be saved.'); });
 function vPaintTakes(){ const n=$('#vTakeN'); if(n) n.textContent=V.takes.length?String(V.takes.length):''; }
@@ -3553,7 +3559,7 @@ function vTakesSheet(){ const q=x=>JSON.stringify(x).replace(/"/g,'&quot;');
       <button class="vb quiet" data-on-click="Bridge.send('revealTake',{path:JSON.parse(a[0])})" data-click-0="${q(t.path)}">${V.takeShare?'Save to Files…':'Show in Finder'}</button>
       ${ss.length>1?`<div class="vtakesounds">${ss.map(x=>`<button class="vb quiet" data-on-click="vOpenTake(JSON.parse(a[0]),JSON.parse(a[1]))" data-click-0="${q(t.path)}" data-click-1="${q(x.file)}"><span class="n">${mss(x.at)}</span> ${escH(x.name||'Unsaved Sound')}${x.edit?' (edited)':''}</button>`).join('')}</div>`:''}</div>`; }).join('')}</div>`
     :`<p class="dline">${HAS_JUCE?'No takes yet. Play, then press Keep.':'Takes are kept by the plugin.'}</p>`)
-    +`<p class="dline" style="margin-top:12px">Each take is a folder with take.mid (the MIDI as it arrived), take.wav (Vane's output) and take.vanepreset (the Sound it starts with). If you changed Sound or edited it during the take, each one is in sounds/ and marked in take.mid where it happened. Drag take.mid into your host to play it again; load take.vanepreset as a preset to get its Sound back.${V.takeShare?' On iPad, Save to Files… puts a copy of the take (its folder, zipped) where you pick: On My iPad, iCloud Drive, another app.':''}</p>`);
+    +`<p class="dline" style="margin-top:12px">Each take is a folder, and every file in it is named after it (the date, the time and the Sound): a .mid (the MIDI as it arrived), a .wav (Vane's output), a .vanepreset (the Sound it starts with) and a .json (what the take is). If you changed Sound or edited it during the take, each one is in sounds/ and marked in the .mid where it happened. Drag the .mid into your host to play it again; load the .vanepreset as a preset to get its Sound back.${V.takeShare?' On iPad, Save to Files… puts a copy of the take (its folder, zipped) where you pick: On My iPad, iCloud Drive, another app.':''}</p>`);
   const close=$('#vsheet .bh .vb'); if(close) close.onclick=()=>{ V.takesOpen=false; vCloseSheet(); }; }
 function vOpenTake(path,file){ V.takesOpen=false; vCloseSheet(); Bridge.send('openTake',file?{path,file}:{path}); vSetMode('design'); vSection('source'); showToast('The take’s Sound is loaded: edit it here, then Save.'); }
 function vOpenSounds(){ const sets=V.sets.sets, cur=V.sets.cur, F=V.facet, cs=curSoundName(), S=soundSummary();
@@ -3838,6 +3844,7 @@ const PAGE_HANDLERS = {
   "V.spec=!V.spec;vRenderListen()": function (event, a) { V.spec=!V.spec;vRenderListen() },
   "vWhatMoved()": function (event, a) { vWhatMoved() },
   "vCloseSheet();vKeep(JSON.parse(a[0]))": function (event, a) { vCloseSheet();vKeep(JSON.parse(a[0])) },
+  "vSetTakeGroup(this.value)": function (event, a) { vSetTakeGroup(this.value) },
   "vOpenTake(JSON.parse(a[0]))": function (event, a) { vOpenTake(JSON.parse(a[0])) },
   "Bridge.send('revealTake',{path:JSON.parse(a[0])})": function (event, a) { Bridge.send('revealTake',{path:JSON.parse(a[0])}) },
   "vOpenTake(JSON.parse(a[0]),JSON.parse(a[1]))": function (event, a) { vOpenTake(JSON.parse(a[0]),JSON.parse(a[1])) },

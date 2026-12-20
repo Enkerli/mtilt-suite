@@ -6,6 +6,9 @@ import { openFromShell, openZips, chooseByKey, takeKey, addSoundHere, playLooseF
 import { connectHost } from "./host.mjs";
 import { connectManager } from "./manage.mjs";
 import { curationChange } from "./manage-model.mjs";
+import { readZip } from "../../../docs/excerpts/zip-read.mjs";
+import { takesInZip } from "../../../docs/excerpts/take-zip.mjs";
+import { looseTake, zipImports, LOOSE_PATTERNS } from "../../../docs/excerpts/take-import.mjs";
 
 const bridge = (window.__ENKERLI__ ??= {});
 const shell = createShell(bridge);
@@ -59,10 +62,43 @@ $("add-sound").addEventListener("click", async () => {
   addSoundHere({ name, blob });
   $("add-out").textContent = `${name} plays with the take for now. This take has no folder here to keep it in.`;
 });
+// ── Bringing takes into the library (Alex, 2026-12-20): every take opened here goes into the shared library ──
+// A zip's takes, and a loose MIDI file or sound as a take of its own (docs/excerpts/take-import.mjs); the shell
+// writes them (TakeMessages.hpp, enkerliTakeImport) and the list is read again, so they play as library takes.
+let libraryIds = new Set();
+async function bringIn(plans) {
+  let added = 0, already = 0, lastKey = "";
+  const failed = [];
+  for (const plan of plans) {
+    try {
+      const r = await shell.importTake(plan);
+      if (r.ok) { added++; lastKey = JSON.parse(plan.itemText).id || lastKey; }
+      else if (r.already) { already++; lastKey = JSON.parse(plan.itemText).id || lastKey; }
+      else failed.push(`${plan.folder} (${r.error})`);
+    } catch (err) { failed.push(`${plan.folder} (${err.message})`); }
+  }
+  if (added || already) { await look(); if (lastKey) chooseByKey(lastKey); }
+  say([added && `${added} take${added === 1 ? "" : "s"} brought into the library.`, already && `${already} already there.`,
+    failed.length && `Not brought in: ${failed.join("; ")}.`].filter(Boolean).join(" ") || "Nothing to bring in.");
+  return { added, already, failed };
+}
+async function openZipFile(name, bytes) {
+  let got;
+  try { got = takesInZip(await readZip(bytes)); } catch (err) { say(`Couldn't open ${name}: ${err.message}.`); return; }
+  const plans = zipImports(got, libraryIds);
+  const r = plans.length ? await bringIn(plans) : { added: 0, already: 0, failed: [] };
+  // What couldn't come in (or a GloriArp take, whose MIDI is in its item) still plays from the zip.
+  if (!plans.length || r.failed.length) await openZips([new File([bytes], name, { type: "application/zip" })]);
+}
 $("midi-open").addEventListener("click", async () => {
-  const { name, bytes } = await shell.openFile("*.mid;*.midi");
-  playLooseFiles({ midi: new File([bytes], name, { type: "audio/midi" }) });
-  say(`Playing ${name}. Add its sound (a render) under the player.`);
+  const { name, bytes } = await shell.openFile(`${LOOSE_PATTERNS};*.zip`);
+  if (/\.zip$/i.test(name)) return openZipFile(name, bytes);
+  const plan = looseTake(name, bytes);
+  if (!plan) { say(`${name} isn't MIDI or a sound.`); return; }
+  const r = await bringIn([plan]);
+  if (!r.added && !r.already) {   // it still plays, for now
+    if (/\.midi?$/i.test(name)) playLooseFiles({ midi: new File([bytes], name, { type: "audio/midi" }) });
+  }
 });
 
 // The take's sounds and MIDI through the host (host.mjs), unless the musicker turns it off; at the host's tempo
@@ -75,12 +111,13 @@ async function look() {
   say("Looking in the library and the takes folders…");
   try {
     const [lib, folders] = await Promise.all([shell.libraryTakes(), shell.takeFolders()]);
+    libraryIds = new Set(lib.items.map((it) => { try { return JSON.parse(it.text).id; } catch { return ""; } }).filter(Boolean));
     $("where").textContent = [lib.dir && `Library: ${lib.dir}`, ...(folders.roots || []).map((r) => `Takes: ${r}`)].filter(Boolean).join(" · ");
     dirNow = folderDir(shell, folders);
     const n = await openFromShell({
       items: lib.items, dir: dirNow, roots: folders.roots || [], now: lib.now,
       hooks: {
-        openZip: async () => { const { name, bytes } = await shell.openFile("*.zip"); await openZips([new File([bytes], name, { type: "application/zip" })]); },
+        openZip: async () => { const { name, bytes } = await shell.openFile("*.zip"); await openZipFile(name, bytes); },
         onChoose: playing,
         // A rating or a tag given in the rating panel goes to the library as a change record too, so the library
         // manager and every device the library syncs with see it (LIBRARY_SPEC §11).

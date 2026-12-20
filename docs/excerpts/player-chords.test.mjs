@@ -266,7 +266,7 @@ describe("the player's grid view", () => {
     const { root } = await mount([[0, 2, 60], [0, 2, 64], [0, 2, 67]]);
     const bar = root.querySelector(".vp-viewbar");
     expect(bar.hidden).toBe(false);
-    expect(offered(root)).toEqual(["Add a view\u2026", "Grid", "TUBS"]);
+    expect(offered(root)).toEqual(["Add a view\u2026", "Grid", "TUBS", "Spectrogram"]);
     add(root, "grid");
     const cv = root.querySelector("canvas.vp-grid"), roll = root.querySelector("canvas.vp-roll");
     expect(root.querySelector(".vp-addon-grid").hidden).toBe(false);
@@ -274,7 +274,7 @@ describe("the player's grid view", () => {
     expect(root.querySelector(".vp-side").hidden).toBe(false);
     expect(roll.hidden).toBe(false);
     expect(root.querySelector("canvas.vp-span").hidden).toBe(false);
-    expect(offered(root)).toEqual(["Add a view\u2026", "TUBS"]);
+    expect(offered(root)).toEqual(["Add a view\u2026", "TUBS", "Spectrogram"]);
     expect(cv.getAttribute("aria-label")).toMatch(/^Grid of the notes as they sound: Hex, Exquis \(thirds\), right a semitone, up-right a major third.*; 11 rows of 6, upright beside the lanes\.$/);
     drawn.clear(); repaint(root);
     expect(textOn(cv)).toEqual(expect.arrayContaining(["C4", "E", "G"]));
@@ -306,7 +306,7 @@ describe("the player's grid view", () => {
     expect(root.querySelector(".vp-addon-grid").hidden).toBe(false);
     root.querySelector(".vp-addon-grid .vp-view-off").click();
     expect(root.querySelector(".vp-addon-grid").hidden).toBe(true);
-    expect(offered(root)).toEqual(["Add a view\u2026", "Grid", "TUBS"]);
+    expect(offered(root)).toEqual(["Add a view\u2026", "Grid", "TUBS", "Spectrogram"]);
     api.setView("grid");
     expect(api.state.views).toEqual(["grid"]);
     api.setView("lanes");
@@ -347,7 +347,7 @@ describe("views beside the lanes", () => {
     const lanes = root.querySelector(".vp-lanes"), roll = root.querySelector("canvas.vp-roll");
     expect(roll.compareDocumentPosition(root.querySelector(".vp-addons")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(lanes.contains(root.querySelector(".vp-addons"))).toBe(true);
-    expect(root.querySelector(".vp-add-view").disabled).toBe(true);   // every view this take has is shown
+    expect([...root.querySelector(".vp-add-view").options].map((o) => o.value)).toEqual(["", "spectrogram"]);   // the one view left
   });
 
   it("keep the upright grid out of the moving: only lanes move", async () => {
@@ -438,7 +438,7 @@ describe("the player's TUBS view", () => {
 
   it("is offered beside the grid, and shows the boxes under the roll", async () => {
     const { root } = await mount(drums);
-    expect([...root.querySelector(".vp-add-view").options].map((o) => o.textContent)).toEqual(["Add a view\u2026", "Grid", "TUBS"]);
+    expect([...root.querySelector(".vp-add-view").options].map((o) => o.textContent)).toEqual(["Add a view\u2026", "Grid", "TUBS", "Spectrogram"]);
     add(root, "tubs");
     const cv = root.querySelector("canvas.vp-tubs");
     expect(root.querySelector(".vp-addon-tubs").hidden).toBe(false);
@@ -534,9 +534,16 @@ describe("the player's spectrogram view", () => {
   };
   const repaint = (root) => root.querySelector(".vp-seek").dispatchEvent(new Event("input"));
 
-  it("isn't offered without recorded sound", async () => {
-    const { root } = await mount();
-    expect([...root.querySelector(".vp-add-view").options].map((o) => o.value)).toEqual(["", "grid", "tubs"]);
+  // Alex, 2026-12-20: a take heard through the sketch synth (an RND take, any take with no recorded sound) behaves
+  // as one with a render: through the host, and with a spectrogram of what is heard.
+  it("is offered without recorded sound too: the sketch synth's sound", async () => {
+    const { root, api } = await mount();
+    const sel = root.querySelector(".vp-add-view");
+    expect([...sel.options].map((o) => o.value)).toEqual(["", "grid", "tubs", "spectrogram"]);
+    sel.value = "spectrogram"; sel.dispatchEvent(new Event("change"));
+    expect(api.state.views).toContain("spectrogram");
+    expect(root.querySelector(".vp-addon-spectrogram").hidden).toBe(false);
+    expect(root.querySelector(".vp-spec-about").textContent).not.toMatch(/no spectrogram/);
   });
 
   it("shows the sound's frequencies and its brightness line, with the lanes still there", async () => {
@@ -722,7 +729,7 @@ describe("a take of drums (Serpe's)", () => {
   });
 });
 
-// Seen in the Take Player app (2026-12-14): a take with no recorded sound has no spectrogram, so adding the grid
+// Seen in the Take Player app (2026-12-14): a take with no recorded sound had no spectrogram, so adding the grid
 // and then TUBS from the menu used up every view, the menu was disabled while it held the focus, and focus
 // went to null.focus(). The keyboard now lands on the Remove button of the view just added.
 describe("adding the last view from the menu", () => {

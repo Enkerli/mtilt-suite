@@ -76,7 +76,7 @@ from.
   one left in under a beat is a *skip*, and one tapped again after another is a
   *return*. Each carries the idea typed on the page, which take of it this is,
   and where in the loop the tap came.
-- **Keep these choices** saves them to the suite library as a `choice-log`
+- **Save these choices** saves them to the suite library as a `choice-log`
   item, local only, and starts the next take of the same idea.
 - **Follow at once** (added 2026-12-13, for the playflow where ProgGenie
   chooses the chords and GloriArp plays them). With Tap to play on, a chord
