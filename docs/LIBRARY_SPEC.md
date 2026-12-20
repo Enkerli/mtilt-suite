@@ -994,25 +994,28 @@ administrator (most of `/Library` and `/Applications`) is left and named:
 drag it to the Trash in Finder. A host may list a removed AU until it rescans.
 
 **In the installer package** (2026-12-19, enkerli-juce `tools/make-pkg` and
-`tools/mac-uninstall`; both places and the app since 2026-12-20, enkerli-juce
+`tools/mac-uninstall`; both places and tidying since 2026-12-20, enkerli-juce
 #23): every Mac package carries *MTILT library and uninstaller*, ticked and
 first in Customize. Its postinstall makes the library's folders and note for
 the person installing (as `install` does, in shell, since the package carries
 no build of `mtilt-library`). Installer's Destination Select page asks where
 the package goes: *Install for all users of this computer* (`/Library`,
 `/Applications`) or *Install for me only* (`~/Library`, `~/Applications`).
-Either way it puts the app *Uninstall MTILT Suite* in an `MTILT Suite` folder
-of that Applications folder, with `mac-uninstall` in its Resources: the app
-lists the pieces in both places, moves what is picked (one place at a time)
-to the Trash through Finder (so Put Back works, and Finder asks once for the
-password `/Library` needs), forgets the package's receipts in the domain each
-copy came from, and takes the library only when it is picked, by the rules
-above. Its *Tidy Up* keeps the newest copy of a piece installed in both
-places (the higher version, else the newest files) or the one chosen,
-gathers every piece in one place of the person's choosing (the newest copy
-of each format is copied there, then the others go to the Trash), and
-offers to clear bundles of ours that are not pieces of the suite (test
-builds, retired or unknown names), listed first.
+Either way it puts `mac-uninstall` in an `MTILT Suite` folder of that
+Applications folder as *Uninstall MTILT Suite.command*: double-clicked, it
+opens in Terminal, lists the pieces in both places, and moves what is named
+(in one place or both) to the Trash through Finder (so Put Back works, and
+Finder asks once for the password `/Library` needs), forgetting the
+package's receipts in the domain each copy came from; typing `library`
+takes the library too, by the rules above. When there is something to tidy
+it also offers `duplicates` (keep the newest copy of a piece installed in
+both places: the higher version, else the newest files), `gather` (every
+piece in one place of the person's choosing: the newest copy of each format
+is copied there, then the others go to the Trash) and `strays` (bundles of
+ours that are not pieces of the suite: test builds, retired or unknown
+names, listed first). An AppleScript app with windows was tried on
+2026-12-20 and taken out as slow; a native one is parked
+([BACKLOG](BACKLOG.md) §21).
 The *Installers (Mac)* workflow installs one package on a runner in both
 places and uninstalls it again.
 

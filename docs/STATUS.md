@@ -158,7 +158,7 @@ ideas from [BACKLOG.md](BACKLOG.md) as they are added.
 | Selectively deleting library material | [BACKLOG](BACKLOG.md) §13 | Built 12-19 (trash, restore, empty) | Alex, 12-14; status 12-19 | |
 | Bulk edits in library | [BACKLOG](BACKLOG.md) §14 | Built 12-19 | Alex, 12-14; status 12-19 | |
 | Sync system | [BACKLOG](BACKLOG.md) §15 | Partly: library items mirror through iCloud; take folders don't | Alex, 12-14; status 12-19 | |
-| Uninstall Mac pieces | [BACKLOG](BACKLOG.md) §16 | Reworked 12-20 (enkerli-juce #23, not merged): the Terminal version cleaned up duplicates, gathered pieces and cleared test builds on Alex's Mac; the AppleScript app is slow | Alex, 12-14; status 12-20 | |
+| Uninstall Mac pieces | [BACKLOG](BACKLOG.md) §16 | Reworked 12-20 (enkerli-juce #23, not merged): the Terminal version cleaned up duplicates, gathered pieces and cleared test builds on Alex's Mac; the AppleScript app was taken out as slow | Alex, 12-14; status 12-20 | |
 | A native uninstaller app | [BACKLOG](BACKLOG.md) §21 | Parked 12-20 | Alex, 12-20 | |
 | Local model to emulate a multisample as a synth | [BACKLOG](BACKLOG.md) §17 | Open | Alex, 12-14; status 12-19 | |
 | Managing a sample library (iPad storage) | [BACKLOG](BACKLOG.md) §18 | Open | Alex, 12-14; status 12-19 | |

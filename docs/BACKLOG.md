@@ -150,7 +150,7 @@ Related pieces are a first guess, not a design.
 | 13 | Selectively deleting library material | **Built 2026-12-19:** trash, restore and empty, in the Take Player and `mtilt-library` ([LIBRARY_SPEC.md](LIBRARY_SPEC.md) §11) |
 | 14 | Bulk edits in library | **Built 2026-12-19:** tag, rate, retitle many items at once, same places |
 | 15 | Sync system | The iCloud mirror exists for library items ([LIBRARY_SPEC.md](LIBRARY_SPEC.md) §9); take folders don't sync yet |
-| 16 | Uninstall Mac pieces | **Built 2026-12-19:** *Uninstall MTILT Suite* and `mtilt-library pieces remove`. **Reworked 2026-12-20** (enkerli-juce #23): both install places, duplicates, gathering in one place, test builds; the Terminal version (`mac-uninstall`) run on Alex's Mac. The app is item 21 |
+| 16 | Uninstall Mac pieces | **Built 2026-12-19:** *Uninstall MTILT Suite* and `mtilt-library pieces remove`. **Reworked 2026-12-20** (enkerli-juce #23): both install places, duplicates, gathering in one place, test builds; the Terminal version (`mac-uninstall`) run on Alex's Mac; the package carries it as *Uninstall MTILT Suite.command*. A native app is item 21 |
 | 17 | Local model to emulate multisample as a synth (with polylegato, etc.) | Vane, Frankensax, the MTILT model plan ([MTILT_MODEL_PLAN.md](MTILT_MODEL_PLAN.md)) |
 | 18 | Managing sample library (especially on iPad, because storage) | The library, the Take Player, iPad storage |
 | 19 | Plan for didactic material (e.g. modal interchange), drawing on open music textbooks (CC-licensed) for ideas without copying content; set theory is an example. No gatekept sequence. Emphasis on jazz, electronic music, DAW and DAW-free musicking | Item 2 (drop-2), PickPCS, ProgGenie, Consort, [TRAINING_PLAN.md](TRAINING_PLAN.md) |
