@@ -117,7 +117,11 @@ needs from the take system:
   others use), `no`. **Every take starts at `no`, Alex's own included: only
   takes he marks teach the model** (Alex, 2026-12-20: "No, only marked
   takes"). Group takes carry one per member, since a workshop jam holds
-  other people's playing. Marking is a curation act (Phase 4, "Keep for
+  other people's playing. **Another musicker's playing stays out of training
+  until that musicker says yes**, whatever Alex marks (Alex, 2026-12-20:
+  "Yes, until they say yes"): in a shared zip, in a group take, anywhere. Their
+  yes needs a place to live with the take (a `consent` record per member, who
+  said yes and when) and a way to take it back. Marking is a curation act (Phase 4, "Keep for
   learning"), so it should be quick: a mark on one take, a stretch, or many
   takes at once in *Manage the library…*.
 - **Withdrawal that works.** Every training example carries its take's id
@@ -184,10 +188,9 @@ them audioreactive ones.
 Each one answerable in a line. Three earlier questions were settled by Alex
 on 2026-12-20: each imported file is its own take (so a folder of loose files
 with no manifest is one take per file); a qurve goes into the library once it
-is created; and only takes he marks count as training material.
+is created; only takes he marks count as training material; and other
+musickers' takes stay out of training until they say yes.
 
-2. Should takes from other musickers, in a shared zip or a group take, stay
-   out of training until they say yes?
 3. Are personal layers learned from your takes private, like the takes
    themselves?
 4. Old takes on disk: should a sweep bring them in on its own, or list them
