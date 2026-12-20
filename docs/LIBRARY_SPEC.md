@@ -206,13 +206,33 @@ A library on disk is: `library-index.json` (array of envelopes with
 | MIDIcurator clip library | C++-owned `library.json` in app-data (bridge round-trip) | clip entries + Apple-Loops metadata | `kind: clip`, one envelope per clip; the file becomes a `library-index.json` | App Group pending → standalone↔AUv3 split (known) |
 | Vane presets | files in `userApplicationDataDirectory` via `PresetManager` | per-preset file | `kind: preset`, `payloadRef` | file format not self-identifying; wrap, don't rewrite |
 | Serpe presets/scenes | `PresetManager` (ValueTree→XML embedded), app-data or Documents | XML state + name/description | `kind: preset`, `payloadRef` (XML), description→envelope | XML not self-versioned; scenes live only inside state |
-| DrawnQurve qurves | **plugin state chunks only** (`getStateInformation`) | opaque binary state | `kind: qurve` — **blocked** | **finding: qurves are not first-class content yet**; no save/load-as-file exists. Queue item for DrawnQurve's WebUI migration |
+| DrawnQurve qurves | plugin state chunks, and since 2026-12-20 one library item per qurve made (DrawnQurve branch `takes/every-take-opens`) | 256 values plus the lane's settings | `kind: qurve`, format `drawnqurve-qurve` (§5.1) | the page's own shelf (`dq-library`, the browser's storage) isn't in the library yet; iPad needs the App Group, as for takes |
 | vane-wavetable-library | repo: `metadata/sources.json` + `tables.schema.json` + WAV banks | richest metadata in the suite (license evidence, curationStatus, family, morphIntent, analysis) | `kind: wavetable`, `payloadRef` to WAV; its fields map ~1:1 (it inspired §1–§4) | none; it's the model citizen |
 | manifold controller profiles | repo: YAML per controller, `schema_version: 0.2`, `meta.slug/category/status` | capability database | `kind: controller-profile`; slug = the authority key other items reference | YAML stays canonical in its repo; envelopes reference, not copy |
 | Corpus-derived tables | monorepo `packages/proggen/src/data/transitions.json`, `…/trigrams.json` (+ private `regenerated/`) | derived statistics | `kind: derived-table`; provenance chain: Bunks corpus + Impro-Visor imaginary book (attribute both), extractor version | provenance currently in prose (REGENERATION.md) — envelope makes it structured |
 | Learner models, GloriArp styles and takes | the suite library folder (one envelope file per item, `items/`), written by the GloriArp plugin (formerly Learner) on every save | `enkerli.learner` model (cells, transitions, step statistics); GloriArp `StyleModel`; `learner-take` (notes, SMF, chords, seed) | models and styles `kind: style-model`, takes `kind: clip`; inline payloads; `title` = the name given in the plugin; facets `mode`/`role`, `bars`, `meter`, `chords`, `model`, `localOnly` | first writer of the shared folder; Learner also reads GloriArp styles from it (its style source); MIDIcurator reads the folder too (Suite library panel: styles and models to its GloriArp list, takes to its clips; plugin over the bridge, `enkerliLibraryList`/`enkerliLibraryLoad`, or a folder picked in a desktop browser through a folder input, since Chromium's showDirectoryPicker refuses ~/Library and %APPDATA%) |
 | Consort's picks | the suite library folder, one `choice-log` item per pick (the plugin, through `enkerliLibrarySave`); in a browser, `localStorage` `consort.choices`, carried by the Keep menu's zip as one item (`choices/consort-picks.choice-log.json`) | `enkerli-choice-log`: what was offered (every version, its features as traits), what was kept, the context (the tune as `idea`, key, metre, texture and harmony language as tags) | `kind: choice-log`, `app: consort`, title "Consort melody pick, *tune*" | written beside Consort's own tastes, which stay in `localStorage` and are not replaced; only first picks from two or more versions are recorded, the same picks the tastes learn from (2026-12-13) |
 | SMF interchange files | user-chosen locations; `MCURATOR:v1 PROG` text-meta | format-0 SMF carrying a `Progression` | already self-carrying; an envelope with `payloadRef` describes exported copies in a library | none |
+
+### 5.1 Qurves: `drawnqurve-qurve` (2026-12-20, draft v1)
+
+Every qurve a musicker makes in DrawnQurve goes into the library once it
+settles: drawn, recorded from MIDI, typed with the keys, or brought back from
+the page's shelf. The plugin waits until the qurve has been still for two
+seconds (or the window closes), so a run of key presses gives one item.
+
+- `kind: qurve`, `format: drawnqurve-qurve`, `formatVersion: 1`,
+  `app: drawnqurve`, `creator: user`, tags `["qurve"]`, facets
+  `{ piece: "drawnqurve", points: 256, localOnly: true }` (private, §9).
+- `payload`: `values` (256 numbers from 0 to 1, left to right, kept to 4
+  decimals), `lane` and `qurve` (where it was made, from 0), and `settings`,
+  that lane's `l<n>_` parameters at the time, by name and as actual values
+  (`ccNumber`, `msgType`, `minOutput`, …): what the qurve played.
+- The id is `qurve-` and a hash of the kept values, and the file is
+  `drawnqurve-qurve-<hash>.json`, so one shape is kept once however often it
+  is made. A qurve with another shape is another item.
+- Written by `Source/Library/QurveItem.hpp` in the DrawnQurve repo, through
+  this repo's `SuiteLibrary.hpp` copy (checked by `tools/library-copies.test.mjs`).
 
 ## 6. What implementation looks like (staged MVP)
 
