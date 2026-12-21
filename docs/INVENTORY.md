@@ -67,9 +67,9 @@ on Pages. The slugs above are checked against `scripts/sync-apps.mjs`'s
 | rnd | Cymaforma RND Synth wire codec: 32-bit seeds over SysEx, status frames, CC/note map. Twin of the C++ in the rnd-companion repo, pinned to it by shared vectors |
 | cli | `msuite` — the headless tools (below) |
 
-## `msuite` CLI (20 commands)
+## `msuite` CLI (21 commands)
 
-`accompany` · `arrange` · `bind` · `bridge` · `chord` · `chords` · `counter` · `describe` · `drums` ·
+`accompany` · `arrange` · `band` · `bind` · `bridge` · `chord` · `chords` · `counter` · `describe` · `drums` ·
 `generate` · `melody` · `pattern` · `play` · `recv` · `render` · `rnd` · `send` ·
 `smf` · `style` ·
 `upi` — matrix of what runs where: [HEADLESS.md](HEADLESS.md).
