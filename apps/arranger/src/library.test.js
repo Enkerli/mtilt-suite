@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { lineFromTake } from "@enkerli/learner";
-import { libraryRowText, openableItems, readLibraryItem, LIBRARY_FORMATS } from "./library.js";
+import { wrapProgression, wrapCurationProfile } from "@enkerli/library";
+import { libraryRowText, openableItems, readLibraryItem, LIBRARY_FORMATS, LIBRARY_KINDS } from "./library.js";
 import { checkMessage } from "./bridge-contract.js";
 
 const take = { mode: "melody", source: "scores", ticksPerBeat: 480, bars: 2, meter: { numerator: 4, denominator: 4 }, bpm: 96, chords: "C | G7", seed: 7,
@@ -31,10 +32,42 @@ describe("lines from the suite library in Consort (docs/ECOSYSTEM.md, lines ever
   });
 
   it("asks the shell in messages the contract knows", () => {
-    expect(checkMessage("toShell", "enkerliLibraryList", { kinds: ["phrase"], formats: LIBRARY_FORMATS })).toEqual([]);
+    expect(checkMessage("toShell", "enkerliLibraryList", { kinds: LIBRARY_KINDS, formats: LIBRARY_FORMATS })).toEqual([]);
     expect(checkMessage("toShell", "enkerliLibraryLoad", { file: "line-1.json" })).toEqual([]);
     expect(checkMessage("toShell", "enkerliLibraryLoad", { file: "../x.json" })).not.toEqual([]);
     expect(checkMessage("toPage", "enkerliLibraryItem", { file: "line-1.json", text: "{}" })).toEqual([]);
     expect(checkMessage("toPage", "enkerliLibrary", { dir: "/x", items: [] })).toEqual([]);
+  });
+});
+
+describe("one progression everywhere: ProgGenie's progressions and taste in Consort (docs/ECOSYSTEM.md)", () => {
+  const prog = wrapProgression({ title: "Rainy turnaround", key: "C major", bars: 4, chords: "Cmaj7 | Am7 | Dm7 | G7", style: "jazz standards", prog: { key: { tonic: "C", mode: "major" }, sections: [] } });
+  const taste = wrapCurationProfile({ format: "progression-studio-curation", version: 1, multipliers: { "I>vi": 2.5, "V>IV": 0.2, junk: "no" } }, "My ProgGenie taste");
+
+  it("opens a ProgGenie progression as the bars, with its title and key", () => {
+    expect(readLibraryItem(JSON.stringify(prog))).toEqual({ kind: "progression", title: "Rainy turnaround", chords: "Cmaj7 | Am7 | Dm7 | G7", key: "C major" });
+  });
+
+  it("falls back on the progression's own bars when it has no chord facet", () => {
+    const bare = { ...prog, facets: {}, payload: { prog: { sections: [{ bars: [{ chords: [{ symbol: "F" }, { symbol: "C" }] }, { chords: [{ symbol: "G" }] }] }] } } };
+    expect(readLibraryItem(JSON.stringify(bare)).chords).toBe("F C | G");
+    expect(readLibraryItem(JSON.stringify({ ...bare, payload: { prog: {} } }))).toBeNull();
+  });
+
+  it("takes ProgGenie's taste, wrapped or bare, keeping only usable weights", () => {
+    const got = readLibraryItem(JSON.stringify(taste));
+    expect(got.kind).toBe("taste");
+    expect(got.title).toBe("My ProgGenie taste");
+    expect(got.curation.multipliers["I>vi"]).toBe(2.5);
+    expect(got.curation.multipliers.junk).toBeUndefined();
+    expect(readLibraryItem(JSON.stringify(taste.payload)).kind).toBe("taste");
+    expect(readLibraryItem(JSON.stringify({ format: "progression-studio-curation" }))).toBeNull();
+  });
+
+  it("lists progressions and taste beside lines, each said plainly", () => {
+    const sum = (it, file) => ({ file, kind: it.kind, format: it.format, title: it.title, app: it.app, facets: it.facets });
+    expect(openableItems([sum(prog, "p.json"), sum(taste, "t.json")]).map((it) => it.file)).toEqual(["p.json", "t.json"]);
+    expect(libraryRowText(sum(prog, "p.json"))).toBe("Progression, C major, jazz standards · 4 bars · Cmaj7 | Am7 | Dm7 | G7 · from ProgGenie");
+    expect(libraryRowText(sum(taste, "t.json"))).toContain("ProgGenie's taste");
   });
 });
