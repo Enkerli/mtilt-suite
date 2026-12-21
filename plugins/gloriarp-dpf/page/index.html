@@ -44,6 +44,8 @@
   .offer h3 { margin:0; font-size:var(--es-text-xs); font-weight:600; }
   .roll rect.h { fill:var(--es-accent); }
   .roll text { font-size:7px; fill:var(--es-fg-muted); }
+  .offer .wordPick { font-size:11px; margin-top:4px; }
+  #wordNote { margin:2px 0 6px; font-size:12px; }
   .offer ul, #lineAnalysis ul, #grooveView ul { margin:0; padding-left:16px; font-size:11px; color:var(--es-fg-muted); }
 </style>
 </head>
@@ -133,6 +135,28 @@
       <label title="A qurve drawn in DrawnQurve and kept in the suite library: lines lean toward its rise and fall over each pass">Follow a drawn shape <select id="libQurve"><option value="">choose…</option></select></label>
       <button type="button" id="dropContour">Let go of the shape</button>
       <span class="muted" id="contourNote"></span>
+    </div>
+    <div id="wordsBox" role="group" aria-label="A word for these lines">
+      <div class="row">
+        <label title="A word you'd say of these lines, flattering or not: cheesy, meandering, sombre, unsettled… The model learns what you mean by it from your answers.">Word <input id="wordName" list="wordList" size="12" /></label>
+        <datalist id="wordList"></datalist>
+        <span class="muted">This line is</span>
+        <button type="button" id="wordNot" data-amount="-1"></button>
+        <button type="button" id="wordBit" data-amount="0.33">a bit</button>
+        <button type="button" id="wordVery" data-amount="0.67">very</button>
+        <button type="button" id="wordAll" data-amount="1">all in</button>
+      </div>
+      <div class="row">
+        <span class="muted" id="worksLead">Does this much work here?</span>
+        <button type="button" id="worksNo">No</button>
+        <button type="button" id="worksYes">Yes</button>
+        <button type="button" id="worksGreat"></button>
+      </div>
+      <div class="row">
+        <label title="Plays many lines and keeps the one at this place along the word: to the left the least so, to the right all in"><input type="checkbox" id="wordSteerOn" /> Steer</label>
+        <span class="muted">less</span> <input type="range" id="wordSteer" min="0" max="1" step="0.05" aria-label="Along the word" /> <span class="muted">all in</span>
+      </div>
+      <p class="muted" id="wordNote"></p>
     </div>
     <div id="lineAnalysis"></div>
     <div id="offers"></div>

@@ -1378,3 +1378,103 @@ describe("the beats source: whole-kit grooves from a model trained on the Groove
     dom.window.close();
   });
 });
+
+describe("a word on the score lines: say it, compare, and steer from less to all in", () => {
+  const model = JSON.parse(readFileSync(join(__dirname, "../../../packages/learner/src/fixtures/score-lines-tiny.json"), "utf8"));
+  const item = { envelope: "enkerli-library-item", envelopeVersion: 1, id: "abcd1234", kind: "style-model", format: "score-line-model", title: "Scores test", savedAt: "", payload: model };
+  const entry = { file: "scores-test-abcd1234.json", id: "abcd1234", kind: "style-model", format: "score-line-model", title: "Scores test", savedAt: "", facets: { lines: 94 } };
+  const ready = () => {
+    const h = fakeHost();
+    const c = new Controller(h);
+    c.now = () => new Date(2026, 11, 21, 10, 10);
+    c.receive("gloriarpSession", { settings: {}, ui: { progression: "C | Am | F | G7", bars: 4, rounds: 1, keepTakes: false }, live: null, pending: [], clip: null });
+    c.setMode("melody");
+    c.receive("enkerliLibrary", { dir: "/lib", items: [entry] });
+    c.chooseScoreModel(entry.file);
+    c.receive("enkerliLibraryItem", { file: entry.file, text: JSON.stringify(item) });
+    return { h, c };
+  };
+  const height = (c: Controller) => { const l = c.playingLine()!.line; return l.reduce((a, n) => a + n.pitch, 0) / l.length; };
+
+  it("records what is said of the line playing as word choices, and keeps the line", () => {
+    const { h, c } = ready();
+    expect(c.wordLabel()).toBe("cheesy");
+    c.sayOfLine(0.67);
+    const said = c.ui.wordAnswers.at(-1)!;
+    expect(said).toMatchObject({ signal: "word", word: "cheesy", amount: 0.67, dimension: "line" });
+    expect(c.ui.wordLines[said.offered[0]!.id]!.line.length).toBeGreaterThan(4);
+    c.wordWorks("great");
+    expect(c.ui.wordAnswers.at(-1)).toMatchObject({ signal: "like", word: "cheesy" });
+    expect(h.last("gloriarpUi").wordAnswers).toHaveLength(2);
+    // Not enough to steer on yet.
+    c.steerWord(1);
+    expect(c.ui.wordSteer).toBeNull();
+    expect(c.message).toMatch(/two answers/);
+  });
+
+  it("learns from picks among three and amounts, then steers along the word", () => {
+    const { h, c } = ready();
+    // A listener for the test only: here "cheesy" means high lines. It proves the plumbing, not a meaning.
+    for (let k = 0; k < 6; k++) {
+      c.offerLines();
+      const hs = c.offers.map((o) => o.result.line.reduce((a, n) => a + n.pitch, 0) / o.result.line.length);
+      c.wordPick(hs.indexOf(Math.max(...hs)), true);
+      c.wordPick(hs.indexOf(Math.min(...hs)), false);
+    }
+    expect(c.ui.wordAnswers.filter((x) => x.signal === "word")).toHaveLength(24);
+    const st = c.wordStatus();
+    expect(st.held!.of).toBeGreaterThan(10);
+    expect(st.held!.right / st.held!.of).toBeGreaterThan(0.6);
+    c.steerWord(0);
+    const low = height(c);
+    expect(c.steered).toMatchObject({ word: "cheesy", of: 10, rank: 0 });
+    c.steerWord(1);
+    expect(c.steered!.of).toBe(20);
+    expect(height(c)).toBeGreaterThan(low);
+    expect(h.last("gloriarpSetClip").notes.length).toBeGreaterThan(4);
+    c.newTake();
+    expect(c.choices.at(-1)!.offered[0]!.id).toMatch(/:cheesy at 1$/);
+    c.steerWord(null);
+    expect(c.steered).toBeNull();
+  });
+
+  it("keeps each word's answers apart, and brings them back with the session", () => {
+    const { h, c } = ready();
+    c.sayOfLine(1);
+    c.setWord("Décousu");
+    expect(c.ui.word).toBe("meandering");
+    c.sayOfLine(-1);
+    const c2 = new Controller(fakeHost());
+    c2.receive("gloriarpSession", { settings: {}, ui: h.last("gloriarpUi"), live: null, pending: [], clip: null });
+    expect(c2.ui.wordAnswers.map((x) => x.word)).toEqual(["cheesy", "meandering"]);
+  });
+
+  it("shows the word box with its buttons named for the word on the built page", async () => {
+    // @ts-ignore: jsdom ships no types here; the test only needs JSDOM.
+    const { JSDOM } = await import("jsdom");
+    const dom = new JSDOM(readFileSync(WEBUI, "utf8"), {
+      runScripts: "dangerously",
+      beforeParse(w: any) { w.TextEncoder = TextEncoder; w.__ENKERLI__ = { framework: "test", post: () => {} }; },
+    });
+    const doc = dom.window.document;
+    const receive = (dom.window as any).__ENKERLI__.receive;
+    receive("gloriarpSession", { settings: {}, ui: { progression: "C | Am | F | G7" }, live: null, pending: [], clip: null });
+    (doc.querySelector('#modes button[data-mode="melody"]') as HTMLButtonElement).click();
+    receive("enkerliLibrary", { dir: "/lib", items: [entry] });
+    (doc.querySelector('#source input[value="scores"]') as HTMLInputElement).click();
+    const sel = doc.getElementById("scoreModel") as HTMLSelectElement;
+    sel.value = entry.file;
+    sel.dispatchEvent(new dom.window.Event("change"));
+    receive("enkerliLibraryItem", { file: entry.file, text: JSON.stringify(item) });
+    expect(doc.getElementById("wordNot")!.textContent).toBe("not cheesy");
+    expect(doc.getElementById("worksGreat")!.textContent).toBe("So cheesy it's good");
+    expect((doc.getElementById("wordSteerOn") as HTMLInputElement).disabled).toBe(true);
+    (doc.getElementById("wordVery") as HTMLButtonElement).click();
+    expect(doc.getElementById("wordNote")!.textContent).toMatch(/1 answer so far/);
+    (doc.getElementById("offerLines") as HTMLButtonElement).click();
+    expect(doc.querySelectorAll("#offers .offer .wordPick")).toHaveLength(6);
+    (doc.querySelector("#offers .offer .wordPick") as HTMLButtonElement).click();
+    expect((doc.getElementById("wordSteerOn") as HTMLInputElement).disabled).toBe(false);
+    dom.window.close();
+  });
+});

@@ -2,7 +2,7 @@
  * The GloriArp page: a mode switch, Listen and Play, what to play over, and
  * the take's few knobs. Everything it does goes through controller.ts.
  */
-import { MODES, type Mode, type ScoreLineResult, type DrumResult } from "@enkerli/learner";
+import { MODES, WORDS, type Mode, type ScoreLineResult, type DrumResult } from "@enkerli/learner";
 import { createGlobalCluster } from "@enkerli/ui/global-cluster";
 import { resolvedTheme, setTheme as applyTheme } from "@enkerli/ui/theme";
 import { createTransport, bindPlayKey } from "@enkerli/ui/transport";
@@ -149,6 +149,18 @@ const SHAPES = ["turnBack", "arch", "beatTones", "motifs"] as const;
 const shapeInputs = SHAPES.map((k) => [k, $<HTMLInputElement>(`shape-${k}`)] as const);
 for (const [k, el] of shapeInputs) el.onchange = () => c.setShape(k, Number(el.value));
 $("offerLines").onclick = () => c.offerLines();
+const wordName = $<HTMLInputElement>("wordName"), wordSteer = $<HTMLInputElement>("wordSteer"), wordSteerOn = $<HTMLInputElement>("wordSteerOn");
+$("wordList").replaceChildren(...WORDS.filter((w) => w.about.includes("line")).map((w) => new Option(w.en, w.en)));
+wordName.onchange = () => c.setWord(wordName.value);
+for (const id of ["wordNot", "wordBit", "wordVery", "wordAll"]) {
+  const b = $<HTMLButtonElement>(id);
+  b.onclick = () => c.sayOfLine(Number(b.dataset.amount));
+}
+$("worksNo").onclick = () => c.wordWorks("no");
+$("worksYes").onclick = () => c.wordWorks("yes");
+$("worksGreat").onclick = () => c.wordWorks("great");
+wordSteerOn.onchange = () => c.steerWord(wordSteerOn.checked ? Number(wordSteer.value) : null);
+wordSteer.onchange = () => { if (wordSteerOn.checked) c.steerWord(Number(wordSteer.value)); };
 $("setA").onclick = () => c.setLine("A");
 $("setB").onclick = () => c.setLine("B");
 $("clearAB").onclick = () => c.clearLines();
@@ -624,7 +636,8 @@ function drawLines() {
   $("contourNote").textContent = c.ui.contour ? `Following “${c.ui.contour.label}”` : "";
   for (const id of ["setA", "setB", "offerLines"]) ($(id) as HTMLButtonElement).disabled = !playing;
   const box = $("offers");
-  const okey = c.offers.map((o) => o.id).join("\n") + `|${c.ui.seed}:${c.ui.morphAmount}`;
+  drawWords(!!playing);
+  const okey = c.offers.map((o) => o.id).join("\n") + `|${c.ui.seed}:${c.ui.morphAmount}:${c.ui.word}`;
   if (box.dataset.key === okey) return;
   box.replaceChildren();
   c.offers.forEach((o, i) => {
@@ -638,10 +651,46 @@ function drawLines() {
     btn.textContent = on ? "Playing" : "Play this one";
     btn.disabled = on;
     btn.onclick = () => c.pickOffer(i);
-    card.append(h, roll(o.result), analysisList(c.describe(o.analysis)), btn);
+    const most = document.createElement("button"), least = document.createElement("button");
+    most.type = least.type = "button";
+    most.textContent = `Most ${c.wordLabel()}`; least.textContent = `Least ${c.wordLabel()}`;
+    most.title = `Of the three, this one is the most ${c.wordLabel()}`; least.title = `Of the three, this one is the least ${c.wordLabel()}`;
+    most.className = least.className = "wordPick";
+    most.onclick = () => c.wordPick(i, true);
+    least.onclick = () => c.wordPick(i, false);
+    card.append(h, roll(o.result), analysisList(c.describe(o.analysis)), btn, most, least);
     box.append(card);
   });
   box.dataset.key = okey;
+}
+
+/** How much of a word, in the words of the answer buttons. */
+function amountWords(a: number, w: string): string {
+  return a < -0.5 ? `not ${w}` : a < 0.15 ? `hardly ${w}` : a < 0.5 ? `a bit ${w}` : a < 0.85 ? `very ${w}` : `all in ${w}`;
+}
+
+/** The word box: its buttons named for the word, the steering, and what the word has learned. */
+function drawWords(playing: boolean) {
+  const w = c.wordLabel();
+  if (document.activeElement !== wordName) wordName.value = w;
+  $("wordNot").textContent = `not ${w}`;
+  $("worksGreat").textContent = `So ${w} it's good`;
+  for (const id of ["wordNot", "wordBit", "wordVery", "wordAll", "worksNo", "worksYes", "worksGreat"]) ($(id) as HTMLButtonElement).disabled = !playing;
+  const st = c.wordStatus();
+  const steering = c.ui.wordSteer !== null;
+  wordSteerOn.checked = steering;
+  wordSteerOn.disabled = !st.held && st.answers < 2;
+  if (document.activeElement !== wordSteer) wordSteer.value = String(c.ui.wordSteer ?? 0.5);
+  wordSteer.disabled = !steering;
+  const parts: string[] = [];
+  if (!st.answers) parts.push(`Say how ${w} a few lines are, or pick the most and least ${w} of three, and the model learns what you mean by it.`);
+  else parts.push(`${st.answers} answer${st.answers === 1 ? "" : "s"} so far.`);
+  if (st.held) parts.push(`Guessed ${st.held.right} of ${st.held.of} held back right (half is chance).`);
+  if (st.goesWith.length) parts.push(`The more ${w} lines here tend to have ${st.goesWith.join(", ")}.`);
+  if (st.playing !== null) parts.push(`This one: ${amountWords(st.playing, w)}, by its guess.`);
+  const s = c.steered;
+  if (s) parts.push(s.beyond ? `Steering: the most ${w} of ${s.of} lines, past any you rated.` : `Steering: ${s.rank + 1} of ${s.of} lines, least to most ${w}.`);
+  $("wordNote").textContent = parts.join(" ");
 }
 
 /** The score line models in the library, for the scores source. */

@@ -59,7 +59,9 @@ import {
   playScoreLines, readScoreModel, looksLikeScoreModel, analyzeLine, describeAnalysis,
   playDrums, readDrumModel, looksLikeDrumModel, analyzeDrums, describeDrums, type DrumModel, type DrumResult, type DrumAnalysis,
   playDrumsHolding, grooveOf, wrapGroove, heldFromPatternItem, qurveValues, contourLine, followContour, contourWords,
-  type ScoreModel, type ScoreLineResult, type Shape, type LineAnalysis,
+  type ScoreModel, type ScoreLineResult, type Shape, type LineAnalysis, type LineNote,
+  readLineInModel, fitWord, wordScore, wordAmount, heldBackAgreement, explainWord, pickAlong, sayWord, compareWord, findWord, wordId,
+  type LineReading, type LineSetting, type WordFit,
   type Choice, type ChoiceContext, type Gate, type Shaping, type ShapedNote, type LoopClip, type LearnerTake, type CapturedBar, type LearnerModel, type GenerateResult, type LiveState, type Mode, type ReplayResult,
 } from "@enkerli/learner";
 import { createSMF } from "@enkerli/midi";
@@ -188,6 +190,16 @@ export interface UiState {
   morphAmount: number | null;
   /** A qurve drawn in DrawnQurve that lines from the scores lean toward (docs/ECOSYSTEM.md, shape the line), or null. */
   contour: { label: string; values: number[] } | null;
+  /**
+   * A word said of lines from the scores (docs/WORDS_FROM_MODELS.md): the word,
+   * where to steer along it (0 the least so of the lines tried, 1 all in; null: not steering),
+   * what was said (word choices: is, isn't, cheesier than, and whether it works),
+   * and the lines it was said of, so the word can be fitted again on a new model.
+   */
+  word: string;
+  wordSteer: number | null;
+  wordAnswers: Choice[];
+  wordLines: Record<string, { line: LineNote[]; set: LineSetting }>;
   /** The drum groove model the beats source plays (tools/drums), by its library file, and its settings. */
   drumModel: ChosenScoreModel | null;
   drumStyle: string;
@@ -249,6 +261,7 @@ export const DEFAULT_UI: UiState = {
   source: "learned", progression: "Dm7 | G7 | Cmaj7 | A7", follow: false, learnOver: "",
   bars: 4, seed: 1, variation: 0.25, wander: 0.5, pocket: 0.125, rhythm: "", gate: "as-played", slide: 0, rounds: 4, change: 0.25, loopCells: null, scoreModel: null, busy: 1, wide: 1, keyChoice: "auto", folk: 0,
   shape: { turnBack: 0.4, arch: 0, beatTones: 0.4, motifs: 0.3 }, lineA: null, lineB: null, morphAmount: null, contour: null,
+  word: "cheesy", wordSteer: null, wordAnswers: [], wordLines: {},
   drumModel: null, drumStyle: "funk", drumBusy: 1, drumNudge: 0, fillEvery: 4, feel: 1, holdVoice: "", holdUpi: "", outChannel: 0, evolve: true, names: {}, takeName: "",
   style: null, keepTakes: true, theme: "light", memory: [], idea: "", heardAs: [],
 };
@@ -424,6 +437,10 @@ export class Controller {
     if (!okPick(this.ui.lineA)) this.ui.lineA = null;
     if (!okPick(this.ui.lineB)) this.ui.lineB = null;
     if (!(this.ui.morphAmount === null || (this.ui.morphAmount >= 0 && this.ui.morphAmount <= 1)) || !this.ui.lineA || !this.ui.lineB) this.ui.morphAmount = null;
+    if (typeof this.ui.word !== "string" || !this.ui.word.trim()) this.ui.word = DEFAULT_UI.word;
+    if (!(this.ui.wordSteer === null || (this.ui.wordSteer >= 0 && this.ui.wordSteer <= 1))) this.ui.wordSteer = null;
+    if (!Array.isArray(this.ui.wordAnswers)) this.ui.wordAnswers = [];
+    if (!this.ui.wordLines || typeof this.ui.wordLines !== "object") this.ui.wordLines = {};
     const ct = this.ui.contour;
     this.ui.contour = ct && typeof ct === "object" && typeof ct.label === "string" && Array.isArray(ct.values) && ct.values.length >= 2
       && ct.values.every((v) => typeof v === "number" && v >= 0 && v <= 1) ? { label: ct.label, values: ct.values } : null;
@@ -1300,22 +1317,40 @@ export class Controller {
       progression = this.followed;
     }
     try {
-      const r = playScoreLines(m, {
-        progression, bars: this.ui.bars, rounds: this.ui.rounds, mode: this.session.mode, seed: this.ui.seed,
+      const playAt = (seed: number) => playScoreLines(m, {
+        progression, bars: this.ui.bars, rounds: this.ui.rounds, mode: this.session.mode, seed,
         density: this.ui.busy, span: this.ui.wide, temperature: this.temperature(), folk: this.ui.folk,
         shape: this.ui.shape, ...this.morphOption(this.ui.morphAmount, m),
         ...(this.ui.keyChoice !== "auto" ? { key: this.ui.keyChoice === "minor" ? 1 : 0 } : {}),
-        ...this.outChannel(),
+        ...this.outChannel(), read: this.ui.wordSteer !== null,
       });
+      let r = playAt(this.ui.seed);
+      this.steered = null;
+      const f = this.ui.wordSteer !== null ? this.wordFit() : null;
+      if (f && this.ui.wordSteer !== null) {
+        // Steering along the word: many lines, and the one at the slider's place along it.
+        // All in tries twice as many and takes the most so.
+        const n = this.ui.wordSteer >= 0.95 ? 20 : 10;
+        const cands = Array.from({ length: n }, (_, j) => {
+          const res = j === 0 ? r : playAt(((this.ui.seed * 131 + j * 7919) % 99991) + 1);
+          return { res, reading: this.readingOf(res) };
+        });
+        this.pool = cands.map((x) => x.reading);
+        const got = pickAlong(f, cands, this.ui.wordSteer);
+        r = got.pick.res;
+        this.steered = { word: f.word, at: this.ui.wordSteer, of: n, rank: got.rank, beyond: got.score > f.top };
+      }
       this.take = this.scored = r;
       this.lastLoop = r.loop;
       const st = r.settings;
       this.lastLine = {
         id: `scores:${this.ui.scoreModel?.title ?? m.name}:${st.part}:seed ${st.seed}:${this.ui.bars}x${this.ui.rounds}:${progression}`
           + `:busy ${st.density} wide ${st.span} key ${st.key} folk ${st.folk} t ${st.temperature}`
-          + `:shape ${this.shapeText()}${this.ui.morphAmount !== null ? `:morph ${this.ui.lineA?.label} to ${this.ui.lineB?.label} at ${this.ui.morphAmount}` : ""}`,
+          + `:shape ${this.shapeText()}${this.ui.morphAmount !== null ? `:morph ${this.ui.lineA?.label} to ${this.ui.lineB?.label} at ${this.ui.morphAmount}` : ""}`
+          + (this.steered ? `:${this.steered.word} at ${this.steered.at}` : ""),
         traits: { busy: st.density, wide: st.span, minor: st.key, folk: st.folk, temperature: st.temperature, seed: st.seed },
       };
+      this.playingId = this.lastLine.id;
       if (r.notices.length) this.message = r.notices.join(" ");
       if (opts.send !== false) this.host.send("gloriarpSetClip", r.loop);
     } catch (e) {
@@ -1424,6 +1459,7 @@ export class Controller {
           + `:shape ${this.shapeText()}${p.morph !== null ? `:morph ${this.ui.lineA?.label} to ${this.ui.lineB?.label} at ${p.morph}` : ""}`;
         return { label, seed: p.seed, morph: p.morph, result, analysis: analyzeLine(result.line), id };
       });
+      this.pool = [...this.pool, ...this.offers.map((o) => this.readingOf(o.result))].slice(-48);
       this.message = "";
     } catch (e) {
       this.offers = [];
@@ -1487,6 +1523,154 @@ export class Controller {
     const who = t ? Object.keys(t.composers).slice(0, 4).map((c) => c === "traditional" ? "traditional tunes" : c[0]!.toUpperCase() + c.slice(1)).join(", ") : "";
     const folk = (t as { corpora?: Record<string, number> } | undefined)?.corpora?.folk;
     return t ? `Learned from ${t.lines.toLocaleString("en")} lines${folk ? `, ${folk.toLocaleString("en")} of them folk tunes` : " of public-domain scores"}${who ? `; most from ${who}` : ""}.` : "";
+  }
+
+  // ── A word on what the model learned (docs/WORDS_FROM_MODELS.md) ──────────
+
+  /** The line playing, by the id its choice records use. */
+  private playingId = "";
+  /** How the last line was steered along the word, for the page to say. */
+  steered: { word: string; at: number; of: number; rank: number; beyond: boolean } | null = null;
+  /** Lines heard lately, read by the model: what the word's features are measured against. */
+  private pool: LineReading[] = [];
+  private readings = new Map<string, LineReading>();
+  private fitCache: { key: string; fit: WordFit | null } | null = null;
+
+  /** How a line was played, for the model to read it as it played it. */
+  private settingOf(r: ScoreLineResult): LineSetting {
+    const st = r.settings;
+    return { num: Math.max(2, Math.min(4, r.meter.numerator)), part: st.part === "bass" ? "bass" : "melody", key: st.key, density: st.density, span: st.span, folk: st.folk, bars: Math.max(1, Math.round(r.bars / Math.max(1, this.ui.rounds))) };
+  }
+
+  private readingOf(r: ScoreLineResult): LineReading {
+    return r.reading ?? readLineInModel(this.scoreModel!, r.line, this.settingOf(r));
+  }
+
+  /** What the word answers are said in: the part and the chords, so a line heard elsewhere counts apart. */
+  private wordContext(): ChoiceContext {
+    return { ...(this.ui.idea ? { idea: this.ui.idea } : {}), tags: [this.session.mode === "bass" ? "bass" : "melody", "over its chords"] };
+  }
+
+  /** The word as the musicker wrote it, in its list form when it is a known word ("Quétaine" is cheesy). */
+  wordLabel(): string {
+    const w = findWord(this.ui.word);
+    return w ? w.en : this.ui.word.trim().toLowerCase();
+  }
+
+  setWord(text: string): void {
+    const t = text.trim();
+    if (!t) return;
+    this.fitCache = null;
+    this.setUi({ word: wordId(t), wordSteer: null }, { retake: false });
+  }
+
+  /** The word fitted on what was said, read through the model now chosen; null until two answers. */
+  wordFit(): WordFit | null {
+    const m = this.scoreModel;
+    if (!m) return null;
+    const id = wordId(this.ui.word);
+    const mine = this.ui.wordAnswers.filter((c) => c.signal === "word" && c.word === id);
+    const key = `${this.ui.scoreModel?.file}|${id}|${mine.length}|${this.session.mode === "bass" ? "bass" : "melody"}`;
+    if (this.fitCache?.key === key) return this.fitCache.fit;
+    const items = this.wordItems(mine);
+    const fit = fitWord(id, mine, items, { here: this.wordContext(), pool: this.pool });
+    this.fitCache = { key, fit };
+    return fit;
+  }
+
+  private wordItems(mine: readonly Choice[]) {
+    const ids = new Set(mine.flatMap((c) => c.offered.map((o) => o.id)));
+    const m = this.scoreModel!;
+    return [...ids].flatMap((id) => {
+      const l = this.ui.wordLines[id];
+      if (!l) return [];
+      const key = `${this.ui.scoreModel?.file}|${id}`;
+      let reading = this.readings.get(key);
+      if (!reading) { reading = readLineInModel(m, l.line, l.set); this.readings.set(key, reading); }
+      return [{ id, reading, line: l.line }];
+    });
+  }
+
+  /** What the word has learned, for the page: answers, how many held back it guessed right, what goes with it, and the line playing. */
+  wordStatus(): { word: string; answers: number; held: { right: number; of: number } | null; goesWith: string[]; playing: number | null } {
+    const id = wordId(this.ui.word);
+    const mine = this.ui.wordAnswers.filter((c) => c.signal === "word" && c.word === id);
+    const f = this.wordFit();
+    if (!f) return { word: this.wordLabel(), answers: mine.length, held: null, goesWith: [], playing: null };
+    const items = this.wordItems(mine);
+    const held = heldBackAgreement(id, mine, items, { here: this.wordContext(), pool: this.pool });
+    const playing = this.scored && this.ui.source === "scores" ? wordAmount(f, this.readingOf(this.scored)) : null;
+    return { word: this.wordLabel(), answers: mine.length, held: held.of ? held : null, goesWith: explainWord(f, items as Array<{ reading: LineReading; line: LineNote[] }>), playing };
+  }
+
+  /** Keeps a line said of, so the word can read it again (the newest 400). */
+  private keepWordLine(id: string, r: ScoreLineResult): void {
+    const lines = { ...this.ui.wordLines, [id]: { line: r.line, set: this.settingOf(r) } };
+    const ids = Object.keys(lines);
+    for (const old of ids.slice(0, Math.max(0, ids.length - 400))) delete lines[old];
+    this.ui.wordLines = lines;
+  }
+
+  private addWordAnswer(c: Choice): void {
+    this.ui.wordAnswers = [...this.ui.wordAnswers, c];
+    this.choices.push(c);
+    this.fitCache = null;
+  }
+
+  /** "This line is not cheesy (-1), a bit (0.33), very (0.67), all in (1)." */
+  sayOfLine(amount: number): void {
+    const r = this.playingLine();
+    if (!r || !this.playingId) return;
+    this.keepWordLine(this.playingId, r);
+    this.addWordAnswer(sayWord({ id: this.playingId }, amount, { app: "gloriarp", word: this.ui.word, material: "line", context: this.wordContext(), at: this.now().toISOString() }));
+    const w = this.wordLabel();
+    this.message = amount <= -1 ? `Noted: not ${w}.` : amount >= 1 ? `Noted: ${w}, all in.` : amount > 0.5 ? `Noted: very ${w}.` : `Noted: a bit ${w}.`;
+    this.saveUi();
+  }
+
+  /** Whether this much of the word works here: a taste, kept apart from how much of it there is. */
+  wordWorks(v: "no" | "yes" | "great"): void {
+    const r = this.playingLine();
+    if (!r || !this.playingId) return;
+    this.keepWordLine(this.playingId, r);
+    const c: Choice = {
+      at: this.now().toISOString(), app: "gloriarp", dimension: "line", context: this.wordContext(),
+      offered: [{ id: this.playingId, traits: { works: v === "no" ? 0 : v === "yes" ? 1 : 2 } }], kept: v === "no" ? null : this.playingId,
+      signal: v === "no" ? "cut" : "like", word: wordId(this.ui.word),
+    };
+    this.ui.wordAnswers = [...this.ui.wordAnswers, c];
+    this.choices.push(c);
+    this.message = v === "no" ? "Noted: this much doesn't work here." : v === "yes" ? "Noted: this much works here." : `Noted: so ${this.wordLabel()} it's good.`;
+    this.saveUi();
+  }
+
+  /** Of the three offered, this one is the most (or least) so: two comparisons. */
+  wordPick(i: number, most: boolean): void {
+    const o = this.offers[i];
+    if (!o) return;
+    for (const x of this.offers) this.keepWordLine(x.id, x.result);
+    for (const x of this.offers) {
+      if (x === o) continue;
+      const [more, less] = most ? [o, x] : [x, o];
+      this.addWordAnswer(compareWord({ id: more.id }, { id: less.id }, { app: "gloriarp", word: this.ui.word, material: "line", context: this.wordContext(), at: this.now().toISOString() }));
+    }
+    this.message = `Noted: ${o.label.toLowerCase()} is the ${most ? "most" : "least"} ${this.wordLabel()} of the three.`;
+    this.saveUi();
+  }
+
+  /** Steers lines along the word: 0 the least so of the lines tried, 1 all in; null stops. */
+  steerWord(at: number | null): void {
+    if (at !== null && !this.wordFit()) {
+      this.message = `Say how ${this.wordLabel()} a few lines are first: two answers or more.`;
+      this.onChange();
+      return;
+    }
+    this.setUi({ wordSteer: at === null ? null : Math.max(0, Math.min(1, at)) }, { isNew: true });
+  }
+
+  private saveUi(): void {
+    this.host.send("gloriarpUi", this.ui);
+    this.onChange();
   }
 
   // ── Beats from the Groove MIDI Dataset ───────────────────────────────────
