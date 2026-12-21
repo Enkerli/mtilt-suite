@@ -85,3 +85,24 @@ Every measure is a first guess at what an axis means in a dimension, open to you
    place each word on them, and offer a first guess when a word moves to a new dimension.
 3. **Taste and other senses as a playground:** sweet, sour, bitter, salty, umami, and texture words (crunchy,
    creamy, sticky), tried on melodies and grooves through steering, with your answers showing which ones carry over.
+
+## Taste as a playground (built December 21)
+
+GloriArp's word boxes for lines and grooves have a row of tastes and textures: sweet, sour, bitter, salty, umami,
+crunchy, creamy, sticky (packages/learner/src/taste.ts, with their French names for the word book). Pressing one
+makes it the word and steers toward "very" at once. Before anything has been said of it, each starts from where
+studies of sound and taste put it on the shared axes:
+
+| Word | Starting place | From |
+|---|---|---|
+| sweet | bright, smooth, at rest | Crisinel and Spence (2010); Knöferle and Spence (2012) |
+| sour | bright, tense, rough | same; Mesz, Trevisan and Sigman (2011) |
+| bitter | dark, heavy, rough | same |
+| salty | rough (crisp, detached), a little bright | Mesz, Trevisan and Sigman (2011); Wang (2017) |
+| umami | heavy, smooth, dark (little studied: a guess) | — |
+| crunchy | rough, bright | Zampini and Spence (2004) |
+| creamy | smooth, at rest, heavy | Wang (2017) |
+| sticky | coming back, heavy, smooth | Wang (2017) |
+
+Your answers decide from there: the starting place counts half at six answers and fades after, and once you have
+taught a taste on grooves, lines start from your grooves' place for it instead of from the studies.
