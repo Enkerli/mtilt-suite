@@ -51,7 +51,7 @@ const clamp = (x: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, x
  * state, with the timing and loudness as heard (Feel applied). `barsPerPass`
  * is the bars in one pass (the model starts afresh each pass).
  */
-export function readGroove(m: DrumModel, r: DrumResult, barsPerPass: number): LineReading {
+export function readGrooveInModel(m: DrumModel, r: DrumResult, barsPerPass: number): LineReading {
   const s = m.spec;
   const nv = s.voices.length;
   const steps = s.steps;
