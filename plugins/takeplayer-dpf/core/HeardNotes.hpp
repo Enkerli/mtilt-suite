@@ -1,8 +1,8 @@
 /*
- * The notes coming in, for the page's practice space (docs/excerpts/practice-panel.mjs).
+ * The notes coming in, and breath (CC2), for the page's practice space (docs/excerpts/practice-panel.mjs).
  *
- * MIDI that comes in still passes through untouched (TakePlayerPlugin::run). Beside that, each note on and
- * note off is copied here, stamped with the wall clock in milliseconds (the time of its block plus its frame),
+ * MIDI that comes in still passes through untouched (TakePlayerPlugin::run). Beside that, each note on, note
+ * off and breath controller (CC2, kept with a practice take as Motifs Exchange keeps it) is copied here, stamped with the wall clock in milliseconds (the time of its block plus its frame),
  * so the page can place it on its own clock: performance.timeOrigin + performance.now() is the same clock.
  *
  * One writer (the audio thread) and one reader (the page's thread), no locks: a ring of a fixed size. When the
@@ -37,12 +37,12 @@ public:
         return (double) duration_cast<microseconds>(system_clock::now().time_since_epoch()).count() / 1000.0;
     }
 
-    /** The audio thread: a MIDI message, if it is a note on or note off. Returns whether it was kept. */
+    /** The audio thread: a MIDI message, if it is a note on, a note off or breath (CC2). Returns whether it was kept. */
     bool push(const double ms, const uint8_t* const data, const uint32_t size)
     {
         if (size < 3) return false;
         const uint8_t kind = data[0] & 0xF0;
-        if (kind != 0x80 && kind != 0x90) return false;
+        if (kind != 0x80 && kind != 0x90 && ! (kind == 0xB0 && data[1] == 2)) return false;
         const uint32_t w = fWrite.load(std::memory_order_relaxed), r = fRead.load(std::memory_order_acquire);
         if (w - r >= kSize) { fDropped.fetch_add(1, std::memory_order_relaxed); return false; }
         fRing[w & (kSize - 1)] = { ms, data[0], (uint8_t) (data[1] & 0x7F), (uint8_t) (data[2] & 0x7F) };

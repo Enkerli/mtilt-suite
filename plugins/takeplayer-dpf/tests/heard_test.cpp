@@ -1,4 +1,4 @@
-// The notes coming in, for the practice space (core/HeardNotes.hpp): only notes are kept, in order, with their
+// The notes coming in, for the practice space (core/HeardNotes.hpp): only notes and breath (CC2) are kept, in order, with their
 // times; a full ring drops new notes rather than old ones; one writer and one reader on two threads (TSan).
 #include "../core/HeardNotes.hpp"
 
@@ -17,12 +17,14 @@ int main()
         CHECK(h.drainJson().empty(), "nothing heard yet");
         const uint8_t on[3] = { 0x90, 60, 100 }, off[3] = { 0x80, 60, 0 }, cc[3] = { 0xB0, 1, 64 }, onCh2[3] = { 0x91, 0xFF, 0x7F };
         CHECK(h.push(1000.5, on, 3), "a note on is kept");
-        CHECK(! h.push(1001, cc, 3), "a controller isn't");
+        const uint8_t breath[3] = { 0xB0, 2, 99 };
+        CHECK(! h.push(1001, cc, 3), "another controller isn't");
+        CHECK(h.push(1001.5, breath, 3), "breath (CC2) is");
         CHECK(! h.push(1001, on, 2), "a short message isn't");
         CHECK(h.push(1002.25, off, 3), "a note off is kept");
         CHECK(h.push(1003, onCh2, 3), "data bytes are masked to 7 bits");
         const std::string j = h.drainJson();
-        CHECK(j == "[[1000.500,144,60,100],[1002.250,128,60,0],[1003.000,145,127,127]]", "got %s", j.c_str());
+        CHECK(j == "[[1000.500,144,60,100],[1001.500,176,2,99],[1002.250,128,60,0],[1003.000,145,127,127]]", "got %s", j.c_str());
         CHECK(h.drainJson().empty(), "drained");
     }
     {
