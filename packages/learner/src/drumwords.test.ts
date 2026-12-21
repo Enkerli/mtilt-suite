@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { readDrumModel, playDrums } from "./drummodel.js";
-import { readGroove, explainGrooveWord, GROOVE_FEATURES, GROOVE_TERMS } from "./drumwords.js";
+import { readGrooveInModel, explainGrooveWord, GROOVE_FEATURES, GROOVE_TERMS } from "./drumwords.js";
 import { fitWord, wordScore, heldBackAgreement, pickAlong } from "./wordmodel.js";
 import { compareWord } from "./words.js";
 import type { Choice } from "./choice.js";
@@ -13,7 +13,7 @@ const m = readDrumModel(JSON.parse(readFileSync(join(__dirname, "fixtures/drum-g
 describe("words for grooves", () => {
   const grooves = Array.from({ length: 30 }, (_, k) => {
     const r = playDrums(m, { bars: 4, rounds: 1, style: "funk", seed: k + 1, temperature: 1.1 });
-    return { id: `seed ${k + 1}`, r, reading: readGroove(m, r, 4) };
+    return { id: `seed ${k + 1}`, r, reading: readGrooveInModel(m, r, 4) };
   });
   const dim = grooves[0]!.reading.vec.length;
   const feat = (g: { reading: { vec: number[] } }, name: string) => g.reading.vec[dim - GROOVE_FEATURES.length + GROOVE_FEATURES.findIndex((f) => f.id === name)]!;
@@ -22,7 +22,7 @@ describe("words for grooves", () => {
     expect(dim).toBe(2 * m.hidden + 2 + GROOVE_FEATURES.length);
     expect(grooves[0]!.reading.vec.every(Number.isFinite)).toBe(true);
     const flat = playDrums(m, { bars: 4, style: "funk", seed: 1, feel: 0 });
-    const g = readGroove(m, flat, 4);
+    const g = readGrooveInModel(m, flat, 4);
     expect(g.vec[dim - 8]).toBe(0); // kick timing: on the grid with Feel at 0
     expect(g.vec[dim - 4]).toBeCloseTo(0, 9); // loudness: even
     expect(GROOVE_TERMS).toContain("laid back");
