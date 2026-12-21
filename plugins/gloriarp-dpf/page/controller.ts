@@ -60,7 +60,7 @@ import {
   playDrums, readDrumModel, looksLikeDrumModel, analyzeDrums, describeDrums, type DrumModel, type DrumResult, type DrumAnalysis,
   playDrumsHolding, grooveOf, wrapGroove, heldFromPatternItem, qurveValues, contourLine, followContour, contourWords,
   type ScoreModel, type ScoreLineResult, type Shape, type LineAnalysis, type LineNote,
-  lineAxes, grooveAxes, chordAxes, percentiles, axisProfile, transferScore, profileSays, describeProfile, describeAxes, pickByScore, wordStandings, AXES, type Axes, TASTES, tasteOf,
+  lineAxes, grooveAxes, chordAxes, percentiles, axisProfile, transferScore, profileSays, describeProfile, describeAxes, pickByScore, wordStandings, AXES, type Axes, TASTES, tasteOf, wordBook, type BookEntry,
   readLineInModel, fitWord, HINTS, DEFAULT_HINTS, LINE_HINTS, GROOVE_HINT_NAMES, readGrooveInModel, explainGrooveWord, GROOVE_TERMS, type DrumHit, wordScore, wordAmount, heldBackAgreement, explainWord, pickAlong, sayWord, compareWord, findWord, wordId,
   type LineReading, type LineSetting, type WordFit,
   type Choice, type ChoiceContext, type Gate, type Shaping, type ShapedNote, type LoopClip, type LearnerTake, type CapturedBar, type LearnerModel, type GenerateResult, type LiveState, type Mode, type ReplayResult,
@@ -1900,6 +1900,25 @@ export class Controller {
     if (other) return { profile: other, from: dim === "line" ? "grooves" : "lines" };
     const t = tasteOf(id);
     return t ? { profile: t.prior, from: "studies" } : null;
+  }
+
+  /**
+   * The word book (wordbook.ts): every word with what was said of it, most
+   * answered first, and where it sits on the shared axes for lines and for
+   * grooves, from the answers (or, for a taste with none, from studies).
+   */
+  book(): Array<BookEntry & { lines: string[]; grooves: string[]; guessed: boolean }> {
+    return wordBook(this.ui.wordAnswers).map((e) => {
+      const l = this.profileOf(e.id, "line"), g = this.profileOf(e.id, "rhythm");
+      const t = !l && !g ? tasteOf(e.id) : null;
+      return { ...e, lines: l ? describeProfile(l) : t ? describeProfile(t.prior) : [], grooves: g ? describeProfile(g) : t ? describeProfile(t.prior) : [], guessed: !!t };
+    });
+  }
+
+  /** Makes a word from the book the word for lines or for grooves. */
+  useWord(dim: "line" | "groove", id: string): void {
+    if (dim === "line") this.setWord(id);
+    else this.setGrooveWord(id);
   }
 
   /** The tastes and textures to play with (taste.ts). */

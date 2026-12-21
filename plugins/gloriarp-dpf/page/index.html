@@ -38,6 +38,9 @@
   .roll { display:block; width:100%; height:72px; background:var(--es-bg-sunken); border:1px solid var(--es-border); border-radius:4px; }
   .roll rect.n { fill:var(--es-accent); }
   .roll line.bar { stroke:var(--es-border); stroke-width:1; }
+  #bookList .bookEntry { border:1px solid var(--es-border); border-radius:6px; padding:6px 8px; margin:6px 0; }
+  #bookList .bookEntry p { margin:4px 0; }
+  #bookList button { margin:2px 4px 2px 0; }
   #offers, .offersGrid { display:grid; grid-template-columns:repeat(auto-fit, minmax(190px, 1fr)); gap:8px; margin-top:6px; }
   .offer { border:1px solid var(--es-border); border-radius:var(--es-radius-sm); padding:6px; display:flex; flex-direction:column; gap:4px; }
   .offer.on { border-color:var(--es-accent); }
@@ -187,6 +190,11 @@
     <div id="lineAnalysis"></div>
     <div id="offers"></div>
   </div>
+  <details id="bookBox">
+    <summary>Word book</summary>
+    <p class="muted">Each word's range is yours: what you said of lines and grooves, where, and which words order them alike.</p>
+    <div id="bookList"></div>
+  </details>
   <div class="row" id="styleRow">
     <label>Style <select id="style"></select></label>
     <span class="muted" id="styleNote"></span>

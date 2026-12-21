@@ -197,6 +197,7 @@ $("gwYes").onclick = () => c.grooveWorks("yes");
 $("gwGreat").onclick = () => c.grooveWorks("great");
 grooveSteerOn.onchange = () => c.steerGrooveWord(grooveSteerOn.checked ? Number(grooveSteer.value) : null);
 grooveSteer.onchange = () => { if (grooveSteerOn.checked) c.steerGrooveWord(Number(grooveSteer.value)); };
+$("bookBox").addEventListener("toggle", () => drawBook());
 /** The taste playground: a button per taste and texture, for lines and for grooves. */
 for (const [box, dim] of [["tasteLines", "line"], ["tasteGrooves", "groove"]] as const) {
   $(box).replaceChildren(...c.tastes().map((t) => {
@@ -582,6 +583,7 @@ function drawBeats() {
     view.dataset.key = vkey;
   }
   drawGrooveWords(!!g);
+  drawBook();
   const box = $("grooveOffers");
   const okey = c.drumOffers.map((o) => o.id).join("\n") + `|${c.ui.seed}:${c.ui.grooveWord}`;
   if (box.dataset.key === okey) return;
@@ -670,6 +672,7 @@ function drawLines() {
   for (const id of ["setA", "setB", "offerLines"]) ($(id) as HTMLButtonElement).disabled = !playing;
   const box = $("offers");
   drawWords(!!playing);
+  drawBook();
   const okey = c.offers.map((o) => o.id).join("\n") + `|${c.ui.seed}:${c.ui.morphAmount}:${c.ui.word}`;
   if (box.dataset.key === okey) return;
   box.replaceChildren();
@@ -720,6 +723,61 @@ function axesParts(dim: "line" | "groove", w: string, ax: { here: string[]; carr
     ? `With ${other}, ${w} goes with ${ax.carried.join(", ")}.`
     : `Guessing from what ${w} means for ${other} (${ax.carried.join(", ")}); your answers here take over as they come.`);
   return out;
+}
+
+/** The word book, drawn when open: words with answers in full, the rest as a list to pick from. */
+function drawBook() {
+  const box = $("bookBox") as HTMLDetailsElement;
+  if (!box.open) return;
+  const list = $("bookList");
+  const entries = c.book();
+  const key = `${c.ui.wordAnswers.length}:${c.ui.word}:${c.ui.grooveWord}`;
+  if (list.dataset.key === key) return;
+  list.dataset.key = key;
+  const name = (e: { en: string; fr?: string }) => (e.fr && e.fr !== e.en ? `${e.en} (${e.fr})` : e.en);
+  const use = (dim: "line" | "groove", id: string, label: string) => {
+    const b = document.createElement("button");
+    b.type = "button"; b.textContent = label; b.className = "useWord"; b.dataset.word = id; b.dataset.dim = dim;
+    b.onclick = () => c.useWord(dim, id);
+    return b;
+  };
+  const said = entries.filter((e) => e.answers);
+  const rest = entries.filter((e) => !e.answers);
+  const cards = said.map((e) => {
+    const card = document.createElement("div");
+    card.className = "bookEntry";
+    const h = document.createElement("strong");
+    h.textContent = name(e);
+    const lines: string[] = [];
+    if (e.definition) lines.push(e.definition);
+    else lines.push("Your own word.");
+    const of = Object.entries(e.of).map(([d, n]) => `${n} about ${d === "rhythm" ? "grooves" : d === "line" ? "lines" : d}`);
+    lines.push(`${e.answers} answer${e.answers === 1 ? "" : "s"}: ${of.join(", ")}.`);
+    const r = e.range;
+    const range = [[r.notAtAll, "not at all"], [r.aBit, "a bit"], [r.very, "very"], [r.allIn, "all in"], [r.soGood, "so much it's good"]] as const;
+    const marks = range.filter(([xs]) => xs.length).map(([xs, w]) => `${xs.length} ${w}`);
+    if (marks.length) lines.push(`Range so far: ${marks.join(", ")}.`);
+    if (e.works.no + e.works.yes + e.works.great) lines.push(`Works here? ${e.works.yes} yes, ${e.works.no} no, ${e.works.great} so much it's good.`);
+    if (e.settings.length) lines.push(`Said ${e.settings.map((s) => s.setting).join(", ")}.`);
+    if (e.lines.length) lines.push(`For lines it goes with ${e.lines.join(", ")}${e.guessed ? " (from studies)" : ""}.`);
+    if (e.grooves.length) lines.push(`For grooves it goes with ${e.grooves.join(", ")}${e.guessed ? " (from studies)" : ""}.`);
+    const alike = e.relatives.filter((x) => x.r > 0).map((x) => x.id), unlike = e.relatives.filter((x) => x.r < 0).map((x) => x.id);
+    if (alike.length) lines.push(`Orders things like ${alike.join(", ")}.`);
+    if (unlike.length) lines.push(`Orders things the other way from ${unlike.join(", ")}.`);
+    const p = document.createElement("p");
+    p.textContent = lines.join(" ");
+    card.append(h, p, use("line", e.id, "Use for lines"), use("groove", e.id, "Use for grooves"));
+    return card;
+  });
+  const more = document.createElement("p");
+  more.className = "muted";
+  more.append(rest.length ? `Not said yet (${rest.length}): ` : "");
+  rest.forEach((e, i) => {
+    const b = use(c.session.mode === "drums" ? "groove" : "line", e.id, name(e));
+    b.title = e.definition ?? "";
+    more.append(...(i ? [" ", b] : [b]));
+  });
+  list.replaceChildren(...cards, more);
 }
 
 /** The word box: its buttons named for the word, the steering, and what the word has learned. */

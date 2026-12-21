@@ -1671,4 +1671,44 @@ describe("shared axes: a word carried from grooves to lines", () => {
     expect(doc.querySelectorAll("#tasteGrooves button")).toHaveLength(8);
     dom.window.close();
   });
+
+  it("keeps a word book: what was said, where it sits on the axes, and a word to pick from it", async () => {
+    const h = fakeHost();
+    const c = new Controller(h);
+    c.now = () => new Date(2026, 11, 21, 13, 0);
+    c.receive("gloriarpSession", { settings: {}, ui: { progression: "C | Am | F | G7", bars: 4, rounds: 1, keepTakes: false }, live: null, pending: [], clip: null });
+    c.setMode("melody");
+    c.receive("enkerliLibrary", { dir: "/lib", items: [scoreEntry] });
+    c.chooseScoreModel(scoreEntry.file);
+    c.receive("enkerliLibraryItem", { file: scoreEntry.file, text: JSON.stringify(scores) });
+    c.sayOfLine(1);
+    c.newTake();
+    c.sayOfLine(-1);
+    const book = c.book();
+    expect(book[0]).toMatchObject({ id: "cheesy", fr: "quétaine", answers: 2 });
+    expect(book[0]!.range.allIn).toHaveLength(1);
+    expect(book.find((e) => e.id === "sour")).toMatchObject({ answers: 0, guessed: true });
+    expect(book.find((e) => e.id === "sour")!.lines).toContain("bright");
+    c.useWord("line", "warm");
+    expect(c.wordLabel()).toBe("warm");
+    // The page draws it when open.
+    // @ts-ignore: jsdom ships no types here; the test only needs JSDOM.
+    const { JSDOM } = await import("jsdom");
+    const posts: any[] = [];
+    const dom = new JSDOM(readFileSync(WEBUI, "utf8"), {
+      runScripts: "dangerously",
+      beforeParse(w: any) { w.TextEncoder = TextEncoder; w.__ENKERLI__ = { framework: "test", post: (m: string) => posts.push(JSON.parse(m.slice("enkerli ".length))) }; },
+    });
+    const doc = dom.window.document;
+    const receive = (dom.window as any).__ENKERLI__.receive;
+    receive("gloriarpSession", { settings: {}, ui: { progression: "C | F", wordAnswers: c.ui.wordAnswers, wordLines: c.ui.wordLines }, live: null, pending: [], clip: null });
+    const box = doc.getElementById("bookBox") as HTMLDetailsElement;
+    box.open = true;
+    box.dispatchEvent(new dom.window.Event("toggle"));
+    expect(doc.querySelector("#bookList .bookEntry strong")!.textContent).toBe("cheesy (quétaine)");
+    expect(doc.querySelector("#bookList .bookEntry p")!.textContent).toMatch(/2 answers: 2 about lines\. Range so far: 1 not at all, 1 all in\./);
+    (doc.querySelector('#bookList button[data-word="in the pocket"]') as HTMLButtonElement).click();
+    expect(posts.filter((m) => m.id === "gloriarpUi").at(-1)!.payload.word).toBe("in the pocket");
+    dom.window.close();
+  });
 });
