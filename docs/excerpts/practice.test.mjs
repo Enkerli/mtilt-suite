@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   parseChord, chordScale, nearestIn, snapNotes, starterLine, comparePass, nextHint, adoptions, adopt, keepNote,
   echoPhrase, answer, stepBy, lineFromTake, placeOf, practiceSmf, loopBeats, STARTERS,
+  roleOf, parseChart, simpleCall, rhythmCall, hearings, emptyFeel, teachFeel, loadFeel, describeFeel, expressFeel, guide,
 } from "./practice.mjs";
 
 const pcs = (c) => c.tones.slice().sort((a, b) => a - b);
@@ -160,10 +161,21 @@ describe("trading turns", () => {
     const a = answer([], line, { from: 0, to: 4, turn: 4 });
     expect(a).toEqual(line.notes.filter((n) => n.start >= 4 && n.start < 8));
   });
-  it("keeps a groove's kit pieces whatever the lean", () => {
+  it("keeps a groove's kit pieces whatever the lean, and answers with one stroke of its own", () => {
     const g = starterLine("groove");
-    const a = answer(g.notes.filter((n) => n.start < 4), g, { lean: 1, from: 0, to: 4, seed: 2 });
-    expect(new Set(a.map((n) => n.pitch))).toEqual(new Set([36, 38, 42]));
+    const phrase = g.notes.filter((n) => n.start < 4);
+    const a = answer(phrase, g, { lean: 1, from: 0, to: 4, seed: 2 });
+    for (const n of phrase) expect(a.some((m) => m.pitch === n.pitch && Math.abs(m.start - (n.start + 4)) < 1e-9)).toBe(true);
+    expect(a.length).toBe(phrase.length + 1);
+    expect([38, 47, 43, 42]).toContain(a.find((m) => !phrase.some((n) => n.pitch === m.pitch && Math.abs(m.start - (n.start + 4)) < 1e-9)).pitch);
+  });
+  it("keeps the opening of the phrase intact below the far end", () => {
+    const long = [60, 62, 64, 65, 67, 69, 71, 72].map((p, i) => ({ start: i * 0.5, len: 0.5, pitch: p, vel: 90 }));
+    const line = { ...starterLine("melody"), chords: [{ start: 0, len: 16, name: "C" }] };
+    for (let seed = 1; seed < 20; seed++) {
+      const a = answer(long, line, { lean: 0.6, from: 0, to: 4, seed });
+      expect(a.slice(0, 4).map((n) => n.pitch)).toEqual([60, 62, 64, 65]);
+    }
   });
   it("steps along a scale", () => {
     expect(stepBy(60, [0, 2, 4, 5, 7, 9, 11], 2)).toBe(64);
@@ -196,5 +208,90 @@ describe("keeping the practice", () => {
     expect(b[11]).toBe(3);                                  // conductor + two parts
     expect(s).toContain("Line");
     expect(s.split("MTrk")).toHaveLength(4);
+  });
+  it("keeps breath (CC2) with a part", () => {
+    const b = practiceSmf([{ name: "You", notes: [{ start: 0, len: 1, pitch: 60 }], cc: [{ start: 0.5, value: 99 }] }]);
+    const i = [...b].findIndex((x, k) => x === 0xb0 && b[k + 1] === 2 && b[k + 2] === 99);
+    expect(i).toBeGreaterThan(0);
+  });
+});
+
+describe("from Motifs Exchange: roles, charts and calls", () => {
+  it("tells the role of a line", () => {
+    expect(roleOf(starterLine("melody"))).toBe("lead");
+    expect(roleOf(starterLine("bass"))).toBe("bass");
+    expect(roleOf(starterLine("comping"))).toBe("comp");
+    expect(roleOf(starterLine("groove"))).toBe("kit");
+  });
+  it("reads a chart of one to four bars, one or two chords a bar", () => {
+    expect(parseChart("Dm7 G7 | Cmaj7").chords).toEqual([{ start: 0, len: 2, name: "Dm7" }, { start: 2, len: 2, name: "G7" }, { start: 4, len: 4, name: "Cmaj7" }]);
+    expect(() => parseChart("C | D | E | F | G")).toThrow(/one to four bars/);
+    expect(() => parseChart("C D E")).toThrow(/One or two chords/);
+    expect(() => parseChart("Xyz")).toThrow(/isn't a chord/);
+  });
+  it("makes a simple call for each role over a chart, inside each chord's scale", () => {
+    const { chords, bars } = parseChart("Dm7 | G7 | Cmaj7 | A7");
+    for (const role of ["lead", "bass", "comp", "kit"]) {
+      const c = simpleCall({ chords, bars, role });
+      expect(c.notes.length).toBeGreaterThan(0);
+      expect(c.role).toBe(role);
+      for (const n of c.notes) expect(n.start).toBeLessThan(16);
+    }
+    const lead = simpleCall({ chords, bars, role: "lead" });
+    expect(lead.notes[0].pitch % 12).toBe(2);        // D, the root of Dm7, on the downbeat
+  });
+  it("lays a Serpe rhythm over each bar", () => {
+    const { chords, bars } = parseChart("Dm7 | G7");
+    const c = rhythmCall({ chords, bars, role: "lead", steps: [1, 0, 0, 1, 0, 0, 1, 0], accents: [1, 0, 0, 0, 0, 0, 0, 0] });
+    expect(c.notes.map((n) => n.start)).toEqual([0, 1.5, 3, 4, 5.5, 7]);
+    expect(c.notes[0].vel).toBeGreaterThan(c.notes[1].vel);
+    expect(() => rhythmCall({ chords, bars, steps: [0, 0, 0, 0] })).toThrow(/no onsets/);
+  });
+});
+
+describe("hearings: one possible hearing of the differences", () => {
+  const call = [{ start: 0, len: 1, pitch: 62, vel: 90 }, { start: 1, len: 1, pitch: 65, vel: 90 }, { start: 2, len: 1, pitch: 69, vel: 90 }, { start: 3, len: 1, pitch: 67, vel: 90 }];
+  it("hears another colour, a note behind, a note added and room left, and never judges", () => {
+    const take = [{ start: 0, len: 1, pitch: 62 }, { start: 1.2, len: 1, pitch: 68 }, { start: 2.25, len: 1, pitch: 69 }, { start: 3.6, len: 0.3, pitch: 74 }];
+    const h = hearings(call, take, { chords: [{ start: 0, len: 4, name: "Dm7" }], bpm: 80 });
+    const kinds = h.map((x) => x.kind);
+    expect(kinds).toContain("colour");
+    expect(kinds).toContain("time");
+    expect(kinds).toContain("added");
+    expect(kinds).toContain("room");
+    expect(h.find((x) => x.kind === "colour").text).toBe("A♭4 in place of F4 over Dm7. Hear both colours.");
+    expect(h.find((x) => x.kind === "time").text).toMatch(/sits about 188 ms behind the call/);
+    expect(h.map((x) => x.text).join(" ")).not.toMatch(/wrong|mistake|error|should/i);
+  });
+  it("says nothing when nothing was played", () => {
+    expect(hearings(call, [])).toEqual([]);
+  });
+});
+
+describe("a taught feel (Motifs Exchange's format)", () => {
+  const late = [0, 1, 2, 3].map((b) => ({ start: b + 0.06, len: 0.4, pitch: 60, vel: 70 }));
+  it("learns timing, velocity and length per place in the bar, never pitches", () => {
+    const f = teachFeel(emptyFeel(), late, { role: "lead", step: 0.5 });
+    expect(f.parts["lead-240"].takes).toBe(1);
+    expect(f.parts["lead-240"].slots["0"]).toEqual([1, 29, 70, 192]);
+    expect(JSON.stringify(f)).not.toMatch(/"pitch"|60,/);
+    expect(describeFeel(f)).toBe("Melody in eighths, from 1 take");
+  });
+  it("opens its own JSON and refuses what isn't one", () => {
+    const f = teachFeel(emptyFeel(), late, { role: "lead", step: 0.5 });
+    expect(loadFeel(JSON.stringify(f))).toEqual(f);
+    expect(() => loadFeel('{"format":"other"}')).toThrow(/isn't a feel profile/);
+    expect(() => loadFeel(JSON.stringify({ format: "motifs-exchange-1", parts: { "lead-999": { takes: 1, slots: {} } } }))).toThrow();
+  });
+  it("leans notes toward the feel, and the beat guide toward its pocket", () => {
+    const f = teachFeel(emptyFeel(), late, { role: "lead", step: 0.5 });
+    const plain = [{ start: 1, len: 1, pitch: 64, vel: 100 }];
+    const e = expressFeel(plain, f, { role: "lead", step: 0.5, amount: 1 });
+    expect(e[0].start).toBeCloseTo(1 + 29 / 480);
+    expect(e[0].vel).toBe(70);
+    expect(e[0].pitch).toBe(64);
+    const g = guide([{ start: 1.12, len: 0.5, pitch: 64 }], { beat: true, step: 0.5, strength: 1, pocket: true, feel: f });
+    expect(g[0].start).toBeCloseTo(1 + 29 / 480);
+    expect(guide([{ start: 1.12, len: 0.5, pitch: 64 }], { beat: true, step: 0.5, strength: 0.5 })[0].start).toBeCloseTo(1.06);
   });
 });

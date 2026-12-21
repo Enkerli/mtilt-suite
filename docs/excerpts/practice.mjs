@@ -330,7 +330,7 @@ export function echoPhrase(phrase, { from = 0, to = 0, chords = [], kind = "line
     const was = parseChord(chordAt(chords, n.start)?.name);
     const now = parseChord(chordAt(chords, (n.start - from + to) % Math.max(length, 1e-9))?.name);
     let pitch = n.pitch;
-    if (was && now) {
+    if (was && now && was.name !== now.name) {   // over the same chord, an echo is the phrase as it was
       let move = pc(now.root - was.root);
       if (move > 6) move -= 12;
       pitch = nearestIn(pitch + move, chordScale(now));
@@ -351,7 +351,7 @@ function lineAt(line, b) {
  * `from` and from + turn), answered from `to` for `turn` beats. With an empty phrase the partner plays the
  * shared line for that turn, and goes on.
  */
-export function answer(phrase, line, { lean = 0.4, from = 0, to = 0, turn = 4, seed = 1 } = {}) {
+export function answer(phrase, line, { lean = 0.4, from = 0, to = 0, turn = 4, seed = 1, feel = null, step = 0.5 } = {}) {
   const L = loopBeats(line), kind = line.kind;
   const own = phrase.filter((n) => n.start >= from - 1e-9 && n.start < from + turn - 1e-9);
   if (!own.length) return line.notes.filter((n) => n.start >= to - 1e-9 && n.start < to + turn - 1e-9).map((n) => ({ ...n }));
@@ -360,10 +360,14 @@ export function answer(phrase, line, { lean = 0.4, from = 0, to = 0, turn = 4, s
   const lean01 = clamp(lean, 0, 1);
   const vary = clamp((lean01 - 0.2) / 0.8, 0, 1);       // how many notes change at all
   const wander = clamp((lean01 - 0.6) / 0.4, 0, 1);     // how far a change may go from the line
+  // Keep the opening intact (Motifs Exchange's rule): below the far end of the range, only the notes from
+  // about the last two fifths of the onsets on may change, so the answer starts as an answer to what was heard.
+  const onsets = [...new Set(echo.map((n) => n.start))].sort((a, b) => a - b);
+  const split = lean01 >= 0.8 ? -Infinity : onsets[Math.floor(onsets.length * 0.58)] ?? -Infinity;
   let prev = null;
-  const out = echo.map((n) => {
+  let out = echo.map((n) => {
     let pitch = n.pitch;
-    if (kind !== "groove" && rnd() < vary) {
+    if (kind !== "groove" && n.start >= split - 1e-9 && rnd() < vary) {
       const sc = chordScale(parseChord(chordAt(line.chords, n.start % L)?.name));
       const guide = lineAt(line, n.start % L);
       if (guide != null && rnd() > wander) {
@@ -378,6 +382,16 @@ export function answer(phrase, line, { lean = 0.4, from = 0, to = 0, turn = 4, s
     prev = pitch;
     return { ...n, pitch, vel: clamp(Math.round(n.vel || 90), 1, 127) };
   });
+  // A groove answers with a stroke of its own after the last one; comping turns its last voicing over.
+  if (vary > 0 && kind === "groove") {
+    const last = onsets.at(-1), at = last + step < to + turn - 1e-9 ? last + step : Math.max(to, last - step);
+    const pool = [38, 47, 43, 42], p = pool[Math.floor(rnd() * pool.length)];
+    if (!out.some((n) => Math.abs(n.start - at) < 1e-6 && n.pitch === p)) out.push({ start: at, len: 0.15, pitch: p, vel: 70 });
+  }
+  if (vary > 0 && roleOf(line) === "comp") {
+    const last = onsets.at(-1), group = out.filter((n) => Math.abs(n.start - last) < 0.1).sort((a, b) => a.pitch - b.pitch);
+    if (group.length > 1) { const low = group[0]; if (low.pitch + 12 < 84) low.pitch += 12; }
+  }
   // Empty places borrow the line: where the musicker left a beat open, the partner may fill it from the line.
   if (lean01 > 0.25 && lean01 < 0.85) {
     for (const ln of line.notes) {
@@ -386,7 +400,9 @@ export function answer(phrase, line, { lean = 0.4, from = 0, to = 0, turn = 4, s
       if (!near && rnd() < 0.5) out.push({ ...ln });
     }
   }
-  return out.sort((a, b) => a.start - b.start || a.pitch - b.pitch);
+  out = out.sort((a, b) => a.start - b.start || a.pitch - b.pitch);
+  // A taught feel colours the answer a little (timing, velocity, length: never pitches).
+  return feel ? expressFeel(out, feel, { role: roleOf(line), step, amount: 0.42, offset: to }) : out;
 }
 /** `pitch` moved `k` steps along the scale (pitch classes `sc`), from wherever it is. */
 export function stepBy(pitch, sc, k) {
@@ -398,7 +414,7 @@ export function stepBy(pitch, sc, k) {
 }
 
 // ── Keeping the practice ──
-/** A type-1 MIDI file of named parts ([{ name, notes, channel }]) in beats, at `bpm`, with chord names as markers. */
+/** A type-1 MIDI file of named parts ([{ name, notes, channel, cc? }]) in beats, at `bpm`, with chord names as markers; cc is breath (CC2), [{ start, value }]. */
 export function practiceSmf(parts, { bpm = 100, beatsPerBar = 4, chords = [], tpb = 480 } = {}) {
   const vlq = (n) => { const o = [n & 0x7f]; while ((n >>= 7)) o.unshift((n & 0x7f) | 0x80); return o; };
   const text = (s) => Array.from(new TextEncoder().encode(String(s).slice(0, 120)));
@@ -420,6 +436,7 @@ export function practiceSmf(parts, { bpm = 100, beatsPerBar = 4, chords = [], tp
       msgs.push({ t: on, o: 1, b: [0x90 | ch, n.pitch & 0x7f, clamp(Math.round(n.vel || 90), 1, 127)] });
       msgs.push({ t: off, o: 0, b: [0x80 | ch, n.pitch & 0x7f, 0] });
     }
+    for (const c of part.cc || []) msgs.push({ t: Math.max(0, Math.round(c.start * tpb)), o: 0.5, b: [0xb0 | ch, 2, clamp(Math.round(c.value), 0, 127)] });   // breath
     msgs.sort((a, b) => a.t - b.t || a.o - b.o);
     const nm = text(part.name), tr = [0, 0xff, 0x03, ...vlq(nm.length), ...nm];
     let at = 0;
@@ -429,4 +446,225 @@ export function practiceSmf(parts, { bpm = 100, beatsPerBar = 4, chords = [], tp
   }
   const head = [0x4d, 0x54, 0x68, 0x64, 0, 0, 0, 6, 0, 1, 0, tracks.length, tpb >> 8, tpb & 0xff];
   return new Uint8Array([...head, ...tracks.flat()]);
+}
+
+// ── From Motifs Exchange 0.4 (Alex's practice companion, CC0): roles, charts, calls from a rhythm, hearings,
+// and a taught feel. Written afresh here in beats; the feel profile keeps Exchange's own format, so a profile
+// saved in either opens in the other.
+
+/** The role a line plays, in Exchange's (and Motifs Band's) words: lead, bass, comp or kit. */
+export function roleOf(line) {
+  if (line.role) return line.role;
+  if (line.kind === "groove") return "kit";
+  const ns = line.notes;
+  if (!ns.length) return "lead";
+  const stacked = ns.filter((n, i) => ns.some((m, j) => j !== i && Math.abs(m.start - n.start) < 0.06)).length;
+  if (stacked > ns.length / 2) return "comp";
+  const mean = ns.reduce((a, n) => a + n.pitch, 0) / ns.length;
+  return mean < 52 ? "bass" : "lead";
+}
+export const ROLES = { lead: "Melody", bass: "Bass", comp: "Comping", kit: "Drums" };
+
+/**
+ * A chart, as Exchange and the suite's leadsheets write it: bars between bars, one or two chord symbols a bar,
+ * one to four bars ("Dm7 | G7 | Cmaj7 | A7", "Dm7 G7 | Cmaj7"). Returns { bars, chords } in beats, or throws
+ * an error a musicker can act on.
+ */
+export function parseChart(text, beatsPerBar = 4) {
+  const bars = String(text || "").trim().replace(/^\||\|$/g, "").split("|").map((b) => b.trim());
+  if (!bars.length || bars.length > 4 || bars.some((b) => !b)) throw new Error("Write one to four bars, between bars: Dm7 | G7 | Cmaj7 | A7.");
+  const chords = [];
+  bars.forEach((b, i) => {
+    const names = b.split(/\s+/);
+    if (names.length > 2) throw new Error("One or two chords a bar, like Dm7 G7 | Cmaj7.");
+    names.forEach((name, j) => {
+      if (!parseChord(name)) throw new Error(`${name} isn't a chord this reads. Try Dm7, G7, Cmaj7, Bm7b5 or F#m.`);
+      const len = beatsPerBar / names.length;
+      chords.push({ start: i * beatsPerBar + j * len, len, name });
+    });
+  });
+  return { bars: bars.length, chords };
+}
+
+/** Pitches of a voicing for a chord, around middle C: three of its tones, close. */
+function voicingOf(ch) {
+  const t = ch.tones, third = t[1] ?? t[0];
+  const low = nearestIn(58, [third]);
+  return [low, low + ((((t[2] ?? t[0]) - third) % 12) + 12) % 12, low + ((((t[3] ?? t[0]) - third) % 12) + 12) % 12].sort((a, b) => a - b);
+}
+
+/** A simple call over chords for a role: what Exchange calls a starter. The same chords always give the same call. */
+export function simpleCall({ chords, bars, beatsPerBar = 4, role = "lead" }) {
+  const notes = [];
+  const at = (b) => parseChord(chordAt(chords, b)?.name) || parseChord("C");
+  for (let bar = 0; bar < bars; bar++) {
+    const b0 = bar * beatsPerBar;
+    if (role === "kit") {
+      for (let k = 0; k < beatsPerBar; k++) {
+        notes.push({ start: b0 + k, len: 0.15, pitch: 42, vel: k ? 60 : 78 });
+        notes.push({ start: b0 + k, len: 0.2, pitch: k % 2 ? 38 : 36, vel: 94 });
+      }
+    } else if (role === "comp") {
+      for (const [t, len, vel] of [[0, 0.75, 68], [1.5, 0.4, 84], [2.5, 0.4, 70]]) for (const p of voicingOf(at(b0 + t))) notes.push({ start: b0 + t, len, pitch: p, vel });
+    } else {
+      const steps = role === "bass" ? [[0, 0, 0.85], [1.5, 2, 0.4], [2, 0, 0.75], [3, 1, 0.7]] : [[0, 0, 0.8], [1, 1, 0.35], [1.5, 2, 0.8], [3, -1, 0.75]];
+      for (const [t, k, len] of steps) {
+        const ch = at(b0 + t), base = (role === "bass" ? 36 : 60) + ch.root - (ch.root > 7 ? 12 : 0);
+        const tone = k < 0 ? ch.root + 5 : ch.tones[k] ?? ch.root;
+        notes.push({ start: b0 + t, len, pitch: nearestIn(base + ((tone - ch.root + 12) % 12), chordScale(ch)), vel: t === 0 ? 91 : t === 1.5 ? 83 : 72 });
+      }
+    }
+  }
+  return { notes, bars, beatsPerBar, chords, kind: role === "kit" ? "groove" : "line", role, title: `${ROLES[role]} over ${chords.map((c) => c.name).join(" ")}` };
+}
+
+/**
+ * A call from a rhythm: a Serpe pattern (UPI steps, as @enkerli/upi's parseUPI gives them, with accents) laid
+ * over each bar. Melody and bass walk the chord's scale from the notes of `from` (or a plain start), comping
+ * plays a voicing, drums alternate kick and snare.
+ */
+export function rhythmCall({ chords, bars, beatsPerBar = 4, role = "lead", steps, accents = [], from = [] }) {
+  if (!steps?.some(Boolean)) throw new Error("That rhythm has no onsets.");
+  const notes = [], per = beatsPerBar / steps.length, len = per * 0.78;
+  let k = 0;
+  for (let bar = 0; bar < bars; bar++) {
+    steps.forEach((on, i) => {
+      if (!on) return;
+      const t = bar * beatsPerBar + i * per, ch = parseChord(chordAt(chords, t)?.name) || parseChord("C"), vel = accents[i] ? 102 : 76;
+      if (role === "comp") for (const p of voicingOf(ch)) notes.push({ start: t, len, pitch: p, vel });
+      else if (role === "kit") notes.push({ start: t, len: 0.15, pitch: k % 2 ? 38 : 36, vel });
+      else {
+        const src = from.length ? from[k % from.length].pitch : (role === "bass" ? 38 : 64) + (k % 3) * 2;
+        notes.push({ start: t, len, pitch: nearestIn(src, chordScale(ch)), vel });
+      }
+      k++;
+    });
+  }
+  return { notes, bars, beatsPerBar, chords, kind: role === "kit" ? "groove" : "line", role, title: `${ROLES[role]} on a rhythm` };
+}
+
+const NAMES = ["C", "C♯", "D", "E♭", "E", "F", "F♯", "G", "A♭", "A", "B♭", "B"];
+const KIT = { 35: "kick", 36: "kick", 37: "rim", 38: "snare", 39: "clap", 40: "snare", 42: "hat", 44: "pedal hat", 46: "open hat", 41: "low tom", 43: "low tom", 45: "mid tom", 47: "mid tom", 48: "high tom", 50: "high tom", 49: "crash", 51: "ride" };
+/** A note's name for a musicker: "A♭4", or a kit piece for drums. */
+export const nameOf = (p, kind = "line") => (kind === "groove" ? KIT[p] || `drum ${p}` : `${NAMES[pc(p)]}${Math.floor(p / 12) - 1}`);
+
+/**
+ * Differences between a call and a take, each as one possible hearing, never a verdict (Exchange's words for
+ * it): a note in another colour, a note sitting ahead or behind, a note added, room left around one. Notes are
+ * paired one to one, nearest first, by place and pitch (drums by kit piece), within `window` beats. Sorted by
+ * place: [{ at, kind: "colour" | "time" | "added" | "room", text, call?, take? }].
+ */
+export function hearings(call, take, { chords = [], kind = "line", bpm = 100, window = 0.45 } = {}) {
+  if (!take.length) return [];
+  const edges = [];
+  call.forEach((a, i) => take.forEach((b, j) => {
+    const dt = b.start - a.start, dp = b.pitch - a.pitch;
+    if (Math.abs(dt) > window || (kind === "groove" && dp)) return;
+    edges.push({ i, j, dt, dp, w: Math.abs(dt) + Math.min(0.354, Math.abs(dp) * 0.092) });
+  }));
+  const usedA = new Set(), usedB = new Set(), out = [];
+  for (const { i, j, dt, dp } of edges.sort((x, y) => x.w - y.w)) {
+    if (usedA.has(i) || usedB.has(j)) continue;
+    usedA.add(i); usedB.add(j);
+    const a = call[i], b = take[j], ms = Math.round((Math.abs(dt) * 60000) / bpm);
+    if (dp) out.push({ at: b.start, kind: "colour", call: a, take: b, text: `${nameOf(b.pitch, kind)} in place of ${nameOf(a.pitch, kind)}${chordAt(chords, b.start) ? ` over ${chordAt(chords, b.start).name}` : ""}. Hear both colours.` });
+    else if (ms >= 48 && Math.abs(dt) > 0.04) out.push({ at: b.start, kind: "time", call: a, take: b, text: `${nameOf(b.pitch, kind)} sits about ${ms} ms ${dt > 0 ? "behind" : "ahead of"} the call. Listen for the space that creates.` });
+  }
+  take.forEach((b, j) => { if (!usedB.has(j)) out.push({ at: b.start, kind: "added", take: b, text: `You added ${nameOf(b.pitch, kind)}. It could start a new phrase.` }); });
+  call.forEach((a, i) => { if (!usedA.has(i)) out.push({ at: a.start, kind: "room", call: a, text: `The call has ${nameOf(a.pitch, kind)} here. Your take leaves room around it.` }); });
+  return out.sort((x, y) => x.at - y.at);
+}
+
+// ── A taught feel ──
+// Running averages of where an attack sits against its grid step, how hard and how long, per role and
+// position in the bar, for each subdivision; drums per kit piece. Never pitches, never the chart. Exchange's
+// format ("motifs-exchange-1"), in its ticks (480 a quarter): steps of 120 (sixteenths), 160 (triplet
+// eighths) or 240 (eighths), a bar of 4/4. Taught only when the musicker asks.
+const TPQ = 480, BAR = 1920;
+export const FEEL_FORMAT = "motifs-exchange-1";
+export const emptyFeel = () => ({ format: FEEL_FORMAT, parts: {} });
+const stepTicks = (step) => { const t = Math.round(step * TPQ); return t === 120 || t === 160 || t === 240 ? t : 240; };
+const slotOf = (role, stepT, i, p) => `${i % (BAR / stepT)}${role === "kit" ? `-${p}` : ""}`;
+
+/** The feel with one take taught to it (a new object; the strongest note on each step counts once). */
+export function teachFeel(feel, notes, { role = "lead", step = 0.5 } = {}) {
+  const out = JSON.parse(JSON.stringify(feel || emptyFeel()));
+  const st = stepTicks(step), key = `${role}-${st}`;
+  const part = (out.parts[key] ??= { takes: 0, slots: {} });
+  const best = new Map();
+  for (const n of notes) {
+    const t = Math.round(n.start * TPQ), i = Math.round(t / st), id = `${i}${role === "kit" ? `-${n.pitch}` : ""}`;
+    if (!best.has(id) || best.get(id).vel < n.vel) best.set(id, { t, i, p: n.pitch, vel: Math.round(n.vel || 90), d: Math.round(n.len * TPQ) });
+  }
+  if (!best.size) return out;
+  for (const { t, i, p, vel, d } of best.values()) {
+    const s = (part.slots[slotOf(role, st, i, p)] ??= [0, 0, 0, 0]);
+    s[0]++; s[1] += t - i * st; s[2] += vel; s[3] += Math.max(1, Math.min(960, d));
+  }
+  part.takes++;
+  return out;
+}
+/** A feel profile from its JSON (Exchange's or this page's), checked as Exchange checks it, or an error. */
+export function loadFeel(text) {
+  const v = typeof text === "string" ? JSON.parse(text) : text;
+  if (v?.format !== FEEL_FORMAT || !v.parts || typeof v.parts !== "object") throw new Error("That isn't a feel profile (Motifs Exchange's or the Take Player's).");
+  const out = emptyFeel();
+  for (const [name, x] of Object.entries(v.parts)) {
+    if (!/^(lead|comp|bass|kit)-(120|160|240)$/.test(name) || !Number.isSafeInteger(x?.takes) || x.takes < 1) throw new Error("That feel profile has a part this can't read.");
+    const y = (out.parts[name] = { takes: x.takes, slots: {} });
+    for (const [i, a] of Object.entries(x.slots || {})) {
+      if (!/^(?:[0-9]|1[0-5])(?:-[0-9]{1,3})?$/.test(i) || !Array.isArray(a) || a.length !== 4 || !a.every(Number.isSafeInteger) || a[0] < 1
+        || Math.abs(a[1] / a[0]) > 120 || a[2] / a[0] > 127 || a[2] < 0 || a[3] < 1 || a[3] / a[0] > 960) throw new Error("That feel profile has a step this can't read.");
+      y.slots[i] = a.slice();
+    }
+  }
+  return out;
+}
+/** What a feel holds for a role and step, in words: "Melody in eighths, taught from 3 takes". */
+export function describeFeel(feel) {
+  const parts = Object.entries(feel?.parts || {});
+  if (!parts.length) return "";
+  const step = { 120: "sixteenths", 160: "triplet eighths", 240: "eighths" };
+  return parts.map(([k, x]) => { const [r, st] = k.split("-"); return `${ROLES[r]} in ${step[st]}, from ${x.takes} take${x.takes === 1 ? "" : "s"}`; }).join("; ");
+}
+function feelAt(feel, role, step, start, pitch) {
+  const st = stepTicks(step), part = feel?.parts?.[`${role}-${st}`];
+  if (!part) return null;
+  const i = Math.round((start * TPQ) / st), s = part.slots[slotOf(role, st, i, pitch)];
+  return s ? { i, st, offset: s[1] / s[0], vel: s[2] / s[0], len: s[3] / s[0] } : null;
+}
+/** Notes leaning `amount` of the way toward the feel where it has something to say. `offset`: where the notes' bar 1 sits. */
+export function expressFeel(notes, feel, { role = "lead", step = 0.5, amount = 0.64, offset = 0 } = {}) {
+  return notes.map((n) => {
+    const f = feelAt(feel, role, step, n.start - offset, n.pitch);
+    if (!f) return n;
+    const pos = (f.i * f.st + clamp(f.offset, -f.st * 0.34, f.st * 0.34)) / TPQ + offset;
+    return {
+      ...n,
+      start: Math.max(0, n.start + amount * (pos - n.start)),
+      len: role === "kit" ? n.len : Math.max(0.05, n.len + amount * (f.len / TPQ - n.len)),
+      vel: clamp(Math.round((n.vel || 90) + amount * (f.vel - (n.vel || 90))), 1, 127),
+    };
+  });
+}
+
+/**
+ * The guides, as Exchange has them, on a copy: Beat pulls each note `strength` of the way to its step (or to
+ * where the taught feel puts that step, with `pocket`); Chord scale then brings pitches into the scale of the
+ * chord under them. Drums keep their pitches. What was played is never changed.
+ */
+export function guide(notes, { beat = false, step = 0.5, strength = 1, pocket = false, feel = null, scale = false, chords = [], role = "lead", kind = "line" } = {}) {
+  return notes.map((n) => {
+    let start = n.start, pitch = n.pitch;
+    if (beat) {
+      const i = Math.round(start / step), f = pocket ? feelAt(feel, role, step, start, pitch) : null;
+      const target = i * step + (f ? clamp(f.offset / TPQ, -step * 0.3, step * 0.3) : 0);
+      start = Math.max(0, start + clamp(strength, 0, 1) * (target - start));
+    }
+    if (scale && kind !== "groove") {
+      const ch = parseChord(chordAt(chords, start)?.name);
+      if (ch) pitch = nearestIn(pitch, chordScale(ch));
+    }
+    return { ...n, start, pitch };
+  });
 }
