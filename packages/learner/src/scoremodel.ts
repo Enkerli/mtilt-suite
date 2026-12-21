@@ -31,6 +31,7 @@ import { spansFromBars } from "./ingest.js";
 import type { LoopClip } from "./live.js";
 import type { ShapedNote } from "./replay.js";
 import type { ChordSpan, Meter, Mode } from "./types.js";
+import type { LineNote } from "./lineanalysis.js";
 
 export const SCORE_MODEL_FORMAT = "score-line-model";
 
@@ -227,9 +228,24 @@ export interface ScoreLineOptions {
   repeatPenalty?: number;
   seed?: number;
   channel?: number;
+  /**
+   * Gentle steering from melodic theory, each 0 (off) to 1, as nudges to the
+   * model's own choices, never rules (lineanalysis.ts names the sources):
+   *   turnBack   after a large leap, prefer a step back the other way
+   *   arch       lean toward a rise and fall over each pass
+   *   beatTones  land on chord tones on the beats
+   *   motifs     bring back the figure of the bar before, as is or moved
+   */
+  shape?: Shape;
+  /** Start like line `a` and move toward line `b` (twelfths from the clip's start); `amount` 0 stays with a, 1 goes to b early. */
+  morph?: { a: Array<{ on: number; pitch: number }>; b: Array<{ on: number; pitch: number }>; amount: number };
 }
 
+export interface Shape { turnBack?: number; arch?: number; beatTones?: number; motifs?: number }
+
 export interface ScoreLineResult {
+  /** The line in twelfths of a quarter, with the chord under each note: what lineanalysis.ts reads. */
+  line: LineNote[];
   loop: LoopClip;
   notes: ShapedNote[];
   bars: number;
@@ -251,6 +267,7 @@ function draw(logits: Float64Array | number[], temp: number, r: () => number): n
   return p.length - 1;
 }
 
+const clamp01 = (x: number | undefined) => (Number.isFinite(x) ? Math.max(0, Math.min(1, x as number)) : 0);
 const pcsMask = (pcs: number[]) => pcs.reduce((m, pc) => m | (1 << mod12(pc)), 0);
 
 /** Lines from the model over a progression, rendered for `rounds` passes, each a new line. */
@@ -287,6 +304,20 @@ export function playScoreLines(m: ScoreModel, opts: ScoreLineOptions): ScoreLine
   const REPEAT = s.intervals.indexOf(0);
   const lastGate = s.gates.length - 1;
 
+  const shape = {
+    turnBack: clamp01(opts.shape?.turnBack), arch: clamp01(opts.shape?.arch),
+    beatTones: clamp01(opts.shape?.beatTones), motifs: clamp01(opts.shape?.motifs),
+  };
+  const morph = opts.morph && opts.morph.a.length && opts.morph.b.length ? opts.morph : null;
+  const clipLen = total * barLen;
+  // How far toward line b, at a point of the clip: a smooth turn, earlier as the amount grows.
+  const towardB = (on: number) => (morph ? 1 / (1 + Math.exp(-10 * (on / clipLen - (1 - clamp01(morph.amount))))) : 0);
+  const lineAt = (ln: Array<{ on: number; pitch: number }>, t: number) => {
+    let best = ln[0]!;
+    for (const x of ln) { if (x.on <= t) best = x; else break; }
+    return best;
+  };
+  const nextOnset = (ln: Array<{ on: number; pitch: number }>, t: number) => ln.find((x) => x.on > t)?.on ?? Infinity;
   const events: Array<{ on: number; pitch: number; dur: number }> = [];
   for (let k = 0; k < rounds; k++) {
     const r = rng(seed, k);
@@ -300,6 +331,7 @@ export function playScoreLines(m: ScoreModel, opts: ScoreLineOptions): ScoreLine
     let pitch = tones.length
       ? (part === "bass" || events.length ? tones.reduce((a, b) => (Math.abs(b - near) < Math.abs(a - near) ? b : a)) : tones[Math.floor(r() * tones.length)]!)
       : center;
+    if (morph && !events.length) pitch = (towardB(start) < 0.5 ? morph.a[0]! : morph.b[0]!).pitch;
     if (events.length && pitch === events[events.length - 1]!.pitch && tones.length > 1) pitch = tones.find((q) => q !== pitch)!;
     let on = start;
     let h: Float64Array = new Float64Array(m.hidden);
@@ -309,14 +341,44 @@ export function playScoreLines(m: ScoreModel, opts: ScoreLineOptions): ScoreLine
       mask = pcsMask(chord.pcs);
       h = gruStep(m, eventVec(s, ioiK, ivK, gateK, on - start, num, pitch, chord.rootPc, mask, center, firstNote, cond), h);
       const loIoi = Array.from(ioiLogits(m, h));
-      s.ioi.forEach((gap, k2) => { if (!onsetAllowed(s, on - start, on - start + gap)) loIoi[k2] = -1e9; });
+      const passEvents = events.filter((e) => e.on >= start);
+      // Motifs: the gap that followed the note one bar back.
+      const back = passEvents.findIndex((e) => e.on === on - barLen);
+      const oldGap = back >= 0 && back + 1 < passEvents.length ? passEvents[back + 1]!.on - passEvents[back]!.on : 0;
+      const wb = towardB(on), wa = 1 - wb;
+      const aNext = morph ? nextOnset(morph.a, on) : Infinity, bNext = morph ? nextOnset(morph.b, on) : Infinity;
+      s.ioi.forEach((gap, k2) => {
+        if (!onsetAllowed(s, on - start, on - start + gap)) { loIoi[k2] = -1e9; return; }
+        if (shape.motifs && gap === oldGap) loIoi[k2] = loIoi[k2]! + 2.5 * shape.motifs;
+        if (morph) loIoi[k2] = loIoi[k2]! + 3.5 * (wa * Number(on + gap === aNext) + wb * Number(on + gap === bNext));
+      });
       const kIoi = draw(loIoi, temperature, r);
       const next = on + s.ioi[kIoi]!;
       if (next >= end) { events.push({ on, pitch, dur: Math.max(1, end - on) }); break; }
       const c2 = chordAt(next);
       const lo = Array.from(ivLogits(m, h, ivCtx(s, kIoi, next - start, num, pitch, c2.rootPc, pcsMask(c2.pcs))));
       lo[REPEAT] = lo[REPEAT]! - repeatPenalty * (prevRep ? 2 : 1);
-      s.intervals.forEach((iv, k2) => { if (pitch + iv < low || pitch + iv > high) lo[k2] = -1e9; });
+      const lastMove = passEvents.length ? pitch - passEvents[passEvents.length - 1]!.pitch : 0;
+      const progress = (next - start) / (end - start);
+      const target = center + (part === "bass" ? 5 : 7) * Math.sin(Math.PI * progress) - 3;
+      const mask2 = pcsMask(c2.pcs);
+      const oldMove = back >= 0 && back + 1 < passEvents.length && passEvents[back + 1]!.on === next - barLen
+        ? passEvents[back + 1]!.pitch - passEvents[back]!.pitch : null;
+      const wbNext = towardB(next), waNext = 1 - wbNext;
+      const pa = morph ? lineAt(morph.a, next).pitch : 0, pb = morph ? lineAt(morph.b, next).pitch : 0;
+      s.intervals.forEach((iv, k2) => {
+        if (pitch + iv < low || pitch + iv > high) { lo[k2] = -1e9; return; }
+        let bias = 0;
+        if (shape.turnBack && Math.abs(lastMove) >= 5) {
+          if (Math.sign(iv) === -Math.sign(lastMove) && Math.abs(iv) <= 4) bias += 2.5 * shape.turnBack;
+          else if (Math.sign(iv) === Math.sign(lastMove) && Math.abs(iv) >= 3) bias -= 2.5 * shape.turnBack;
+        }
+        if (shape.arch) bias -= (shape.arch * Math.abs(pitch + iv - target)) / 3;
+        if (shape.beatTones && (next - start) % s.ticks === 0 && (mask2 >> mod12(pitch + iv)) & 1) bias += 2 * shape.beatTones;
+        if (shape.motifs && oldMove !== null && iv === oldMove) bias += 2.5 * shape.motifs;
+        if (morph) bias += 3.5 * (waNext * Math.exp(-Math.abs(pitch + iv - pa) / 1.5) + wbNext * Math.exp(-Math.abs(pitch + iv - pb) / 1.5));
+        lo[k2] = lo[k2]! + bias;
+      });
       const kIv = draw(lo, temperature, r);
       const kGate = draw(gateLogits(m, h, kIoi, kIv), temperature, r);
       events.push({ on, pitch, dur: Math.max(1, Math.round(s.gates[kGate]! * s.ioi[kIoi]!)) });
@@ -327,6 +389,10 @@ export function playScoreLines(m: ScoreModel, opts: ScoreLineOptions): ScoreLine
   }
 
   const ch = opts.channel ?? 1;
+  const line: LineNote[] = events.map((e) => {
+    const c = chordAt(e.on);
+    return { on: e.on, dur: e.dur, pitch: e.pitch, root: c.rootPc, mask: pcsMask(c.pcs) };
+  });
   const notes: ShapedNote[] = events.map((e, i) => ({
     pitch: e.pitch, start: tickOf(e.on), dur: Math.max(10, tickOf(e.dur)),
     vel: Math.max(1, Math.min(127, 78 + (e.on % barLen === 0 ? 12 : e.on % s.ticks === 0 ? 4 : -4) + ((i * 7) % 5) - 2)),
@@ -335,7 +401,7 @@ export function playScoreLines(m: ScoreModel, opts: ScoreLineOptions): ScoreLine
   const barQ = (meter.numerator * 4) / meter.denominator;
   return {
     loop: { lengthQ: total * barQ, notes: notes.map((n) => ({ start: n.start * q, len: Math.max(1 / 64, n.dur * q), pitch: n.pitch, vel: n.vel, ch })) },
-    notes, bars: total, meter, ticksPerBeat: MODEL_TPB,
+    line, notes, bars: total, meter, ticksPerBeat: MODEL_TPB,
     settings: { part, key, density, span, folk, temperature, repeatPenalty, seed },
     notices: meter.denominator !== 4 || meter.numerator > 4 ? ["The model learned 2/4, 3/4 and 4/4; other meters are played as the nearest of those."] : [],
   };
