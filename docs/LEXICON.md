@@ -74,10 +74,26 @@ holds between terms:
 
 The word book lists every term, grouped by kind, with its gloss, sources, relatives and places on the axes.
 
+## Measured terms (built December 21)
+
+`packages/learner/src/measures.ts` computes 25 measures for the technical terms the suite can read from what it plays.
+Each gives 0 to 1 and a few words of what it counted, read in the key of the first chord unless a key is chosen.
+
+| Material | Terms | What is counted |
+|---|---|---|
+| Lines | stepwise, leapy, chromatic, diatonic, syncopated, swung, straight, resolved, unresolved, circling, busy, sparse | moves by step or leap; notes outside the key; notes off the beat that carry over; off-beat eighths landing late; the last note on or off its chord; figures heard again; notes a beat |
+| Grooves | syncopated, swung, straight, tight, loose, laid back, pushing, busy, sparse | hits and accents on off-sixteenths; how late the off-beats land; timing spread; kick and snare ahead of or behind the beat; hits a bar |
+| Progressions | modal interchange, chromatic, diatonic, Neapolitan, augmented sixth, chromatic mediant, altered dominant, equal division of the octave, resolved, unresolved | chords borrowed from the parallel mode; chord notes outside the key; a major chord on the lowered 2nd; the lowered 6th with the raised 4th; moves by a third to a chord sharing at most one note; dominants with altered 5ths or 9ths; root moves by thirds; ending home |
+
+In GloriArp, the word box shows the measure for the line, groove or chords playing. Once four items have been
+answered about, it says how far the answers agree with the measure (rank correlation). Answers that run against the
+measure say something about the word: the musicker may mean something else by it. Before any answer, a measured term
+steers by its measure.
+
+A measure is one definition put to work, not the word's meaning: "syncopated" here counts notes off the beat that
+carry over, and someone else might count accents.
+
 ## Next
 
-- **Measure the technical terms** the suite can compute (modal interchange in a progression, stepwise or leapy,
-  syncopated, swung, chromatic), so a musicker can check a word against a measure, and a measure can show where a
-  word's use departs from its definition.
 - **The lexicon in the Take Player**, which has the word list but not these terms yet.
 - **Sound**: most timbre terms wait for a piece that reads audio (Vane, Flue).
