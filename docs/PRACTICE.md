@@ -73,7 +73,7 @@ So:
 - **Keep this practice as a take**: one MIDI file with three parts (the line or the calls, you with your
   breath, the replies) and the chords as markers, brought into the library like any take: private
   (`localOnly`), and training material only if marked so, like every take. In a browser it's a download.
-  The band's *Teach the band* (branch `band/ensemble`) takes a MIDI clip, so a kept practice can teach it.
+  The band's *Teach the band* (GloriArp, see BAND.md) takes a MIDI clip, so a kept practice can teach it.
 
 ## Pass it round the band (after Motifs Relay)
 
@@ -92,6 +92,12 @@ note sits above the chord's root (drums: a degree from the kit piece).
   step later, round the bar. **Fill gaps** adds up to two short melody notes where there's room (from the
   score-line model, when one is chosen under *Reply with*) and lands an unprotected last note on a chord
   tone. **Guide chords** play quietly under bars 1 to 3.
+- **The band plays bar 4** (on by default in the Take Player): keys, bass and drums from the band layer
+  (`docs/BAND.md`) play the last bar together. The part closest to your take leads with its rhythm (keys
+  for a melody or comping, the bass for a bassline, the kick for a groove), and the others listen to it
+  as the band always does (`BarRequest.heard`), then voice-lead, place roots and anticipate the next
+  chord. The melody stays the relay's own. Off, bar 4 is Relay's own fixed ensemble. The browser lab
+  page has no band (it loads the suite's TypeScript only through the Take Player's build).
 - **A vocabulary**: *Remember this take* keeps a named bar (up to 48), with its chords, the kept note
   and its breath. **Borrow an ending** gives bar 4 the second half of the most similar other take
   (loudness by sixteenth, then contour). *Save the vocabulary…* and *Open a vocabulary…* use Relay's
@@ -144,8 +150,8 @@ what they hear. *Timing and sound* has an offset for whatever is left.
 - **Expression**: velocities and breath (CC2) are kept; bends and pressure aren't read yet.
 - **From Motifs Relay, not brought in**: its composed examples and MP3, the separate four-panel view
   (the grid shows the relay in four bands instead), browser storage of the feel beside the vocabulary,
-  and its Workspace bus. Relay's ensemble bar follows its own fixed rules here too; the band layer
-  (branch `band/ensemble`) plans bars with a leader and could take that part once the two branches meet.
+  and its Workspace bus. The band plays bar 4 at its default Funk feel, energy and Follow; no controls
+  for them in Practise yet, and no band under the exchange itself.
 - **From Motifs Exchange, not brought in**: the backing trio, the pads, MIDI import of a call (the Take
   Player opens takes and MIDI files already), the exchanges archive as JSON, turning a take into a Motifs
   Band profile (the band's own *Teach the band* takes a kept practice's MIDI), and the Workspace
