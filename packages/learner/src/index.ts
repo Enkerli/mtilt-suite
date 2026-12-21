@@ -46,6 +46,10 @@ export {
   playDrumsHolding, voiceIndex, grooveOf, wrapGroove, isGrooveItem, readGroove, grooveNotes, heldFromPatternItem, GROOVE_FORMAT, GROOVE_V,
   type HeldVoice, type HoldResult, type Groove, type GrooveLane, type WrapGrooveOptions,
 } from "./groove.js";
+export {
+  WORDS, MATERIALS, findWord, wordId, dimensionOf, sayWord, compareWord, sameWord, wordStandings, wordExamples, wordsOf,
+  type Word, type Material, type SayOptions, type WordStanding,
+} from "./words.js";
 export { playStyle, sampledSource, STYLE_SOURCE_BARS, type StyleTakeOptions } from "./style.js";
 export {
   DIMENSIONS, SIGNALS, SIGNAL_STRENGTH, CHOICE_LOG_FORMAT, CHOICE_LOG_V,
