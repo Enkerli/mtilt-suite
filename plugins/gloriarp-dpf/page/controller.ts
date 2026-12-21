@@ -56,7 +56,8 @@ import {
   slugify, toStyleModel, wrapGloriArpStyle, wrapLearnerTake, nextTakeName, learnerSaveKind, serializeModel,
   fromTap, fromSlider, wrapChoiceLog, emptyLog, tryChord, distinctItems,
   mutatingLoop, holdCells, fromLoopHold, DEFAULT_LOOP_RHYTHM, type LoopResult,
-  playScoreLines, readScoreModel, looksLikeScoreModel, type ScoreModel, type ScoreLineResult,
+  playScoreLines, readScoreModel, looksLikeScoreModel, analyzeLine, describeAnalysis,
+  type ScoreModel, type ScoreLineResult, type Shape, type LineAnalysis,
   type Choice, type ChoiceContext, type Gate, type Shaping, type ShapedNote, type LoopClip, type LearnerTake, type CapturedBar, type LearnerModel, type GenerateResult, type LiveState, type Mode, type ReplayResult,
 } from "@enkerli/learner";
 import { createSMF } from "@enkerli/midi";
@@ -118,6 +119,13 @@ export const SOURCES: readonly Source[] = ["learned", "replay", "style", "loop",
 export interface ChosenScoreModel { title: string; file: string }
 /** The scores source's settings: the model's own three steps of busy and wide, and the key. */
 export type KeyChoice = "auto" | "major" | "minor";
+/** A line set aside to morph from or to: what made it, and its notes (twelfths of a quarter). */
+export interface LinePick { label: string; seed: number; notes: Array<{ on: number; pitch: number }> }
+/** One of the lines offered side by side. */
+export interface Offer { label: string; seed: number; morph: number | null; result: ScoreLineResult; analysis: LineAnalysis; id: string }
+export const SHAPE_ENDS: Readonly<Record<keyof Shape, string>> = {
+  turnBack: "Leaps turn back", arch: "Phrase arch", beatTones: "Chord tones on beats", motifs: "Motifs return",
+};
 
 /** The GloriArp style the style source plays, kept whole in the session. */
 export interface ChosenStyle {
@@ -168,6 +176,12 @@ export interface UiState {
   keyChoice: KeyChoice;
   /** How much the lines lean to the folk tunes: 0 the scores, 1 the folk tunes (a model trained on both). */
   folk: number;
+  /** Gentle steering from melodic theory, each 0 to 1 (scoremodel.ts, Shape). */
+  shape: Required<Shape>;
+  /** Two lines set aside, and how far a morph between them goes (null: not morphing). */
+  lineA: LinePick | null;
+  lineB: LinePick | null;
+  morphAmount: number | null;
   /** 0: the mode's own (10 for drums, 1 otherwise). */
   outChannel: number;
   /** A new take each time a loop's worth of new bars has been learned. */
@@ -213,7 +227,8 @@ export const DEFAULT_SETTINGS: Settings = {
 };
 export const DEFAULT_UI: UiState = {
   source: "learned", progression: "Dm7 | G7 | Cmaj7 | A7", follow: false, learnOver: "",
-  bars: 4, seed: 1, variation: 0.25, wander: 0.5, pocket: 0.125, rhythm: "", gate: "as-played", slide: 0, rounds: 4, change: 0.25, loopCells: null, scoreModel: null, busy: 1, wide: 1, keyChoice: "auto", folk: 0, outChannel: 0, evolve: true, names: {}, takeName: "",
+  bars: 4, seed: 1, variation: 0.25, wander: 0.5, pocket: 0.125, rhythm: "", gate: "as-played", slide: 0, rounds: 4, change: 0.25, loopCells: null, scoreModel: null, busy: 1, wide: 1, keyChoice: "auto", folk: 0,
+  shape: { turnBack: 0.4, arch: 0, beatTones: 0.4, motifs: 0.3 }, lineA: null, lineB: null, morphAmount: null, outChannel: 0, evolve: true, names: {}, takeName: "",
   style: null, keepTakes: true, theme: "light", memory: [], idea: "", heardAs: [],
 };
 
@@ -289,7 +304,7 @@ export class Controller {
   /** Choices from taps, not yet kept in the library. */
   choices: Choice[] = [];
   /** The slider whose choice is last and may still be replaced (setSlider); null once a tap or a keep comes. */
-  private settling: SliderName | null = null;
+  private settling: SliderName | keyof Shape | null = null;
   /** The last tap, until the next one says how long it was held. */
   private lastTap: { slot: number; q: number; chord: string; offered: string[]; phrase?: number } | null = null;
   /** Chords tapped since the last keep, in order, to tell a return. */
@@ -363,6 +378,13 @@ export class Controller {
     for (const k of ["busy", "wide"] as const) if (![0, 1, 2].includes(this.ui[k])) this.ui[k] = 1;
     if (!["auto", "major", "minor"].includes(this.ui.keyChoice)) this.ui.keyChoice = "auto";
     if (!(this.ui.folk >= 0 && this.ui.folk <= 1)) this.ui.folk = 0;
+    const sh = (this.ui.shape ?? {}) as Partial<Required<Shape>>;
+    this.ui.shape = { ...DEFAULT_UI.shape };
+    for (const k of Object.keys(SHAPE_ENDS) as Array<keyof Shape>) if (sh[k]! >= 0 && sh[k]! <= 1) this.ui.shape[k] = sh[k]!;
+    const okPick = (x: unknown): x is LinePick => !!x && typeof x === "object" && Array.isArray((x as LinePick).notes) && (x as LinePick).notes.length > 0;
+    if (!okPick(this.ui.lineA)) this.ui.lineA = null;
+    if (!okPick(this.ui.lineB)) this.ui.lineB = null;
+    if (!(this.ui.morphAmount === null || (this.ui.morphAmount >= 0 && this.ui.morphAmount <= 1)) || !this.ui.lineA || !this.ui.lineB) this.ui.morphAmount = null;
     // The model itself lives in the library; ask for it again.
     if (this.ui.scoreModel && this.ui.scoreModel.file !== this.scoreFile) this.askScoreModel(this.ui.scoreModel.file);
     const st = this.ui.style;
@@ -1094,6 +1116,7 @@ export class Controller {
       const r = playScoreLines(m, {
         progression, bars: this.ui.bars, rounds: this.ui.rounds, mode: this.session.mode, seed: this.ui.seed,
         density: this.ui.busy, span: this.ui.wide, temperature: this.temperature(), folk: this.ui.folk,
+        shape: this.ui.shape, ...this.morphOption(this.ui.morphAmount),
         ...(this.ui.keyChoice !== "auto" ? { key: this.ui.keyChoice === "minor" ? 1 : 0 } : {}),
         ...this.outChannel(),
       });
@@ -1102,7 +1125,8 @@ export class Controller {
       const st = r.settings;
       this.lastLine = {
         id: `scores:${this.ui.scoreModel?.title ?? m.name}:${st.part}:seed ${st.seed}:${this.ui.bars}x${this.ui.rounds}:${progression}`
-          + `:busy ${st.density} wide ${st.span} key ${st.key} folk ${st.folk} t ${st.temperature}`,
+          + `:busy ${st.density} wide ${st.span} key ${st.key} folk ${st.folk} t ${st.temperature}`
+          + `:shape ${this.shapeText()}${this.ui.morphAmount !== null ? `:morph ${this.ui.lineA?.label} to ${this.ui.lineB?.label} at ${this.ui.morphAmount}` : ""}`,
         traits: { busy: st.density, wide: st.span, minor: st.key, folk: st.folk, temperature: st.temperature, seed: st.seed },
       };
       if (r.notices.length) this.message = r.notices.join(" ");
@@ -1128,6 +1152,129 @@ export class Controller {
     });
     this.settling = null;
     this.lastLine = null;
+  }
+
+  // ── Side by side, morphing and analysis ──────────────────────────────────
+
+  /** The lines offered side by side, until one is picked or new ones are asked for. */
+  offers: Offer[] = [];
+  private offerSeed = 0;
+
+  private shapeText(): string {
+    const sh = this.ui.shape;
+    return `turn ${sh.turnBack} arch ${sh.arch} beats ${sh.beatTones} motifs ${sh.motifs}`;
+  }
+
+  private morphOption(amount: number | null): { morph?: { a: LinePick["notes"]; b: LinePick["notes"]; amount: number } } {
+    const { lineA: a, lineB: b } = this.ui;
+    return amount !== null && a && b ? { morph: { a: a.notes, b: b.notes, amount } } : {};
+  }
+
+  /** What the line now playing does (lineanalysis.ts), or null when no line from the scores plays. */
+  lineAnalysis(): LineAnalysis | null {
+    return this.ui.source === "scores" && this.scored ? analyzeLine(this.scored.line) : null;
+  }
+
+  /** The line now playing, for the page to draw. */
+  playingLine(): ScoreLineResult | null {
+    return this.ui.source === "scores" ? this.scored : null;
+  }
+
+  /** The analysis in short phrases, for a line or the one playing. */
+  describe(a: LineAnalysis | null = this.lineAnalysis()): string[] {
+    return a ? describeAnalysis(a) : [];
+  }
+
+  /** Sets one of the theory sliders; the take is remade, and the setting is a steering choice like the others. */
+  setShape(name: keyof Shape, value: number): void {
+    if (!Number.isFinite(value)) return;
+    const v = Math.max(0, Math.min(1, value));
+    this.setUi({ shape: { ...this.ui.shape, [name]: v } });
+    const c = fromSlider("gloriarp", "line", [`less: ${SHAPE_ENDS[name]}`, `more: ${SHAPE_ENDS[name]}`], v * 2 - 1, { context: this.choiceContext(), at: this.now().toISOString() });
+    if (this.settling === name && this.choices.length) this.choices[this.choices.length - 1] = c;
+    else this.choices.push(c);
+    this.settling = name;
+    this.onChange();
+  }
+
+  /**
+   * Three lines side by side, each with its analysis: three new seeds, or,
+   * with lines A and B set, three morphs from A toward B (a quarter, half and
+   * three quarters of the way). Nothing changes in what plays until one is picked.
+   */
+  offerLines(): void {
+    const m = this.scoreModel;
+    if (!m || this.ui.source !== "scores" || this.session.mode === "drums") {
+      this.message = "Side by side works on lines from scores: choose that source and a model.";
+      this.onChange();
+      return;
+    }
+    const progression = this.ui.follow ? this.followedText() : this.ui.progression;
+    const morphing = !!(this.ui.lineA && this.ui.lineB);
+    if (!this.offerSeed || this.offerSeed < this.ui.seed) this.offerSeed = this.ui.seed;
+    const plans = morphing
+      ? [0.25, 0.5, 0.75].map((amount) => ({ seed: this.ui.seed, morph: amount as number | null, label: `${Math.round(amount * 100)}% toward B` }))
+      : [1, 2, 3].map((k) => ({ seed: ((this.offerSeed + k - 1) % 9999) + 1, morph: null as number | null, label: "" }));
+    if (!morphing) this.offerSeed = ((this.offerSeed + 2) % 9999) + 1;
+    try {
+      this.offers = plans.map((p) => {
+        const result = playScoreLines(m, {
+          progression, bars: this.ui.bars, rounds: this.ui.rounds, mode: this.session.mode, seed: p.seed,
+          density: this.ui.busy, span: this.ui.wide, temperature: this.temperature(), folk: this.ui.folk, shape: this.ui.shape,
+          ...(this.ui.keyChoice !== "auto" ? { key: this.ui.keyChoice === "minor" ? 1 : 0 } : {}),
+          ...this.morphOption(p.morph), ...this.outChannel(),
+        });
+        const label = p.label || `Seed ${p.seed}`;
+        const id = `scores:${this.ui.scoreModel?.title ?? m.name}:${result.settings.part}:seed ${p.seed}:${this.ui.bars}x${this.ui.rounds}:${progression}`
+          + `:shape ${this.shapeText()}${p.morph !== null ? `:morph ${this.ui.lineA?.label} to ${this.ui.lineB?.label} at ${p.morph}` : ""}`;
+        return { label, seed: p.seed, morph: p.morph, result, analysis: analyzeLine(result.line), id };
+      });
+      this.message = "";
+    } catch (e) {
+      this.offers = [];
+      this.message = `No lines to offer: ${(e as Error).message}`;
+    }
+    this.onChange();
+  }
+
+  /**
+   * Plays one of the offered lines. Picking one of three is the clearest
+   * choice there is, so it is recorded with all three and what each did:
+   * which line, and which way its numbers lean, you keep.
+   */
+  pickOffer(i: number): void {
+    const o = this.offers[i];
+    if (!o) return;
+    const traits = (x: Offer): Record<string, number> => ({
+      seed: x.seed, ...(x.morph !== null ? { morph: x.morph } : {}),
+      density: x.analysis.density, span: x.analysis.span, leaps: x.analysis.leaps, leapsTurnBack: x.analysis.leapsTurnBack,
+      syncopation: x.analysis.syncopation, chordTonesOnBeats: x.analysis.chordTonesOnBeats, motifs: x.analysis.motifs,
+    });
+    this.choices.push({
+      at: this.now().toISOString(), app: "gloriarp", dimension: "line", context: this.choiceContext(),
+      offered: this.offers.map((x) => ({ id: x.id, traits: traits(x) })), kept: o.id, signal: "pick",
+    });
+    this.settling = null;
+    this.lastLine = null;
+    this.setUi({ seed: o.seed, morphAmount: o.morph, takeName: "" }, { isNew: true });
+    this.message = `Playing ${o.label.toLowerCase()}.`;
+  }
+
+  /** Sets the line now playing aside as A or B, to morph between. */
+  setLine(which: "A" | "B"): void {
+    const r = this.scored;
+    if (!r || this.ui.source !== "scores") { this.message = "Play a line from the scores first."; this.onChange(); return; }
+    const pick: LinePick = { label: `seed ${this.ui.seed}`, seed: this.ui.seed, notes: r.line.map((x) => ({ on: x.on, pitch: x.pitch })) };
+    this.setUi(which === "A" ? { lineA: pick } : { lineB: pick }, { retake: false });
+    this.offers = [];
+    this.message = which === "A" ? "Line A set. Set B too, then Offer three to hear morphs between them." : "Line B set.";
+    this.onChange();
+  }
+
+  /** Forgets lines A and B, and stops morphing. */
+  clearLines(): void {
+    this.setUi({ lineA: null, lineB: null, morphAmount: null });
+    this.offers = [];
   }
 
   /** Whether the score model learned from the folk tunes too, so the page offers the blend. */

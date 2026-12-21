@@ -2,7 +2,7 @@
  * The GloriArp page: a mode switch, Listen and Play, what to play over, and
  * the take's few knobs. Everything it does goes through controller.ts.
  */
-import { MODES, type Mode } from "@enkerli/learner";
+import { MODES, type Mode, type ScoreLineResult } from "@enkerli/learner";
 import { createGlobalCluster } from "@enkerli/ui/global-cluster";
 import { resolvedTheme, setTheme as applyTheme } from "@enkerli/ui/theme";
 import { createTransport, bindPlayKey } from "@enkerli/ui/transport";
@@ -143,6 +143,13 @@ wide.onchange = () => c.setUi({ wide: Number(wide.value) });
 keyChoice.onchange = () => c.setUi({ keyChoice: keyChoice.value as "auto" | "major" | "minor" });
 $("notThis").onclick = () => c.newTake();
 folk.onchange = () => c.setUi({ folk: Number(folk.value) });
+const SHAPES = ["turnBack", "arch", "beatTones", "motifs"] as const;
+const shapeInputs = SHAPES.map((k) => [k, $<HTMLInputElement>(`shape-${k}`)] as const);
+for (const [k, el] of shapeInputs) el.onchange = () => c.setShape(k, Number(el.value));
+$("offerLines").onclick = () => c.offerLines();
+$("setA").onclick = () => c.setLine("A");
+$("setB").onclick = () => c.setLine("B");
+$("clearAB").onclick = () => c.clearLines();
 outCh.onchange = () => c.setUi({ outChannel: Number(outCh.value) });
 const sources = [...document.querySelectorAll<HTMLInputElement>('input[name="source"]')];
 for (const r of sources) r.onchange = () => { if (r.checked) c.setUi({ source: r.value as Source }); };
@@ -317,6 +324,7 @@ function draw() {
   set(wide, String(c.ui.wide));
   set(keyChoice, c.ui.keyChoice);
   set(folk, String(c.ui.folk));
+  for (const [k, el] of shapeInputs) set(el, String(c.ui.shape[k]));
   set(outCh, String(c.ui.outChannel));
 
   const drums = mode === "drums";
@@ -328,6 +336,8 @@ function draw() {
   $("scoresRow").hidden = !scoring;
   if (scoring) drawScoreModels();
   $("folkLabel").hidden = !c.scoreModelHasFolk();
+  $("scoresMore").hidden = !scoring;
+  if (scoring) drawLines();
   $("styleRow").hidden = source !== "style";
   // GloriArp's shaping: only where its engine plays (the bars heard, a style), and not for drums.
   // A mutating loop has its own row: Change and Hold, then the rhythm and the gate.
@@ -411,6 +421,80 @@ function drawTapping(drums: boolean) {
         : `Pads ${noteName(base)} to ${noteName(base + SLOTS - 1)} on channel ${c.settings.tapChannel} choose a chord; ${noteName(base + SLOTS)} rests.`
           + (c.settings.steer && c.settings.chordChannel ? ` A chord on channel ${c.settings.chordChannel} chooses at once too.` : "")
           + " Nothing plays until the first tap.";
+}
+
+const SVG = "http://www.w3.org/2000/svg";
+
+/** A small piano roll of a line: one bar a gridline, the notes as bars. */
+function roll(r: ScoreLineResult): SVGSVGElement {
+  const svg = document.createElementNS(SVG, "svg");
+  svg.setAttribute("class", "roll");
+  const lenTicks = r.bars * r.meter.numerator * 12;
+  const ps = r.line.map((n) => n.pitch);
+  const lo = Math.min(...ps, 127) - 1, hi = Math.max(...ps, 0) + 1;
+  const W = 300, H = 72;
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  svg.setAttribute("preserveAspectRatio", "none");
+  svg.setAttribute("role", "img");
+  svg.setAttribute("aria-label", `${r.line.length} notes over ${r.bars} bars`);
+  for (let b = 1; b < r.bars; b++) {
+    const l = document.createElementNS(SVG, "line");
+    const x = (b / r.bars) * W;
+    l.setAttribute("class", "bar"); l.setAttribute("x1", String(x)); l.setAttribute("x2", String(x)); l.setAttribute("y1", "0"); l.setAttribute("y2", String(H));
+    svg.append(l);
+  }
+  const rowH = H / Math.max(1, hi - lo);
+  for (const n of r.line) {
+    const rect = document.createElementNS(SVG, "rect");
+    rect.setAttribute("class", "n");
+    rect.setAttribute("x", String((n.on / lenTicks) * W));
+    rect.setAttribute("width", String(Math.max(1.5, (n.dur / lenTicks) * W - 0.5)));
+    rect.setAttribute("y", String(H - (n.pitch - lo + 1) * rowH));
+    rect.setAttribute("height", String(Math.max(2, rowH - 0.5)));
+    svg.append(rect);
+  }
+  return svg;
+}
+
+function analysisList(lines: string[]): HTMLUListElement {
+  const ul = document.createElement("ul");
+  for (const t of lines) { const li = document.createElement("li"); li.textContent = t; ul.append(li); }
+  return ul;
+}
+
+/** The line now playing with what it does, A and B, and the lines offered side by side. */
+function drawLines() {
+  const playing = c.playingLine();
+  const la = $("lineAnalysis");
+  const key = playing ? `${c.ui.seed}:${playing.line.length}:${playing.line[0]?.pitch}:${c.ui.morphAmount}:${JSON.stringify(c.ui.shape)}` : "";
+  if (la.dataset.key !== key) {
+    la.replaceChildren();
+    if (playing) la.append(roll(playing), analysisList(c.describe()));
+    la.dataset.key = key;
+  }
+  const a = c.ui.lineA, b = c.ui.lineB;
+  $("abNote").textContent = a || b ? `A: ${a?.label ?? "not set"} · B: ${b?.label ?? "not set"}${c.ui.morphAmount !== null ? ` · playing ${Math.round(c.ui.morphAmount * 100)}% toward B` : ""}` : "";
+  ($("clearAB") as HTMLButtonElement).disabled = !a && !b;
+  for (const id of ["setA", "setB", "offerLines"]) ($(id) as HTMLButtonElement).disabled = !playing;
+  const box = $("offers");
+  const okey = c.offers.map((o) => o.id).join("\n") + `|${c.ui.seed}:${c.ui.morphAmount}`;
+  if (box.dataset.key === okey) return;
+  box.replaceChildren();
+  c.offers.forEach((o, i) => {
+    const card = document.createElement("div");
+    const on = o.seed === c.ui.seed && o.morph === c.ui.morphAmount;
+    card.className = on ? "offer on" : "offer";
+    const h = document.createElement("h3");
+    h.textContent = o.label;
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.textContent = on ? "Playing" : "Play this one";
+    btn.disabled = on;
+    btn.onclick = () => c.pickOffer(i);
+    card.append(h, roll(o.result), analysisList(c.describe(o.analysis)), btn);
+    box.append(card);
+  });
+  box.dataset.key = okey;
 }
 
 /** The score line models in the library, for the scores source. */

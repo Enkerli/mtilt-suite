@@ -1043,6 +1043,65 @@ describe("the scores source: lines from a model trained on public-domain scores"
     expect(c.choices.at(-1)!.offered[0]!.traits).toMatchObject({ folk: 1 });
   });
 
+  it("offers three lines side by side with what each does, and records the one picked", () => {
+    const { h, c } = ready();
+    c.chooseScoreModel(entry.file);
+    c.receive("enkerliLibraryItem", { file: entry.file, text: JSON.stringify(item) });
+    expect(c.lineAnalysis()!.notes).toBeGreaterThan(4);
+    c.offerLines();
+    expect(c.offers).toHaveLength(3);
+    expect(new Set(c.offers.map((o) => o.seed)).size).toBe(3);
+    expect(c.offers[0]!.analysis.density).toBeGreaterThan(0);
+    const playingBefore = h.last("gloriarpSetClip");
+    c.pickOffer(2);
+    expect(c.ui.seed).toBe(c.offers[2]!.seed);
+    expect(h.last("gloriarpSetClip")).not.toEqual(playingBefore);
+    const pick = c.choices.at(-1)!;
+    expect(pick).toMatchObject({ dimension: "line", signal: "pick", kept: c.offers[2]!.id });
+    expect(pick.offered).toHaveLength(3);
+    expect(pick.offered[0]!.traits).toHaveProperty("leapsTurnBack");
+    // Offering again brings three new seeds.
+    const seeds = c.offers.map((o) => o.seed);
+    c.offerLines();
+    expect(c.offers.map((o) => o.seed).some((x) => seeds.includes(x))).toBe(false);
+  });
+
+  it("morphs between two lines set aside, and keeps them in the session", () => {
+    const { h, c } = ready();
+    c.chooseScoreModel(entry.file);
+    c.receive("enkerliLibraryItem", { file: entry.file, text: JSON.stringify(item) });
+    c.setLine("A");
+    c.newTake();
+    c.setLine("B");
+    expect(c.ui.lineA!.label).toBe("seed 1");
+    expect(c.ui.lineB!.label).toBe("seed 2");
+    c.offerLines();
+    expect(c.offers.map((o) => o.morph)).toEqual([0.25, 0.5, 0.75]);
+    c.pickOffer(1);
+    expect(c.ui.morphAmount).toBe(0.5);
+    expect(c.choices.at(-1)!.kept).toMatch(/morph seed 1 to seed 2 at 0.5/);
+    const c2 = new Controller(fakeHost());
+    c2.receive("gloriarpSession", { settings: {}, ui: h.last("gloriarpUi"), live: null, pending: [], clip: null });
+    expect(c2.ui.lineB!.notes.length).toBeGreaterThan(4);
+    expect(c2.ui.morphAmount).toBe(0.5);
+    c.clearLines();
+    expect(c.ui.lineA).toBeNull();
+    expect(c.ui.morphAmount).toBeNull();
+  });
+
+  it("steers with the theory sliders, each a steering choice", () => {
+    const { h, c } = ready();
+    c.chooseScoreModel(entry.file);
+    c.receive("enkerliLibraryItem", { file: entry.file, text: JSON.stringify(item) });
+    const before = h.last("gloriarpSetClip");
+    c.setShape("motifs", 1);
+    c.setShape("motifs", 0.9);
+    expect(c.ui.shape.motifs).toBe(0.9);
+    expect(h.last("gloriarpSetClip")).not.toEqual(before);
+    expect(c.choices.filter((x) => x.signal === "slider")).toHaveLength(1);
+    expect(c.choices.at(-1)).toMatchObject({ dimension: "line", kept: "more: Motifs return" });
+  });
+
   it("asks for its model again when a session comes back", () => {
     const { h, c } = ready();
     c.chooseScoreModel(entry.file);
@@ -1073,6 +1132,17 @@ describe("the scores source: lines from a model trained on public-domain scores"
     expect((doc.getElementById("shaping") as HTMLElement).hidden).toBe(true);
     const opts = [...(doc.getElementById("scoreModel") as HTMLSelectElement).options].map((o) => o.textContent);
     expect(opts).toContain("Scores test (94 lines)");
+    // Choose the model; the line shows with its piano roll and analysis, and Offer three shows three cards.
+    const sel = doc.getElementById("scoreModel") as HTMLSelectElement;
+    sel.value = entry.file;
+    sel.dispatchEvent(new dom.window.Event("change"));
+    receive("enkerliLibraryItem", { file: entry.file, text: JSON.stringify(item) });
+    expect(doc.querySelector("#lineAnalysis svg.roll")).not.toBeNull();
+    expect(doc.querySelector("#lineAnalysis li")!.textContent).toMatch(/notes a beat/);
+    (doc.getElementById("offerLines") as HTMLButtonElement).click();
+    expect(doc.querySelectorAll("#offers .offer")).toHaveLength(3);
+    (doc.querySelector("#offers .offer button") as HTMLButtonElement).click();
+    expect(doc.querySelectorAll("#offers .offer.on")).toHaveLength(1);
     dom.window.close();
   });
 

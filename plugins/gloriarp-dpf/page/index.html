@@ -35,6 +35,14 @@
   .big label { font-weight:600; }
   #pads button { min-width:4.2em; padding:8px 6px; font-weight:600; }
   #pads button.on { background:var(--es-accent); color:var(--es-accent-fg); border-color:var(--es-accent); }
+  .roll { display:block; width:100%; height:72px; background:var(--es-bg-sunken); border:1px solid var(--es-border); border-radius:4px; }
+  .roll rect.n { fill:var(--es-accent); }
+  .roll line.bar { stroke:var(--es-border); stroke-width:1; }
+  #offers { display:grid; grid-template-columns:repeat(auto-fit, minmax(190px, 1fr)); gap:8px; margin-top:6px; }
+  .offer { border:1px solid var(--es-border); border-radius:var(--es-radius-sm); padding:6px; display:flex; flex-direction:column; gap:4px; }
+  .offer.on { border-color:var(--es-accent); }
+  .offer h3 { margin:0; font-size:var(--es-text-xs); font-weight:600; }
+  .offer ul, #lineAnalysis ul { margin:0; padding-left:16px; font-size:11px; color:var(--es-fg-muted); }
 </style>
 </head>
 <body>
@@ -80,6 +88,24 @@
     <label id="folkLabel" title="How much the lines lean to the folk tunes the model learned from; in between is a blend of the two">Scores <input type="range" id="folk" min="0" max="1" step="0.05" /> Folk</label>
     <button type="button" id="notThis" title="A new line; this one counts as one you moved on from, for tuning the model to your choices">Not this one</button>
     <span class="muted" id="scoresNote"></span>
+  </div>
+  <div id="scoresMore">
+    <div class="row" id="shapeRow" role="group" aria-label="Steering from melodic theory">
+      <span class="muted" title="Nudges from published principles of melody, not rules: the model still chooses">Lean toward</span>
+      <label title="After a large leap, a step back the other way (post-skip reversal)">Leaps turn back <input type="range" id="shape-turnBack" min="0" max="1" step="0.05" /></label>
+      <label title="A rise and fall over each pass">Phrase arch <input type="range" id="shape-arch" min="0" max="1" step="0.05" /></label>
+      <label title="Chord tones on the beats">Chord tones on beats <input type="range" id="shape-beatTones" min="0" max="1" step="0.05" /></label>
+      <label title="The figure of the bar before, as is or moved in pitch">Motifs return <input type="range" id="shape-motifs" min="0" max="1" step="0.05" /></label>
+    </div>
+    <div class="row">
+      <button type="button" id="offerLines" title="Three lines side by side, with what each does; with A and B set, three morphs from A toward B">Offer three</button>
+      <button type="button" id="setA" title="Set the line now playing aside as A">Set as A</button>
+      <button type="button" id="setB" title="Set the line now playing aside as B">Set as B</button>
+      <button type="button" id="clearAB">Clear A and B</button>
+      <span class="muted" id="abNote"></span>
+    </div>
+    <div id="lineAnalysis"></div>
+    <div id="offers"></div>
   </div>
   <div class="row" id="styleRow">
     <label>Style <select id="style"></select></label>
