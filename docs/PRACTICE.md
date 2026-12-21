@@ -123,8 +123,27 @@ local model the same way.
   (core/HeardNotes.hpp, copied on the audio thread, stamped on the wall clock, sent to the page as
   `takePlayerHeard`). MIDI still passes through untouched.
 - A browser (docs/excerpts/lab.html): Web MIDI where the browser has it (Brave, Chrome, Edge).
-- Everywhere: the computer keyboard (A to K, W E T Y U for the black keys, Z and X for octaves, Shift for
-  an accent).
+- Listening is through MIDI. The computer keyboard (A to K, W E T Y U for the black keys, Z and X for
+  octaves, Shift for an accent) is heard only with *Computer keyboard too* ticked, for trying it without
+  an instrument.
+
+## Seeing the line: the roll, the grid, the Grand Staff
+
+The roll is always there. Two more views can be shown under it, each with its own tick box:
+
+- **On the grid**: the player's own grid view (player.js's isomorphic layouts: Exquis in thirds, the
+  harmonic table, Wicki-Hayden, a square grid in fourths), so the line takes the shape it has under your
+  fingers on such a controller. Stopped, each of the line's notes is tinted and numbered in the order it
+  first comes. Playing, the note due now is lit, the next one ringed with a dashed line, and what you're
+  holding gets a dot in your colour. Tap a cell to hear it. It's offered where player.js is on the page
+  (the Take Player, the lab page).
+- **On a Grand Staff**: treble and bass staves, middle C on a ledger below the treble, notes from middle
+  C up on the treble and the rest on the bass. Notes sit where they fall in time, as on the roll, rather
+  than in engraved rhythm: heads are filled below two beats, a faint line shows how long each lasts, and
+  there are no beams, tuplets or rests. Spelling follows each chord's key (flats for F, B♭, E♭, A♭, D♭, G♭
+  and their relative minors, sharps otherwise), and an accidental lasts the bar. Your notes are ringed in
+  your colour beside the line's, and the reply is in its own colour. A groove has no staff. The clefs come
+  from the system's music symbols font (Apple Symbols on the Mac and iPad).
 
 A note's time is placed on the page's audio clock less the output latency, since the musicker plays to
 what they hear. *Timing and sound* has an offset for whatever is left.
