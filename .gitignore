@@ -32,3 +32,5 @@ __pycache__/
 /build/scores/
 /build/scores-test/
 /build/pdmx/
+/build/gmd/
+/build/drums/
