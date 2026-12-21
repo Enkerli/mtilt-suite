@@ -166,7 +166,10 @@ the piano bass), open model included. `evaluate.py` holds out whole composers, f
 per interval (lower is better). On the songs alone (336,865 held-out intervals, three minutes of training per fold
 in the cloud): the model 2.39, pattern counting over the intervals before (a variable-order Markov model, as in
 IDyOM) 3.67, each part's interval frequencies 3.86. The model also hears rhythm and chord, which the baselines
-don't, so part of the gap is the chord. The folds agree within 0.13 bits, so no one group of composers carries it.
+don't, so part of the gap is the chord. The folds agree within 0.13 bits, so no one group of composers carries it. On Alex's Mac with everything open (PDMX, the songs and the
+traditional tunes; 1,478,569 held-out intervals, open=1): the model 2.17, pattern counting 3.36, frequencies 3.92,
+the model ahead in all five folds (2.04 to 2.25). The retrained models: open 54% on intervals against 18% by chance,
+private (with folk) 55% against 16%.
 
 **Drums (Dec 21):** [tools/drums](../tools/drums/README.md) trains a whole-kit model on the Groove MIDI Dataset
 (CC BY 4.0), with style, fills and busyness as settings. On held-out grooves, hits and silences cost 0.17 a cell
