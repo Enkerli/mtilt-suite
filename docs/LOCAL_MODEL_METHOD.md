@@ -161,6 +161,11 @@ marked as folk, and GloriArp blends from the scores to the folk tunes.
 side (or three morphs between two kept lines), and leans toward principles of melodic motion as gentle nudges.
 Picking one of three is recorded with all three and their numbers.
 
+**Drums (Dec 21):** [tools/drums](../tools/drums/README.md) trains a whole-kit model on the Groove MIDI Dataset
+(CC BY 4.0), with style, fills and busyness as settings. On held-out grooves, hits and silences cost 0.17 a cell
+against 0.29 guessing from each piece's rate at each step (hit F1 0.72); its own grooves have 15.7 hits a bar against
+17.2, the snare on 2 and 4 35% of the time against 42%. The model is shareable and comes with the suite.
+
 Next: tune it toward Alex's keeps and skips (preference tuning, as NotaGen does after pretraining), judged on a
 fixed set of prompts.
 

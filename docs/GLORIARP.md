@@ -181,6 +181,33 @@ subdivision (sixteenths or triplets), so lines stay on the beat. Both kinds of r
 model, part, seed, length and chords, so it can be played again for tuning the
 model to the musicker's choices; *Save these choices* keeps them.
 
+## Beats from the Groove dataset
+
+Added 2026-12-21, after Alex asked for drumbeats using several parts of a kit.
+In drums mode, choose **Beats from the Groove dataset** under *Take from*, then
+a model from the library.
+
+The model learned from the Groove MIDI Dataset (Google, CC BY 4.0): about 13
+hours of professional drummers on an electronic kit, 1,138 grooves in 4/4 with
+their own timing and loudness ([tools/drums](../tools/drums/README.md)). It
+plays nine kit pieces (kick, snare, closed and open hat, three toms, crash,
+ride) a sixteenth at a time, each hit with its loudness and how early or late
+it falls. The model comes with the suite, so no training is needed.
+
+- **Style**: the 18 styles the drummers labelled (rock, funk, jazz, latin,
+  hiphop, afrocuban and others), each with how many bars it learned from.
+- **Busy**: three steps, the corpus's own thirds; **Fewer ↔ More** fine-tunes it.
+- **Fill every**: a fill on the last bar of every 2, 4 or 8 bars, or never.
+- **Grid ↔ Feel**: how much of the drummers' timing and loudness to keep.
+- **Variation**, **Not this one**, **Keep take** as for the other sources.
+
+Under the controls, the groove playing shows as a drum grid (one row a kit
+piece, darker when louder) with what it does: hits a bar and which pieces,
+the snare's share on 2 and 4, the kick's on the beats, off-sixteenths, the
+hats or ride on eighths, and how far off the grid and how varied in loudness.
+*Offer three* shows three grooves side by side; the pick is recorded with all
+three and their numbers, as a rhythm choice.
+
 ## Its part in the harmony side of the suite
 
 The harmony side, roughly: **ProgGenie** writes and edits progressions;
