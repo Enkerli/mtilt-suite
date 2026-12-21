@@ -312,3 +312,33 @@ describe("note validation", () => {
     expect(validateMessage(makeNote("proggenie", { notes: [60], glideMs: -5 })).ok).toBe(false);
   });
 });
+
+// ── bar-plan (ensemble: what the band agreed for a coming bar) ───────────────
+
+import { makeBarPlan, type BarPlanBody } from "./index.js";
+
+describe("bar-plan validation", () => {
+  const plan: BarPlanBody = {
+    v: 1, bar: 3, steps: 16, chords: [{ symbol: "Em7", step: 0 }, { symbol: "A7", step: 8 }], next: "Dm7",
+    seed: 17, energy: 0.55, leader: "kit", follow: 0.75, fill: true,
+    accents: { kick: 257, snare: 4112, bass: 2441, keys: 9284 }, phrase: { at: 3, of: 4 }, style: "Funk",
+  };
+  const ok = (b: unknown) => validateMessage(makeMessage("gloriarp", "bar-plan", b as Record<string, unknown>)).ok;
+  it("accepts a plan as the band sends it, and a swung one", () => {
+    expect(validateMessage(makeBarPlan("gloriarp", plan)).ok).toBe(true);
+    expect(ok({ ...plan, steps: 12, chords: [{ symbol: "Dm7", step: 0 }], accents: { kick: 1, bass: 585 } })).toBe(true);
+  });
+  it("rejects a mask wider than the bar, a chord outside it, or a leader it doesn't know", () => {
+    expect(ok({ ...plan, accents: { kick: 2 ** 16 } })).toBe(false);
+    expect(ok({ ...plan, chords: [{ symbol: "Em7", step: 16 }] })).toBe(false);
+    expect(ok({ ...plan, chords: [] })).toBe(false);
+    expect(ok({ ...plan, leader: "vocals" })).toBe(false);
+  });
+  it("rejects energy or follow outside 0–1, a bad seed, a phrase that doesn't fit", () => {
+    expect(ok({ ...plan, energy: 1.5 })).toBe(false);
+    expect(ok({ ...plan, follow: -0.1 })).toBe(false);
+    expect(ok({ ...plan, seed: -1 })).toBe(false);
+    expect(ok({ ...plan, phrase: { at: 4, of: 4 } })).toBe(false);
+    expect(ok({ ...plan, fill: "yes" })).toBe(false);
+  });
+});

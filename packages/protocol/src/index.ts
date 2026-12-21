@@ -48,6 +48,9 @@ export const MESSAGE_TYPES = [
   // performance: play notes on an instrument (e.g. a progression/gesture/clip
   // source driving Vane). Distinct from `param` (timbre) — this is what sounds.
   "note",
+  // ensemble (docs/BAND.md): what a band agreed for a coming bar, sent ahead
+  // of it so other players can fit in. No pitches; each player places its own.
+  "bar-plan",
 ] as const;
 export type MessageType = (typeof MESSAGE_TYPES)[number];
 
@@ -286,6 +289,50 @@ export interface NoteBody {
   glideMs?: number;
 }
 
+/** The parts a bar plan names as its leader. */
+export const BAND_PARTS = ["kit", "bass", "keys"] as const;
+export type BandPart = (typeof BAND_PARTS)[number];
+
+/**
+ * What a band agreed for one coming bar (`type: "bar-plan"`), sent ahead of it
+ * (about 140 ms in Motifs Band) so every player can fit in. The band layer in
+ * `@enkerli/learner` (band.ts) makes these.
+ *
+ * Steps are the bar's grid (16 for sixteenths, 12 for triplet eighths). Every
+ * accent is a mask over those steps, leftmost = LSB (step i = bit i), one per
+ * part or kit piece: `kick`, `snare`, `bass`, `keys` as the band sends them,
+ * and any other name a player adds.
+ */
+export interface BarPlanBody {
+  v: 1;
+  /** Bar number from the start of the take, 0-based. */
+  bar: number;
+  /** Steps in the bar, 1–64 (4/4 today: 16 or 12). */
+  steps: number;
+  /** The bar's chords, each from its starting step, in order. */
+  chords: Array<{ symbol: string; step: number }>;
+  /** The next bar's first chord. */
+  next: string;
+  /** 0 to 2³²−1: the same seed and plan give the same bar. */
+  seed: number;
+  /** 0–1. */
+  energy: number;
+  leader: BandPart;
+  /** 0–1: how often the others follow the leader. */
+  follow: number;
+  fill: boolean;
+  accents: Record<string, number>;
+  /** Where the bar sits in its phrase. */
+  phrase?: { at: number; of: number };
+  /** The feel's name, as the band calls it ("Funk", "Swing"…). */
+  style?: string;
+}
+
+/** A bar plan, ahead of its bar (`type: "bar-plan"`). */
+export function makeBarPlan(from: AppId, body: BarPlanBody, opts: MakeOpts = {}): SuiteMessage {
+  return makeMessage(from, "bar-plan", body as unknown as Record<string, unknown>, opts);
+}
+
 function newId(): string {
   const uuid = (globalThis as { crypto?: { randomUUID?: () => string } })
     .crypto?.randomUUID?.();
@@ -446,9 +493,42 @@ export function validateMessage(x: unknown): ValidationResult {
         if (b.glideMs !== undefined && !(typeof b.glideMs === "number" && (b.glideMs as number) >= 0))
           err("body.glideMs: non-negative number required");
         break;
+      case "bar-plan":
+        validateBarPlanBody(b, err);
+        break;
     }
   }
   return { ok: errors.length === 0, errors };
+}
+
+function validateBarPlanBody(b: Record<string, unknown>, err: (m: string) => void): void {
+  const unit = (x: unknown) => typeof x === "number" && x >= 0 && x <= 1;
+  if (b.v !== 1) err("body.v: 1 required");
+  if (!Number.isInteger(b.bar) || (b.bar as number) < 0) err("body.bar: integer ≥ 0 required");
+  const steps = b.steps as number;
+  const stepsOk = Number.isInteger(steps) && steps >= 1 && steps <= 64;
+  if (!stepsOk) err("body.steps: integer 1–64 required");
+  if (!Array.isArray(b.chords) || b.chords.length === 0) err("body.chords: non-empty array required");
+  else (b.chords as unknown[]).forEach((c, i) => {
+    if (!isPlainObject(c) || typeof c.symbol !== "string" || c.symbol.length === 0) err(`body.chords[${i}].symbol: non-empty string required`);
+    else if (!Number.isInteger(c.step) || (c.step as number) < 0 || (stepsOk && (c.step as number) >= steps))
+      err(`body.chords[${i}].step: integer within the bar's steps required`);
+  });
+  if (typeof b.next !== "string" || b.next.length === 0) err("body.next: the next chord's symbol required");
+  if (!Number.isInteger(b.seed) || (b.seed as number) < 0 || (b.seed as number) > 0xffffffff) err("body.seed: integer 0–4294967295 required");
+  if (!unit(b.energy)) err("body.energy: number 0–1 required");
+  if (!unit(b.follow)) err("body.follow: number 0–1 required");
+  if (!(BAND_PARTS as readonly string[]).includes(b.leader as string)) err(`body.leader: one of ${BAND_PARTS.join("|")} required`);
+  if (typeof b.fill !== "boolean") err("body.fill: boolean required");
+  if (!isPlainObject(b.accents)) err("body.accents: object of masks required");
+  else for (const [k, m] of Object.entries(b.accents)) {
+    if (!Number.isInteger(m) || (m as number) < 0 || (stepsOk && (m as number) >= 2 ** steps))
+      err(`body.accents.${k}: mask over the bar's steps required (leftmost = LSB)`);
+  }
+  if (b.phrase !== undefined && !(isPlainObject(b.phrase) && Number.isInteger(b.phrase.at) && Number.isInteger(b.phrase.of)
+      && (b.phrase.of as number) >= 1 && (b.phrase.at as number) >= 0 && (b.phrase.at as number) < (b.phrase.of as number)))
+    err("body.phrase: {at, of} with 0 ≤ at < of required");
+  if (b.style !== undefined && typeof b.style !== "string") err("body.style: string required");
 }
 
 const UNIT_SET = new Set<string>(PARAM_UNITS);

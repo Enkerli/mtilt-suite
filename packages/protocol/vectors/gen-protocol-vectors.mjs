@@ -114,6 +114,23 @@ const CASES = [
       type: "note", body: { notes: [60, 64, 67], velocity: 100, durationMs: 500 },
     },
   },
+  // ── ensemble (docs/BAND.md) ──
+  {
+    name: "bar-plan: drums lead, bar 4 of Dm7 | G7 | Cmaj7 | Em7 A7, two chords, a fill",
+    msgId: 11,
+    chunkBytes: 200,
+    message: {
+      protocol: "enkerli-suite", v: 1, id: "vec-bar-plan-trio",
+      from: "gloriarp", to: "*", sentAt: "2026-12-21T12:00:00Z",
+      type: "bar-plan",
+      body: {
+        v: 1, bar: 3, steps: 16, chords: [{ symbol: "Em7", step: 0 }, { symbol: "A7", step: 8 }], next: "Dm7",
+        seed: 17, energy: 0.55, leader: "kit", follow: 0.75, fill: true,
+        accents: { kick: 257, snare: 4112, bass: 2441, keys: 9284 },
+        phrase: { at: 3, of: 4 }, style: "Funk",
+      },
+    },
+  },
 ];
 
 const vectors = CASES.map((c) => ({

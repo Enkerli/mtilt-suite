@@ -285,6 +285,14 @@ gains a headless reader for its items.
   (headless), Consort's performance.
 - Depends on: the model branch for the score model's shape options.
 
+### E. The band (built 2026-12-21, on `band/ensemble`)
+
+Parts that listen to each other: drums, bass and keys plan each bar together, follow a leader as much
+as Follow says, and publish a `bar-plan` (chords, next chord, energy, leader, accents) ahead of each
+bar, as the contract other pieces can play to. A musicker's rhythm profile blends in with My style.
+In `@enkerli/learner` (`band.ts`, `bandprofile.ts`), `@enkerli/protocol` (`bar-plan`), GloriArp's
+*The band* and `msuite band`. See [BAND.md](BAND.md).
+
 **Why A first:** it is the spine the others hang on. Once lines are library
 items with chord relations, B adds grooves in the same way, C is one more
 input to it, and D steers it. It also gives the Take Player its first

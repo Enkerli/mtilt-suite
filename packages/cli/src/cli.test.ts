@@ -110,3 +110,23 @@ describe("--midi-out (subprocess, captured to a file)", () => {
     expect(off).toBe(on);
   }, 10000);
 });
+
+describe("msuite band: the band's plans as bar-plan messages", () => {
+  it("prints one valid bar-plan a bar, with --plans as the last flag before a pipe", async () => {
+    const { validateMessage } = await import("@enkerli/protocol");
+    const r = await run(["band", "Dm7 | G7 | Cmaj7 | Em7 A7", "--leader", "bass", "--plans"], 8000);
+    expect(r.code).toBe(0);
+    const lines = r.stdout.trim().split("\n").map((l) => JSON.parse(l));
+    expect(lines).toHaveLength(4);
+    for (const m of lines) expect(validateMessage(m)).toEqual({ ok: true, errors: [] });
+    expect(lines[3].body).toMatchObject({ bar: 3, leader: "bass", chords: [{ symbol: "Em7", step: 0 }, { symbol: "A7", step: 8 }], next: "Dm7" });
+  });
+
+  it("sends each plan ahead of its bar with --live", async () => {
+    const t0 = Date.now();
+    const r = await run(["band", "Dm7 | G7", "--bars", "2", "--bpm", "240", "--plans", "--live"], 8000);
+    expect(r.code).toBe(0);
+    expect(r.stdout.trim().split("\n")).toHaveLength(2);
+    expect(Date.now() - t0).toBeGreaterThanOrEqual(1000);   // bar 2 starts 1.5 s in at 240 bpm, its plan 140 ms before
+  });
+});
