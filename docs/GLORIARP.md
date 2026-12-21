@@ -150,12 +150,15 @@ so it plays over ProgGenie's chords as well as anything typed.
 
 - **Busy** and **Range**: three steps each, the corpus's own thirds.
 - **Key**: major or minor lines; *From the chords* reads the first chord.
+- **Scores ↔ Folk** (a model that also learned the folk tunes): how much the
+  lines lean to the folk tunes; in between is a blend.
 - **Variation**: how adventurous each note choice is.
 - **Bars** and **Changes over**: one line per pass, a new line each pass.
 - **Not this one**: a new line, recorded as one moved on from.
 - **Keep take** keeps the line, recorded as kept.
 
-Repeated notes are held back as it plays. Both kinds of record name the line by
+Repeated notes are held back as it plays, and each beat keeps to one
+subdivision (sixteenths or triplets), so lines stay on the beat. Both kinds of record name the line by
 model, part, seed, length and chords, so it can be played again for tuning the
 model to the musicker's choices; *Save these choices* keeps them.
 

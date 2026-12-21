@@ -147,6 +147,13 @@ major or minor, busy and wide as settings. It trains on the Mac, goes to the sui
 ("Lines from public-domain scores"). The trainer reports, on lines it never saw, how often it guesses the next
 step against always guessing the commonest one, and its repeated-note and chord-tone rates against the real lines.
 
+First run on Alex's Mac (Dec 20): on held-out lines it guessed when the next note comes 78% of the time
+(30% always guessing the commonest), the interval 54% (17%) and the length 91% (82%); its lines repeat a note 1%
+of the time, against 19% in the real ones, with about as many chord tones (80% and 81%).
+
+**Folk tunes added (Dec 21):** the Nottingham Music Database and O'Neill's, read from ABC, train the same model
+marked as folk, and GloriArp blends from the scores to the folk tunes.
+
 Next: tune it toward Alex's keeps and skips (preference tuning, as NotaGen does after pretraining), judged on a
 fixed set of prompts.
 
