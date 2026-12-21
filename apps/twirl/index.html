@@ -2346,12 +2346,17 @@ function onSuiteMessage(m) {
   if (!chordOpts.follow) return;
   if (m.type === "chord") followChord(notesOfChordMessage(m.body));
   else if (m.type === "progression" && typeof m.body.prog === "string" && m.body.prog.trim()) {
-    const prog = m.body.prog.trim().slice(0, 400);
-    state.walkChords = prog; state.walkWay = "chords"; $("walkWay").value = "chords";
-    if (!state.walk) $("walkBtn").click();
-    syncWalkChords();
-    toast(`Walk through chords: ${prog}`);
+    walkThrough(m.body.prog);
   }
+}
+/** Walk goes through these chords (a progression another piece sent, or ProgGenie kept in the library), turning Walk on. */
+function walkThrough(chords, title) {
+  const prog = String(chords).trim().slice(0, 400);
+  if (!prog) return;
+  state.walkChords = prog; state.walkWay = "chords"; $("walkWay").value = "chords";
+  if (!state.walk) $("walkBtn").click();
+  syncWalkChords();
+  toast(title ? `Walk through ${title}: ${prog}` : `Walk through chords: ${prog}`);
 }
 /** Change the chord choices (and show, keep and act on them). */
 function setChordOpts(o, save = true) {
@@ -4462,7 +4467,18 @@ function abcOfItem(o, path, byPath) {
  * kept (docs/ECOSYSTEM.md, lines everywhere). Null for anything else.
  */
 function abcOfLine(o) { return ABC.abcOfLineItem(o); }
-/** Files as { path, text } → the tunes in them: .abc (and .txt that reads as abc) books, library items holding abc, and lines kept in the library. */
+/**
+ * A progression ProgGenie kept in the library (a `progression` item, format
+ * `proggenie-progression`, its chords in facets.chords) → { title, chords, key },
+ * for Walk to go through (docs/ECOSYSTEM.md, one progression everywhere). Null for anything else.
+ */
+function progressionOfItem(o) {
+  if (!o || o.envelope !== "enkerli-library-item" || o.kind !== "progression") return null;
+  const chords = typeof o.facets?.chords === "string" ? o.facets.chords.trim() : "";
+  if (!chords) return null;
+  return { title: typeof o.title === "string" && o.title ? o.title : "Progression", chords, key: typeof o.facets.key === "string" ? o.facets.key : "" };
+}
+/** Files as { path, text } → the tunes in them: .abc (and .txt that reads as abc) books, library items holding abc, lines kept in the library, and ProgGenie's progressions (as entries with walk: chords). */
 function tunesFromFiles(files) {
   const byPath = new Map(files.map((f) => [f.path, f.text])), out = [];
   const seen = new Set();
@@ -4475,6 +4491,12 @@ function tunesFromFiles(files) {
   };
   for (const f of files) {
     if (/\.(abc|txt)$/i.test(f.path)) { if (isAbcText(f.text)) add(f.text, f.path); continue; }
+    if (/\.json$/i.test(f.path) && /"proggenie-progression"/.test(f.text)) {
+      let o; try { o = JSON.parse(f.text); } catch (_) { continue; }
+      const g = progressionOfItem(o);
+      if (g) out.push({ title: g.title, titles: [], walk: g.chords, key: g.key, from: f.path, text: "" });
+      continue;
+    }
     if (/\.json$/i.test(f.path) && /"abc"|vnd\.abc|"accompaniment-phrase"/i.test(f.text)) {
       let o; try { o = JSON.parse(f.text); } catch (_) { continue; }
       let text = abcOfItem(o, f.path, byPath) ?? abcOfLine(o);
@@ -7790,11 +7812,14 @@ async function openTuneFiles(fileList, fromFolder) {
   $("tunesFind").value = "";
   renderTunes();
   const n = found.length, k = tooBig.length;
-  if (n) toast(n === 1 ? "1 tune: tap it for a music box" : `${n} tunes: tap one for a music box`);
+  const w = found.filter((t) => t.walk).length;
+  if (n && w === n) toast(w === 1 ? "1 progression: tap it for Walk to go through" : `${w} progressions: tap one for Walk to go through`);
+  else if (n) toast(n === 1 ? "1 tune: tap it for a music box" : `${n} tunes: tap one for a music box` + (w ? `, or a progression for Walk` : ""));
   else if (!k) toast(fromFolder ? "No abc tunes in that folder" : "No abc tunes in those files", true);
   if (k) toast(k === 1 ? `Not opened: ${tooBig[0]} is over 100 MB` : `Not opened: ${k} files are over 100 MB`, true);
 }
 function tuneInfo(t) {
+  if (t.walk) return [`Walk: ${t.walk}`, t.key, t.from].filter(Boolean).join(" · ");
   return [t.rhythm, t.key && `K: ${t.key}`, t.meter && `M: ${t.meter}`, t.from].filter(Boolean).join(" · ");
 }
 function renderTunes() {
@@ -7802,13 +7827,15 @@ function renderTunes() {
   list.textContent = "";
   $("tunesFind").hidden = abcBook.length < 8;
   $("tunesOwnBtn").hidden = abcBook === OWN_TUNES;
-  const hits = q ? abcBook.filter((t) => ABC.abcTuneMatches(t, q, t.from)) : abcBook;
+  const walkMatches = (t) => q.toLowerCase().split(/\s+/).every((w) => `${t.title} ${t.walk} ${t.key}`.toLowerCase().includes(w));
+  const hits = q ? abcBook.filter((t) => (t.walk ? walkMatches(t) : ABC.abcTuneMatches(t, q, t.from))) : abcBook;
   for (const t of hits.slice(0, ABC_SHOWN)) {
     const b = document.createElement("button"); b.type = "button"; b.className = "tune";
     const name = document.createElement("strong"); name.textContent = t.title; name.dataset.i18n = "no";   // a tune's own title
     const info = document.createElement("small"); info.textContent = tuneInfo(t); info.dataset.i18n = "no";
     b.append(name, info);
     b.addEventListener("click", () => {
+      if (t.walk) { ensureAudio(); hint.hidden = true; syncPower(); walkThrough(t.walk, t.title); return; }
       const tune = boxTuneOf(t);
       if (!tune) return;
       ensureAudio(); hint.hidden = true; syncPower(); dropToy("musicbox", null, 1, tune);

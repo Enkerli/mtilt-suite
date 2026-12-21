@@ -3046,6 +3046,26 @@ describe.skipIf(!browser)("Twirl · the Music box plays lines kept in the librar
   });
 });
 
+describe.skipIf(!browser)("Twirl · Walk goes through ProgGenie's progressions from the library", () => {
+  it("lists a kept progression beside tunes, and a tap walks through its chords", async () => {
+    const { page, context, errors } = await openTwirl(browser);
+    await page.evaluate(() => { openShelf("tunes"); loops.splice(0).forEach(fadeOut); });
+    const prog = JSON.stringify({ envelope: "enkerli-library-item", envelopeVersion: 1, id: "g1", kind: "progression", format: "proggenie-progression", formatVersion: 1,
+      title: "Rainy turnaround", app: "proggenie", savedAt: "2026-12-21T00:00:00Z", facets: { key: "C major", chords: "Cmaj7 | Am7 | Dm7 | G7" }, payload: { prog: {} } });
+    await page.setInputFiles("#tunesFile", [
+      { name: "prog.json", mimeType: "application/json", buffer: Buffer.from(prog) },
+      { name: "line.json", mimeType: "application/json", buffer: Buffer.from(LINE_ITEM) },
+    ]);
+    await page.waitForFunction(() => abcBook.length === 2);
+    expect(await page.$$eval("#tuneList .tune strong", (els) => els.map((e) => e.textContent))).toEqual(["Rainy turnaround", "Scores line 1"]);
+    await page.click("#tuneList .tune >> nth=0");
+    const r = await page.evaluate(() => ({ way: state.walkWay, chords: state.walkChords, walk: state.walk, field: $("walkChords").value }));
+    expect(r).toEqual({ way: "chords", chords: "Cmaj7 | Am7 | Dm7 | G7", walk: true, field: "Cmaj7 | Am7 | Dm7 | G7" });
+    expect(errors).toEqual([]);
+    await context.close();
+  });
+});
+
 describe.skipIf(!browser)("Twirl · the Music box plays abc tunes (the Tunes tab)", () => {
   it("lists the tunes in abc files and library items, and a tune drops a music box that plays its notes and rhythm", async () => {
     const { page, context, errors } = await openTwirl(browser);
