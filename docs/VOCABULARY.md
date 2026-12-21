@@ -106,3 +106,21 @@ studies of sound and taste put it on the shared axes:
 
 Your answers decide from there: the starting place counts half at six answers and fades after, and once you have
 taught a taste on grooves, lines start from your grooves' place for it instead of from the studies.
+
+## The word book (built December 21)
+
+- **58 words**, up from 15, in the shared list (packages/learner/src/words.ts, mirrored in the Take Player, which
+  offers them all): timbre words from the studies above (bright, dark, warm, harsh, rough, thick, thin, hollow,
+  grainy, round, sparkling), groove words (heavy, light, laid back, pushing, driving, stiff, loose, in the pocket,
+  busy, sparse, fresh), music theory's motion (restless, settled, floating, soaring, circling, tense), felt emotions
+  from GEMS (nostalgic, tender, peaceful, joyful, powerful, sad, wondrous), and the tastes and textures. Each has its
+  Québec French label, found by either language: "chaud" is warm, "bien calé" is in the pocket. The French labels
+  are first guesses to check. A word not in the list is still kept as written.
+- **Each word's page** (packages/learner/src/wordbook.ts; GloriArp's Word book panel) shows, from your answers: how
+  many, about lines or grooves; its range (how many items you said were not at all, a bit, very, all in, and so much
+  it's good); whether that much worked; the settings it was said in; where it sits on the shared axes for lines and
+  for grooves; and its relatives, the words that order the same items alike or the other way (rank correlation over
+  at least three items said of with both). Relatives are found, never declared.
+- **Any word in the book** can be made the word for lines or for grooves from the panel.
+- **Not done yet:** playing a word's anchors from the book, and the book's page in the Take Player (it has the words
+  and saying them, not the page).
