@@ -45,7 +45,7 @@
   .roll rect.h { fill:var(--es-accent); }
   .roll text { font-size:7px; fill:var(--es-fg-muted); }
   .offer .wordPick { font-size:11px; margin-top:4px; }
-  #wordNote { margin:2px 0 6px; font-size:12px; }
+  #wordNote, #grooveWordNote { margin:2px 0 6px; font-size:12px; }
   .offer ul, #lineAnalysis ul, #grooveView ul { margin:0; padding-left:16px; font-size:11px; color:var(--es-fg-muted); }
 </style>
 </head>
@@ -103,6 +103,29 @@
       <button type="button" id="notThisBeat" title="A new groove; this one counts as one you moved on from">Not this one</button>
       <button type="button" id="offerGrooves" title="Three grooves side by side, with what each does">Offer three</button>
       <span class="muted" id="beatsNote"></span>
+    </div>
+    <div id="grooveWordsBox" role="group" aria-label="A word for these grooves">
+      <div class="row">
+        <label title="A word you'd say of these grooves: laid back, pushing, stiff, driving, cheesy… The model learns what you mean by it from your answers.">Word <input id="grooveWordName" list="grooveWordList" size="12" /></label>
+        <datalist id="grooveWordList"></datalist>
+        <label title="What the word is mostly about, if you know: those measures weigh more in what it learns. Your answers still decide which way.">Mostly about <select id="grooveWordHint"><option value="">your answers alone</option><option value="feel">feel: timing and loudness</option><option value="busyness">how busy and syncopated</option><option value="groove-surprise">how surprising it is to the model</option></select></label>
+      </div>
+      <div class="row">
+        <span class="muted">This groove is</span>
+        <button type="button" id="gwNot" data-amount="-1"></button>
+        <button type="button" id="gwBit" data-amount="0.33">a bit</button>
+        <button type="button" id="gwVery" data-amount="0.67">very</button>
+        <button type="button" id="gwAll" data-amount="1">all in</button>
+        <span class="muted">This much works here?</span>
+        <button type="button" id="gwNo">No</button>
+        <button type="button" id="gwYes">Yes</button>
+        <button type="button" id="gwGreat"></button>
+      </div>
+      <div class="row">
+        <label title="Plays many grooves and keeps the one at this place along the word: to the left the least so, to the right all in"><input type="checkbox" id="grooveSteerOn" /> Steer</label>
+        <span class="muted">less</span> <input type="range" id="grooveSteer" min="0" max="1" step="0.05" aria-label="Along the word" /> <span class="muted">all in</span>
+      </div>
+      <p class="muted" id="grooveWordNote"></p>
     </div>
     <div id="grooveView"></div>
     <div id="grooveOffers" class="offersGrid"></div>

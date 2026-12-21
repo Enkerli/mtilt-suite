@@ -60,7 +60,7 @@ import {
   playDrums, readDrumModel, looksLikeDrumModel, analyzeDrums, describeDrums, type DrumModel, type DrumResult, type DrumAnalysis,
   playDrumsHolding, grooveOf, wrapGroove, heldFromPatternItem, qurveValues, contourLine, followContour, contourWords,
   type ScoreModel, type ScoreLineResult, type Shape, type LineAnalysis, type LineNote,
-  readLineInModel, fitWord, HINTS, DEFAULT_HINTS, wordScore, wordAmount, heldBackAgreement, explainWord, pickAlong, sayWord, compareWord, findWord, wordId,
+  readLineInModel, fitWord, HINTS, DEFAULT_HINTS, LINE_HINTS, GROOVE_HINT_NAMES, readGrooveInModel, explainGrooveWord, GROOVE_TERMS, type DrumHit, wordScore, wordAmount, heldBackAgreement, explainWord, pickAlong, sayWord, compareWord, findWord, wordId,
   type LineReading, type LineSetting, type WordFit,
   type Choice, type ChoiceContext, type Gate, type Shaping, type ShapedNote, type LoopClip, type LearnerTake, type CapturedBar, type LearnerModel, type GenerateResult, type LiveState, type Mode, type ReplayResult,
 } from "@enkerli/learner";
@@ -202,6 +202,10 @@ export interface UiState {
   wordLines: Record<string, { line: LineNote[]; set: LineSetting }>;
   /** What each word is mostly about, by the musicker (wordmodel.ts HINTS); a word not here starts from DEFAULT_HINTS. */
   wordHints: Record<string, string[]>;
+  /** The same for the beats (drumwords.ts): the word, where to steer, and the grooves it was said of. */
+  grooveWord: string;
+  grooveWordSteer: number | null;
+  grooveLines: Record<string, { hits: DrumHit[]; bars: number; perPass: number; settings: DrumResult["settings"] }>;
   /** The drum groove model the beats source plays (tools/drums), by its library file, and its settings. */
   drumModel: ChosenScoreModel | null;
   drumStyle: string;
@@ -264,6 +268,7 @@ export const DEFAULT_UI: UiState = {
   bars: 4, seed: 1, variation: 0.25, wander: 0.5, pocket: 0.125, rhythm: "", gate: "as-played", slide: 0, rounds: 4, change: 0.25, loopCells: null, scoreModel: null, busy: 1, wide: 1, keyChoice: "auto", folk: 0,
   shape: { turnBack: 0.4, arch: 0, beatTones: 0.4, motifs: 0.3 }, lineA: null, lineB: null, morphAmount: null, contour: null,
   word: "cheesy", wordSteer: null, wordAnswers: [], wordLines: {}, wordHints: {},
+  grooveWord: "laid back", grooveWordSteer: null, grooveLines: {},
   drumModel: null, drumStyle: "funk", drumBusy: 1, drumNudge: 0, fillEvery: 4, feel: 1, holdVoice: "", holdUpi: "", outChannel: 0, evolve: true, names: {}, takeName: "",
   style: null, keepTakes: true, theme: "light", memory: [], idea: "", heardAs: [],
 };
@@ -444,6 +449,9 @@ export class Controller {
     if (!Array.isArray(this.ui.wordAnswers)) this.ui.wordAnswers = [];
     if (!this.ui.wordLines || typeof this.ui.wordLines !== "object") this.ui.wordLines = {};
     if (!this.ui.wordHints || typeof this.ui.wordHints !== "object") this.ui.wordHints = {};
+    if (typeof this.ui.grooveWord !== "string" || !this.ui.grooveWord.trim()) this.ui.grooveWord = DEFAULT_UI.grooveWord;
+    if (!(this.ui.grooveWordSteer === null || (this.ui.grooveWordSteer >= 0 && this.ui.grooveWordSteer <= 1))) this.ui.grooveWordSteer = null;
+    if (!this.ui.grooveLines || typeof this.ui.grooveLines !== "object") this.ui.grooveLines = {};
     const ct = this.ui.contour;
     this.ui.contour = ct && typeof ct === "object" && typeof ct.label === "string" && Array.isArray(ct.values) && ct.values.length >= 2
       && ct.values.every((v) => typeof v === "number" && v >= 0 && v <= 1) ? { label: ct.label, values: ct.values } : null;
@@ -1572,7 +1580,7 @@ export class Controller {
     const m = this.scoreModel;
     if (!m) return null;
     const id = wordId(this.ui.word);
-    const mine = this.ui.wordAnswers.filter((c) => c.signal === "word" && c.word === id);
+    const mine = this.ui.wordAnswers.filter((c) => c.signal === "word" && c.word === id && c.dimension === "line");
     const hints = this.wordHints();
     const key = `${this.ui.scoreModel?.file}|${id}|${mine.length}|${this.session.mode === "bass" ? "bass" : "melody"}|${hints.join(",")}`;
     if (this.fitCache?.key === key) return this.fitCache.fit;
@@ -1585,14 +1593,14 @@ export class Controller {
   /** What the word is mostly about: the musicker's hint, or the word's own default. */
   wordHints(): string[] {
     const id = wordId(this.ui.word);
-    return (this.ui.wordHints[id] ?? DEFAULT_HINTS[id] ?? []).filter((h) => h in HINTS);
+    return (this.ui.wordHints[id] ?? DEFAULT_HINTS[id] ?? []).filter((h) => (LINE_HINTS as readonly string[]).includes(h));
   }
 
   /** Sets what the word is mostly about ("" for nothing in particular). */
   setWordHint(hint: string): void {
     const id = wordId(this.ui.word);
     this.fitCache = null;
-    this.setUi({ wordHints: { ...this.ui.wordHints, [id]: hint && hint in HINTS ? [hint] : [] } }, { retake: this.ui.wordSteer !== null });
+    this.setUi({ wordHints: { ...this.ui.wordHints, [id]: hint && (LINE_HINTS as readonly string[]).includes(hint) ? [hint] : [] } }, { retake: this.ui.wordSteer !== null });
   }
 
   private wordItems(mine: readonly Choice[]) {
@@ -1611,7 +1619,7 @@ export class Controller {
   /** What the word has learned, for the page: answers, how many held back it guessed right, what goes with it, and the line playing. */
   wordStatus(): { word: string; answers: number; held: { right: number; of: number } | null; goesWith: string[]; playing: number | null; hint: string } {
     const id = wordId(this.ui.word);
-    const mine = this.ui.wordAnswers.filter((c) => c.signal === "word" && c.word === id);
+    const mine = this.ui.wordAnswers.filter((c) => c.signal === "word" && c.word === id && c.dimension === "line");
     const f = this.wordFit();
     const hint = this.wordHints().map((h) => HINTS[h]!.label).join(", ");
     if (!f) return { word: this.wordLabel(), answers: mine.length, held: null, goesWith: [], playing: null, hint };
@@ -1759,12 +1767,28 @@ export class Controller {
     try {
       const holds = this.ui.holdVoice && this.ui.holdUpi.trim() ? [{ voice: this.ui.holdVoice, upi: this.ui.holdUpi.trim() }] : [];
       const held = holds.length ? playDrumsHolding(m, holds, this.drumOptions(this.ui.seed)) : null;
-      const r = held ?? playDrums(m, this.drumOptions(this.ui.seed));
+      let r: DrumResult = held ?? playDrums(m, this.drumOptions(this.ui.seed));
       if (held?.notices.length) this.message = held.notices.join(" ");
+      this.grooveSteered = null;
+      const f = this.ui.grooveWordSteer !== null ? this.grooveWordFit() : null;
+      if (f && this.ui.grooveWordSteer !== null) {
+        // Steering along the word, as for lines: many grooves, and the one at the slider's place.
+        const n = this.ui.grooveWordSteer >= 0.95 ? 20 : 10;
+        const cands = Array.from({ length: n }, (_, j) => {
+          const seed = ((this.ui.seed * 131 + j * 7919) % 99991) + 1;
+          const res: DrumResult = j === 0 ? r : (holds.length ? playDrumsHolding(m, holds, this.drumOptions(seed)) : playDrums(m, this.drumOptions(seed)));
+          return { res, reading: this.grooveReading(res) };
+        });
+        this.groovePool = cands.map((x) => x.reading);
+        const got = pickAlong(f, cands, this.ui.grooveWordSteer);
+        r = got.pick.res;
+        this.grooveSteered = { word: f.word, at: this.ui.grooveWordSteer, of: n, rank: got.rank, beyond: got.score > f.top };
+      }
       this.take = this.drummed = r;
       this.lastLoop = r.loop;
       const a = analyzeDrums(r, m.spec.voices);
-      this.lastLine = { id: this.drumId(r), traits: { seed: r.settings.seed, busy: r.settings.busy, nudge: r.settings.nudge, fill: r.settings.fillEvery, feel: r.settings.feel, perBar: a.perBar, backbeat: a.backbeat, offSixteenths: a.offSixteenths } };
+      this.lastLine = { id: this.drumId(r) + (this.grooveSteered ? `:${this.grooveSteered.word} at ${this.grooveSteered.at}` : ""), traits: { seed: r.settings.seed, busy: r.settings.busy, nudge: r.settings.nudge, fill: r.settings.fillEvery, feel: r.settings.feel, perBar: a.perBar, backbeat: a.backbeat, offSixteenths: a.offSixteenths } };
+      this.playingGrooveId = this.lastLine.id;
       if (opts.send !== false) this.host.send("gloriarpSetClip", r.loop);
     } catch (e) {
       this.take = this.drummed = null;
@@ -1794,6 +1818,7 @@ export class Controller {
       const result = playDrums(m, this.drumOptions(seed));
       return { label: `Seed ${seed}`, seed, result, analysis: analyzeDrums(result, m.spec.voices), id: this.drumId(result) };
     });
+    this.groovePool = [...this.groovePool, ...this.drumOffers.map((o) => this.grooveReading(o.result))].slice(-48);
     this.drumOfferSeed = ((this.drumOfferSeed + 2) % 9999) + 1;
     this.onChange();
   }
@@ -1814,6 +1839,156 @@ export class Controller {
     this.lastLine = null;
     this.setUi({ seed: o.seed, takeName: "" }, { isNew: true });
     this.message = `Playing ${o.label.toLowerCase()}.`;
+  }
+
+  // ── Words for grooves (drumwords.ts) ────────────────────────────────────
+
+  private playingGrooveId = "";
+  grooveSteered: { word: string; at: number; of: number; rank: number; beyond: boolean } | null = null;
+  private groovePool: LineReading[] = [];
+  private grooveReadings = new Map<string, LineReading>();
+  private grooveFitCache: { key: string; fit: WordFit | null } | null = null;
+
+  /** Groove terms to offer: the suite's words said of rhythm and grooves, and the usual terms. */
+  grooveTerms(): string[] { return [...GROOVE_TERMS]; }
+
+  private grooveReading(r: DrumResult): LineReading {
+    return readGrooveInModel(this.drumModel!, r, this.ui.bars);
+  }
+
+  private grooveContext(): ChoiceContext {
+    return { ...(this.ui.idea ? { idea: this.ui.idea } : {}), tags: ["drums", "as a groove"] };
+  }
+
+  grooveWordLabel(): string {
+    const w = findWord(this.ui.grooveWord);
+    return w ? w.en : this.ui.grooveWord.trim().toLowerCase();
+  }
+
+  setGrooveWord(text: string): void {
+    const t = text.trim();
+    if (!t) return;
+    this.grooveFitCache = null;
+    this.setUi({ grooveWord: wordId(t), grooveWordSteer: null }, { retake: false });
+  }
+
+  grooveWordHints(): string[] {
+    const id = wordId(this.ui.grooveWord);
+    return (this.ui.wordHints[`groove:${id}`] ?? DEFAULT_HINTS[id] ?? []).filter((h) => GROOVE_HINT_NAMES.includes(h));
+  }
+
+  setGrooveWordHint(hint: string): void {
+    const id = wordId(this.ui.grooveWord);
+    this.grooveFitCache = null;
+    this.setUi({ wordHints: { ...this.ui.wordHints, [`groove:${id}`]: hint && GROOVE_HINT_NAMES.includes(hint) ? [hint] : [] } }, { retake: this.ui.grooveWordSteer !== null });
+  }
+
+  private grooveAnswers(): Choice[] {
+    const id = wordId(this.ui.grooveWord);
+    return this.ui.wordAnswers.filter((c) => c.signal === "word" && c.word === id && c.dimension === "rhythm");
+  }
+
+  private grooveItems(mine: readonly Choice[]) {
+    const m = this.drumModel!;
+    const ids = new Set(mine.flatMap((c) => c.offered.map((o) => o.id)));
+    return [...ids].flatMap((id) => {
+      const g = this.ui.grooveLines[id];
+      if (!g) return [];
+      const key = `${this.ui.drumModel?.file}|${id}`;
+      let reading = this.grooveReadings.get(key);
+      if (!reading) {
+        const res = { hits: g.hits, bars: g.bars, settings: g.settings } as unknown as DrumResult;
+        reading = readGrooveInModel(m, res, g.perPass);
+        this.grooveReadings.set(key, reading);
+      }
+      return [{ id, reading }];
+    });
+  }
+
+  grooveWordFit(): WordFit | null {
+    if (!this.drumModel) return null;
+    const mine = this.grooveAnswers();
+    const hints = this.grooveWordHints();
+    const key = `${this.ui.drumModel?.file}|${wordId(this.ui.grooveWord)}|${mine.length}|${hints.join(",")}`;
+    if (this.grooveFitCache?.key === key) return this.grooveFitCache.fit;
+    const fit = fitWord(this.ui.grooveWord, mine, this.grooveItems(mine), { here: this.grooveContext(), pool: this.groovePool, hints });
+    this.grooveFitCache = { key, fit };
+    return fit;
+  }
+
+  grooveWordStatus(): { word: string; answers: number; held: { right: number; of: number } | null; goesWith: string[]; playing: number | null; hint: string } {
+    const mine = this.grooveAnswers();
+    const hint = this.grooveWordHints().map((h) => HINTS[h]!.label).join(", ");
+    const f = this.drumModel ? this.grooveWordFit() : null;
+    if (!f) return { word: this.grooveWordLabel(), answers: mine.length, held: null, goesWith: [], playing: null, hint };
+    const items = this.grooveItems(mine);
+    const held = heldBackAgreement(this.ui.grooveWord, mine, items, { here: this.grooveContext(), pool: this.groovePool, hints: this.grooveWordHints() });
+    const g = this.playingGroove();
+    return {
+      word: this.grooveWordLabel(), answers: mine.length, held: held.of ? held : null,
+      goesWith: explainGrooveWord((r) => wordScore(f, r), items.map((x) => x.reading)),
+      playing: g ? wordAmount(f, this.grooveReading(g)) : null, hint,
+    };
+  }
+
+  private keepWordGroove(id: string, r: DrumResult): void {
+    const lines = { ...this.ui.grooveLines, [id]: { hits: r.hits, bars: r.bars, perPass: this.ui.bars, settings: r.settings } };
+    const ids = Object.keys(lines);
+    for (const old of ids.slice(0, Math.max(0, ids.length - 300))) delete lines[old];
+    this.ui.grooveLines = lines;
+  }
+
+  /** "This groove is not laid back (-1), a bit, very, all in (1)." */
+  sayOfGroove(amount: number): void {
+    const r = this.playingGroove();
+    if (!r || !this.playingGrooveId) return;
+    this.keepWordGroove(this.playingGrooveId, r);
+    this.ui.wordAnswers = [...this.ui.wordAnswers, sayWord({ id: this.playingGrooveId }, amount, { app: "gloriarp", word: this.ui.grooveWord, material: "groove", context: this.grooveContext(), at: this.now().toISOString() })];
+    this.choices.push(this.ui.wordAnswers.at(-1)!);
+    this.grooveFitCache = null;
+    const w = this.grooveWordLabel();
+    this.message = amount <= -1 ? `Noted: not ${w}.` : amount >= 1 ? `Noted: ${w}, all in.` : amount > 0.5 ? `Noted: very ${w}.` : `Noted: a bit ${w}.`;
+    this.saveUi();
+  }
+
+  grooveWorks(v: "no" | "yes" | "great"): void {
+    const r = this.playingGroove();
+    if (!r || !this.playingGrooveId) return;
+    this.keepWordGroove(this.playingGrooveId, r);
+    const c: Choice = {
+      at: this.now().toISOString(), app: "gloriarp", dimension: "rhythm", context: this.grooveContext(),
+      offered: [{ id: this.playingGrooveId, traits: { works: v === "no" ? 0 : v === "yes" ? 1 : 2 } }], kept: v === "no" ? null : this.playingGrooveId,
+      signal: v === "no" ? "cut" : "like", word: wordId(this.ui.grooveWord),
+    };
+    this.ui.wordAnswers = [...this.ui.wordAnswers, c];
+    this.choices.push(c);
+    this.message = v === "no" ? "Noted: this much doesn't work here." : v === "yes" ? "Noted: this much works here." : `Noted: so ${this.grooveWordLabel()} it's good.`;
+    this.saveUi();
+  }
+
+  grooveWordPick(i: number, most: boolean): void {
+    const o = this.drumOffers[i];
+    if (!o) return;
+    for (const x of this.drumOffers) this.keepWordGroove(x.id, x.result);
+    for (const x of this.drumOffers) {
+      if (x === o) continue;
+      const [more, less] = most ? [o, x] : [x, o];
+      const c = compareWord({ id: more.id }, { id: less.id }, { app: "gloriarp", word: this.ui.grooveWord, material: "groove", context: this.grooveContext(), at: this.now().toISOString() });
+      this.ui.wordAnswers = [...this.ui.wordAnswers, c];
+      this.choices.push(c);
+    }
+    this.grooveFitCache = null;
+    this.message = `Noted: ${o.label.toLowerCase()} is the ${most ? "most" : "least"} ${this.grooveWordLabel()} of the three.`;
+    this.saveUi();
+  }
+
+  steerGrooveWord(at: number | null): void {
+    if (at !== null && !this.grooveWordFit()) {
+      this.message = `Say how ${this.grooveWordLabel()} a few grooves are first: two answers or more.`;
+      this.onChange();
+      return;
+    }
+    this.setUi({ grooveWordSteer: at === null ? null : Math.max(0, Math.min(1, at)) }, { isNew: true });
   }
 
   // ── The mutating loop ────────────────────────────────────────────────────

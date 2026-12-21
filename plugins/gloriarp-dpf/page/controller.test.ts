@@ -1511,3 +1511,76 @@ describe("meandering: leaving and not coming back", () => {
     expect(c.wordHints()).toEqual([]);
   });
 });
+
+describe("words for grooves on the beats", () => {
+  const model = JSON.parse(readFileSync(join(__dirname, "../../../packages/learner/src/fixtures/drum-grooves-tiny.json"), "utf8"));
+  const item = { envelope: "enkerli-library-item", envelopeVersion: 1, id: "beef1234", kind: "style-model", format: "drum-groove-model", title: "Grooves test", savedAt: "", payload: model };
+  const entry = { file: "grooves-test-beef1234.json", id: "beef1234", kind: "style-model", format: "drum-groove-model", title: "Grooves test", savedAt: "", facets: { bars: 40 } };
+  const ready = () => {
+    const h = fakeHost();
+    const c = new Controller(h);
+    c.now = () => new Date(2026, 11, 21, 11, 0);
+    c.receive("gloriarpSession", { settings: {}, ui: { progression: "C | F | G | C", bars: 4, rounds: 1, keepTakes: false }, live: null, pending: [], clip: null });
+    c.setMode("drums");
+    c.receive("enkerliLibrary", { dir: "/lib", items: [entry] });
+    c.chooseDrumModel(entry.file);
+    c.receive("enkerliLibraryItem", { file: entry.file, text: JSON.stringify(item) });
+    return { h, c };
+  };
+
+  it("says a groove word, keeps it apart from line words, and steers once it has answers", () => {
+    const { h, c } = ready();
+    expect(c.grooveWordLabel()).toBe("laid back");
+    expect(c.grooveTerms()).toContain("pushing");
+    c.sayOfGroove(0.67);
+    expect(c.ui.wordAnswers.at(-1)).toMatchObject({ signal: "word", word: "laid back", amount: 0.67, dimension: "rhythm" });
+    c.steerGrooveWord(1);
+    expect(c.ui.grooveWordSteer).toBeNull();
+    // A listener for the test: laid back means a late snare. Plumbing only.
+    for (let k = 0; k < 5; k++) {
+      c.offerGrooves();
+      const late = c.drumOffers.map((o) => { const s = o.result.hits.filter((x) => x.voice === 1); return s.reduce((a, x) => a + x.off, 0) / Math.max(1, s.length); });
+      c.grooveWordPick(late.indexOf(Math.max(...late)), true);
+    }
+    c.setGrooveWordHint("feel");
+    expect(c.grooveWordHints()).toEqual(["feel"]);
+    expect(c.wordHints()).toEqual([]); // the line word's hints are its own
+    const st = c.grooveWordStatus();
+    expect(st.answers).toBe(11);
+    expect(st.hint).toBe("feel: timing and loudness");
+    c.steerGrooveWord(1);
+    expect(c.grooveSteered).toMatchObject({ word: "laid back", of: 20 });
+    expect(h.last("gloriarpSetClip").notes.every((n: CapturedNote) => n.ch === 10)).toBe(true);
+    c.newTake();
+    expect(c.choices.at(-1)!.offered[0]!.id).toMatch(/:laid back at 1$/);
+    // The line word sees none of these.
+    c.setMode("melody");
+    expect(c.wordStatus().answers).toBe(0);
+  });
+
+  it("shows the groove word box on the built page", async () => {
+    // @ts-ignore: jsdom ships no types here; the test only needs JSDOM.
+    const { JSDOM } = await import("jsdom");
+    const dom = new JSDOM(readFileSync(WEBUI, "utf8"), {
+      runScripts: "dangerously",
+      beforeParse(w: any) { w.TextEncoder = TextEncoder; w.__ENKERLI__ = { framework: "test", post: () => {} }; },
+    });
+    const doc = dom.window.document;
+    const receive = (dom.window as any).__ENKERLI__.receive;
+    receive("gloriarpSession", { settings: {}, ui: { progression: "C | F" }, live: null, pending: [], clip: null });
+    (doc.querySelector('#modes button[data-mode="drums"]') as HTMLButtonElement).click();
+    receive("enkerliLibrary", { dir: "/lib", items: [entry] });
+    (doc.querySelector('#source input[value="beats"]') as HTMLInputElement).click();
+    const sel = doc.getElementById("drumModel") as HTMLSelectElement;
+    sel.value = entry.file;
+    sel.dispatchEvent(new dom.window.Event("change"));
+    receive("enkerliLibraryItem", { file: entry.file, text: JSON.stringify(item) });
+    expect(doc.getElementById("gwNot")!.textContent).toBe("not laid back");
+    expect([...doc.querySelectorAll("#grooveWordList option")].map((o) => (o as HTMLOptionElement).value)).toContain("stiff");
+    (doc.getElementById("gwVery") as HTMLButtonElement).click();
+    expect(doc.getElementById("grooveWordNote")!.textContent).toMatch(/1 answer so far/);
+    (doc.getElementById("offerGrooves") as HTMLButtonElement).click();
+    expect(doc.querySelectorAll("#grooveOffers .offer .wordPick")).toHaveLength(6);
+    dom.window.close();
+  });
+});

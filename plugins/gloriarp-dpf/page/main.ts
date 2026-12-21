@@ -183,6 +183,20 @@ holdUpi.onchange = () => c.setUi({ holdUpi: holdUpi.value.trim(), ...(c.ui.holdV
 serpePattern.onchange = () => { const f = serpePattern.value; serpePattern.value = ""; c.holdPattern(f); };
 $("notThisBeat").onclick = () => c.newTake();
 $("offerGrooves").onclick = () => c.offerGrooves();
+const grooveWordName = $<HTMLInputElement>("grooveWordName"), grooveWordHint = $<HTMLSelectElement>("grooveWordHint");
+const grooveSteer = $<HTMLInputElement>("grooveSteer"), grooveSteerOn = $<HTMLInputElement>("grooveSteerOn");
+$("grooveWordList").replaceChildren(...c.grooveTerms().map((w) => new Option(w, w)));
+grooveWordName.onchange = () => c.setGrooveWord(grooveWordName.value);
+grooveWordHint.onchange = () => c.setGrooveWordHint(grooveWordHint.value);
+for (const id of ["gwNot", "gwBit", "gwVery", "gwAll"]) {
+  const b = $<HTMLButtonElement>(id);
+  b.onclick = () => c.sayOfGroove(Number(b.dataset.amount));
+}
+$("gwNo").onclick = () => c.grooveWorks("no");
+$("gwYes").onclick = () => c.grooveWorks("yes");
+$("gwGreat").onclick = () => c.grooveWorks("great");
+grooveSteerOn.onchange = () => c.steerGrooveWord(grooveSteerOn.checked ? Number(grooveSteer.value) : null);
+grooveSteer.onchange = () => { if (grooveSteerOn.checked) c.steerGrooveWord(Number(grooveSteer.value)); };
 outCh.onchange = () => c.setUi({ outChannel: Number(outCh.value) });
 const sources = [...document.querySelectorAll<HTMLInputElement>('input[name="source"]')];
 for (const r of sources) r.onchange = () => { if (r.checked) c.setUi({ source: r.value as Source }); };
@@ -557,8 +571,9 @@ function drawBeats() {
     if (g && m) view.append(drumGrid(g, m.spec.voices), analysisList(c.grooveAnalysis()));
     view.dataset.key = vkey;
   }
+  drawGrooveWords(!!g);
   const box = $("grooveOffers");
-  const okey = c.drumOffers.map((o) => o.id).join("\n") + `|${c.ui.seed}`;
+  const okey = c.drumOffers.map((o) => o.id).join("\n") + `|${c.ui.seed}:${c.ui.grooveWord}`;
   if (box.dataset.key === okey) return;
   box.replaceChildren();
   c.drumOffers.forEach((o, i) => {
@@ -572,7 +587,13 @@ function drawBeats() {
     btn.textContent = on ? "Playing" : "Play this one";
     btn.disabled = on;
     btn.onclick = () => c.pickGroove(i);
-    card.append(h, drumGrid(o.result, m!.spec.voices), analysisList(c.grooveAnalysis(o.result)), btn);
+    const most = document.createElement("button"), least = document.createElement("button");
+    most.type = least.type = "button";
+    most.className = least.className = "wordPick";
+    most.textContent = `Most ${c.grooveWordLabel()}`; least.textContent = `Least ${c.grooveWordLabel()}`;
+    most.onclick = () => c.grooveWordPick(i, true);
+    least.onclick = () => c.grooveWordPick(i, false);
+    card.append(h, drumGrid(o.result, m!.spec.voices), analysisList(c.grooveAnalysis(o.result)), btn, most, least);
     box.append(card);
   });
   box.dataset.key = okey;
@@ -695,6 +716,31 @@ function drawWords(playing: boolean) {
   const s = c.steered;
   if (s) parts.push(s.beyond ? `Steering: the most ${w} of ${s.of} lines, past any you rated.` : `Steering: ${s.rank + 1} of ${s.of} lines, least to most ${w}.`);
   $("wordNote").textContent = parts.join(" ");
+}
+
+/** The word box for grooves, as for lines. */
+function drawGrooveWords(playing: boolean) {
+  const w = c.grooveWordLabel();
+  if (document.activeElement !== grooveWordName) grooveWordName.value = w;
+  grooveWordHint.value = c.grooveWordHints()[0] ?? "";
+  $("gwNot").textContent = `not ${w}`;
+  $("gwGreat").textContent = `So ${w} it's good`;
+  for (const id of ["gwNot", "gwBit", "gwVery", "gwAll", "gwNo", "gwYes", "gwGreat"]) ($(id) as HTMLButtonElement).disabled = !playing;
+  const st = c.grooveWordStatus();
+  const steering = c.ui.grooveWordSteer !== null;
+  grooveSteerOn.checked = steering;
+  grooveSteerOn.disabled = !st.held && st.answers < 2;
+  if (document.activeElement !== grooveSteer) grooveSteer.value = String(c.ui.grooveWordSteer ?? 0.5);
+  grooveSteer.disabled = !steering;
+  const parts: string[] = [];
+  parts.push(st.answers ? `${st.answers} answer${st.answers === 1 ? "" : "s"} so far.` : `Say how ${w} a few grooves are, or pick the most and least ${w} of three, and the model learns what you mean by it.`);
+  if (st.hint) parts.push(`What weighs more: ${st.hint}.`);
+  if (st.held) parts.push(`Guessed ${st.held.right} of ${st.held.of} held back right (half is chance).`);
+  if (st.goesWith.length) parts.push(`The more ${w} grooves here tend to have ${st.goesWith.join(", ")}.`);
+  if (st.playing !== null) parts.push(`This one: ${amountWords(st.playing, w)}, by its guess.`);
+  const s = c.grooveSteered;
+  if (s) parts.push(s.beyond ? `Steering: the most ${w} of ${s.of} grooves, past any you rated.` : `Steering: ${s.rank + 1} of ${s.of} grooves, least to most ${w}.`);
+  $("grooveWordNote").textContent = parts.join(" ");
 }
 
 /** The score line models in the library, for the scores source. */
