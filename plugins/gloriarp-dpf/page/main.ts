@@ -152,6 +152,9 @@ $("offerLines").onclick = () => c.offerLines();
 $("setA").onclick = () => c.setLine("A");
 $("setB").onclick = () => c.setLine("B");
 $("clearAB").onclick = () => c.clearLines();
+const libQurve = $<HTMLSelectElement>("libQurve");
+libQurve.onchange = () => { const f = libQurve.value; libQurve.value = ""; c.followQurve(f); };
+$("dropContour").onclick = () => c.dropContour();
 const drumModel = $<HTMLSelectElement>("drumModel"), drumStyle = $<HTMLSelectElement>("drumStyle"), drumBusy = $<HTMLSelectElement>("drumBusy");
 const drumNudge = $<HTMLInputElement>("drumNudge"), fillEvery = $<HTMLSelectElement>("fillEvery"), feel = $<HTMLInputElement>("feel");
 drumModel.onchange = () => c.chooseDrumModel(drumModel.value);
@@ -602,7 +605,7 @@ function analysisList(lines: string[]): HTMLUListElement {
 function drawLines() {
   const playing = c.playingLine();
   const la = $("lineAnalysis");
-  const key = playing ? `${c.ui.seed}:${playing.line.length}:${playing.line[0]?.pitch}:${c.ui.morphAmount}:${JSON.stringify(c.ui.shape)}` : "";
+  const key = playing ? `${c.ui.seed}:${playing.line.length}:${playing.line[0]?.pitch}:${c.ui.morphAmount}:${JSON.stringify(c.ui.shape)}:${c.ui.contour?.label ?? ""}` : "";
   if (la.dataset.key !== key) {
     la.replaceChildren();
     if (playing) la.append(roll(playing), analysisList(c.describe()));
@@ -611,6 +614,14 @@ function drawLines() {
   const a = c.ui.lineA, b = c.ui.lineB;
   $("abNote").textContent = a || b ? `A: ${a?.label ?? "not set"} · B: ${b?.label ?? "not set"}${c.ui.morphAmount !== null ? ` · playing ${Math.round(c.ui.morphAmount * 100)}% toward B` : ""}` : "";
   ($("clearAB") as HTMLButtonElement).disabled = !a && !b;
+  const qs = c.libraryQurves(), qkeys = qs.map((e) => e.file).join("|");
+  if (libQurve.dataset.keys !== qkeys) {
+    libQurve.replaceChildren(new Option(qs.length ? "choose…" : "none kept yet", ""), ...qs.map((e) => new Option(e.title, e.file)));
+    libQurve.dataset.keys = qkeys;
+  }
+  libQurve.disabled = !qs.length;
+  ($("dropContour") as HTMLButtonElement).disabled = !c.ui.contour;
+  $("contourNote").textContent = c.ui.contour ? `Following “${c.ui.contour.label}”` : "";
   for (const id of ["setA", "setB", "offerLines"]) ($(id) as HTMLButtonElement).disabled = !playing;
   const box = $("offers");
   const okey = c.offers.map((o) => o.id).join("\n") + `|${c.ui.seed}:${c.ui.morphAmount}`;

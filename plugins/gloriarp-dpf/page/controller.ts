@@ -58,7 +58,7 @@ import {
   mutatingLoop, holdCells, fromLoopHold, DEFAULT_LOOP_RHYTHM, type LoopResult,
   playScoreLines, readScoreModel, looksLikeScoreModel, analyzeLine, describeAnalysis,
   playDrums, readDrumModel, looksLikeDrumModel, analyzeDrums, describeDrums, type DrumModel, type DrumResult, type DrumAnalysis,
-  playDrumsHolding, grooveOf, wrapGroove, heldFromPatternItem,
+  playDrumsHolding, grooveOf, wrapGroove, heldFromPatternItem, qurveValues, contourLine, followContour, contourWords,
   type ScoreModel, type ScoreLineResult, type Shape, type LineAnalysis,
   type Choice, type ChoiceContext, type Gate, type Shaping, type ShapedNote, type LoopClip, type LearnerTake, type CapturedBar, type LearnerModel, type GenerateResult, type LiveState, type Mode, type ReplayResult,
 } from "@enkerli/learner";
@@ -186,6 +186,8 @@ export interface UiState {
   lineA: LinePick | null;
   lineB: LinePick | null;
   morphAmount: number | null;
+  /** A qurve drawn in DrawnQurve that lines from the scores lean toward (docs/ECOSYSTEM.md, shape the line), or null. */
+  contour: { label: string; values: number[] } | null;
   /** The drum groove model the beats source plays (tools/drums), by its library file, and its settings. */
   drumModel: ChosenScoreModel | null;
   drumStyle: string;
@@ -246,7 +248,7 @@ export const DEFAULT_SETTINGS: Settings = {
 export const DEFAULT_UI: UiState = {
   source: "learned", progression: "Dm7 | G7 | Cmaj7 | A7", follow: false, learnOver: "",
   bars: 4, seed: 1, variation: 0.25, wander: 0.5, pocket: 0.125, rhythm: "", gate: "as-played", slide: 0, rounds: 4, change: 0.25, loopCells: null, scoreModel: null, busy: 1, wide: 1, keyChoice: "auto", folk: 0,
-  shape: { turnBack: 0.4, arch: 0, beatTones: 0.4, motifs: 0.3 }, lineA: null, lineB: null, morphAmount: null,
+  shape: { turnBack: 0.4, arch: 0, beatTones: 0.4, motifs: 0.3 }, lineA: null, lineB: null, morphAmount: null, contour: null,
   drumModel: null, drumStyle: "funk", drumBusy: 1, drumNudge: 0, fillEvery: 4, feel: 1, holdVoice: "", holdUpi: "", outChannel: 0, evolve: true, names: {}, takeName: "",
   style: null, keepTakes: true, theme: "light", memory: [], idea: "", heardAs: [],
 };
@@ -304,6 +306,7 @@ export class Controller {
   private pendingDrum = "";
   /** A Serpe pattern being loaded from the library, to hold a kit piece to. */
   private pendingPattern = "";
+  private pendingQurve = "";
   /** The notes of the last take also kept as a groove. */
   private keptGrooveSig: string | null = null;
   private drumFile = "";
@@ -376,7 +379,8 @@ export class Controller {
       // The folder holds every piece's items; GloriArp keeps its own kinds, Serpe's patterns (to hold a kit piece to)
       // and ProgGenie's progressions (to play over).
       this.library = (Array.isArray(p?.items) ? p.items : []).filter((e: LibraryEntry) => entryKind(e) !== null
-        || (e.kind === "pattern" && e.format === "upi") || (e.kind === "progression" && typeof e.facets?.chords === "string"));
+        || (e.kind === "pattern" && e.format === "upi") || (e.kind === "progression" && typeof e.facets?.chords === "string")
+        || (e.kind === "qurve" && e.format === "drawnqurve-qurve"));
       this.libraryDir = typeof p?.dir === "string" ? p.dir : "";
     } else if (id === "enkerliLibrarySaved" || id === "gloriarpLibrarySaved") {
       this.message = p?.ok ? `Saved ${this.describeFile(p.file)} to the suite library.` : `Couldn't save to the library: ${p?.error ?? "unknown error"}`;
@@ -420,6 +424,9 @@ export class Controller {
     if (!okPick(this.ui.lineA)) this.ui.lineA = null;
     if (!okPick(this.ui.lineB)) this.ui.lineB = null;
     if (!(this.ui.morphAmount === null || (this.ui.morphAmount >= 0 && this.ui.morphAmount <= 1)) || !this.ui.lineA || !this.ui.lineB) this.ui.morphAmount = null;
+    const ct = this.ui.contour;
+    this.ui.contour = ct && typeof ct === "object" && typeof ct.label === "string" && Array.isArray(ct.values) && ct.values.length >= 2
+      && ct.values.every((v) => typeof v === "number" && v >= 0 && v <= 1) ? { label: ct.label, values: ct.values } : null;
     const dm = this.ui.drumModel;
     if (!(dm && typeof dm === "object" && typeof dm.title === "string" && typeof dm.file === "string" && dm.file)) this.ui.drumModel = null;
     if (typeof this.ui.drumStyle !== "string") this.ui.drumStyle = DEFAULT_UI.drumStyle;
@@ -940,6 +947,25 @@ export class Controller {
     this.onChange();
   }
 
+  /** The qurves DrawnQurve kept in the library: shapes for lines from the scores to follow. */
+  libraryQurves(): LibraryEntry[] {
+    return this.library.filter((e) => e.kind === "qurve" && e.format === "drawnqurve-qurve");
+  }
+
+  /** Lines from the scores follow a qurve from the library: its rise and fall over each pass. */
+  followQurve(file: string): void {
+    if (!file) return;
+    this.pendingQurve = file;
+    this.host.send("enkerliLibraryLoad", { file });
+  }
+
+  /** Lines from the scores stop following the drawn shape. */
+  dropContour(): void {
+    this.setUi({ contour: null }, { retake: true });
+    this.message = "Lines from the scores go their own way again.";
+    this.onChange();
+  }
+
   libraryModels(): LibraryEntry[] {
     return this.library.filter((e) => entryKind(e) === "model");
   }
@@ -954,7 +980,7 @@ export class Controller {
 
   /** Asks the shell for the folder's items of GloriArp's kinds (models, styles, takes). */
   private listLibrary(): void {
-    this.host.send("enkerliLibraryList", { kinds: ["style-model", "clip", "pattern", "progression"] });
+    this.host.send("enkerliLibraryList", { kinds: ["style-model", "clip", "pattern", "progression", "qurve"] });
   }
 
   private titleOf(file: string): string {
@@ -965,13 +991,25 @@ export class Controller {
   private describeFile(file: string): string {
     const e = this.library.find((x) => x.file === file);
     if (!e) return `“${file}”`;
-    const word = e.kind === "progression" ? "the progression" : e.kind === "phrase" ? "the line" : e.kind === "pattern" ? (e.format === "mtilt-groove" ? "the groove" : "the pattern")
+    const word = e.kind === "qurve" ? "the qurve" : e.kind === "progression" ? "the progression" : e.kind === "phrase" ? "the line" : e.kind === "pattern" ? (e.format === "mtilt-groove" ? "the groove" : "the pattern")
       : { model: "the model", style: "the GloriArp style", take: "the take", scores: "the score line model", drums: "the drum groove model" }[entryKind(e) ?? "model"];
     return `${word} “${e.title}”`;
   }
 
   private libraryItem(file: string, text: unknown, error: unknown): void {
     if (typeof text !== "string") { this.message = `Couldn't open ${file}: ${String(error ?? "no text")}`; return; }
+    if (file === this.pendingQurve) {
+      this.pendingQurve = "";
+      let values: number[] | null = null;
+      try { values = qurveValues(JSON.parse(text)); } catch { /* unreadable: said below */ }
+      if (!values) { this.message = `${this.titleOf(file)} isn't a qurve GloriArp can follow.`; return; }
+      const label = this.titleOf(file);
+      this.setUi({ contour: { label, values: values.map((v) => Math.round(v * 1000) / 1000) } }, { retake: true });
+      this.message = `Lines from the scores now lean toward “${label}”, which ${contourWords(values)}`
+        + (this.ui.source === "scores" ? "." : ": choose lines from scores to hear it.")
+        + (this.ui.lineA && this.ui.lineB ? " It stands in for the morph between A and B while it's on." : "");
+      return;
+    }
     if (file === this.pendingPattern) {
       this.pendingPattern = "";
       let held = null;
@@ -1265,7 +1303,7 @@ export class Controller {
       const r = playScoreLines(m, {
         progression, bars: this.ui.bars, rounds: this.ui.rounds, mode: this.session.mode, seed: this.ui.seed,
         density: this.ui.busy, span: this.ui.wide, temperature: this.temperature(), folk: this.ui.folk,
-        shape: this.ui.shape, ...this.morphOption(this.ui.morphAmount),
+        shape: this.ui.shape, ...this.morphOption(this.ui.morphAmount, m),
         ...(this.ui.keyChoice !== "auto" ? { key: this.ui.keyChoice === "minor" ? 1 : 0 } : {}),
         ...this.outChannel(),
       });
@@ -1311,10 +1349,18 @@ export class Controller {
 
   private shapeText(): string {
     const sh = this.ui.shape;
-    return `turn ${sh.turnBack} arch ${sh.arch} beats ${sh.beatTones} motifs ${sh.motifs}`;
+    return `turn ${sh.turnBack} arch ${sh.arch} beats ${sh.beatTones} motifs ${sh.motifs}${this.ui.contour ? ` qurve ${this.ui.contour.label}` : ""}`;
   }
 
-  private morphOption(amount: number | null): { morph?: { a: LinePick["notes"]; b: LinePick["notes"]; amount: number } } {
+  private morphOption(amount: number | null, m: ScoreModel): { morph?: { a: LinePick["notes"]; b: LinePick["notes"]; amount: number } } {
+    const ct = this.ui.contour;
+    if (ct) {
+      const part = this.session.mode === "bass" ? "bass" : "melody";
+      return followContour(contourLine(ct.values, {
+        bars: this.ui.bars, rounds: this.ui.rounds, beats: 4, ticks: m.spec.ticks,
+        center: m.spec.center[part] ?? (part === "bass" ? 43 : 72), range: part === "bass" ? 7 : 12,
+      }));
+    }
     const { lineA: a, lineB: b } = this.ui;
     return amount !== null && a && b ? { morph: { a: a.notes, b: b.notes, amount } } : {};
   }
@@ -1359,7 +1405,7 @@ export class Controller {
       return;
     }
     const progression = this.ui.follow ? this.followedText() : this.ui.progression;
-    const morphing = !!(this.ui.lineA && this.ui.lineB);
+    const morphing = !!(this.ui.lineA && this.ui.lineB) && !this.ui.contour;
     if (!this.offerSeed || this.offerSeed < this.ui.seed) this.offerSeed = this.ui.seed;
     const plans = morphing
       ? [0.25, 0.5, 0.75].map((amount) => ({ seed: this.ui.seed, morph: amount as number | null, label: `${Math.round(amount * 100)}% toward B` }))
@@ -1371,7 +1417,7 @@ export class Controller {
           progression, bars: this.ui.bars, rounds: this.ui.rounds, mode: this.session.mode, seed: p.seed,
           density: this.ui.busy, span: this.ui.wide, temperature: this.temperature(), folk: this.ui.folk, shape: this.ui.shape,
           ...(this.ui.keyChoice !== "auto" ? { key: this.ui.keyChoice === "minor" ? 1 : 0 } : {}),
-          ...this.morphOption(p.morph), ...this.outChannel(),
+          ...this.morphOption(p.morph, m), ...this.outChannel(),
         });
         const label = p.label || `Seed ${p.seed}`;
         const id = `scores:${this.ui.scoreModel?.title ?? m.name}:${result.settings.part}:seed ${p.seed}:${this.ui.bars}x${this.ui.rounds}:${progression}`

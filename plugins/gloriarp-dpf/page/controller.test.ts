@@ -840,7 +840,7 @@ describe("the suite library's messages", () => {
     const h = fakeHost();
     const c = new Controller(h);
     c.start();
-    expect(h.last("enkerliLibraryList")).toEqual({ kinds: ["style-model", "clip", "pattern", "progression"] });
+    expect(h.last("enkerliLibraryList")).toEqual({ kinds: ["style-model", "clip", "pattern", "progression", "qurve"] });
     c.receive("enkerliLibrary", { dir: "/lib", items: [
       { file: "funk-aaaa1111.json", id: "aaaa1111", kind: "style-model", format: "gloriarp-style-model", title: "Funk", savedAt: "" },
       { file: "take-bbbb2222.json", id: "bbbb2222", kind: "clip", format: "learner-take", title: "Take", savedAt: "" },
@@ -1119,6 +1119,37 @@ describe("the scores source: lines from a model trained on public-domain scores"
     c.clearLines();
     expect(c.ui.lineA).toBeNull();
     expect(c.ui.morphAmount).toBeNull();
+  });
+
+  it("leans lines toward a qurve drawn in DrawnQurve, kept in the session (shape the line)", () => {
+    const { h, c } = ready();
+    const rise = Array.from({ length: 256 }, (_, i) => Math.round((i / 255) * 1e4) / 1e4);
+    const q = { file: "drawnqurve-qurve-rise.json", id: "qurve-rise", kind: "qurve", format: "drawnqurve-qurve", title: "Rising qurve", savedAt: "" };
+    c.receive("enkerliLibrary", { dir: "/lib", items: [entry, q] });
+    expect(c.libraryQurves().map((e) => e.file)).toEqual([q.file]);
+    c.chooseScoreModel(entry.file);
+    c.receive("enkerliLibraryItem", { file: entry.file, text: JSON.stringify(item) });
+    const pass = (r: { line: Array<{ on: number; pitch: number }> }) => {
+      const half = r.line.filter((x) => x.on % (16 * 12) < 8 * 12), late = r.line.filter((x) => x.on % (16 * 12) >= 8 * 12);
+      const avg = (xs: typeof half) => xs.reduce((t, x) => t + x.pitch, 0) / Math.max(1, xs.length);
+      return avg(late) - avg(half);
+    };
+    c.followQurve(q.file);
+    expect(h.last("enkerliLibraryLoad")).toEqual({ file: q.file });
+    c.receive("enkerliLibraryItem", { file: q.file, text: JSON.stringify({ envelope: "enkerli-library-item", kind: "qurve", format: "drawnqurve-qurve", title: q.title, payload: { values: rise } }) });
+    expect(c.ui.contour?.label).toBe("Rising qurve");
+    expect(c.message).toBe("Lines from the scores now lean toward “Rising qurve”, which rises.");
+    let gap = 0;
+    for (let k = 0; k < 4; k++) { gap += pass(c.playingLine()!); c.newTake(); }
+    expect(gap / 4).toBeGreaterThan(2);
+    const c2 = new Controller(fakeHost());
+    c2.receive("gloriarpSession", { settings: {}, ui: h.last("gloriarpUi"), live: null, pending: [], clip: null });
+    expect(c2.ui.contour?.values).toHaveLength(256);
+    c.dropContour();
+    expect(c.ui.contour).toBeNull();
+    c.followQurve(q.file);
+    c.receive("enkerliLibraryItem", { file: q.file, text: JSON.stringify({ kind: "qurve" }) });
+    expect(c.message).toBe("Rising qurve isn't a qurve GloriArp can follow.");
   });
 
   it("steers with the theory sliders, each a steering choice", () => {
