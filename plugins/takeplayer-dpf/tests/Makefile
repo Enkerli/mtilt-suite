@@ -2,8 +2,8 @@
 CXX ?= g++
 OUT = ../build/tests
 FLAGS = -std=c++17 -Wall -Wextra
-.PHONY: all core core-asan core-tsan host host-asan
-all: core core-asan core-tsan host host-asan
+.PHONY: all core core-asan core-tsan host host-asan heard heard-tsan
+all: core core-asan core-tsan host host-asan heard heard-tsan
 $(OUT):
 	mkdir -p $@
 core: core_test.cpp ../core/*.hpp ../../consort-dpf/core/TakeMessages.hpp | $(OUT)
@@ -12,6 +12,12 @@ core-asan: core_test.cpp ../core/*.hpp ../../consort-dpf/core/TakeMessages.hpp |
 	$(CXX) $(FLAGS) -O1 -g -fsanitize=address,undefined -fno-sanitize-recover $< -o $(OUT)/$@ -rdynamic -lpthread && $(OUT)/$@
 core-tsan: core_test.cpp ../core/*.hpp ../../consort-dpf/core/TakeMessages.hpp | $(OUT)
 	$(CXX) $(FLAGS) -O1 -g -fsanitize=thread $< -o $(OUT)/$@ -rdynamic -lpthread && $(OUT)/$@
+
+# The notes coming in, for the practice space (core/HeardNotes.hpp): plain, then two threads under TSan.
+heard: heard_test.cpp ../core/HeardNotes.hpp | $(OUT)
+	$(CXX) $(FLAGS) -O2 $< -o $(OUT)/$@ -lpthread && $(OUT)/$@
+heard-tsan: heard_test.cpp ../core/HeardNotes.hpp | $(OUT)
+	$(CXX) $(FLAGS) -O1 -g -fsanitize=thread $< -o $(OUT)/$@ -lpthread && $(OUT)/$@
 
 # Playing into the host (core/HostPlayback.hpp), block by block.
 host: host_test.cpp ../core/HostPlayback.hpp | $(OUT)
