@@ -67,3 +67,4 @@ export * from "./axes.js";
 export * from "./taste.js";
 export * from "./wordbook.js";
 export * from "./lexicon.js";
+export * from "./measures.js";
