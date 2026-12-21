@@ -63,6 +63,23 @@ with fewer answers, as answers about features are worth more than examples (Ragh
 The answers still decide which way the word goes and how much the rest counts. Meandering starts with Alex's
 hint; any word can take one or drop it.
 
+## Grooves (2026-12-21)
+
+Alex asked for groove terms. With *Beats from the Groove dataset* playing (drums mode), GloriArp has the same word
+box for grooves: say how much a groove has the word, whether that much works, pick the most and least of three,
+and steer from less to all in (10 grooves, 20 for all in).
+
+The drum model reads a groove a sixteenth at a time (`packages/learner/src/drumwords.ts`): the average of its
+inner state and its state at the end of each bar, how surprised it was by which pieces played and which didn't,
+and the groove's feel as heard, with Feel applied (how early or late the kick, the snare and the hats sit, how much
+the timing and the loudness vary, how much louder the beats are), and how busy and syncopated it is.
+
+The terms offered are laid back, pushing, driving, stiff, tight, loose, heavy, light, busy, sparse, swung and
+straight, with the suite's words said of grooves (funky, cheesy, unsettled, inspiring, muddy); any other word is
+welcome. *Mostly about* can point a word at its feel, at how busy it is, or at how surprising it is to the model;
+none is set in advance, since which a term is about is for Alex to say. Groove answers are kept apart from line
+answers, even for the same word.
+
 ## What a word is made of
 
 For each line (or groove), three things the model already computes:
