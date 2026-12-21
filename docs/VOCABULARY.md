@@ -60,6 +60,21 @@ place, as a guess labelled as one. "Sour" taught on timbres starts a melody gues
 answers on melodies then take over, and the guess fades as they come. Cross-dimension questions help too: of three
 lines, which goes with this groove's heaviness?
 
+### Built (December 21)
+
+In GloriArp, for lines, grooves and the chords lines play over (packages/learner/src/axes.ts):
+
+- Each axis is measured its own way per dimension, then read as a percentile among the last 80 lines or grooves
+  heard, so "brighter than most lines" can meet "brighter than most grooves". Chords are read on raw measures for now.
+- A word's place on the axes in a dimension comes from your answers there alone (amounts said and picks among
+  three), once five items or more have been answered about and some axis goes with the word clearly.
+- A word with a place in one dimension and none in the other can steer there from the guess alone. With answers in
+  both, steering blends the word's own fit with the guess; the guess counts half at six answers and fades after.
+- The word boxes say where the line or groove playing sits on the axes, what the word goes with here, and what it
+  carries from the other dimension, and steering says when it was partly guessed.
+
+Every measure is a first guess at what an axis means in a dimension, open to your correction.
+
 ## Directions to pick from
 
 1. **A word book with ranges** (I suggest starting here): gather the words above into the suite's word list, in
