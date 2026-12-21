@@ -47,6 +47,22 @@ the word), and the score model now reads a line as it plays it (`read: true`), w
 The test in `wordmodel.test.ts` uses a made-up listener (cheesy as "high"), so it proves the plumbing only. Whether
 cheesy works is for Alex's answers to show.
 
+## Meandering, and hints (2026-12-21)
+
+Alex: meandering is "probably more about 'leaving and not coming back' than just 'surprising'." So each reading
+now also measures leaving and coming back, pass by pass:
+
+- in the model's terms: how near its state comes again to where it has been (four notes back or more), and how
+  far its state ends from where it started;
+- in the notes: time spent more than a fourth away from the opening register, how far the last note is from the
+  first, how many pitches of the first half come back in the second, and how far the line drifts.
+
+A word can be told what it is mostly about (*Mostly about* in GloriArp): *leaving and not coming back*, or *how
+surprising it is to the model*. Those measures are pulled toward zero ten times less, so they can carry the word
+with fewer answers, as answers about features are worth more than examples (Raghavan, Madani and Jones, 2006).
+The answers still decide which way the word goes and how much the rest counts. Meandering starts with Alex's
+hint; any word can take one or drop it.
+
 ## What a word is made of
 
 For each line (or groove), three things the model already computes:
