@@ -21,6 +21,9 @@
 #ifdef __APPLE__
 // WKWebView, the same class (ConsortPageApple.hpp, .mm).
 #include "ConsortPageApple.hpp"
+#elif defined(_WIN32)
+// WebView2 and Win32 windows, the same class (ConsortPageWin32.hpp).
+#include "ConsortPageWin32.hpp"
 #else
 
 #include "DistrhoUtils.hpp"
@@ -364,6 +367,6 @@ inline bool consortIsStandaloneApp() { return false; }
 
 END_NAMESPACE_DISTRHO
 
-#endif // __APPLE__
+#endif // __APPLE__, _WIN32
 
 #endif // CONSORT_PAGE_HPP_INCLUDED

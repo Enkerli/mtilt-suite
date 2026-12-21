@@ -18,8 +18,10 @@ patch:
 	@[ -x $(ENKERLI_DPF)/patch-dpf.sh ] || git -C ../.. submodule update --init plugins/enkerli-dpf
 	@$(ENKERLI_DPF)/patch-dpf.sh dpf
 
+# On Windows the page is WebView2's (ConsortPageWin32.hpp): DGL's stub library
+# is all the UI needs there, as Twirl's.
 dgl: patch
-	$(MAKE) -C dpf/dgl USE_WEB_VIEW=true
+	$(MAKE) -C dpf/dgl $(if $(filter true,$(WINDOWS)),stub) USE_WEB_VIEW=true
 
 plugins: dgl
 	$(MAKE) all -C plugins/Consort

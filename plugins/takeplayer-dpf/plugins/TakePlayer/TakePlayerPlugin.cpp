@@ -245,8 +245,15 @@ private:
             path.truncate(path.rfind(DISTRHO_OS_SEP));
             path += "/resources";
         }
+       #ifdef DISTRHO_OS_WINDOWS
+        // file:///C:/…/resources/index.html: forward slashes, the drive's colon kept (as Twirl's).
+        path.replace('\\', '/');
+        path.urlEncode();
+        return "file:///" + path + "/index.html";
+       #else
         path.urlEncode();
         return "file://" + path + "/index.html";
+       #endif
 #endif
     }
 
