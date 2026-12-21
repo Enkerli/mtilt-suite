@@ -5,6 +5,7 @@ import { readSmfNotes } from "@enkerli/midi";
 import { looksLikeModel, validateModel } from "@enkerli/accompaniment";
 import type { CapturedBar, CapturedNote } from "@enkerli/learner";
 import { Controller, chordMask, fromBase64, pcsMask, portamentoOf, toBase64 } from "./controller";
+import { prettyChordText } from "@enkerli/theory";
 
 const FUNKA = join(__dirname, "../../../funka");
 const WEBUI = join(__dirname, "../WebUI/index.html");
@@ -839,7 +840,7 @@ describe("the suite library's messages", () => {
     const h = fakeHost();
     const c = new Controller(h);
     c.start();
-    expect(h.last("enkerliLibraryList")).toEqual({ kinds: ["style-model", "clip", "pattern"] });
+    expect(h.last("enkerliLibraryList")).toEqual({ kinds: ["style-model", "clip", "pattern", "progression"] });
     c.receive("enkerliLibrary", { dir: "/lib", items: [
       { file: "funk-aaaa1111.json", id: "aaaa1111", kind: "style-model", format: "gloriarp-style-model", title: "Funk", savedAt: "" },
       { file: "take-bbbb2222.json", id: "bbbb2222", kind: "clip", format: "learner-take", title: "Take", savedAt: "" },
@@ -1242,6 +1243,23 @@ describe("the beats source: whole-kit grooves from a model trained on the Groove
     expect(h.last("gloriarpSetClip")).not.toEqual(before);
     expect(c.choices.at(-1)).toMatchObject({ dimension: "rhythm", signal: "pick", kept: c.drumOffers[1]!.id });
     expect(c.choices.at(-1)!.offered[0]!.traits).toHaveProperty("backbeat");
+  });
+
+  it("plays over a progression ProgGenie kept in the library (one progression everywhere)", () => {
+    const { h, c } = ready();
+    const prog = { file: "prog-rain.json", id: "g1", kind: "progression", format: "proggenie-progression", title: "Rainy turnaround", savedAt: "",
+      facets: { key: "C major", chords: "Cmaj7 | Am7 | Dm7 | G7" } };
+    const bare = { file: "prog-bare.json", id: "g2", kind: "progression", format: "proggenie-progression", title: "No chords", savedAt: "" };
+    c.receive("enkerliLibrary", { dir: "/lib", items: [entry, prog, bare] });
+    expect(c.libraryProgressions().map((e) => e.file)).toEqual([prog.file]);
+    c.setUi({ follow: true });
+    c.playOverProgression(prog.file);
+    expect(c.ui.follow).toBe(false);
+    expect(c.ui.progression).toBe(prettyChordText("Cmaj7 | Am7 | Dm7 | G7"));
+    expect(h.last("gloriarpUi")).toMatchObject({ progression: c.ui.progression });
+    expect(c.message).toBe("Playing over Rainy turnaround (C major), from ProgGenie.");
+    c.playOverProgression("nope.json");
+    expect(c.ui.progression).toBe(prettyChordText("Cmaj7 | Am7 | Dm7 | G7"));
   });
 
   it("holds a kit piece to Serpe's pattern from the library, and the model plays the rest (full beats)", () => {

@@ -373,8 +373,10 @@ export class Controller {
     }
     else if (id === "fileOpened") this.openFile(p?.name ?? "", p?.b64 ?? "");
     else if (id === "enkerliLibrary" || id === "gloriarpLibrary") {
-      // The folder holds every piece's items; GloriArp keeps its own kinds, and Serpe's patterns (to hold a kit piece to).
-      this.library = (Array.isArray(p?.items) ? p.items : []).filter((e: LibraryEntry) => entryKind(e) !== null || (e.kind === "pattern" && e.format === "upi"));
+      // The folder holds every piece's items; GloriArp keeps its own kinds, Serpe's patterns (to hold a kit piece to)
+      // and ProgGenie's progressions (to play over).
+      this.library = (Array.isArray(p?.items) ? p.items : []).filter((e: LibraryEntry) => entryKind(e) !== null
+        || (e.kind === "pattern" && e.format === "upi") || (e.kind === "progression" && typeof e.facets?.chords === "string"));
       this.libraryDir = typeof p?.dir === "string" ? p.dir : "";
     } else if (id === "enkerliLibrarySaved" || id === "gloriarpLibrarySaved") {
       this.message = p?.ok ? `Saved ${this.describeFile(p.file)} to the suite library.` : `Couldn't save to the library: ${p?.error ?? "unknown error"}`;
@@ -924,6 +926,20 @@ export class Controller {
     this.host.send("enkerliLibraryLoad", { file });
   }
 
+  /** The progressions ProgGenie kept in the library, with their chords: one progression for every piece. */
+  libraryProgressions(): LibraryEntry[] {
+    return this.library.filter((e) => e.kind === "progression" && typeof e.facets?.chords === "string" && e.facets.chords !== "");
+  }
+
+  /** Plays over a progression from the library: its chords become Play over (the chord channel stops leading). */
+  playOverProgression(file: string): void {
+    const e = this.libraryProgressions().find((x) => x.file === file);
+    if (!e) return;
+    this.setUi({ progression: String(e.facets!.chords), follow: false }, { retake: true });
+    this.message = `Playing over ${e.title}${e.facets?.key ? ` (${e.facets.key})` : ""}, from ProgGenie.`;
+    this.onChange();
+  }
+
   libraryModels(): LibraryEntry[] {
     return this.library.filter((e) => entryKind(e) === "model");
   }
@@ -938,7 +954,7 @@ export class Controller {
 
   /** Asks the shell for the folder's items of GloriArp's kinds (models, styles, takes). */
   private listLibrary(): void {
-    this.host.send("enkerliLibraryList", { kinds: ["style-model", "clip", "pattern"] });
+    this.host.send("enkerliLibraryList", { kinds: ["style-model", "clip", "pattern", "progression"] });
   }
 
   private titleOf(file: string): string {
@@ -949,7 +965,7 @@ export class Controller {
   private describeFile(file: string): string {
     const e = this.library.find((x) => x.file === file);
     if (!e) return `“${file}”`;
-    const word = e.kind === "phrase" ? "the line" : e.kind === "pattern" ? (e.format === "mtilt-groove" ? "the groove" : "the pattern")
+    const word = e.kind === "progression" ? "the progression" : e.kind === "phrase" ? "the line" : e.kind === "pattern" ? (e.format === "mtilt-groove" ? "the groove" : "the pattern")
       : { model: "the model", style: "the GloriArp style", take: "the take", scores: "the score line model", drums: "the drum groove model" }[entryKind(e) ?? "model"];
     return `${word} “${e.title}”`;
   }
@@ -1494,8 +1510,9 @@ export class Controller {
     }
     try {
       const holds = this.ui.holdVoice && this.ui.holdUpi.trim() ? [{ voice: this.ui.holdVoice, upi: this.ui.holdUpi.trim() }] : [];
-      const r = holds.length ? playDrumsHolding(m, holds, this.drumOptions(this.ui.seed)) : playDrums(m, this.drumOptions(this.ui.seed));
-      if ("notices" in r && r.notices.length) this.message = r.notices.join(" ");
+      const held = holds.length ? playDrumsHolding(m, holds, this.drumOptions(this.ui.seed)) : null;
+      const r = held ?? playDrums(m, this.drumOptions(this.ui.seed));
+      if (held?.notices.length) this.message = held.notices.join(" ");
       this.take = this.drummed = r;
       this.lastLoop = r.loop;
       const a = analyzeDrums(r, m.spec.voices);

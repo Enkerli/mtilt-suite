@@ -125,6 +125,8 @@ chordCh.onchange = () => c.setSettings({ chordChannel: Number(chordCh.value) });
 follow.onchange = () => c.setUi({ follow: follow.checked });
 evolve.onchange = () => c.setUi({ evolve: evolve.checked }, { retake: false });
 progression.onchange = () => c.setUi({ progression: progression.value });
+const libProgression = $<HTMLSelectElement>("libProgression");
+libProgression.onchange = () => { const f = libProgression.value; libProgression.value = ""; c.playOverProgression(f); };
 learnOver.onchange = () => c.setUi({ learnOver: learnOver.value }, { retake: false });
 bars.onchange = () => c.setUi({ bars: Number(bars.value) });
 variation.onchange = () => c.setSlider("variation", Number(variation.value));
@@ -520,6 +522,14 @@ function drawBeats() {
     serpePattern.dataset.keys = pkeys;
   }
   serpePattern.disabled = !pats.length;
+  const progs = c.libraryProgressions();
+  const gkeys = progs.map((e) => e.file).join("|");
+  if (libProgression.dataset.keys !== gkeys) {
+    libProgression.replaceChildren(new Option(progs.length ? "choose…" : "none kept yet", ""),
+      ...progs.map((e) => new Option(`${e.title}: ${String(e.facets?.chords ?? "")}`, e.file)));
+    libProgression.dataset.keys = gkeys;
+  }
+  libProgression.disabled = !progs.length || c.ui.follow;
   $("beatsNote").textContent = m ? `Learned from ${m.trainedOn?.bars?.toLocaleString("en") ?? "?"} bars of the Groove MIDI Dataset (CC BY 4.0).` : models.length ? "" : "tools/drums puts a model here.";
   const g = c.playingGroove();
   for (const id of ["notThisBeat", "offerGrooves"]) ($(id) as HTMLButtonElement).disabled = !g;
