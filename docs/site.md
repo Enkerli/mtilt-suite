@@ -134,7 +134,7 @@ Put the modules you want on one page and wire them: a progression into GloriArp 
 The shared library
 One folder every piece reads and writes: takes, progressions, styles, your choices. Shared between the apps on an iPad, mirrored between devices through iCloud Drive, movable to another drive. Nothing is ever written over; edits and the trash are notes kept beside each item.
 
-<!-- download id=download base=https://mtilt.ca/downloads/ -->
+<!-- download id=download base=https://www.mtilt.ca/downloads/ -->
 Download and install
 The plug-ins and their small standalone apps, as installers: AU on a Mac, VST3 and CLAP everywhere, LV2 on Linux. Take the whole suite in one go, or one piece at a time. Nothing asks for an account.
 mac: Signed and notarized by Apple. Open the .pkg; Customize picks pieces and formats. Installer asks whether to install for all users or for you only. To remove it: Applications › MTILT Suite › Uninstall MTILT Suite.command (in your home folder's Applications if you chose for you only).
