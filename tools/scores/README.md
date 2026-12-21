@@ -124,6 +124,10 @@ build/lines-venv/bin/python tools/scores/evaluate.py open=1
 It takes five short trainings (`minutes=6` each by default), keeps none of the
 models, and saves `build/scores/eval/report.json`.
 
+First run, on the songs alone (Dec 21, three minutes a fold on a CPU, 336,865
+held-out intervals): the model 2.39 bits, pattern counting 3.67, frequencies
+alone 3.86. Each fold landed between 2.33 and 2.46 for the model.
+
 ## Staying on the beat
 
 When the model plays, a note starts on the beat, on a sixteenth or on a

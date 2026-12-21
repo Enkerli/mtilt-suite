@@ -161,6 +161,13 @@ marked as folk, and GloriArp blends from the scores to the folk tunes.
 side (or three morphs between two kept lines), and leans toward principles of melodic motion as gentle nudges.
 Picking one of three is recorded with all three and their numbers.
 
+**Songs and a fairer test (Dec 21):** `lieder.py` adds OpenScore Lieder (CC0; 1,255 songs, the sung line and
+the piano bass), open model included. `evaluate.py` holds out whole composers, five groups in turn, and reports bits
+per interval (lower is better). On the songs alone (336,865 held-out intervals, three minutes of training per fold
+in the cloud): the model 2.39, pattern counting over the intervals before (a variable-order Markov model, as in
+IDyOM) 3.67, each part's interval frequencies 3.86. The model also hears rhythm and chord, which the baselines
+don't, so part of the gap is the chord. The folds agree within 0.13 bits, so no one group of composers carries it.
+
 **Drums (Dec 21):** [tools/drums](../tools/drums/README.md) trains a whole-kit model on the Groove MIDI Dataset
 (CC BY 4.0), with style, fills and busyness as settings. On held-out grooves, hits and silences cost 0.17 a cell
 against 0.29 guessing from each piece's rate at each step (hit F1 0.72); its own grooves have 15.7 hits a bar against
