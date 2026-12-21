@@ -61,8 +61,10 @@ can lean from the scores to the folk tunes (the *Scores ↔ Folk* slider):
 - [O'Neill's Music of Ireland](https://trillian.mit.edu/~jc/music/book/ONeills/_1850/Copyright.html)
   (1850 tunes; the ABC transcriptions are GPL, with credit to the O'Neill's Project's transcribers).
 
-`abcread.py` reads the ABC. Tunes in 6/8 and other compound meters (the jigs)
-are left out for now, since the model counts beats in quarter notes. Tunes
+`abcread.py` reads the ABC. Jigs and other tunes in 6/8, 9/8 and 12/8 are read
+with the dotted quarter as the beat, so their eighths fall on the beat's
+thirds (a 12/8 feel when GloriArp plays them over a 4/4 host); `extract.py`
+reads PDMX's compound-time scores the same way. Tunes
 without chord symbols get chords from their own melody (major, minor or
 dominant 7th, every half bar). The model stays on this computer; sharing one
 trained on the GPL transcriptions would need that licence's terms.
