@@ -1157,3 +1157,105 @@ describe("the scores source: lines from a model trained on public-domain scores"
     expect(h.last("gloriarpSetClip").notes.every((n: CapturedNote) => n.pitch < 64)).toBe(true);
   });
 });
+
+describe("the beats source: whole-kit grooves from a model trained on the Groove MIDI Dataset", () => {
+  const model = JSON.parse(readFileSync(join(__dirname, "../../../packages/learner/src/fixtures/drum-grooves-tiny.json"), "utf8"));
+  const item = { envelope: "enkerli-library-item", envelopeVersion: 1, id: "beef1234", kind: "style-model", format: "drum-groove-model", title: "Grooves test", savedAt: "", payload: model };
+  const entry = { file: "grooves-test-beef1234.json", id: "beef1234", kind: "style-model", format: "drum-groove-model", title: "Grooves test", savedAt: "", facets: { bars: 40 } };
+
+  const ready = () => {
+    const h = fakeHost();
+    const c = new Controller(h);
+    c.now = () => new Date(2026, 11, 21, 0, 10);
+    c.receive("gloriarpSession", { settings: {}, ui: { progression: "C | F | G | C", bars: 4, rounds: 2, keepTakes: false }, live: null, pending: [], clip: null });
+    c.setMode("drums");
+    c.receive("enkerliLibrary", { dir: "/lib", items: [entry] });
+    c.chooseDrumModel(entry.file);
+    c.receive("enkerliLibraryItem", { file: entry.file, text: JSON.stringify(item) });
+    return { h, c };
+  };
+
+  it("opens a model from the library and plays a kit groove on channel 10", () => {
+    const { h, c } = ready();
+    expect(c.libraryDrums().map((e) => e.file)).toEqual([entry.file]);
+    expect(c.ui.source).toBe("beats");
+    expect(c.ui.drumModel).toEqual({ title: "Grooves test", file: entry.file });
+    const clip = h.last("gloriarpSetClip");
+    expect(clip.lengthQ).toBe(32);
+    expect(clip.notes.length).toBeGreaterThan(20);
+    expect(clip.notes.every((n: CapturedNote) => n.ch === 10)).toBe(true);
+    expect(new Set(clip.notes.map((n: CapturedNote) => n.pitch)).size).toBeGreaterThan(2);
+    expect(c.summary()).toContain("Grooves test");
+    expect(c.grooveAnalysis().length).toBeGreaterThan(2);
+  });
+
+  it("records grooves moved on from and kept as rhythm choices", () => {
+    const { h, c } = ready();
+    const first = h.last("gloriarpSetClip");
+    c.newTake();
+    expect(h.last("gloriarpSetClip")).not.toEqual(first);
+    expect(c.choices.at(-1)).toMatchObject({ dimension: "rhythm", signal: "skip", kept: null });
+    expect(c.choices.at(-1)!.offered[0]!.id).toMatch(/^beats:Grooves test:funk:seed 1:4x2:/);
+    const kept = c.keepTake()!;
+    expect(kept.facets).toMatchObject({ source: "beats", drumModel: "Grooves test" });
+  });
+
+  it("offers three grooves side by side and records the one picked", () => {
+    const { h, c } = ready();
+    c.offerGrooves();
+    expect(c.drumOffers).toHaveLength(3);
+    expect(new Set(c.drumOffers.map((o) => o.seed)).size).toBe(3);
+    const before = h.last("gloriarpSetClip");
+    c.pickGroove(1);
+    expect(c.ui.seed).toBe(c.drumOffers[1]!.seed);
+    expect(h.last("gloriarpSetClip")).not.toEqual(before);
+    expect(c.choices.at(-1)).toMatchObject({ dimension: "rhythm", signal: "pick", kept: c.drumOffers[1]!.id });
+    expect(c.choices.at(-1)!.offered[0]!.traits).toHaveProperty("backbeat");
+  });
+
+  it("puts every hit on the grid when Feel is all the way down", () => {
+    const { h, c } = ready();
+    c.setUi({ feel: 0 });
+    const notes = h.last("gloriarpSetClip").notes as CapturedNote[];
+    expect(notes.every((n) => Math.abs(n.start * 4 - Math.round(n.start * 4)) < 1e-6)).toBe(true);
+  });
+
+  it("plays nothing outside drums mode, and asks for its model again when a session comes back", () => {
+    const { h, c } = ready();
+    const h2 = fakeHost();
+    const c2 = new Controller(h2);
+    c2.receive("gloriarpSession", { settings: {}, ui: h.last("gloriarpUi"), live: null, pending: [], clip: h.last("gloriarpSetClip") });
+    expect(h2.last("enkerliLibraryLoad")).toEqual({ file: entry.file });
+    c.setMode("melody");
+    expect(c.playingGroove()).toBeNull();
+  });
+
+  it("shows the beats controls, a drum grid and three cards on the built page", async () => {
+    // @ts-ignore: jsdom ships no types here; the test only needs JSDOM.
+    const { JSDOM } = await import("jsdom");
+    const dom = new JSDOM(readFileSync(WEBUI, "utf8"), {
+      runScripts: "dangerously",
+      beforeParse(w: any) { w.TextEncoder = TextEncoder; w.__ENKERLI__ = { framework: "test", post: () => {} }; },
+    });
+    const doc = dom.window.document;
+    const receive = (dom.window as any).__ENKERLI__.receive;
+    receive("gloriarpSession", { settings: {}, ui: { progression: "C | F" }, live: null, pending: [], clip: null });
+    (doc.querySelector('#modes button[data-mode="melody"]') as HTMLButtonElement).click();
+    expect((doc.querySelector('#source input[value="beats"]') as HTMLInputElement).disabled).toBe(true);
+    (doc.querySelector('#modes button[data-mode="drums"]') as HTMLButtonElement).click();
+    receive("enkerliLibrary", { dir: "/lib", items: [entry] });
+    (doc.querySelector('#source input[value="beats"]') as HTMLInputElement).click();
+    expect((doc.getElementById("beatsBox") as HTMLElement).hidden).toBe(false);
+    const sel = doc.getElementById("drumModel") as HTMLSelectElement;
+    sel.value = entry.file;
+    sel.dispatchEvent(new dom.window.Event("change"));
+    receive("enkerliLibraryItem", { file: entry.file, text: JSON.stringify(item) });
+    expect(doc.querySelector("#grooveView svg.roll")).not.toBeNull();
+    expect([...(doc.getElementById("drumStyle") as HTMLSelectElement).options].length).toBeGreaterThan(3);
+    (doc.getElementById("offerGrooves") as HTMLButtonElement).click();
+    expect(doc.querySelectorAll("#grooveOffers .offer")).toHaveLength(3);
+    (doc.querySelector("#grooveOffers .offer button") as HTMLButtonElement).click();
+    expect(doc.querySelectorAll("#grooveOffers .offer.on")).toHaveLength(1);
+    dom.window.close();
+  });
+});

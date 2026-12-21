@@ -57,6 +57,7 @@ import {
   fromTap, fromSlider, wrapChoiceLog, emptyLog, tryChord, distinctItems,
   mutatingLoop, holdCells, fromLoopHold, DEFAULT_LOOP_RHYTHM, type LoopResult,
   playScoreLines, readScoreModel, looksLikeScoreModel, analyzeLine, describeAnalysis,
+  playDrums, readDrumModel, looksLikeDrumModel, analyzeDrums, describeDrums, type DrumModel, type DrumResult, type DrumAnalysis,
   type ScoreModel, type ScoreLineResult, type Shape, type LineAnalysis,
   type Choice, type ChoiceContext, type Gate, type Shaping, type ShapedNote, type LoopClip, type LearnerTake, type CapturedBar, type LearnerModel, type GenerateResult, type LiveState, type Mode, type ReplayResult,
 } from "@enkerli/learner";
@@ -112,8 +113,10 @@ export type Direction = "forward" | "reverse" | "pingpong";
  * GloriArp style from the suite library, or a mutating loop (loop.ts): chord
  * tones on a Serpe rhythm that repeat, and drift as much as Change says.
  */
-export type Source = "learned" | "replay" | "style" | "loop" | "scores";
-export const SOURCES: readonly Source[] = ["learned", "replay", "style", "loop", "scores"];
+export type Source = "learned" | "replay" | "style" | "loop" | "scores" | "beats";
+export const SOURCES: readonly Source[] = ["learned", "replay", "style", "loop", "scores", "beats"];
+/** One of the grooves offered side by side. */
+export interface DrumOffer { label: string; seed: number; result: DrumResult; analysis: DrumAnalysis; id: string }
 
 /** The score line model the scores source plays (tools/scores), by its library file. */
 export interface ChosenScoreModel { title: string; file: string }
@@ -182,6 +185,16 @@ export interface UiState {
   lineA: LinePick | null;
   lineB: LinePick | null;
   morphAmount: number | null;
+  /** The drum groove model the beats source plays (tools/drums), by its library file, and its settings. */
+  drumModel: ChosenScoreModel | null;
+  drumStyle: string;
+  drumBusy: number;
+  /** Fewer (−1) or more (1) hits than the busy step gives. */
+  drumNudge: number;
+  /** A fill on the last bar of every this many bars (0: none). */
+  fillEvery: number;
+  /** How much of the drummers' timing and loudness to keep: 0 on the grid, 1 as played. */
+  feel: number;
   /** 0: the mode's own (10 for drums, 1 otherwise). */
   outChannel: number;
   /** A new take each time a loop's worth of new bars has been learned. */
@@ -228,7 +241,8 @@ export const DEFAULT_SETTINGS: Settings = {
 export const DEFAULT_UI: UiState = {
   source: "learned", progression: "Dm7 | G7 | Cmaj7 | A7", follow: false, learnOver: "",
   bars: 4, seed: 1, variation: 0.25, wander: 0.5, pocket: 0.125, rhythm: "", gate: "as-played", slide: 0, rounds: 4, change: 0.25, loopCells: null, scoreModel: null, busy: 1, wide: 1, keyChoice: "auto", folk: 0,
-  shape: { turnBack: 0.4, arch: 0, beatTones: 0.4, motifs: 0.3 }, lineA: null, lineB: null, morphAmount: null, outChannel: 0, evolve: true, names: {}, takeName: "",
+  shape: { turnBack: 0.4, arch: 0, beatTones: 0.4, motifs: 0.3 }, lineA: null, lineB: null, morphAmount: null,
+  drumModel: null, drumStyle: "funk", drumBusy: 1, drumNudge: 0, fillEvery: 4, feel: 1, outChannel: 0, evolve: true, names: {}, takeName: "",
   style: null, keepTakes: true, theme: "light", memory: [], idea: "", heardAs: [],
 };
 
@@ -279,6 +293,14 @@ export class Controller {
   private scored: ScoreLineResult | null = null;
   /** The library file asked for as the score model, until it arrives. */
   private pendingScore = "";
+  /** The drum groove model, once read, the grooves last played from it, and the file asked for. */
+  drumModel: DrumModel | null = null;
+  private drummed: DrumResult | null = null;
+  private pendingDrum = "";
+  private drumFile = "";
+  /** The grooves offered side by side. */
+  drumOffers: DrumOffer[] = [];
+  private drumOfferSeed = 0;
   /** The library file asked for as the style source, until it arrives. */
   private pendingStyle = "";
   /** The take last kept in the library, so keeping it again unchanged writes nothing new. */
@@ -385,6 +407,14 @@ export class Controller {
     if (!okPick(this.ui.lineA)) this.ui.lineA = null;
     if (!okPick(this.ui.lineB)) this.ui.lineB = null;
     if (!(this.ui.morphAmount === null || (this.ui.morphAmount >= 0 && this.ui.morphAmount <= 1)) || !this.ui.lineA || !this.ui.lineB) this.ui.morphAmount = null;
+    const dm = this.ui.drumModel;
+    if (!(dm && typeof dm === "object" && typeof dm.title === "string" && typeof dm.file === "string" && dm.file)) this.ui.drumModel = null;
+    if (typeof this.ui.drumStyle !== "string") this.ui.drumStyle = DEFAULT_UI.drumStyle;
+    if (![0, 1, 2].includes(this.ui.drumBusy)) this.ui.drumBusy = 1;
+    if (!(this.ui.drumNudge >= -1 && this.ui.drumNudge <= 1)) this.ui.drumNudge = 0;
+    if (![0, 2, 4, 8].includes(this.ui.fillEvery)) this.ui.fillEvery = 4;
+    if (!(this.ui.feel >= 0 && this.ui.feel <= 1)) this.ui.feel = 1;
+    if (this.ui.drumModel && this.ui.drumModel.file !== this.drumFile) this.askDrumModel(this.ui.drumModel.file);
     // The model itself lives in the library; ask for it again.
     if (this.ui.scoreModel && this.ui.scoreModel.file !== this.scoreFile) this.askScoreModel(this.ui.scoreModel.file);
     const st = this.ui.style;
@@ -406,7 +436,7 @@ export class Controller {
     const pending: WireBar[] = p?.pending ?? [];
     if (pending.length) this.learnBars(pending, { quiet: true });
     // A session with nothing new keeps its take as it was saved (the plugin already plays it).
-    else if (p?.clip && (this.ui.source === "replay" ? this.heard.length : this.ui.source === "style" ? this.ui.style : this.ui.source === "loop" ? true : this.ui.source === "scores" ? this.scoreModel : this.session.model())) this.retake({ send: false });
+    else if (p?.clip && (this.ui.source === "replay" ? this.heard.length : this.ui.source === "style" ? this.ui.style : this.ui.source === "loop" ? true : this.ui.source === "scores" ? this.scoreModel : this.ui.source === "beats" ? this.drumModel : this.session.model())) this.retake({ send: false });
     this.sendChordMap();
   }
 
@@ -445,6 +475,7 @@ export class Controller {
         const text = new TextDecoder().decode(bytes);
         const parsed = (() => { try { return JSON.parse(text); } catch { return null; } })();
         if (looksLikeScoreModel(parsed)) { this.adoptScoreFile(parsed, name); return; }
+        if (looksLikeDrumModel(parsed)) { this.adoptDrumFile(parsed, name); return; }
         const style = readStyleText(text);
         if (style) {
           this.adoptStyle({ title: style.title || name.replace(/(\.style-model)?\.json$/i, ""), model: style.model });
@@ -513,7 +544,7 @@ export class Controller {
   /** A new take is a new thing, so it takes a name of its own again (blank: from the model's). */
   newTake(): void {
     // Moving on from a line from the scores without keeping it is a soft no to that line.
-    if (this.ui.source === "scores") this.recordLine("skip");
+    if (this.ui.source === "scores" || this.ui.source === "beats") this.recordLine("skip");
     this.setUi({ seed: (this.ui.seed % 9999) + 1, takeName: "" }, { isNew: true });
   }
 
@@ -524,7 +555,7 @@ export class Controller {
   forget(): void {
     this.session.forget();
     this.heard = [];
-    this.take = this.learned = this.replayed = this.styled = this.looped = this.scored = null;
+    this.take = this.learned = this.replayed = this.styled = this.looped = this.scored = this.drummed = null;
     this.saveLive();
     this.host.send("gloriarpSetClip", null);
     this.newName();
@@ -577,7 +608,7 @@ export class Controller {
     const smf = toBase64(this.takeBytes(t, name));
     const fromModel = t.source === "learned" ? this.savedModelId() : undefined;
     const item = wrapLearnerTake({ ...t, smf }, { name, ...(fromModel ? { fromModel } : {}) });
-    if (t.source === "scores" && !opts.quiet) this.recordLine("take");
+    if ((t.source === "scores" || t.source === "beats") && !opts.quiet) this.recordLine("take");
     item.facets = { ...item.facets, model: this.takeBase() };
     this.toLibrary(item);
     this.keptTake = { sig, id: item.id, title: name, base: this.takeBase() };
@@ -638,6 +669,7 @@ export class Controller {
   private takeBase(): string {
     if (this.ui.source === "loop") return this.loopRhythmText();
     if (this.ui.source === "scores") return this.ui.scoreModel?.title ?? "Scores";
+    if (this.ui.source === "beats") return `${this.ui.drumModel?.title ?? "Grooves"} ${this.ui.drumStyle}`;
     return this.ui.source === "style" && this.ui.style ? this.ui.style.title : this.modelName();
   }
   /** The take now playing, in the shape the library keeps. */
@@ -652,6 +684,14 @@ export class Controller {
     const shaped = { pocket, gate, slide, ...(rhythm.trim() ? { rhythm: rhythm.trim() } : {}) };
     const notes = (ns: Array<{ pitch: number; start: number; dur: number; vel: number }>) =>
       ns.map(({ pitch, start, dur, vel }) => ({ pitch, start, dur, vel }));
+    if (this.ui.source === "beats") {
+      const r = this.drummed;
+      if (!r || !this.ui.drumModel) return null;
+      return {
+        ...common, source: "beats", drumModel: this.ui.drumModel.title, drumStyle: r.settings.style, fillEvery: r.settings.fillEvery, feel: r.settings.feel,
+        notes: notes(r.notes), ticksPerBeat: r.ticksPerBeat, bars: r.bars, meter: r.meter,
+      };
+    }
     if (this.ui.source === "scores") {
       const r = this.scored;
       if (!r || !this.ui.scoreModel) return null;
@@ -816,7 +856,7 @@ export class Controller {
   }
 
   /** The titles of one kind of save in the library. */
-  private libraryTitles(kind: "model" | "style" | "take" | "scores"): string[] {
+  private libraryTitles(kind: "model" | "style" | "take" | "scores" | "drums"): string[] {
     return this.library.filter((e) => entryKind(e) === kind).map((e) => e.title);
   }
 
@@ -846,12 +886,27 @@ export class Controller {
   private describeFile(file: string): string {
     const e = this.library.find((x) => x.file === file);
     if (!e) return `“${file}”`;
-    const word = { model: "the model", style: "the GloriArp style", take: "the take", scores: "the score line model" }[entryKind(e) ?? "model"];
+    const word = { model: "the model", style: "the GloriArp style", take: "the take", scores: "the score line model", drums: "the drum groove model" }[entryKind(e) ?? "model"];
     return `${word} “${e.title}”`;
   }
 
   private libraryItem(file: string, text: unknown, error: unknown): void {
     if (typeof text !== "string") { this.message = `Couldn't open ${file}: ${String(error ?? "no text")}`; return; }
+    if (file === this.pendingDrum) {
+      this.pendingDrum = "";
+      try {
+        this.drumModel = readDrumModel(JSON.parse(text));
+        this.drumFile = file;
+        const title = this.titleOf(file) === file ? this.drumModel.name : this.titleOf(file);
+        const isNew = this.ui.drumModel?.file !== file;
+        const style = this.drumModel.spec.styles.includes(this.ui.drumStyle) ? this.ui.drumStyle : this.drumModel.spec.styles[0]!;
+        this.setUi({ drumModel: { title, file }, drumStyle: style, ...(isNew ? { source: "beats" as const, takeName: "" } : {}) }, { isNew });
+        if (isNew) this.message = `Playing grooves from “${title}”.`;
+      } catch (e) {
+        this.message = `Couldn't read ${this.titleOf(file)} as a drum groove model: ${(e as Error).message}`;
+      }
+      return;
+    }
     if (file === this.pendingScore) {
       this.pendingScore = "";
       try {
@@ -908,6 +963,10 @@ export class Controller {
       const h = heardPhrase(this.heard, this.session.mode, { maxBars: this.ui.bars });
       return h ? `Replaying the last ${h.bars} bar(s) heard (${h.notes.length} notes).` : "Nothing heard yet. Play a few bars with Listen on, and they come back over the chords.";
     }
+    if (this.ui.source === "beats") {
+      if (!this.drumModel) return "No drum model chosen yet. tools/drums makes one from the Groove MIDI Dataset and puts it in the suite library.";
+      return `Playing ${this.ui.drumStyle} grooves from “${this.ui.drumModel?.title ?? this.drumModel.name}” (learned from the Groove MIDI Dataset, CC BY 4.0).`;
+    }
     if (this.ui.source === "scores") {
       if (!this.scoreModel) return "No score model chosen yet. tools/scores trains one from public-domain scores and puts it in the suite library.";
       return `Playing lines from “${this.ui.scoreModel?.title ?? this.scoreModel.name}”, a model trained on public-domain scores.`;
@@ -943,7 +1002,8 @@ export class Controller {
     if (this.ui.source === "style") { this.styleTake(opts); return; }
     if (this.ui.source === "loop") { this.loopTake(opts); return; }
     if (this.ui.source === "scores") { this.scoresTake(opts); return; }
-    this.replayed = this.styled = this.looped = this.scored = null;
+    if (this.ui.source === "beats") { this.beatsTake(opts); return; }
+    this.replayed = this.styled = this.looped = this.scored = this.drummed = null;
     if (!this.session.model()) { this.take = this.learned = null; return; }
     const pitched = this.session.mode !== "drums";
     let frames;
@@ -971,7 +1031,7 @@ export class Controller {
 
   /** The bars just heard, played again over the chords the take is played over. */
   private replayTake(opts: { send?: boolean }): void {
-    this.learned = this.styled = this.looped = this.scored = null;
+    this.learned = this.styled = this.looped = this.scored = this.drummed = null;
     const mode = this.session.mode;
     const lo = this.ui.learnOver.trim();
     const heard = heardPhrase(this.heard, mode, { maxBars: this.ui.bars, ...(lo ? { learnOver: lo } : {}) });
@@ -1014,7 +1074,7 @@ export class Controller {
 
   /** A GloriArp style from the library, played over the chords the take is played over. */
   private styleTake(opts: { send?: boolean }): void {
-    this.learned = this.replayed = this.looped = this.scored = null;
+    this.learned = this.replayed = this.looped = this.scored = this.drummed = null;
     const st = this.ui.style;
     if (!st) { this.take = this.styled = null; return; }
     if (this.session.mode === "drums") {
@@ -1094,7 +1154,7 @@ export class Controller {
 
   /** Lines from the score model over the chords the take is played over. */
   private scoresTake(opts: { send?: boolean }): void {
-    this.learned = this.replayed = this.styled = this.looped = null;
+    this.learned = this.replayed = this.styled = this.looped = this.drummed = null;
     const m = this.scoreModel;
     if (!m) {
       this.take = this.scored = null;
@@ -1147,7 +1207,7 @@ export class Controller {
     const l = this.lastLine;
     if (!l) return;
     this.choices.push({
-      at: this.now().toISOString(), app: "gloriarp", dimension: "line", context: this.choiceContext(),
+      at: this.now().toISOString(), app: "gloriarp", dimension: l.id.startsWith("beats:") ? "rhythm" : "line", context: this.choiceContext(),
       offered: [{ id: l.id, traits: l.traits }], kept: signal === "skip" ? null : l.id, signal,
     });
     this.settling = null;
@@ -1294,6 +1354,127 @@ export class Controller {
     return t ? `Learned from ${t.lines.toLocaleString("en")} lines${folk ? `, ${folk.toLocaleString("en")} of them folk tunes` : " of public-domain scores"}${who ? `; most from ${who}` : ""}.` : "";
   }
 
+  // ── Beats from the Groove MIDI Dataset ───────────────────────────────────
+
+  /** The drum groove models in the suite library (tools/drums/train.py puts them there). */
+  libraryDrums(): LibraryEntry[] {
+    return distinctItems(this.library.filter((e) => entryKind(e) === "drums"));
+  }
+
+  chooseDrumModel(file: string): void {
+    if (file) this.askDrumModel(file);
+  }
+
+  private askDrumModel(file: string): void {
+    this.pendingDrum = file;
+    this.host.send("enkerliLibraryLoad", { file });
+  }
+
+  /** A drum model opened from a file: kept in the library, so the session can find it again, and played. */
+  private adoptDrumFile(json: unknown, name: string): void {
+    const model = readDrumModel(json);
+    const payload = (json as { payload?: unknown }).payload ?? json;
+    const title = uniqueName(model.name || name.replace(/\.json$/i, ""), this.libraryTitles("drums"));
+    const item = {
+      envelope: "enkerli-library-item", envelopeVersion: 1, id: `${Date.now().toString(36)}${Math.floor(Math.random() * 1e6).toString(36)}`,
+      kind: "style-model", format: "drum-groove-model", formatVersion: 1, title, app: "gloriarp" as const,
+      savedAt: this.now().toISOString().replace(/\.\d+Z$/, "Z"),
+      provenance: { license: "CC-BY-4.0", generator: { app: "gloriarp" }, ...(model.credit ? { notes: model.credit } : {}) },
+      facets: { bars: model.trainedOn?.bars ?? 0, localOnly: false }, tags: ["drum-groove-model", "gloriarp", "drums"],
+      payload: payload as Record<string, unknown>,
+    };
+    this.toLibrary(item as unknown as ReturnType<typeof wrapLearnerModel>);
+    this.drumModel = model;
+    this.drumFile = itemFileName(item as unknown as ReturnType<typeof wrapLearnerModel>);
+    const style = model.spec.styles.includes(this.ui.drumStyle) ? this.ui.drumStyle : model.spec.styles[0]!;
+    this.setUi({ source: "beats", drumModel: { title, file: this.drumFile }, drumStyle: style, takeName: "" }, { isNew: true });
+    this.message = `Playing grooves from “${title}”, now in the suite library too.`;
+  }
+
+  private drumOptions(seed: number) {
+    return {
+      bars: this.ui.bars, rounds: this.ui.rounds, style: this.ui.drumStyle, busy: this.ui.drumBusy, nudge: this.ui.drumNudge,
+      fillEvery: this.ui.fillEvery, feel: this.ui.feel, temperature: round3(0.7 + 0.7 * this.ui.variation), seed,
+      ...this.outChannel(),
+    };
+  }
+
+  private drumId(r: DrumResult): string {
+    const st = r.settings;
+    return `beats:${this.ui.drumModel?.title ?? this.drumModel?.name}:${st.style}:seed ${st.seed}:${this.ui.bars}x${this.ui.rounds}`
+      + `:busy ${st.busy} nudge ${st.nudge} fill ${st.fillEvery} feel ${st.feel} t ${st.temperature}`;
+  }
+
+  private beatsTake(opts: { send?: boolean }): void {
+    this.learned = this.replayed = this.styled = this.looped = this.scored = null;
+    const m = this.drumModel;
+    if (!m) {
+      this.take = this.drummed = null;
+      if (!this.pendingDrum) this.message = "Choose a drum groove model (tools/drums makes one from the Groove MIDI Dataset).";
+      return;
+    }
+    if (this.session.mode !== "drums") {
+      this.take = this.drummed = null;
+      this.message = "Beats play in drums mode: choose drums to play them.";
+      return;
+    }
+    try {
+      const r = playDrums(m, this.drumOptions(this.ui.seed));
+      this.take = this.drummed = r;
+      this.lastLoop = r.loop;
+      const a = analyzeDrums(r, m.spec.voices);
+      this.lastLine = { id: this.drumId(r), traits: { seed: r.settings.seed, busy: r.settings.busy, nudge: r.settings.nudge, fill: r.settings.fillEvery, feel: r.settings.feel, perBar: a.perBar, backbeat: a.backbeat, offSixteenths: a.offSixteenths } };
+      if (opts.send !== false) this.host.send("gloriarpSetClip", r.loop);
+    } catch (e) {
+      this.take = this.drummed = null;
+      this.message = `No beats: ${(e as Error).message}`;
+    }
+  }
+
+  /** The groove now playing, for the page to draw, and what it does. */
+  playingGroove(): DrumResult | null {
+    return this.ui.source === "beats" ? this.drummed : null;
+  }
+  grooveAnalysis(r: DrumResult | null = this.playingGroove()): string[] {
+    return r && this.drumModel ? describeDrums(analyzeDrums(r, this.drumModel.spec.voices)) : [];
+  }
+
+  /** Three grooves side by side with what each does; nothing changes in what plays until one is picked. */
+  offerGrooves(): void {
+    const m = this.drumModel;
+    if (!m || this.ui.source !== "beats" || this.session.mode !== "drums") {
+      this.message = "Side by side works on beats: choose drums, that source and a model.";
+      this.onChange();
+      return;
+    }
+    if (!this.drumOfferSeed || this.drumOfferSeed < this.ui.seed) this.drumOfferSeed = this.ui.seed;
+    this.drumOffers = [1, 2, 3].map((k) => {
+      const seed = ((this.drumOfferSeed + k - 1) % 9999) + 1;
+      const result = playDrums(m, this.drumOptions(seed));
+      return { label: `Seed ${seed}`, seed, result, analysis: analyzeDrums(result, m.spec.voices), id: this.drumId(result) };
+    });
+    this.drumOfferSeed = ((this.drumOfferSeed + 2) % 9999) + 1;
+    this.onChange();
+  }
+
+  /** Plays one of the offered grooves, and records the pick with all three and what each does. */
+  pickGroove(i: number): void {
+    const o = this.drumOffers[i];
+    if (!o) return;
+    const traits = (x: DrumOffer): Record<string, number> => ({
+      seed: x.seed, perBar: x.analysis.perBar, backbeat: x.analysis.backbeat, kickOnBeats: x.analysis.kickOnBeats,
+      offSixteenths: x.analysis.offSixteenths, timeOnEighths: x.analysis.timeOnEighths, push: x.analysis.push,
+    });
+    this.choices.push({
+      at: this.now().toISOString(), app: "gloriarp", dimension: "rhythm", context: this.choiceContext(),
+      offered: this.drumOffers.map((x) => ({ id: x.id, traits: traits(x) })), kept: o.id, signal: "pick",
+    });
+    this.settling = null;
+    this.lastLine = null;
+    this.setUi({ seed: o.seed, takeName: "" }, { isNew: true });
+    this.message = `Playing ${o.label.toLowerCase()}.`;
+  }
+
   // ── The mutating loop ────────────────────────────────────────────────────
 
   /**
@@ -1304,7 +1485,7 @@ export class Controller {
    * holds before it repeats. It needs no learning, so it plays at once.
    */
   private loopTake(opts: { send?: boolean }): void {
-    this.learned = this.replayed = this.styled = this.scored = null;
+    this.learned = this.replayed = this.styled = this.scored = this.drummed = null;
     if (this.session.mode === "drums") {
       this.take = this.looped = null;
       this.message = "A mutating loop plays chord tones: choose comping, bass or melody to play it.";
@@ -1650,7 +1831,7 @@ export function fromBase64(b64: string): Uint8Array {
 }
 
 /** What a library entry is; an entry without kind and format (an older plugin's listing) was a model. */
-function entryKind(e: LibraryEntry): "model" | "style" | "take" | "scores" | null {
+function entryKind(e: LibraryEntry): "model" | "style" | "take" | "scores" | "drums" | null {
   return e.kind === undefined && e.format === undefined ? "model" : learnerSaveKind(e);
 }
 

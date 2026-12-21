@@ -38,11 +38,13 @@
   .roll { display:block; width:100%; height:72px; background:var(--es-bg-sunken); border:1px solid var(--es-border); border-radius:4px; }
   .roll rect.n { fill:var(--es-accent); }
   .roll line.bar { stroke:var(--es-border); stroke-width:1; }
-  #offers { display:grid; grid-template-columns:repeat(auto-fit, minmax(190px, 1fr)); gap:8px; margin-top:6px; }
+  #offers, .offersGrid { display:grid; grid-template-columns:repeat(auto-fit, minmax(190px, 1fr)); gap:8px; margin-top:6px; }
   .offer { border:1px solid var(--es-border); border-radius:var(--es-radius-sm); padding:6px; display:flex; flex-direction:column; gap:4px; }
   .offer.on { border-color:var(--es-accent); }
   .offer h3 { margin:0; font-size:var(--es-text-xs); font-weight:600; }
-  .offer ul, #lineAnalysis ul { margin:0; padding-left:16px; font-size:11px; color:var(--es-fg-muted); }
+  .roll rect.h { fill:var(--es-accent); }
+  .roll text { font-size:7px; fill:var(--es-fg-muted); }
+  .offer ul, #lineAnalysis ul, #grooveView ul { margin:0; padding-left:16px; font-size:11px; color:var(--es-fg-muted); }
 </style>
 </head>
 <body>
@@ -78,7 +80,25 @@
     <label title="The last bars heard, played again over the chords, GloriArp's way"><input type="radio" name="source" value="replay" /> The bars just heard</label>
     <label title="A GloriArp style from the suite library or a file, played over the chords"><input type="radio" name="source" value="style" id="sourceStyle" /> A GloriArp style</label>
     <label title="Chord tones on a Serpe rhythm, in a loop that repeats and drifts as much as Change says, like a Turing Machine; it needs nothing learned"><input type="radio" name="source" value="loop" id="sourceLoop" /> A mutating loop</label>
+    <label title="Grooves for a whole kit from a small model trained on the Groove MIDI Dataset (CC BY 4.0), in drums mode"><input type="radio" name="source" value="beats" id="sourceBeats" /> Beats from the Groove dataset</label>
     <label title="Lines from a small model trained on public-domain scores (composers who died by 1950, and traditional tunes), played over the chords"><input type="radio" name="source" value="scores" id="sourceScores" /> Lines from public-domain scores</label>
+  </div>
+  <div id="beatsBox">
+    <div class="row" id="beatsRow" role="group" aria-label="Beats from the Groove dataset">
+      <label>Model <select id="drumModel"></select></label>
+      <label>Style <select id="drumStyle"></select></label>
+      <label title="How many hits, in the model's own three steps">Busy <select id="drumBusy"><option value="0">Sparse</option><option value="1">Medium</option><option value="2">Busy</option></select></label>
+      <label title="Fewer or more hits than that">Fewer <input type="range" id="drumNudge" min="-1" max="1" step="0.1" /> More</label>
+      <label title="A fill on the last bar of every so many bars">Fill every <select id="fillEvery"><option value="0">never</option><option value="2">2 bars</option><option value="4">4 bars</option><option value="8">8 bars</option></select></label>
+      <label title="How much of the drummers' timing and loudness to keep: left on the grid at one loudness, right as they played">Grid <input type="range" id="feel" min="0" max="1" step="0.05" /> Feel</label>
+    </div>
+    <div class="row">
+      <button type="button" id="notThisBeat" title="A new groove; this one counts as one you moved on from">Not this one</button>
+      <button type="button" id="offerGrooves" title="Three grooves side by side, with what each does">Offer three</button>
+      <span class="muted" id="beatsNote"></span>
+    </div>
+    <div id="grooveView"></div>
+    <div id="grooveOffers" class="offersGrid"></div>
   </div>
   <div class="row" id="scoresRow" role="group" aria-label="Lines from public-domain scores">
     <label>Model <select id="scoreModel"></select></label>

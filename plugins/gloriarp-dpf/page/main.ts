@@ -2,7 +2,7 @@
  * The GloriArp page: a mode switch, Listen and Play, what to play over, and
  * the take's few knobs. Everything it does goes through controller.ts.
  */
-import { MODES, type Mode, type ScoreLineResult } from "@enkerli/learner";
+import { MODES, type Mode, type ScoreLineResult, type DrumResult } from "@enkerli/learner";
 import { createGlobalCluster } from "@enkerli/ui/global-cluster";
 import { resolvedTheme, setTheme as applyTheme } from "@enkerli/ui/theme";
 import { createTransport, bindPlayKey } from "@enkerli/ui/transport";
@@ -150,6 +150,16 @@ $("offerLines").onclick = () => c.offerLines();
 $("setA").onclick = () => c.setLine("A");
 $("setB").onclick = () => c.setLine("B");
 $("clearAB").onclick = () => c.clearLines();
+const drumModel = $<HTMLSelectElement>("drumModel"), drumStyle = $<HTMLSelectElement>("drumStyle"), drumBusy = $<HTMLSelectElement>("drumBusy");
+const drumNudge = $<HTMLInputElement>("drumNudge"), fillEvery = $<HTMLSelectElement>("fillEvery"), feel = $<HTMLInputElement>("feel");
+drumModel.onchange = () => c.chooseDrumModel(drumModel.value);
+drumStyle.onchange = () => c.setUi({ drumStyle: drumStyle.value });
+drumBusy.onchange = () => c.setUi({ drumBusy: Number(drumBusy.value) });
+drumNudge.onchange = () => c.setUi({ drumNudge: Number(drumNudge.value) });
+fillEvery.onchange = () => c.setUi({ fillEvery: Number(fillEvery.value) });
+feel.onchange = () => c.setUi({ feel: Number(feel.value) });
+$("notThisBeat").onclick = () => c.newTake();
+$("offerGrooves").onclick = () => c.offerGrooves();
 outCh.onchange = () => c.setUi({ outChannel: Number(outCh.value) });
 const sources = [...document.querySelectorAll<HTMLInputElement>('input[name="source"]')];
 for (const r of sources) r.onchange = () => { if (r.checked) c.setUi({ source: r.value as Source }); };
@@ -225,8 +235,12 @@ const SLIDERS: Record<Source, { variation: string; wander: string }> = {
     variation: "How adventurous each note choice is: to the left the model's likeliest moves, to the right its rarer ones",
     wander: "Lines from scores don't use Wander",
   },
+  beats: {
+    variation: "How adventurous each hit is: to the left the model's likeliest, to the right its rarer ones",
+    wander: "Beats don't use Wander",
+  },
 };
-const TAKE_WORD: Record<Source, string> = { learned: "Take", replay: "Replay", style: "Style take", loop: "Loop", scores: "Line" };
+const TAKE_WORD: Record<Source, string> = { learned: "Take", replay: "Replay", style: "Style take", loop: "Loop", scores: "Line", beats: "Beat" };
 
 /*
  * Playback, the suite's shared control (@enkerli/ui/transport, docs: Playback
@@ -332,6 +346,10 @@ function draw() {
   ($("sourceStyle") as HTMLInputElement).disabled = drums;
   ($("sourceLoop") as HTMLInputElement).disabled = drums;
   ($("sourceScores") as HTMLInputElement).disabled = drums;
+  ($("sourceBeats") as HTMLInputElement).disabled = !drums;
+  const beating = source === "beats" && drums;
+  $("beatsBox").hidden = !beating;
+  if (beating) drawBeats();
   const scoring = source === "scores" && !drums;
   $("scoresRow").hidden = !scoring;
   if (scoring) drawScoreModels();
@@ -346,7 +364,7 @@ function draw() {
   $("shaping").hidden = $("rhythmRow").hidden = !shaping;
   $("loopRow").hidden = !looping;
   $("variationLabel").hidden = looping;
-  $("wanderLabel").hidden = looping || scoring;
+  $("wanderLabel").hidden = looping || scoring || beating;
   for (const id of ["pocket", "slide"]) ($(id).closest("label") as HTMLElement).hidden = looping;
   rhythm.placeholder = source === "style" ? "blank: the style's own; or UPI, like E(3,8) or 10010010"
     : source === "loop" ? "blank: E(5,8); or UPI, like tresillo, E(7,16) or 10110110"
@@ -424,6 +442,96 @@ function drawTapping(drums: boolean) {
 }
 
 const SVG = "http://www.w3.org/2000/svg";
+
+/** A drum grid: one row a kit piece, each hit where it fell, darker when louder. */
+function drumGrid(r: DrumResult, voices: string[]): SVGSVGElement {
+  const svg = document.createElementNS(SVG, "svg");
+  svg.setAttribute("class", "roll");
+  const W = 300, H = 72, left = 34;
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  svg.setAttribute("preserveAspectRatio", "none");
+  svg.setAttribute("role", "img");
+  svg.setAttribute("aria-label", `${r.hits.length} hits over ${r.bars} bars`);
+  const rows = voices.length, rowH = H / rows, total = r.bars * 16, stepW = (W - left) / total;
+  voices.forEach((v, i) => {
+    const t = document.createElementNS(SVG, "text");
+    t.setAttribute("x", "1"); t.setAttribute("y", String((i + 0.8) * rowH)); t.textContent = v;
+    svg.append(t);
+  });
+  for (let b = 0; b <= r.bars; b++) {
+    const l = document.createElementNS(SVG, "line");
+    const x = left + b * 16 * stepW;
+    l.setAttribute("class", "bar"); l.setAttribute("x1", String(x)); l.setAttribute("x2", String(x)); l.setAttribute("y1", "0"); l.setAttribute("y2", String(H));
+    svg.append(l);
+  }
+  for (const x of r.hits) {
+    const rect = document.createElementNS(SVG, "rect");
+    rect.setAttribute("class", "h");
+    rect.setAttribute("x", String(left + (x.step + x.off) * stepW));
+    rect.setAttribute("y", String(x.voice * rowH + 1));
+    rect.setAttribute("width", String(Math.max(1.2, stepW * 0.8)));
+    rect.setAttribute("height", String(Math.max(2, rowH - 2)));
+    rect.setAttribute("opacity", String(0.25 + 0.75 * x.vel));
+    svg.append(rect);
+  }
+  return svg;
+}
+
+/** The drum models, the styles of the chosen one, the groove playing and the grooves offered. */
+function drawBeats() {
+  const models = c.libraryDrums();
+  const chosen = c.ui.drumModel;
+  const listed = models.some((e) => e.file === chosen?.file);
+  const keys = models.map((e) => e.file).join("\n") + "\n" + (listed ? "" : chosen?.file ?? "");
+  if (drumModel.dataset.keys !== keys) {
+    drumModel.replaceChildren(new Option(models.length || chosen ? "(choose a model)" : "(none in the library yet)", ""));
+    if (chosen && !listed) drumModel.add(new Option(chosen.title, chosen.file));
+    for (const e of models) drumModel.add(new Option(e.title, e.file));
+    drumModel.dataset.keys = keys;
+  }
+  set(drumModel, chosen?.file ?? "");
+  const m = c.drumModel;
+  const styles = m ? m.spec.styles : [];
+  const skeys = styles.join(",");
+  if (drumStyle.dataset.keys !== skeys) {
+    drumStyle.replaceChildren(...styles.map((st) => new Option(st + (m?.trainedOn?.styles[st] ? ` (${m.trainedOn.styles[st]} bars)` : ""), st)));
+    drumStyle.dataset.keys = skeys;
+  }
+  set(drumStyle, c.ui.drumStyle);
+  set(drumBusy, String(c.ui.drumBusy));
+  set(drumNudge, String(c.ui.drumNudge));
+  set(fillEvery, String(c.ui.fillEvery));
+  set(feel, String(c.ui.feel));
+  $("beatsNote").textContent = m ? `Learned from ${m.trainedOn?.bars?.toLocaleString("en") ?? "?"} bars of the Groove MIDI Dataset (CC BY 4.0).` : models.length ? "" : "tools/drums puts a model here.";
+  const g = c.playingGroove();
+  for (const id of ["notThisBeat", "offerGrooves"]) ($(id) as HTMLButtonElement).disabled = !g;
+  const view = $("grooveView");
+  const vkey = g ? `${c.ui.seed}:${g.hits.length}:${JSON.stringify(g.settings)}` : "";
+  if (view.dataset.key !== vkey) {
+    view.replaceChildren();
+    if (g && m) view.append(drumGrid(g, m.spec.voices), analysisList(c.grooveAnalysis()));
+    view.dataset.key = vkey;
+  }
+  const box = $("grooveOffers");
+  const okey = c.drumOffers.map((o) => o.id).join("\n") + `|${c.ui.seed}`;
+  if (box.dataset.key === okey) return;
+  box.replaceChildren();
+  c.drumOffers.forEach((o, i) => {
+    const card = document.createElement("div");
+    const on = o.seed === c.ui.seed;
+    card.className = on ? "offer on" : "offer";
+    const h = document.createElement("h3");
+    h.textContent = o.label;
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.textContent = on ? "Playing" : "Play this one";
+    btn.disabled = on;
+    btn.onclick = () => c.pickGroove(i);
+    card.append(h, drumGrid(o.result, m!.spec.voices), analysisList(c.grooveAnalysis(o.result)), btn);
+    box.append(card);
+  });
+  box.dataset.key = okey;
+}
 
 /** A small piano roll of a line: one bar a gridline, the notes as bars. */
 function roll(r: ScoreLineResult): SVGSVGElement {
