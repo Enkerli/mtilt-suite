@@ -251,7 +251,14 @@ the context's `with` and `setting`); the Take Player's panel says or compares a 
 keeps each saying in the library. Steering generation from them (less of a quality, or all in) is the
 local model's work, through these records. See [WORDS.md](WORDS.md).
 
-### C. One progression for every piece
+### C. One progression for every piece (built 2026-12-21)
+
+**Built on `ecosystem/lines`:** Consort's *From the library* (plugin) and *Open…* (`.json`) take a
+ProgGenie `progression` item as the bars, and a ProgGenie curation profile (`curation-profile` /
+`progression-studio-curation`, bare or wrapped) as the weights *Make up chords* leans on until
+*Drop it*. GloriArp's *From ProgGenie*, under *Play over*, lists the library's progressions with their
+chords and plays over the one picked. Twirl's Tunes tab lists progression items beside tunes, and a
+tap sets *Walk* to them (the same path as a progression another piece sends).
 
 The smallest, with no model dependency: Consort, GloriArp and Twirl open a
 ProgGenie progression from the library by name, and Consort can use a ProgGenie
@@ -260,7 +267,15 @@ curation profile as its chord weights.
 - Touches: Consort's page and plugin, GloriArp's *Play over*, Twirl's *Walk*.
 - Depends on: nothing new; ProgGenie already writes `progression` items.
 
-### D. Shape the line
+### D. Shape the line (built 2026-12-21, in part)
+
+**Built on `ecosystem/lines`:** `@enkerli/learner` `contour.ts` reads a qurve's 256 values as a guide
+line, one pass of the shape per pass, and hands it to the score model's existing morph steering as
+both ends, so the model leans toward the drawn rise and fall with no change to `scoremodel.ts`.
+GloriArp's *Follow a drawn shape* lists the library's qurves (DrawnQurve writes one per qurve made,
+LIBRARY_SPEC §5.1); the pick stays in the session until *Let go of the shape*. **Not built yet:** the
+loudness curve for Consort, and how strongly the shape pulls (it follows at the morph's full weight;
+a strength would need the model thread's word in `scoremodel.ts`).
 
 DrawnQurve's qurves as steering: a qurve picked from the library becomes the
 contour the score model aims for, and a loudness curve for Consort; DrawnQurve

@@ -250,6 +250,9 @@ seconds (or the window closes), so a run of key presses gives one item.
   is made. A qurve with another shape is another item.
 - Written by `Source/Library/QurveItem.hpp` in the DrawnQurve repo, through
   this repo's `SuiteLibrary.hpp` copy (checked by `tools/library-copies.test.mjs`).
+- Read by GloriArp (*Follow a drawn shape*, 2026-12-21): lines from the scores
+  lean toward the qurve's rise and fall over each pass (`@enkerli/learner`
+  `contour.ts`; docs/ECOSYSTEM.md, direction D).
 
 ## 6. What implementation looks like (staged MVP)
 
@@ -332,6 +335,17 @@ included, now uses the `enkerliLibrary*` names.
 | Vane | takes | the folder (through the shared header since 2026-12-13) | 2026-12 |
 | ProgGenie (Progression Studio) | Tap to play's choice logs, progressions, patches, curation profiles; in the plugin, *Save to library* also writes the progression (`progression`) | its web library (`proggenie.library.v1`); the folder too from the plugin (progression-studio-plugin branch `claude/suite-library-write`) | 2026-12-13 (folder) |
 | MIDIcurator | clips, with harmonic facets; a style learned there (`style-model`, `gloriarp-style-model`) from the Suite library panel's *Keep in the library* | its own library; the style goes to the folder from the plugin (midicurator-plugin branch `claude/suite-library-write`), a browser downloads the file | 2026-12-13 (styles) |
+
+Who reads what across pieces (docs/ECOSYSTEM.md, 2026-12-21, branch `ecosystem/lines`):
+
+| Reads | From | Into |
+|---|---|---|
+| lines (`phrase`, `accompaniment-phrase`) | GloriArp, Consort | Consort (the melody), Twirl (a music box tune), the Take Player |
+| grooves (`pattern`, `mtilt-groove`) and Serpe patterns (`upi`) | GloriArp, Serpe | Serpe (lanes), GloriArp (a held kit piece) |
+| progressions (`progression`) | ProgGenie | Consort (the bars), GloriArp (*Play over*), Twirl (*Walk*) |
+| curation profiles (`progression-studio-curation`) | ProgGenie (its export; the folder once it writes there) | Consort (*Make up chords*' weights) |
+| qurves (`qurve`, `drawnqurve-qurve`) | DrawnQurve | GloriArp (the shape a line follows) |
+| word choices (`choice-log`, signal `word`) | the Take Player | the local model's work |
 
 What the others need next, smallest first:
 
