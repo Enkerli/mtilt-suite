@@ -104,6 +104,7 @@ body.tp-lib-off .tp-lib { display: none; }
       <button type="button" id="zip-open">Open a shared take (.zip)…</button>
       <button type="button" id="midi-open" title="A MIDI file or a sound, each a take of its own, or a zip of takes: brought into the library">Open files…</button>
       <button type="button" id="mg-open" aria-controls="mg" aria-expanded="false">Manage the library…</button>
+      <button type="button" id="practise-open" aria-controls="tp-practice" aria-expanded="false" title="Play along with a line, or trade turns with a partner that answers what you play">Practise…</button>
       <input id="zip-input" type="file" accept=".zip,application/zip" multiple hidden>
       <label class="lab-hint" id="lib-search-wrap" hidden>Find <input id="lib-q" type="search" placeholder="Sound, chords, date…" aria-describedby="lib-status"></label>
     </div>
@@ -186,6 +187,8 @@ body.tp-lib-off .tp-lib { display: none; }
     <label class="lab-hint tp-host"><input type="checkbox" id="host-tempo" aria-describedby="host-out"> Follow the host's tempo</label>
     <span class="lab-hint" id="host-out" role="status"></span>
   </div>
+  <!-- Practise (docs/excerpts/practice-panel.mjs): play along with a line, or trade turns with a partner. -->
+  <div class="tp-take" id="tp-practice" hidden></div>
   <main class="vp" id="player" aria-live="polite"></main>
   <section class="tp-take lab" id="tp-take" aria-label="This take" hidden>
     <section class="lab-cur" id="cur" aria-labelledby="cur-h" hidden>
