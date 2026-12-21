@@ -1,10 +1,11 @@
-# Hosting the suite on mtilt.ca
+# Hosting the suite on www.mtilt.ca
 
-*Written 2026-12-20. The plan for moving the site and the installers to the
-suite's own domain, what is built for it, and the steps only Alex can take.
-Nothing here has run against Koumbit yet: everything was tried against a local
-Apache and a local FTP-over-TLS server, which is not the same thing. The
-"Not known yet" section is the honest list.*
+*Written 2026-12-20; updated 2026-12-21, when the address moved to www (see
+"Why www"). The plan for moving the site and the installers to the suite's own
+domain, what is built for it, and the steps only Alex can take. The deploy FTP
+account and the first upload have now run against Koumbit; the headers, the
+rewrites and a full publish have not yet been checked there. The "Not known
+yet" section is the honest list.*
 
 ## What changes, and why
 
@@ -45,7 +46,7 @@ on, both of which only work inside one origin:
   choice made in one app holds in all of them. That is a Universal Design
   promise; per-app origins would make each app ask again.
 
-So the suite gets **one origin, `https://mtilt.ca`**, separate from every other
+So the suite gets **one origin, `https://www.mtilt.ca`**, separate from every other
 Enkerli site. That closes the part of finding 4 that mattered: nothing outside
 the suite shares its storage any more. What remains is that the suite's own
 pages share with each other, which is the design. Moving the remaining inline
@@ -56,10 +57,31 @@ A later option, not built: the **excerpts** are the one part made to be
 embedded on other people's sites and they talk to no other app, so they could
 move to their own subdomain (`takes.mtilt.ca`) at no cost to the bus.
 
+## Why www
+
+The plan was the bare name, `https://mtilt.ca`. Koumbit's AlternC panel won't
+allow it (found 2026-12-21, with the deploy account already working):
+
+- In the panel, `mtilt.ca` is an automatic **"Https URL redirection"** to
+  `https://www.mtilt.ca`, with no Edit button. Adding a locally hosted entry
+  for the bare name is refused as incompatible with it.
+- `www.mtilt.ca` is the **HTTPS locally hosted** entry, on the folder
+  `/www/mtilt.ca`, which is the folder the deploy FTP account opens in.
+
+So the bare name can only ever redirect, and the site's address is
+**`https://www.mtilt.ca`**. The `.htaccess` sends plain HTTP and the bare name
+to www, never the other way: the first version sent www to the bare name,
+which would have looped against AlternC's own redirect. Koumbit's support might
+be able to change the panel entry; nothing depends on it.
+
+Links that name the bare `mtilt.ca` keep working, one redirect later. Both
+workflows' checks follow redirects (`curl -L`) and warn when `MTILT_SITE_URL`
+isn't the address that actually serves the site.
+
 ## What is on the host
 
 ```
-mtilt.ca/                    the site, exactly the tree GitHub Pages gets
+www.mtilt.ca/                the site, exactly the tree GitHub Pages gets
   .htaccess                  hosting/mtilt.ca/htaccess (headers, HTTPS, types)
   index.html, apps/, doc.html, excerpts/ …
   downloads/                 the installers, owned by enkerli-juce
@@ -73,7 +95,7 @@ mtilt.ca/                    the site, exactly the tree GitHub Pages gets
 ```
 
 **File names never carry a version**, so a link to
-`https://mtilt.ca/downloads/mac/mtilt-suite.pkg` from a README or a forum post
+`https://www.mtilt.ca/downloads/mac/mtilt-suite.pkg` from a README or a forum post
 always gets the newest build. The build number is on the page, in
 `latest.json`, and inside each installer.
 
@@ -85,7 +107,7 @@ plan has 50 GB.
 
 | When | Where | What |
 |---|---|---|
-| A push to main touches the site | mtilt-suite `deploy-pages.yml` | Builds the site as before. Just before building, fetches <https://mtilt.ca/downloads/latest.json> so the landing page's **Download** section can link to the installers; without it, the section says where they are instead of linking to nothing. Publishes to GitHub Pages, then (job `mtilt-ca`) mirrors the same tree to mtilt.ca, leaving `downloads/` alone. |
+| A push to main touches the site | mtilt-suite `deploy-pages.yml` | Builds the site as before. Just before building, fetches <https://www.mtilt.ca/downloads/latest.json> so the landing page's **Download** section can link to the installers; without it, the section says where they are instead of linking to nothing. Publishes to GitHub Pages, then (job `mtilt-ca`) mirrors the same tree to www.mtilt.ca, leaving `downloads/` alone. |
 | Either installer workflow finishes on main | enkerli-juce `publish-downloads.yml` | Takes the newest successful run of both installer workflows, lays the files out with `tools/downloads-site`, and mirrors `downloads/`. Then downloads `latest.json` and one installer back from the site and checks them. |
 
 Both upload with **lftp over FTP with TLS**. Koumbit's shared hosting has no
@@ -105,13 +127,14 @@ All of these are in Koumbit's panel, GitHub's settings, or Terminal. Never
 paste a password into a chat.
 
 **1. The site's folder.** In the AlternC panel, open the domain `mtilt.ca`.
-Since Koumbit already serves its DNS, `mtilt.ca` should point at a folder in
-your account; note that folder's path (something like `/www/mtilt.ca`). Add a
-subdomain `www` pointing at the same folder (the `.htaccess` sends `www` to the
-bare name).
+The subdomain `www` is the one that serves a folder (`/www/mtilt.ca`, HTTPS
+locally hosted); the bare `mtilt.ca` is AlternC's automatic redirect to it, and
+stays that way ("Why www"). If the panel or Koumbit has put a password on the
+site, take it off: the workflows' checks, and every visitor, get a 401 until
+then.
 
 **2. Let's Encrypt.** Ask the panel for a certificate for `mtilt.ca` and
-`www.mtilt.ca`. Wait until <https://mtilt.ca> opens with a padlock, even if it
+`www.mtilt.ca`. Wait until <https://www.mtilt.ca> opens with a padlock, even if it
 shows an empty page. This has to come first: the `.htaccess` sends every visitor
 to HTTPS, which fails without a certificate.
 
@@ -142,9 +165,11 @@ for repo in Enkerli/mtilt-suite Enkerli/enkerli-juce; do
 done
 ```
 
-If the deploy account's folder is the site folder (step 3), that's all. If it
-sees the whole account instead, also set where the site is, as that account
-sees it:
+If the deploy account's folder is the site folder (step 3), that's all, and
+`MTILT_FTP_DIR` must not be set (it defaults to `/`). Koumbit's deploy account
+does open in the site folder; setting the variable to `/www/mtilt.ca` there
+uploads into a nested `www/mtilt.ca` inside the site. If an account sees the
+whole account instead, set where the site is, as that account sees it:
 
 ```bash
 for repo in Enkerli/mtilt-suite Enkerli/enkerli-juce; do
@@ -169,32 +194,32 @@ gh workflow run deploy-pages.yml -R Enkerli/mtilt-suite
 After step 6, from any Terminal:
 
 ```bash
-curl -sI https://mtilt.ca/ | grep -iE 'strict-transport|content-security|nosniff'
-curl -sI https://mtilt.ca/excerpts/ | grep -i content-security
-curl -sI https://mtilt.ca/downloads/mac/mtilt-suite.pkg | grep -iE 'content-disposition|content-type'
+curl -sI https://www.mtilt.ca/ | grep -iE 'strict-transport|content-security|nosniff'
+curl -sI https://www.mtilt.ca/excerpts/ | grep -i content-security
+curl -sI https://www.mtilt.ca/downloads/mac/mtilt-suite.pkg | grep -iE 'content-disposition|content-type'
 curl -sI http://www.mtilt.ca/ | grep -i location
+curl -sI https://mtilt.ca/ | grep -i location
 ```
 
 What each should show: the first, all three headers with
 `frame-ancestors 'self'`; the second, `frame-ancestors *`; the third,
-`attachment` and `application/octet-stream`; the fourth, a move to
-`https://mtilt.ca/`. If headers are missing, Koumbit's Apache may not allow
+`attachment` and `application/octet-stream`; the fourth and fifth, a move to
+`https://www.mtilt.ca/`. If headers are missing, Koumbit's Apache may not allow
 `mod_headers` in `.htaccess`; the site still works, without them.
 
-Then open <https://mtilt.ca> in a browser and try: an app that uses the bus
+Then open <https://www.mtilt.ca> in a browser and try: an app that uses the bus
 (ProgGenie sending to the Workspace), a display preference carrying from one
 app to another, an excerpt playing, and a download from the Download section.
 Nobody has done this yet.
 
 ## Not known yet
 
-- **Whether Koumbit's FTP offers TLS.** Their page lists FTP accounts and says
-  SSH isn't available; it says nothing about TLS. Step 4 answers it.
 - **Whether `.htaccess` may set headers and rewrites** on their servers. It was
   checked on a local Apache 2.4 with the same modules; every directive is
   guarded, so a missing module skips that part.
-- **The folder paths AlternC uses**, and whether AlternC keeps its own files
-  (logs, stats, `.well-known`) inside the site folder. The site mirror leaves
+- **Whether AlternC keeps its own files** (logs, stats, `.well-known`)
+  inside the site folder. (The folder itself is known now: `/www/mtilt.ca`,
+  which the deploy account sees as `/`.) The site mirror leaves
   `downloads/`, `.well-known/`, `logs/` and `stats/` alone in case it does.
 - **How the host holds up.** Alex noticed Koumbit's own site being slow. GitHub
   Pages stays up as the fallback, and the downloads are a few hundred
@@ -205,7 +230,7 @@ Nobody has done this yet.
 ## Later
 
 - Point the excerpts' embed snippets and "made with" links
-  (`docs/excerpts/`, `tools/player-kit`) at mtilt.ca once it has been up a
+  (`docs/excerpts/`, `tools/player-kit`) at www.mtilt.ca once it has been up a
   while; today they name enkerli.github.io, which keeps working.
 - The excerpts on their own subdomain, as above.
 - Signed Windows installers, and the iPad builds through TestFlight
