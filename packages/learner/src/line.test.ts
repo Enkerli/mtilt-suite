@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { validateEnvelope } from "@enkerli/library";
 import { validatePhrase } from "@enkerli/accompaniment";
-import { lineFromTake, readLine, isLineItem, linePhrase, wrapLine, LINE_FORMAT } from "./line.js";
+import { lineFromTake, readLine, isLineItem, linePhrase, wrapLine, lineAbc, linesAbcBook, LINE_FORMAT } from "./line.js";
+import { readAbcTune, listAbcTunes } from "@enkerli/abc";
 import type { LearnerTake } from "./library.js";
 
 const tpb = 480;
@@ -66,5 +67,26 @@ describe("lines as library items", () => {
 
   it("refuses what isn't a line", () => {
     expect(() => readLine({ kind: "phrase", format: LINE_FORMAT, payload: { nope: 1 } })).toThrow(/not a line/);
+  });
+});
+
+describe("lines as tunes", () => {
+  it("writes a line as an ABC tune that reads back the same", () => {
+    const item = lineFromTake(take, { name: "Scores line 1" })!;
+    const text = lineAbc(item);
+    expect(text).toContain("T:Scores line 1");
+    expect(text).toContain("S:MTILT model: Scores and folk");
+    expect(text).toContain('"C"');
+    expect(text).toContain('"G7"');
+    const back = readAbcTune(text, { ticksPerBeat: tpb });
+    expect(back.notes.map((n) => [n.pitch, n.startTick, n.durationTicks])).toEqual(take.notes.map((n) => [n.pitch, n.start, n.dur]));
+    expect(back.tempo).toBe(96);
+  });
+
+  it("writes a minor line in a minor key, and several lines as a book", () => {
+    const minor = lineFromTake({ ...take, key: 1, chords: "Am | E7", notes: take.notes.map((n) => ({ ...n, pitch: n.pitch - 3 })) }, { name: "Minor" })!;
+    expect(lineAbc(minor)).toMatch(/K:[A-G][#b]?m\n/);
+    const book = linesAbcBook([lineFromTake(take, { name: "One" }), minor]);
+    expect(listAbcTunes(book).map((t) => t.title)).toEqual(["One", "Minor"]);
   });
 });

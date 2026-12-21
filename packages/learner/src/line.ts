@@ -24,6 +24,7 @@ import {
   extractPhrase, validatePhrase, PHRASE_SCHEMA_V,
   type AccompanimentPhrase, type AccompanimentRole, type HarmonicFrame,
 } from "@enkerli/accompaniment";
+import { writeAbcTune, writeAbcBook, type WriteAbcOptions } from "@enkerli/abc";
 import { spansFromBars } from "./ingest.js";
 import { barTicks } from "./cells.js";
 import type { LearnerTake } from "./library.js";
@@ -230,4 +231,41 @@ export function readLine(x: unknown): ReadLine {
     ticksPerBeat: phrase.ticksPerBeat,
     phrase,
   };
+}
+
+// ── Lines as tunes ─────────────────────────────────────────────────────────
+
+/** What writing a line as an ABC tune needs, from a line read back. */
+export function lineTuneOptions(line: ReadLine, extra: Partial<WriteAbcOptions> = {}): WriteAbcOptions {
+  const frames = line.phrase.harmonicFrames?.length
+    ? line.phrase.harmonicFrames
+    : framesFor(line.chords, line.ticksPerBeat, line.meter, line.bars);
+  const ann = line.phrase.annotations ?? {};
+  return {
+    title: line.title,
+    notes: line.notes.map((n) => ({ pitch: n.pitch, startTick: n.start, durationTicks: n.dur })),
+    harmonies: frames.map((f) => ({ tick: f.start, symbol: f.chord.symbol })),
+    ticksPerBeat: line.ticksPerBeat,
+    meter: line.meter,
+    bars: line.bars,
+    bpm: line.bpm,
+    ...(ann.scoreModel ? { source: `MTILT model: ${ann.scoreModel}` } : ann.app ? { source: ann.app } : {}),
+    ...extra,
+  };
+}
+
+/** A line (a library item or a bare phrase) as one ABC tune, ready for Twirl's Music box or any ABC reader. */
+export function lineAbc(x: unknown, extra: Partial<WriteAbcOptions> = {}): string {
+  const line = readLine(x);
+  const item = isLineItem(x) ? x : null;
+  const minor = item?.facets?.key === 1;
+  return writeAbcTune(lineTuneOptions(line, { ...(minor ? { minor: true } : {}), ...extra }));
+}
+
+/** Several lines as one tune book, in the order given. */
+export function linesAbcBook(items: readonly unknown[], header: string[] = []): string {
+  return writeAbcBook(items.map((x) => {
+    const item = isLineItem(x) ? x : null;
+    return lineTuneOptions(readLine(x), item?.facets?.key === 1 ? { minor: true } : {});
+  }), header);
 }

@@ -39,7 +39,7 @@ export {
   type DrumModel, type DrumOptions, type DrumResult, type DrumHit, type DrumAnalysis,
 } from "./drummodel.js";
 export {
-  linePhrase, wrapLine, lineFromTake, isLineItem, readLine, framesFor, LINE_FORMAT, LINE_V, MOTIF_MAX_BARS,
+  linePhrase, wrapLine, lineFromTake, isLineItem, readLine, framesFor, lineAbc, linesAbcBook, lineTuneOptions, LINE_FORMAT, LINE_V, MOTIF_MAX_BARS,
   type TickNote, type LineMeta, type WrapLineOptions, type ReadLine,
 } from "./line.js";
 export { playStyle, sampledSource, STYLE_SOURCE_BARS, type StyleTakeOptions } from "./style.js";
