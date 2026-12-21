@@ -1,6 +1,6 @@
 # The suite as one musicking ecosystem: a map, a shared vocabulary, four directions
 
-*Started 2026-12-21, on the `ecosystem/map` branch. Alex asked for the MTILT
+*Started 2026-12-21, on the `ecosystem/map` branch; the building goes on on `ecosystem/lines`. Alex asked for the MTILT
 Suite to work as one ecosystem for musicking exploration and experimentation:
 motifs, patterns, grooves and lines moving between pieces, the local model
 feeding them, and the roles of MIDIcurator and the Take Player settled. This is
@@ -202,7 +202,14 @@ stays with its own task; this plan only consumes what it produces.
 
 ## 8. Four directions to pick from
 
-### A. Lines everywhere (recommended)
+### A. Lines everywhere (recommended; built 2026-12-21)
+
+**Built on `ecosystem/lines`** (from `local-model/first-gain`, whose model files it leaves alone):
+`melody` and `counter` roles; `@enkerli/learner` `line.ts` (lines as `phrase` items, read back, as
+tunes); an ABC writer in `@enkerli/abc` (`writeAbcTune`, `abcOfLineItem`); GloriArp's *Keep take*
+also keeps a melody or bass take as a line; Twirl's Music box plays lines from the library folder;
+the Take Player lists and plays them; Consort opens one as its melody (plugin: *Lines from the
+library*; anywhere: *Open…* on the item file). Each with tests.
 
 The pipeline Alex described: a progression in, the model writes several lines
 over it, the lines go to the library as `phrase` items with chord relations,

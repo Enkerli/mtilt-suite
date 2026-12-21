@@ -136,7 +136,16 @@ A library on disk is: `library-index.json` (array of envelopes with
   `derived-table` · `collection` · `phrase` (an
   `@enkerli/accompaniment` AccompanimentPhrase — a curated or generated
   accompaniment fragment with chord-relative annotations; generated takes
-  carry provenance to their source phrase, seed, and engine version) ·
+  carry provenance to their source phrase, seed, and engine version.
+  Since 2026-12-21 a phrase can also be a **line**, format
+  `accompaniment-phrase`: a whole melody, bass line or counterline (roles
+  `melody`, `bass`, `counter`) with each note's chord relation and the
+  chords it was made over as `harmonicFrames`; `annotations` carry `chords`
+  and `bpm` as strings; facets `line: true`, `role`, `bars`, `meter`,
+  `bpm`, `chords`, `source`, `seed`, and the score model's `scoreModel`,
+  `busy`, `wide`, `key`; tags `line`, the role, and `motif` for two bars or
+  less. Written by `@enkerli/learner` `wrapLine`/`lineFromTake`; read by
+  Consort, Twirl, the Take Player. See ECOSYSTEM.md) ·
   `pattern` · `control-map` · `style-model` (what a learner keeps of a
   style: statistics about the playing, never the source clips. Two
   formats so far: `enkerli.learner`, the Learner plugin's model of bar
