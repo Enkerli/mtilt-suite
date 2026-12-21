@@ -51,13 +51,15 @@ on it is written in [site.md](site.md) and built with `npm run build-site`.*
 | [../CLAUDE.md](../CLAUDE.md), [../BUILD.md](../BUILD.md), [../CONVENTIONS.md](../CONVENTIONS.md) | House rules, every build command, conventions |
 | [INVENTORY.md](INVENTORY.md) | Every tool, package, command and module, one line each (checked by `npm run check-inventory`) |
 | [SUITE_MAP.md](SUITE_MAP.md) | How the pieces fit together, with their plugin codes |
+| [ECOSYSTEM.md](ECOSYSTEM.md) | What each piece makes, takes and learns; a shared vocabulary for lines, motifs, patterns and grooves; four integration directions (plan, 12-21) |
+| [WORDS.md](WORDS.md) | Words for curating material (cheesy, muddy, sombre…), said or compared in a setting |
 | [LIBRARY_SPEC.md](LIBRARY_SPEC.md) | The library and take formats, in full |
 | [HEADLESS.md](HEADLESS.md) | What runs with no window, and the `msuite` commands |
 | [DPF_MIGRATION.md](DPF_MIGRATION.md), [JUCE_INDEPENDENCE.md](JUCE_INDEPENDENCE.md) | The two plugin frameworks |
 | [SWIFT_LINE.md](SWIFT_LINE.md) | The parked Swift AUv3 line |
 | [HOSTING.md](HOSTING.md) | The site and the installers on mtilt.ca: what runs, the steps in Koumbit's panel, what is not known yet |
 | Engine designs | [ARRANGE.md](ARRANGE.md), [ROLES.md](ROLES.md), [INTONATION.md](INTONATION.md), [TUNING.md](TUNING.md), [OVER_CHORD.md](OVER_CHORD.md), [COMPING_STYLES.md](COMPING_STYLES.md), [SERPE_POLY.md](SERPE_POLY.md), [NOTATION_SYSTEMS.md](NOTATION_SYSTEMS.md) |
-| The small local model | [MTILT_MODEL_PLAN.md](MTILT_MODEL_PLAN.md) (the plan), [SMALL_LOCAL_MODEL.md](SMALL_LOCAL_MODEL.md) (the research before it), [TAKES_NEXT.md](TAKES_NEXT.md) (takes as training material) |
+| The small local model | [LOCAL_MODEL_START.md](LOCAL_MODEL_START.md) (what each piece teaches, the first demo, the three tracks), [DESCRIPTORS.md](DESCRIPTORS.md) (words learned from your answers), [LOCAL_MODEL_METHOD.md](LOCAL_MODEL_METHOD.md) (why it fell short, and a method from the research), [MTILT_MODEL_PLAN.md](MTILT_MODEL_PLAN.md) (the plan), [SMALL_LOCAL_MODEL.md](SMALL_LOCAL_MODEL.md) (the research before it), [TAKES_NEXT.md](TAKES_NEXT.md) (takes as training material) |
 
 ## The archive
 

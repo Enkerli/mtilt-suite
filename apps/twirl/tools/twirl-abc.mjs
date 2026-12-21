@@ -3,7 +3,7 @@
 // page, for the Music box's tunes (section 9a): Twirl is one file, and the
 // plugin copies only that file, so the reader rides inside it as
 // <script id="twirl-abc">, a minified bundle defining the global ABC (listAbcTunes,
-// abcTuneMatches, readAbcTune). Run after changing packages/abc; a test fails
+// abcTuneMatches, readAbcTune, and abcOfLineItem for lines kept in the library). Run after changing packages/abc; a test fails
 // if the page's copy differs from a fresh build.
 //
 //   node apps/twirl/tools/twirl-abc.mjs           (writes the page)
@@ -17,7 +17,7 @@ const ENTRY = new URL("../../../packages/abc/src/index.ts", import.meta.url).pat
 /** The bundle as the page holds it. */
 export function bundle() {
   const out = buildSync({
-    stdin: { contents: `export { listAbcTunes, abcTuneMatches, readAbcTune } from ${JSON.stringify(ENTRY)};`, resolveDir: "/", loader: "js" },
+    stdin: { contents: `export { listAbcTunes, abcTuneMatches, readAbcTune, abcOfLineItem } from ${JSON.stringify(ENTRY)};`, resolveDir: "/", loader: "js" },
     bundle: true, minify: true, format: "iife", globalName: "ABC", legalComments: "none", write: false, target: "es2020",
   });
   return out.outputFiles[0].text.trim().replace(/<\//g, "<\\/");

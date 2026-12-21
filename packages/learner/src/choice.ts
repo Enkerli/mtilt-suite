@@ -61,6 +61,7 @@ export const SIGNALS = [
   "slider",  // set a weight by hand (steering)
   "saved",   // kept it in the suite library
   "take",    // it was in a take the musicker kept
+  "word",    // a word said of it: "cheesy", "cheesier than that one" (words.ts; 2026-12-21). A description, not a taste.
 ] as const;
 export type Signal = (typeof SIGNALS)[number];
 
@@ -78,6 +79,9 @@ export const SIGNAL_STRENGTH: Readonly<Record<Signal, number>> = {
   slider: 1.5,
   saved: 0.15,
   take: 0.35,
+  // A word describes; whether the musicker wants more or less of it is another matter (a cheesy melody can
+  // serve a cool arrangement), so it weighs nothing in a taste profile. words.ts reads these choices.
+  word: 0,
 };
 
 /** One thing that was offered. `traits` let a learner generalize past the id. */
@@ -122,6 +126,13 @@ export interface ChoiceContext {
   breath?: boolean;
   /** Free tags the app wants to match on. */
   tags?: string[];
+  /**
+   * What it was heard with: library ids of the other material sounding with it (the arrangement around a
+   * line, the line over a groove). A word belongs to material in a setting, not to the material alone.
+   */
+  with?: string[];
+  /** The setting in the musicker's own words ("under the sax soli", "on its own"). */
+  setting?: string;
 }
 
 export interface Choice {
@@ -142,6 +153,12 @@ export interface Choice {
   pinned?: boolean;
   /** For a mark on part of one option (Consort's "keep this bit", "not this bit"). */
   span?: ChoiceSpan;
+  /**
+   * For signal "word": the word said (words.ts). With one option offered and kept, `amount` says how much it
+   * is so: 1 it is, -1 it isn't. With two offered, the kept one is the more so; kept null, about the same.
+   */
+  word?: string;
+  amount?: number;
 }
 
 /**
@@ -192,6 +209,10 @@ export function checkChoice(c: Partial<Choice>): string[] {
   if (!Array.isArray(c.offered)) out.push("offered must be a list");
   else if (c.kept != null && !c.offered.some((o) => o.id === c.kept)) out.push("kept is not among offered");
   if (c.kept === undefined) out.push("kept must be an id or null");
+  if (c.signal === "word") {
+    if (typeof c.word !== "string" || !c.word.trim()) out.push("a word choice needs its word");
+    if (c.amount !== undefined && !(typeof c.amount === "number" && c.amount >= -1 && c.amount <= 1)) out.push("amount must be from -1 to 1");
+  } else if (c.word !== undefined) out.push("only a word choice carries a word");
   if (c.span !== undefined) {
     const sp = c.span;
     if (!sp || typeof sp.of !== "string" || !sp.of) out.push("span needs the option it belongs to");
@@ -359,6 +380,13 @@ export function contextSimilarity(a: ChoiceContext, b: ChoiceContext): number {
     const shared = b.tags.filter((t) => sa.has(t)).length;
     add(0.5, shared / new Set([...a.tags, ...b.tags]).size);
   }
+  // What it was heard with, and the setting in the musicker's words (2026-12-21): a word said of a line on
+  // its own and one said of it under an arrangement are about different things.
+  if (a.with?.length && b.with?.length) {
+    const sa = new Set(a.with);
+    add(2, b.with.filter((t) => sa.has(t)).length / new Set([...a.with, ...b.with]).size);
+  }
+  if (a.setting && b.setting) add(1.5, a.setting.trim().toLowerCase() === b.setting.trim().toLowerCase() ? 1 : 0);
   return den ? num / den : 0.5;
 }
 

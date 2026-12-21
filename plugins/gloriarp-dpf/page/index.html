@@ -35,6 +35,18 @@
   .big label { font-weight:600; }
   #pads button { min-width:4.2em; padding:8px 6px; font-weight:600; }
   #pads button.on { background:var(--es-accent); color:var(--es-accent-fg); border-color:var(--es-accent); }
+  .roll { display:block; width:100%; height:72px; background:var(--es-bg-sunken); border:1px solid var(--es-border); border-radius:4px; }
+  .roll rect.n { fill:var(--es-accent); }
+  .roll line.bar { stroke:var(--es-border); stroke-width:1; }
+  #offers, .offersGrid { display:grid; grid-template-columns:repeat(auto-fit, minmax(190px, 1fr)); gap:8px; margin-top:6px; }
+  .offer { border:1px solid var(--es-border); border-radius:var(--es-radius-sm); padding:6px; display:flex; flex-direction:column; gap:4px; }
+  .offer.on { border-color:var(--es-accent); }
+  .offer h3 { margin:0; font-size:var(--es-text-xs); font-weight:600; }
+  .roll rect.h { fill:var(--es-accent); }
+  .roll text { font-size:7px; fill:var(--es-fg-muted); }
+  .offer .wordPick { font-size:11px; margin-top:4px; }
+  #wordNote, #grooveWordNote { margin:2px 0 6px; font-size:12px; }
+  .offer ul, #lineAnalysis ul, #grooveView ul { margin:0; padding-left:16px; font-size:11px; color:var(--es-fg-muted); }
 </style>
 </head>
 <body>
@@ -69,6 +81,109 @@
     <label title="What GloriArp learned in this mode, played over the chords"><input type="radio" name="source" value="learned" /> What it learned</label>
     <label title="The last bars heard, played again over the chords, GloriArp's way"><input type="radio" name="source" value="replay" /> The bars just heard</label>
     <label title="A GloriArp style from the suite library or a file, played over the chords"><input type="radio" name="source" value="style" id="sourceStyle" /> A GloriArp style</label>
+    <label title="Chord tones on a Serpe rhythm, in a loop that repeats and drifts as much as Change says, like a Turing Machine; it needs nothing learned"><input type="radio" name="source" value="loop" id="sourceLoop" /> A mutating loop</label>
+    <label title="Grooves for a whole kit from a small model trained on the Groove MIDI Dataset (CC BY 4.0), in drums mode"><input type="radio" name="source" value="beats" id="sourceBeats" /> Beats from the Groove dataset</label>
+    <label title="Lines from a small model trained on public-domain scores (composers who died by 1950, and traditional tunes), played over the chords"><input type="radio" name="source" value="scores" id="sourceScores" /> Lines from public-domain scores</label>
+  </div>
+  <div id="beatsBox">
+    <div class="row" id="beatsRow" role="group" aria-label="Beats from the Groove dataset">
+      <label>Model <select id="drumModel"></select></label>
+      <label>Style <select id="drumStyle"></select></label>
+      <label title="How many hits, in the model's own three steps">Busy <select id="drumBusy"><option value="0">Sparse</option><option value="1">Medium</option><option value="2">Busy</option></select></label>
+      <label title="Fewer or more hits than that">Fewer <input type="range" id="drumNudge" min="-1" max="1" step="0.1" /> More</label>
+      <label title="A fill on the last bar of every so many bars">Fill every <select id="fillEvery"><option value="0">never</option><option value="2">2 bars</option><option value="4">4 bars</option><option value="8">8 bars</option></select></label>
+      <label title="How much of the drummers' timing and loudness to keep: left on the grid at one loudness, right as they played">Grid <input type="range" id="feel" min="0" max="1" step="0.05" /> Feel</label>
+    </div>
+    <div class="row" id="holdRow" role="group" aria-label="Hold a piece of the kit to a pattern">
+      <label title="One piece of the kit plays a pattern you choose (Serpe's, or typed); the model plays the rest around it">Hold <select id="holdVoice"><option value="">nothing</option></select></label>
+      <label title="The held piece's pattern in UPI, a sixteenth a step: 1000100010001000, or E(3,8)">Pattern <input type="text" id="holdUpi" size="18" spellcheck="false" autocomplete="off" /></label>
+      <label title="Patterns Serpe kept in the suite library">From Serpe <select id="serpePattern"><option value="">choose…</option></select></label>
+    </div>
+    <div class="row">
+      <button type="button" id="notThisBeat" title="A new groove; this one counts as one you moved on from">Not this one</button>
+      <button type="button" id="offerGrooves" title="Three grooves side by side, with what each does">Offer three</button>
+      <span class="muted" id="beatsNote"></span>
+    </div>
+    <div id="grooveWordsBox" role="group" aria-label="A word for these grooves">
+      <div class="row">
+        <label title="A word you'd say of these grooves: laid back, pushing, stiff, driving, cheesy… The model learns what you mean by it from your answers.">Word <input id="grooveWordName" list="grooveWordList" size="12" /></label>
+        <datalist id="grooveWordList"></datalist>
+        <label title="What the word is mostly about, if you know: those measures weigh more in what it learns. Your answers still decide which way.">Mostly about <select id="grooveWordHint"><option value="">your answers alone</option><option value="feel">feel: timing and loudness</option><option value="busyness">how busy and syncopated</option><option value="groove-surprise">how surprising it is to the model</option></select></label>
+      </div>
+      <div class="row">
+        <span class="muted">This groove is</span>
+        <button type="button" id="gwNot" data-amount="-1"></button>
+        <button type="button" id="gwBit" data-amount="0.33">a bit</button>
+        <button type="button" id="gwVery" data-amount="0.67">very</button>
+        <button type="button" id="gwAll" data-amount="1">all in</button>
+        <span class="muted">This much works here?</span>
+        <button type="button" id="gwNo">No</button>
+        <button type="button" id="gwYes">Yes</button>
+        <button type="button" id="gwGreat"></button>
+      </div>
+      <div class="row">
+        <label title="Plays many grooves and keeps the one at this place along the word: to the left the least so, to the right all in"><input type="checkbox" id="grooveSteerOn" /> Steer</label>
+        <span class="muted">less</span> <input type="range" id="grooveSteer" min="0" max="1" step="0.05" aria-label="Along the word" /> <span class="muted">all in</span>
+      </div>
+      <p class="muted" id="grooveWordNote"></p>
+    </div>
+    <div id="grooveView"></div>
+    <div id="grooveOffers" class="offersGrid"></div>
+  </div>
+  <div class="row" id="scoresRow" role="group" aria-label="Lines from public-domain scores">
+    <label>Model <select id="scoreModel"></select></label>
+    <label title="How many notes, in the model's own three steps">Busy <select id="busy"><option value="0">Sparse</option><option value="1">Medium</option><option value="2">Busy</option></select></label>
+    <label title="How wide the line ranges, in the model's own three steps">Range <select id="wide"><option value="0">Narrow</option><option value="1">Medium</option><option value="2">Wide</option></select></label>
+    <label title="Lines in major or minor; from the chords reads the first chord">Key <select id="keyChoice"><option value="auto">From the chords</option><option value="major">Major</option><option value="minor">Minor</option></select></label>
+    <label id="folkLabel" title="How much the lines lean to the folk tunes the model learned from; in between is a blend of the two">Scores <input type="range" id="folk" min="0" max="1" step="0.05" /> Folk</label>
+    <button type="button" id="notThis" title="A new line; this one counts as one you moved on from, for tuning the model to your choices">Not this one</button>
+    <span class="muted" id="scoresNote"></span>
+  </div>
+  <div id="scoresMore">
+    <div class="row" id="shapeRow" role="group" aria-label="Steering from melodic theory">
+      <span class="muted" title="Nudges from published principles of melody, not rules: the model still chooses">Lean toward</span>
+      <label title="After a large leap, a step back the other way (post-skip reversal)">Leaps turn back <input type="range" id="shape-turnBack" min="0" max="1" step="0.05" /></label>
+      <label title="A rise and fall over each pass">Phrase arch <input type="range" id="shape-arch" min="0" max="1" step="0.05" /></label>
+      <label title="Chord tones on the beats">Chord tones on beats <input type="range" id="shape-beatTones" min="0" max="1" step="0.05" /></label>
+      <label title="The figure of the bar before, as is or moved in pitch">Motifs return <input type="range" id="shape-motifs" min="0" max="1" step="0.05" /></label>
+    </div>
+    <div class="row">
+      <button type="button" id="offerLines" title="Three lines side by side, with what each does; with A and B set, three morphs from A toward B">Offer three</button>
+      <button type="button" id="setA" title="Set the line now playing aside as A">Set as A</button>
+      <button type="button" id="setB" title="Set the line now playing aside as B">Set as B</button>
+      <button type="button" id="clearAB">Clear A and B</button>
+      <span class="muted" id="abNote"></span>
+    </div>
+    <div class="row">
+      <label title="A qurve drawn in DrawnQurve and kept in the suite library: lines lean toward its rise and fall over each pass">Follow a drawn shape <select id="libQurve"><option value="">choose…</option></select></label>
+      <button type="button" id="dropContour">Let go of the shape</button>
+      <span class="muted" id="contourNote"></span>
+    </div>
+    <div id="wordsBox" role="group" aria-label="A word for these lines">
+      <div class="row">
+        <label title="A word you'd say of these lines, flattering or not: cheesy, meandering, sombre, unsettled… The model learns what you mean by it from your answers.">Word <input id="wordName" list="wordList" size="12" /></label>
+        <datalist id="wordList"></datalist>
+        <label title="What the word is mostly about, if you know: those measures weigh more in what it learns from your answers. Your answers still decide which way.">Mostly about <select id="wordHint"><option value="">your answers alone</option><option value="returns">leaving and not coming back</option><option value="surprise">how surprising it is to the model</option></select></label>
+        <span class="muted">This line is</span>
+        <button type="button" id="wordNot" data-amount="-1"></button>
+        <button type="button" id="wordBit" data-amount="0.33">a bit</button>
+        <button type="button" id="wordVery" data-amount="0.67">very</button>
+        <button type="button" id="wordAll" data-amount="1">all in</button>
+      </div>
+      <div class="row">
+        <span class="muted" id="worksLead">Does this much work here?</span>
+        <button type="button" id="worksNo">No</button>
+        <button type="button" id="worksYes">Yes</button>
+        <button type="button" id="worksGreat"></button>
+      </div>
+      <div class="row">
+        <label title="Plays many lines and keeps the one at this place along the word: to the left the least so, to the right all in"><input type="checkbox" id="wordSteerOn" /> Steer</label>
+        <span class="muted">less</span> <input type="range" id="wordSteer" min="0" max="1" step="0.05" aria-label="Along the word" /> <span class="muted">all in</span>
+      </div>
+      <p class="muted" id="wordNote"></p>
+    </div>
+    <div id="lineAnalysis"></div>
+    <div id="offers"></div>
   </div>
   <div class="row" id="styleRow">
     <label>Style <select id="style"></select></label>
@@ -78,6 +193,7 @@
 
 <section id="harmony">
   <div class="row"><label for="progression">Play over</label><input type="text" id="progression" spellcheck="false" /></div>
+  <div class="row"><label title="Progressions ProgGenie kept in the suite library">From ProgGenie <select id="libProgression"><option value="">choose…</option></select></label></div>
   <div class="row"><label><input type="checkbox" id="follow" /> Follow the chord channel instead</label></div>
   <div class="row"><label for="learnOver">Learn over</label><input type="text" id="learnOver" spellcheck="false" placeholder="blank: the chord channel, else read from the notes" /></div>
   <div class="row muted" id="over"></div>
@@ -112,6 +228,12 @@
     <label id="variationLabel">Variation <input type="range" id="variation" min="0" max="1" step="0.05" /></label>
     <label id="wanderLabel">Wander <input type="range" id="wander" min="0" max="1" step="0.05" /></label>
     <label title="The loop changes each time round the progression, and repeats after this many">Changes over <select id="rounds"><option value="1">1 time round</option><option value="2">2 times round</option><option value="4">4 times round</option><option value="8">8 times round</option></select></label>
+  </div>
+  <div class="row" id="loopRow" role="group" aria-label="The mutating loop">
+    <label id="changeLabel" title="How likely each step is to change on each pass: at the left the loop repeats exactly, at the right every step is new every pass">Change <span class="muted">repeat</span> <input type="range" id="change" min="0" max="1" step="0.05" /> <span class="muted">new</span></label>
+    <button type="button" id="holdPass" title="Keep the pass playing now as the loop's start; with Change at repeat it stays exactly">Hold this pass</button>
+    <button type="button" id="releasePass" title="Let go of the held pass: the loop starts fresh from its seed">Let go</button>
+    <span class="muted" id="loopNote" aria-live="polite"></span>
   </div>
   <div class="row" id="shaping" role="group" aria-label="GloriArp's shaping">
     <label title="Push and pull in time, with dynamics: 0 plays on the grid">Pocket <input type="range" id="pocket" min="0" max="1" step="0.05" /></label>

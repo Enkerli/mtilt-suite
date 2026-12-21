@@ -45,7 +45,7 @@ chords: it plays over the chords it is given.
 |---|---|---|
 | model | `style-model` (`enkerli.learner`) | the cells and how they follow each other |
 | GloriArp style | `style-model` (`gloriarp-style-model`) | the model folded into one bar of per-slot statistics, for GloriArp |
-| take | `clip` (`learner-take`) | notes it played, with the chords, seed and settings |
+| take | `clip` (`learner-take`) | notes it played, with the chords, seed and settings (a mutating loop's rhythm, Change and held steps too) |
 
 Models stay on the musicker's computer (`localOnly`), since they hold the
 gestures of whatever was played into them.
@@ -94,6 +94,123 @@ from.
 
 Drums have no chords: with Tap to play on, the first pad plays the take and the
 rest note stops it.
+
+## The mutating loop
+
+Added 2026-12-20, after the line model fell short (it wrote less interesting
+lines than Consort, and stood apart from the suite): a tested sequencer
+technique first, built from the suite's own pieces, with choices to learn from
+on top. Choose **A mutating loop** under *Take from*. It needs nothing learned.
+
+The technique is the Turing Machine's (Music Thing Modular) and the "déjà vu"
+of Mutable Instruments' Marbles: a short loop of steps that repeats, and one
+knob for how likely each step is to change on each pass.
+
+- **Where notes fall:** the *Rhythm* box, in Serpe's UPI, spread over one bar
+  (blank: `E(5,8)`, the cinquillo). Accents in `{…}` and the downbeat play
+  louder.
+- **What plays:** each step is a chord tone kept as GloriArp keeps tones, a
+  function (1, 3, 5, 7) and an octave, so a step that plays the 3rd of Dm7
+  plays the 3rd of G7 next. Bass, comping and melody each have their register.
+  No step repeats the note before it.
+- **Over what:** the chords in *Play over*, or the chord channel with *Follow
+  the chord channel*, which is how ProgGenie's chords reach it.
+- **Change:** at *repeat* the loop plays the same every pass; at *new* every
+  step is redrawn every pass; in between it drifts. New steps stay near their
+  neighbours on the ladder of chord tones, so a drift reads as a variation.
+- **Bars** is one pass; **Changes over** is how many passes the clip holds
+  before it repeats. **Gate** sets how long the notes sound.
+- **Hold this pass** keeps the pass playing now as the loop's start (a Turing
+  Machine's lock, over chords). With Change at *repeat* it stays exactly;
+  above that it drifts from there. **Let go** returns to a fresh loop.
+
+Every draw is seeded (`@enkerli/upi`'s mulberry32), so a seed, a rhythm and a
+Change setting give the same loop each time, and moving Change keeps the steps
+it would have kept.
+
+What it records for learning (`packages/learner/src/loop.ts`): where Change
+settles is a steering choice (dimension `line`), each **Hold** is a `hold`
+choice naming the pass kept, how far it had drifted and at what Change, and a
+kept take carries its rhythm, Change and held steps in the library. *Save
+these choices* keeps them with the taps.
+
+## Lines from public-domain scores
+
+Added 2026-12-20, after Alex asked how a model could learn from the mutating
+loop (it can't: a typed rhythm and one knob hold nothing to learn). Choose
+**Lines from public-domain scores** under *Take from*, then a model from the
+library.
+
+The model is trained on the musicker's own computer from PDMX's public-domain
+scores, kept to composers who died in 1950 or earlier and traditional tunes
+([tools/scores](../tools/scores/README.md)), and saved to the suite library.
+It plays melody lines (melody and comping) or bass lines (bass), note by note,
+over the chords GloriArp plays over; harmony is learned relative to the chord,
+so it plays over ProgGenie's chords as well as anything typed.
+
+- **Busy** and **Range**: three steps each, the corpus's own thirds.
+- **Key**: major or minor lines; *From the chords* reads the first chord.
+- **Scores ↔ Folk** (a model that also learned the folk tunes): how much the
+  lines lean to the folk tunes; in between is a blend.
+- **Variation**: how adventurous each note choice is.
+- **Bars** and **Changes over**: one line per pass, a new line each pass.
+- **Not this one**: a new line, recorded as one moved on from.
+- **Keep take** keeps the line, recorded as kept.
+
+**What each line does.** Under the controls, the line playing shows as a
+small piano roll with its analysis (`packages/learner/src/lineanalysis.ts`):
+notes a beat and span, its shape (arch, rising, falling, dip), steps and
+leaps and how often a large leap turns back, syncopation, chord tones (and on
+the beats), motifs reused, repeated notes, and whether it ends on a stable note.
+
+**Lean toward** (melodic theory as concepts, each a nudge, never a rule):
+*Leaps turn back* (post-skip reversal, von Hippel and Huron), *Phrase arch*
+(a rise and fall over each pass), *Chord tones on beats*, and *Motifs return*
+(the figure of the bar before, as is or moved). Each is a steering choice too.
+
+**Side by side and morphing.** *Offer three* shows three lines next to each
+other, each with its piano roll and analysis; *Play this one* plays it, and
+the pick is recorded with all three and their numbers, the clearest choice
+for tuning the model later. *Set as A* and *Set as B* set two lines aside;
+with both set, *Offer three* shows morphs from A toward B (a quarter, half and
+three quarters of the way): the model writes each line itself, pulled toward
+A early and B later.
+
+Repeated notes are held back as it plays, and each beat keeps to one
+subdivision (sixteenths or triplets), so lines stay on the beat. Both kinds of record name the line by
+model, part, seed, length and chords, so it can be played again for tuning the
+model to the musicker's choices; *Save these choices* keeps them.
+
+**A word for the lines** (2026-12-21, [WORDS_FROM_MODELS.md](WORDS_FROM_MODELS.md)). Say how cheesy (or
+any word) the line playing is, whether that much works, or pick the most and least cheesy of three; the word
+is fitted on what the model learned, and *Steer* plays lines from less of it to all in.
+
+## Beats from the Groove dataset
+
+Added 2026-12-21, after Alex asked for drumbeats using several parts of a kit.
+In drums mode, choose **Beats from the Groove dataset** under *Take from*, then
+a model from the library.
+
+The model learned from the Groove MIDI Dataset (Google, CC BY 4.0): about 13
+hours of professional drummers on an electronic kit, 1,138 grooves in 4/4 with
+their own timing and loudness ([tools/drums](../tools/drums/README.md)). It
+plays nine kit pieces (kick, snare, closed and open hat, three toms, crash,
+ride) a sixteenth at a time, each hit with its loudness and how early or late
+it falls. The model comes with the suite, so no training is needed.
+
+- **Style**: the 18 styles the drummers labelled (rock, funk, jazz, latin,
+  hiphop, afrocuban and others), each with how many bars it learned from.
+- **Busy**: three steps, the corpus's own thirds; **Fewer ↔ More** fine-tunes it.
+- **Fill every**: a fill on the last bar of every 2, 4 or 8 bars, or never.
+- **Grid ↔ Feel**: how much of the drummers' timing and loudness to keep.
+- **Variation**, **Not this one**, **Keep take** as for the other sources.
+
+Under the controls, the groove playing shows as a drum grid (one row a kit
+piece, darker when louder) with what it does: hits a bar and which pieces,
+the snare's share on 2 and 4, the kick's on the beats, off-sixteenths, the
+hats or ride on eighths, and how far off the grid and how varied in loudness.
+*Offer three* shows three grooves side by side; the pick is recorded with all
+three and their numbers, as a rhythm choice.
 
 ## Its part in the harmony side of the suite
 

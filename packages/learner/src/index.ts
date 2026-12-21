@@ -25,6 +25,33 @@ export {
   type ReadModel, type ListedItem, type WrapModelOptions, type WrapStyleOptions, type WrapTakeOptions, type LearnerTake, type TakeSource,
 } from "./library.js";
 export { toStyleModel, mostHeardChord, type StyleExportOptions } from "./gloriarp.js";
+export {
+  mutatingLoop, mutate, placePitch, loopRhythm, holdCells, fromLoopHold, DEFAULT_LOOP_RHYTHM,
+  type LoopOptions, type LoopResult,
+} from "./loop.js";
+export {
+  playScoreLines, readScoreModel, looksLikeScoreModel, SCORE_MODEL_FORMAT, RETURN_FEATURES,
+  type ScoreModel, type ScoreLineOptions, type ScoreLineResult, type Shape,
+} from "./scoremodel.js";
+export { analyzeLine, describeAnalysis, type LineNote, type LineAnalysis } from "./lineanalysis.js";
+export {
+  playDrums, readDrumModel, looksLikeDrumModel, analyzeDrums, describeDrums, DRUM_MODEL_FORMAT,
+  type DrumModel, type DrumOptions, type DrumResult, type DrumHit, type DrumAnalysis,
+} from "./drummodel.js";
+export {
+  linePhrase, wrapLine, lineFromTake, isLineItem, readLine, framesFor, lineAbc, linesAbcBook, lineTuneOptions, LINE_FORMAT, LINE_V, MOTIF_MAX_BARS,
+  type TickNote, type LineMeta, type WrapLineOptions, type ReadLine,
+} from "./line.js";
+export {
+  playDrumsHolding, voiceIndex, grooveOf, wrapGroove, isGrooveItem, readGroove, grooveNotes, heldFromPatternItem, GROOVE_FORMAT, GROOVE_V,
+  type HeldVoice, type HoldResult, type Groove, type GrooveLane, type WrapGrooveOptions,
+} from "./groove.js";
+export { QURVE_FORMAT, qurveValues, qurveAt, contourLine, followContour, contourWords } from "./contour.js";
+export type { ContourPoint, ContourOptions } from "./contour.js";
+export {
+  WORDS, MATERIALS, findWord, wordId, dimensionOf, sayWord, compareWord, sameWord, wordStandings, wordExamples, wordsOf,
+  type Word, type Material, type SayOptions, type WordStanding,
+} from "./words.js";
 export { playStyle, sampledSource, STYLE_SOURCE_BARS, type StyleTakeOptions } from "./style.js";
 export {
   DIMENSIONS, SIGNALS, SIGNAL_STRENGTH, CHOICE_LOG_FORMAT, CHOICE_LOG_V,
@@ -34,3 +61,5 @@ export {
   type Dimension, type Signal, type ChoiceOption, type ChoiceContext, type Choice, type ChoiceSpan, type ChoiceLog,
   type ProfileOptions, type OptionScore, type WrapChoiceLogOptions,
 } from "./choice.js";
+export * from "./wordmodel.js";
+export * from "./drumwords.js";

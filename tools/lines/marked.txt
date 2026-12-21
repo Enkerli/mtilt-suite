@@ -1,0 +1,9 @@
+# Takes Alex marked for the line model (Alex, 2026-12-20: "Yes, mark them").
+# A path relative to this repo, or "vane:" and a path relative to Vane's folder.
+docs/excerpts/dio-smoothie-2026-11-29/take.mid
+vane:WindCore/bench/playing/A-legato-run.mid
+vane:WindCore/bench/playing/B-legato-up-down.mid
+vane:WindCore/bench/playing/C-tongued-descent.mid
+vane:WindCore/bench/playing/D-high-leaps.mid
+vane:WindCore/bench/playing/E-low-range.mid
+vane:WindCore/bench/playing/F-long-legato.mid

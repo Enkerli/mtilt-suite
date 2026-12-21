@@ -104,6 +104,7 @@ body.tp-lib-off .tp-lib { display: none; }
       <button type="button" id="zip-open">Open a shared take (.zip)…</button>
       <button type="button" id="midi-open" title="A MIDI file or a sound, each a take of its own, or a zip of takes: brought into the library">Open files…</button>
       <button type="button" id="mg-open" aria-controls="mg" aria-expanded="false">Manage the library…</button>
+      <button type="button" id="practise-open" aria-controls="tp-practice" aria-expanded="false" title="Play along with a line, or trade turns with a partner that answers what you play">Practise…</button>
       <input id="zip-input" type="file" accept=".zip,application/zip" multiple hidden>
       <label class="lab-hint" id="lib-search-wrap" hidden>Find <input id="lib-q" type="search" placeholder="Sound, chords, date…" aria-describedby="lib-status"></label>
     </div>
@@ -186,6 +187,8 @@ body.tp-lib-off .tp-lib { display: none; }
     <label class="lab-hint tp-host"><input type="checkbox" id="host-tempo" aria-describedby="host-out"> Follow the host's tempo</label>
     <span class="lab-hint" id="host-out" role="status"></span>
   </div>
+  <!-- Practise (docs/excerpts/practice-panel.mjs): play along with a line, or trade turns with a partner. -->
+  <div class="tp-take" id="tp-practice" hidden></div>
   <main class="vp" id="player" aria-live="polite"></main>
   <section class="tp-take lab" id="tp-take" aria-label="This take" hidden>
     <section class="lab-cur" id="cur" aria-labelledby="cur-h" hidden>
@@ -199,6 +202,22 @@ body.tp-lib-off .tp-lib { display: none; }
         <ul class="lab-tags-now" id="cur-tags" aria-label="Its tags"></ul>
       </div>
       <p class="lab-hint" id="cur-where"></p>
+      <div class="row" role="group" aria-label="Words for this take">
+        <label class="lab-hint">A word for it <input id="cur-word" list="cur-word-list" placeholder="cheesy, sombre, muddy…" autocomplete="off" spellcheck="false"></label>
+        <datalist id="cur-word-list"></datalist>
+        <button type="button" class="lab-chip" id="cur-is">It is</button>
+        <button type="button" class="lab-chip" id="cur-isnt">It isn't</button>
+      </div>
+      <div class="row" role="group" aria-label="Compare with another">
+        <label class="lab-hint">Compare with <select id="cur-other"></select></label>
+        <button type="button" class="lab-chip" id="cur-more">This one is more so</button>
+        <button type="button" class="lab-chip" id="cur-less">That one is more so</button>
+        <button type="button" class="lab-chip" id="cur-same">About the same</button>
+      </div>
+      <div class="row">
+        <label class="lab-hint">Heard <input id="cur-setting" placeholder="on its own, under the sax soli…" autocomplete="off"></label>
+      </div>
+      <p class="lab-hint" id="cur-said" role="status"></p>
     </section>
     <div class="row" id="share-row" hidden>
       <button type="button" id="share-zip">Share this take as .zip</button>

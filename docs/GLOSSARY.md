@@ -129,6 +129,29 @@ definitions:
   progression (key + sections + bars), with SMF round-trip; the first real
   app-to-app data flow.
 
+Material that moves between pieces ([ECOSYSTEM.md](ECOSYSTEM.md) §6):
+
+- **Line** — one part over a progression: a melody, a bass line, a
+  counterline. In the library, a `phrase` item of format
+  `accompaniment-phrase`: each note keeps its pitch *and* how it sits on the
+  chord under it, with the chords it was made over. GloriArp keeps one when
+  you press Keep take on a melody or bass take; Consort opens it as its
+  melody, Twirl's Music box plays it, the Take Player lists it.
+- **Motif** — a short line (two bars or less), meant to be developed,
+  answered or repeated; a line tagged `motif`.
+- **Pattern** — a rhythm with no pitch, in UPI (`pattern` items, format
+  `upi`, as Serpe keeps them).
+- **Groove** — several patterns locked together, a lane per voice (a drum
+  kit's kick, snare, hats…), with loudness and timing.
+- **Shape** — a qurve used as a contour: pitch height, loudness or
+  busyness over time.
+- **Tune** — a line with its own form, playable on its own; written in ABC
+  for the readers that take tunes.
+- **Word (in curation)** — a word said of material in a setting (cheesy,
+  muddy, sombre…), or a comparison (cheesier than that one); a description,
+  not a verdict. Kept as a choice record of signal `word`. The list and how
+  it works: [WORDS.md](WORDS.md).
+
 ## The content model (`@enkerli/library`, LIS-informed)
 
 Authority: [LIBRARY_SPEC.md](LIBRARY_SPEC.md).

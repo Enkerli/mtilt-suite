@@ -79,6 +79,18 @@ export const PAGE_TO_SHELL = {
     check: fields({ file: [(v) => str(v) && /^[A-Za-z0-9][A-Za-z0-9._-]*\.json$/.test(v) && !v.includes(".."), "a plain .json file name"], text: [str, "the item's JSON text"] }),
     doc: "A new item in the suite library folder (docs/LIBRARY_SPEC.md §3), never replacing one: Consort's picks as choice logs (choices.js). Added 2026-12-13; the shell answers enkerliLibrarySaved.",
   },
+  enkerliLibraryList: {
+    check: fields({
+      kinds: [(v) => Array.isArray(v) && v.every(str), "an array of strings", true],
+      formats: [(v) => Array.isArray(v) && v.every(str), "an array of strings", true],
+      trash: [bool, "a boolean", true],
+    }),
+    doc: "The suite library's items, as summaries (LibraryMessages.hpp): Consort lists the lines it can open (docs/ECOSYSTEM.md). Added 2026-12-21; the shell answers enkerliLibrary.",
+  },
+  enkerliLibraryLoad: {
+    check: fields({ file: [(v) => str(v) && /^[A-Za-z0-9][A-Za-z0-9._-]*\.json$/.test(v) && !v.includes(".."), "a plain .json file name"] }),
+    doc: "One library item's text, by its file name from a listing. Added 2026-12-21; the shell answers enkerliLibraryItem.",
+  },
   consortFreeRun: { check: onBpm, doc: "Run the clip on the shell's own clock (recording over the chords)." },
   consortAudition: { check: onBpm, doc: "Audition on/off: with the host while it plays, else own clock unless waiting." },
   consortSeek: { check: fields({ beat: [(v) => num(v) && v >= 0, "a number ≥ 0 (clip beats)"] }), doc: "Move a free-running audition to this clip beat (scrubbing). Ignored while the host plays." },
@@ -124,6 +136,14 @@ export const SHELL_TO_PAGE = {
   enkerliLibrarySaved: {
     check: fields({ file: [str, "a string"], ok: [bool, "a boolean"], error: [str, "a string", true] }),
     doc: "Answer to enkerliLibrarySave: whether the file was written, and why not.",
+  },
+  enkerliLibrary: {
+    check: fields({ dir: [str, "a string", true], items: [Array.isArray, "an array of item summaries"] }),
+    doc: "Answer to enkerliLibraryList: the items, newest first, without their payloads.",
+  },
+  enkerliLibraryItem: {
+    check: fields({ file: [str, "a string"], text: [str, "the item's JSON text", true], error: [str, "a string", true] }),
+    doc: "Answer to enkerliLibraryLoad: the item's text, or why it couldn't be read.",
   },
   fileOpened: { check: fields({ name: [str, "a string"], b64: [str, "base64"] }), doc: "A file chosen in the native picker." },
   consortKept: {

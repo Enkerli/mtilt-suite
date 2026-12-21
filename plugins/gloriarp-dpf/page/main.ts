@@ -2,7 +2,7 @@
  * The GloriArp page: a mode switch, Listen and Play, what to play over, and
  * the take's few knobs. Everything it does goes through controller.ts.
  */
-import { MODES, type Mode } from "@enkerli/learner";
+import { MODES, WORDS, type Mode, type ScoreLineResult, type DrumResult } from "@enkerli/learner";
 import { createGlobalCluster } from "@enkerli/ui/global-cluster";
 import { resolvedTheme, setTheme as applyTheme } from "@enkerli/ui/theme";
 import { createTransport, bindPlayKey } from "@enkerli/ui/transport";
@@ -62,6 +62,12 @@ const pocket = $<HTMLInputElement>("pocket");
 const gate = $<HTMLSelectElement>("gate");
 const slide = $<HTMLInputElement>("slide");
 const rhythm = $<HTMLInputElement>("rhythm");
+const change = $<HTMLInputElement>("change");
+const scoreModel = $<HTMLSelectElement>("scoreModel");
+const busy = $<HTMLSelectElement>("busy");
+const wide = $<HTMLSelectElement>("wide");
+const keyChoice = $<HTMLSelectElement>("keyChoice");
+const folk = $<HTMLInputElement>("folk");
 const patternCh = $<HTMLSelectElement>("patternCh");
 const chordCh = $<HTMLSelectElement>("chordCh");
 const outCh = $<HTMLSelectElement>("outCh");
@@ -119,6 +125,8 @@ chordCh.onchange = () => c.setSettings({ chordChannel: Number(chordCh.value) });
 follow.onchange = () => c.setUi({ follow: follow.checked });
 evolve.onchange = () => c.setUi({ evolve: evolve.checked }, { retake: false });
 progression.onchange = () => c.setUi({ progression: progression.value });
+const libProgression = $<HTMLSelectElement>("libProgression");
+libProgression.onchange = () => { const f = libProgression.value; libProgression.value = ""; c.playOverProgression(f); };
 learnOver.onchange = () => c.setUi({ learnOver: learnOver.value }, { retake: false });
 bars.onchange = () => c.setUi({ bars: Number(bars.value) });
 variation.onchange = () => c.setSlider("variation", Number(variation.value));
@@ -128,6 +136,67 @@ pocket.onchange = () => c.setSlider("pocket", Number(pocket.value));
 gate.onchange = () => c.setUi({ gate: gate.value as typeof c.ui.gate });
 slide.onchange = () => c.setSlider("slide", Number(slide.value));
 rhythm.onchange = () => c.setUi({ rhythm: rhythm.value.trim() });
+change.onchange = () => c.setSlider("change", Number(change.value));
+$("holdPass").onclick = () => c.holdPass();
+$("releasePass").onclick = () => c.releasePass();
+scoreModel.onchange = () => c.chooseScoreModel(scoreModel.value);
+busy.onchange = () => c.setUi({ busy: Number(busy.value) });
+wide.onchange = () => c.setUi({ wide: Number(wide.value) });
+keyChoice.onchange = () => c.setUi({ keyChoice: keyChoice.value as "auto" | "major" | "minor" });
+$("notThis").onclick = () => c.newTake();
+folk.onchange = () => c.setUi({ folk: Number(folk.value) });
+const SHAPES = ["turnBack", "arch", "beatTones", "motifs"] as const;
+const shapeInputs = SHAPES.map((k) => [k, $<HTMLInputElement>(`shape-${k}`)] as const);
+for (const [k, el] of shapeInputs) el.onchange = () => c.setShape(k, Number(el.value));
+$("offerLines").onclick = () => c.offerLines();
+const wordName = $<HTMLInputElement>("wordName"), wordSteer = $<HTMLInputElement>("wordSteer"), wordSteerOn = $<HTMLInputElement>("wordSteerOn");
+$("wordList").replaceChildren(...WORDS.filter((w) => w.about.includes("line")).map((w) => new Option(w.en, w.en)));
+wordName.onchange = () => c.setWord(wordName.value);
+const wordHint = $<HTMLSelectElement>("wordHint");
+wordHint.onchange = () => c.setWordHint(wordHint.value);
+for (const id of ["wordNot", "wordBit", "wordVery", "wordAll"]) {
+  const b = $<HTMLButtonElement>(id);
+  b.onclick = () => c.sayOfLine(Number(b.dataset.amount));
+}
+$("worksNo").onclick = () => c.wordWorks("no");
+$("worksYes").onclick = () => c.wordWorks("yes");
+$("worksGreat").onclick = () => c.wordWorks("great");
+wordSteerOn.onchange = () => c.steerWord(wordSteerOn.checked ? Number(wordSteer.value) : null);
+wordSteer.onchange = () => { if (wordSteerOn.checked) c.steerWord(Number(wordSteer.value)); };
+$("setA").onclick = () => c.setLine("A");
+$("setB").onclick = () => c.setLine("B");
+$("clearAB").onclick = () => c.clearLines();
+const libQurve = $<HTMLSelectElement>("libQurve");
+libQurve.onchange = () => { const f = libQurve.value; libQurve.value = ""; c.followQurve(f); };
+$("dropContour").onclick = () => c.dropContour();
+const drumModel = $<HTMLSelectElement>("drumModel"), drumStyle = $<HTMLSelectElement>("drumStyle"), drumBusy = $<HTMLSelectElement>("drumBusy");
+const drumNudge = $<HTMLInputElement>("drumNudge"), fillEvery = $<HTMLSelectElement>("fillEvery"), feel = $<HTMLInputElement>("feel");
+drumModel.onchange = () => c.chooseDrumModel(drumModel.value);
+drumStyle.onchange = () => c.setUi({ drumStyle: drumStyle.value });
+drumBusy.onchange = () => c.setUi({ drumBusy: Number(drumBusy.value) });
+drumNudge.onchange = () => c.setUi({ drumNudge: Number(drumNudge.value) });
+fillEvery.onchange = () => c.setUi({ fillEvery: Number(fillEvery.value) });
+feel.onchange = () => c.setUi({ feel: Number(feel.value) });
+const holdVoice = $<HTMLSelectElement>("holdVoice"), holdUpi = $<HTMLInputElement>("holdUpi"), serpePattern = $<HTMLSelectElement>("serpePattern");
+holdVoice.onchange = () => c.setUi({ holdVoice: holdVoice.value }, { isNew: true });
+holdUpi.onchange = () => c.setUi({ holdUpi: holdUpi.value.trim(), ...(c.ui.holdVoice ? {} : { holdVoice: "kick" }) }, { isNew: true });
+serpePattern.onchange = () => { const f = serpePattern.value; serpePattern.value = ""; c.holdPattern(f); };
+$("notThisBeat").onclick = () => c.newTake();
+$("offerGrooves").onclick = () => c.offerGrooves();
+const grooveWordName = $<HTMLInputElement>("grooveWordName"), grooveWordHint = $<HTMLSelectElement>("grooveWordHint");
+const grooveSteer = $<HTMLInputElement>("grooveSteer"), grooveSteerOn = $<HTMLInputElement>("grooveSteerOn");
+$("grooveWordList").replaceChildren(...c.grooveTerms().map((w) => new Option(w, w)));
+grooveWordName.onchange = () => c.setGrooveWord(grooveWordName.value);
+grooveWordHint.onchange = () => c.setGrooveWordHint(grooveWordHint.value);
+for (const id of ["gwNot", "gwBit", "gwVery", "gwAll"]) {
+  const b = $<HTMLButtonElement>(id);
+  b.onclick = () => c.sayOfGroove(Number(b.dataset.amount));
+}
+$("gwNo").onclick = () => c.grooveWorks("no");
+$("gwYes").onclick = () => c.grooveWorks("yes");
+$("gwGreat").onclick = () => c.grooveWorks("great");
+grooveSteerOn.onchange = () => c.steerGrooveWord(grooveSteerOn.checked ? Number(grooveSteer.value) : null);
+grooveSteer.onchange = () => { if (grooveSteerOn.checked) c.steerGrooveWord(Number(grooveSteer.value)); };
 outCh.onchange = () => c.setUi({ outChannel: Number(outCh.value) });
 const sources = [...document.querySelectorAll<HTMLInputElement>('input[name="source"]')];
 for (const r of sources) r.onchange = () => { if (r.checked) c.setUi({ source: r.value as Source }); };
@@ -195,8 +264,20 @@ const SLIDERS: Record<Source, { variation: string; wander: string }> = {
     variation: "How loosely it plays the style: GloriArp's variety (octaves, other chord tones, passing tones)",
     wander: "How much each time round changes what it takes from the style",
   },
+  loop: {
+    variation: "A mutating loop uses Change instead",
+    wander: "A mutating loop uses Change instead",
+  },
+  scores: {
+    variation: "How adventurous each note choice is: to the left the model's likeliest moves, to the right its rarer ones",
+    wander: "Lines from scores don't use Wander",
+  },
+  beats: {
+    variation: "How adventurous each hit is: to the left the model's likeliest, to the right its rarer ones",
+    wander: "Beats don't use Wander",
+  },
 };
-const TAKE_WORD: Record<Source, string> = { learned: "Take", replay: "Replay", style: "Style take" };
+const TAKE_WORD: Record<Source, string> = { learned: "Take", replay: "Replay", style: "Style take", loop: "Loop", scores: "Line", beats: "Beat" };
 
 /*
  * Playback, the suite's shared control (@enkerli/ui/transport, docs: Playback
@@ -289,16 +370,50 @@ function draw() {
   set(gate, c.ui.gate);
   set(slide, String(c.ui.slide));
   set(rhythm, c.ui.rhythm);
+  set(change, String(c.ui.change));
+  set(busy, String(c.ui.busy));
+  set(wide, String(c.ui.wide));
+  set(keyChoice, c.ui.keyChoice);
+  set(folk, String(c.ui.folk));
+  for (const [k, el] of shapeInputs) set(el, String(c.ui.shape[k]));
   set(outCh, String(c.ui.outChannel));
 
   const drums = mode === "drums";
   const source = c.ui.source;
   ($("sourceStyle") as HTMLInputElement).disabled = drums;
+  ($("sourceLoop") as HTMLInputElement).disabled = drums;
+  ($("sourceScores") as HTMLInputElement).disabled = drums;
+  ($("sourceBeats") as HTMLInputElement).disabled = !drums;
+  const beating = source === "beats" && drums;
+  $("beatsBox").hidden = !beating;
+  if (beating) drawBeats();
+  const scoring = source === "scores" && !drums;
+  $("scoresRow").hidden = !scoring;
+  if (scoring) drawScoreModels();
+  $("folkLabel").hidden = !c.scoreModelHasFolk();
+  $("scoresMore").hidden = !scoring;
+  if (scoring) drawLines();
   $("styleRow").hidden = source !== "style";
   // GloriArp's shaping: only where its engine plays (the bars heard, a style), and not for drums.
-  const shaping = source !== "learned" && !drums;
+  // A mutating loop has its own row: Change and Hold, then the rhythm and the gate.
+  const looping = source === "loop" && !drums;
+  const shaping = source !== "learned" && source !== "scores" && !drums;
   $("shaping").hidden = $("rhythmRow").hidden = !shaping;
-  rhythm.placeholder = source === "style" ? "blank: the style's own; or UPI, like E(3,8) or 10010010" : "blank: the rhythm heard; or UPI, like E(3,8) or 10010010";
+  $("loopRow").hidden = !looping;
+  $("variationLabel").hidden = looping;
+  $("wanderLabel").hidden = looping || scoring || beating;
+  for (const id of ["pocket", "slide"]) ($(id).closest("label") as HTMLElement).hidden = looping;
+  rhythm.placeholder = source === "style" ? "blank: the style's own; or UPI, like E(3,8) or 10010010"
+    : source === "loop" ? "blank: E(5,8); or UPI, like tresillo, E(7,16) or 10110110"
+    : "blank: the rhythm heard; or UPI, like E(3,8) or 10010010";
+  if (looping) {
+    const pass = c.loopPass();
+    const held = !!c.ui.loopCells;
+    ($("releasePass") as HTMLButtonElement).disabled = !held;
+    ($("holdPass") as HTMLButtonElement).disabled = !c.take;
+    $("loopNote").textContent = (pass >= 0 ? `Pass ${pass + 1} of ${c.ui.rounds}` : `${c.ui.rounds} passes`)
+      + ` on ${c.loopRhythmText()}` + (held ? ", from a held pass" : "");
+  }
   $("variationLabel").title = SLIDERS[source].variation;
   $("wanderLabel").title = SLIDERS[source].wander;
   $("harmony").hidden = drums;
@@ -313,7 +428,7 @@ function draw() {
   set(modelName, c.ui.names[mode] ?? (hasModel ? c.modelName() : ""));
   modelName.placeholder = "named from the mode and the time when you save";
   set(takeName, c.ui.takeName);
-  takeName.placeholder = c.take ? c.takeName() : source === "style" ? "named after the style" : "named after the model";
+  takeName.placeholder = c.take ? c.takeName() : source === "style" ? "named after the style" : source === "loop" ? "named after the rhythm" : source === "scores" ? "named after the score model" : "named after the model";
   takeName.disabled = !c.take;
   drawLibrary();
   drawStyles();
@@ -361,6 +476,290 @@ function drawTapping(drums: boolean) {
         : `Pads ${noteName(base)} to ${noteName(base + SLOTS - 1)} on channel ${c.settings.tapChannel} choose a chord; ${noteName(base + SLOTS)} rests.`
           + (c.settings.steer && c.settings.chordChannel ? ` A chord on channel ${c.settings.chordChannel} chooses at once too.` : "")
           + " Nothing plays until the first tap.";
+}
+
+const SVG = "http://www.w3.org/2000/svg";
+
+/** A drum grid: one row a kit piece, each hit where it fell, darker when louder. */
+function drumGrid(r: DrumResult, voices: string[]): SVGSVGElement {
+  const svg = document.createElementNS(SVG, "svg");
+  svg.setAttribute("class", "roll");
+  const W = 300, H = 72, left = 34;
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  svg.setAttribute("preserveAspectRatio", "none");
+  svg.setAttribute("role", "img");
+  svg.setAttribute("aria-label", `${r.hits.length} hits over ${r.bars} bars`);
+  const rows = voices.length, rowH = H / rows, total = r.bars * 16, stepW = (W - left) / total;
+  voices.forEach((v, i) => {
+    const t = document.createElementNS(SVG, "text");
+    t.setAttribute("x", "1"); t.setAttribute("y", String((i + 0.8) * rowH)); t.textContent = v;
+    svg.append(t);
+  });
+  for (let b = 0; b <= r.bars; b++) {
+    const l = document.createElementNS(SVG, "line");
+    const x = left + b * 16 * stepW;
+    l.setAttribute("class", "bar"); l.setAttribute("x1", String(x)); l.setAttribute("x2", String(x)); l.setAttribute("y1", "0"); l.setAttribute("y2", String(H));
+    svg.append(l);
+  }
+  for (const x of r.hits) {
+    const rect = document.createElementNS(SVG, "rect");
+    rect.setAttribute("class", "h");
+    rect.setAttribute("x", String(left + (x.step + x.off) * stepW));
+    rect.setAttribute("y", String(x.voice * rowH + 1));
+    rect.setAttribute("width", String(Math.max(1.2, stepW * 0.8)));
+    rect.setAttribute("height", String(Math.max(2, rowH - 2)));
+    rect.setAttribute("opacity", String(0.25 + 0.75 * x.vel));
+    svg.append(rect);
+  }
+  return svg;
+}
+
+/** The drum models, the styles of the chosen one, the groove playing and the grooves offered. */
+function drawBeats() {
+  const models = c.libraryDrums();
+  const chosen = c.ui.drumModel;
+  const listed = models.some((e) => e.file === chosen?.file);
+  const keys = models.map((e) => e.file).join("\n") + "\n" + (listed ? "" : chosen?.file ?? "");
+  if (drumModel.dataset.keys !== keys) {
+    drumModel.replaceChildren(new Option(models.length || chosen ? "(choose a model)" : "(none in the library yet)", ""));
+    if (chosen && !listed) drumModel.add(new Option(chosen.title, chosen.file));
+    for (const e of models) drumModel.add(new Option(e.title, e.file));
+    drumModel.dataset.keys = keys;
+  }
+  set(drumModel, chosen?.file ?? "");
+  const m = c.drumModel;
+  const styles = m ? m.spec.styles : [];
+  const skeys = styles.join(",");
+  if (drumStyle.dataset.keys !== skeys) {
+    drumStyle.replaceChildren(...styles.map((st) => new Option(st + (m?.trainedOn?.styles[st] ? ` (${m.trainedOn.styles[st]} bars)` : ""), st)));
+    drumStyle.dataset.keys = skeys;
+  }
+  set(drumStyle, c.ui.drumStyle);
+  set(drumBusy, String(c.ui.drumBusy));
+  set(drumNudge, String(c.ui.drumNudge));
+  set(fillEvery, String(c.ui.fillEvery));
+  set(feel, String(c.ui.feel));
+  const vkeys = styles.length ? m!.spec.voices.join(",") : "";
+  if (holdVoice.dataset.keys !== vkeys) {
+    holdVoice.replaceChildren(new Option("nothing", ""), ...(m ? m.spec.voices.map((v) => new Option(v, v)) : []));
+    holdVoice.dataset.keys = vkeys;
+  }
+  set(holdVoice, c.ui.holdVoice);
+  set(holdUpi, c.ui.holdUpi);
+  const pats = c.serpePatterns();
+  const pkeys = pats.map((e) => e.file).join(",");
+  if (serpePattern.dataset.keys !== pkeys) {
+    serpePattern.replaceChildren(new Option(pats.length ? "choose…" : "none kept yet", ""), ...pats.map((e) => new Option(e.title, e.file)));
+    serpePattern.dataset.keys = pkeys;
+  }
+  serpePattern.disabled = !pats.length;
+  const progs = c.libraryProgressions();
+  const gkeys = progs.map((e) => e.file).join("|");
+  if (libProgression.dataset.keys !== gkeys) {
+    libProgression.replaceChildren(new Option(progs.length ? "choose…" : "none kept yet", ""),
+      ...progs.map((e) => new Option(`${e.title}: ${String(e.facets?.chords ?? "")}`, e.file)));
+    libProgression.dataset.keys = gkeys;
+  }
+  libProgression.disabled = !progs.length || c.ui.follow;
+  $("beatsNote").textContent = m ? `Learned from ${m.trainedOn?.bars?.toLocaleString("en") ?? "?"} bars of the Groove MIDI Dataset (CC BY 4.0).` : models.length ? "" : "tools/drums puts a model here.";
+  const g = c.playingGroove();
+  for (const id of ["notThisBeat", "offerGrooves"]) ($(id) as HTMLButtonElement).disabled = !g;
+  const view = $("grooveView");
+  const vkey = g ? `${c.ui.seed}:${g.hits.length}:${JSON.stringify(g.settings)}` : "";
+  if (view.dataset.key !== vkey) {
+    view.replaceChildren();
+    if (g && m) view.append(drumGrid(g, m.spec.voices), analysisList(c.grooveAnalysis()));
+    view.dataset.key = vkey;
+  }
+  drawGrooveWords(!!g);
+  const box = $("grooveOffers");
+  const okey = c.drumOffers.map((o) => o.id).join("\n") + `|${c.ui.seed}:${c.ui.grooveWord}`;
+  if (box.dataset.key === okey) return;
+  box.replaceChildren();
+  c.drumOffers.forEach((o, i) => {
+    const card = document.createElement("div");
+    const on = o.seed === c.ui.seed;
+    card.className = on ? "offer on" : "offer";
+    const h = document.createElement("h3");
+    h.textContent = o.label;
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.textContent = on ? "Playing" : "Play this one";
+    btn.disabled = on;
+    btn.onclick = () => c.pickGroove(i);
+    const most = document.createElement("button"), least = document.createElement("button");
+    most.type = least.type = "button";
+    most.className = least.className = "wordPick";
+    most.textContent = `Most ${c.grooveWordLabel()}`; least.textContent = `Least ${c.grooveWordLabel()}`;
+    most.onclick = () => c.grooveWordPick(i, true);
+    least.onclick = () => c.grooveWordPick(i, false);
+    card.append(h, drumGrid(o.result, m!.spec.voices), analysisList(c.grooveAnalysis(o.result)), btn, most, least);
+    box.append(card);
+  });
+  box.dataset.key = okey;
+}
+
+/** A small piano roll of a line: one bar a gridline, the notes as bars. */
+function roll(r: ScoreLineResult): SVGSVGElement {
+  const svg = document.createElementNS(SVG, "svg");
+  svg.setAttribute("class", "roll");
+  const lenTicks = r.bars * r.meter.numerator * 12;
+  const ps = r.line.map((n) => n.pitch);
+  const lo = Math.min(...ps, 127) - 1, hi = Math.max(...ps, 0) + 1;
+  const W = 300, H = 72;
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  svg.setAttribute("preserveAspectRatio", "none");
+  svg.setAttribute("role", "img");
+  svg.setAttribute("aria-label", `${r.line.length} notes over ${r.bars} bars`);
+  for (let b = 1; b < r.bars; b++) {
+    const l = document.createElementNS(SVG, "line");
+    const x = (b / r.bars) * W;
+    l.setAttribute("class", "bar"); l.setAttribute("x1", String(x)); l.setAttribute("x2", String(x)); l.setAttribute("y1", "0"); l.setAttribute("y2", String(H));
+    svg.append(l);
+  }
+  const rowH = H / Math.max(1, hi - lo);
+  for (const n of r.line) {
+    const rect = document.createElementNS(SVG, "rect");
+    rect.setAttribute("class", "n");
+    rect.setAttribute("x", String((n.on / lenTicks) * W));
+    rect.setAttribute("width", String(Math.max(1.5, (n.dur / lenTicks) * W - 0.5)));
+    rect.setAttribute("y", String(H - (n.pitch - lo + 1) * rowH));
+    rect.setAttribute("height", String(Math.max(2, rowH - 0.5)));
+    svg.append(rect);
+  }
+  return svg;
+}
+
+function analysisList(lines: string[]): HTMLUListElement {
+  const ul = document.createElement("ul");
+  for (const t of lines) { const li = document.createElement("li"); li.textContent = t; ul.append(li); }
+  return ul;
+}
+
+/** The line now playing with what it does, A and B, and the lines offered side by side. */
+function drawLines() {
+  const playing = c.playingLine();
+  const la = $("lineAnalysis");
+  const key = playing ? `${c.ui.seed}:${playing.line.length}:${playing.line[0]?.pitch}:${c.ui.morphAmount}:${JSON.stringify(c.ui.shape)}:${c.ui.contour?.label ?? ""}` : "";
+  if (la.dataset.key !== key) {
+    la.replaceChildren();
+    if (playing) la.append(roll(playing), analysisList(c.describe()));
+    la.dataset.key = key;
+  }
+  const a = c.ui.lineA, b = c.ui.lineB;
+  $("abNote").textContent = a || b ? `A: ${a?.label ?? "not set"} · B: ${b?.label ?? "not set"}${c.ui.morphAmount !== null ? ` · playing ${Math.round(c.ui.morphAmount * 100)}% toward B` : ""}` : "";
+  ($("clearAB") as HTMLButtonElement).disabled = !a && !b;
+  const qs = c.libraryQurves(), qkeys = qs.map((e) => e.file).join("|");
+  if (libQurve.dataset.keys !== qkeys) {
+    libQurve.replaceChildren(new Option(qs.length ? "choose…" : "none kept yet", ""), ...qs.map((e) => new Option(e.title, e.file)));
+    libQurve.dataset.keys = qkeys;
+  }
+  libQurve.disabled = !qs.length;
+  ($("dropContour") as HTMLButtonElement).disabled = !c.ui.contour;
+  $("contourNote").textContent = c.ui.contour ? `Following “${c.ui.contour.label}”` : "";
+  for (const id of ["setA", "setB", "offerLines"]) ($(id) as HTMLButtonElement).disabled = !playing;
+  const box = $("offers");
+  drawWords(!!playing);
+  const okey = c.offers.map((o) => o.id).join("\n") + `|${c.ui.seed}:${c.ui.morphAmount}:${c.ui.word}`;
+  if (box.dataset.key === okey) return;
+  box.replaceChildren();
+  c.offers.forEach((o, i) => {
+    const card = document.createElement("div");
+    const on = o.seed === c.ui.seed && o.morph === c.ui.morphAmount;
+    card.className = on ? "offer on" : "offer";
+    const h = document.createElement("h3");
+    h.textContent = o.label;
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.textContent = on ? "Playing" : "Play this one";
+    btn.disabled = on;
+    btn.onclick = () => c.pickOffer(i);
+    const most = document.createElement("button"), least = document.createElement("button");
+    most.type = least.type = "button";
+    most.textContent = `Most ${c.wordLabel()}`; least.textContent = `Least ${c.wordLabel()}`;
+    most.title = `Of the three, this one is the most ${c.wordLabel()}`; least.title = `Of the three, this one is the least ${c.wordLabel()}`;
+    most.className = least.className = "wordPick";
+    most.onclick = () => c.wordPick(i, true);
+    least.onclick = () => c.wordPick(i, false);
+    card.append(h, roll(o.result), analysisList(c.describe(o.analysis)), btn, most, least);
+    box.append(card);
+  });
+  box.dataset.key = okey;
+}
+
+/** How much of a word, in the words of the answer buttons. */
+function amountWords(a: number, w: string): string {
+  return a < -0.5 ? `not ${w}` : a < 0.15 ? `hardly ${w}` : a < 0.5 ? `a bit ${w}` : a < 0.85 ? `very ${w}` : `all in ${w}`;
+}
+
+/** The word box: its buttons named for the word, the steering, and what the word has learned. */
+function drawWords(playing: boolean) {
+  const w = c.wordLabel();
+  if (document.activeElement !== wordName) wordName.value = w;
+  wordHint.value = c.wordHints()[0] ?? "";
+  $("wordNot").textContent = `not ${w}`;
+  $("worksGreat").textContent = `So ${w} it's good`;
+  for (const id of ["wordNot", "wordBit", "wordVery", "wordAll", "worksNo", "worksYes", "worksGreat"]) ($(id) as HTMLButtonElement).disabled = !playing;
+  const st = c.wordStatus();
+  const steering = c.ui.wordSteer !== null;
+  wordSteerOn.checked = steering;
+  wordSteerOn.disabled = !st.held && st.answers < 2;
+  if (document.activeElement !== wordSteer) wordSteer.value = String(c.ui.wordSteer ?? 0.5);
+  wordSteer.disabled = !steering;
+  const parts: string[] = [];
+  if (!st.answers) parts.push(`Say how ${w} a few lines are, or pick the most and least ${w} of three, and the model learns what you mean by it.`);
+  else parts.push(`${st.answers} answer${st.answers === 1 ? "" : "s"} so far.`);
+  if (st.hint) parts.push(`What weighs more: ${st.hint}.`);
+  if (st.held) parts.push(`Guessed ${st.held.right} of ${st.held.of} held back right (half is chance).`);
+  if (st.goesWith.length) parts.push(`The more ${w} lines here tend to have ${st.goesWith.join(", ")}.`);
+  if (st.playing !== null) parts.push(`This one: ${amountWords(st.playing, w)}, by its guess.`);
+  const s = c.steered;
+  if (s) parts.push(s.beyond ? `Steering: the most ${w} of ${s.of} lines, past any you rated.` : `Steering: ${s.rank + 1} of ${s.of} lines, least to most ${w}.`);
+  $("wordNote").textContent = parts.join(" ");
+}
+
+/** The word box for grooves, as for lines. */
+function drawGrooveWords(playing: boolean) {
+  const w = c.grooveWordLabel();
+  if (document.activeElement !== grooveWordName) grooveWordName.value = w;
+  grooveWordHint.value = c.grooveWordHints()[0] ?? "";
+  $("gwNot").textContent = `not ${w}`;
+  $("gwGreat").textContent = `So ${w} it's good`;
+  for (const id of ["gwNot", "gwBit", "gwVery", "gwAll", "gwNo", "gwYes", "gwGreat"]) ($(id) as HTMLButtonElement).disabled = !playing;
+  const st = c.grooveWordStatus();
+  const steering = c.ui.grooveWordSteer !== null;
+  grooveSteerOn.checked = steering;
+  grooveSteerOn.disabled = !st.held && st.answers < 2;
+  if (document.activeElement !== grooveSteer) grooveSteer.value = String(c.ui.grooveWordSteer ?? 0.5);
+  grooveSteer.disabled = !steering;
+  const parts: string[] = [];
+  parts.push(st.answers ? `${st.answers} answer${st.answers === 1 ? "" : "s"} so far.` : `Say how ${w} a few grooves are, or pick the most and least ${w} of three, and the model learns what you mean by it.`);
+  if (st.hint) parts.push(`What weighs more: ${st.hint}.`);
+  if (st.held) parts.push(`Guessed ${st.held.right} of ${st.held.of} held back right (half is chance).`);
+  if (st.goesWith.length) parts.push(`The more ${w} grooves here tend to have ${st.goesWith.join(", ")}.`);
+  if (st.playing !== null) parts.push(`This one: ${amountWords(st.playing, w)}, by its guess.`);
+  const s = c.grooveSteered;
+  if (s) parts.push(s.beyond ? `Steering: the most ${w} of ${s.of} grooves, past any you rated.` : `Steering: ${s.rank + 1} of ${s.of} grooves, least to most ${w}.`);
+  $("grooveWordNote").textContent = parts.join(" ");
+}
+
+/** The score line models in the library, for the scores source. */
+function drawScoreModels() {
+  const models = c.libraryScores();
+  const chosen = c.ui.scoreModel;
+  const listed = models.some((e) => e.file === chosen?.file);
+  const keys = models.map((e) => e.file).join("\n") + "\n" + (listed ? "" : chosen?.file ?? "");
+  if (scoreModel.dataset.keys !== keys) {
+    scoreModel.replaceChildren(new Option(models.length || chosen ? "(choose a model)" : "(none in the library yet)", ""));
+    if (chosen && !listed) scoreModel.add(new Option(chosen.title, chosen.file));
+    for (const e of models) {
+      const n = e.facets?.lines;
+      scoreModel.add(new Option(typeof n === "number" && n ? `${e.title} (${n.toLocaleString("en")} lines)` : e.title, e.file));
+    }
+    scoreModel.dataset.keys = keys;
+  }
+  set(scoreModel, chosen?.file ?? "");
+  $("scoresNote").textContent = c.scoreModelNote() || (models.length ? "" : "tools/scores trains one on your computer and puts it here.");
 }
 
 /** The styles to play: the library's GloriArp styles, and one opened from a file. */

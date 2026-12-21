@@ -6,9 +6,11 @@ import { openFromShell, openZips, chooseByKey, takeKey, addSoundHere, playLooseF
 import { connectHost } from "./host.mjs";
 import { connectManager } from "./manage.mjs";
 import { curationChange } from "./manage-model.mjs";
+import { wordItem } from "../../../docs/excerpts/take-words.mjs";
 import { readZip } from "../../../docs/excerpts/zip-read.mjs";
 import { takesInZip } from "../../../docs/excerpts/take-zip.mjs";
-import { looseTake, zipImports, LOOSE_PATTERNS } from "../../../docs/excerpts/take-import.mjs";
+import { looseTake, zipImports, LOOSE_PATTERNS, folderStamp, fileId } from "../../../docs/excerpts/take-import.mjs";
+import { mountPractice } from "../../../docs/excerpts/practice-panel.mjs";
 
 const bridge = (window.__ENKERLI__ ??= {});
 const shell = createShell(bridge);
@@ -110,17 +112,24 @@ async function look() {
   $("look-again").disabled = true;
   say("Looking in the library and the takes folders…");
   try {
-    const [lib, folders] = await Promise.all([shell.libraryTakes(), shell.takeFolders()]);
+    const [lib, folders, words] = await Promise.all([shell.libraryTakes(), shell.takeFolders(), shell.libraryWords().catch(() => [])]);
     libraryIds = new Set(lib.items.map((it) => { try { return JSON.parse(it.text).id; } catch { return ""; } }).filter(Boolean));
     $("where").textContent = [lib.dir && `Library: ${lib.dir}`, ...(folders.roots || []).map((r) => `Takes: ${r}`)].filter(Boolean).join(" · ");
     dirNow = folderDir(shell, folders);
     const n = await openFromShell({
-      items: lib.items, dir: dirNow, roots: folders.roots || [], now: lib.now,
+      items: lib.items, dir: dirNow, roots: folders.roots || [], now: lib.now, words,
       hooks: {
         openZip: async () => { const { name, bytes } = await shell.openFile("*.zip"); await openZipFile(name, bytes); },
         onChoose: playing,
         // A rating or a tag given in the rating panel goes to the library as a change record too, so the library
         // manager and every device the library syncs with see it (LIBRARY_SPEC §11).
+        // A word said in the rating panel goes to the library as a private choice-log item of its own, where the
+        // local model reads it with every other choice (docs/ECOSYSTEM.md, Words).
+        onWord: (choice) => {
+          const id = (globalThis.crypto?.randomUUID?.() || `w${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`);
+          const item = wordItem(choice, id, `${choice.word}: ${choice.offered.map((o) => o.id).join(" vs ")}`);
+          shell.saveItem(`word-${id}.json`, JSON.stringify(item, null, 2) + "\n").catch(() => { /* kept in the player still */ });
+        },
         onCuration: (t, before, after) => {
           const payload = curationChange(t.id, before, after);
           if (payload) shell.change(payload).catch(() => { /* kept in the player and the take's folder still */ });
@@ -139,5 +148,53 @@ $("look-again").addEventListener("click", look);
 // The library manager (manage.mjs): many items at once, and the trash. After a change, the takes are looked at again.
 connectManager({ shell, afterChange: look });
 shell.on("takePlayerSession", (p) => { remembered = p.take || ""; });
+
+// ── Practise (docs/excerpts/practice-panel.mjs) ──
+// The panel opens beside the player. Notes and breath (CC2) coming into the plugin (or the app's MIDI inputs)
+// reach it from the shell (core/HeardNotes.hpp, "takePlayerHeard"), stamped on the wall clock, which this page's
+// performance.timeOrigin + now() also reads. A practice is kept as a take of its own in the library: private
+// (localOnly), and, like every take, training material only if the musicker marks it so.
+let practice = null;
+$("practise-open").addEventListener("click", () => {
+  const box = $("tp-practice"), show = box.hidden;
+  if (show && !practice) {
+    practice = mountPractice(box, {
+      // The shell's dialogs: saving a feel profile, opening one (Motifs Exchange's open here too).
+      saveFile: (blob, name) => window.VanePlayer.saveFile(blob, name),
+      openFile: (patterns) => shell.openFile(patterns),
+      getTake: () => { const p = currentPlayer(), t = currentTake(); return p?.state?.midi ? { title: t?.title || "", midi: p.state.midi } : null; },
+      keepTake: async (bytes, { title, parts }) => {
+        const r = await shell.importTake(practicePlan(bytes, title, parts));
+        if (!r.ok && !r.already) throw new Error(r.error || "the library didn't take it");
+        await look();
+        return `${title} is kept in the library as a take, private to you. It's in the takes list.`;
+      },
+    });
+  }
+  box.hidden = !show;
+  $("practise-open").setAttribute("aria-expanded", String(show));
+  $("practise-open").textContent = show ? "Close practice" : "Practise…";
+  if (show) { if (!wide.matches) showLibrary(false); box.querySelector("button.primary")?.focus(); }
+});
+shell.on("takePlayerHeard", (list) => {
+  if (!practice || !Array.isArray(list)) return;
+  const origin = performance.timeOrigin;
+  practice.heard(list.map(([ms, status, d1, d2]) => ({ ms: ms - origin, status, d1, d2 })));
+});
+/** A practice as a take for the library (LIBRARY_SPEC §8): its MIDI file, a lane per part, kept private. */
+function practicePlan(bytes, title, parts, when = new Date()) {
+  const folder = `${folderStamp(when)} ${title.replace(/:\s*/g, " - ").replace(/[\\/*?"<>|]/g, "-").slice(0, 120)}`;
+  const file = `${folder}.mid`;
+  const lanes = parts.map((name, i) => ({ id: `part-${i + 1}`, kind: "notes", name, track: i + 1 }));
+  const take = { format: "mtilt-take", formatVersion: 1, piece: "practice", title, when: when.toISOString(), keep: { reach: "everything" }, files: { midi: file }, lanes };
+  const item = {
+    envelope: "enkerli-library-item", envelopeVersion: 1, id: `practice-${fileId(file, bytes)}`, kind: "clip", format: "mtilt-take", formatVersion: 1,
+    title, creator: "user", app: "take-player", savedAt: when.toISOString(),
+    provenance: { license: "NOASSERTION", generator: { app: "take-player" } },
+    facets: { piece: "practice", lanes: "notes", localOnly: true }, tags: ["take", "practice"],
+    payload: { folder, take },
+  };
+  return { piece: "Practice", folder, files: [{ name: file, data: bytes }, { name: `${folder}.json`, data: new TextEncoder().encode(JSON.stringify(take, null, 2) + "\n") }], itemText: JSON.stringify(item) };
+}
 shell.send("takePlayerHello");
 look();

@@ -24,3 +24,14 @@ apps/exquisite-fingerings/Exquis_Dev_Mode_EN.pdf
 scratch/
 !docs/excerpts/samples/zips/*.zip
 docs/downloads.json
+
+# The line model: outputs and trained models stay local (they learned from private takes)
+/build/lines/
+__pycache__/
+/build/listen/
+/build/scores/
+/build/scores-test/
+/build/pdmx/
+/build/gmd/
+/build/drums/
+/build/scores-lieder/

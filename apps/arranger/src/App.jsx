@@ -46,6 +46,7 @@ import { pickChoice, spanChoice, pickContext, keepChoice, browserChoiceItem } fr
 import { svpTracks, SYNTHV_VOICES } from "./synthv.js";
 import { svpLines, svpLine, singerMap, isSvpName } from "./svp-import.js";
 import { ABC_ACCEPT, isAbcName, addAbcFile, searchAbc, abcTuneLine, readAbcSheet, randomTune } from "./abc.js";
+import { LIBRARY_FORMATS, LIBRARY_KINDS, libraryRowText, openableItems, readLibraryItem } from "./library.js";
 import {
   readSheet, framesFor, exactFrames, clipBars, tonicPcOf, arrangementScore, leadsheetScore, MUSICXML_ACCEPT, isMusicXmlName,
 } from "./musicxml.js";
@@ -77,9 +78,10 @@ const inPlugin = bridge.inPlugin; // JUCE or DPF shell: the page needn't know wh
 /** The chords under it go out on the suite's chord channel (SUITE_MAP §4): 16 by default, or 1. 0-based. */
 const padChannelOf = (settings) => (settings?.chordChannel === 1 ? 0 : 15);
 let pendingOpen = null; // the handler waiting for a native file dialog's answer
-/** Everything Open… takes: a lead sheet (MusicXML), ABC tunes, a line (MIDI, or a SynthV take). */
-const OPEN_ACCEPT = [MUSICXML_ACCEPT, ABC_ACCEPT, ".mid,.midi,.svp,audio/midi"].join(",");
-const OPEN_PATTERNS = "*.musicxml;*.xml;*.mxl;*.abc;*.mid;*.midi;*.svp";
+let pendingLibraryLoad = null; // { file, open(text, error) }: the library item a pick is waiting for
+/** Everything Open… takes: a lead sheet (MusicXML), ABC tunes, a line (MIDI, or a SynthV take), a line kept in the suite library (.json). */
+const OPEN_ACCEPT = [MUSICXML_ACCEPT, ABC_ACCEPT, ".mid,.midi,.svp,audio/midi", ".json,application/json"].join(",");
+const OPEN_PATTERNS = "*.musicxml;*.xml;*.mxl;*.abc;*.mid;*.midi;*.svp;*.json";
 const isLineName = (n) => /\.(mid|midi|svp)$/i.test(n);
 
 const TPB = 480;
@@ -274,6 +276,7 @@ export default function App() {
   const [cLearned, setCLearned] = useState(false);
   /** Where the chords came from, for the lineage line: { kind: typed | made-up | suggested | sheet | recorded, letter?, language? }. */
   const [chordsFrom, setChordsFrom] = useState({ kind: "typed" });
+  const [progTaste, setProgTaste] = useState(null); // { title, curation }: ProgGenie's taste, weighing made-up chords
   const [arrangeModel, setArrangeModel] = useState(() => loadModel("arrange"));
   const [mVersions, setMVersions] = useState([]);
   const [mPick, setMPick] = useState(null);
@@ -318,6 +321,7 @@ export default function App() {
   const [svpChoice, setSvpChoice] = useState(null);
   // ABC tune books: the tunes, the search, the one picked.
   const [abcBook, setAbcBook] = useState([]);
+  const [lib, setLib] = useState(null); // the suite library's lines (plugin), or null when the list is closed
   const [abcQuery, setAbcQuery] = useState("");
   const [abcPick, setAbcPick] = useState(null);
   // The layers open (wide: any; medium: one at a time; narrow: the one in the sheet), the stage's compare and why.
@@ -618,14 +622,14 @@ export default function App() {
   function newProgression() {
     const s = progSeed + 1;
     setProgSeed(s);
-    const labels = generateLabels(langTable[mode] ?? table[mode], mode, { length: 8, seed: s, method: "markov-cadence", variety: "faithful" });
+    const labels = generateLabels(langTable[mode] ?? table[mode], mode, { length: 8, seed: s, method: "markov-cadence", variety: "faithful", ...(progTaste ? { curation: progTaste.curation } : {}) });
     const key = { tonic: ASCII_TONIC(tonic), mode };
     const symbols = labels.map((l) => realizeLabel(l, key)?.symbol ?? l);
     let text = symbols.join(" | ");
     try { framesFromLeadsheet(text, { tonic: key.tonic, mode }); } catch { text = labels.join(" | "); }
     setChords(text); setSheet(null); setTune(null); setChordsFrom({ kind: "made-up", language });
     setMVersions([]); setMPick(null); setAVersions([]); setAPick(null);
-    say(`Made up chords in the ${language} language. Write a melody over them, or type over them.`);
+    say(`Made up chords in the ${language} language${progTaste ? `, weighed by ${progTaste.title}` : ""}. Write a melody over them, or type over them.`);
   }
 
   function writeMelodies() {
@@ -905,7 +909,45 @@ export default function App() {
     if (isMusicXmlName(file.name)) openSheet(file);
     else if (isAbcName(file.name)) openAbc(file);
     else if (isLineName(file.name)) openLine(file);
-    else say(`${file.name}: Consort opens lead sheets (MusicXML: .musicxml, .xml, .mxl), tunes in ABC (.abc), and lines (MIDI, or a SynthV .svp).`);
+    else if (/\.json$/i.test(file.name)) openItemFile(file);
+    else say(`${file.name}: Consort opens lead sheets (MusicXML: .musicxml, .xml, .mxl), tunes in ABC (.abc), lines (MIDI, or a SynthV .svp), and lines kept in the suite library (.json).`);
+  }
+
+  /** A line kept in the suite library (an item file, .json): its notes as the melody, its chords as the bars. */
+  async function openItemFile(file) {
+    const got = readLibraryItem(await file.text(), { ticksPerBeat: TPB });
+    if (!got) { say(`${file.name} isn't something Consort opens from the suite library (lines kept by GloriArp and the other pieces, ProgGenie's progressions and its taste).`); return; }
+    takeLibraryItem(got, file.name);
+  }
+
+  /** What an item from the suite library becomes: a line is the melody, a progression the bars, a taste weighs made-up chords. */
+  function takeLibraryItem(got, title) {
+    if (got.kind === "line") { takeSheet(got.sheet, title); return; }
+    if (got.kind === "progression") {
+      setChords(got.chords); setSheet(null); setTune(null); setChordsFrom({ kind: "library", title: got.title });
+      setMVersions([]); setMPick(null); setAVersions([]); setAPick(null);
+      say(`Chords from ${got.title}${got.key ? ` (${got.key})` : ""}. Write a melody over them, or type over them.`);
+      return;
+    }
+    if (got.kind === "taste") {
+      setProgTaste({ title: got.title, curation: got.curation });
+      say(`Make up chords now leans on ${got.title}: the chord moves you liked come up more, the ones you cut less.`);
+    }
+  }
+
+  /** The suite library's lines, in the plugin: the shell lists them, a pick loads one. */
+  function listLibrary() {
+    if (lib) { setLib(null); return; }
+    bridge.send("enkerliLibraryList", { kinds: LIBRARY_KINDS, formats: LIBRARY_FORMATS });
+  }
+  function openLibraryItem(it) {
+    pendingLibraryLoad = { file: it.file, open: (text, error) => {
+      const got = text ? readLibraryItem(text, { ticksPerBeat: TPB }) : null;
+      if (!got) { say(`Couldn't open ${it.title} from the suite library${error ? ` (${error})` : ""}.`); return; }
+      setLib(null);
+      takeLibraryItem(got, it.title);
+    } };
+    bridge.send("enkerliLibraryLoad", { file: it.file });
   }
 
   async function openSheet(file) {
@@ -1420,6 +1462,18 @@ export default function App() {
         ? `Kept ${Number(r.seconds ?? 0).toFixed(1)} s of what Consort played, ${r.notes ?? 0} notes: the Take Player has it.`
         : `Nothing kept: ${r?.error ?? "unknown error"}.`)),
       bridge.on("enkerliLibrarySaved", (r) => { if (r && r.ok === false) say(`Couldn't note that pick in the suite library: ${r.error ?? "unknown error"}.`); }),
+      // The suite library (docs/ECOSYSTEM.md): the lines it holds, and one of them loaded.
+      bridge.on("enkerliLibrary", (r) => {
+        const items = openableItems(r?.items);
+        setLib(items);
+        if (!items.length) say("The suite library holds no lines yet: press Keep take in GloriArp on a melody or bass take, and it keeps the line too.");
+      }),
+      bridge.on("enkerliLibraryItem", (r) => {
+        const w = pendingLibraryLoad;
+        if (!w || !r || r.file !== w.file) return;
+        pendingLibraryLoad = null;
+        w.open(typeof r.text === "string" ? r.text : null, r.error);
+      }),
       bridge.on("fileOpened", ({ name, b64 }) => {
         const bin = atob(b64), bytes = new Uint8Array(bin.length);
         for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
@@ -1562,6 +1616,7 @@ export default function App() {
   // The lineage line (§6.1): what each kind's pick is, each bringing its versions back.
   const chordsValue = chordsFrom.kind === "suggested" && cPick !== null ? `${LETTER(cPick)} (${cLine?.style ?? chordsFrom.language})`
     : chordsFrom.kind === "suggested" ? (cVersions.length ? "choosing" : "suggested")
+    : chordsFrom.kind === "library" ? `from ${chordsFrom.title ?? "the library"}`
     : { typed: "as typed", "made-up": `made up (${chordsFrom.language})`, sheet: "the sheet's", recorded: "played in" }[chordsFrom.kind] ?? "as typed";
   const melodyValue = mPick === null ? (mVersions.length ? "choosing" : "none yet")
     : mVersions[mPick].melody.form === "yours" ? (tune ? tune.title : "your line") : `${LETTER(mPick)} (${mVersions[mPick].melody.form})`;
@@ -1790,6 +1845,17 @@ export default function App() {
               <button type="button" className={`es-btn${primary === "melody" ? " es-primary" : ""}`} onClick={writeMelodies} disabled={!frames.length}>
                 {mVersions.length > 1 ? "More melodies" : "Write a melody"}
               </button>
+              {inPlugin && (
+                <button type="button" className="es-btn" aria-expanded={!!lib} onClick={listLibrary} title="From the suite library: lines (the MTILT model's, GloriArp's and others'), ProgGenie's progressions and its taste">
+                  From the library
+                </button>
+              )}
+              {progTaste && (
+                <span className="ar-note">
+                  Made-up chords lean on {progTaste.title}.{" "}
+                  <button type="button" className="es-btn es-small" onClick={() => { setProgTaste(null); say("Make up chords is back to the language's own odds."); }}>Drop it</button>
+                </span>
+              )}
               {melody && (
                 <button type="button" className="es-btn" onClick={() => suggestChordsFor(melody, tune ? `the melody of ${tune.title}` : "the chosen melody", { tonic: ASCII_TONIC(tonic), mode, modal })}>
                   Suggest chords
@@ -1841,6 +1907,25 @@ export default function App() {
                   </ul>
                 ) : <p className="ar-note">No tune matches every word of the search.</p>}
                 {abcMatches.length > ABC_SHOWN && <p className="ar-note">The first {ABC_SHOWN} are shown: add a word to the search to narrow them, or take one at random.</p>}
+              </div>
+            )}
+            {lib && (
+              <div className="ar-abc" role="group" aria-labelledby="lib-head">
+                <div className="ar-row">
+                  <span id="lib-head" className="ar-field ar-grow">In the suite library: {lib.length}</span>
+                  <button type="button" className="es-btn es-small" onClick={() => setLib(null)}>Close</button>
+                </div>
+                {lib.length > 0 && (
+                  <ul className="ar-abc-list">
+                    {lib.slice(0, ABC_SHOWN).map((it) => (
+                      <li key={it.file}>
+                        <button type="button" className="ar-abc-tune" onClick={() => openLibraryItem(it)}>
+                          <span className="ar-abc-title">{it.title}</span> <span className="ar-abc-line">{libraryRowText(it)}</span>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
               </div>
             )}
             {svpChoice && (

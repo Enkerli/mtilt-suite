@@ -15,6 +15,7 @@
 #include "TakePlayerShared.hpp"
 
 #include "../../core/TakePlayerCore.hpp"
+#include "../../core/HeardNotes.hpp"
 
 #include <atomic>
 #include <cstring>
@@ -92,6 +93,14 @@ protected:
         const takeplayer::HostClock clock = takeplayer::hostClockFrom(tp.playing, tp.frame, getSampleRate(),
             tp.bbt.valid, tp.bbt.bar, tp.bbt.beat, tp.bbt.tick, tp.bbt.ticksPerBeat, tp.bbt.beatsPerBar, tp.bbt.beatsPerMinute);
 
+        // The notes coming in, copied for the page's practice space (core/HeardNotes.hpp), stamped on the wall clock.
+        if (inCount)
+        {
+            const double blockMs = takeplayer::HeardNotes::nowMs(), msPerFrame = 1000.0 / getSampleRate();
+            for (uint32_t j = 0; j < inCount; ++j)
+                fHeard.push(blockMs + in[j].frame * msPerFrame, in[j].size > MidiEvent::kDataSize ? in[j].dataExt : in[j].data, in[j].size);
+        }
+
         uint32_t n = 0;
         fCore.host().render(outputs[0], outputs[1], frames, getSampleRate(), clock,
             [this, &n](const uint32_t at, const uint8_t* const bytes, const uint8_t size) {
@@ -155,7 +164,13 @@ protected:
         fCore.handleWire(msg, std::strlen(msg), *this);
     }
 
-    void pageIdle() override { sendHostState(); }
+    void pageIdle() override
+    {
+        sendHostState();
+        const std::string heard = fHeard.drainJson();
+        if (! heard.empty())
+            emit("takePlayerHeard", heard);
+    }
 
     // What the core asks of the shell.
 
@@ -193,6 +208,7 @@ private:
     static constexpr uint32_t kMaxOut = 1024;   // the take's MIDI in one block (more than that in one block is dropped)
     MidiEvent fOut[kMaxOut];
     std::string fLastState;   // the page's thread
+    takeplayer::HeardNotes fHeard;   // notes in, for the practice space: written on the audio thread, read on the page's
 
     std::mutex fPageMutex;
     std::unique_ptr<ConsortPage> fPage;

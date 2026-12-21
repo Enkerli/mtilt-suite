@@ -251,7 +251,7 @@ export function wrapGloriArpStyle(style: StyleModel, opts: WrapStyleOptions): Li
 // ── Takes ───────────────────────────────────────────────────────────────────
 
 /** Where a take came from: the model, the bars just heard, or a GloriArp style. */
-export type TakeSource = "learned" | "replay" | "style";
+export type TakeSource = "learned" | "replay" | "style" | "loop" | "scores" | "beats";
 
 /** A take as the plugin keeps it: notes in ticks, and how it was made. */
 export interface LearnerTake {
@@ -273,11 +273,24 @@ export interface LearnerTake {
   rhythm?: string;
   gate?: string;
   slide?: number;
+  /** A mutating loop's Change (0: repeats, 1: new every pass) and its held steps, when it is one (loop.ts). */
+  change?: number;
+  cells?: number[];
+  /** Lines from a score model (scoremodel.ts): the model's title, and how busy, how wide and in which key (0 major, 1 minor). */
+  scoreModel?: string;
+  /** Beats from a drum groove model (drummodel.ts): the model's title, the style, the fills and the feel. */
+  drumModel?: string;
+  drumStyle?: string;
+  fillEvery?: number;
+  feel?: number;
+  busy?: number;
+  wide?: number;
+  key?: number;
   /** The same notes as a standard MIDI file, base64, for apps that read SMF. */
   smf?: string;
 }
 
-const SOURCE_WORD: Record<TakeSource, string> = { learned: "take", replay: "replay", style: "take" };
+const SOURCE_WORD: Record<TakeSource, string> = { learned: "take", replay: "replay", style: "take", loop: "loop", scores: "line", beats: "beat" };
 
 /**
  * A name for a take that no take in `taken` has: the model's name, then
@@ -328,6 +341,10 @@ export function wrapLearnerTake(take: LearnerTake, opts: WrapTakeOptions): Libra
       bpm: take.bpm,
       seed: take.seed,
       ...(take.chords ? { chords: take.chords } : {}),
+      ...(take.change !== undefined ? { change: take.change } : {}),
+      ...(take.scoreModel ? { scoreModel: take.scoreModel } : {}),
+      ...(take.drumModel ? { drumModel: take.drumModel, drumStyle: take.drumStyle ?? "" } : {}),
+      ...(take.rhythm ? { rhythm: take.rhythm } : {}),
       localOnly: true,
     },
     tags: [take.mode, "take", "local-only"],
@@ -336,10 +353,12 @@ export function wrapLearnerTake(take: LearnerTake, opts: WrapTakeOptions): Libra
 }
 
 /** What a library item Learner wrote is, in the plugin's words; null for anything else. */
-export function learnerSaveKind(x: { kind?: string; format?: string } | null | undefined): "model" | "style" | "take" | null {
+export function learnerSaveKind(x: { kind?: string; format?: string } | null | undefined): "model" | "style" | "take" | "scores" | "drums" | null {
   if (!x) return null;
   if (x.kind === "style-model" && x.format === MODEL_FORMAT) return "model";
   if (x.kind === "style-model" && x.format === STYLE_FORMAT) return "style";
   if (x.kind === "clip" && x.format === TAKE_FORMAT) return "take";
+  if (x.kind === "style-model" && x.format === "score-line-model") return "scores";
+  if (x.kind === "style-model" && x.format === "drum-groove-model") return "drums";
   return null;
 }
