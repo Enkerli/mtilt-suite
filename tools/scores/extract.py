@@ -167,6 +167,14 @@ def process(job: tuple[str, str, str, str]) -> list[dict]:
         return []
     meters = smf.meters or [(0, 4, 4)]
     t0, num, den = meters[0]
+    # Compound time (6/8, 9/8, 12/8): the dotted quarter is the beat, so time is
+    # scaled by 2/3 and the eighths fall on the beat's thirds (abcread.py does the same).
+    compound = den == 8 and num in (6, 9, 12)
+    scale = 2 / 3 if compound else 1.0
+    if compound:
+        num, den = num // 3, 4
+    if (num, den) == (2, 2):
+        num, den = 4, 4
     if num not in METERS or den != 4:
         return []
     stop = next((t for t, n, d in meters[1:] if (n, d) != (num, den)), None)
@@ -174,7 +182,7 @@ def process(job: tuple[str, str, str, str]) -> list[dict]:
     ns = [n for n in smf.notes if n.channel != 9 and (stop is None or n.start < stop)]
     if len(ns) < MIN_NOTES:
         return []
-    tw = lambda t: int(round(t * TICKS / q))  # noqa: E731
+    tw = lambda t: int(round(t * TICKS * scale / q))  # noqa: E731
     parts: dict[tuple[int, int], list[tuple[int, int, int]]] = {}
     for n in ns:
         s, e = tw(n.start), tw(n.end)

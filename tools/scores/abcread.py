@@ -34,6 +34,8 @@ class Tune:
     num: int
     den: int
     minor: bool
+    # 6/8, 9/8 and 12/8, read with the dotted quarter as the beat (so num is 2, 3 or 4 beats)
+    compound: bool = False
     notes: list[tuple[int, int, int]] = field(default_factory=list)  # (onset, end, pitch)
     chords: list[tuple[int, int, int]] = field(default_factory=list)  # (onset, root, mask)
 
@@ -122,14 +124,20 @@ def _tune(block: str) -> Tune | None:
     if not mm:
         return None
     num, den = int(mm.group(1)), int(mm.group(2))
+    lm = re.match(r"^(\d+)/(\d+)", head.get("L", ""))
+    unit = (48 * int(lm.group(1)) / int(lm.group(2))) if lm else (48 / 16 if num / den < 0.75 else 48 / 8)
+    # Compound time: the dotted quarter is the beat, so time is scaled by 2/3 and a
+    # beat is TICKS long like any other, its eighths falling on the triplet thirds.
+    compound = den == 8 and num in (6, 9, 12)
+    if compound:
+        num, den, unit = num // 3, 4, unit * 2 / 3
     if (num, den) == (2, 2):
         num, den = 4, 4
     if den != 4 or num not in (2, 3, 4):
-        return None  # compound and other meters aren't read yet
-    lm = re.match(r"^(\d+)/(\d+)", head.get("L", ""))
-    unit = (48 * int(lm.group(1)) / int(lm.group(2))) if lm else (48 / 16 if num / den < 0.75 else 48 / 8)
+        return None  # other meters (5/4, 7/8, 3/2...) aren't read yet
     sig, minor = key_signature(head["K"])
-    tune = Tune(head.get("X", ""), head.get("T", ""), num, den, minor)
+    tune = Tune(head.get("X", ""), head.get("T", ""), num, den, minor, compound)
+    scale = 2 / 3 if compound else 1.0
     bar_len = num * TICKS
     s = " ".join(body)
     t = 0.0
@@ -182,7 +190,7 @@ def _tune(block: str) -> Tune | None:
                 elif k == "L":
                     lm2 = re.match(r"^(\d+)/(\d+)", v)
                     if lm2:
-                        unit = 48 * int(lm2.group(1)) / int(lm2.group(2))
+                        unit = 48 * int(lm2.group(1)) / int(lm2.group(2)) * scale
                 elif k == "M":
                     break  # a change of meter: the tune is read up to here
                 i += fm.end()

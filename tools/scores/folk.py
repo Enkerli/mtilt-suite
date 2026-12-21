@@ -10,8 +10,9 @@ Reads every .abc and .txt file under the folder. Chords come from the tune's
 own chord symbols where it has them (the Nottingham tunes do); otherwise
 from the melody, every half bar (a whole bar in 2/4 and 3/4), as major, minor
 or dominant 7th. A tune that appears twice (same title and opening) is kept
-once. Tunes in 6/8 and other compound meters are left out for now, since the
-model counts beats in quarter notes.
+once. Jigs and other tunes in 6/8, 9/8 and 12/8 are read with the dotted
+quarter as the beat, so their eighths fall on the beat's thirds, as a 12/8
+feel does; other meters (5/4, 7/8...) are left out for now.
 
 O'Neill's transcriptions are GPL (credit to the O'Neill's Project's
 transcribers); the Nottingham collection states no licence. A model trained
@@ -73,7 +74,7 @@ def lines_of(tune: abcread.Tune, src: str, source: str = "folk") -> dict | None:
     if len(events) < MIN_NOTES:
         return None
     return {"src": src, "composer": "traditional", "corpus": "folk", "source": source, "part": "melody", "mode": int(tune.minor),
-            "num": tune.num, "title": tune.title, "events": events}
+            "num": tune.num, "compound": tune.compound, "title": tune.title, "events": events}
 
 
 def main() -> None:
@@ -103,9 +104,9 @@ def main() -> None:
                     continue
                 o.write(json.dumps(l, separators=(",", ":")) + "\n")
                 n += 1
-                why[f"{t.num}/4"] += 1
+                why[f"{t.num * 3}/8" if t.compound else f"{t.num}/4"] += 1
     print(f"wrote {n} folk lines to {out}")
-    print("tunes:", dict(why), "(the rest were in 6/8 or other meters, or unreadable)")
+    print("tunes:", dict(why), "(the rest were in other meters, or unreadable)")
 
 
 if __name__ == "__main__":
