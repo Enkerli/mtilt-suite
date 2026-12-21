@@ -762,8 +762,10 @@ function drawBook() {
     b.onclick = () => c.useWord(dim, id);
     return b;
   };
-  const said = entries.filter((e) => e.answers);
-  const rest = entries.filter((e) => !e.answers);
+  // Words with answers get a card, and so do the words now chosen for lines and for grooves.
+  const chosen = new Set([c.ui.word, c.ui.grooveWord]);
+  const said = entries.filter((e) => e.answers || chosen.has(e.id));
+  const rest = entries.filter((e) => !e.answers && !chosen.has(e.id));
   const cards = said.map((e) => {
     const card = document.createElement("div");
     card.className = "bookEntry";
@@ -774,7 +776,8 @@ function drawBook() {
     if (e.definition) lines.push(e.definition);
     else lines.push("Your own word.");
     const of = Object.entries(e.of).map(([d, n]) => `${n} about ${d === "rhythm" ? "grooves" : d === "line" ? "lines" : d}`);
-    lines.push(`${e.answers} answer${e.answers === 1 ? "" : "s"}: ${of.join(", ")}.`);
+    if (e.answers) lines.push(`${e.answers} answer${e.answers === 1 ? "" : "s"}: ${of.join(", ")}.`);
+    else lines.push("No answers yet.");
     const r = e.range;
     const range = [[r.notAtAll, "not at all"], [r.aBit, "a bit"], [r.very, "very"], [r.allIn, "all in"], [r.soGood, "so much it's good"]] as const;
     const marks = range.filter(([xs]) => xs.length).map(([xs, w]) => `${xs.length} ${w}`);
@@ -784,12 +787,18 @@ function drawBook() {
     if (e.lines.length) lines.push(`For lines it goes with ${e.lines.join(", ")}.`);
     if (e.grooves.length) lines.push(`For grooves it goes with ${e.grooves.join(", ")}.`);
     if (e.sources.length) lines.push(`Found in: ${e.sources.join("; ")}.`);
+    const defs = document.createElement("ul");
+    defs.className = "bookDefs";
+    for (const x of e.defs) defs.append(Object.assign(document.createElement("li"), { textContent: `${x.by}: ${x.says}` }));
+    const verdict = document.createElement("p");
+    verdict.className = "muted";
+    verdict.textContent = `Definitions: ${e.defStatus}.${e.defNote ? ` ${e.defNote}` : ""}`;
     const alike = e.relatives.filter((x) => x.r > 0).map((x) => x.id), unlike = e.relatives.filter((x) => x.r < 0).map((x) => x.id);
     if (alike.length) lines.push(`Orders things like ${alike.join(", ")}.`);
     if (unlike.length) lines.push(`Orders things the other way from ${unlike.join(", ")}.`);
     const p = document.createElement("p");
     p.textContent = lines.join(" ");
-    card.append(h, p, use("line", e.id, "Use for lines"), use("groove", e.id, "Use for grooves"));
+    card.append(h, p, verdict, ...(e.defs.length ? [defs] : []), use("line", e.id, "Use for lines"), use("groove", e.id, "Use for grooves"));
     return card;
   });
   // Not said yet: grouped by the kind of term (lexicon.ts), then the list's other words.

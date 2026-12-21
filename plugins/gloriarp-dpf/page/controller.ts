@@ -60,7 +60,7 @@ import {
   playDrums, readDrumModel, looksLikeDrumModel, analyzeDrums, describeDrums, type DrumModel, type DrumResult, type DrumAnalysis,
   playDrumsHolding, grooveOf, wrapGroove, heldFromPatternItem, qurveValues, contourLine, followContour, contourWords,
   type ScoreModel, type ScoreLineResult, type Shape, type LineAnalysis, type LineNote,
-  lineAxes, grooveAxes, chordAxes, percentiles, axisProfile, transferScore, profileSays, describeProfile, describeAxes, pickByScore, wordStandings, AXES, type Axes, TASTES, tasteOf, wordBook, bookEntry, WORDS, type BookEntry, LEXICON, TERM_KINDS, findTerm, termId, termAxes, guessFromRelatives, termSources, type TermKind, measurable, measureLine, measureGroove, measureChords, chordsOfLine, guessKey, agreement, type Key,
+  lineAxes, grooveAxes, chordAxes, percentiles, axisProfile, transferScore, profileSays, describeProfile, describeAxes, pickByScore, wordStandings, AXES, type Axes, TASTES, tasteOf, wordBook, bookEntry, WORDS, type BookEntry, LEXICON, TERM_KINDS, findTerm, termId, termAxes, guessFromRelatives, termSources, type TermKind, measurable, measureLine, measureGroove, measureChords, chordsOfLine, guessKey, agreement, type Key, definitionsOf, DEF_STATUS_WORDS, LEX_SOURCES,
   readLineInModel, fitWord, HINTS, DEFAULT_HINTS, LINE_HINTS, GROOVE_HINT_NAMES, readGrooveInModel, explainGrooveWord, GROOVE_TERMS, type DrumHit, wordScore, wordAmount, heldBackAgreement, explainWord, pickAlong, sayWord, compareWord, findWord, wordId,
   type LineReading, type LineSetting, type WordFit,
   type Choice, type ChoiceContext, type Gate, type Shaping, type ShapedNote, type LoopClip, type LearnerTake, type CapturedBar, type LearnerModel, type GenerateResult, type LiveState, type Mode, type ReplayResult,
@@ -1919,7 +1919,7 @@ export class Controller {
    * answered first, and where it sits on the shared axes for lines and for
    * grooves, from the answers (or, for a taste with none, from studies).
    */
-  book(): Array<BookEntry & { lines: string[]; grooves: string[]; guessed: boolean; kind: TermKind | null; sources: string[] }> {
+  book(): Array<BookEntry & { lines: string[]; grooves: string[]; guessed: boolean; kind: TermKind | null; sources: string[]; defs: Array<{ by: string; says: string }>; defStatus: string; defNote: string }> {
     const listed = wordBook(this.ui.wordAnswers);
     const have = new Set(listed.map((e) => e.id));
     const more = LEXICON.filter((x) => !have.has(x.id)).map((x) => ({ ...bookEntry(this.ui.wordAnswers, x.id), id: x.id, en: x.en, ...(x.fr ? { fr: x.fr } : {}), definition: x.gloss, own: false }));
@@ -1931,9 +1931,21 @@ export class Controller {
       return {
         ...e, ...(e.definition ? {} : term ? { definition: term.gloss } : {}),
         lines: say(l, gl), grooves: say(g, gg), guessed: (!l && !!gl) || (!g && !!gg),
-        kind: term?.kind ?? null, sources: term ? termSources(term).map((s) => s.cite.split(":")[0]!) : [],
+        kind: term?.kind ?? null, sources: term ? termSources(term).map((s) => s.short) : [],
+        ...this.definitionsFor(e.id),
       };
     });
+  }
+
+  /** A term's gathered definitions (definitions.ts), each with a short name for its source, and how they relate. */
+  definitionsFor(id: string): { defs: Array<{ by: string; says: string }>; defStatus: string; defNote: string } {
+    const t = definitionsOf(id);
+    const by = (src: string, where?: string) => {
+      if (src === "wikipedia") return `Wikipedia, ${where ?? ""}`.replace(/, $/, "");
+      const s = LEX_SOURCES.find((x) => x.id === src);
+      return s ? s.short : src;
+    };
+    return { defs: t.defs.map((x) => ({ by: by(x.source, x.where), says: x.says })), defStatus: DEF_STATUS_WORDS[t.status], defNote: t.note ?? "" };
   }
 
   /** The kinds of term, for grouping the book. */

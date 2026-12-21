@@ -1706,6 +1706,10 @@ describe("shared axes: a word carried from grooves to lines", () => {
     expect(book.find((e) => e.id === "modal interchange")).toMatchObject({ kind: "technical", fr: "emprunt modal" });
     expect(book.find((e) => e.id === "cinematic")!.sources.length).toBe(3);
     expect(book.find((e) => e.id === "pad")!.kind).toBe("functional");
+    const warm = book.find((e) => e.id === "warm")!;
+    expect(warm.defs.length).toBeGreaterThanOrEqual(3);
+    expect(warm.defStatus).toBe("Sources differ");
+    expect(warm.defs.some((x) => x.by === "Wikipedia, Tube sound")).toBe(true);
   });
 
   it("measures technical terms, steers by the measure, and says how far answers agree with it", () => {
