@@ -25,7 +25,7 @@ export const KIND_NAMES = {
 /** The formats that are takes (take-library.mjs reads these), so a take says "Take" rather than "Take or clip". */
 const TAKE_FORMATS = new Set(["mtilt-take", "vane-take", "learner-take"]);
 
-export const kindName = (it) => (TAKE_FORMATS.has(it.format) ? "Take" : KIND_NAMES[it.kind] || it.kind || "Item");
+export const kindName = (it) => (TAKE_FORMATS.has(it.format) ? "Take" : it.format === "accompaniment-phrase" && it.kind === "phrase" ? "Line" : KIND_NAMES[it.kind] || it.kind || "Item");
 
 /** Which kinds are in a listing, in plain words, most common first: [{ kind, name, count }]. */
 export function kindsIn(items) {

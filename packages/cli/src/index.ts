@@ -375,7 +375,7 @@ export interface LearnStyleOptions {
   /** The shared chord (e.g. "Bb7"): the harmonic frame relations infer against. */
   chord: string;
   id: string;
-  role?: "bass" | "comping" | "groove" | "arp" | "melodic-fill" | "unknown";
+  role?: "bass" | "comping" | "groove" | "arp" | "melodic-fill" | "melody" | "counter" | "unknown";
   /** Grid slots per beat (default 4 = sixteenths). */
   grid?: number;
   tonic?: string;

@@ -125,6 +125,8 @@ chordCh.onchange = () => c.setSettings({ chordChannel: Number(chordCh.value) });
 follow.onchange = () => c.setUi({ follow: follow.checked });
 evolve.onchange = () => c.setUi({ evolve: evolve.checked }, { retake: false });
 progression.onchange = () => c.setUi({ progression: progression.value });
+const libProgression = $<HTMLSelectElement>("libProgression");
+libProgression.onchange = () => { const f = libProgression.value; libProgression.value = ""; c.playOverProgression(f); };
 learnOver.onchange = () => c.setUi({ learnOver: learnOver.value }, { retake: false });
 bars.onchange = () => c.setUi({ bars: Number(bars.value) });
 variation.onchange = () => c.setSlider("variation", Number(variation.value));
@@ -150,6 +152,9 @@ $("offerLines").onclick = () => c.offerLines();
 $("setA").onclick = () => c.setLine("A");
 $("setB").onclick = () => c.setLine("B");
 $("clearAB").onclick = () => c.clearLines();
+const libQurve = $<HTMLSelectElement>("libQurve");
+libQurve.onchange = () => { const f = libQurve.value; libQurve.value = ""; c.followQurve(f); };
+$("dropContour").onclick = () => c.dropContour();
 const drumModel = $<HTMLSelectElement>("drumModel"), drumStyle = $<HTMLSelectElement>("drumStyle"), drumBusy = $<HTMLSelectElement>("drumBusy");
 const drumNudge = $<HTMLInputElement>("drumNudge"), fillEvery = $<HTMLSelectElement>("fillEvery"), feel = $<HTMLInputElement>("feel");
 drumModel.onchange = () => c.chooseDrumModel(drumModel.value);
@@ -158,6 +163,10 @@ drumBusy.onchange = () => c.setUi({ drumBusy: Number(drumBusy.value) });
 drumNudge.onchange = () => c.setUi({ drumNudge: Number(drumNudge.value) });
 fillEvery.onchange = () => c.setUi({ fillEvery: Number(fillEvery.value) });
 feel.onchange = () => c.setUi({ feel: Number(feel.value) });
+const holdVoice = $<HTMLSelectElement>("holdVoice"), holdUpi = $<HTMLInputElement>("holdUpi"), serpePattern = $<HTMLSelectElement>("serpePattern");
+holdVoice.onchange = () => c.setUi({ holdVoice: holdVoice.value }, { isNew: true });
+holdUpi.onchange = () => c.setUi({ holdUpi: holdUpi.value.trim(), ...(c.ui.holdVoice ? {} : { holdVoice: "kick" }) }, { isNew: true });
+serpePattern.onchange = () => { const f = serpePattern.value; serpePattern.value = ""; c.holdPattern(f); };
 $("notThisBeat").onclick = () => c.newTake();
 $("offerGrooves").onclick = () => c.offerGrooves();
 outCh.onchange = () => c.setUi({ outChannel: Number(outCh.value) });
@@ -502,6 +511,28 @@ function drawBeats() {
   set(drumNudge, String(c.ui.drumNudge));
   set(fillEvery, String(c.ui.fillEvery));
   set(feel, String(c.ui.feel));
+  const vkeys = styles.length ? m!.spec.voices.join(",") : "";
+  if (holdVoice.dataset.keys !== vkeys) {
+    holdVoice.replaceChildren(new Option("nothing", ""), ...(m ? m.spec.voices.map((v) => new Option(v, v)) : []));
+    holdVoice.dataset.keys = vkeys;
+  }
+  set(holdVoice, c.ui.holdVoice);
+  set(holdUpi, c.ui.holdUpi);
+  const pats = c.serpePatterns();
+  const pkeys = pats.map((e) => e.file).join(",");
+  if (serpePattern.dataset.keys !== pkeys) {
+    serpePattern.replaceChildren(new Option(pats.length ? "choose…" : "none kept yet", ""), ...pats.map((e) => new Option(e.title, e.file)));
+    serpePattern.dataset.keys = pkeys;
+  }
+  serpePattern.disabled = !pats.length;
+  const progs = c.libraryProgressions();
+  const gkeys = progs.map((e) => e.file).join("|");
+  if (libProgression.dataset.keys !== gkeys) {
+    libProgression.replaceChildren(new Option(progs.length ? "choose…" : "none kept yet", ""),
+      ...progs.map((e) => new Option(`${e.title}: ${String(e.facets?.chords ?? "")}`, e.file)));
+    libProgression.dataset.keys = gkeys;
+  }
+  libProgression.disabled = !progs.length || c.ui.follow;
   $("beatsNote").textContent = m ? `Learned from ${m.trainedOn?.bars?.toLocaleString("en") ?? "?"} bars of the Groove MIDI Dataset (CC BY 4.0).` : models.length ? "" : "tools/drums puts a model here.";
   const g = c.playingGroove();
   for (const id of ["notThisBeat", "offerGrooves"]) ($(id) as HTMLButtonElement).disabled = !g;
@@ -574,7 +605,7 @@ function analysisList(lines: string[]): HTMLUListElement {
 function drawLines() {
   const playing = c.playingLine();
   const la = $("lineAnalysis");
-  const key = playing ? `${c.ui.seed}:${playing.line.length}:${playing.line[0]?.pitch}:${c.ui.morphAmount}:${JSON.stringify(c.ui.shape)}` : "";
+  const key = playing ? `${c.ui.seed}:${playing.line.length}:${playing.line[0]?.pitch}:${c.ui.morphAmount}:${JSON.stringify(c.ui.shape)}:${c.ui.contour?.label ?? ""}` : "";
   if (la.dataset.key !== key) {
     la.replaceChildren();
     if (playing) la.append(roll(playing), analysisList(c.describe()));
@@ -583,6 +614,14 @@ function drawLines() {
   const a = c.ui.lineA, b = c.ui.lineB;
   $("abNote").textContent = a || b ? `A: ${a?.label ?? "not set"} · B: ${b?.label ?? "not set"}${c.ui.morphAmount !== null ? ` · playing ${Math.round(c.ui.morphAmount * 100)}% toward B` : ""}` : "";
   ($("clearAB") as HTMLButtonElement).disabled = !a && !b;
+  const qs = c.libraryQurves(), qkeys = qs.map((e) => e.file).join("|");
+  if (libQurve.dataset.keys !== qkeys) {
+    libQurve.replaceChildren(new Option(qs.length ? "choose…" : "none kept yet", ""), ...qs.map((e) => new Option(e.title, e.file)));
+    libQurve.dataset.keys = qkeys;
+  }
+  libQurve.disabled = !qs.length;
+  ($("dropContour") as HTMLButtonElement).disabled = !c.ui.contour;
+  $("contourNote").textContent = c.ui.contour ? `Following “${c.ui.contour.label}”` : "";
   for (const id of ["setA", "setB", "offerLines"]) ($(id) as HTMLButtonElement).disabled = !playing;
   const box = $("offers");
   const okey = c.offers.map((o) => o.id).join("\n") + `|${c.ui.seed}:${c.ui.morphAmount}`;

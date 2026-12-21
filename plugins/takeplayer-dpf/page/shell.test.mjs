@@ -31,6 +31,19 @@ describe("the Take Player page's shell", () => {
     expect(got.now.size).toBe(0);   // no change records named either
   });
 
+  it("reads the word choices in the library's choice logs, and saves a new item (docs/ECOSYSTEM.md, Words)", async () => {
+    const said = { at: "2026-12-21T03:40:00Z", app: "takeplayer", dimension: "line", context: {}, offered: [{ id: "a" }], kept: "a", signal: "word", word: "cheesy", amount: 1 };
+    const pick = { at: "2026-12-21T03:41:00Z", app: "consort", dimension: "line", context: {}, offered: [{ id: "x" }], kept: "x", signal: "pick" };
+    const bridge = pretend((id, p) => id === "enkerliLibraryList" ? ["enkerliLibrary", { items: [{ file: "w.json", tags: ["word"] }, { file: "c.json", tags: ["choices"] }] }]
+      : id === "enkerliLibraryLoad" ? ["enkerliLibraryItem", { file: p.file, text: JSON.stringify({ payload: { choices: [said, pick] } }) }]
+      : id === "enkerliLibrarySave" ? ["enkerliLibrarySaved", { file: p.file, ok: true }] : null);
+    const sh = createShell(bridge);
+    expect(await sh.libraryWords()).toEqual([said]);
+    expect(bridge.posted[0].payload).toEqual({ kinds: ["choice-log"] });
+    expect(bridge.posted.filter((m) => m.id === "enkerliLibraryLoad").map((m) => m.payload.file)).toEqual(["w.json"]);   // only logs that hold words
+    expect(await sh.saveItem("word-1.json", "{}")).toEqual({ file: "word-1.json", ok: true });
+  });
+
   it("matches answers that come back out of order", async () => {
     const enc = (s) => Buffer.from(s).toString("base64");
     // The first question is answered last.

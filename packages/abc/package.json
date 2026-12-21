@@ -1,7 +1,7 @@
 {
   "name": "@enkerli/abc",
   "version": "0.1.0",
-  "description": "ABC notation in: tune books listed (titles, keys, rhythms, sources) and a tune read as a lead sheet (melody, chord symbols, repeats played out, other voices kept)",
+  "description": "ABC notation in and out: tune books listed (titles, keys, rhythms, sources), a tune read as a lead sheet (melody, chord symbols, repeats played out, other voices kept), and one line with its chords written as a tune",
   "type": "module",
   "license": "CC0-1.0",
   "main": "dist/index.js",

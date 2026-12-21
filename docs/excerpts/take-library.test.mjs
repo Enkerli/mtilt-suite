@@ -345,3 +345,26 @@ describe("a Frankensax take kept through Vane's Keep (Vane #35)", () => {
     expect(describeTake(v)).toMatch(/^Vane, Reedy/);
   });
 });
+
+describe("lines kept in the library (docs/ECOSYSTEM.md, lines everywhere)", async () => {
+  const { lineFromTake } = await import("../../packages/learner/dist/index.js");
+  const { readSmfNotes } = await import("../../packages/midi/dist/index.js");
+  const take = { mode: "bass", source: "loop", ticksPerBeat: 480, bars: 2, meter: { numerator: 3, denominator: 4 }, bpm: 84, chords: "Am | E7", seed: 3,
+    notes: [{ pitch: 45, start: 0, dur: 480, vel: 100 }, { pitch: 52, start: 480, dur: 960, vel: 90 }, { pitch: 40, start: 1440, dur: 1440, vel: 95 }] };
+  const item = lineFromTake(take, { name: "Bass line 1" });
+
+  it("lists a line as a row with its role, chords and maker, and plays its notes from a MIDI file it writes", () => {
+    const [t] = takesFrom([{ name: "line.json", text: JSON.stringify(item) }]);
+    expect(t).toMatchObject({ source: "line", title: "Bass line 1", role: "bass", piece: "gloriarp", chords: "Am | E7", bars: 2, bpm: 84, notes: 3, meter: "3/4", private: true });
+    expect(describeTake(t)).toBe("Bass line from GloriArp, 2 bars, 84 BPM, 3 notes, over Am | E7");
+    const { notes, ticksPerBeat } = readSmfNotes(smfBytes(t.smf));
+    expect(ticksPerBeat).toBe(480);
+    expect(notes.map((n) => [n.pitch, n.startTick, n.durationTicks])).toEqual(take.notes.map((n) => [n.pitch, n.start, n.dur]));
+  });
+
+  it("leaves out phrase items that aren't lines, or hold no notes", () => {
+    const empty = { ...item, payload: { ...item.payload, events: [] } };
+    const other = { ...item, format: "abc" };
+    expect(takesFrom([{ name: "a.json", text: JSON.stringify(empty) }, { name: "b.json", text: JSON.stringify(other) }])).toEqual([]);
+  });
+});

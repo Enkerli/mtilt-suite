@@ -8,16 +8,83 @@
  * own format, "mtilt-take" (LIBRARY_SPEC §8), work like Vane's: the item carries take.json, which lists
  * the take's lanes, and the files stay in the take's folder (Music/MTILT/Takes/<Piece>/…).
  *
+ * Lines are listed too (docs/ECOSYSTEM.md, lines everywhere): `phrase` items of format
+ * "accompaniment-phrase", a melody or bass line with its chords, as GloriArp keeps them. The player
+ * writes the line's notes as a MIDI file here and plays it like a GloriArp take.
+ *
  * This module is the pure part: reading items into rows, searching them, and finding a Vane take's
  * folder among the folders the musicker opened. The page (lab.html) does the browser work: opening
  * folders, remembering them, and handing the files to the player. Nothing here or there writes to the
  * library: the folder stays the plugins' own.
  */
 
+/** Lines in the library: an @enkerli/accompaniment AccompanimentPhrase, verbatim, in a `phrase` item. */
+export const LINE_FORMAT = "accompaniment-phrase";
+
+/** A variable-length quantity, as MIDI files write delta times. */
+function vlq(n) {
+  const out = [n & 0x7f];
+  while ((n >>= 7)) out.unshift((n & 0x7f) | 0x80);
+  return out;
+}
+
+/**
+ * A line's notes as a one-track MIDI file (format 0), base64: its tempo, its metre, its name, and each
+ * note on channel 1 (a bass line too: the player chooses the sound). `events` are the phrase's events
+ * ({ onset, duration, velocity, note }, ticks at `tpb` a quarter).
+ */
+export function lineSmf(events, { tpb, bpm = 100, meter = { numerator: 4, denominator: 4 }, name = "" }) {
+  const msgs = [];
+  for (const e of events) {
+    if (!e || typeof e.note !== "number" || !(e.duration > 0) || !(e.onset >= 0)) continue;
+    const vel = Math.max(1, Math.min(127, Math.round(num(e.velocity) || 90)));
+    msgs.push({ t: Math.round(e.onset), off: 0, b: [0x90, e.note & 0x7f, vel] });
+    msgs.push({ t: Math.round(e.onset + e.duration), off: 1, b: [0x80, e.note & 0x7f, 0] });
+  }
+  msgs.sort((a, b) => a.t - b.t || b.off - a.off);   // a note ends before the next one on the same tick starts
+  const us = Math.round(60000000 / (bpm > 0 ? bpm : 100));
+  const text = Array.from(new TextEncoder().encode(name.slice(0, 120)));
+  const track = [
+    0, 0xff, 0x03, ...vlq(text.length), ...text,
+    0, 0xff, 0x51, 3, (us >> 16) & 0xff, (us >> 8) & 0xff, us & 0xff,
+    0, 0xff, 0x58, 4, meter.numerator & 0xff, Math.max(0, Math.round(Math.log2(meter.denominator))), 24, 8,
+  ];
+  let now = 0;
+  for (const m of msgs) { track.push(...vlq(m.t - now), ...m.b); now = m.t; }
+  track.push(0, 0xff, 0x2f, 0);
+  const len = track.length, div = Math.max(1, Math.min(0x7fff, Math.round(tpb)));
+  const bytes = [0x4d, 0x54, 0x68, 0x64, 0, 0, 0, 6, 0, 0, 0, 1, div >> 8, div & 0xff,
+    0x4d, 0x54, 0x72, 0x6b, (len >>> 24) & 0xff, (len >>> 16) & 0xff, (len >>> 8) & 0xff, len & 0xff, ...track];
+  let bin = "";
+  for (const b of bytes) bin += String.fromCharCode(b);
+  return btoa(bin);
+}
+
+/** A line item as a row the player can show and play, or null when it holds no notes. */
+function lineEntry(file, o) {
+  const f = o.facets && typeof o.facets === "object" ? o.facets : {};
+  const p = o.payload && typeof o.payload === "object" ? o.payload : null;
+  if (!p || !Array.isArray(p.events) || !(p.ticksPerBeat > 0)) return null;
+  const notes = p.events.filter((e) => e && typeof e.note === "number" && e.duration > 0);
+  if (!notes.length) return null;
+  const ann = p.annotations && typeof p.annotations === "object" ? p.annotations : {};
+  const meter = p.meter && p.meter.numerator > 0 && p.meter.denominator > 0 ? p.meter : { numerator: 4, denominator: 4 };
+  const bpm = num(f.bpm) || Number(ann.bpm) || 0;
+  const bar = Math.round((p.ticksPerBeat * 4 * meter.numerator) / meter.denominator);
+  return {
+    file, id: str(o.id), title: str(o.title) || "Line", savedAt: str(o.savedAt), private: f.localOnly === true,
+    source: "line", piece: str(o.app), role: str(f.role) || str(p.role),
+    chords: str(f.chords) || str(ann.chords), bars: num(f.bars) || Math.max(1, Math.round(num(p.lengthTicks) / bar)),
+    sound: "", seconds: 0, bpm, notes: notes.length, meter: `${meter.numerator}/${meter.denominator}`,
+    smf: lineSmf(notes, { tpb: p.ticksPerBeat, bpm: bpm || 100, meter, name: str(o.title) }),
+  };
+}
+
 /** One take the player can show, from one library item. */
 // { file, id, source: "vane" | "gloriarp" | "mtilt", title, savedAt, sound, seconds, bpm, notes, chords, bars,
 //   folderName (vane, mtilt), smf (gloriarp, base64), piece, lanes, midiFile (mtilt),
-//   drums (mtilt: every notes lane is drums, as in Serpe's takes), patterns, families, readings, taps (Serpe) }
+//   drums (mtilt: every notes lane is drums, as in Serpe's takes), patterns, families, readings, taps (Serpe),
+//   role (line: melody, bass, counter), piece (line: who kept it) }
 
 const str = (v) => (typeof v === "string" ? v : "");
 const num = (v) => (typeof v === "number" && Number.isFinite(v) ? v : 0);
@@ -64,7 +131,9 @@ function lanesOf(list) {
 export function takeEntry(file, text) {
   let o;
   try { o = JSON.parse(text); } catch { return null; }
-  if (!o || typeof o !== "object" || o.envelope !== "enkerli-library-item" || o.kind !== "clip") return null;
+  if (!o || typeof o !== "object" || o.envelope !== "enkerli-library-item") return null;
+  if (o.kind === "phrase" && o.format === LINE_FORMAT) return lineEntry(file, o);
+  if (o.kind !== "clip") return null;
   const f = o.facets && typeof o.facets === "object" ? o.facets : {};
   const p = o.payload && typeof o.payload === "object" ? o.payload : null;
   // private: the item's localOnly facet, which since 2026-12-14 means private (synced between the musicker's own
@@ -139,7 +208,10 @@ const secs = (s) => (s >= 60 ? `${Math.floor(s / 60)} min ${Math.round(s % 60)} 
 
 /** A few words on a take for its row: where it came from and what it holds. */
 export function describeTake(t) {
-  const bits = [t.source === "vane" ? (t.sound ? `${t.product || "Vane"}, ${t.sound}` : t.product || "Vane") : t.source === "mtilt" ? pieceName(t.piece) || "Take" : "GloriArp"];
+  const bits = [t.source === "vane" ? (t.sound ? `${t.product || "Vane"}, ${t.sound}` : t.product || "Vane")
+    : t.source === "mtilt" ? pieceName(t.piece) || "Take"
+    : t.source === "line" ? `${t.role === "bass" ? "Bass line" : t.role === "counter" ? "Counterline" : "Melody"}${t.piece ? ` from ${pieceName(t.piece)}` : ""}`
+    : "GloriArp"];
   if (t.seconds) bits.push(secs(t.seconds));
   if (t.bars) bits.push(`${t.bars} bar${t.bars === 1 ? "" : "s"}`);
   if (t.bpm) bits.push(`${Math.round(t.bpm)} BPM`);

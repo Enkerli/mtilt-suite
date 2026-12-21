@@ -3023,6 +3023,49 @@ const ABC_ITEM = JSON.stringify({ envelope: "enkerli-library-item", envelopeVers
   payload: { text: "T:A waltz\nM:3/4\nL:1/4\nK:F\nFAc|f2 e|d c B|A3|]\n" } });
 const NOT_ABC = JSON.stringify({ envelope: "enkerli-library-item", envelopeVersion: 1, id: "t2", kind: "clip", format: "learner-take", payload: { notes: [] } });
 
+// A line kept in the library by GloriArp (a phrase item: notes with their chords), as @enkerli/learner writes it.
+const LINE_ITEM = JSON.stringify({ envelope: "enkerli-library-item", envelopeVersion: 1, id: "l1", kind: "phrase", format: "accompaniment-phrase", formatVersion: 1,
+  title: "Scores line 1", app: "gloriarp", savedAt: "2026-12-21T03:00:00Z", provenance: { license: "NOASSERTION" }, facets: { line: true, role: "melody", key: 0 },
+  payload: { v: 1, id: "l1", role: "melody", lengthTicks: 3840, ticksPerBeat: 480, meter: { numerator: 4, denominator: 4 },
+    events: [{ onset: 0, duration: 480, velocity: 90, note: 64 }, { onset: 480, duration: 480, velocity: 80, note: 62 }, { onset: 960, duration: 960, velocity: 85, note: 60 }, { onset: 1920, duration: 1920, velocity: 88, note: 59 }],
+    harmonicFrames: [{ start: 0, end: 1920, chord: { symbol: "C", rootPc: 0, pcs: [0, 4, 7] } }, { start: 1920, end: 3840, chord: { symbol: "G7", rootPc: 7, pcs: [7, 11, 2, 5] } }],
+    annotations: { chords: "C | G7", bpm: "96", scoreModel: "Scores and folk" } } });
+
+describe.skipIf(!browser)("Twirl · the Music box plays lines kept in the library", () => {
+  it("writes a kept line as a tune, with its chords, and plays its notes", async () => {
+    const { page, context, errors } = await openTwirl(browser);
+    await page.evaluate(() => { openShelf("tunes"); applySettings({ grid: "chromatic" }); loops.splice(0).forEach(fadeOut); });
+    await page.setInputFiles("#tunesFile", [{ name: "line.json", mimeType: "application/json", buffer: Buffer.from(LINE_ITEM) }]);
+    await page.waitForFunction(() => abcBook.length === 1);
+    const t = await page.evaluate(() => ({ title: abcBook[0].title, text: abcBook[0].text, tune: boxTuneOf(abcBook[0]) }));
+    expect(t.title).toBe("Scores line 1");
+    expect(t.text).toContain('"G7"');
+    expect(t.tune.semi.map((s) => s - t.tune.semi[0])).toEqual([0, -2, -4, -5]);
+    expect(errors).toEqual([]);
+    await context.close();
+  });
+});
+
+describe.skipIf(!browser)("Twirl · Walk goes through ProgGenie's progressions from the library", () => {
+  it("lists a kept progression beside tunes, and a tap walks through its chords", async () => {
+    const { page, context, errors } = await openTwirl(browser);
+    await page.evaluate(() => { openShelf("tunes"); loops.splice(0).forEach(fadeOut); });
+    const prog = JSON.stringify({ envelope: "enkerli-library-item", envelopeVersion: 1, id: "g1", kind: "progression", format: "proggenie-progression", formatVersion: 1,
+      title: "Rainy turnaround", app: "proggenie", savedAt: "2026-12-21T00:00:00Z", facets: { key: "C major", chords: "Cmaj7 | Am7 | Dm7 | G7" }, payload: { prog: {} } });
+    await page.setInputFiles("#tunesFile", [
+      { name: "prog.json", mimeType: "application/json", buffer: Buffer.from(prog) },
+      { name: "line.json", mimeType: "application/json", buffer: Buffer.from(LINE_ITEM) },
+    ]);
+    await page.waitForFunction(() => abcBook.length === 2);
+    expect(await page.$$eval("#tuneList .tune strong", (els) => els.map((e) => e.textContent))).toEqual(["Rainy turnaround", "Scores line 1"]);
+    await page.click("#tuneList .tune >> nth=0");
+    const r = await page.evaluate(() => ({ way: state.walkWay, chords: state.walkChords, walk: state.walk, field: $("walkChords").value }));
+    expect(r).toEqual({ way: "chords", chords: "Cmaj7 | Am7 | Dm7 | G7", walk: true, field: "Cmaj7 | Am7 | Dm7 | G7" });
+    expect(errors).toEqual([]);
+    await context.close();
+  });
+});
+
 describe.skipIf(!browser)("Twirl · the Music box plays abc tunes (the Tunes tab)", () => {
   it("lists the tunes in abc files and library items, and a tune drops a music box that plays its notes and rhythm", async () => {
     const { page, context, errors } = await openTwirl(browser);
