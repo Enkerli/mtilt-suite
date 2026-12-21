@@ -980,5 +980,10 @@
  "Keep what you just played, without pressing Rec (K)": "Garder ce que vous venez de jouer, sans appuyer sur Enr. (K)",
  "Save take": "Enregistrer la prise",
  "Nothing to keep yet: play a little first": "Rien à garder pour l’instant : jouez un peu d’abord",
- "Kept take {0} · {1}": "Prise {0} gardée · {1}"
+ "Kept take {0} · {1}": "Prise {0} gardée · {1}",
+ "Walk through {title}: {prog}": "Marche dans {title} : {prog}",
+ "Progression": "Progression",
+ "1 progression: tap it for Walk to go through": "1 progression : touchez-la pour que Marche la parcoure",
+ "{w} progressions: tap one for Walk to go through": "{w} progressions : touchez-en une pour que Marche la parcoure",
+ ", or a progression for Walk": ", ou une progression pour Marche"
 }
