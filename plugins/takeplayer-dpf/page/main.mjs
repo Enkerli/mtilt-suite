@@ -11,6 +11,7 @@ import { readZip } from "../../../docs/excerpts/zip-read.mjs";
 import { takesInZip } from "../../../docs/excerpts/take-zip.mjs";
 import { looseTake, zipImports, LOOSE_PATTERNS, folderStamp, fileId } from "../../../docs/excerpts/take-import.mjs";
 import { mountPractice } from "../../../docs/excerpts/practice-panel.mjs";
+import { practiceModel } from "./practice-model.mjs";
 
 const bridge = (window.__ENKERLI__ ??= {});
 const shell = createShell(bridge);
@@ -162,6 +163,12 @@ $("practise-open").addEventListener("click", () => {
       // The shell's dialogs: saving a feel profile, opening one (Motifs Exchange's open here too).
       saveFile: (blob, name) => window.VanePlayer.saveFile(blob, name),
       openFile: (patterns) => shell.openFile(patterns),
+      // GloriArp's score-line models in the library, for replies and gap fills (practice-model.mjs).
+      models: async () => {
+        const out = [];
+        for (const { title, text } of await shell.libraryScoreModels()) { try { out.push(practiceModel(text, title)); } catch { /* not one this reads */ } }
+        return out;
+      },
       getTake: () => { const p = currentPlayer(), t = currentTake(); return p?.state?.midi ? { title: t?.title || "", midi: p.state.midi } : null; },
       keepTake: async (bytes, { title, parts }) => {
         const r = await shell.importTake(practicePlan(bytes, title, parts));

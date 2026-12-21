@@ -263,3 +263,105 @@ describe("writing a call and teaching a feel", () => {
     await vi.waitFor(() => expect($("feel-out").textContent).toMatch(/from 1 take/));
   });
 });
+
+describe("passing a bar round the band (after Motifs Relay)", () => {
+  const T = (t) => t / 480;
+  const hinge = [[0, 300, 62, 91], [530, 154, 68, 96], [755, 296, 69, 75], [1380, 408, 67, 61]].map(([t, d, p, v]) => ({ start: T(t), len: T(d), pitch: p, vel: v }));
+  let kept;
+  function fresh(extra = {}) {
+    root.remove();
+    root = document.createElement("div");
+    document.body.append(root);
+    const store = new Map();
+    kept = null;
+    panel = mountPractice(root, { store: { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v), removeItem: (k) => store.delete(k) }, keepTake: async (bytes) => { kept = bytes; return "Kept."; }, ...extra });
+    $("bpm").value = "120"; $("bpm").dispatchEvent(new Event("input"));
+    root.querySelector("#pr-chart").value = "Dm7"; root.querySelector("#pr-chart").dispatchEvent(new Event("input"));
+    $("write-call").click();
+    $("start").click();
+    playPass(hinge, 0, panel.state().line);
+    $("start").click();
+  }
+  const pcs = (ns) => ns.map((n) => ((n.pitch % 12) + 12) % 12);
+  const val = (k, v) => { root.querySelector(`#pr-${k}`).value = v; root.querySelector(`#pr-${k}`).dispatchEvent(new Event("change")); };
+  it("passes the take round: the bass takes the gesture over G7, the protected A♭ stays as D♭, and everyone shares bar 4", () => {
+    fresh();
+    val("relayNext", "G7"); val("relayLast", "Cmaj7"); val("relaySolo", "bass");
+    const stay = root.querySelectorAll("#pr-stay button");
+    expect([...stay].map((b) => b.textContent)).toEqual(["D4", "A♭4", "A4", "G4"]);
+    stay[1].click();
+    drawn = 0;
+    $("relay-play").click();
+    const rl = panel.state().relay;
+    expect(pcs(rl.parts.bass.filter((n) => n.start >= 8 && n.start < 12))).toEqual([7, 1, 2, 0]);
+    expect(rl.parts.lead.filter((n) => n.start >= 12).some((n) => n.pitch % 12 === 6)).toBe(true);    // F♯ over Cmaj7
+    expect(root.querySelector("#pr-relay-say").textContent).toMatch(/The note that stays: (D♭|C♯)4 over G7, then F♯4 over Cmaj7/);
+    expect(drawn).toBeGreaterThan(0);
+    expect(started.length).toBeGreaterThan(10);
+  });
+  it("remembers takes, borrows the ending of the closest, and saves and opens the vocabulary", async () => {
+    let saved = null;
+    fresh({ saveFile: (blob) => { const r = new FileReader(); r.onload = () => { saved = r.result; }; r.readAsText(blob); }, openFile: async () => ({ name: "v.json", bytes: new TextEncoder().encode(saved) }) });
+    root.querySelector("#pr-vocabName").value = "Blue hinge";
+    $("remember").click();
+    expect(panel.state().vocab).toHaveLength(1);
+    $("remember").click();
+    expect(root.querySelector("#pr-relay-say").textContent).toMatch(/already remembered/);
+    root.querySelector("#pr-relayBorrow").checked = true; root.querySelector("#pr-relayBorrow").dispatchEvent(new Event("change"));
+    $("relay-play").click();
+    expect(root.querySelector("#pr-relay-say").textContent).toMatch(/Nothing remembered to borrow from yet/);
+    $("vocab-save").click();
+    await vi.waitFor(() => expect(saved).toMatch(/motifs-relay\/1/));
+    $("forget").click();
+    expect(panel.state().vocab).toHaveLength(0);
+    $("vocab-open").click();
+    await vi.waitFor(() => expect(panel.state().vocab).toHaveLength(1));
+  });
+  it("keeps the relay as a take, and makes bar 3 the next call", async () => {
+    fresh();
+    val("relayNext", "G7"); val("relaySolo", "bass");
+    $("relay-play").click();
+    $("relay-keep").click();
+    await vi.waitFor(() => expect(kept).not.toBeNull());
+    expect(String.fromCharCode(...kept)).toContain("Bass");
+    $("relay-practise").click();
+    const l = panel.state().line;
+    expect(l.role).toBe("bass");
+    expect(l.chords.map((c) => c.name)).toEqual(["G7"]);
+    expect($("say").textContent).toMatch(/Bar 3 is your call now: the bass over G7/);
+  });
+  it("says plainly when the chords of a bar can't be read", () => {
+    fresh();
+    val("relayNext", "G7 C F");
+    $("relay-play").click();
+    expect(root.querySelector("#pr-relay-say").textContent).toMatch(/one or two chords for a bar/);
+  });
+});
+
+describe("replies from a score-line model", () => {
+  it("offers the models it's given, and the model writes the reply's ending", async () => {
+    const { readFileSync } = await import("node:fs");
+    const { practiceModel } = await import("../../plugins/takeplayer-dpf/page/practice-model.mjs");
+    const json = readFileSync(`${__dirname}/../../packages/learner/src/fixtures/score-lines-tiny.json`, "utf8");
+    root.remove();
+    root = document.createElement("div");
+    document.body.append(root);
+    panel = mountPractice(root, { store: { getItem: () => null, setItem() {} }, models: async () => [practiceModel(json, "Tiny")] });
+    await vi.waitFor(() => expect(panel.state().models).toBe(1));
+    expect([...root.querySelectorAll("#pr-replyWith option")].map((o) => o.textContent)).toEqual(["the chord scale", "the model “Tiny”"]);
+    $("bpm").value = "120"; $("bpm").dispatchEvent(new Event("input"));
+    $("exchange").checked = true; $("exchange").dispatchEvent(new Event("change"));
+    $("phraseBars").value = "1"; $("phraseBars").dispatchEvent(new Event("change"));
+    $("replyWith").value = "0"; $("replyWith").dispatchEvent(new Event("change"));
+    $("keepTrading").checked = false; $("keepTrading").dispatchEvent(new Event("change"));
+    $("start").click();
+    const T0 = 2.15;
+    for (let t = 0; t < T0 + 2; t += 0.05) at(t);
+    for (const [b, p] of [[0, 64], [0.5, 65], [1, 67], [2, 72], [3, 71]]) { at(T0 + 2 + b * 0.5); send(0x90, p, 90); at(T0 + 2 + b * 0.5 + 0.2); send(0x80, p, 0); }
+    for (let t = T0 + 3.8; t < T0 + 4.1; t += 0.05) at(t);
+    const r = panel.state().reply;
+    expect(r.length).toBeGreaterThan(0);
+    expect(r.slice(0, 2).map((n) => n.pitch)).toEqual([64, 65]);   // the opening kept
+    expect(r.every((n) => n.start < 4)).toBe(true);
+  });
+});
