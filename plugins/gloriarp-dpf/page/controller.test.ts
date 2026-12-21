@@ -1031,6 +1031,18 @@ describe("the scores source: lines from a model trained on public-domain scores"
     expect(c.choices.at(-1)!.offered[0]!.id).toMatch(/seed 2/);
   });
 
+  it("blends from the scores to the folk tunes when the model learned both", () => {
+    const { h, c } = ready();
+    c.chooseScoreModel(entry.file);
+    c.receive("enkerliLibraryItem", { file: entry.file, text: JSON.stringify(item) });
+    expect(c.scoreModelHasFolk()).toBe(true);
+    const scores = h.last("gloriarpSetClip");
+    c.setUi({ folk: 1 });
+    expect(h.last("gloriarpSetClip")).not.toEqual(scores);
+    c.newTake();
+    expect(c.choices.at(-1)!.offered[0]!.traits).toMatchObject({ folk: 1 });
+  });
+
   it("asks for its model again when a session comes back", () => {
     const { h, c } = ready();
     c.chooseScoreModel(entry.file);

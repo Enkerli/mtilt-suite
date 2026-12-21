@@ -67,6 +67,7 @@ const scoreModel = $<HTMLSelectElement>("scoreModel");
 const busy = $<HTMLSelectElement>("busy");
 const wide = $<HTMLSelectElement>("wide");
 const keyChoice = $<HTMLSelectElement>("keyChoice");
+const folk = $<HTMLInputElement>("folk");
 const patternCh = $<HTMLSelectElement>("patternCh");
 const chordCh = $<HTMLSelectElement>("chordCh");
 const outCh = $<HTMLSelectElement>("outCh");
@@ -141,6 +142,7 @@ busy.onchange = () => c.setUi({ busy: Number(busy.value) });
 wide.onchange = () => c.setUi({ wide: Number(wide.value) });
 keyChoice.onchange = () => c.setUi({ keyChoice: keyChoice.value as "auto" | "major" | "minor" });
 $("notThis").onclick = () => c.newTake();
+folk.onchange = () => c.setUi({ folk: Number(folk.value) });
 outCh.onchange = () => c.setUi({ outChannel: Number(outCh.value) });
 const sources = [...document.querySelectorAll<HTMLInputElement>('input[name="source"]')];
 for (const r of sources) r.onchange = () => { if (r.checked) c.setUi({ source: r.value as Source }); };
@@ -314,6 +316,7 @@ function draw() {
   set(busy, String(c.ui.busy));
   set(wide, String(c.ui.wide));
   set(keyChoice, c.ui.keyChoice);
+  set(folk, String(c.ui.folk));
   set(outCh, String(c.ui.outChannel));
 
   const drums = mode === "drums";
@@ -324,6 +327,7 @@ function draw() {
   const scoring = source === "scores" && !drums;
   $("scoresRow").hidden = !scoring;
   if (scoring) drawScoreModels();
+  $("folkLabel").hidden = !c.scoreModelHasFolk();
   $("styleRow").hidden = source !== "style";
   // GloriArp's shaping: only where its engine plays (the bars heard, a style), and not for drums.
   // A mutating loop has its own row: Change and Hold, then the rhythm and the gate.

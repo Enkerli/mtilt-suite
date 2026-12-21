@@ -77,6 +77,7 @@
     <label title="How many notes, in the model's own three steps">Busy <select id="busy"><option value="0">Sparse</option><option value="1">Medium</option><option value="2">Busy</option></select></label>
     <label title="How wide the line ranges, in the model's own three steps">Range <select id="wide"><option value="0">Narrow</option><option value="1">Medium</option><option value="2">Wide</option></select></label>
     <label title="Lines in major or minor; from the chords reads the first chord">Key <select id="keyChoice"><option value="auto">From the chords</option><option value="major">Major</option><option value="minor">Minor</option></select></label>
+    <label id="folkLabel" title="How much the lines lean to the folk tunes the model learned from; in between is a blend of the two">Scores <input type="range" id="folk" min="0" max="1" step="0.05" /> Folk</label>
     <button type="button" id="notThis" title="A new line; this one counts as one you moved on from, for tuning the model to your choices">Not this one</button>
     <span class="muted" id="scoresNote"></span>
   </div>

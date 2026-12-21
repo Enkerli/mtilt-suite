@@ -166,6 +166,8 @@ export interface UiState {
   wide: number;
   /** Major or minor lines; auto reads it from the first chord. */
   keyChoice: KeyChoice;
+  /** How much the lines lean to the folk tunes: 0 the scores, 1 the folk tunes (a model trained on both). */
+  folk: number;
   /** 0: the mode's own (10 for drums, 1 otherwise). */
   outChannel: number;
   /** A new take each time a loop's worth of new bars has been learned. */
@@ -211,7 +213,7 @@ export const DEFAULT_SETTINGS: Settings = {
 };
 export const DEFAULT_UI: UiState = {
   source: "learned", progression: "Dm7 | G7 | Cmaj7 | A7", follow: false, learnOver: "",
-  bars: 4, seed: 1, variation: 0.25, wander: 0.5, pocket: 0.125, rhythm: "", gate: "as-played", slide: 0, rounds: 4, change: 0.25, loopCells: null, scoreModel: null, busy: 1, wide: 1, keyChoice: "auto", outChannel: 0, evolve: true, names: {}, takeName: "",
+  bars: 4, seed: 1, variation: 0.25, wander: 0.5, pocket: 0.125, rhythm: "", gate: "as-played", slide: 0, rounds: 4, change: 0.25, loopCells: null, scoreModel: null, busy: 1, wide: 1, keyChoice: "auto", folk: 0, outChannel: 0, evolve: true, names: {}, takeName: "",
   style: null, keepTakes: true, theme: "light", memory: [], idea: "", heardAs: [],
 };
 
@@ -360,6 +362,7 @@ export class Controller {
     if (!(sm && typeof sm === "object" && typeof sm.title === "string" && typeof sm.file === "string" && sm.file)) this.ui.scoreModel = null;
     for (const k of ["busy", "wide"] as const) if (![0, 1, 2].includes(this.ui[k])) this.ui[k] = 1;
     if (!["auto", "major", "minor"].includes(this.ui.keyChoice)) this.ui.keyChoice = "auto";
+    if (!(this.ui.folk >= 0 && this.ui.folk <= 1)) this.ui.folk = 0;
     // The model itself lives in the library; ask for it again.
     if (this.ui.scoreModel && this.ui.scoreModel.file !== this.scoreFile) this.askScoreModel(this.ui.scoreModel.file);
     const st = this.ui.style;
@@ -1090,7 +1093,7 @@ export class Controller {
     try {
       const r = playScoreLines(m, {
         progression, bars: this.ui.bars, rounds: this.ui.rounds, mode: this.session.mode, seed: this.ui.seed,
-        density: this.ui.busy, span: this.ui.wide, temperature: this.temperature(),
+        density: this.ui.busy, span: this.ui.wide, temperature: this.temperature(), folk: this.ui.folk,
         ...(this.ui.keyChoice !== "auto" ? { key: this.ui.keyChoice === "minor" ? 1 : 0 } : {}),
         ...this.outChannel(),
       });
@@ -1098,8 +1101,9 @@ export class Controller {
       this.lastLoop = r.loop;
       const st = r.settings;
       this.lastLine = {
-        id: `scores:${this.ui.scoreModel?.title ?? m.name}:${st.part}:seed ${st.seed}:${this.ui.bars}x${this.ui.rounds}:${progression}`,
-        traits: { busy: st.density, wide: st.span, minor: st.key, temperature: st.temperature, seed: st.seed },
+        id: `scores:${this.ui.scoreModel?.title ?? m.name}:${st.part}:seed ${st.seed}:${this.ui.bars}x${this.ui.rounds}:${progression}`
+          + `:busy ${st.density} wide ${st.span} key ${st.key} folk ${st.folk} t ${st.temperature}`,
+        traits: { busy: st.density, wide: st.span, minor: st.key, folk: st.folk, temperature: st.temperature, seed: st.seed },
       };
       if (r.notices.length) this.message = r.notices.join(" ");
       if (opts.send !== false) this.host.send("gloriarpSetClip", r.loop);
@@ -1126,13 +1130,19 @@ export class Controller {
     this.lastLine = null;
   }
 
+  /** Whether the score model learned from the folk tunes too, so the page offers the blend. */
+  scoreModelHasFolk(): boolean {
+    return !!this.scoreModel?.spec.corpora?.includes("folk");
+  }
+
   /** What the score model learned from, in a line, for the page. */
   scoreModelNote(): string {
     const m = this.scoreModel;
     if (!m) return this.pendingScore ? "Opening the model…" : "";
     const t = m.trainedOn;
     const who = t ? Object.keys(t.composers).slice(0, 4).map((c) => c === "traditional" ? "traditional tunes" : c[0]!.toUpperCase() + c.slice(1)).join(", ") : "";
-    return t ? `Learned from ${t.lines.toLocaleString("en")} lines of public-domain scores${who ? `, most from ${who}` : ""}.` : "";
+    const folk = (t as { corpora?: Record<string, number> } | undefined)?.corpora?.folk;
+    return t ? `Learned from ${t.lines.toLocaleString("en")} lines${folk ? `, ${folk.toLocaleString("en")} of them folk tunes` : " of public-domain scores"}${who ? `; most from ${who}` : ""}.` : "";
   }
 
   // ── The mutating loop ────────────────────────────────────────────────────
