@@ -1,0 +1,72 @@
+# A broader vocabulary for musicking: words, their ranges, and metaphors across dimensions
+
+*Proposal, 2026-12-21. Alex: "There are many other words used by diverse people to describe musicking phenomena.
+Many of these are vague. Yet we can probably find practical examples which help find a range for such descriptors.
+Especially in a broad context. Metaphors we can transfer from one dimension to another. From timbre to rhythm… or
+even from culinary taste to melodic development." Builds on [WORDS_FROM_MODELS.md](WORDS_FROM_MODELS.md) (words
+learned on what the models learned), the word choices of [ECOSYSTEM.md](ECOSYSTEM.md) and
+[DESCRIPTORS.md](DESCRIPTORS.md). Sources marked "read" were opened for this page on the day.*
+
+## In short
+
+- **A vague word is a scale, not a definition.** What makes it usable is where its range sits for this musicker, in
+  this setting. That range is set by examples: material heard as not at all, a bit, very and all in, and the point
+  where it stops working (or works because it goes that far).
+- **The words come from four places:** studies that asked people to describe sounds, rhythms and feelings;
+  metaphors music theory already uses; correspondences between senses, taste included; and musickers' own words,
+  each kept as written, in any language. None of these is the right vocabulary; each is a starting list.
+- **Metaphors move between dimensions through a few shared axes** that research keeps finding: bright or dark,
+  rough or smooth, heavy or light, tense or at rest, moving on or coming back. A word learned on one dimension gives
+  a first guess on another through those axes, and the musicker's answers there take over.
+
+## Where the words come from
+
+| Source | What it offers | Note |
+|---|---|---|
+| Timbre studies | Three dimensions found in both Greek and English: luminance (brilliant, sharp), texture (rough, harsh, or rounded, soft, warm) and mass (thick, dense, full, or light) (Zacharakis, Pastiadis and Reiss, 2014, read). Twenty scales such as deep/thick/heavy, sparkling/brilliant/bright, shrill/harsh/noisy, raspy/grainy/gravelly, hollow (Reymore and Huron, 2020, used in Reymore and colleagues, 2023, read) | The same word shifts with instrument and register, with small effects: a word's range has to be found in context, not assumed (Reymore and colleagues, 2023) |
+| Metaphor in sound | "Metaphors we listen with": brightness, roughness, fullness recur across languages and still work for synthesised sounds with no physical source (Queen Mary's timbre semantics project, read) | Encouraging for transfer: the words outlive the instruments they came from |
+| Groove and feeling | Groove felt as entrainment (the urge to move), enjoyment ("fresh", "stimulating") and irritation; timing halfway between quantised and as played grooved most, exaggerated timing irritated (Senn and colleagues, 2016, read). Nine felt emotions: wonder, transcendence, nostalgia, tenderness, peacefulness, joyful activation, power, tension, sadness (GEMS, Zentner, Grandjean and Scherer, 2008) | Gives neutral and negative words for rhythm as well as praise |
+| Music theory's metaphors | Melodic gravity, magnetism and inertia (Larson, *Musical Forces*, 2012): falling to rest, pulled to the nearest stable note, carrying on the way it was going | Words of motion and rest: meandering, unsettled, driving |
+| Taste and other senses | Sweet and sour matched to higher pitches, bitter to the lowest, sour to louder sounds (Wang, Wang and Spence, 2016, read) | Research gives pitch and loudness for tastes, not melodic development: that mapping is ours to try, and Alex's answers decide |
+| Musickers' own words | Cheesy, laid back, in the pocket, dirty, quétaine, and whatever anyone says while curating | Kept as written, per person and per language, never folded into a "correct" synonym |
+
+## A word's range, shown
+
+A word's page in the glossary (and in the Take Player, where labels are given) shows:
+
+1. **One line of what it tends to mean**, as now in `words.ts`, marked as a starting point.
+2. **Anchors:** playable examples from the musicker's own answers at not at all, a bit, very and all in, and the
+   ones marked "so much it's good". This is the range; it is personal.
+3. **Contexts:** where it was said (a line alone, over its chords, in an arrangement, as a groove), since a word
+   moves with context. The same melody can be cheesy alone and fine in a cool arrangement.
+4. **Relatives:** words that order the same material alike, found from the answers (cheesy and childish may agree;
+   meandering and unsettled may not), so near-synonyms are found, not declared.
+5. **What goes with it:** the measures that rise and fall with it, as GloriArp shows now, read as a description.
+
+## Moving a word between dimensions
+
+Each dimension the suite has (sound, line, groove, chords, arrangement, tuning) gets a measure on each shared axis:
+
+| Axis | Sound | Line | Groove | Chords |
+|---|---|---|---|---|
+| bright or dark | spectral centroid | register, rising contour | hats and ride, higher pieces, short notes | high voicing, major colour |
+| rough or smooth | roughness, noise | leaps, chromatic steps | timing spread, flams | dissonance, clashes |
+| heavy or light | low energy, thickness | low register, long notes | kick and snare weight, loudness | low spread, doubling |
+| tense or at rest | beating, attack | unresolved endings, chord tones off the beat | pushing, syncopation | dominants, suspensions |
+| moving on or coming back | change over time | leaving and not coming back (meandering) | fills, variation from bar to bar | harmonic rhythm, returns to the tonic |
+
+A word taught on one dimension finds where it sits on the axes there; on another dimension it starts from that
+place, as a guess labelled as one. "Sour" taught on timbres starts a melody guess (higher, sharper, louder); a few
+answers on melodies then take over, and the guess fades as they come. Cross-dimension questions help too: of three
+lines, which goes with this groove's heaviness?
+
+## Directions to pick from
+
+1. **A word book with ranges** (I suggest starting here): gather the words above into the suite's word list, in
+   English and French, each with its starting line and room for anchors; show each word's range and relatives in
+   the Take Player and GloriArp, from the answers already given. Broadens the vocabulary at once, and every later
+   step needs words with ranges.
+2. **Shared axes across dimensions:** measure the five axes on lines, grooves and chords (sound later, with Vane),
+   place each word on them, and offer a first guess when a word moves to a new dimension.
+3. **Taste and other senses as a playground:** sweet, sour, bitter, salty, umami, and texture words (crunchy,
+   creamy, sticky), tried on melodies and grooves through steering, with your answers showing which ones carry over.
