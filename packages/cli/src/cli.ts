@@ -63,6 +63,8 @@ const PKG_VERSION: string = (() => {
 })();
 import { assertEnvelope, wrapPattern, type LibraryItem } from "@enkerli/library";
 import { emptyLog, fromVersionPick, serializeItem, unwrapChoiceLog, versionOption, wrapChoiceLog, type Choice } from "@enkerli/learner";
+import { playBand, describePlan, readBandProfile, BAND_STYLES, BAND_ROLES, BAND_BAR, type BandStyle, type BandRole, type BarPlan } from "@enkerli/learner";
+import { makeBarPlan } from "@enkerli/protocol";
 import type { TraceLevel } from "@enkerli/accompaniment";
 import { GATES } from "@enkerli/accompaniment";
 import { renderHits, wavMono16, resolveDrum, drumForLabel, KIT, generate as drumGenerate, toUPI as drumToUPI } from "@enkerli/drumsynth";
@@ -93,6 +95,13 @@ const USAGE = `msuite <command> …\n  --version                      which buil
                                         piped (or --bars-only): bare bar notation, ready for | msuite accompany
   smf "<bars>" -o <file.mid> [--tonic C] [--mode major|minor] [--bpm N] [--beats-per-chord N]
   drums gen <style.json> [--bars N] [--seed N] [--pass N] [--morph 0..1]
+  band "<chords>" [--bars N] [--style Funk|Swing|Rock|New Orleans] [--leader kit|bass|keys]
+                  [--follow 0..1] [--energy 0..1] [--fill N] [--seed N] [--profile my.json] [--my-style 0..1]
+                  [--midi out.mid] [--bpm N] [--plans [--live]]
+                                        the band (docs/BAND.md): drums, bass and keys that plan each bar
+                                        together; --plans prints each bar's plan as a bar-plan message
+                                        (NDJSON), --live sends each one 140 ms before its bar, at --bpm,
+                                        so \`msuite band … --plans --live | msuite bridge\` reaches the tabs
             [--morph-hits 0..1] [--morph-dynamics 0..1]
                                         a learned drum style → a poly UPI pattern. Seed names the
                                         take, pass is the next loop round, morph is how much
@@ -232,7 +241,7 @@ function parseArgs(argv: string[]): Args {
     const a = argv[i]!;
     if (a.startsWith("--")) {
       const name = a.slice(2);
-      const boolean = ["pcs", "notes", "help", "stream", "validate", "explain", "play", "bars-only", "loop", "list", "json", "quiet", "all", "any-origin"].includes(name);
+      const boolean = ["pcs", "notes", "help", "stream", "validate", "explain", "play", "bars-only", "loop", "list", "json", "quiet", "all", "any-origin", "plans", "live"].includes(name);
       const value = boolean ? "true" : argv[++i];
       if (value === undefined) throw new Error(`--${name} needs a value`);
       if (!flags.has(name)) flags.set(name, []);
@@ -966,6 +975,54 @@ async function main(): Promise<number> {
       console.log(`wrote ${out}: ${r.chordCount} chords, ${r.bytes.length} bytes (embedded Progression included)`);
       return 0;
     }
+    case "band": {
+      const chords = args.positional.join(" ").trim();
+      if (!chords) throw new Error('band: chords are required, e.g. msuite band "Dm7 | G7 | Cmaj7 | Em7 A7"');
+      const n = (f: string, d: number) => one(args, f) !== undefined ? Number(one(args, f)) : d;
+      const style = (one(args, "style") ?? "Funk") as BandStyle;
+      if (!(BAND_STYLES as readonly string[]).includes(style)) throw new Error(`band: --style is one of ${BAND_STYLES.join(", ")}`);
+      const leader = (one(args, "leader") ?? "kit") as BandRole;
+      if (!(BAND_ROLES as readonly string[]).includes(leader)) throw new Error(`band: --leader is one of ${BAND_ROLES.join(", ")}`);
+      const profileFile = one(args, "profile");
+      const profile = profileFile ? readBandProfile(JSON.parse(readFileSync(profileFile, "utf8"))) : null;
+      const bpm = n("bpm", 102);
+      const take = playBand({
+        chords, style, leader, profile,
+        ...(one(args, "bars") !== undefined && { bars: n("bars", 4) }),
+        follow: n("follow", 0.75), energy: n("energy", 0.55), fillEvery: n("fill", 0), seed: n("seed", 17), myStyle: n("my-style", 1),
+      });
+      const midiOut = one(args, "midi");
+      if (midiOut) {
+        const markers = take.plans.flatMap((p) => p.chords.map((c) => ({ tick: p.bar * BAND_BAR + c.step * (BAND_BAR / p.steps), text: c.symbol })));
+        writeFileSync(midiOut, createSMF(take.notes.map((x) => ({ pitch: x.pitch, startTick: x.start, durationTicks: x.dur, velocity: x.vel, channel: x.channel ?? 0 })),
+          { bpm, ticksPerBeat: 480, trackName: `Band ${style}`, markers }));
+      }
+      const body = (p: BarPlan) => {
+        const { sources: _s, locked: _l, ...rest } = p;
+        return { ...rest, accents: { ...p.accents } };
+      };
+      const from = (one(args, "from") ?? "gloriarp") as AppId;
+      if (args.flags.has("plans")) {
+        if (!args.flags.has("live")) {
+          for (const p of take.plans) process.stdout.write(toNdjson(makeBarPlan(from, body(p))));
+          return 0;
+        }
+        // Each bar's plan 140 ms before the bar starts (Motifs Band's deadline), from a start 0.5 s away.
+        const barMs = (4 * 60000) / bpm, t0 = Date.now() + 500;
+        await new Promise<void>((done) => {
+          take.plans.forEach((p, i) => setTimeout(() => {
+            process.stdout.write(toNdjson(makeBarPlan(from, body(p))));
+            if (i === take.plans.length - 1) done();
+          }, Math.max(0, t0 + p.bar * barMs - 140 - Date.now())));
+        });
+        return 0;
+      }
+      for (const p of take.plans) console.log(describePlan(p));
+      console.log(`# the bass played with ${take.locked.withBass} of ${take.locked.kicks} kicks · ${take.notes.length} notes`
+        + (midiOut ? ` · wrote ${midiOut} (bass ch 2, keys ch 3, drums ch 10)` : ""));
+      return 0;
+    }
+
     case "drums": {
       // msuite drums gen <style.json> [--bars N] [--seed N] [--pass N] [--morph 0..1]
       //

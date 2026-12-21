@@ -1584,3 +1584,127 @@ describe("words for grooves on the beats", () => {
     dom.window.close();
   });
 });
+
+describe("the band: drums, bass and keys that plan each bar together (docs/BAND.md)", () => {
+  const lesson = readFileSync(join(__dirname, "../../../packages/learner/src/fixtures/band-lesson.mid"));
+  const motifs = readFileSync(join(__dirname, "../../../packages/learner/src/fixtures/band-lesson-profile.motifs.json"), "utf8");
+  const ready = () => {
+    const h = fakeHost();
+    const c = new Controller(h);
+    c.now = () => new Date(2026, 11, 21, 12, 0);
+    c.receive("gloriarpSession", { settings: {}, ui: { progression: "Dm7 | G7 | Cmaj7 | Em7 A7", bars: 4, rounds: 2, keepTakes: false }, live: null, pending: [], clip: null });
+    c.setUi({ source: "band" });
+    return { h, c };
+  };
+
+  it("plays the three parts over Play over, on channels 10, 2 and 3, in any mode", () => {
+    const { h, c } = ready();
+    const clip = h.last("gloriarpSetClip");
+    expect(clip.lengthQ).toBe(32);
+    expect(new Set(clip.notes.map((n: CapturedNote) => n.ch))).toEqual(new Set([2, 3, 10]));
+    expect(c.bandPlans()).toHaveLength(8);
+    expect(c.summary()).toMatch(/^The band, Funk: Drums lead/);
+    c.setMode("drums");
+    expect(new Set(h.last("gloriarpSetClip").notes.map((n: CapturedNote) => n.ch))).toEqual(new Set([2, 3, 10]));
+  });
+
+  it("follows the leader more as Follow rises, and a silent part still shapes the plan", () => {
+    const { h, c } = ready();
+    c.setUi({ bandFollow: 0 });
+    const loose = c.bandPlans().reduce((n, p) => n + p.locked.withBass, 0);
+    c.setUi({ bandFollow: 1 });
+    const tight = c.bandPlans().reduce((n, p) => n + p.locked.withBass, 0);
+    expect(tight).toBeGreaterThan(loose);
+    const plans = c.bandPlans();
+    c.setUi({ bandParts: ["kit", "keys"] });
+    expect(c.bandPlans()).toEqual(plans);
+    expect(h.last("gloriarpSetClip").notes.some((n: CapturedNote) => n.ch === 2)).toBe(false);
+  });
+
+  it("learns a part from a MIDI file with Teach the band, and plays it with My style", () => {
+    const { h, c } = ready();
+    c.setUi({ bandTeachRole: "bass", bandTeachChannel: 2, bandFollow: 0, progression: "G7" }, { retake: false });
+    c.teachBandDialog();
+    expect(h.last("enkerliOpenFile")).toEqual({ patterns: "*.mid *.midi" });
+    c.receive("fileOpened", { name: "Lesson.mid", b64: toBase64(new Uint8Array(lesson)) });
+    expect(c.message).toMatch(/the bass learned 4 bar\(s\) of Funk from Lesson\.mid \(channel 2\)/);
+    expect(c.ui.bandProfile?.title).toBe("My band profile");
+    const bass = h.last("gloriarpSetClip").notes.filter((n: CapturedNote) => n.ch === 2 && n.start < 4);
+    expect(bass.map((n: CapturedNote) => n.start)).toEqual([0, 0.75, 1.5, 2.5, 3.5]);
+    expect(c.bandPlans()[0]!.sources.bass).toBe("mine");
+    c.setUi({ bandMine: 0 });
+    expect(c.bandPlans().every((p) => p.sources.bass === "built-in")).toBe(true);
+    // the next MIDI file opened goes back to the mode's model
+    c.receive("fileOpened", { name: "Lesson.mid", b64: toBase64(new Uint8Array(lesson)) });
+    expect(c.message).toMatch(/^Learned Lesson\.mid/);
+  });
+
+  it("opens Motifs Band's profile, keeps it in the library local-only, and loads it back", () => {
+    const { h, c } = ready();
+    c.receive("fileOpened", { name: "Lesson-profile.json", b64: toBase64(new TextEncoder().encode(motifs)) });
+    expect(c.ui.bandProfile?.title).toBe("Lesson-profile");
+    c.keepBandProfile();
+    const saved = h.last("enkerliLibrarySave");
+    const item = JSON.parse(saved.text);
+    expect(item).toMatchObject({ kind: "style-model", format: "band-rhythm-profile", facets: { localOnly: true } });
+    expect(c.libraryBandProfiles().map((e) => e.file)).toEqual([saved.file]);
+    c.forgetBandProfile();
+    expect(c.ui.bandProfile).toBeNull();
+    c.chooseBandProfile(saved.file);
+    c.receive("enkerliLibraryItem", { file: saved.file, text: saved.text });
+    expect(c.ui.bandProfile?.title).toBe("Lesson-profile");
+    // and it comes back with the session
+    const c2 = new Controller(fakeHost());
+    c2.receive("gloriarpSession", { settings: {}, ui: h.last("gloriarpUi"), live: null, pending: [], clip: null });
+    expect(c2.ui.bandProfile?.profile).toEqual(c.ui.bandProfile?.profile);
+  });
+
+  it("keeps a band take with its channels and how it was played", () => {
+    const { c } = ready();
+    const kept = c.keepTake()!;
+    expect(kept.facets).toMatchObject({ source: "band", bandStyle: "Funk", leader: "kit" });
+    const notes = (kept.payload as any).notes as Array<{ channel: number }>;
+    expect(new Set(notes.map((n) => n.channel))).toEqual(new Set([1, 2, 9]));
+    expect(c.takeName()).toMatch(/^Band Funk band take/);
+  });
+
+  it("can take its drums from the groove model chosen for the beats", () => {
+    const model = JSON.parse(readFileSync(join(__dirname, "../../../packages/learner/src/fixtures/drum-grooves-tiny.json"), "utf8"));
+    const item = { envelope: "enkerli-library-item", envelopeVersion: 1, id: "beef1234", kind: "style-model", format: "drum-groove-model", title: "Grooves test", savedAt: "", payload: model };
+    const entry = { file: "grooves-test-beef1234.json", id: "beef1234", kind: "style-model", format: "drum-groove-model", title: "Grooves test", savedAt: "" };
+    const { c } = ready();
+    c.receive("enkerliLibrary", { dir: "/lib", items: [entry] });
+    c.chooseDrumModel(entry.file);
+    c.receive("enkerliLibraryItem", { file: entry.file, text: JSON.stringify(item) });
+    c.setUi({ source: "band", bandModelDrums: true });
+    expect(c.bandPlans().every((p) => p.sources.kit === "model")).toBe(true);
+    expect(c.summary()).toContain("Drums from “Grooves test”");
+  });
+
+  it("shows the band's controls and the first bar's plan on the built page", async () => {
+    // @ts-ignore: jsdom ships no types here; the test only needs JSDOM.
+    const { JSDOM } = await import("jsdom");
+    const posted: any[] = [];
+    const dom = new JSDOM(readFileSync(WEBUI, "utf8"), {
+      runScripts: "dangerously",
+      beforeParse(w: any) { w.TextEncoder = TextEncoder; w.__ENKERLI__ = { framework: "test", post: (s: string) => posted.push(JSON.parse(s.slice("enkerli ".length))) }; },
+    });
+    const doc = dom.window.document;
+    const receive = (dom.window as any).__ENKERLI__.receive;
+    receive("gloriarpSession", { settings: {}, ui: { progression: "Dm7 | G7" }, live: null, pending: [], clip: null });
+    (doc.querySelector('#modes button[data-mode="drums"]') as HTMLButtonElement).click();
+    expect((doc.getElementById("bandBox") as HTMLElement).hidden).toBe(true);
+    (doc.querySelector('#source input[value="band"]') as HTMLInputElement).click();
+    expect((doc.getElementById("bandBox") as HTMLElement).hidden).toBe(false);
+    expect((doc.getElementById("harmony") as HTMLElement).hidden).toBe(false);   // the band needs chords, even in drums mode
+    expect(doc.getElementById("bandPlan")!.textContent).toMatch(/^Bar 1 as planned: Dm7 → G7\nKick/);
+    const leader = doc.getElementById("bandLeader") as HTMLSelectElement;
+    leader.value = "bass";
+    leader.dispatchEvent(new dom.window.Event("change"));
+    expect(doc.getElementById("summary")!.textContent).toMatch(/Bass lead/);
+    const clip = posted.filter((m) => m.id === "gloriarpSetClip").pop()!.payload;
+    expect(new Set(clip.notes.map((n: CapturedNote) => n.ch))).toEqual(new Set([2, 3, 10]));
+    expect((doc.getElementById("bandMine") as HTMLInputElement).disabled).toBe(true);   // nothing taught yet
+    dom.window.close();
+  });
+});
