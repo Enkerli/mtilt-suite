@@ -1623,10 +1623,52 @@ describe("shared axes: a word carried from grooves to lines", () => {
     expect(c.chordsOnAxes().length).toBeGreaterThanOrEqual(0);
     // No answers about lines, yet it steers: the guess from grooves.
     c.steerWord(0);
-    expect(c.steered).toMatchObject({ word: "bright", carried: true, rank: 0 });
+    expect(c.steered).toMatchObject({ word: "bright", carried: "grooves", rank: 0 });
     const low = c.axesNow("line")!.bright;
     c.steerWord(1);
-    expect(c.steered).toMatchObject({ carried: true, of: 20, rank: 19 });
+    expect(c.steered).toMatchObject({ carried: "grooves", of: 20, rank: 19 });
     expect(c.axesNow("line")!.bright).toBeGreaterThan(low);
+  });
+
+  it("plays with tastes: steers sweet and bitter from studies of sound and taste, before any answer", () => {
+    const h = fakeHost();
+    const c = new Controller(h);
+    c.now = () => new Date(2026, 11, 21, 12, 30);
+    c.receive("gloriarpSession", { settings: {}, ui: { progression: "C | Am | F | G7", bars: 4, rounds: 1, keepTakes: false }, live: null, pending: [], clip: null });
+    c.setMode("melody");
+    c.receive("enkerliLibrary", { dir: "/lib", items: [drumEntry, scoreEntry] });
+    c.chooseScoreModel(scoreEntry.file);
+    c.receive("enkerliLibraryItem", { file: scoreEntry.file, text: JSON.stringify(scores) });
+    expect(c.tastes().map((t) => t.id)).toEqual(["sweet", "sour", "bitter", "salty", "umami", "crunchy", "creamy", "sticky"]);
+    c.tryTaste("line", "sweet");
+    expect(c.ui.word).toBe("sweet");
+    expect(c.steered).toMatchObject({ word: "sweet", carried: "studies", at: 0.8 });
+    expect(c.axesWords("line")).toMatchObject({ from: "studies", here: [] });
+    expect(c.axesWords("line").carried).toContain("bright");
+    const sweet = c.axesNow("line")!;
+    c.tryTaste("line", "bitter");
+    const bitter = c.axesNow("line")!;
+    expect(sweet.bright - sweet.rough).toBeGreaterThan(bitter.bright - bitter.rough);
+    c.newTake();
+    expect(c.choices.at(-1)!.offered[0]!.id).toMatch(/:bitter at 0.8$/);
+    // Grooves too.
+    c.setMode("drums");
+    c.chooseDrumModel(drumEntry.file);
+    c.receive("enkerliLibraryItem", { file: drumEntry.file, text: JSON.stringify(drums) });
+    c.tryTaste("groove", "crunchy");
+    expect(c.grooveSteered).toMatchObject({ word: "crunchy", carried: "studies" });
+  });
+
+  it("shows the taste buttons on the built page", async () => {
+    // @ts-ignore: jsdom ships no types here; the test only needs JSDOM.
+    const { JSDOM } = await import("jsdom");
+    const dom = new JSDOM(readFileSync(WEBUI, "utf8"), {
+      runScripts: "dangerously",
+      beforeParse(w: any) { w.TextEncoder = TextEncoder; w.__ENKERLI__ = { framework: "test", post: () => {} }; },
+    });
+    const doc = dom.window.document;
+    expect([...doc.querySelectorAll("#tasteLines button")].map((b) => b.textContent)).toContain("umami");
+    expect(doc.querySelectorAll("#tasteGrooves button")).toHaveLength(8);
+    dom.window.close();
   });
 });

@@ -197,6 +197,16 @@ $("gwYes").onclick = () => c.grooveWorks("yes");
 $("gwGreat").onclick = () => c.grooveWorks("great");
 grooveSteerOn.onchange = () => c.steerGrooveWord(grooveSteerOn.checked ? Number(grooveSteer.value) : null);
 grooveSteer.onchange = () => { if (grooveSteerOn.checked) c.steerGrooveWord(Number(grooveSteer.value)); };
+/** The taste playground: a button per taste and texture, for lines and for grooves. */
+for (const [box, dim] of [["tasteLines", "line"], ["tasteGrooves", "groove"]] as const) {
+  $(box).replaceChildren(...c.tastes().map((t) => {
+    const b = document.createElement("button");
+    b.type = "button"; b.textContent = t.id; b.dataset.taste = t.id;
+    b.title = `Steer toward very ${t.id}, from what studies of sound and taste find, until your answers take over`;
+    b.onclick = () => c.tryTaste(dim, t.id);
+    return b;
+  }));
+}
 outCh.onchange = () => c.setUi({ outChannel: Number(outCh.value) });
 const sources = [...document.querySelectorAll<HTMLInputElement>('input[name="source"]')];
 for (const r of sources) r.onchange = () => { if (r.checked) c.setUi({ source: r.value as Source }); };
@@ -696,14 +706,17 @@ function amountWords(a: number, w: string): string {
  * The shared axes in words: where the one playing sits among those heard, what
  * the word goes with here, and what it carries from the other dimension.
  */
-function axesParts(dim: "line" | "groove", w: string, ax: { here: string[]; carried: string[] }, now: Axes | null, chords: string[]): string[] {
+function axesParts(dim: "line" | "groove", w: string, ax: { here: string[]; carried: string[]; from: string | null }, now: Axes | null, chords: string[]): string[] {
   const kind = dim === "line" ? "lines" : "grooves", other = dim === "line" ? "grooves" : "lines";
   const out: string[] = [];
   const at = now ? describeAxes(now) : [];
   if (at.length) out.push(`On the shared axes, this one is ${at.join(", ")} next to the ${kind} heard.`);
   if (chords.length) out.push(`Its chords: ${chords.join(", ")}.`);
   if (ax.here.length) out.push(`Here, ${w} goes with ${ax.here.join(", ")}.`);
-  if (ax.carried.length) out.push(ax.here.length
+  if (ax.carried.length && ax.from === "studies") out.push(ax.here.length
+    ? `Studies of sound and taste put ${w} at ${ax.carried.join(", ")}.`
+    : `Starting from what studies of sound and taste find ${w} to be (${ax.carried.join(", ")}); your answers here take over as they come.`);
+  else if (ax.carried.length) out.push(ax.here.length
     ? `With ${other}, ${w} goes with ${ax.carried.join(", ")}.`
     : `Guessing from what ${w} means for ${other} (${ax.carried.join(", ")}); your answers here take over as they come.`);
   return out;
@@ -733,7 +746,7 @@ function drawWords(playing: boolean) {
   if (st.playing !== null) parts.push(`This one: ${amountWords(st.playing, w)}, by its guess.`);
   parts.push(...axesParts("line", w, ax, c.axesNow("line"), c.chordsOnAxes()));
   const s = c.steered;
-  if (s) parts.push(s.beyond ? `Steering: the most ${w} of ${s.of} lines, past any you rated.` : `Steering: ${s.rank + 1} of ${s.of} lines, least to most ${w}${s.carried ? ", partly guessed from grooves" : ""}.`);
+  if (s) parts.push(s.beyond ? `Steering: the most ${w} of ${s.of} lines, past any you rated.` : `Steering: ${s.rank + 1} of ${s.of} lines, least to most ${w}${s.carried ? `, partly guessed from ${s.carried === "studies" ? "studies of taste" : s.carried}` : ""}.`);
   $("wordNote").textContent = parts.join(" ");
 }
 
@@ -760,7 +773,7 @@ function drawGrooveWords(playing: boolean) {
   if (st.playing !== null) parts.push(`This one: ${amountWords(st.playing, w)}, by its guess.`);
   parts.push(...axesParts("groove", w, ax, c.axesNow("groove"), []));
   const s = c.grooveSteered;
-  if (s) parts.push(s.beyond ? `Steering: the most ${w} of ${s.of} grooves, past any you rated.` : `Steering: ${s.rank + 1} of ${s.of} grooves, least to most ${w}${s.carried ? ", partly guessed from lines" : ""}.`);
+  if (s) parts.push(s.beyond ? `Steering: the most ${w} of ${s.of} grooves, past any you rated.` : `Steering: ${s.rank + 1} of ${s.of} grooves, least to most ${w}${s.carried ? `, partly guessed from ${s.carried === "studies" ? "studies of taste" : s.carried}` : ""}.`);
   $("grooveWordNote").textContent = parts.join(" ");
 }
 
