@@ -241,6 +241,16 @@ GloriArp's drums mode and Serpe can open again (Serpe as lanes).
   `mtilt-groove` schema, GloriArp's drums mode, Serpe's page (reading a groove).
 - Depends on: the model branch for the drum model.
 
+### Words for curating (added 2026-12-21, built)
+
+Alex asked for word labels in curation and training, neutral and negative ones included (cheesy,
+muddy, childish, meandering, sombre, unsettled), with comparisons ("cheesier than") and definitions
+that grow from examples, keeping in mind that a setting changes how material reads. Built: the
+words and their choice records in `@enkerli/learner` (`words.ts`; `choice.ts` gains signal `word` and
+the context's `with` and `setting`); the Take Player's panel says or compares a word in a setting and
+keeps each saying in the library. Steering generation from them (less of a quality, or all in) is the
+local model's work, through these records. See [WORDS.md](WORDS.md).
+
 ### C. One progression for every piece
 
 The smallest, with no model dependency: Consort, GloriArp and Twirl open a

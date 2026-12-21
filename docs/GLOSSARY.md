@@ -147,6 +147,10 @@ Material that moves between pieces ([ECOSYSTEM.md](ECOSYSTEM.md) §6):
   busyness over time.
 - **Tune** — a line with its own form, playable on its own; written in ABC
   for the readers that take tunes.
+- **Word (in curation)** — a word said of material in a setting (cheesy,
+  muddy, sombre…), or a comparison (cheesier than that one); a description,
+  not a verdict. Kept as a choice record of signal `word`. The list and how
+  it works: [WORDS.md](WORDS.md).
 
 ## The content model (`@enkerli/library`, LIS-informed)
 
