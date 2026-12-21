@@ -35,6 +35,7 @@ import random
 import sys
 import time
 import uuid
+from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -43,8 +44,8 @@ import torch
 from torch import nn
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from spec import (CENTER, GATES, INTERVALS, IOI, MODES, N_GATE, N_IN, N_IOI, N_IV, N_IV_CTX, PARTS, TICKS,  # noqa: E402
-                  cond_vec, event_vec, gate_class, ioi_class, iv_class, iv_ctx, spec_json)
+from spec import (CENTER, CORPORA, GATES, INTERVALS, IOI, MODES, N_GATE, N_IN, N_IOI, N_IV, N_IV_CTX, PARTS, TICKS,  # noqa: E402
+                  cond_vec, event_vec, gate_class, ioi_class, iv_class, iv_ctx, onset_allowed, spec_json)
 
 WINDOW = 64
 REPEAT = INTERVALS.index(0)
@@ -76,6 +77,10 @@ def buckets_of(stats: list[dict]) -> dict:
     return out
 
 
+def folk_of(l: dict) -> float:
+    return float(CORPORA.index(l.get("corpus", "scores")))
+
+
 def density(l: dict) -> float:
     ev = l["events"]
     beats = max(1.0, (ev[-1][0] + ev[-1][2] - ev[0][0]) / TICKS)
@@ -95,7 +100,7 @@ def tensors(l: dict, bk: dict):
     """One line as model inputs and targets."""
     part = PARTS.index(l["part"])
     b = bk[l["part"]]
-    cond = cond_vec(part, l["mode"], bucket(density(l), b["density"]), bucket(span(l), b["span"]))
+    cond = cond_vec(part, l["mode"], bucket(density(l), b["density"]), bucket(span(l), b["span"]), folk_of(l))
     ev, num, center = l["events"], l["num"], CENTER[l["part"]]
     xs, ivcs, t_ioi, t_iv, t_gate = [], [], [], [], []
     # Each input is one note as heard when it starts: the time since the note
@@ -123,7 +128,7 @@ def tensors(l: dict, bk: dict):
 # The same steps as tensors(), kept as small integers so a large corpus fits in
 # memory; features() builds the vectors a batch at a time, and selftest()
 # checks they equal spec.py's, number for number.
-COLS = ["ioi", "iv", "gate", "on", "num", "p", "r", "m", "center", "first", "part", "mode", "dens", "span",
+COLS = ["ioi", "iv", "gate", "on", "num", "p", "r", "m", "center", "first", "part", "mode", "dens", "span", "corpus",
         "k_ioi", "on2", "r2", "m2", "t_ioi", "t_iv", "t_gate"]
 
 
@@ -143,7 +148,7 @@ def compact(l: dict, bk: dict) -> np.ndarray:
             ioi_k, iv_k, gate_k = ioi_class(TICKS), iv_class(0), N_GATE - 1
         on2, p2, _, r2, m2 = ev[t + 1]
         k_ioi = ioi_class(gap)
-        rows.append([ioi_k, iv_k, gate_k, on, num, p, r, m, center, int(t == 0), part, l["mode"], dens, spn,
+        rows.append([ioi_k, iv_k, gate_k, on, num, p, r, m, center, int(t == 0), part, l["mode"], dens, spn, int(folk_of(l)),
                      k_ioi, on2, r2, m2, k_ioi, iv_class(p2 - p), gate_class(d, gap)])
     return np.asarray(rows, dtype=np.int64)
 
@@ -167,7 +172,7 @@ def features(A: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
         _one(c["ioi"], N_IOI), _one(c["iv"], N_IV), _one(c["gate"], N_GATE), _one(pos, TICKS), _one(beat, 4),
         duple, 1 - duple, _one((c["p"] - c["r"]) % 12, 12), ((c["m"] >> (c["p"] % 12)) & 1).astype(np.float32)[:, None],
         _rot(c["m"], c["r"]), ((c["p"] - c["center"]) / 12.0).astype(np.float32)[:, None], c["first"].astype(np.float32)[:, None],
-        _one(c["part"], len(PARTS)), _one(c["mode"], len(MODES)), _one(c["dens"], 3), _one(c["span"], 3)], axis=1)
+        _one(c["part"], len(PARTS)), _one(c["mode"], len(MODES)), _one(c["dens"], 3), _one(c["span"], 3), _one(c["corpus"], len(CORPORA))], axis=1)
     pos2, beat2 = c["on2"] % TICKS, np.minimum(3, (c["on2"] // TICKS) % c["num"])
     C = np.concatenate([_one(c["k_ioi"], N_IOI), _one(pos2, TICKS), _one(beat2, 4), _rot(c["m2"], c["p"] % 12), _one((c["r2"] - c["p"]) % 12, 12)], axis=1)
     return X, C
@@ -251,7 +256,11 @@ def play(net, chords_at, length: int, num: int, part: str, cond: list[float], rn
         x = torch.tensor([event_vec(ioi_k, iv_k, gate_k, on, num, pitch, r, m, center, first, cond)])
         _, h = net.gru(x.unsqueeze(0), h)
         hv = h[0]
-        k_ioi = sample(net.ioi(hv)[0].numpy(), temp, rng)
+        lo_ioi = net.ioi(hv)[0].numpy().copy()
+        for k, gap in enumerate(IOI):
+            if not onset_allowed(on, on + gap):
+                lo_ioi[k] = -1e9
+        k_ioi = sample(lo_ioi, temp, rng)
         nxt = on + IOI[k_ioi]
         ioi1h = nn.functional.one_hot(torch.tensor([k_ioi]), N_IOI).float()
         # the gate of the note now sounding, then on to the next
@@ -299,7 +308,9 @@ def library_dir() -> Path:
 
 def main() -> None:
     kv = dict(a.split("=", 1) for a in sys.argv[1:] if "=" in a)
-    path = Path(kv.get("lines", "build/scores/lines.jsonl"))
+    # One file or several, comma-separated (the scores and the folk tunes).
+    paths = [Path(x) for x in kv.get("lines", "build/scores/lines.jsonl,build/scores/folk.jsonl").split(",")]
+    paths = [x for x in paths if x.exists()] or sys.exit("no lines to train on: run extract.py (and folk.py) first")
     out = Path(kv.get("out", "build/scores/score-lines.json"))
     minutes = float(kv.get("minutes", 20))
     hidden = int(kv.get("hidden", 192))
@@ -310,13 +321,22 @@ def main() -> None:
     # Two passes over the file, so a large corpus never sits in memory whole:
     # first each line's size and measures, then the chosen lines, compacted.
     import zlib
+    def rows():
+        i = 0
+        for pth in paths:
+            with open(pth) as f:
+                for row in f:
+                    yield i, row
+                    i += 1
+
     stats = []
-    with open(path) as f:
-        for i, row in enumerate(f):
+    if True:
+        for i, row in rows():
             l = json.loads(row)
             if len(l["events"]) < 9:
                 continue
             stats.append({"i": i, "src": l["src"], "part": l["part"], "n": len(l["events"]), "composer": l.get("composer", ""),
+                          "corpus": l.get("corpus", "scores"),
                           "density": density(l), "span": span(l)})
     # Lines from one score stay together, on one side of the split.
     held_i = {x["i"] for x in stats if zlib.crc32(x["src"].encode()) % 20 == 0}
@@ -338,8 +358,8 @@ def main() -> None:
     bk = buckets_of(train_s)
     train_i = {x["i"] for x in train_s}
     tw, vw, held = [], [], []
-    with open(path) as f:
-        for i, row in enumerate(f):
+    if True:
+        for i, row in rows():
             if i in train_i:
                 l = json.loads(row)
                 if len(tw) < 64:
@@ -352,7 +372,8 @@ def main() -> None:
                 vw.extend(A[s0:s0 + WINDOW] for s0 in range(0, len(A), WINDOW) if len(A) - s0 >= 8)
                 if len(held) < 300:
                     held.append(l)
-    print(f"{len(train_s)} lines to train on, {len(held_i)} held out ({n} notes)")
+    by_corpus = Counter(x["corpus"] for x in train_s)
+    print(f"{len(train_s)} lines to train on ({', '.join(f'{k} {v}' for k, v in by_corpus.items())}), {len(held_i)} held out ({n} notes)")
     device = kv.get("device") or ("mps" if torch.backends.mps.is_available() else "cuda" if torch.cuda.is_available() else "cpu")
     net = Net(hidden).to(device)
     opt = torch.optim.Adam(net.parameters(), lr=2e-3)
@@ -405,7 +426,7 @@ def main() -> None:
         ev = l["events"]
         chords_at = (lambda evs: lambda t: next(((e[3], e[4]) for e in reversed(evs) if e[0] <= t), (evs[0][3], evs[0][4])))(ev)
         b = bk[l["part"]]
-        cond = cond_vec(PARTS.index(l["part"]), l["mode"], bucket(density(l), b["density"]), bucket(span(l), b["span"]))
+        cond = cond_vec(PARTS.index(l["part"]), l["mode"], bucket(density(l), b["density"]), bucket(span(l), b["span"]), folk_of(l))
         real.append(rates([(e[0], e[1], e[2]) for e in ev], chords_at))
         mine.append(rates(play(net, chords_at, ev[-1][0] + ev[-1][2], l["num"], l["part"], cond, rng), chords_at))
     mean = lambda xs, k: sum(x[k] for x in xs) / max(1, len(xs))  # noqa: E731
@@ -426,7 +447,7 @@ def main() -> None:
         b0 = bk[l0["part"]]
         check = {"x": xs, "ivc": ivcs, "ioi": a, "iv": b_, "out": [t[0].tolist() for t in lo],
                  "line": {"events": l0["events"][:7], "num": l0["num"], "part": l0["part"],
-                          "cond": cond_vec(PARTS.index(l0["part"]), l0["mode"], bucket(density(l0), b0["density"]), bucket(span(l0), b0["span"]))}}
+                          "cond": cond_vec(PARTS.index(l0["part"]), l0["mode"], bucket(density(l0), b0["density"]), bucket(span(l0), b0["span"]), folk_of(l0))}}
 
     composers = {}
     for x in train_s:
@@ -436,7 +457,7 @@ def main() -> None:
     model = {
         "format": "score-line-model", "version": 1, "name": name, "trainedAt": now,
         "spec": spec_json(), "hidden": hidden, "buckets": bk,
-        "trainedOn": {"lines": len(train_s), "notes": n, "composers": dict(sorted(composers.items(), key=lambda x: -x[1])[:40])},
+        "trainedOn": {"lines": len(train_s), "notes": n, "corpora": dict(by_corpus), "composers": dict(sorted(composers.items(), key=lambda x: -x[1])[:40])},
         "heldOut": {"accuracy": dict(zip(("when", "interval", "length"), [round(x, 4) for x in accs])),
                     "repeats": {"real": round(mean(real, 0), 4), "model": round(mean(mine, 0), 4)},
                     "chordTones": {"real": round(mean(real, 1), 4), "model": round(mean(mine, 1), 4)}},
@@ -453,7 +474,7 @@ def main() -> None:
             "kind": "style-model", "format": "score-line-model", "formatVersion": 1,
             "title": name, "app": "gloriarp", "savedAt": now,
             "provenance": {"license": "NOASSERTION", "generator": {"app": "gloriarp", "version": "tools/scores/train.py"},
-                           "notes": "Weights learned from PDMX scores (CC BY 4.0) by composers who died in 1950 or earlier."},
+                           "notes": "Weights learned from PDMX scores (CC BY 4.0) by composers who died in 1950 or earlier, and from folk tunes (O'Neill's Project transcriptions, GPL; the Nottingham Music Database)."},
             "facets": {"lines": len(train_s), "localOnly": True},
             "tags": ["score-line-model", "gloriarp", "local-only"],
             "payload": model,

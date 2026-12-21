@@ -51,6 +51,39 @@ build/lines-venv/bin/python tools/scores/train.py minutes=20
 `train.py` puts the model in the suite library
 (`~/Library/Application Support/MTILT/Library/items`), where GloriArp lists it.
 
+## Folk tunes
+
+`folk.py` adds folk melodies to the same model, marked as folk, so GloriArp
+can lean from the scores to the folk tunes (the *Scores ↔ Folk* slider):
+
+- the [Nottingham Music Database](https://abc.sourceforge.net/NMD/) in ABC
+  (about 1,000 tunes, with chord symbols; no licence stated), and
+- [O'Neill's Music of Ireland](https://trillian.mit.edu/~jc/music/book/ONeills/_1850/Copyright.html)
+  (1850 tunes; the ABC transcriptions are GPL, with credit to the O'Neill's Project's transcribers).
+
+`abcread.py` reads the ABC. Tunes in 6/8 and other compound meters (the jigs)
+are left out for now, since the model counts beats in quarter notes. Tunes
+without chord symbols get chords from their own melody (major, minor or
+dominant 7th, every half bar). The model stays on this computer; sharing one
+trained on the GPL transcriptions would need that licence's terms.
+
+```
+mkdir -p build/folk/nottingham build/folk/oneills
+cd build/folk/nottingham && curl -L --fail -O https://abc.sourceforge.net/NMD/nmd/NMD.zip && unzip -o -q NMD.zip
+cd ../oneills && curl -s https://trillian.mit.edu/~jc/music/book/ONeills/_1850/F/ | grep -o '[0-9]\{4\}-[0-9]\{4\}_[a-z]*\.abc' | sort -u | while read f; do curl -sf -O "https://trillian.mit.edu/~jc/music/book/ONeills/_1850/F/$f"; done
+cd ../../..
+build/lines-venv/bin/python tools/scores/folk.py build/folk
+build/lines-venv/bin/python tools/scores/train.py minutes=25
+```
+
+`train.py` reads `build/scores/lines.jsonl` and `build/scores/folk.jsonl` by default.
+
+## Staying on the beat
+
+When the model plays, a note starts on the beat, on a sixteenth or on a
+triplet eighth, and within one beat only one of the two, so a line never
+drifts off the beat (`spec.onset_allowed`, `onsetAllowed` in GloriArp).
+
 ## Without the download
 
 `fixture.py` writes a few made-up two-part pieces in PDMX's shape, to try the

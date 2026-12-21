@@ -30,13 +30,15 @@ INTERVALS = list(range(-12, 13))
 GATES = [0.25, 0.5, 0.75, 1.0]
 PARTS = ["melody", "bass"]
 MODES = ["major", "minor"]
+# Where a line came from: PDMX's scores, or the folk tune collections (folk.py).
+CORPORA = ["scores", "folk"]
 BUCKETS = 3
 # Where each part's register is measured from.
 CENTER = {"melody": 72, "bass": 43}
 TICKS = 12
 
 N_IOI, N_IV, N_GATE = len(IOI), len(INTERVALS), len(GATES)
-COND = len(PARTS) + len(MODES) + BUCKETS + BUCKETS
+COND = len(PARTS) + len(MODES) + BUCKETS + BUCKETS + len(CORPORA)
 # ioi, interval, gate, position in beat, beat in bar, meter (duple, triple), pc above root, chord tone, chord seen from root, register, first note, context
 N_IN = N_IOI + N_IV + N_GATE + TICKS + 4 + 2 + 12 + 1 + 12 + 1 + 1 + COND
 # the interval head's extra inputs: ioi, position in beat, beat in bar, chord seen from the last note, root seen from the last note
@@ -78,8 +80,33 @@ def one(n: int, k: int) -> list[float]:
     return v
 
 
-def cond_vec(part: int, mode: int, density: int, span: int) -> list[float]:
-    return one(len(PARTS), part) + one(len(MODES), mode) + one(BUCKETS, density) + one(BUCKETS, span)
+def cond_vec(part: int, mode: int, density: int, span: int, folk: float = 0.0) -> list[float]:
+    """The line's settings. `folk` is how much it is a folk tune (0 scores, 1 folk): one or the
+    other in training; at play time anything between, a blend the model never saw as such."""
+    return (one(len(PARTS), part) + one(len(MODES), mode) + one(BUCKETS, density) + one(BUCKETS, span)
+            + [1.0 - folk, folk])
+
+
+# Where a note may start within a beat when the model plays: on the beat, on
+# the sixteenths or on the triplet eighths, and within one beat only one of
+# the two, so a line never drifts off the beat.
+DUPLE_POS = (3, 6, 9)
+TRIPLE_POS = (4, 8)
+
+
+def onset_allowed(cur: int, nxt: int) -> bool:
+    """Whether a note at `nxt` may follow one at `cur` (both in twelfths from the start)."""
+    p2 = nxt % TICKS
+    if p2 not in (0,) + DUPLE_POS + TRIPLE_POS:
+        return False
+    if nxt // TICKS != cur // TICKS or p2 == 0:
+        return True
+    p1 = cur % TICKS
+    if p1 in DUPLE_POS:
+        return p2 in DUPLE_POS
+    if p1 in TRIPLE_POS:
+        return p2 in TRIPLE_POS
+    return True
 
 
 def beat_of(onset: int, num: int) -> tuple[int, int]:
@@ -105,4 +132,4 @@ def iv_ctx(ioi_k: int, onset: int, num: int, prev_pitch: int, root: int, mask: i
 
 def spec_json() -> dict:
     return {"ioi": IOI, "intervals": INTERVALS, "gates": GATES, "parts": PARTS, "modes": MODES,
-            "buckets": BUCKETS, "center": CENTER, "ticks": TICKS, "nIn": N_IN, "nIvCtx": N_IV_CTX}
+            "buckets": BUCKETS, "corpora": CORPORA, "center": CENTER, "ticks": TICKS, "nIn": N_IN, "nIvCtx": N_IV_CTX}

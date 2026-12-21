@@ -88,8 +88,13 @@ def mode_of(notes: list[midi.Note]) -> int:
     return 1 if bestm[0] > best[0] else 0
 
 
-def chords(notes: list[tuple[int, int, int]], length: int, window: int) -> list[tuple[int, int]]:
-    """(root, mask) for each window; notes as (onset, end, pitch) in twelfths."""
+def chords(notes: list[tuple[int, int, int]], length: int, window: int, melody_only: bool = False) -> list[tuple[int, int]]:
+    """(root, mask) for each window; notes as (onset, end, pitch) in twelfths.
+
+    melody_only: a tune with no other part (a folk tune): no bass note to count
+    extra, and only major, minor and dominant 7th chords, the ones such tunes
+    are usually accompanied with."""
+    templates = {k: v for k, v in TEMPLATES.items() if k in ("", "m", "7")} if melody_only else TEMPLATES
     out: list[tuple[int, int]] = []
     prev = (0, (1 << 0) | (1 << 4) | (1 << 7))
     for w0 in range(0, length, window):
@@ -106,12 +111,14 @@ def chords(notes: list[tuple[int, int, int]], length: int, window: int) -> list[
         if total <= 0:
             out.append(prev)
             continue
+        if melody_only:
+            low = None
         if low is not None:
             h[low % 12] += 0.5 * window
             total += 0.5 * window
         best, bs = prev, -1e9
         for r in range(12):
-            for _, t in TEMPLATES.items():
+            for _, t in templates.items():
                 inside = sum(h[(r + i) % 12] for i in t)
                 score = inside - 0.6 * (total - inside) - 0.05 * len(t) * total
                 if low is not None and low % 12 == r:
