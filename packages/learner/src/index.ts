@@ -64,3 +64,4 @@ export {
 export * from "./wordmodel.js";
 export * from "./drumwords.js";
 export * from "./axes.js";
+export * from "./taste.js";
