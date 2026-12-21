@@ -150,8 +150,8 @@ connectManager({ shell, afterChange: look });
 shell.on("takePlayerSession", (p) => { remembered = p.take || ""; });
 
 // ── Practise (docs/excerpts/practice-panel.mjs) ──
-// The panel opens beside the player. Notes coming into the plugin (or the app's MIDI inputs) reach it from the
-// shell (core/HeardNotes.hpp, "takePlayerHeard"), stamped on the wall clock, which this page's
+// The panel opens beside the player. Notes and breath (CC2) coming into the plugin (or the app's MIDI inputs)
+// reach it from the shell (core/HeardNotes.hpp, "takePlayerHeard"), stamped on the wall clock, which this page's
 // performance.timeOrigin + now() also reads. A practice is kept as a take of its own in the library: private
 // (localOnly), and, like every take, training material only if the musicker marks it so.
 let practice = null;
@@ -159,6 +159,9 @@ $("practise-open").addEventListener("click", () => {
   const box = $("tp-practice"), show = box.hidden;
   if (show && !practice) {
     practice = mountPractice(box, {
+      // The shell's dialogs: saving a feel profile, opening one (Motifs Exchange's open here too).
+      saveFile: (blob, name) => window.VanePlayer.saveFile(blob, name),
+      openFile: (patterns) => shell.openFile(patterns),
       getTake: () => { const p = currentPlayer(), t = currentTake(); return p?.state?.midi ? { title: t?.title || "", midi: p.state.midi } : null; },
       keepTake: async (bytes, { title, parts }) => {
         const r = await shell.importTake(practicePlan(bytes, title, parts));
