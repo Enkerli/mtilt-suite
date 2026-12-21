@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { writeAbcTune, writeAbcBook, lengthText, bestFifths } from "./write.js";
+import { writeAbcTune, writeAbcBook, lengthText, bestFifths, abcOfLineItem } from "./write.js";
 import { readAbcTune } from "./read.js";
 import { listAbcTunes } from "./list.js";
 
@@ -85,5 +85,27 @@ describe("writing ABC", () => {
     const one = { title: "One", notes: [{ pitch: 60, startTick: 0, durationTicks: 480 }], ticksPerBeat: tpb };
     const book = writeAbcBook([one, { ...one, title: "Two" }], ["% Lines kept from the MTILT model"]);
     expect(listAbcTunes(book).map((t) => t.title)).toEqual(["One", "Two"]);
+  });
+});
+
+describe("a line kept in the library, as a tune", () => {
+  const item = { envelope: "enkerli-library-item", kind: "phrase", format: "accompaniment-phrase", title: "Bass line 1", facets: { key: 1 },
+    payload: { id: "x", ticksPerBeat: 480, lengthTicks: 3840, meter: { numerator: 4, denominator: 4 },
+      events: [{ onset: 0, duration: 960, note: 45 }, { onset: 960, duration: 960, note: 52 }, { onset: 1920, duration: 1920, note: 40 }],
+      harmonicFrames: [{ start: 0, chord: { symbol: "Am" } }, { start: 1920, chord: { symbol: "E7" } }],
+      annotations: { bpm: "84", scoreModel: "Scores" } } };
+  it("writes its notes, chords, tempo and minor key", () => {
+    const text = abcOfLineItem(item)!;
+    expect(text).toContain("T:Bass line 1");
+    expect(text).toContain("Q:1/4=84");
+    expect(text).toMatch(/K:[A-G][#b]?m\n/);
+    const back = readAbcTune(text, { ticksPerBeat: tpb });
+    expect(back.notes.map((n) => n.pitch)).toEqual([45, 52, 40]);
+    expect(back.harmonies.filter((h) => h.symbol).map((h) => h.symbol)).toEqual(["Am", "E7"]);
+  });
+  it("is null for anything else", () => {
+    expect(abcOfLineItem({ ...item, format: "abc" })).toBeNull();
+    expect(abcOfLineItem({ ...item, payload: { ...item.payload, events: [] } })).toBeNull();
+    expect(abcOfLineItem(null)).toBeNull();
   });
 });

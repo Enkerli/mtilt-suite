@@ -216,3 +216,43 @@ export function writeAbcBook(tunes: readonly WriteAbcOptions[], header: string[]
   const parts = tunes.map((t, i) => writeAbcTune({ ...t, number: i + 1 }));
   return [...header.map((h) => `${h}\n`), ...(header.length ? ["\n"] : []), parts.join("\n")].join("");
 }
+
+/**
+ * A line kept in the suite library (a `phrase` item of format
+ * `accompaniment-phrase`, as `@enkerli/learner` writes it: notes, the chords
+ * they were made over, the tempo) as one ABC tune; null for anything else.
+ * Read by shape, so the readers that bundle only this package (Twirl, Consort)
+ * open lines without the learner.
+ */
+export function abcOfLineItem(item: unknown): string | null {
+  const o = item as {
+    envelope?: string; kind?: string; format?: string; title?: string; facets?: Record<string, unknown>;
+    payload?: {
+      id?: string; events?: Array<{ onset: number; duration: number; note?: number }>; ticksPerBeat?: number; lengthTicks?: number;
+      meter?: { numerator: number; denominator: number }; harmonicFrames?: Array<{ start: number; chord?: { symbol?: string } }>;
+      annotations?: Record<string, string>;
+    };
+  } | null;
+  if (!o || o.envelope !== "enkerli-library-item" || o.kind !== "phrase" || o.format !== "accompaniment-phrase") return null;
+  const p = o.payload;
+  if (!p || !Array.isArray(p.events) || !(Number(p.ticksPerBeat) > 0)) return null;
+  const meter = p.meter && p.meter.numerator > 0 && p.meter.denominator > 0 ? p.meter : { numerator: 4, denominator: 4 };
+  const notes = p.events.filter((e) => e && typeof e.note === "number" && e.duration > 0)
+    .map((e) => ({ pitch: e.note!, startTick: e.onset, durationTicks: e.duration }));
+  if (!notes.length) return null;
+  const tpb = Number(p.ticksPerBeat);
+  const bar = Math.round((tpb * 4 * meter.numerator) / meter.denominator);
+  const ann = p.annotations ?? {};
+  try {
+    return writeAbcTune({
+      title: o.title || p.id || "Line", notes, ticksPerBeat: tpb, meter,
+      harmonies: (p.harmonicFrames ?? []).map((f) => ({ tick: f.start, symbol: f.chord?.symbol ?? null })),
+      bars: Math.max(1, Math.round(Number(p.lengthTicks) / bar) || 1),
+      ...(Number(ann.bpm) > 0 ? { bpm: Number(ann.bpm) } : {}),
+      ...(o.facets?.key === 1 ? { minor: true } : {}),
+      ...(ann.scoreModel ? { source: `MTILT model: ${ann.scoreModel}` } : {}),
+    });
+  } catch {
+    return null;
+  }
+}
