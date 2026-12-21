@@ -46,6 +46,8 @@ export {
   playDrumsHolding, voiceIndex, grooveOf, wrapGroove, isGrooveItem, readGroove, grooveNotes, heldFromPatternItem, GROOVE_FORMAT, GROOVE_V,
   type HeldVoice, type HoldResult, type Groove, type GrooveLane, type WrapGrooveOptions,
 } from "./groove.js";
+export { QURVE_FORMAT, qurveValues, qurveAt, contourLine, followContour, contourWords } from "./contour.js";
+export type { ContourPoint, ContourOptions } from "./contour.js";
 export {
   WORDS, MATERIALS, findWord, wordId, dimensionOf, sayWord, compareWord, sameWord, wordStandings, wordExamples, wordsOf,
   type Word, type Material, type SayOptions, type WordStanding,
