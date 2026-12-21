@@ -5,8 +5,8 @@
 //
 // Kept free of the DOM so it can be tested in Node with a pretend shell (shell.test.mjs).
 
-/** The library item formats that are takes, as take-library.mjs's takesFrom reads them. */
-export const TAKE_FORMATS = ["mtilt-take", "vane-take", "learner-take"];
+/** The library item formats that are takes, as take-library.mjs's takesFrom reads them, and lines (phrase items with their chords). */
+export const TAKE_FORMATS = ["mtilt-take", "vane-take", "learner-take", "accompaniment-phrase"];
 
 export function b64ToBytes(b64) {
   const bin = atob(b64), out = new Uint8Array(bin.length);

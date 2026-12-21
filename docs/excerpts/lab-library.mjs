@@ -284,7 +284,7 @@ async function choose(t) {
   showCuration();
   showShare();
   $("takes-need").hidden = true;
-  if (t.source === "gloriarp") {
+  if (t.source === "gloriarp" || t.source === "line") {   // the MIDI rides inside the item (a line's is written from its notes)
     let bytes;
     try { bytes = smfBytes(t.smf); } catch (err) { status(`Couldn't play "${t.title}": ${err.message}.`); return; }
     mount(t, new Blob([bytes], { type: "audio/midi" }), null);
