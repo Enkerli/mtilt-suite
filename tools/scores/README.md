@@ -45,7 +45,7 @@ curl -L -o mid.tar.gz "https://zenodo.org/records/15571083/files/mid.tar.gz?down
 tar -xzf mid.tar.gz
 cd ../..
 build/lines-venv/bin/python tools/scores/extract.py build/pdmx
-build/lines-venv/bin/python tools/scores/train.py minutes=20
+build/lines-venv/bin/python tools/scores/train.py
 ```
 
 `train.py` puts the model in the suite library
@@ -71,11 +71,11 @@ trained on the GPL transcriptions would need that licence's terms.
 
 ```
 mkdir -p build/folk/nottingham build/folk/oneills
-cd build/folk/nottingham && curl -L --fail -O https://abc.sourceforge.net/NMD/nmd/NMD.zip && unzip -o -q NMD.zip
+cd build/folk/nottingham && for f in ashover hpps jigs morris playford reelsa-c reelsd-g reelsh-l reelsm-q reelsr-t reelsu-z slip waltzes xmas; do curl -sf -O "https://abc.sourceforge.net/NMD/nmd/$f.txt"; done
 cd ../oneills && curl -s https://trillian.mit.edu/~jc/music/book/ONeills/_1850/F/ | grep -o '[0-9]\{4\}-[0-9]\{4\}_[a-z]*\.abc' | sort -u | while read f; do curl -sf -O "https://trillian.mit.edu/~jc/music/book/ONeills/_1850/F/$f"; done
 cd ../../..
 build/lines-venv/bin/python tools/scores/folk.py build/folk
-build/lines-venv/bin/python tools/scores/train.py minutes=25
+build/lines-venv/bin/python tools/scores/train.py
 ```
 
 `train.py` reads `build/scores/lines.jsonl` and `build/scores/folk.jsonl` by default.
@@ -98,6 +98,12 @@ python3 tools/scores/train.py lines=build/scores-test/lines.jsonl out=build/scor
 ```
 
 The tiny model in `packages/learner/src/fixtures/` was made this way, for the tests.
+
+
+Training stops by itself once held-out lines stop improving for 3,000 steps
+(`patience=`), and keeps the best weights it saw; `minutes=` is only the most
+it will run. On Alex's Mac (Dec 20) both models were best after about two
+minutes and only got worse after that, so the later 23 minutes were wasted.
 
 ## Shape, side by side, morphing
 

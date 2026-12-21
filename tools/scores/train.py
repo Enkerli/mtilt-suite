@@ -4,7 +4,7 @@ Trains the score line model on the lines extract.py wrote, checks it, and
 saves it where GloriArp finds it.
 
     python tools/scores/train.py [lines=build/scores/lines.jsonl] [out=build/scores/score-lines.json]
-                                 [minutes=20] [hidden=192] [seed=1] [install=1] [name="Scores, …"]
+                                 [minutes=20] [hidden=192] [patience=3000] [seed=1] [install=1] [name="Scores, …"]
                                  [max_notes=6000000] [device=mps|cpu] [open=0]
 
 open=1 trains only on material that may go into a model shared under an open
@@ -66,6 +66,7 @@ class Net(nn.Module):
         super().__init__()
         self.hidden = hidden
         self.gru = nn.GRU(N_IN, hidden, batch_first=True)
+        self.drop = nn.Dropout(0.25)  # training only; GloriArp plays without it
         self.ioi = nn.Linear(hidden, N_IOI)
         self.iv1 = nn.Linear(hidden + N_IV_CTX, 128)
         self.iv2 = nn.Linear(128, N_IV)
@@ -221,6 +222,7 @@ def batch(ws, device):
 
 def step_loss(net, X, C, Y, device):
     h, _ = net.gru(X)
+    h = net.drop(h)
     ioi1h = nn.functional.one_hot(Y[0].clamp(min=0), N_IOI).float()
     iv1h = nn.functional.one_hot(Y[1].clamp(min=0), N_IV).float()
     lo_ioi, lo_iv, lo_gate = net.heads(h, C, ioi1h, iv1h)
@@ -324,6 +326,7 @@ def main() -> None:
     out = Path(kv.get("out", "build/scores/score-lines.json"))
     minutes = float(kv.get("minutes", 20))
     hidden = int(kv.get("hidden", 192))
+    patience = int(kv.get("patience", 3000))
     seed = int(kv.get("seed", 1))
     install = kv.get("install", "1") == "1"
     random.seed(seed)
@@ -392,12 +395,14 @@ def main() -> None:
     print(f"{len(train_s)} lines to train on ({', '.join(f'{k} {v}' for k, v in by_corpus.items())}), {len(held_i)} held out ({n} notes)")
     device = kv.get("device") or ("mps" if torch.backends.mps.is_available() else "cuda" if torch.cuda.is_available() else "cpu")
     net = Net(hidden).to(device)
-    opt = torch.optim.Adam(net.parameters(), lr=2e-3)
+    opt = torch.optim.Adam(net.parameters(), lr=2e-3, weight_decay=1e-5)
     t0, it = time.time(), 0
     best = (math.inf, None)
+    best_it, stop = 0, False
     print(f"training on {device} for up to {minutes:g} minutes")
-    while time.time() - t0 < minutes * 60:
+    while time.time() - t0 < minutes * 60 and not stop:
         random.shuffle(tw)
+        net.train()
         for s in range(0, len(tw), 64):
             X, C, Y = batch(tw[s:s + 64], device)
             loss, _, _ = step_loss(net, X, C, Y, device)
@@ -407,6 +412,7 @@ def main() -> None:
             opt.step()
             it += 1
             if it % 200 == 0 or time.time() - t0 >= minutes * 60:
+                net.eval()
                 with torch.no_grad():
                     vl, parts, accs = 0.0, [0.0] * 3, [0.0] * 3
                     nb = 0
@@ -421,6 +427,12 @@ def main() -> None:
                           f" (when {parts[0] / nb:.2f}, interval {parts[1] / nb:.2f}, length {parts[2] / nb:.2f})", flush=True)
                     if vl < best[0]:
                         best = (vl, {k: v.detach().clone() for k, v in net.state_dict().items()}, [a / max(1, nb) for a in accs])
+                        best_it = it
+                net.train()
+                if it - best_it >= patience:
+                    print(f"  no better on held-out lines for {patience} steps: stopping, keeping step {best_it}")
+                    stop = True
+                    break
                 if time.time() - t0 >= minutes * 60:
                     break
     if best[1] is not None:
