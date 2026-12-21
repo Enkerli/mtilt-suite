@@ -78,7 +78,51 @@ build/lines-venv/bin/python tools/scores/folk.py build/folk
 build/lines-venv/bin/python tools/scores/train.py
 ```
 
-`train.py` reads `build/scores/lines.jsonl` and `build/scores/folk.jsonl` by default.
+`train.py` reads `build/scores/lines.jsonl`, `build/scores/lieder.jsonl` and
+`build/scores/folk.jsonl` by default, each when it exists.
+
+## Songs: OpenScore Lieder
+
+`lieder.py` adds the [OpenScore Lieder](https://github.com/OpenScore/Lieder)
+corpus (CC0; Gotham and Jonas, *The OpenScore Lieder Corpus*, 2021): about
+1,350 songs by about 140 composers of the long nineteenth century, a good share
+of them women (Fanny Hensel, Clara Schumann, Augusta Holmès, Josephine Lang,
+Pauline Viardot, Lili Boulanger, Cécile Chaminade and many more). The sung line
+is the melody, the piano's lowest line the bass, and the chords come from
+voice and piano together. Songs are kept when their composer died in 1950 or
+earlier, by the corpus's own dates. Being CC0, they go into the open model too.
+
+Only the MusicXML files are needed (about 48 MB, not the 840 MB repository):
+
+```
+git clone --depth 1 --filter=blob:none --sparse https://github.com/OpenScore/Lieder build/lieder
+git -C build/lieder sparse-checkout set --no-cone '/scores/**/*.mxl' '/data/composers.yaml' '/LICENSE.txt'
+build/lines-venv/bin/python tools/scores/lieder.py build/lieder
+```
+
+First read (Dec 21): 1,255 songs kept, 2,174 lines (1,255 sung melodies, 919
+basses); 185 songs left out for other meters or too few notes, 22 for a
+composer who died after 1950.
+
+## A fairer test: composers it never heard
+
+The held-out lines `train.py` reports on are whole scores held out at random,
+so the model may have trained on other pieces by the same composer.
+`evaluate.py` holds out whole composers instead: they are dealt by surname
+into five groups, a model trains on four and is tested on the fifth, five
+times over (`train.py holdout=composers:K/5`). It reports bits per interval
+(how surprised the model is by each real interval; lower is better) against
+two baselines on the same intervals: each part's interval frequencies alone,
+and pattern counting over the intervals before (a variable-order Markov model,
+up to four intervals back, as in IDyOM's long-term model). The model also
+hears the rhythm and the chord, which the baselines don't.
+
+```
+build/lines-venv/bin/python tools/scores/evaluate.py open=1
+```
+
+It takes five short trainings (`minutes=6` each by default), keeps none of the
+models, and saves `build/scores/eval/report.json`.
 
 ## Staying on the beat
 

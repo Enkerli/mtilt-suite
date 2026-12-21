@@ -5,11 +5,18 @@ saves it where GloriArp finds it.
 
     python tools/scores/train.py [lines=build/scores/lines.jsonl] [out=build/scores/score-lines.json]
                                  [minutes=20] [hidden=192] [patience=3000] [seed=1] [install=1] [name="Scores, …"]
-                                 [max_notes=6000000] [device=mps|cpu] [open=0]
+                                 [max_notes=6000000] [device=mps|cpu] [open=0] [holdout=composers:0/5]
+
+holdout=composers:K/N tests on whole composers the model never heard: the
+composers, sorted by surname, are dealt into N groups in turn, and group K is
+held out (every line of theirs). evaluate.py runs all N and adds them up.
+Without it, whole scores are held out at random, so a held-out piece may be
+by a composer the model trained on.
 
 open=1 trains only on material that may go into a model shared under an open
 licence: PDMX's scores (the dataset is CC BY 4.0, so a shared model credits
-it; the music kept is public domain), its traditional tunes included. The
+it; the music kept is public domain), its traditional tunes included, and
+OpenScore Lieder's songs (CC0, from lieder.py). The
 folk collections (O'Neill's transcriptions are GPL, the Nottingham collection
 states no licence) are left out. The model says which it is ("shareable").
 
@@ -24,7 +31,12 @@ At the end it prints, on lines it never trained on:
   how often each head guesses the true next step, against always guessing
   the most common one; and, for lines it plays itself over those lines'
   chords, how many notes repeat the note before and how many are chord
-  tones, against the real lines.
+  tones, against the real lines;
+  bits per interval: how surprised the model is by each real interval
+  (lower is better), against counting interval patterns in the training
+  lines (a variable-order Markov model, up to four intervals back, as in
+  IDyOM) and against each part's interval frequencies alone. The model also
+  knows the rhythm and the chord, which the two baselines don't.
 
 install=1 also puts the model in the suite library (macOS:
 ~/Library/Application Support/MTILT/Library/items), where GloriArp lists it
@@ -54,8 +66,9 @@ from spec import (CENTER, CORPORA, GATES, INTERVALS, IOI, MODES, N_GATE, N_IN, N
                   cond_vec, event_vec, gate_class, ioi_class, iv_class, iv_ctx, onset_allowed, spec_json)
 
 WINDOW = 64
-OPEN_SOURCES = {"pdmx"}
+OPEN_SOURCES = {"pdmx", "lieder"}
 LICENCES = {"pdmx": "PDMX, CC BY 4.0 (Long et al., 2024); music by composers who died by 1950, and traditional",
+            "lieder": "OpenScore Lieder, CC0 (Gotham and Jonas, 2021)",
             "oneills": "O'Neill's Music of Ireland, ABC transcriptions by the O'Neill's Project, GPL-2.0-or-later",
             "nottingham": "Nottingham Music Database (ABC version), no licence stated"}
 REPEAT = INTERVALS.index(0)
@@ -235,6 +248,60 @@ def step_loss(net, X, C, Y, device):
     return sum(losses), [l.item() for l in losses], accs
 
 
+# ── Bits per interval ────────────────────────────────────────────────────────
+
+LN2 = math.log(2)
+
+
+def model_bits(net, vw) -> float:
+    """Mean surprise of the model at each held-out interval, in bits."""
+    tot, cnt = 0.0, 0
+    with torch.no_grad():
+        for v in range(0, len(vw), 256):
+            X, C, Y = batch(vw[v:v + 256], "cpu")
+            h, _ = net.gru(X)
+            ioi1h = nn.functional.one_hot(Y[0].clamp(min=0), N_IOI).float()
+            iv1h = nn.functional.one_hot(Y[1].clamp(min=0), N_IV).float()
+            _, lo_iv, _ = net.heads(h, C, ioi1h, iv1h)
+            tot += nn.functional.cross_entropy(lo_iv.reshape(-1, N_IV), Y[1].reshape(-1), ignore_index=-100, reduction="sum").item()
+            cnt += int((Y[1] >= 0).sum().item())
+    return tot / max(1, cnt) / LN2
+
+
+def interval_baselines(tw, vw, order: int = 4) -> dict:
+    """Two baselines on the same held-out intervals: each part's interval
+    frequencies (add-one), and a variable-order Markov model over the
+    intervals before (Witten-Bell blending from no context up to `order`
+    intervals back, as in PPM and IDyOM's long-term model)."""
+    counts: dict[tuple, Counter] = {}
+    for w in tw:
+        part, ys = int(w[0, 10]), [int(y) for y in w[:, -2]]
+        for t, y in enumerate(ys):
+            for k in range(0, min(order, t) + 1):
+                counts.setdefault((part, tuple(ys[t - k:t])), Counter())[y] += 1
+    totals = {key: (sum(c.values()), len(c)) for key, c in counts.items()}
+    mk = fr = 0.0
+    n = 0
+    for w in vw:
+        part, ys = int(w[0, 10]), [int(y) for y in w[:, -2]]
+        for t, y in enumerate(ys):
+            p = 1.0 / N_IV
+            for k in range(0, min(order, t) + 1):
+                key = (part, tuple(ys[t - k:t]))
+                c = counts.get(key)
+                if c is None:
+                    break
+                tot, types = totals[key]
+                if k == 0:
+                    fr += -math.log2((c[y] + 1) / (tot + N_IV))
+                p = (c[y] + types * p) / (tot + types)
+            if (part, ()) not in counts:
+                fr += -math.log2(1.0 / N_IV)
+            mk += -math.log2(p)
+            n += 1
+    return {"markov": mk / max(1, n), "frequencies": fr / max(1, n)}
+
+
 # ── Playing it, as GloriArp will (scoremodel.ts) ─────────────────────────────
 
 def sample(logits: np.ndarray, temp: float, rng: random.Random) -> int:
@@ -321,7 +388,7 @@ def library_dir() -> Path:
 def main() -> None:
     kv = dict(a.split("=", 1) for a in sys.argv[1:] if "=" in a)
     # One file or several, comma-separated (the scores and the folk tunes).
-    paths = [Path(x) for x in kv.get("lines", "build/scores/lines.jsonl,build/scores/folk.jsonl").split(",")]
+    paths = [Path(x) for x in kv.get("lines", "build/scores/lines.jsonl,build/scores/lieder.jsonl,build/scores/folk.jsonl").split(",")]
     paths = [x for x in paths if x.exists()] or sys.exit("no lines to train on: run extract.py (and folk.py) first")
     out = Path(kv.get("out", "build/scores/score-lines.json"))
     minutes = float(kv.get("minutes", 20))
@@ -355,13 +422,29 @@ def main() -> None:
             stats.append({"i": i, "src": l["src"], "part": l["part"], "n": len(l["events"]), "composer": l.get("composer", ""),
                           "corpus": l.get("corpus", "scores"), "source": source,
                           "density": density(l), "span": span(l)})
-    # Lines from one score stay together, on one side of the split.
-    held_i = {x["i"] for x in stats if zlib.crc32(x["src"].encode()) % 20 == 0}
-    if len(held_i) < 2:
-        held_i = {x["i"] for x in stats[: max(2, len(stats) // 10)]}
-    held_i = set(sorted(held_i)[:3000])
-    held_src = {x["src"] for x in stats if x["i"] in held_i}
-    cand = [x for x in stats if x["src"] not in held_src]
+    holdout = kv.get("holdout", "")
+    if holdout.startswith("composers:"):
+        # Whole composers held out: none of their lines trains the model.
+        k_, n_ = (int(v) for v in holdout.split(":", 1)[1].split("/"))
+        # By surname, so PDMX's "schubert" and Lieder's "schubert, franz" fall
+        # in one group (and both Schumanns with them: the safer side).
+        who = lambda x: (x["composer"] or "traditional").split(",")[0].strip()  # noqa: E731
+        names = sorted({who(x) for x in stats})
+        group = {c: j % n_ for j, c in enumerate(names)}
+        held_all = [x for x in stats if group[who(x)] == k_]
+        held_who = sorted({who(x) for x in held_all})
+        print(f"holding out composer group {k_} of {n_}: {len(held_who)} composers, {len(held_all)} lines"
+              f" (most lines: {', '.join(c for c, _ in Counter(who(x) for x in held_all).most_common(6))})")
+        cand = [x for x in stats if group[who(x)] != k_]
+        held_i = {x["i"] for x in random.Random(seed).sample(held_all, min(3000, len(held_all)))}
+    else:
+        # Lines from one score stay together, on one side of the split.
+        held_i = {x["i"] for x in stats if zlib.crc32(x["src"].encode()) % 20 == 0}
+        if len(held_i) < 2:
+            held_i = {x["i"] for x in stats[: max(2, len(stats) // 10)]}
+        held_i = set(sorted(held_i)[:3000])
+        held_src = {x["src"] for x in stats if x["i"] in held_i}
+        cand = [x for x in stats if x["src"] not in held_src]
     max_notes = int(kv.get("max_notes", 6_000_000))
     random.shuffle(cand)
     train_s, n = [], 0
@@ -448,6 +531,10 @@ def main() -> None:
     print("held out, guessing the next step: " + ", ".join(
         f"{n} {a:.0%} (most common alone {b:.0%})" for n, a, b in zip(("when", "interval", "length"), accs, base)))
 
+    bits = {"model": model_bits(net, vw), **interval_baselines(tw, vw), "intervals": int(sum((w[:, -2] >= 0).sum() for w in vw))}
+    print(f"bits per interval on held-out lines: model {bits['model']:.3f}, pattern counting (Markov) {bits['markov']:.3f},"
+          f" frequencies alone {bits['frequencies']:.3f}, over {bits['intervals']} intervals")
+
     rng = random.Random(seed)
     real, mine = [], []
     for l in held[:200]:
@@ -488,7 +575,8 @@ def main() -> None:
         "shareable": shareable,
         "sources": {k: {"lines": v, "licence": LICENCES.get(k, "unknown")} for k, v in by_source.items()},
         "trainedOn": {"lines": len(train_s), "notes": n, "corpora": dict(by_corpus), "composers": dict(sorted(composers.items(), key=lambda x: -x[1])[:40])},
-        "heldOut": {"accuracy": dict(zip(("when", "interval", "length"), [round(x, 4) for x in accs])),
+        "heldOut": {"by": holdout or "scores", "bitsPerInterval": {k: (round(v, 4) if isinstance(v, float) else v) for k, v in bits.items()},
+                    "accuracy": dict(zip(("when", "interval", "length"), [round(x, 4) for x in accs])),
                     "repeats": {"real": round(mean(real, 0), 4), "model": round(mean(mine, 0), 4)},
                     "chordTones": {"real": round(mean(real, 1), 4), "model": round(mean(mine, 1), 4)}},
         "weights": {k: b64(v) for k, v in net.state_dict().items()},
@@ -497,7 +585,8 @@ def main() -> None:
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(model, separators=(",", ":")))
     print(f"saved the model to {out} ({out.stat().st_size // 1024} KB);"
-          + (" it learned only from openly licensed material (credit PDMX, CC BY 4.0, when sharing it)" if shareable
+          + ((" it learned only from openly licensed material (credit PDMX, CC BY 4.0, when sharing it)" if "pdmx" in by_source
+                else " it learned only from openly licensed material") if shareable
              else " it learned from " + ", ".join(k for k in by_source if k not in OPEN_SOURCES) + ", so keep it on this computer"))
     if install:
         iid = str(uuid.uuid4())
@@ -505,10 +594,11 @@ def main() -> None:
             "envelope": "enkerli-library-item", "envelopeVersion": 1, "id": iid,
             "kind": "style-model", "format": "score-line-model", "formatVersion": 1,
             "title": name, "app": "gloriarp", "savedAt": now,
-            "provenance": {"license": "NOASSERTION", "generator": {"app": "gloriarp", "version": "tools/scores/train.py"},
-                           "notes": "Weights learned from PDMX scores (CC BY 4.0) by composers who died in 1950 or earlier, and from folk tunes (O'Neill's Project transcriptions, GPL; the Nottingham Music Database)."},
+            "provenance": {"license": ("CC-BY-4.0" if "pdmx" in by_source else "CC0-1.0") if shareable else "NOASSERTION",
+                           "generator": {"app": "gloriarp", "version": "tools/scores/train.py"},
+                           "notes": "Weights learned from: " + "; ".join(LICENCES.get(k, k) for k in by_source) + "."},
             "facets": {"lines": len(train_s), "localOnly": not shareable, "shareable": shareable},
-            "tags": ["score-line-model", "gloriarp", "local-only"],
+            "tags": ["score-line-model", "gloriarp"] + ([] if shareable else ["local-only"]),
             "payload": model,
         }
         d = library_dir() / "items"
