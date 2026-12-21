@@ -710,7 +710,7 @@ export function closestTake(take, bank) {
   const x = relaySignature(take.notes);
   let best = null, cost = Infinity;
   for (const b of bank) {
-    if (b.role === take.role && JSON.stringify(b.notes) === JSON.stringify(take.notes)) continue;
+    if (b.role === take.role && JSON.stringify(toTicks(b.notes)) === JSON.stringify(toTicks(take.notes))) continue;   // the same take, kept or not
     const y = relaySignature(b.notes);
     let d = x.v.reduce((s, v, i) => s + (v - y.v[i]) ** 2, 0);
     if (take.role !== "kit" && b.role !== "kit") d += 0.22 * x.dir.reduce((s, k, i) => s + Math.abs(k - (y.dir[i] ?? 0)), 0);
