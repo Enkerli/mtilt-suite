@@ -19,7 +19,7 @@ import {
   answer, placeOf, practiceSmf, roleOf, ROLES, parseChart, simpleCall, rhythmCall, hearings, nameOf,
   emptyFeel, teachFeel, loadFeel, describeFeel, guide, expressFeel,
   relayCells, relayBar, closestTake, borrowEnding, guideChords, vocabularyEntry, fromVocabulary, readVocabulary, mergeVocabulary, vocabularyJson,
-  chordAt, parseChord, nearestIn, chordScale,
+  chordAt, parseChord, nearestIn, chordScale, spell, prefersFlats,
 } from "./practice.mjs";
 import { parseUPI } from "../../packages/upi/src/index.js";
 
@@ -52,6 +52,8 @@ function addStyles() {
 .pr input[type=checkbox], .pr input[type=radio] { width: 18px; height: 18px; accent-color: var(--accent); }
 .pr input[type=text] { font: inherit; min-height: 36px; padding: 4px 10px; border-radius: 8px; border: 1px solid var(--border-strong); background: var(--bg); color: var(--ink); }
 .pr output { font: 600 14px var(--mono); color: var(--ink); min-width: 3.5ch; }
+.pr-iso, .pr-staff { width: 100%; display: block; margin-top: 8px; border-radius: 10px; background: var(--vp-plot); border: 1px solid var(--border); }
+.pr-iso { height: 200px; touch-action: manipulation; } .pr-staff { height: 230px; }
 .pr-grid { width: 100%; height: 260px; display: block; border-radius: 10px; background: var(--vp-plot); border: 1px solid var(--border); touch-action: manipulation; }
 .pr-say { min-height: 1.4em; color: var(--ink); font-size: 14px; margin: 6px 0; }
 .pr-hearing { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; color: var(--ink2); font-size: 14px; margin: 2px 0 6px; }
@@ -81,6 +83,7 @@ export function mountPractice(root, { getTake = () => null, keepTake = null, sav
     source: "melody", bpm: 84, click: true, hearLine: true, mode: "along", phraseBars: 0, lean: 35, iStart: false, keepTrading: true,
     beat: false, step: "0.5", strength: 100, pocket: false, scale: false, hints: true, follow: true, hearMine: true, offsetMs: 0,
     role: "lead", chart: "Dm7 | G7 | Cmaj7 | A7", rhythm: "", replyWith: "scale",
+    showGrid: false, gridLayout: "exquis", showStaff: false, keyboard: false,
     relaySolo: "bass", relayShift: false, relayFill: false, relayBorrow: false, relayBed: false, relayBand: true, keepVocabulary: false, ...read("tp-practice", {}),
   };
   if (!STEPS.some(([v]) => v === settings.step)) settings.step = "0.5";
@@ -115,6 +118,11 @@ export function mountPractice(root, { getTake = () => null, keepTake = null, sav
   range("offset", "-150", "150", "5", settings.offsetMs, "Timing offset");
   $.offsetOut = el("output", { id: id("offset-out"), for: id("offset"), text: `${settings.offsetMs} ms` });
   $.grid = el("canvas", { class: "pr-grid", id: id("grid"), role: "img", "aria-label": "The line on a grid" });
+  // The player's grid (player.js: an isomorphic layout, as on a controller) and a Grand Staff, each optional.
+  const VP = () => globalThis.VanePlayer;
+  const hasGrids = !!(VP()?.gridLayout && VP()?.gridGeometry && VP()?.GRIDS);
+  $.iso = el("canvas", { class: "pr-iso", id: id("iso"), role: "img", "aria-label": "The line on the grid", hidden: true });
+  $.staff = el("canvas", { class: "pr-staff", id: id("staff"), role: "img", "aria-label": "The line on a Grand Staff", hidden: true });
   $.say = el("p", { class: "pr-say", id: id("say"), role: "status" });
   $.hearingText = el("p", { id: id("hearing"), "aria-live": "polite" });
   $.hearingBox = el("div", { class: "pr-hearing", id: id("hearing-box"), hidden: true }, $.hearingText, button("hear-prev", "‹"), button("hear-next", "›"), button("hear-both", "Hear both"));
@@ -148,6 +156,12 @@ export function mountPractice(root, { getTake = () => null, keepTake = null, sav
       el("span", { class: "pr-key" }, el("span", { class: "pr-sw", style: "background: var(--vp-note)" }), "the line, or the call"),
       el("span", { class: "pr-key" }, el("span", { class: "pr-sw", style: "background: var(--vp-cc)" }), "what you played (◆ your own)"),
       el("span", { class: "pr-key" }, el("span", { class: "pr-sw", style: "background: var(--vp-note2)" }), "the reply")),
+    el("div", { class: "row" }, el("span", { class: "lab-hint", text: "Also show the line" }),
+      hasGrids ? check("showGrid", "on the grid", settings.showGrid, "The player's grid, as on a controller: the note to play now lit, the next one ringed, what you hold dotted") : null,
+      hasGrids ? select("gridLayout", "Layout", Object.entries(VP().GRIDS).map(([k, L]) => [k, L.name]), settings.gridLayout) : null,
+      check("showStaff", "on a Grand Staff", settings.showStaff, "Treble and bass staves, the notes placed in time, your notes ringed beside the line's")),
+    $.iso, $.staff,
+    el("div", { class: "row" }, $.input, check("keyboard", "Computer keyboard too", settings.keyboard, "Off: only MIDI is heard. On: A to K play, with W E T Y U for the black keys, Z and X for the octave, Shift for an accent")),
     $.say, $.hearingBox,
     el("div", { class: "row", id: id("ex-acts"), hidden: true },
       button("hear-call", "Hear the call"), button("hear-take", "My take as played"), button("hear-guided", "With the guides"), button("hear-reply", "Hear the reply"),
@@ -181,8 +195,7 @@ export function mountPractice(root, { getTake = () => null, keepTake = null, sav
         check("keepVocabulary", "Keep my vocabulary on this computer", settings.keepVocabulary, "Off: it lasts until the page closes. It can hold your notes and breath."), $.vocabFile = el("input", { type: "file", accept: ".json,application/json", hidden: true }))),
     el("details", {}, el("summary", { text: "Timing and sound" }),
       el("div", { class: "row" }, el("label", {}, "If your notes sit late or early on the grid, move this", $.offset, $.offsetOut),
-        check("hearMine", "Sound the notes I play here (off when your instrument makes its own sound)", settings.hearMine)),
-      $.input),
+        check("hearMine", "Sound the notes I play here (off when your instrument makes its own sound)", settings.hearMine))),
   );
   root.append(panel);
 
@@ -498,12 +511,14 @@ export function mountPractice(root, { getTake = () => null, keepTake = null, sav
     const parts = [];
     if (hostSeen) parts.push("the notes coming into the Take Player");
     if (midiNames.length) parts.push(`MIDI from ${midiNames.join(", ")}`);
-    parts.push("the computer keyboard (A to K, with W E T Y U for the black keys; Z and X move an octave; Shift for an accent)");
-    $.input.textContent = `Listening to ${parts.length > 1 ? parts.slice(0, -1).join(", ") + " and " + parts.at(-1) : parts[0]}. Breath (CC2) is kept with what you play.`;
+    if (settings.keyboard) parts.push("the computer keyboard");
+    $.input.textContent = parts.length
+      ? `Listening to ${parts.length > 1 ? parts.slice(0, -1).join(", ") + " and " + parts.at(-1) : parts[0]}. Breath (CC2) is kept with what you play.`
+      : "Listening for MIDI: play your instrument. Breath (CC2) is kept with what you play.";
   }
   const down = new Set();
   function key(e, on) {
-    if (!running || e.metaKey || e.ctrlKey || e.altKey) return;
+    if (!running || !settings.keyboard || e.metaKey || e.ctrlKey || e.altKey) return;
     const tag = (e.target?.tagName || "").toLowerCase();
     if ((tag === "input" && !["checkbox", "radio", "range"].includes(e.target.type)) || tag === "textarea" || tag === "select") return;
     const k = e.key.toLowerCase();
@@ -603,7 +618,7 @@ export function mountPractice(root, { getTake = () => null, keepTake = null, sav
   let hit = null;
   function draw() {
     if (!line) return;
-    if (relayShown && !running) return drawRelay();
+    if (relayShown && !running) { drawRelay(); drawIso(); drawStaff(); return; }
     const cv = $.grid, dpr = globalThis.devicePixelRatio || 1, W = cv.clientWidth || 600, H = cv.clientHeight || 260;
     if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
     const g = cv.getContext("2d");
@@ -659,9 +674,171 @@ export function mountPractice(root, { getTake = () => null, keepTake = null, sav
       if (b >= 0) { const xx = x(((b % beats) + beats) % beats); g.strokeStyle = C.accent; g.lineWidth = 2; g.beginPath(); g.moveTo(xx, top - 4); g.lineTo(xx, H - 4); g.stroke(); }
     }
     hit = { x, y, rs, rh, s };
+    drawIso(); drawStaff();
   }
   function round(g, x0, y0, w, h, r) { g.beginPath(); g.moveTo(x0 + r, y0); g.arcTo(x0 + w, y0, x0 + w, y0 + h, r); g.arcTo(x0 + w, y0 + h, x0, y0 + h, r); g.arcTo(x0, y0 + h, x0, y0, r); g.arcTo(x0, y0, x0 + w, y0, r); g.closePath(); }
   function diamond(g, cx, cy, r, color) { g.beginPath(); g.moveTo(cx, cy - r); g.lineTo(cx + r, cy); g.lineTo(cx, cy + r); g.lineTo(cx - r, cy); g.closePath(); g.fillStyle = color; g.fill(); }
+  // ── The grid and the Grand Staff, beside the roll ──
+  const themed = (cv) => {
+    const css = getComputedStyle(cv), v = (k, d) => css.getPropertyValue(k).trim() || d;
+    return { grid: v("--vp-grid", "#ddd4c4"), call: v("--vp-note", "#2f6c70"), mine: v("--vp-cc", "#a8661a"), reply: v("--vp-note2", "#5b5f9e"),
+      cell: v("--vp-cell", "#e6e0d4"), now: v("--vp-cell-now", "#9fbfe0"), ink: v("--ink", "#2a2620"), muted: v("--muted", "#7a7266"), accent: v("--accent", "#9c4423") };
+  };
+  const fitCanvas = (cv, H) => {
+    const dpr = globalThis.devicePixelRatio || 1, W = cv.clientWidth || 600;
+    if (H && Math.abs((cv.clientHeight || 0) - H) > 1) cv.style.height = `${H}px`;
+    const h = H || cv.clientHeight || 200;
+    if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(h * dpr); }
+    const g = cv.getContext("2d");
+    g?.setTransform?.(dpr, 0, 0, dpr, 0, 0);
+    return { g, W, H: h };
+  };
+  /** Where the music is now, in beats within what is shown (null when stopped or counting in). */
+  const posNow = (beats) => {
+    if (!running || !ctx) return null;
+    const b = beatAt(ctx.currentTime);
+    return b < 0 ? null : ((b % beats) + beats) % beats;
+  };
+  /** The line's notes as the grid lights them: sounding now, next, and the order they come in. */
+  function lineFocus(ref, beats) {
+    const at = posNow(beats), sorted = [...ref].sort((a, b) => a.start - b.start || a.pitch - b.pitch);
+    const order = new Map();
+    for (const n of sorted) if (!order.has(n.pitch)) order.set(n.pitch, order.size + 1);
+    if (at == null) return { at, now: new Set(), next: new Set(), order };
+    const now = new Set(sorted.filter((n) => at >= n.start - 0.02 && at < n.start + Math.max(0.12, n.len)).map((n) => n.pitch));
+    const after = sorted.find((n) => n.start > at + 0.02) ?? sorted[0];
+    const next = new Set(after ? sorted.filter((n) => Math.abs(n.start - after.start) < 0.02).map((n) => n.pitch) : []);
+    return { at, now, next, order };
+  }
+  let isoHit = null, isoKey = "", isoLayout = null;
+  function drawIso() {
+    const cv = $.iso;
+    cv.hidden = !(hasGrids && settings.showGrid);
+    if (cv.hidden || !line) { isoHit = null; return; }
+    const s = shown(), held = [...open.keys()];
+    const want = [...new Set([...s.ref, ...s.mine, ...s.live].map((n) => n.pitch).concat(held))];
+    const key = `${settings.gridLayout}|${[...new Set(s.ref.map((n) => n.pitch))].sort((a, b) => a - b).join(",")}`;
+    if (key !== isoKey || (isoLayout && want.some((p) => !isoLayout.cells.some((c) => c.n === p)))) { isoLayout = VP().gridLayout(settings.gridLayout, want); isoKey = key; }
+    const L = isoLayout, W0 = cv.clientWidth || 600;
+    const { g, W, H } = fitCanvas(cv, Math.round(Math.max(120, Math.min(320, W0 * VP().gridRatio(L)))));
+    if (!g) return;
+    const C = themed(cv), { R, at: pos } = VP().gridGeometry(L, W, H), f = lineFocus(s.ref, s.beats), mine = new Set([...s.live.map((n) => n.pitch), ...held]);
+    const inLine = new Set(s.ref.map((n) => n.pitch)), played = new Set(s.mine.map((n) => n.pitch));
+    g.clearRect(0, 0, W, H);
+    const shape = (x, y, k) => {
+      g.beginPath();
+      if (L.hex) for (let i = 0; i < 6; i++) { const a = Math.PI / 6 + (i * Math.PI) / 3; g[i ? "lineTo" : "moveTo"](x + k * Math.cos(a), y + k * Math.sin(a)); }
+      else g.rect(x - k * 0.92, y - k * 0.92, k * 1.84, k * 1.84);
+      g.closePath();
+    };
+    const fs = Math.max(8, Math.min(13, R * 0.5));
+    g.textAlign = "center"; g.textBaseline = "middle";
+    for (const cell of L.cells) {
+      const [x, y] = pos(cell.c, cell.r), n = cell.n, now = f.now.has(n), next = f.next.has(n);
+      shape(x, y, R * 0.94);
+      g.fillStyle = now ? C.now : C.cell; g.globalAlpha = now || n % 12 === 0 ? 1 : 0.7; g.fill(); g.globalAlpha = 1;
+      if (inLine.has(n) && !now) { shape(x, y, R * 0.94); g.fillStyle = C.call; g.globalAlpha = f.at == null ? 0.35 : 0.18; g.fill(); g.globalAlpha = 1; }
+      if (now || next) { shape(x, y, R * 0.8); g.strokeStyle = C.call; g.lineWidth = now ? 3 : 2; if (next && !now) g.setLineDash([4, 3]); g.stroke(); g.setLineDash([]); }
+      if (mine.has(n) || (f.at == null && played.has(n) && !inLine.has(n))) { g.beginPath(); g.arc(x, y + R * 0.38, Math.max(3, R * 0.2), 0, 2 * Math.PI); g.fillStyle = C.mine; g.fill(); }
+      if (R > 9) {
+        g.font = `${now || inLine.has(n) ? 700 : 400} ${fs}px system-ui, sans-serif`; g.fillStyle = inLine.has(n) ? C.ink : C.muted;
+        g.fillText(n % 12 === 0 ? nameOf(n) : nameOf(n).replace(/-?\d+$/, ""), x, y - (f.at == null && f.order.has(n) ? R * 0.18 : 0));
+        if (f.at == null && f.order.has(n) && R > 14) { g.font = `600 ${Math.max(8, fs * 0.8)}px system-ui, sans-serif`; g.fillStyle = C.call; g.fillText(String(f.order.get(n)), x, y + R * 0.42); }
+      }
+    }
+    g.textAlign = "start"; g.textBaseline = "alphabetic";
+    isoHit = { cells: L.cells.map((c) => ({ n: c.n, xy: pos(c.c, c.r) })), R };
+    const outside = L.outside?.length ? ` ${L.outside.length} of its notes fall outside this layout.` : "";
+    cv.setAttribute("aria-label", `The line on the grid (${VP().GRIDS[settings.gridLayout]?.name || settings.gridLayout}): ${[...f.order.keys()].map((p) => nameOf(p, kind())).join(", ")}.${outside}`);
+  }
+  $.iso.addEventListener("click", (e) => {
+    if (!isoHit) return;
+    const r = $.iso.getBoundingClientRect(), px = e.clientX - r.left, py = e.clientY - r.top;
+    let best = null, bd = Infinity;
+    for (const c of isoHit.cells) { const d = Math.hypot(c.xy[0] - px, c.xy[1] - py); if (d < bd) { bd = d; best = c; } }
+    if (best && bd < isoHit.R * 1.1) audition([{ start: 0, len: 0.6, pitch: best.n, vel: 92 }], "line");
+  });
+
+  // The Grand Staff: treble and bass, middle C between them on its own ledger line. Notes sit where they fall
+  // in time (as on the roll), heads filled below two beats, with a faint line for how long each lasts; no
+  // beams or rests, so what you see is when and which. Spelling follows each chord's key; accidentals last the bar.
+  function drawStaff() {
+    const cv = $.staff;
+    cv.hidden = !settings.showStaff;
+    if (cv.hidden || !line) return;
+    const { g, W, H } = fitCanvas(cv);
+    if (!g) return;
+    const C = themed(cv), s = shown(), beats = s.beats;
+    g.clearRect(0, 0, W, H);
+    if (kind() === "groove") {
+      g.fillStyle = C.muted; g.font = "13px system-ui, sans-serif"; g.textBaseline = "middle";
+      g.fillText("A groove has no staff here: the roll and the grid show it.", 12, H / 2); g.textBaseline = "alphabetic";
+      return;
+    }
+    // Treble from E4 to F5 (steps 37 to 45), bass from G2 to A3 (25 to 33), four spaces apart; a note from
+    // middle C up sits on the treble staff (C4 on a ledger below it), anything lower on the bass.
+    const sp = Math.max(6, Math.min(12, (H - 26) / 19)), topT = 24 + 3 * sp, topB = topT + 8 * sp;
+    const y = (step, treble = step >= 35) => treble ? topT + (45 - step) * (sp / 2) : topB + (33 - step) * (sp / 2);
+    const left = 52, x = (b) => left + 10 + (b / beats) * (W - left - 20), yTop = y(45, true), yBot = y(25, false);
+    g.strokeStyle = C.muted; g.lineWidth = 1;
+    for (let st = 37; st <= 45; st += 2) { g.beginPath(); g.moveTo(left - 8, y(st, true)); g.lineTo(W - 8, y(st, true)); g.stroke(); }
+    for (let st = 25; st <= 33; st += 2) { g.beginPath(); g.moveTo(left - 8, y(st, false)); g.lineTo(W - 8, y(st, false)); g.stroke(); }
+    g.lineWidth = 2; g.beginPath(); g.moveTo(left - 8, yTop); g.lineTo(left - 8, yBot); g.stroke();
+    // a bracket joining the staves, as a brace would
+    g.lineWidth = 3; g.beginPath(); g.moveTo(left - 13, yTop); g.lineTo(left - 13, yBot); g.stroke(); g.lineWidth = 1;
+    g.fillStyle = C.ink; g.textBaseline = "alphabetic";
+    g.font = `${sp * 4.4}px "Apple Symbols", "Noto Music", "Bravura Text", serif`; g.fillText("𝄞", left - 6, y(37, true) + sp * 1.05);
+    g.font = `${sp * 3.2}px "Apple Symbols", "Noto Music", "Bravura Text", serif`; g.fillText("𝄢", left - 6, y(33, false) + sp * 1.55);
+    for (let b = 0; b <= beats + 1e-9; b++) {
+      const barline = b % line.beatsPerBar === 0;
+      if (!barline && !settings.beat) continue;
+      g.strokeStyle = barline ? C.muted : C.grid; g.lineWidth = barline ? 1.2 : 0.6; g.globalAlpha = barline ? 1 : 0.5;
+      for (const [a, z] of [[45, 37], [33, 25]]) { const tr = a === 45; g.beginPath(); g.moveTo(x(b), y(a, tr)); g.lineTo(x(b), y(z, tr)); g.stroke(); }
+      g.globalAlpha = 1;
+    }
+    g.font = "600 12px system-ui, sans-serif"; g.fillStyle = C.ink;
+    for (const c of line.chords) if (c.start < beats) g.fillText(c.name, x(c.start) + 3, 14);
+    const fallback = line.chords[0]?.name;
+    const placeOfNote = (n) => {
+      const sp_ = spell(n.pitch, prefersFlats(chordAt(line.chords, ((n.start % beats) + beats) % beats)?.name || fallback));
+      return sp_;
+    };
+    const heads = (list, mode, color) => {
+      const marks = new Map();                      // accidentals in force: "bar|step" → acc
+      for (const n of [...list].sort((a, b) => a.start - b.start)) {
+        const st0 = ((n.start % beats) + beats) % beats, w = placeOfNote(n), treble = n.pitch >= 60, xx = x(st0), yy = y(w.step, treble), bar = Math.floor(st0 / line.beatsPerBar);
+        // ledger lines, between the note and its staff
+        g.strokeStyle = C.muted; g.lineWidth = 1;
+        const [lo, hi] = treble ? [37, 45] : [25, 33], ledgers = [];
+        for (let st = hi + 2; st <= w.step; st += 2) ledgers.push(st);
+        for (let st = lo - 2; st >= w.step; st -= 2) ledgers.push(st);
+        if (mode !== "ring") for (const st of ledgers) { g.beginPath(); g.moveTo(xx - sp * 1.1, y(st, treble)); g.lineTo(xx + sp * 1.1, y(st, treble)); g.stroke(); }
+        // how long it lasts
+        if (mode === "fill") { g.strokeStyle = color; g.globalAlpha = 0.3; g.lineWidth = Math.max(2, sp * 0.3); g.beginPath(); g.moveTo(xx + sp * 0.6, yy); g.lineTo(Math.min(x(st0 + n.len), W - 8), yy); g.stroke(); g.globalAlpha = 1; }
+        // accidental, when this bar needs one
+        const k = `${bar}|${w.step}`, had = marks.has(k) ? marks.get(k) : 0;
+        if (w.acc !== had && mode !== "ring") { g.fillStyle = color; g.font = `${sp * 1.6}px system-ui, sans-serif`; g.textAlign = "right"; g.fillText(w.acc > 0 ? "♯" : w.acc < 0 ? "♭" : "♮", xx - sp * 0.75, yy + sp * 0.55); g.textAlign = "left"; }
+        marks.set(k, w.acc);
+        // the head
+        g.save(); g.translate(xx, yy); g.rotate(-0.35);
+        g.beginPath(); g.ellipse(0, 0, sp * (mode === "ring" ? 0.95 : 0.62), sp * (mode === "ring" ? 0.72 : 0.45), 0, 0, 2 * Math.PI);
+        if (mode === "fill" && n.len < 1.9) { g.fillStyle = color; g.fill(); } else { g.strokeStyle = color; g.lineWidth = mode === "ring" ? 2 : 1.6; g.stroke(); }
+        g.restore();
+        // the stem
+        if (mode === "fill" && n.len < 3.9) {
+          const up = w.step < (treble ? 41 : 29), sx = xx + (up ? sp * 0.58 : -sp * 0.58);
+          g.strokeStyle = color; g.lineWidth = 1.2; g.beginPath(); g.moveTo(sx, yy); g.lineTo(sx, yy + (up ? -3.5 : 3.5) * sp); g.stroke();
+        }
+      }
+    };
+    heads(s.ref, "fill", C.call);
+    heads(s.partner, "fill", C.reply);
+    heads(s.mine, "ring", C.mine);
+    g.globalAlpha = 0.55; heads(s.live, "fill", C.mine); g.globalAlpha = 1;
+    const at = posNow(beats);
+    if (at != null) { g.strokeStyle = C.accent; g.lineWidth = 2; g.beginPath(); g.moveTo(x(at), yTop - sp * 2); g.lineTo(x(at), yBot + sp * 2); g.stroke(); }
+    cv.setAttribute("aria-label", `The line on a Grand Staff: ${[...s.ref].sort((a, b) => a.start - b.start).map((n) => placeOfNote(n).name).join(", ")}.`);
+  }
   function describe() {
     const what = kind() === "groove" ? "groove" : ROLES[role()].toLowerCase();
     return `The ${what}, ${line.notes.length} notes over ${line.bars} bars${line.chords.length ? `, chords ${line.chords.map((c) => c.name).join(", ")}` : ""}.` +
@@ -732,6 +909,9 @@ export function mountPractice(root, { getTake = () => null, keepTake = null, sav
     keep();
   }, "input");
   for (const k of ["click", "hearLine", "beat", "pocket", "scale", "follow", "hearMine", "iStart", "keepTrading"]) on(k, () => { settings[k] = $[k].checked; keep(); refresh(); });
+  for (const k of ["showGrid", "showStaff"]) if ($[k]) on(k, () => { settings[k] = $[k].checked; keep(); draw(); });
+  if ($.gridLayout) on("gridLayout", () => { settings.gridLayout = $.gridLayout.value; keep(); isoKey = ""; draw(); });
+  on("keyboard", () => { settings.keyboard = $.keyboard.checked; keep(); showInputs(); });
   on("hints", () => { settings.hints = $.hints.checked; keep(); if (!settings.hints) showHearing(null); refresh(); });
   on("step", () => { settings.step = $.step.value; keep(); refresh(); });
   on("phraseBars", () => { settings.phraseBars = Number($.phraseBars.value); keep(); end(); call = phraseOf(line); refresh(); });
