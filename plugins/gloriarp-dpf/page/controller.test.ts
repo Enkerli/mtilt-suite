@@ -1478,3 +1478,36 @@ describe("a word on the score lines: say it, compare, and steer from less to all
     dom.window.close();
   });
 });
+
+describe("meandering: leaving and not coming back", () => {
+  const model = JSON.parse(readFileSync(join(__dirname, "../../../packages/learner/src/fixtures/score-lines-tiny.json"), "utf8"));
+  const item = { envelope: "enkerli-library-item", envelopeVersion: 1, id: "abcd1234", kind: "style-model", format: "score-line-model", title: "Scores test", savedAt: "", payload: model };
+  const entry = { file: "scores-test-abcd1234.json", id: "abcd1234", kind: "style-model", format: "score-line-model", title: "Scores test", savedAt: "", facets: { lines: 94 } };
+
+  it("starts from the hint it was given, which can be changed, and still learns from the answers", () => {
+    const h = fakeHost();
+    const c = new Controller(h);
+    c.receive("gloriarpSession", { settings: {}, ui: { progression: "C | Am | F | G7", bars: 4, rounds: 1, keepTakes: false }, live: null, pending: [], clip: null });
+    c.setMode("melody");
+    c.receive("enkerliLibrary", { dir: "/lib", items: [entry] });
+    c.chooseScoreModel(entry.file);
+    c.receive("enkerliLibraryItem", { file: entry.file, text: JSON.stringify(item) });
+    expect(c.wordHints()).toEqual([]);
+    c.setWord("meandering");
+    expect(c.wordHints()).toEqual(["returns"]);
+    expect(c.wordStatus().hint).toBe("leaving and not coming back");
+    for (let k = 0; k < 4; k++) {
+      c.offerLines();
+      const ends = c.offers.map((o) => Math.abs(o.result.line.at(-1)!.pitch - o.result.line[0]!.pitch));
+      c.wordPick(ends.indexOf(Math.max(...ends)), true);
+    }
+    const st = c.wordStatus();
+    expect(st.answers).toBe(8);
+    expect(st.held!.of).toBeGreaterThan(4);
+    c.setWordHint("");
+    expect(c.wordHints()).toEqual([]);
+    expect(h.last("gloriarpUi").wordHints).toEqual({ meandering: [] });
+    c.setWord("cheesy");
+    expect(c.wordHints()).toEqual([]);
+  });
+});

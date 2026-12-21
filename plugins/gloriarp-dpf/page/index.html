@@ -140,6 +140,7 @@
       <div class="row">
         <label title="A word you'd say of these lines, flattering or not: cheesy, meandering, sombre, unsettled… The model learns what you mean by it from your answers.">Word <input id="wordName" list="wordList" size="12" /></label>
         <datalist id="wordList"></datalist>
+        <label title="What the word is mostly about, if you know: those measures weigh more in what it learns from your answers. Your answers still decide which way.">Mostly about <select id="wordHint"><option value="">your answers alone</option><option value="returns">leaving and not coming back</option><option value="surprise">how surprising it is to the model</option></select></label>
         <span class="muted">This line is</span>
         <button type="button" id="wordNot" data-amount="-1"></button>
         <button type="button" id="wordBit" data-amount="0.33">a bit</button>

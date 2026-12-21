@@ -60,7 +60,7 @@ import {
   playDrums, readDrumModel, looksLikeDrumModel, analyzeDrums, describeDrums, type DrumModel, type DrumResult, type DrumAnalysis,
   playDrumsHolding, grooveOf, wrapGroove, heldFromPatternItem, qurveValues, contourLine, followContour, contourWords,
   type ScoreModel, type ScoreLineResult, type Shape, type LineAnalysis, type LineNote,
-  readLineInModel, fitWord, wordScore, wordAmount, heldBackAgreement, explainWord, pickAlong, sayWord, compareWord, findWord, wordId,
+  readLineInModel, fitWord, HINTS, DEFAULT_HINTS, wordScore, wordAmount, heldBackAgreement, explainWord, pickAlong, sayWord, compareWord, findWord, wordId,
   type LineReading, type LineSetting, type WordFit,
   type Choice, type ChoiceContext, type Gate, type Shaping, type ShapedNote, type LoopClip, type LearnerTake, type CapturedBar, type LearnerModel, type GenerateResult, type LiveState, type Mode, type ReplayResult,
 } from "@enkerli/learner";
@@ -200,6 +200,8 @@ export interface UiState {
   wordSteer: number | null;
   wordAnswers: Choice[];
   wordLines: Record<string, { line: LineNote[]; set: LineSetting }>;
+  /** What each word is mostly about, by the musicker (wordmodel.ts HINTS); a word not here starts from DEFAULT_HINTS. */
+  wordHints: Record<string, string[]>;
   /** The drum groove model the beats source plays (tools/drums), by its library file, and its settings. */
   drumModel: ChosenScoreModel | null;
   drumStyle: string;
@@ -261,7 +263,7 @@ export const DEFAULT_UI: UiState = {
   source: "learned", progression: "Dm7 | G7 | Cmaj7 | A7", follow: false, learnOver: "",
   bars: 4, seed: 1, variation: 0.25, wander: 0.5, pocket: 0.125, rhythm: "", gate: "as-played", slide: 0, rounds: 4, change: 0.25, loopCells: null, scoreModel: null, busy: 1, wide: 1, keyChoice: "auto", folk: 0,
   shape: { turnBack: 0.4, arch: 0, beatTones: 0.4, motifs: 0.3 }, lineA: null, lineB: null, morphAmount: null, contour: null,
-  word: "cheesy", wordSteer: null, wordAnswers: [], wordLines: {},
+  word: "cheesy", wordSteer: null, wordAnswers: [], wordLines: {}, wordHints: {},
   drumModel: null, drumStyle: "funk", drumBusy: 1, drumNudge: 0, fillEvery: 4, feel: 1, holdVoice: "", holdUpi: "", outChannel: 0, evolve: true, names: {}, takeName: "",
   style: null, keepTakes: true, theme: "light", memory: [], idea: "", heardAs: [],
 };
@@ -441,6 +443,7 @@ export class Controller {
     if (!(this.ui.wordSteer === null || (this.ui.wordSteer >= 0 && this.ui.wordSteer <= 1))) this.ui.wordSteer = null;
     if (!Array.isArray(this.ui.wordAnswers)) this.ui.wordAnswers = [];
     if (!this.ui.wordLines || typeof this.ui.wordLines !== "object") this.ui.wordLines = {};
+    if (!this.ui.wordHints || typeof this.ui.wordHints !== "object") this.ui.wordHints = {};
     const ct = this.ui.contour;
     this.ui.contour = ct && typeof ct === "object" && typeof ct.label === "string" && Array.isArray(ct.values) && ct.values.length >= 2
       && ct.values.every((v) => typeof v === "number" && v >= 0 && v <= 1) ? { label: ct.label, values: ct.values } : null;
@@ -1570,12 +1573,26 @@ export class Controller {
     if (!m) return null;
     const id = wordId(this.ui.word);
     const mine = this.ui.wordAnswers.filter((c) => c.signal === "word" && c.word === id);
-    const key = `${this.ui.scoreModel?.file}|${id}|${mine.length}|${this.session.mode === "bass" ? "bass" : "melody"}`;
+    const hints = this.wordHints();
+    const key = `${this.ui.scoreModel?.file}|${id}|${mine.length}|${this.session.mode === "bass" ? "bass" : "melody"}|${hints.join(",")}`;
     if (this.fitCache?.key === key) return this.fitCache.fit;
     const items = this.wordItems(mine);
-    const fit = fitWord(id, mine, items, { here: this.wordContext(), pool: this.pool });
+    const fit = fitWord(id, mine, items, { here: this.wordContext(), pool: this.pool, hints });
     this.fitCache = { key, fit };
     return fit;
+  }
+
+  /** What the word is mostly about: the musicker's hint, or the word's own default. */
+  wordHints(): string[] {
+    const id = wordId(this.ui.word);
+    return (this.ui.wordHints[id] ?? DEFAULT_HINTS[id] ?? []).filter((h) => h in HINTS);
+  }
+
+  /** Sets what the word is mostly about ("" for nothing in particular). */
+  setWordHint(hint: string): void {
+    const id = wordId(this.ui.word);
+    this.fitCache = null;
+    this.setUi({ wordHints: { ...this.ui.wordHints, [id]: hint && hint in HINTS ? [hint] : [] } }, { retake: this.ui.wordSteer !== null });
   }
 
   private wordItems(mine: readonly Choice[]) {
@@ -1592,15 +1609,16 @@ export class Controller {
   }
 
   /** What the word has learned, for the page: answers, how many held back it guessed right, what goes with it, and the line playing. */
-  wordStatus(): { word: string; answers: number; held: { right: number; of: number } | null; goesWith: string[]; playing: number | null } {
+  wordStatus(): { word: string; answers: number; held: { right: number; of: number } | null; goesWith: string[]; playing: number | null; hint: string } {
     const id = wordId(this.ui.word);
     const mine = this.ui.wordAnswers.filter((c) => c.signal === "word" && c.word === id);
     const f = this.wordFit();
-    if (!f) return { word: this.wordLabel(), answers: mine.length, held: null, goesWith: [], playing: null };
+    const hint = this.wordHints().map((h) => HINTS[h]!.label).join(", ");
+    if (!f) return { word: this.wordLabel(), answers: mine.length, held: null, goesWith: [], playing: null, hint };
     const items = this.wordItems(mine);
-    const held = heldBackAgreement(id, mine, items, { here: this.wordContext(), pool: this.pool });
+    const held = heldBackAgreement(id, mine, items, { here: this.wordContext(), pool: this.pool, hints: this.wordHints() });
     const playing = this.scored && this.ui.source === "scores" ? wordAmount(f, this.readingOf(this.scored)) : null;
-    return { word: this.wordLabel(), answers: mine.length, held: held.of ? held : null, goesWith: explainWord(f, items as Array<{ reading: LineReading; line: LineNote[] }>), playing };
+    return { word: this.wordLabel(), answers: mine.length, held: held.of ? held : null, goesWith: explainWord(f, items as Array<{ reading: LineReading; line: LineNote[] }>), playing, hint };
   }
 
   /** Keeps a line said of, so the word can read it again (the newest 400). */

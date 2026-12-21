@@ -152,6 +152,8 @@ $("offerLines").onclick = () => c.offerLines();
 const wordName = $<HTMLInputElement>("wordName"), wordSteer = $<HTMLInputElement>("wordSteer"), wordSteerOn = $<HTMLInputElement>("wordSteerOn");
 $("wordList").replaceChildren(...WORDS.filter((w) => w.about.includes("line")).map((w) => new Option(w.en, w.en)));
 wordName.onchange = () => c.setWord(wordName.value);
+const wordHint = $<HTMLSelectElement>("wordHint");
+wordHint.onchange = () => c.setWordHint(wordHint.value);
 for (const id of ["wordNot", "wordBit", "wordVery", "wordAll"]) {
   const b = $<HTMLButtonElement>(id);
   b.onclick = () => c.sayOfLine(Number(b.dataset.amount));
@@ -673,6 +675,7 @@ function amountWords(a: number, w: string): string {
 function drawWords(playing: boolean) {
   const w = c.wordLabel();
   if (document.activeElement !== wordName) wordName.value = w;
+  wordHint.value = c.wordHints()[0] ?? "";
   $("wordNot").textContent = `not ${w}`;
   $("worksGreat").textContent = `So ${w} it's good`;
   for (const id of ["wordNot", "wordBit", "wordVery", "wordAll", "worksNo", "worksYes", "worksGreat"]) ($(id) as HTMLButtonElement).disabled = !playing;
@@ -685,6 +688,7 @@ function drawWords(playing: boolean) {
   const parts: string[] = [];
   if (!st.answers) parts.push(`Say how ${w} a few lines are, or pick the most and least ${w} of three, and the model learns what you mean by it.`);
   else parts.push(`${st.answers} answer${st.answers === 1 ? "" : "s"} so far.`);
+  if (st.hint) parts.push(`What weighs more: ${st.hint}.`);
   if (st.held) parts.push(`Guessed ${st.held.right} of ${st.held.of} held back right (half is chance).`);
   if (st.goesWith.length) parts.push(`The more ${w} lines here tend to have ${st.goesWith.join(", ")}.`);
   if (st.playing !== null) parts.push(`This one: ${amountWords(st.playing, w)}, by its guess.`);
