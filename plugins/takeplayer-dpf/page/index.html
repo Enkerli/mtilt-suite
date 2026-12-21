@@ -199,6 +199,22 @@ body.tp-lib-off .tp-lib { display: none; }
         <ul class="lab-tags-now" id="cur-tags" aria-label="Its tags"></ul>
       </div>
       <p class="lab-hint" id="cur-where"></p>
+      <div class="row" role="group" aria-label="Words for this take">
+        <label class="lab-hint">A word for it <input id="cur-word" list="cur-word-list" placeholder="cheesy, sombre, muddy…" autocomplete="off" spellcheck="false"></label>
+        <datalist id="cur-word-list"></datalist>
+        <button type="button" class="lab-chip" id="cur-is">It is</button>
+        <button type="button" class="lab-chip" id="cur-isnt">It isn't</button>
+      </div>
+      <div class="row" role="group" aria-label="Compare with another">
+        <label class="lab-hint">Compare with <select id="cur-other"></select></label>
+        <button type="button" class="lab-chip" id="cur-more">This one is more so</button>
+        <button type="button" class="lab-chip" id="cur-less">That one is more so</button>
+        <button type="button" class="lab-chip" id="cur-same">About the same</button>
+      </div>
+      <div class="row">
+        <label class="lab-hint">Heard <input id="cur-setting" placeholder="on its own, under the sax soli…" autocomplete="off"></label>
+      </div>
+      <p class="lab-hint" id="cur-said" role="status"></p>
     </section>
     <div class="row" id="share-row" hidden>
       <button type="button" id="share-zip">Share this take as .zip</button>
