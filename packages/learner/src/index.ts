@@ -34,6 +34,10 @@ export {
   type ScoreModel, type ScoreLineOptions, type ScoreLineResult, type Shape,
 } from "./scoremodel.js";
 export { analyzeLine, describeAnalysis, type LineNote, type LineAnalysis } from "./lineanalysis.js";
+export {
+  playDrums, readDrumModel, looksLikeDrumModel, analyzeDrums, describeDrums, DRUM_MODEL_FORMAT,
+  type DrumModel, type DrumOptions, type DrumResult, type DrumHit, type DrumAnalysis,
+} from "./drummodel.js";
 export { playStyle, sampledSource, STYLE_SOURCE_BARS, type StyleTakeOptions } from "./style.js";
 export {
   DIMENSIONS, SIGNALS, SIGNAL_STRENGTH, CHOICE_LOG_FORMAT, CHOICE_LOG_V,

@@ -42,7 +42,9 @@ interface Spec {
   corpora?: string[];
 }
 
-interface Tensor { shape: number[]; data: Float32Array }
+export interface Tensor { shape: number[]; data: Float32Array }
+/** A GRU and its heads, as the trainers save them (PyTorch's state_dict names). */
+export interface Net { hidden: number; w: Record<string, Tensor> }
 
 /** A trained model, ready to play. */
 export interface ScoreModel {
@@ -56,7 +58,7 @@ export interface ScoreModel {
   check?: { x: number[][]; ivc: number[][]; ioi: number[]; iv: number[]; out: number[][][] } | null;
 }
 
-function fromBase64(b64: string): Uint8Array {
+export function fromBase64(b64: string): Uint8Array {
   if (typeof atob === "function") {
     const s = atob(b64);
     const out = new Uint8Array(s.length);
@@ -83,15 +85,21 @@ export function readScoreModel(json: unknown): ScoreModel {
   const m = o?.payload?.format === SCORE_MODEL_FORMAT ? o.payload : o?.format === SCORE_MODEL_FORMAT && o.weights ? o : null;
   if (!m) throw new Error("this isn't a score line model");
   if (m.version !== 1) throw new Error(`score line model version ${m.version} isn't one this GloriArp reads`);
+  const w = decodeWeights(m.weights, NEEDED);
+  return { name: m.name ?? o?.title ?? "Scores", spec: m.spec, hidden: m.hidden, w, trainedOn: m.trainedOn, heldOut: m.heldOut, check: m.check ?? null };
+}
+
+/** The named tensors of a saved model, decoded from base64 float32. */
+export function decodeWeights(weights: Record<string, { shape: number[]; data: string }> | undefined, names: string[]): Record<string, Tensor> {
   const w: Record<string, Tensor> = {};
-  for (const k of NEEDED) {
-    const t = m.weights?.[k];
+  for (const k of names) {
+    const t = weights?.[k];
     if (!t) throw new Error(`the model has no ${k}`);
     const bytes = fromBase64(t.data);
-    const f = new Float32Array(bytes.buffer, bytes.byteOffset, bytes.byteLength / 4);
-    w[k] = { shape: t.shape, data: Float32Array.from(f) };
+    const f = new Float32Array(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength));
+    w[k] = { shape: t.shape, data: f };
   }
-  return { name: m.name ?? o?.title ?? "Scores", spec: m.spec, hidden: m.hidden, w, trainedOn: m.trainedOn, heldOut: m.heldOut, check: m.check ?? null };
+  return w;
 }
 
 // ── The network ─────────────────────────────────────────────────────────────
@@ -110,7 +118,7 @@ function matvec(W: Tensor, x: ArrayLike<number>, r0: number, rows: number, out: 
 const sig = (v: number) => 1 / (1 + Math.exp(-v));
 
 /** One GRU step (PyTorch's gate order: reset, update, new). */
-export function gruStep(m: ScoreModel, x: ArrayLike<number>, h: ArrayLike<number>): Float64Array {
+export function gruStep(m: Net, x: ArrayLike<number>, h: ArrayLike<number>): Float64Array {
   const H = m.hidden;
   const gi = new Float64Array(3 * H), gh = new Float64Array(3 * H);
   for (let i = 0; i < 3 * H; i++) { gi[i] = m.w["gru.bias_ih_l0"]!.data[i]!; gh[i] = m.w["gru.bias_hh_l0"]!.data[i]!; }
@@ -126,7 +134,7 @@ export function gruStep(m: ScoreModel, x: ArrayLike<number>, h: ArrayLike<number
   return out;
 }
 
-function linear(m: ScoreModel, name: string, x: ArrayLike<number>): Float64Array {
+export function linear(m: Net, name: string, x: ArrayLike<number>): Float64Array {
   const W = m.w[`${name}.weight`]!, b = m.w[`${name}.bias`]!;
   const out = Float64Array.from(b.data);
   matvec(W, x, 0, W.shape[0]!, out);
