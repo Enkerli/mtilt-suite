@@ -1,4 +1,4 @@
-# mtilt.ca: Apache settings for the suite's own host (Koumbit shared hosting,
+# www.mtilt.ca: Apache settings for the suite's own host (Koumbit shared hosting,
 # AlternC). deploy-pages.yml uploads this file as /.htaccess beside the site;
 # it lives here, not in docs/, so GitHub Pages never serves it.
 #
@@ -15,16 +15,24 @@ Options -Indexes
 DirectoryIndex index.html
 AddDefaultCharset utf-8
 
-# ── HTTPS, and one name ────────────────────────────────────────────────────
-# Only once Let's Encrypt has issued the certificate (HOSTING.md step 3):
+# ── HTTPS, and one name: www.mtilt.ca ─────────────────────────────────────
+# Only once Let's Encrypt has issued the certificate (HOSTING.md step 2):
 # before that, this redirect would send every visitor to a page that fails.
+#
+# The suite's address is https://www.mtilt.ca, not the bare name. Koumbit's
+# AlternC panel sets the bare mtilt.ca up as its own automatic redirect to
+# https://www.mtilt.ca and won't let it serve this folder (found 2026-12-21;
+# HOSTING.md, "Why www"). So requests for the bare name never reach this file,
+# and these rules only ever see www. Both rules send to www, never to the bare
+# name, so nothing here can bounce a visitor back against AlternC's redirect.
+# The second rule is there for a host that does pass the bare name through.
 <IfModule mod_rewrite.c>
   RewriteEngine On
   RewriteCond %{HTTPS} !=on
   RewriteCond %{HTTP:X-Forwarded-Proto} !=https
-  RewriteRule ^ https://mtilt.ca%{REQUEST_URI} [R=301,L]
-  RewriteCond %{HTTP_HOST} ^www\.mtilt\.ca$ [NC]
-  RewriteRule ^ https://mtilt.ca%{REQUEST_URI} [R=301,L]
+  RewriteRule ^ https://www.mtilt.ca%{REQUEST_URI} [R=301,L]
+  RewriteCond %{HTTP_HOST} ^mtilt\.ca\.?(:\d+)?$ [NC]
+  RewriteRule ^ https://www.mtilt.ca%{REQUEST_URI} [R=301,L]
 </IfModule>
 
 # ── Types the default Debian config may not know ──────────────────────────

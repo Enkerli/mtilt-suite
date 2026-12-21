@@ -15,7 +15,7 @@
  * doclink, download, note, footer, page.
  *
  * The Download section's links come from docs/downloads.json when it exists: a
- * copy of https://mtilt.ca/downloads/latest.json, which enkerli-juce's
+ * copy of https://www.mtilt.ca/downloads/latest.json, which enkerli-juce's
  * tools/downloads-site writes beside the installers and deploy-pages.yml
  * fetches just before running this. Without it (a fresh checkout, or before the
  * host is set up) the section says where the installers are instead, so the
