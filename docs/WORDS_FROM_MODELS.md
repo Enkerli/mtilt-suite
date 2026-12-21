@@ -22,6 +22,31 @@ flavour of just about any musicking material.)"*
 - **Checked only against Alex's own answers**, on comparisons held back from fitting, against a version built on
   the named measures, and by listening blind to less, as is, more and all in. No scripted raters this time.
 
+## Built: cheesy in GloriArp (2026-12-21)
+
+Alex picked cheesy to start. In GloriArp, with *Lines from public-domain scores* playing, the word box under the
+theory sliders has:
+
+- **This line is** *not cheesy*, *a bit*, *very* or *all in*: an amount said of the line playing.
+- **Does this much work here?** *No*, *Yes*, *So cheesy it's good*: kept apart from the amount.
+- **Most cheesy** and **Least cheesy** on each of the three lines *Offer three* shows: two comparisons each.
+- **Steer**, from *less* to *all in*: GloriArp plays 10 lines (20 for all in), reads each in the model's terms,
+  and plays the one at the slider's place along the word. The line's record names the word and the place.
+- Under them, what the word has learned: how many answers, how many answers held back it guessed right (each left
+  out in turn; half is chance), what goes with the word in the analysis, and its guess for the line playing.
+
+The word field takes any word; the suite's list (`words.ts`) offers cheesy, meandering, childish, sombre,
+unsettled and the others said of lines, in English or French. Each word keeps its own answers. Answers are word
+choices in the suite's choice format, saved with the session and with *Save these choices*, with the line each was
+said of, so the word can be fitted again on a newer model.
+
+Code: `packages/learner/src/wordmodel.ts` (reading a line, fitting, held-back check, explaining, picking along
+the word), and the score model now reads a line as it plays it (`read: true`), which costs almost nothing. Steering
+20 lines of 16 bars takes under a second with a full-size model.
+
+The test in `wordmodel.test.ts` uses a made-up listener (cheesy as "high"), so it proves the plumbing only. Whether
+cheesy works is for Alex's answers to show.
+
 ## What a word is made of
 
 For each line (or groove), three things the model already computes:

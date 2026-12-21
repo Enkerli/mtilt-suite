@@ -181,6 +181,10 @@ subdivision (sixteenths or triplets), so lines stay on the beat. Both kinds of r
 model, part, seed, length and chords, so it can be played again for tuning the
 model to the musicker's choices; *Save these choices* keeps them.
 
+**A word for the lines** (2026-12-21, [WORDS_FROM_MODELS.md](WORDS_FROM_MODELS.md)). Say how cheesy (or
+any word) the line playing is, whether that much works, or pick the most and least cheesy of three; the word
+is fitted on what the model learned, and *Steer* plays lines from less of it to all in.
+
 ## Beats from the Groove dataset
 
 Added 2026-12-21, after Alex asked for drumbeats using several parts of a kit.
