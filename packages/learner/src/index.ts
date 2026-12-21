@@ -61,3 +61,4 @@ export {
   type Dimension, type Signal, type ChoiceOption, type ChoiceContext, type Choice, type ChoiceSpan, type ChoiceLog,
   type ProfileOptions, type OptionScore, type WrapChoiceLogOptions,
 } from "./choice.js";
+export * from "./wordmodel.js";
