@@ -1,0 +1,88 @@
+# Words on what the models learned: cheesy, muddy, meandering, all in
+
+*Plan, 2026-12-21. Alex: "For motif curation and model training, we should probably use some word labels similar
+to the ones we were trying to use before. Including neutral and negative labels like 'cheesy', 'muddy', 'childish',
+'meandering', 'sombre', 'unsettled', etc. … I could rate some patterns as 'cheesier' than others and use such ratings
+to decrease the cheesiness… or go 'all in' and create something really cheesy, so cheesy that it's good. (Besides,
+I've noticed that a cheesy melody could serve a cool arrangement and that much of the full context can enhance the
+flavour of just about any musicking material.)"*
+
+## In short
+
+- **A word is a direction in what a model has learned**, fitted to Alex's comparisons, not a weighting of measures I
+  picked. The first round of words ([DESCRIPTORS.md](DESCRIPTORS.md)) failed because each word could only mean
+  something on my feature lists ([LOCAL_MODEL_METHOD.md](LOCAL_MODEL_METHOD.md)). The score line model and the drum
+  model now learn from real music, so their inner state holds what real lines and grooves share.
+- **Two things per answer: how much, and whether it works.** "So cheesy it's good" is a lot of cheese that works.
+  Each word gets an amount (from "cheesier than" comparisons) and, separately, whether that amount works here.
+- **A label belongs to a piece in a context.** The same melody over its chords alone, or inside an arrangement, is
+  two answers. The context is saved with the answer, and a word can learn that context changes it.
+- **Steering runs from less to all in.** One slider per word: less of it, as the model plays, more, and all in
+  (past anything rated so far). First by choosing among many candidates, then by nudging each note as it is played.
+- **Checked only against Alex's own answers**, on comparisons held back from fitting, against a version built on
+  the named measures, and by listening blind to less, as is, more and all in. No scripted raters this time.
+
+## What a word is made of
+
+For each line (or groove), three things the model already computes:
+
+1. **Its learned state.** The score model's GRU reads the line note by note; the average of its state over the
+   line, and its state at the end, describe the line in the model's own terms (192 numbers). The drum model does
+   the same per bar.
+2. **How surprising it is to the model**, note by note: the bits per interval the composer test now reports, as a
+   curve. Very low surprise throughout may go with "cheesy" or "childish"; high surprise that never settles may go
+   with "meandering" or "unsettled". These are guesses for Alex's answers to confirm or not, not definitions.
+3. **The analysis GloriArp already shows** (density, leaps and returns, syncopation, chord tones, motifs). It is
+   kept for explaining a word ("cheesier lines here tend to land on chord tones on the beat"), never for fitting it.
+
+A word's score is a weighted sum over (1) and (2), pulled toward zero so that a few answers make no strong
+claims, fitted by Bradley-Terry to "which is more X" answers, as in the first round. The difference is what it is
+fitted on.
+
+## The answers
+
+| Question | Saved as | Teaches |
+|---|---|---|
+| Which is cheesier? (two, or the most of three) | a comparison, with both items and the context | the amount |
+| Is this cheesy? Not at all / a bit / very / all in | a rating | the amount, and where "all in" sits |
+| Does it work, this cheesy, here? | yes / no / so much it's good | whether that amount works in that context |
+| "Too many leaps", "less like a nursery rhyme" | a remark in Alex's words, kept as written | a hint to check against later answers, and a new question to ask |
+
+The ecosystem task makes Take Player the place to label library items, and defines the label format in the
+library (branch `ecosystem/map`). This side reads labels from there and needs, per answer: the item or items,
+the word, the kind of answer above, the context (the item alone over its chords, with a groove, in an arrangement,
+named by library item), when, and who. Answers stay private to the musicker, like the rest of their library.
+
+A word's definition in the glossary can then carry its examples: the items Alex rated most and least cheesy, and
+the ones that were "so cheesy it's good".
+
+## Steering
+
+- **Choosing among candidates** (works now, on both models): play many lines or grooves, score each for the word,
+  and offer the ones at the slider's place. "All in" offers ones beyond the highest Alex has rated, and says so.
+- **Nudging each note** (next): because the score is a weighted sum over the model's state, each candidate next
+  note can be scored by how it moves the line along the word, and the sampler leans that way, as the theory nudges
+  do now. That reaches "all in" without generating hundreds of lines.
+- **Tuning the model** (later): when there are enough answers, tune the model itself toward Alex's keeps, skips and
+  word answers (preference tuning, as NotaGen does after its pretraining), always checked against the composer test
+  so it doesn't forget real music.
+
+## Checks
+
+- **Held-back answers:** fit on most of Alex's comparisons, predict the rest. Report against chance and against the
+  same fit on the named analysis, so we learn whether the model's state actually carries the word.
+- **Listening blind:** for one word, four lines over the same chords (less, as played, more, all in) in a shuffled
+  order; Alex orders them. If his order matches the slider's, the word works; if not, his order becomes answers.
+- **One word at a time, properly**, before the next. The first round's breadth (a new word every hour) meant no
+  word was ever heard enough.
+
+## Words to start with
+
+| Word | Where | Notes |
+|---|---|---|
+| cheesy | melody lines | Alex's own example, with both directions; amount and whether it works are clearly separate |
+| meandering | melody lines | likely tied to surprise that never returns; a good test of (2) |
+| unsettled, sombre | melody and bass | likely tied to mode and to how lines end, so context matters |
+| childish | melody lines | may sit close to cheesy; held-back answers will tell whether they differ |
+| muddy | bass and arrangements | mostly about register and spacing in the arrangement, so it waits for arrangement context |
+| (Alex's words) | grooves | the drum model gives the same three things per bar |
