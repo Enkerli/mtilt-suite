@@ -68,9 +68,12 @@ jobs:
       # section says where the installers are instead of linking to nothing.
       # -L follows a host-level redirect (AlternC sends the bare mtilt.ca to
       # www) instead of saving the redirect page as if it were the list.
+      # The shared host can be slow to answer a new connection (run
+      # 50922091716 timed out three times at 20 s while the upload job, a few
+      # minutes later, got through), so it waits longer and retries more.
       - name: Fetch the list of installers from www.mtilt.ca
         run: |
-          curl -fsSL --max-time 20 --retry 2 "${{ vars.MTILT_SITE_URL || 'https://www.mtilt.ca' }}/downloads/latest.json" -o docs/downloads.json \
+          curl -fsSL --connect-timeout 45 --max-time 120 --retry 5 --retry-delay 10 --retry-all-errors "${{ vars.MTILT_SITE_URL || 'https://www.mtilt.ca' }}/downloads/latest.json" -o docs/downloads.json \
             && echo "listing $(jq '.files | length' docs/downloads.json) installers" \
             || { rm -f docs/downloads.json; echo "no installers list on www.mtilt.ca yet; the Download section shows its pending text"; }
       - name: Build site from docs/site.md
