@@ -1534,8 +1534,10 @@ describe("words for grooves on the beats", () => {
     expect(c.grooveTerms()).toContain("pushing");
     c.sayOfGroove(0.67);
     expect(c.ui.wordAnswers.at(-1)).toMatchObject({ signal: "word", word: "laid back", amount: 0.67, dimension: "rhythm" });
+    // One answer is too few to learn from, so steering starts from where the lexicon puts laid back.
     c.steerGrooveWord(1);
-    expect(c.ui.grooveWordSteer).toBeNull();
+    expect(c.grooveSteered).toMatchObject({ word: "laid back", carried: "lexicon" });
+    c.steerGrooveWord(null);
     // A listener for the test: laid back means a late snare. Plumbing only.
     for (let k = 0; k < 5; k++) {
       c.offerGrooves();
@@ -1670,6 +1672,40 @@ describe("shared axes: a word carried from grooves to lines", () => {
     expect([...doc.querySelectorAll("#tasteLines button")].map((b) => b.textContent)).toContain("umami");
     expect(doc.querySelectorAll("#tasteGrooves button")).toHaveLength(8);
     dom.window.close();
+  });
+
+  it("learns from the whole lexicon: a term starts from its place there, then from what its relatives learned", () => {
+    const h = fakeHost();
+    const c = new Controller(h);
+    c.now = () => new Date(2026, 11, 21, 15, 0);
+    c.receive("gloriarpSession", { settings: {}, ui: { progression: "C | Am | F | G7", bars: 4, rounds: 1, keepTakes: false }, live: null, pending: [], clip: null });
+    c.setMode("melody");
+    c.receive("enkerliLibrary", { dir: "/lib", items: [scoreEntry] });
+    c.chooseScoreModel(scoreEntry.file);
+    c.receive("enkerliLibraryItem", { file: scoreEntry.file, text: JSON.stringify(scores) });
+    expect(c.lineTerms()).toContain("modal interchange");
+    c.setWord("froid");
+    expect(c.ui.word).toBe("cold");
+    expect(c.axesWords("line")).toMatchObject({ from: "lexicon", here: [] });
+    c.steerWord(1);
+    expect(c.steered).toMatchObject({ word: "cold", carried: "lexicon" });
+    // A listener for the test: "warm" lines are the lowest. Plumbing only.
+    c.setWord("warm");
+    const height = (o: { result: { line: Array<{ pitch: number }> } }) => o.result.line.reduce((a, n) => a + n.pitch, 0) / o.result.line.length;
+    for (let k = 0; k < 5; k++) {
+      c.offerLines();
+      const hs = c.offers.map(height);
+      c.wordPick(hs.indexOf(Math.min(...hs)), true);
+      c.wordPick(hs.indexOf(Math.max(...hs)), false);
+    }
+    expect(c.axesWords("line").here.length).toBeGreaterThan(0);
+    c.setWord("cold");
+    expect(c.axesWords("line")).toMatchObject({ from: "related", via: ["not warm"] });
+    const book = c.book();
+    expect(book.length).toBeGreaterThan(150);
+    expect(book.find((e) => e.id === "modal interchange")).toMatchObject({ kind: "technical", fr: "emprunt modal" });
+    expect(book.find((e) => e.id === "cinematic")!.sources.length).toBe(3);
+    expect(book.find((e) => e.id === "pad")!.kind).toBe("functional");
   });
 
   it("keeps a word book: what was said, where it sits on the axes, and a word to pick from it", async () => {

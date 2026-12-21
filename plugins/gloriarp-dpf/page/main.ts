@@ -2,7 +2,7 @@
  * The GloriArp page: a mode switch, Listen and Play, what to play over, and
  * the take's few knobs. Everything it does goes through controller.ts.
  */
-import { MODES, WORDS, type Mode, type ScoreLineResult, type DrumResult, describeAxes, type Axes } from "@enkerli/learner";
+import { MODES, type Mode, type ScoreLineResult, type DrumResult, describeAxes, type Axes } from "@enkerli/learner";
 import { createGlobalCluster } from "@enkerli/ui/global-cluster";
 import { resolvedTheme, setTheme as applyTheme } from "@enkerli/ui/theme";
 import { createTransport, bindPlayKey } from "@enkerli/ui/transport";
@@ -150,7 +150,7 @@ const shapeInputs = SHAPES.map((k) => [k, $<HTMLInputElement>(`shape-${k}`)] as 
 for (const [k, el] of shapeInputs) el.onchange = () => c.setShape(k, Number(el.value));
 $("offerLines").onclick = () => c.offerLines();
 const wordName = $<HTMLInputElement>("wordName"), wordSteer = $<HTMLInputElement>("wordSteer"), wordSteerOn = $<HTMLInputElement>("wordSteerOn");
-$("wordList").replaceChildren(...WORDS.filter((w) => w.about.includes("line")).map((w) => new Option(w.en, w.en)));
+$("wordList").replaceChildren(...c.lineTerms().map((w) => new Option(w, w)));
 wordName.onchange = () => c.setWord(wordName.value);
 const wordHint = $<HTMLSelectElement>("wordHint");
 wordHint.onchange = () => c.setWordHint(wordHint.value);
@@ -709,14 +709,20 @@ function amountWords(a: number, w: string): string {
  * The shared axes in words: where the one playing sits among those heard, what
  * the word goes with here, and what it carries from the other dimension.
  */
-function axesParts(dim: "line" | "groove", w: string, ax: { here: string[]; carried: string[]; from: string | null }, now: Axes | null, chords: string[]): string[] {
+function axesParts(dim: "line" | "groove", w: string, ax: { here: string[]; carried: string[]; from: string | null; via: string[] }, now: Axes | null, chords: string[]): string[] {
   const kind = dim === "line" ? "lines" : "grooves", other = dim === "line" ? "grooves" : "lines";
   const out: string[] = [];
   const at = now ? describeAxes(now) : [];
   if (at.length) out.push(`On the shared axes, this one is ${at.join(", ")} next to the ${kind} heard.`);
   if (chords.length) out.push(`Its chords: ${chords.join(", ")}.`);
   if (ax.here.length) out.push(`Here, ${w} goes with ${ax.here.join(", ")}.`);
-  if (ax.carried.length && ax.from === "studies") out.push(ax.here.length
+  if (ax.carried.length && ax.from === "related") out.push(ax.here.length
+    ? `Related words (${ax.via.join(", ")}) put ${w} at ${ax.carried.join(", ")}.`
+    : `Guessing from related words (${ax.via.join(", ")}): ${ax.carried.join(", ")}; your answers here take over as they come.`);
+  else if (ax.carried.length && ax.from === "lexicon") out.push(ax.here.length
+    ? `The lexicon puts ${w} at ${ax.carried.join(", ")}.`
+    : `Starting from where the lexicon puts ${w} (${ax.carried.join(", ")}); your answers here take over as they come.`);
+  else if (ax.carried.length && ax.from === "studies") out.push(ax.here.length
     ? `Studies of sound and taste put ${w} at ${ax.carried.join(", ")}.`
     : `Starting from what studies of sound and taste find ${w} to be (${ax.carried.join(", ")}); your answers here take over as they come.`);
   else if (ax.carried.length) out.push(ax.here.length
@@ -724,6 +730,8 @@ function axesParts(dim: "line" | "groove", w: string, ax: { here: string[]; carr
     : `Guessing from what ${w} means for ${other} (${ax.carried.join(", ")}); your answers here take over as they come.`);
   return out;
 }
+
+const GUESS_FROM: Record<string, string> = { studies: "studies of taste", related: "related words", lexicon: "the lexicon", lines: "lines", grooves: "grooves" };
 
 /** The word book, drawn when open: words with answers in full, the rest as a list to pick from. */
 function drawBook() {
@@ -749,6 +757,7 @@ function drawBook() {
     const h = document.createElement("strong");
     h.textContent = name(e);
     const lines: string[] = [];
+    if (e.kind) lines.push(`${c.termKinds().find((k) => k.id === e.kind)!.label}.`);
     if (e.definition) lines.push(e.definition);
     else lines.push("Your own word.");
     const of = Object.entries(e.of).map(([d, n]) => `${n} about ${d === "rhythm" ? "grooves" : d === "line" ? "lines" : d}`);
@@ -759,8 +768,9 @@ function drawBook() {
     if (marks.length) lines.push(`Range so far: ${marks.join(", ")}.`);
     if (e.works.no + e.works.yes + e.works.great) lines.push(`Works here? ${e.works.yes} yes, ${e.works.no} no, ${e.works.great} so much it's good.`);
     if (e.settings.length) lines.push(`Said ${e.settings.map((s) => s.setting).join(", ")}.`);
-    if (e.lines.length) lines.push(`For lines it goes with ${e.lines.join(", ")}${e.guessed ? " (from studies)" : ""}.`);
-    if (e.grooves.length) lines.push(`For grooves it goes with ${e.grooves.join(", ")}${e.guessed ? " (from studies)" : ""}.`);
+    if (e.lines.length) lines.push(`For lines it goes with ${e.lines.join(", ")}.`);
+    if (e.grooves.length) lines.push(`For grooves it goes with ${e.grooves.join(", ")}.`);
+    if (e.sources.length) lines.push(`Found in: ${e.sources.join("; ")}.`);
     const alike = e.relatives.filter((x) => x.r > 0).map((x) => x.id), unlike = e.relatives.filter((x) => x.r < 0).map((x) => x.id);
     if (alike.length) lines.push(`Orders things like ${alike.join(", ")}.`);
     if (unlike.length) lines.push(`Orders things the other way from ${unlike.join(", ")}.`);
@@ -769,15 +779,23 @@ function drawBook() {
     card.append(h, p, use("line", e.id, "Use for lines"), use("groove", e.id, "Use for grooves"));
     return card;
   });
-  const more = document.createElement("p");
-  more.className = "muted";
-  more.append(rest.length ? `Not said yet (${rest.length}): ` : "");
-  rest.forEach((e, i) => {
-    const b = use(c.session.mode === "drums" ? "groove" : "line", e.id, name(e));
-    b.title = e.definition ?? "";
-    more.append(...(i ? [" ", b] : [b]));
+  // Not said yet: grouped by the kind of term (lexicon.ts), then the list's other words.
+  const groups = [...c.termKinds().map((k) => ({ label: k.label, about: k.about, xs: rest.filter((e) => e.kind === k.id) })),
+    { label: "Other words", about: "", xs: rest.filter((e) => !e.kind) }].filter((g) => g.xs.length);
+  const more = groups.map((g) => {
+    const p = document.createElement("p");
+    p.className = "muted bookGroup";
+    p.title = g.about;
+    p.append(`${g.label} (${g.xs.length}): `);
+    g.xs.forEach((e, i) => {
+      const b = use(c.session.mode === "drums" ? "groove" : "line", e.id, name(e));
+      b.title = e.definition ?? "";
+      p.append(...(i ? [" ", b] : [b]));
+    });
+    return p;
   });
-  list.replaceChildren(...cards, more);
+  if (rest.length) more.unshift(Object.assign(document.createElement("p"), { className: "muted", textContent: `Not said yet: ${rest.length} words, by kind. Hover one for what it tends to name; press it to use it.` }));
+  list.replaceChildren(...cards, ...more);
 }
 
 /** The word box: its buttons named for the word, the steering, and what the word has learned. */
@@ -804,7 +822,7 @@ function drawWords(playing: boolean) {
   if (st.playing !== null) parts.push(`This one: ${amountWords(st.playing, w)}, by its guess.`);
   parts.push(...axesParts("line", w, ax, c.axesNow("line"), c.chordsOnAxes()));
   const s = c.steered;
-  if (s) parts.push(s.beyond ? `Steering: the most ${w} of ${s.of} lines, past any you rated.` : `Steering: ${s.rank + 1} of ${s.of} lines, least to most ${w}${s.carried ? `, partly guessed from ${s.carried === "studies" ? "studies of taste" : s.carried}` : ""}.`);
+  if (s) parts.push(s.beyond ? `Steering: the most ${w} of ${s.of} lines, past any you rated.` : `Steering: ${s.rank + 1} of ${s.of} lines, least to most ${w}${s.carried ? `, partly guessed from ${GUESS_FROM[s.carried]}` : ""}.`);
   $("wordNote").textContent = parts.join(" ");
 }
 
@@ -831,7 +849,7 @@ function drawGrooveWords(playing: boolean) {
   if (st.playing !== null) parts.push(`This one: ${amountWords(st.playing, w)}, by its guess.`);
   parts.push(...axesParts("groove", w, ax, c.axesNow("groove"), []));
   const s = c.grooveSteered;
-  if (s) parts.push(s.beyond ? `Steering: the most ${w} of ${s.of} grooves, past any you rated.` : `Steering: ${s.rank + 1} of ${s.of} grooves, least to most ${w}${s.carried ? `, partly guessed from ${s.carried === "studies" ? "studies of taste" : s.carried}` : ""}.`);
+  if (s) parts.push(s.beyond ? `Steering: the most ${w} of ${s.of} grooves, past any you rated.` : `Steering: ${s.rank + 1} of ${s.of} grooves, least to most ${w}${s.carried ? `, partly guessed from ${GUESS_FROM[s.carried]}` : ""}.`);
   $("grooveWordNote").textContent = parts.join(" ");
 }
 

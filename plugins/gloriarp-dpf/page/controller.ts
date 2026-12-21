@@ -60,7 +60,7 @@ import {
   playDrums, readDrumModel, looksLikeDrumModel, analyzeDrums, describeDrums, type DrumModel, type DrumResult, type DrumAnalysis,
   playDrumsHolding, grooveOf, wrapGroove, heldFromPatternItem, qurveValues, contourLine, followContour, contourWords,
   type ScoreModel, type ScoreLineResult, type Shape, type LineAnalysis, type LineNote,
-  lineAxes, grooveAxes, chordAxes, percentiles, axisProfile, transferScore, profileSays, describeProfile, describeAxes, pickByScore, wordStandings, AXES, type Axes, TASTES, tasteOf, wordBook, type BookEntry,
+  lineAxes, grooveAxes, chordAxes, percentiles, axisProfile, transferScore, profileSays, describeProfile, describeAxes, pickByScore, wordStandings, AXES, type Axes, TASTES, tasteOf, wordBook, bookEntry, WORDS, type BookEntry, LEXICON, TERM_KINDS, findTerm, termId, termAxes, guessFromRelatives, termSources, type TermKind,
   readLineInModel, fitWord, HINTS, DEFAULT_HINTS, LINE_HINTS, GROOVE_HINT_NAMES, readGrooveInModel, explainGrooveWord, GROOVE_TERMS, type DrumHit, wordScore, wordAmount, heldBackAgreement, explainWord, pickAlong, sayWord, compareWord, findWord, wordId,
   type LineReading, type LineSetting, type WordFit,
   type Choice, type ChoiceContext, type Gate, type Shaping, type ShapedNote, type LoopClip, type LearnerTake, type CapturedBar, type LearnerModel, type GenerateResult, type LiveState, type Mode, type ReplayResult,
@@ -1549,7 +1549,7 @@ export class Controller {
   /** The line playing, by the id its choice records use. */
   private playingId = "";
   /** How the last line was steered along the word, for the page to say. */
-  steered: { word: string; at: number; of: number; rank: number; beyond: boolean; carried?: "lines" | "grooves" | "studies" } | null = null;
+  steered: { word: string; at: number; of: number; rank: number; beyond: boolean; carried?: "lines" | "grooves" | "studies" | "related" | "lexicon" } | null = null;
   /** Lines heard lately, read by the model: what the word's features are measured against. */
   private pool: LineReading[] = [];
   private readings = new Map<string, LineReading>();
@@ -1580,7 +1580,7 @@ export class Controller {
     const t = text.trim();
     if (!t) return;
     this.fitCache = null;
-    this.setUi({ word: wordId(t), wordSteer: null }, { retake: false });
+    this.setUi({ word: termId(t), wordSteer: null }, { retake: false });
   }
 
   /** The word fitted on what was said, read through the model now chosen; null until two answers. */
@@ -1895,11 +1895,17 @@ export class Controller {
    * the other dimension put it on the axes; else, for a taste or a texture, its
    * starting place from studies of sound and taste (taste.ts). Null otherwise.
    */
-  guessFor(id: string, dim: "line" | "rhythm"): { profile: Axes; from: "lines" | "grooves" | "studies" } | null {
-    const other = this.profileOf(id, dim === "line" ? "rhythm" : "line");
+  guessFor(id: string, dim: "line" | "rhythm"): { profile: Axes; from: "lines" | "grooves" | "studies" | "related" | "lexicon"; via?: string[] } | null {
+    const otherDim = dim === "line" ? "rhythm" : "line";
+    const other = this.profileOf(id, otherDim);
     if (other) return { profile: other, from: dim === "line" ? "grooves" : "lines" };
     const t = tasteOf(id);
-    return t ? { profile: t.prior, from: "studies" } : null;
+    if (t) return { profile: t.prior, from: "studies" };
+    // The lexicon (lexicon.ts): what its near-synonyms and opposites have learned, then its own starting place.
+    const rel = guessFromRelatives(id, (r) => this.profileOf(r, dim) ?? this.profileOf(r, otherDim));
+    if (rel && profileSays(rel.profile, 0.2)) return { profile: rel.profile, from: "related", via: rel.via };
+    const ax = termAxes(id);
+    return ax ? { profile: ax, from: "lexicon" } : null;
   }
 
   /**
@@ -1907,13 +1913,25 @@ export class Controller {
    * answered first, and where it sits on the shared axes for lines and for
    * grooves, from the answers (or, for a taste with none, from studies).
    */
-  book(): Array<BookEntry & { lines: string[]; grooves: string[]; guessed: boolean }> {
-    return wordBook(this.ui.wordAnswers).map((e) => {
+  book(): Array<BookEntry & { lines: string[]; grooves: string[]; guessed: boolean; kind: TermKind | null; sources: string[] }> {
+    const listed = wordBook(this.ui.wordAnswers);
+    const have = new Set(listed.map((e) => e.id));
+    const more = LEXICON.filter((x) => !have.has(x.id)).map((x) => ({ ...bookEntry(this.ui.wordAnswers, x.id), id: x.id, en: x.en, ...(x.fr ? { fr: x.fr } : {}), definition: x.gloss, own: false }));
+    return [...listed, ...more].map((e) => {
+      const term = findTerm(e.id);
       const l = this.profileOf(e.id, "line"), g = this.profileOf(e.id, "rhythm");
-      const t = !l && !g ? tasteOf(e.id) : null;
-      return { ...e, lines: l ? describeProfile(l) : t ? describeProfile(t.prior) : [], grooves: g ? describeProfile(g) : t ? describeProfile(t.prior) : [], guessed: !!t };
+      const gl = l ? null : this.guessFor(e.id, "line"), gg = g ? null : this.guessFor(e.id, "rhythm");
+      const say = (p: Axes | null, guess: { profile: Axes } | null) => (p ? describeProfile(p) : guess ? describeProfile(guess.profile, 0.2) : []);
+      return {
+        ...e, ...(e.definition ? {} : term ? { definition: term.gloss } : {}),
+        lines: say(l, gl), grooves: say(g, gg), guessed: (!l && !!gl) || (!g && !!gg),
+        kind: term?.kind ?? null, sources: term ? termSources(term).map((s) => s.cite.split(":")[0]!) : [],
+      };
     });
   }
+
+  /** The kinds of term, for grouping the book. */
+  termKinds(): typeof TERM_KINDS { return TERM_KINDS; }
 
   /** Makes a word from the book the word for lines or for grooves. */
   useWord(dim: "line" | "groove", id: string): void {
@@ -1976,23 +1994,32 @@ export class Controller {
   }
 
   /** What a word means on the axes here, and what it carries from the other dimension, in words. */
-  axesWords(dim: "line" | "groove"): { here: string[]; carried: string[]; from: "lines" | "grooves" | "studies" | null } {
+  axesWords(dim: "line" | "groove"): { here: string[]; carried: string[]; from: "lines" | "grooves" | "studies" | "related" | "lexicon" | null; via: string[] } {
     const id = wordId(dim === "line" ? this.ui.word : this.ui.grooveWord);
     const here = this.profileOf(id, dim === "line" ? "line" : "rhythm");
     const guess = this.guessFor(id, dim === "line" ? "line" : "rhythm");
-    return { here: here ? describeProfile(here) : [], carried: guess ? describeProfile(guess.profile) : [], from: guess?.from ?? null };
+    return { here: here ? describeProfile(here) : [], carried: guess ? describeProfile(guess.profile, 0.2) : [], from: guess?.from ?? null, via: guess?.via ?? [] };
   }
 
   // ── Words for grooves (drumwords.ts) ────────────────────────────────────
 
   private playingGrooveId = "";
-  grooveSteered: { word: string; at: number; of: number; rank: number; beyond: boolean; carried?: "lines" | "grooves" | "studies" } | null = null;
+  grooveSteered: { word: string; at: number; of: number; rank: number; beyond: boolean; carried?: "lines" | "grooves" | "studies" | "related" | "lexicon" } | null = null;
   private groovePool: LineReading[] = [];
   private grooveReadings = new Map<string, LineReading>();
   private grooveFitCache: { key: string; fit: WordFit | null } | null = null;
 
   /** Groove terms to offer: the suite's words said of rhythm and grooves, and the usual terms. */
-  grooveTerms(): string[] { return [...GROOVE_TERMS]; }
+  grooveTerms(): string[] {
+    const more = LEXICON.filter((x) => x.of.includes("groove") || x.of.includes("rhythm")).map((x) => x.en);
+    return [...new Set([...GROOVE_TERMS, ...more])];
+  }
+
+  /** Words to offer for lines: the word list's and the lexicon's that can be said of lines or chords. */
+  lineTerms(): string[] {
+    const more = LEXICON.filter((x) => x.of.includes("line") || x.of.includes("chords")).map((x) => x.en);
+    return [...new Set([...WORDS.filter((w) => w.about.includes("line")).map((w) => w.en), ...more])];
+  }
 
   private grooveReading(r: DrumResult): LineReading {
     return readGrooveInModel(this.drumModel!, r, this.ui.bars);
@@ -2011,7 +2038,7 @@ export class Controller {
     const t = text.trim();
     if (!t) return;
     this.grooveFitCache = null;
-    this.setUi({ grooveWord: wordId(t), grooveWordSteer: null }, { retake: false });
+    this.setUi({ grooveWord: termId(t), grooveWordSteer: null }, { retake: false });
   }
 
   grooveWordHints(): string[] {
