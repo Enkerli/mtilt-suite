@@ -51,6 +51,7 @@ on it is written in [site.md](site.md) and built with `npm run build-site`.*
 | [../CLAUDE.md](../CLAUDE.md), [../BUILD.md](../BUILD.md), [../CONVENTIONS.md](../CONVENTIONS.md) | House rules, every build command, conventions |
 | [INVENTORY.md](INVENTORY.md) | Every tool, package, command and module, one line each (checked by `npm run check-inventory`) |
 | [SUITE_MAP.md](SUITE_MAP.md) | How the pieces fit together, with their plugin codes |
+| [ECOSYSTEM.md](ECOSYSTEM.md) | What each piece makes, takes and learns; a shared vocabulary for lines, motifs, patterns and grooves; four integration directions (plan, 12-21) |
 | [LIBRARY_SPEC.md](LIBRARY_SPEC.md) | The library and take formats, in full |
 | [HEADLESS.md](HEADLESS.md) | What runs with no window, and the `msuite` commands |
 | [DPF_MIGRATION.md](DPF_MIGRATION.md), [JUCE_INDEPENDENCE.md](JUCE_INDEPENDENCE.md) | The two plugin frameworks |
