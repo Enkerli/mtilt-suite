@@ -1584,3 +1584,49 @@ describe("words for grooves on the beats", () => {
     dom.window.close();
   });
 });
+
+describe("shared axes: a word carried from grooves to lines", () => {
+  const read = (f: string) => JSON.parse(readFileSync(join(__dirname, "../../../packages/learner/src/fixtures", f), "utf8"));
+  const drums = { envelope: "enkerli-library-item", envelopeVersion: 1, id: "beef1234", kind: "style-model", format: "drum-groove-model", title: "Grooves test", savedAt: "", payload: read("drum-grooves-tiny.json") };
+  const drumEntry = { file: "grooves-test-beef1234.json", id: "beef1234", kind: "style-model", format: "drum-groove-model", title: "Grooves test", savedAt: "", facets: { bars: 40 } };
+  const scores = { envelope: "enkerli-library-item", envelopeVersion: 1, id: "abcd1234", kind: "style-model", format: "score-line-model", title: "Scores test", savedAt: "", payload: read("score-lines-tiny.json") };
+  const scoreEntry = { file: "scores-test-abcd1234.json", id: "abcd1234", kind: "style-model", format: "score-line-model", title: "Scores test", savedAt: "", facets: { lines: 94 } };
+
+  it("places a groove word on the axes, then guesses with it for lines until answers there take over", () => {
+    const h = fakeHost();
+    const c = new Controller(h);
+    c.now = () => new Date(2026, 11, 21, 12, 0);
+    c.receive("gloriarpSession", { settings: {}, ui: { progression: "C | Am | F | G7", bars: 4, rounds: 1, keepTakes: false }, live: null, pending: [], clip: null });
+    c.setMode("drums");
+    c.receive("enkerliLibrary", { dir: "/lib", items: [drumEntry, scoreEntry] });
+    c.chooseDrumModel(drumEntry.file);
+    c.receive("enkerliLibraryItem", { file: drumEntry.file, text: JSON.stringify(drums) });
+    c.setGrooveWord("bright");
+    // A listener for the test: "bright" grooves have the most hats and cymbals. Plumbing only.
+    const high = (o: { result: { hits: Array<{ voice: number }> } }) => o.result.hits.filter((x) => [2, 3, 6, 7, 8].includes(x.voice)).length / Math.max(1, o.result.hits.length);
+    for (let k = 0; k < 5; k++) {
+      c.offerGrooves();
+      const hs = c.drumOffers.map(high);
+      c.grooveWordPick(hs.indexOf(Math.max(...hs)), true);
+      c.grooveWordPick(hs.indexOf(Math.min(...hs)), false);
+    }
+    expect(c.axesWords("groove").here[0]).toBe("bright");
+    expect(c.axesNow("groove")).not.toBeNull();
+
+    c.setMode("melody");
+    c.chooseScoreModel(scoreEntry.file);
+    c.receive("enkerliLibraryItem", { file: scoreEntry.file, text: JSON.stringify(scores) });
+    c.setWord("bright");
+    const ax = c.axesWords("line");
+    expect(ax.here).toEqual([]);
+    expect(ax.carried[0]).toBe("bright");
+    expect(c.chordsOnAxes().length).toBeGreaterThanOrEqual(0);
+    // No answers about lines, yet it steers: the guess from grooves.
+    c.steerWord(0);
+    expect(c.steered).toMatchObject({ word: "bright", carried: true, rank: 0 });
+    const low = c.axesNow("line")!.bright;
+    c.steerWord(1);
+    expect(c.steered).toMatchObject({ carried: true, of: 20, rank: 19 });
+    expect(c.axesNow("line")!.bright).toBeGreaterThan(low);
+  });
+});

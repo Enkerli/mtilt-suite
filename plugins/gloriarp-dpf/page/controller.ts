@@ -60,6 +60,7 @@ import {
   playDrums, readDrumModel, looksLikeDrumModel, analyzeDrums, describeDrums, type DrumModel, type DrumResult, type DrumAnalysis,
   playDrumsHolding, grooveOf, wrapGroove, heldFromPatternItem, qurveValues, contourLine, followContour, contourWords,
   type ScoreModel, type ScoreLineResult, type Shape, type LineAnalysis, type LineNote,
+  lineAxes, grooveAxes, chordAxes, percentiles, axisProfile, transferScore, profileSays, describeProfile, describeAxes, pickByScore, wordStandings, AXES, type Axes,
   readLineInModel, fitWord, HINTS, DEFAULT_HINTS, LINE_HINTS, GROOVE_HINT_NAMES, readGrooveInModel, explainGrooveWord, GROOVE_TERMS, type DrumHit, wordScore, wordAmount, heldBackAgreement, explainWord, pickAlong, sayWord, compareWord, findWord, wordId,
   type LineReading, type LineSetting, type WordFit,
   type Choice, type ChoiceContext, type Gate, type Shaping, type ShapedNote, type LoopClip, type LearnerTake, type CapturedBar, type LearnerModel, type GenerateResult, type LiveState, type Mode, type ReplayResult,
@@ -1338,18 +1339,23 @@ export class Controller {
       let r = playAt(this.ui.seed);
       this.steered = null;
       const f = this.ui.wordSteer !== null ? this.wordFit() : null;
-      if (f && this.ui.wordSteer !== null) {
+      const carried = this.ui.wordSteer !== null ? this.profileOf(wordId(this.ui.word), "rhythm") : null;
+      if ((f || carried) && this.ui.wordSteer !== null) {
         // Steering along the word: many lines, and the one at the slider's place along it.
-        // All in tries twice as many and takes the most so.
+        // All in tries twice as many and takes the most so. With answers for grooves only,
+        // or few for lines, the word's place on the shared axes guesses for lines.
         const n = this.ui.wordSteer >= 0.95 ? 20 : 10;
         const cands = Array.from({ length: n }, (_, j) => {
           const res = j === 0 ? r : playAt(((this.ui.seed * 131 + j * 7919) % 99991) + 1);
-          return { res, reading: this.readingOf(res) };
+          return { res, reading: this.readingOf(res), axes: lineAxes(res.line) };
         });
         this.pool = cands.map((x) => x.reading);
-        const got = pickAlong(f, cands, this.ui.wordSteer);
+        this.noteAxes("line", cands.map((x) => x.axes));
+        const answers = this.ui.wordAnswers.filter((c) => c.signal === "word" && c.word === wordId(this.ui.word) && c.dimension === "line").length;
+        const got = this.steerPick(cands, this.ui.wordSteer, f ? (c) => wordScore(f, c.reading) : null,
+          carried ? (c) => transferScore(carried, percentiles(c.axes, this.lineAxesPool)) : null, answers);
         r = got.pick.res;
-        this.steered = { word: f.word, at: this.ui.wordSteer, of: n, rank: got.rank, beyond: got.score > f.top };
+        this.steered = { word: wordId(this.ui.word), at: this.ui.wordSteer, of: n, rank: got.rank, beyond: !!f && !carried && wordScore(f, got.pick.reading) > f.top, carried: !!carried };
       }
       this.take = this.scored = r;
       this.lastLoop = r.loop;
@@ -1471,6 +1477,7 @@ export class Controller {
         return { label, seed: p.seed, morph: p.morph, result, analysis: analyzeLine(result.line), id };
       });
       this.pool = [...this.pool, ...this.offers.map((o) => this.readingOf(o.result))].slice(-48);
+      this.noteAxes("line", this.offers.map((o) => lineAxes(o.result.line)));
       this.message = "";
     } catch (e) {
       this.offers = [];
@@ -1541,7 +1548,7 @@ export class Controller {
   /** The line playing, by the id its choice records use. */
   private playingId = "";
   /** How the last line was steered along the word, for the page to say. */
-  steered: { word: string; at: number; of: number; rank: number; beyond: boolean } | null = null;
+  steered: { word: string; at: number; of: number; rank: number; beyond: boolean; carried?: boolean } | null = null;
   /** Lines heard lately, read by the model: what the word's features are measured against. */
   private pool: LineReading[] = [];
   private readings = new Map<string, LineReading>();
@@ -1686,7 +1693,7 @@ export class Controller {
 
   /** Steers lines along the word: 0 the least so of the lines tried, 1 all in; null stops. */
   steerWord(at: number | null): void {
-    if (at !== null && !this.wordFit()) {
+    if (at !== null && !this.wordFit() && !this.profileOf(wordId(this.ui.word), "rhythm")) {
       this.message = `Say how ${this.wordLabel()} a few lines are first: two answers or more.`;
       this.onChange();
       return;
@@ -1771,18 +1778,23 @@ export class Controller {
       if (held?.notices.length) this.message = held.notices.join(" ");
       this.grooveSteered = null;
       const f = this.ui.grooveWordSteer !== null ? this.grooveWordFit() : null;
-      if (f && this.ui.grooveWordSteer !== null) {
-        // Steering along the word, as for lines: many grooves, and the one at the slider's place.
+      const carried = this.ui.grooveWordSteer !== null ? this.profileOf(wordId(this.ui.grooveWord), "line") : null;
+      if ((f || carried) && this.ui.grooveWordSteer !== null) {
+        // Steering along the word, as for lines: many grooves, and the one at the slider's place;
+        // a word known only from lines guesses through the shared axes.
         const n = this.ui.grooveWordSteer >= 0.95 ? 20 : 10;
         const cands = Array.from({ length: n }, (_, j) => {
           const seed = ((this.ui.seed * 131 + j * 7919) % 99991) + 1;
           const res: DrumResult = j === 0 ? r : (holds.length ? playDrumsHolding(m, holds, this.drumOptions(seed)) : playDrums(m, this.drumOptions(seed)));
-          return { res, reading: this.grooveReading(res) };
+          return { res, reading: this.grooveReading(res), axes: grooveAxes(res, res.settings.feel) };
         });
         this.groovePool = cands.map((x) => x.reading);
-        const got = pickAlong(f, cands, this.ui.grooveWordSteer);
+        this.noteAxes("groove", cands.map((x) => x.axes));
+        const answers = this.grooveAnswers().length;
+        const got = this.steerPick(cands, this.ui.grooveWordSteer, f ? (c) => wordScore(f, c.reading) : null,
+          carried ? (c) => transferScore(carried, percentiles(c.axes, this.grooveAxesPool)) : null, answers);
         r = got.pick.res;
-        this.grooveSteered = { word: f.word, at: this.ui.grooveWordSteer, of: n, rank: got.rank, beyond: got.score > f.top };
+        this.grooveSteered = { word: wordId(this.ui.grooveWord), at: this.ui.grooveWordSteer, of: n, rank: got.rank, beyond: !!f && !carried && wordScore(f, got.pick.reading) > f.top, carried: !!carried };
       }
       this.take = this.drummed = r;
       this.lastLoop = r.loop;
@@ -1819,6 +1831,7 @@ export class Controller {
       return { label: `Seed ${seed}`, seed, result, analysis: analyzeDrums(result, m.spec.voices), id: this.drumId(result) };
     });
     this.groovePool = [...this.groovePool, ...this.drumOffers.map((o) => this.grooveReading(o.result))].slice(-48);
+    this.noteAxes("groove", this.drumOffers.map((o) => grooveAxes(o.result, o.result.settings.feel)));
     this.drumOfferSeed = ((this.drumOfferSeed + 2) % 9999) + 1;
     this.onChange();
   }
@@ -1841,10 +1854,95 @@ export class Controller {
     this.message = `Playing ${o.label.toLowerCase()}.`;
   }
 
+  // ── Shared axes (axes.ts): bright, rough, heavy, tense, moving on ────────
+
+  /** Where recent lines and grooves sat on the axes: what "brighter than most" is measured against. */
+  private lineAxesPool: Axes[] = [];
+  private grooveAxesPool: Axes[] = [];
+
+  private noteAxes(dim: "line" | "groove", xs: Axes[]): void {
+    if (dim === "line") this.lineAxesPool = [...this.lineAxesPool, ...xs].slice(-80);
+    else this.grooveAxesPool = [...this.grooveAxesPool, ...xs].slice(-80);
+  }
+
+  /**
+   * How a word goes with the axes in one dimension ("line" or "rhythm"), from
+   * what was said there: each item's standing for the word against where it
+   * sits on the axes. Needs no model, only the items said of. Null with fewer
+   * than five items, or when no axis goes with the word.
+   */
+  profileOf(id: string, dim: "line" | "rhythm"): Axes | null {
+    const mine = this.ui.wordAnswers.filter((c) => c.signal === "word" && c.word === id && c.dimension === dim);
+    if (!mine.length) return null;
+    const st = wordStandings(mine, id);
+    const rows = st.flatMap((x) => {
+      if (dim === "line") {
+        const l = this.ui.wordLines[x.id];
+        return l ? [{ s: x.score, a: lineAxes(l.line) }] : [];
+      }
+      const g = this.ui.grooveLines[x.id];
+      return g ? [{ s: x.score, a: grooveAxes(g, g.settings.feel) }] : [];
+    });
+    if (rows.length < 5) return null;
+    const p = axisProfile(rows.map((r) => r.s), rows.map((r) => r.a));
+    return profileSays(p) ? p : null;
+  }
+
+  /** Picks along a blend of the word's own fit and its guess from the other dimension, each standardized among the candidates; the guess gives way as answers come (6 answers: half each). */
+  private steerPick<T>(cands: T[], at: number, fit: ((c: T) => number) | null, guess: ((c: T) => number) | null, answers: number): { pick: T; rank: number } {
+    const z = (xs: number[]) => { const m = xs.reduce((a, b) => a + b, 0) / xs.length; const sd = Math.sqrt(xs.reduce((a, b) => a + (b - m) ** 2, 0) / xs.length) || 1; return xs.map((x) => (x - m) / sd); };
+    const fs = fit ? z(cands.map(fit)) : null, gs = guess ? z(cands.map(guess)) : null;
+    const lam = fs && gs ? 6 / (6 + answers) : gs ? 1 : 0;
+    const score = cands.map((_, i) => (1 - lam) * (fs?.[i] ?? 0) + lam * (gs?.[i] ?? 0));
+    const got = pickByScore(cands.map((_, i) => i), (i) => score[i]!, at);
+    return { pick: cands[got.pick]!, rank: got.rank };
+  }
+
+  /** Where the line or groove playing sits on the axes (percentiles among those heard), or null. */
+  axesNow(dim: "line" | "groove"): Axes | null {
+    if (dim === "line") {
+      const r = this.playingLine();
+      if (!r) return null;
+      const a = lineAxes(r.line);
+      if (!this.lineAxesPool.length) this.noteAxes("line", [a]);
+      return percentiles(a, this.lineAxesPool);
+    }
+    const g = this.playingGroove();
+    if (!g) return null;
+    const a = grooveAxes(g, g.settings.feel);
+    if (!this.grooveAxesPool.length) this.noteAxes("groove", [a]);
+    return percentiles(a, this.grooveAxesPool);
+  }
+
+  /** The chords the lines play over, on the axes, in words (raw measures, not yet compared with other progressions). */
+  chordsOnAxes(): string[] {
+    const r = this.playingLine();
+    if (!r) return [];
+    const seen = new Map<string, { rootPc: number; pcs: number[]; symbol: string }>();
+    const chords: Array<{ rootPc: number; pcs: number[]; symbol: string }> = [];
+    for (const n of r.line) {
+      const pcs = [...Array(12).keys()].filter((k) => (n.mask >> k) & 1);
+      const key = `${n.root}:${n.mask}`;
+      const c = seen.get(key) ?? { rootPc: n.root, pcs: [n.root, ...pcs.filter((p) => p !== n.root)], symbol: "" };
+      seen.set(key, c);
+      if (chords[chords.length - 1] !== c) chords.push(c);
+    }
+    const a = chordAxes(chords);
+    return AXES.filter(({ id }) => a[id] <= 0.33 || a[id] >= 0.66).map((x) => (a[x.id] >= 0.66 ? x.high : x.low));
+  }
+
+  /** What a word means on the axes here, and what it carries from the other dimension, in words. */
+  axesWords(dim: "line" | "groove"): { here: string[]; carried: string[] } {
+    const id = wordId(dim === "line" ? this.ui.word : this.ui.grooveWord);
+    const here = this.profileOf(id, dim === "line" ? "line" : "rhythm");
+    const other = this.profileOf(id, dim === "line" ? "rhythm" : "line");
+    return { here: here ? describeProfile(here) : [], carried: other ? describeProfile(other) : [] };
+  }
+
   // ── Words for grooves (drumwords.ts) ────────────────────────────────────
 
   private playingGrooveId = "";
-  grooveSteered: { word: string; at: number; of: number; rank: number; beyond: boolean } | null = null;
+  grooveSteered: { word: string; at: number; of: number; rank: number; beyond: boolean; carried?: boolean } | null = null;
   private groovePool: LineReading[] = [];
   private grooveReadings = new Map<string, LineReading>();
   private grooveFitCache: { key: string; fit: WordFit | null } | null = null;
@@ -1983,7 +2081,7 @@ export class Controller {
   }
 
   steerGrooveWord(at: number | null): void {
-    if (at !== null && !this.grooveWordFit()) {
+    if (at !== null && !this.grooveWordFit() && !this.profileOf(wordId(this.ui.grooveWord), "line")) {
       this.message = `Say how ${this.grooveWordLabel()} a few grooves are first: two answers or more.`;
       this.onChange();
       return;

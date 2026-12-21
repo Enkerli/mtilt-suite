@@ -2,7 +2,7 @@
  * The GloriArp page: a mode switch, Listen and Play, what to play over, and
  * the take's few knobs. Everything it does goes through controller.ts.
  */
-import { MODES, WORDS, type Mode, type ScoreLineResult, type DrumResult } from "@enkerli/learner";
+import { MODES, WORDS, type Mode, type ScoreLineResult, type DrumResult, describeAxes, type Axes } from "@enkerli/learner";
 import { createGlobalCluster } from "@enkerli/ui/global-cluster";
 import { resolvedTheme, setTheme as applyTheme } from "@enkerli/ui/theme";
 import { createTransport, bindPlayKey } from "@enkerli/ui/transport";
@@ -692,6 +692,23 @@ function amountWords(a: number, w: string): string {
   return a < -0.5 ? `not ${w}` : a < 0.15 ? `hardly ${w}` : a < 0.5 ? `a bit ${w}` : a < 0.85 ? `very ${w}` : `all in ${w}`;
 }
 
+/**
+ * The shared axes in words: where the one playing sits among those heard, what
+ * the word goes with here, and what it carries from the other dimension.
+ */
+function axesParts(dim: "line" | "groove", w: string, ax: { here: string[]; carried: string[] }, now: Axes | null, chords: string[]): string[] {
+  const kind = dim === "line" ? "lines" : "grooves", other = dim === "line" ? "grooves" : "lines";
+  const out: string[] = [];
+  const at = now ? describeAxes(now) : [];
+  if (at.length) out.push(`On the shared axes, this one is ${at.join(", ")} next to the ${kind} heard.`);
+  if (chords.length) out.push(`Its chords: ${chords.join(", ")}.`);
+  if (ax.here.length) out.push(`Here, ${w} goes with ${ax.here.join(", ")}.`);
+  if (ax.carried.length) out.push(ax.here.length
+    ? `With ${other}, ${w} goes with ${ax.carried.join(", ")}.`
+    : `Guessing from what ${w} means for ${other} (${ax.carried.join(", ")}); your answers here take over as they come.`);
+  return out;
+}
+
 /** The word box: its buttons named for the word, the steering, and what the word has learned. */
 function drawWords(playing: boolean) {
   const w = c.wordLabel();
@@ -703,7 +720,8 @@ function drawWords(playing: boolean) {
   const st = c.wordStatus();
   const steering = c.ui.wordSteer !== null;
   wordSteerOn.checked = steering;
-  wordSteerOn.disabled = !st.held && st.answers < 2;
+  const ax = c.axesWords("line");
+  wordSteerOn.disabled = !st.held && st.answers < 2 && !ax.carried.length;
   if (document.activeElement !== wordSteer) wordSteer.value = String(c.ui.wordSteer ?? 0.5);
   wordSteer.disabled = !steering;
   const parts: string[] = [];
@@ -713,8 +731,9 @@ function drawWords(playing: boolean) {
   if (st.held) parts.push(`Guessed ${st.held.right} of ${st.held.of} held back right (half is chance).`);
   if (st.goesWith.length) parts.push(`The more ${w} lines here tend to have ${st.goesWith.join(", ")}.`);
   if (st.playing !== null) parts.push(`This one: ${amountWords(st.playing, w)}, by its guess.`);
+  parts.push(...axesParts("line", w, ax, c.axesNow("line"), c.chordsOnAxes()));
   const s = c.steered;
-  if (s) parts.push(s.beyond ? `Steering: the most ${w} of ${s.of} lines, past any you rated.` : `Steering: ${s.rank + 1} of ${s.of} lines, least to most ${w}.`);
+  if (s) parts.push(s.beyond ? `Steering: the most ${w} of ${s.of} lines, past any you rated.` : `Steering: ${s.rank + 1} of ${s.of} lines, least to most ${w}${s.carried ? ", partly guessed from grooves" : ""}.`);
   $("wordNote").textContent = parts.join(" ");
 }
 
@@ -729,7 +748,8 @@ function drawGrooveWords(playing: boolean) {
   const st = c.grooveWordStatus();
   const steering = c.ui.grooveWordSteer !== null;
   grooveSteerOn.checked = steering;
-  grooveSteerOn.disabled = !st.held && st.answers < 2;
+  const ax = c.axesWords("groove");
+  grooveSteerOn.disabled = !st.held && st.answers < 2 && !ax.carried.length;
   if (document.activeElement !== grooveSteer) grooveSteer.value = String(c.ui.grooveWordSteer ?? 0.5);
   grooveSteer.disabled = !steering;
   const parts: string[] = [];
@@ -738,8 +758,9 @@ function drawGrooveWords(playing: boolean) {
   if (st.held) parts.push(`Guessed ${st.held.right} of ${st.held.of} held back right (half is chance).`);
   if (st.goesWith.length) parts.push(`The more ${w} grooves here tend to have ${st.goesWith.join(", ")}.`);
   if (st.playing !== null) parts.push(`This one: ${amountWords(st.playing, w)}, by its guess.`);
+  parts.push(...axesParts("groove", w, ax, c.axesNow("groove"), []));
   const s = c.grooveSteered;
-  if (s) parts.push(s.beyond ? `Steering: the most ${w} of ${s.of} grooves, past any you rated.` : `Steering: ${s.rank + 1} of ${s.of} grooves, least to most ${w}.`);
+  if (s) parts.push(s.beyond ? `Steering: the most ${w} of ${s.of} grooves, past any you rated.` : `Steering: ${s.rank + 1} of ${s.of} grooves, least to most ${w}${s.carried ? ", partly guessed from lines" : ""}.`);
   $("grooveWordNote").textContent = parts.join(" ");
 }
 
