@@ -1132,7 +1132,9 @@ export class Controller {
 
   /** Whether the score model learned from the folk tunes too, so the page offers the blend. */
   scoreModelHasFolk(): boolean {
-    return !!this.scoreModel?.spec.corpora?.includes("folk");
+    const m = this.scoreModel;
+    const learned = (m?.trainedOn as { corpora?: Record<string, number> } | undefined)?.corpora;
+    return !!m?.spec.corpora?.includes("folk") && (!learned || (learned.folk ?? 0) > 0);
   }
 
   /** What the score model learned from, in a line, for the page. */
