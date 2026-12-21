@@ -97,6 +97,15 @@ python3 tools/scores/train.py lines=build/scores-test/lines.jsonl out=build/scor
 
 The tiny model in `packages/learner/src/fixtures/` was made this way, for the tests.
 
+## Shape, side by side, morphing
+
+GloriArp shows what each line does (`lineanalysis.ts`), offers three lines
+side by side, morphs from one kept line toward another, and leans the model
+toward principles of melody (leaps turning back, a phrase arch, chord tones on
+the beats, motifs returning) as nudges on its choices (`scoremodel.ts`,
+`shape` and `morph`). These are concepts from music theory and music
+psychology, not material: nothing is copied from any source.
+
 ## Steering, next
 
 In GloriArp, **Keep take** and **Not this one** are choice records: each names

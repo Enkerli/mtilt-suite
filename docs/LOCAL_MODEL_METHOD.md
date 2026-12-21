@@ -154,6 +154,13 @@ of the time, against 19% in the real ones, with about as many chord tones (80% a
 **Folk tunes added (Dec 21):** the Nottingham Music Database and O'Neill's, read from ABC, train the same model
 marked as folk, and GloriArp blends from the scores to the folk tunes.
 
+**Open licence (Dec 21):** `train.py open=1` trains only on PDMX, so a model can be shared (crediting PDMX, CC BY
+4.0); the folk collections stay in a private model.
+
+**Side by side, analysis and theory (Dec 21):** GloriArp shows each line's analysis, offers three lines side by
+side (or three morphs between two kept lines), and leans toward principles of melodic motion as gentle nudges.
+Picking one of three is recorded with all three and their numbers.
+
 Next: tune it toward Alex's keeps and skips (preference tuning, as NotaGen does after pretraining), judged on a
 fixed set of prompts.
 

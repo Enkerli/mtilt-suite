@@ -157,6 +157,25 @@ so it plays over ProgGenie's chords as well as anything typed.
 - **Not this one**: a new line, recorded as one moved on from.
 - **Keep take** keeps the line, recorded as kept.
 
+**What each line does.** Under the controls, the line playing shows as a
+small piano roll with its analysis (`packages/learner/src/lineanalysis.ts`):
+notes a beat and span, its shape (arch, rising, falling, dip), steps and
+leaps and how often a large leap turns back, syncopation, chord tones (and on
+the beats), motifs reused, repeated notes, and whether it ends on a stable note.
+
+**Lean toward** (melodic theory as concepts, each a nudge, never a rule):
+*Leaps turn back* (post-skip reversal, von Hippel and Huron), *Phrase arch*
+(a rise and fall over each pass), *Chord tones on beats*, and *Motifs return*
+(the figure of the bar before, as is or moved). Each is a steering choice too.
+
+**Side by side and morphing.** *Offer three* shows three lines next to each
+other, each with its piano roll and analysis; *Play this one* plays it, and
+the pick is recorded with all three and their numbers, the clearest choice
+for tuning the model later. *Set as A* and *Set as B* set two lines aside;
+with both set, *Offer three* shows morphs from A toward B (a quarter, half and
+three quarters of the way): the model writes each line itself, pulled toward
+A early and B later.
+
 Repeated notes are held back as it plays, and each beat keeps to one
 subdivision (sixteenths or triplets), so lines stay on the beat. Both kinds of record name the line by
 model, part, seed, length and chords, so it can be played again for tuning the
