@@ -30,6 +30,7 @@ import { parseUPI, euclid, polygon, rotate, complement, invert,
          parseNamedPatterns, parseProgressive, progressiveAt } from '@enkerli/upi';
 import { createCircleView, createStepView, createPolyCircleView } from '@enkerli/ui/rhythm-views';
 import { upiFamily, patternFacets } from './library-facets.js';
+import { grooveToPolyUpi } from './groove.js';
 import { soundingPattern } from './engine/sounding.js';
 import { laneStepMs as computeLaneStepMs, laneOffsetMs as computeLaneOffsetMs } from './engine/poly-clock.js';
 import serpeManifest from './manifest.json';
@@ -200,6 +201,18 @@ function NamedImport({ onImport }) {
       h('button', { className: 'es-btn es-small ghost', onClick: () => { setOpen(false); setErrs([]); } }, 'cancel')),
     errs.length > 0 && h('ul', { className: 'named-errs' },
       errs.map((e, i) => h('li', { key: i }, `line ${e.line}: ${e.error}`))));
+}
+
+/* A groove kept in the suite library (GloriArp's full beats: docs/ECOSYSTEM.md) opens as a poly
+   pattern, a labelled lane per kit piece. A file button, so it works wherever Serpe runs. */
+function GrooveOpen({ onOpen }) {
+  const input = useRef(null);
+  return h('div', null,
+    h('button', { className: 'es-btn es-small ghost', style: { width: '100%', marginBottom: 8 },
+      title: 'A groove GloriArp kept in the suite library (items/*.json): a lane per piece of the kit',
+      onClick: () => input.current && input.current.click() }, 'open a groove…'),
+    h('input', { ref: input, type: 'file', accept: '.json,application/json', hidden: true,
+      onChange: async (e) => { const f = e.target.files && e.target.files[0]; e.target.value = ''; if (f) onOpen(f.name, await f.text()); } }));
 }
 
 function EngineView({ create, opts, data }) {
@@ -1548,6 +1561,18 @@ function SerpeApp() {
     return errors;
   }
 
+  /** A groove from the suite library, as a poly pattern: played now, and kept in Serpe's library under its name. */
+  function openGroove(name, text) {
+    let o = null;
+    try { o = JSON.parse(text); } catch { /* said below */ }
+    const g = o && grooveToPolyUpi(o);
+    if (!g) { toast({ text: `${name} isn't a groove from the suite library` }); return; }
+    loadPattern(g.upi);
+    setLib(prev => { const next = [{ upi: g.upi, name: g.title }, ...prev.filter(x => x.upi !== g.upi)].slice(0, 128); LS.set('library', JSON.stringify(next)); return next; });
+    const held = g.lanes.filter((l) => l.held).map((l) => l.label);
+    toast({ text: `${g.title}: ${g.lanes.length} lane${g.lanes.length === 1 ? '' : 's'}${held.length ? `, ${held.join(' and ')} held` : ''}` });
+  }
+
   const delFromLibrary = (u) => setLib(prev => { const next = prev.filter(x => x.upi !== u); LS.set('library', JSON.stringify(next)); return next; });
   /** Delete a saved pattern with the suite's undo-toast idiom (Q4). */
   function delSavedWithUndo(u) {
@@ -1893,6 +1918,7 @@ function SerpeApp() {
         h(Section, { title: 'Patterns', badge: cfg.web ? 'web' : 'plugin' },
           h('button', { className: 'es-btn es-small', style: { width: '100%', marginBottom: 8 }, onClick: saveToLibrary }, '+ Save current'),
           h(NamedImport, { onImport: importNamed }),
+          h(GrooveOpen, { onOpen: openGroove }),
           h(PatternLibrary, {
             items: libItems,
             onOpen: (it) => loadPattern(it.upi),
