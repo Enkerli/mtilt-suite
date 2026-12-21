@@ -53,7 +53,7 @@
 import {
   LiveSession, followedProgression, clipFromSmf, takeToSmf, describeModel,
   heardPhrase, replay, playStyle, isGate, rhythmProblem, MODES, defaultModelName, uniqueName, wrapLearnerModel, itemFileName, serializeItem, readModelText,
-  slugify, toStyleModel, wrapGloriArpStyle, wrapLearnerTake, nextTakeName, learnerSaveKind, serializeModel,
+  slugify, toStyleModel, wrapGloriArpStyle, wrapLearnerTake, nextTakeName, learnerSaveKind, serializeModel, lineFromTake,
   fromTap, fromSlider, wrapChoiceLog, emptyLog, tryChord, distinctItems,
   mutatingLoop, holdCells, fromLoopHold, DEFAULT_LOOP_RHYTHM, type LoopResult,
   playScoreLines, readScoreModel, looksLikeScoreModel, analyzeLine, describeAnalysis,
@@ -305,6 +305,8 @@ export class Controller {
   private pendingStyle = "";
   /** The take last kept in the library, so keeping it again unchanged writes nothing new. */
   private keptTake: { sig: string; id: string; title: string; base: string } | null = null;
+  /** The notes of the last take also kept as a line (docs/ECOSYSTEM.md, lines everywhere). */
+  private keptLineSig: string | null = null;
   /** Each mode's style as last saved, like savedModel. */
   private savedStyle: Partial<Record<Mode, { sig: string; title: string }>> = {};
   /** The last bars heard, newest last, for a replay. */
@@ -600,7 +602,10 @@ export class Controller {
     if (!t) return null;
     const kept = this.keptTitle(t);
     if (kept) {
-      if (!opts.quiet) this.message = `“${kept}” is already in the suite library.`;
+      // Kept already as a take (as every take is, while asked): pressing Keep
+      // still adds it as a line, once, when it is one.
+      const line = opts.quiet ? null : this.keepLine(t, kept, this.keptTake!.id);
+      if (!opts.quiet) this.message = line ? `“${kept}” is in the suite library, now as a line too.` : `“${kept}” is already in the suite library.`;
       return null;
     }
     const name = this.takeName();
@@ -612,9 +617,27 @@ export class Controller {
     item.facets = { ...item.facets, model: this.takeBase() };
     this.toLibrary(item);
     this.keptTake = { sig, id: item.id, title: name, base: this.takeBase() };
+    if (!opts.quiet) this.keepLine(t, name, item.id);
     // A typed name has been used; the next take gets a number.
     if (this.ui.takeName) this.setUi({ takeName: "" }, { retake: false });
     return item;
+  }
+
+  /**
+   * Keeps a melody or bass take as a line too: a `phrase` item whose notes
+   * carry how they sit on the chords, linked to the take, which Consort,
+   * Twirl's Music box and the Take Player open (docs/ECOSYSTEM.md, direction
+   * A). Only when you press Keep: the takes kept on their own stay takes.
+   */
+  private keepLine(t: LearnerTake, name: string, takeId: string): ReturnType<typeof lineFromTake> {
+    const sig = signature(JSON.stringify(t.notes));
+    if (this.keptLineSig === sig) return null;
+    const line = lineFromTake(t, { name, derivedFrom: [{ id: takeId, role: "take" }] });
+    if (!line) return null;
+    line.facets = { ...line.facets, model: this.takeBase() };
+    this.toLibrary(line as unknown as ReturnType<typeof wrapLearnerModel>);
+    this.keptLineSig = sig;
+    return line;
   }
 
   /**

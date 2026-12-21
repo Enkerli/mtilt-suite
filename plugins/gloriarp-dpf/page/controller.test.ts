@@ -931,6 +931,35 @@ describe("the mutating loop source", () => {
     expect((item.payload as any).change).toBe(0.3);
   });
 
+  it("keeps a melody or bass take as a line too, when Keep is pressed, once", () => {
+    const h = fakeHost();
+    const c = new Controller(h);
+    c.receive("gloriarpSession", session({ progression: "C | F", change: 0.3, rhythm: "tresillo", keepTakes: false }));
+    c.setMode("bass");
+    const lines = () => h.sent.filter((m) => m.id === "enkerliLibrarySave").map((m) => JSON.parse(m.payload.text)).filter((s) => s.kind === "phrase");
+    const take = c.keepTake()!;
+    expect(lines()).toHaveLength(1);
+    const line = lines()[0];
+    expect(line).toMatchObject({ format: "accompaniment-phrase", title: take.title, app: "gloriarp" });
+    expect(line.provenance.derivedFrom).toEqual([{ id: take.id, role: "take" }]);
+    expect(line.facets).toMatchObject({ role: "bass", source: "loop", chords: "C | F", localOnly: true });
+    expect(line.payload.events.every((e: { chordRelation?: unknown }) => e.chordRelation)).toBe(true);
+    c.keepTake();                                          // the same take: neither kept again
+    expect(lines()).toHaveLength(1);
+  });
+
+  it("adds a take kept on its own as a line when Keep is pressed", () => {
+    const h = fakeHost();
+    const c = new Controller(h);
+    c.receive("gloriarpSession", session({ progression: "C | F", change: 0.3, rhythm: "tresillo", keepTakes: true }));
+    c.setMode("bass");
+    const lines = () => h.sent.filter((m) => m.id === "enkerliLibrarySave").map((m) => JSON.parse(m.payload.text)).filter((s) => s.kind === "phrase");
+    expect(lines()).toHaveLength(0);                       // kept as a take on its own, not as a line
+    c.keepTake();
+    expect(lines()).toHaveLength(1);
+    expect(c.message).toMatch(/now as a line too/);
+  });
+
   it("follows chords as functions, so each step moves with the chord", () => {
     const h = fakeHost();
     const c = new Controller(h);
