@@ -3,6 +3,7 @@ import {
   parseChord, chordScale, nearestIn, snapNotes, starterLine, comparePass, nextHint, adoptions, adopt, keepNote,
   echoPhrase, answer, stepBy, lineFromTake, placeOf, practiceSmf, loopBeats, STARTERS,
   roleOf, parseChart, simpleCall, rhythmCall, hearings, emptyFeel, teachFeel, loadFeel, describeFeel, expressFeel, guide,
+  relayCells, relayBar, relaySignature, closestTake, borrowEnding, guideChords, vocabularyEntry, fromVocabulary, readVocabulary, mergeVocabulary, vocabularyJson,
 } from "./practice.mjs";
 
 const pcs = (c) => c.tones.slice().sort((a, b) => a - b);
@@ -293,5 +294,74 @@ describe("a taught feel (Motifs Exchange's format)", () => {
     const g = guide([{ start: 1.12, len: 0.5, pitch: 64 }], { beat: true, step: 0.5, strength: 1, pocket: true, feel: f });
     expect(g[0].start).toBeCloseTo(1 + 29 / 480);
     expect(guide([{ start: 1.12, len: 0.5, pitch: 64 }], { beat: true, step: 0.5, strength: 0.5 })[0].start).toBeCloseTo(1.06);
+  });
+});
+
+describe("passing a bar round the band (after Motifs Relay)", () => {
+  // Relay's own first example, Blue hinge: D, a slightly late A♭, A, G over Dm7, the A♭ protected.
+  const T = (t) => t / 480;
+  const hinge = [[0, 300, 62, 91], [530, 154, 68, 96], [755, 296, 69, 75], [1380, 408, 67, 61]].map(([t, d, p, v]) => ({ start: T(t), len: T(d), pitch: p, vel: v }));
+  const dm7 = [{ start: 0, len: 4, name: "Dm7" }];
+  const pcs = (ns) => ns.map((n) => ((n.pitch % 12) + 12) % 12);
+  it("hears the gesture as degrees above the root, one per attack group", () => {
+    const c = relayCells(hinge, { chords: dm7, pin: 1 });
+    expect(c.map((z) => z.degree)).toEqual([0, 6, 7, 5]);
+    expect(c.map((z) => z.pin)).toEqual([false, true, false, false]);
+  });
+  it("the bass takes it up over G7 as G, D♭, D, C, the protected A♭ kept as D♭", () => {
+    const c = relayCells(hinge, { chords: dm7, pin: 1 });
+    const { parts, pinned } = relayBar(c, { chords: [{ start: 0, len: 4, name: "G7" }], solo: "bass", scale: true });
+    expect(pcs(parts.bass)).toEqual([7, 1, 2, 0]);
+    expect(parts.lead).toEqual([]);
+    expect(pinned[0].chord).toBe("G7");
+  });
+  it("released, the chord scale pulls D♭ up to D", () => {
+    const c = relayCells(hinge, { chords: dm7 });
+    expect(pcs(relayBar(c, { chords: [{ start: 0, len: 4, name: "G7" }], solo: "bass", scale: true }).parts.bass)).toEqual([7, 2, 2, 0]);
+    expect(pcs(relayBar(c, { chords: [{ start: 0, len: 4, name: "G7" }], solo: "bass", scale: false }).parts.bass)).toEqual([7, 1, 2, 0]);
+  });
+  it("the whole band shares the rhythm over Cmaj7, and the protected note becomes F♯", () => {
+    const c = relayCells(hinge, { chords: dm7, pin: 1 });
+    const { parts, pinned } = relayBar(c, { chords: [{ start: 0, len: 4, name: "Cmaj7" }], ensemble: true, solo: "bass" });
+    expect(pcs(parts.lead)).toEqual([0, 6, 7, 5]);
+    expect(pinned[0].pitch % 12).toBe(6);
+    for (const r of ["comp", "bass", "kit"]) expect(parts[r].length).toBeGreaterThan(0);
+    expect(parts.lead.map((n) => n.start)).toEqual(c.map((z) => z.t));
+  });
+  it("displaces the reply one step, round the bar", () => {
+    const c = relayCells(hinge, { chords: dm7 });
+    const a = relayBar(c, { chords: dm7, solo: "lead", shift: true, step: 0.5 }).parts.lead;
+    expect(a[0].start).toBeCloseTo(0.5);
+  });
+  it("borrows the ending of the most similar other take, keeping the protected attack", () => {
+    const late = { role: "bass", notes: [[0, 285, 36, 105], [698, 155, 43, 72], [1010, 236, 46, 94], [1305, 103, 45, 65], [1550, 255, 43, 81]].map(([t, d, p, v]) => ({ start: T(t), len: T(d), pitch: p, vel: v })) };
+    const me = { role: "lead", notes: hinge };
+    expect(closestTake(me, [me, late])).toBe(late);
+    expect(closestTake(me, [me])).toBeNull();
+    const cells = relayCells(hinge, { chords: dm7, pin: 1 });
+    const donor = relayCells(late.notes, { chords: [{ start: 0, len: 4, name: "Cm7" }] });
+    const spliced = borrowEnding(cells, donor);
+    expect(spliced.some((z) => z.pin)).toBe(true);
+    expect(spliced.filter((z) => z.t >= 2).length).toBe(donor.filter((z) => z.t >= 2).length);
+    expect(relaySignature(hinge).v).toHaveLength(16);
+  });
+  it("lays guide chords quietly under each chord", () => {
+    const g = guideChords([{ start: 0, len: 4, name: "Dm7" }]);
+    expect(g).toHaveLength(3);
+    expect(g.every((n) => n.vel < 50)).toBe(true);
+  });
+  it("keeps a vocabulary in Relay's own format, checks every phrase, and merges without duplicates", () => {
+    const e = vocabularyEntry({ name: "Blue hinge", role: "lead", chords: dm7, bpm: 84, pin: 1, notes: hinge, cc: [{ start: 0.5, value: 70 }] });
+    expect(e.raw[1]).toEqual([530, 154, 68, 96]);
+    expect(e.grid).toBe("Dm7");
+    const text = vocabularyJson([e]);
+    const back = readVocabulary(text);
+    expect(back).toEqual([e]);
+    expect(fromVocabulary(back[0]).notes[1].start).toBeCloseTo(530 / 480);
+    expect(() => readVocabulary('{"format":"motifs-relay/1","phrases":[{"name":"x"}]}')).toThrow(/details/);
+    expect(() => readVocabulary('{"format":"other"}')).toThrow(/vocabulary/);
+    const m = mergeVocabulary([e], [e, { ...e, name: "Other", grid: "G7" }]);
+    expect(m.list).toHaveLength(2);
+    expect(m.skipped).toBe(1);
   });
 });
