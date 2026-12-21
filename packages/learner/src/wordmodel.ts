@@ -24,7 +24,7 @@
 import type { Choice, ChoiceContext } from "./choice.js";
 import { contextSimilarity } from "./choice.js";
 import { analyzeLine, type LineAnalysis, type LineNote } from "./lineanalysis.js";
-import { condVec, eventVec, gruStep, ioiClass, ioiLogits, ivCtx, ivLogits, ReadingAcc, type LineReading, type ScoreModel } from "./scoremodel.js";
+import { condVec, eventVec, gruStep, ioiClass, ioiLogits, ivCtx, ivLogits, ReadingAcc, RETURN_FEATURES, type LineReading, type ScoreModel } from "./scoremodel.js";
 import { wordId } from "./words.js";
 
 /** How a line was played: what the model needs to read it as it played it. */
@@ -83,7 +83,7 @@ export function readLineInModel(m: ScoreModel, line: LineNote[], set: LineSettin
     for (let t = 0; t < ev.length; t++) {
       const n = ev[t]!;
       h = gruStep(m, eventVec(s, ioiK, ivK, gateK, n.on - start, set.num, n.pitch, n.root, n.mask, center, t === 0, cond), h);
-      acc.state(h);
+      acc.state(h, n.pitch);
       const nx = ev[t + 1];
       if (!nx) break;
       const kIoi = ioiClass(s, nx.on - n.on);
@@ -97,6 +97,20 @@ export function readLineInModel(m: ScoreModel, line: LineNote[], set: LineSettin
 }
 
 // ── The word ─────────────────────────────────────────────────────────────────
+
+/**
+ * What a word is mostly about, in the musicker's own words: a hint makes the
+ * features it names weigh more in the fit (they are pulled toward zero ten
+ * times less), as answers about features are worth more than many examples
+ * (Raghavan, Madani and Jones, 2006). Examples still decide the direction.
+ */
+export const HINTS: Readonly<Record<string, { label: string; features: (dim: number) => number[] }>> = {
+  returns: { label: "leaving and not coming back", features: (dim) => RETURN_FEATURES.map((_, i) => dim - RETURN_FEATURES.length + i) },
+  surprise: { label: "how surprising it is to the model", features: (dim) => [0, 1, 2, 3].map((i) => dim - RETURN_FEATURES.length - 4 + i) },
+};
+
+/** The hints a word starts with, from what the musicker said of it (Alex, 2026-12-21, of meandering). */
+export const DEFAULT_HINTS: Readonly<Record<string, string[]>> = { meandering: ["returns"] };
 
 /** A line said or compared, with its reading. */
 export interface WordItem { id: string; reading: LineReading; line?: LineNote[] }
@@ -167,14 +181,14 @@ export function wordAmount(f: WordFit, r: LineReading): number | null {
   return f.calib ? f.calib.a * wordScore(f, r) + f.calib.b : null;
 }
 
-function fitPairs(pairs: Pair[], z: Map<string, number[]>, dim: number, lambda: number): number[] {
+function fitPairs(pairs: Pair[], z: Map<string, number[]>, dim: number, lambda: number[]): number[] {
   const w = new Array<number>(dim).fill(0);
   if (!pairs.length) return w;
   const diffs = pairs.map((p) => ({ d: z.get(p.more)!.map((v, i) => v - z.get(p.less)![i]!), w: p.w }));
   const tw = diffs.reduce((a, b) => a + b.w, 0);
   const lr = 0.5;
   for (let it = 0; it < 400; it++) {
-    const g = w.map((x) => lambda * x);
+    const g = w.map((x, i) => lambda[i]! * x);
     for (const { d, w: pw } of diffs) {
       const s = dot(w, d);
       const p = 1 / (1 + Math.exp(-s));
@@ -192,7 +206,7 @@ function fitPairs(pairs: Pair[], z: Map<string, number[]>, dim: number, lambda: 
  * measured against the lines the musicker actually hears. Returns null with
  * fewer than two answers.
  */
-export function fitWord(word: string, choices: readonly Choice[], items: readonly WordItem[], o: { here?: ChoiceContext; pool?: readonly LineReading[]; lambda?: number } = {}): WordFit | null {
+export function fitWord(word: string, choices: readonly Choice[], items: readonly WordItem[], o: { here?: ChoiceContext; pool?: readonly LineReading[]; lambda?: number; hints?: readonly string[] } = {}): WordFit | null {
   const byId = new Map(items.map((x) => [x.id, x] as const));
   const { pairs, said, used } = pairsOf(choices, word, o.here, (id) => byId.has(id));
   if (used < 2 || !pairs.length) return null;
@@ -205,7 +219,9 @@ export function fitWord(word: string, choices: readonly Choice[], items: readonl
   const z = new Map(items.map((x) => [x.id, x.reading.vec.map((v, i) => (v - mean[i]!) / scale[i]!)] as const));
   // The pull toward zero grows with the number of features and shrinks as answers come.
   const lambda = o.lambda ?? 2 / Math.sqrt(Math.max(1, pairs.length));
-  const w = fitPairs(pairs, z, dim, lambda);
+  const lam = new Array<number>(dim).fill(lambda);
+  for (const hint of o.hints ?? []) for (const i of HINTS[hint]?.features(dim) ?? []) if (i >= 0 && i < dim) lam[i] = lambda / 10;
+  const w = fitPairs(pairs, z, dim, lam);
   const f: WordFit = { word: wordId(word), answers: used, pairs: pairs.length, mean, scale, w, calib: null, top: 0, bottom: 0 };
   const scores = items.map((x) => wordScore(f, x.reading));
   f.top = Math.max(...scores); f.bottom = Math.min(...scores);
@@ -223,7 +239,7 @@ export function fitWord(word: string, choices: readonly Choice[], items: readonl
  * guessed from the rest: of the comparisons (said or implied by amounts), how
  * many it orders the right way. Chance is half.
  */
-export function heldBackAgreement(word: string, choices: readonly Choice[], items: readonly WordItem[], o: { here?: ChoiceContext; pool?: readonly LineReading[] } = {}): { right: number; of: number } {
+export function heldBackAgreement(word: string, choices: readonly Choice[], items: readonly WordItem[], o: { here?: ChoiceContext; pool?: readonly LineReading[]; hints?: readonly string[] } = {}): { right: number; of: number } {
   const id = wordId(word);
   const mine = choices.filter((c) => c.signal === "word" && c.word === id);
   const byId = new Map(items.map((x) => [x.id, x] as const));
@@ -290,6 +306,11 @@ export function explainWord(f: WordFit, lines: ReadonlyArray<{ reading: LineRead
     return { r, text: r > 0 ? up : down };
   });
   rows.push({ r: bits, text: bits > 0 ? "more surprises for the model" : "fewer surprises for the model" });
+  const dim = lines[0]!.reading.vec.length;
+  RETURN_FEATURES.forEach((rf, i) => {
+    const r = corr(sc, lines.map((x) => x.reading.vec[dim - RETURN_FEATURES.length + i]!));
+    rows.push({ r, text: r > 0 ? rf.up : rf.down });
+  });
   return rows.filter((x) => Math.abs(x.r) >= 0.3).sort((a, b) => Math.abs(b.r) - Math.abs(a.r)).slice(0, n).map((x) => x.text);
 }
 

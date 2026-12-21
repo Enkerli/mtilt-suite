@@ -30,7 +30,7 @@ export {
   type LoopOptions, type LoopResult,
 } from "./loop.js";
 export {
-  playScoreLines, readScoreModel, looksLikeScoreModel, SCORE_MODEL_FORMAT,
+  playScoreLines, readScoreModel, looksLikeScoreModel, SCORE_MODEL_FORMAT, RETURN_FEATURES,
   type ScoreModel, type ScoreLineOptions, type ScoreLineResult, type Shape,
 } from "./scoremodel.js";
 export { analyzeLine, describeAnalysis, type LineNote, type LineAnalysis } from "./lineanalysis.js";

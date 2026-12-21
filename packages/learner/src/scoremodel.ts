@@ -268,16 +268,45 @@ export interface ScoreLineOptions {
 export interface LineReading { vec: number[]; bits: number; notes: number }
 
 /** Gathers a reading step by step; scoremodel plays and wordmodel reads with the same one. */
+/**
+ * Measures of leaving and coming back (Alex, 2026-12-21: meandering is "leaving
+ * and not coming back"), appended to a reading after the surprise numbers, in
+ * this order. Two in the model's terms, four in the notes; each the mean over
+ * the passes.
+ */
+export const RETURN_FEATURES: ReadonlyArray<{ id: string; up: string; down: string }> = [
+  { id: "stateRevisit", up: "the model's state rarely back where it has been", down: "the model's state often back where it has been" },
+  { id: "stateEndsAway", up: "the model ending far from where it started", down: "the model ending close to where it started" },
+  { id: "notesAway", up: "more time away from the opening register", down: "more time near the opening register" },
+  { id: "endsAway", up: "an ending far from the first note", down: "an ending near the first note" },
+  { id: "revisits", up: "notes of the first half coming back in the second", down: "fewer notes of the first half coming back" },
+  { id: "drifts", up: "drifting from where it starts", down: "staying around where it starts" },
+];
+
+/** Gathers a reading step by step; scoremodel plays and wordmodel reads with the same one. */
 export class ReadingAcc {
   private sum: Float64Array; private ends: Float64Array; private steps = 0; private passes = 0;
   private ivBits: number[] = []; private ioiBits: number[] = [];
+  private hs: Float64Array[] = []; private ps: number[] = [];
+  private ret = new Array<number>(RETURN_FEATURES.length).fill(0);
   constructor(private H: number) { this.sum = new Float64Array(H); this.ends = new Float64Array(H); }
-  state(h: ArrayLike<number>): void { for (let i = 0; i < this.H; i++) this.sum[i]! += h[i]!; this.steps++; }
+  state(h: ArrayLike<number>, pitch: number): void {
+    for (let i = 0; i < this.H; i++) this.sum[i]! += h[i]!;
+    this.steps++;
+    this.hs.push(Float64Array.from(h));
+    this.ps.push(pitch);
+  }
   surprise(ioiLo: ArrayLike<number>, kIoi: number, ivLo: ArrayLike<number>, kIv: number): void {
     this.ioiBits.push(-logSoftmaxAt(ioiLo, kIoi) / Math.LN2);
     this.ivBits.push(-logSoftmaxAt(ivLo, kIv) / Math.LN2);
   }
-  endPass(h: ArrayLike<number>): void { for (let i = 0; i < this.H; i++) this.ends[i]! += h[i]!; this.passes++; }
+  endPass(h: ArrayLike<number>): void {
+    for (let i = 0; i < this.H; i++) this.ends[i]! += h[i]!;
+    this.passes++;
+    const r = returnsOf(this.hs, this.ps);
+    for (let i = 0; i < r.length; i++) this.ret[i]! += r[i]!;
+    this.hs = []; this.ps = [];
+  }
   done(notes: number): LineReading {
     const ms = (xs: number[]): [number, number] => {
       if (!xs.length) return [0, 0];
@@ -286,10 +315,44 @@ export class ReadingAcc {
     };
     const [mi, si] = ms(this.ivBits), [mr, sr] = ms(this.ioiBits);
     return {
-      vec: [...Array.from(this.sum, (x) => x / Math.max(1, this.steps)), ...Array.from(this.ends, (x) => x / Math.max(1, this.passes)), mi, si, mr, sr],
+      vec: [...Array.from(this.sum, (x) => x / Math.max(1, this.steps)), ...Array.from(this.ends, (x) => x / Math.max(1, this.passes)), mi, si, mr, sr,
+        ...this.ret.map((x) => x / Math.max(1, this.passes))],
       bits: mi, notes,
     };
   }
+}
+
+/** One pass's leaving and coming back (RETURN_FEATURES), from its states and pitches. */
+function returnsOf(hs: Float64Array[], ps: number[]): number[] {
+  const n = hs.length;
+  if (n < 6) return new Array<number>(RETURN_FEATURES.length).fill(0);
+  const H = hs[0]!.length;
+  const dist = (a: Float64Array, b: ArrayLike<number>) => { let s = 0; for (let i = 0; i < H; i++) s += (a[i]! - b[i]!) ** 2; return Math.sqrt(s); };
+  const c = new Float64Array(H);
+  for (const h of hs) for (let i = 0; i < H; i++) c[i]! += h[i]! / n;
+  const spread = hs.reduce((a, h) => a + dist(h, c), 0) / n || 1;
+  // How near each state comes to one at least four notes before it: far means it doesn't come back.
+  let rev = 0, k = 0;
+  for (let t = 4; t < n; t++) {
+    let best = Infinity;
+    for (let u = 0; u <= t - 4; u++) best = Math.min(best, dist(hs[t]!, hs[u]!));
+    rev += best; k++;
+  }
+  const start = new Float64Array(H);
+  for (let t = 0; t < 3; t++) for (let i = 0; i < H; i++) start[i]! += hs[t]![i]! / 3;
+  const q = Math.max(2, Math.floor(n / 4));
+  const mean = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / Math.max(1, xs.length);
+  const home = mean(ps.slice(0, q));
+  const half = Math.floor(n / 2);
+  const firstHalf = new Set(ps.slice(0, half));
+  return [
+    rev / Math.max(1, k) / spread,
+    dist(hs[n - 1]!, start) / spread,
+    ps.filter((p) => Math.abs(p - home) > 5).length / n,
+    Math.abs(ps[n - 1]! - ps[0]!) / 12,
+    ps.slice(half).filter((p) => firstHalf.has(p)).length / Math.max(1, n - half),
+    Math.abs(mean(ps.slice(n - q)) - home) / 12,
+  ];
 }
 
 export function logSoftmaxAt(lo: ArrayLike<number>, k: number): number {
@@ -402,7 +465,7 @@ export function playScoreLines(m: ScoreModel, opts: ScoreLineOptions): ScoreLine
       chord = chordAt(on);
       mask = pcsMask(chord.pcs);
       h = gruStep(m, eventVec(s, ioiK, ivK, gateK, on - start, num, pitch, chord.rootPc, mask, center, firstNote, cond), h);
-      acc?.state(h);
+      acc?.state(h, pitch);
       const rawIoi = ioiLogits(m, h);
       const loIoi = Array.from(rawIoi);
       const passEvents = events.filter((e) => e.on >= start);

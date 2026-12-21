@@ -28,7 +28,7 @@ describe("a word on what the line model learned", () => {
 
   it("reads a line into the model's terms, and finds its own lines less surprising than scrambled ones", () => {
     const r = items[0]!.reading;
-    expect(r.vec).toHaveLength(2 * m.hidden + 4);
+    expect(r.vec).toHaveLength(2 * m.hidden + 4 + 6);
     expect(r.vec.every(Number.isFinite)).toBe(true);
     const own = items.reduce((a, x) => a + x.reading.bits, 0) / items.length;
     const scrambled = items.map((x) => readLineInModel(m, x.line.map((n, i) => ({ ...n, pitch: n.pitch + ((i * 7) % 11) - 5 })), set).bits);
@@ -64,5 +64,29 @@ describe("a word on what the line model learned", () => {
     const elsewhere = [0, 2, 4].map((k) => compareWord({ id: items[k]!.id }, { id: items[k + 1]!.id }, { app: "gloriarp", word: "cheesy", context: { idea: "sax soli" } }));
     expect(fitWord("cheesy", elsewhere, items, { here: { idea: "ballad" } })).toBeNull();
     expect(fitWord("cheesy", elsewhere, items, { here: { idea: "sax soli" } })).not.toBeNull();
+  });
+
+  it("measures leaving and coming back, and lets a hint about it weigh more", () => {
+    const dim = items[0]!.reading.vec.length;
+    const ret = (x: WordItem, i: number) => x.reading.vec[dim - 6 + i]!;
+    // A line that keeps to one note comes back all the time; a line that only climbs never does.
+    const flat = Array.from({ length: 16 }, (_, k) => ({ on: k * 12, dur: 12, pitch: 72 + (k % 2) * 2, root: 0, mask: 0b10010001 }));
+    const climb = Array.from({ length: 16 }, (_, k) => ({ on: k * 12, dur: 12, pitch: 60 + k * 2, root: 0, mask: 0b10010001 }));
+    const a = { id: "flat", reading: readLineInModel(m, flat, set), line: flat };
+    const b = { id: "climb", reading: readLineInModel(m, climb, set), line: climb };
+    expect(ret(b, 3)).toBeGreaterThan(ret(a, 3)); // ends away from the first note
+    expect(ret(b, 4)).toBeLessThan(ret(a, 4));    // fewer notes of the first half come back
+    expect(ret(b, 5)).toBeGreaterThan(ret(a, 5)); // drifts
+    // With the hint, a word answered by how far lines end from their first note leans on the return measures.
+    const ends = (x: WordItem) => ret(x, 3);
+    const choices: Choice[] = [];
+    for (let k = 0; k + 1 < 20; k += 2) {
+      const [p, q] = [items[k]!, items[k + 1]!];
+      choices.push(ends(p) > ends(q) ? compareWord({ id: p.id }, { id: q.id }, { app: "gloriarp", word: "meandering" }) : compareWord({ id: q.id }, { id: p.id }, { app: "gloriarp", word: "meandering" }));
+    }
+    const plain = fitWord("meandering", choices, items)!;
+    const hinted = fitWord("meandering", choices, items, { hints: ["returns"] })!;
+    const share = (f: typeof plain) => { const tail = f.w.slice(-6).reduce((s, x) => s + x * x, 0); return tail / f.w.reduce((s, x) => s + x * x, 0); };
+    expect(share(hinted)).toBeGreaterThan(share(plain));
   });
 });
