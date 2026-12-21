@@ -12,7 +12,13 @@
 
 export const PHRASE_SCHEMA_V = 1;
 
-export const ROLES = ["bass", "comping", "groove", "arp", "melodic-fill", "unknown"] as const;
+/**
+ * What a phrase does in the music. `melody` and `counter` (added 2026-12-21,
+ * docs/ECOSYSTEM.md §6) are whole lines, a tune's lead or a counterline, as
+ * the local model and Consort make them; `melodic-fill` stays the short
+ * answering figure it always was.
+ */
+export const ROLES = ["bass", "comping", "groove", "arp", "melodic-fill", "melody", "counter", "unknown"] as const;
 export type AccompanimentRole = (typeof ROLES)[number];
 
 /** Time signature; ticks are absolute from phrase start (`ticksPerBeat` scales them). */
