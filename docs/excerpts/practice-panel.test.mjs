@@ -330,6 +330,28 @@ describe("passing a bar round the band (after Motifs Relay)", () => {
     expect(l.chords.map((c) => c.name)).toEqual(["G7"]);
     expect($("say").textContent).toMatch(/Bar 3 is your call now: the bass over G7/);
   });
+  it("lets the band play bar 4 when there is one: the keys lead with the take's rhythm, the bass from C", async () => {
+    const { bandBar } = await import("../../plugins/takeplayer-dpf/page/practice-band.mjs");
+    fresh({ band: bandBar });
+    expect(root.querySelector("#pr-relayBand").checked).toBe(true);
+    val("relayNext", "G7"); val("relayLast", "Cmaj7");
+    $("relay-play").click();
+    const rl = panel.state().relay, four = (r) => rl.parts[r].filter((n) => n.start >= 12);
+    expect(rl.banded.plan.leader).toBe("keys");
+    expect(four("bass")[0].pitch % 12).toBe(0);
+    expect(four("kit").length).toBeGreaterThan(0);
+    const onsets = rl.all.onsets.map((t) => Math.round(t * 4));
+    expect([...new Set(four("comp").map((n) => Math.round((n.start - 12) * 4)))].filter((i) => onsets.includes(i)).length).toBeGreaterThan(0);
+    expect(root.querySelector("#pr-relay-say").textContent).toMatch(/the band plays it over Cmaj7, the keys leading with your rhythm/);
+    root.querySelector("#pr-relayBand").checked = false; root.querySelector("#pr-relayBand").dispatchEvent(new Event("change"));
+    $("relay-play").click();
+    expect(panel.state().relay.banded).toBeNull();
+    expect(root.querySelector("#pr-relay-say").textContent).toMatch(/everyone shares it over Cmaj7/);
+  });
+  it("without a band, offers no band", () => {
+    fresh();
+    expect(root.querySelector("#pr-relayBand")).toBeNull();
+  });
   it("says plainly when the chords of a bar can't be read", () => {
     fresh();
     val("relayNext", "G7 C F");

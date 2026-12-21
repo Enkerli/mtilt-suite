@@ -73,7 +73,7 @@ function addStyles() {
  * is a shell. Returns { heard(events), state() }: heard takes notes and breath (CC2) coming in from outside
  * ([{ ms, status, d1, d2 }], ms on the page's performance clock).
  */
-export function mountPractice(root, { getTake = () => null, keepTake = null, saveFile = null, openFile = null, models = null, store = globalThis.localStorage } = {}) {
+export function mountPractice(root, { getTake = () => null, keepTake = null, saveFile = null, openFile = null, models = null, band = null, store = globalThis.localStorage } = {}) {
   addStyles();
   const read = (k, d) => { try { return JSON.parse(store?.getItem(k) || "null") ?? d; } catch { return d; } };
   const write = (k, v) => { try { store?.setItem(k, JSON.stringify(v)); } catch {} };
@@ -81,7 +81,7 @@ export function mountPractice(root, { getTake = () => null, keepTake = null, sav
     source: "melody", bpm: 84, click: true, hearLine: true, mode: "along", phraseBars: 0, lean: 35, iStart: false, keepTrading: true,
     beat: false, step: "0.5", strength: 100, pocket: false, scale: false, hints: true, follow: true, hearMine: true, offsetMs: 0,
     role: "lead", chart: "Dm7 | G7 | Cmaj7 | A7", rhythm: "", replyWith: "scale",
-    relaySolo: "bass", relayShift: false, relayFill: false, relayBorrow: false, relayBed: false, keepVocabulary: false, ...read("tp-practice", {}),
+    relaySolo: "bass", relayShift: false, relayFill: false, relayBorrow: false, relayBed: false, relayBand: true, keepVocabulary: false, ...read("tp-practice", {}),
   };
   if (!STEPS.some(([v]) => v === settings.step)) settings.step = "0.5";
   const keep = () => write("tp-practice", settings);
@@ -171,7 +171,8 @@ export function mountPractice(root, { getTake = () => null, keepTake = null, sav
       el("div", { class: "row" }, check("relayShift", "Displacement", settings.relayShift, "Moves the replies one step later, round the bar"),
         check("relayFill", "Fill gaps", settings.relayFill, "Adds up to two short melody notes where there's room (from a score-line model when one is chosen), and lands an unprotected last note on a chord tone"),
         check("relayBorrow", "Borrow an ending", settings.relayBorrow, "Bar 4's second half comes from the most similar take you remembered"),
-        check("relayBed", "Guide chords", settings.relayBed, "Quiet chords under bars 1 to 3")),
+        check("relayBed", "Guide chords", settings.relayBed, "Quiet chords under bars 1 to 3"),
+        band ? check("relayBand", "The band plays bar 4", settings.relayBand, "Keys, bass and drums play bar 4 together: the part closest to your take leads with its rhythm, and the others listen to it") : null),
       el("div", { class: "row" }, button("relay-play", "Play the relay", true), button("relay-practise", "Practise bar 3"), button("relay-keep", keepTake ? "Keep the relay as a take" : "Download the relay (.mid)")),
       el("p", { class: "pr-say", id: id("relay-say"), role: "status" }),
       el("div", { class: "row" }, el("label", {}, "Name", text("vocabName", "", "Late answer", "A name for this take")), button("remember", "Remember this take"),
@@ -871,6 +872,7 @@ export function mountPractice(root, { getTake = () => null, keepTake = null, sav
   try { if (settings.keepVocabulary) vocab = readVocabulary(read("tp-practice-vocabulary", { format: "motifs-relay/1", phrases: [] })); } catch { vocab = []; }
   const keepVocab = () => { if (settings.keepVocabulary) write("tp-practice-vocabulary", JSON.parse(vocabularyJson(vocab))); };
   const ROLE_NAMES = { lead: "melody", comp: "keys", bass: "bass", kit: "drums" };
+  const BAND_LEADS = { lead: "keys", comp: "keys", bass: "bass", kit: "kick" };
   /** What goes round: a bar of the last take (with its call and chords), or a remembered one. */
   function relaySource() {
     const from = $.relayFrom.value;
@@ -927,13 +929,20 @@ export function mountPractice(root, { getTake = () => null, keepTake = null, sav
       if (end && !donor && !pinnedEnd) { const ch = parseChord(chordAt(last, end.start)?.name); if (ch) end.pitch = nearestIn(end.pitch, ch.tones.filter((t) => t !== ((lead.at(-2)?.pitch ?? -1) % 12 + 12) % 12)); }
       lead.sort((a, b) => a.start - b.start);
     }
+    let banded = null;
+    if (band && settings.relayBand) {
+      try {
+        banded = band({ chords: last, next: next[0]?.name, onsets: all.onsets, role: src.role, seed: exchangeSeed + Number($.relayBar.value || 0) });
+        for (const r of ["comp", "bass", "kit"]) all.parts[r] = banded.parts[r];
+      } catch { banded = null; /* the relay's own bar 4 */ }
+    }
     const parts = { lead: [], comp: [], bass: [], kit: [] };
     const put = (r, ns, at, from) => parts[r].push(...ns.map((n) => ({ ...n, start: n.start + at, from })));
     put(src.role, src.call, 0, "call");
     put(src.role, src.notes, 4, "take");
     for (const r of Object.keys(parts)) { put(r, solo.parts[r], 8, "relay"); put(r, all.parts[r], 12, "relay"); }
     const bed = settings.relayBed ? [...guideChords(src.chords), ...guideChords(src.chords).map((n) => ({ ...n, start: n.start + 4 })), ...guideChords(next).map((n) => ({ ...n, start: n.start + 8 }))] : [];
-    return { parts, bed, donor, pinned: [...solo.pinned.map((p) => ({ ...p, t: p.t + 8 })), ...all.pinned.map((p) => ({ ...p, t: p.t + 12 }))], src, chords: [src.chords, src.chords, next, last], solo, all, next, last };
+    return { parts, bed, donor, pinned: [...solo.pinned.map((p) => ({ ...p, t: p.t + 8 })), ...all.pinned.map((p) => ({ ...p, t: p.t + 12 }))], src, chords: [src.chords, src.chords, next, last], solo, all, next, last, banded };
   }
   function relayVoice(r, from) { return from === "call" ? "line" : from === "take" ? "mine" : "reply"; }
   function playRelay(rl) {
@@ -948,7 +957,7 @@ export function mountPractice(root, { getTake = () => null, keepTake = null, sav
   }
   function relayWords(rl) {
     const p = rl.pinned.map((x) => `${nameOf(x.pitch)} over ${x.chord}`);
-    return `Bar 3: the ${ROLE_NAMES[settings.relaySolo]} takes up your gesture over ${rl.next.map((c) => c.name).join(" ")}. Bar 4: everyone shares it over ${rl.last.map((c) => c.name).join(" ")}.` +
+    return `Bar 3: the ${ROLE_NAMES[settings.relaySolo]} takes up your gesture over ${rl.next.map((c) => c.name).join(" ")}. Bar 4: ${rl.banded ? `the band plays it over ${rl.last.map((c) => c.name).join(" ")}, the ${BAND_LEADS[rl.src.role]} leading with your rhythm` : `everyone shares it over ${rl.last.map((c) => c.name).join(" ")}`}.` +
       (p.length ? ` The note that stays: ${p.join(", then ")}.` : "") + (rl.donor ? ` Bar 4's ending is borrowed from ${rl.donor.name}.` : settings.relayBorrow ? " Nothing remembered to borrow from yet." : "");
   }
   function drawRelay() {
@@ -1007,7 +1016,7 @@ export function mountPractice(root, { getTake = () => null, keepTake = null, sav
     relayRefresh();
   };
   $["relay-play"].addEventListener("click", () => relayGo(true));
-  for (const k of ["relayShift", "relayFill", "relayBorrow", "relayBed"]) on(k, () => { settings[k] = $[k].checked; keep(); if (relayShown) relayGo(false); });
+  for (const k of ["relayShift", "relayFill", "relayBorrow", "relayBed", "relayBand"]) if ($[k]) on(k, () => { settings[k] = $[k].checked; keep(); if (relayShown) relayGo(false); });
   on("relaySolo", () => { settings.relaySolo = $.relaySolo.value; keep(); if (relayShown) relayGo(false); });
   on("relayFrom", () => { relayPin = -1; relayRefresh(); if (relayShown) relayGo(false); });
   on("relayBar", () => { relayPin = -1; relayRefresh(); if (relayShown) relayGo(false); });

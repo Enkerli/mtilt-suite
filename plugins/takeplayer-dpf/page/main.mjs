@@ -12,6 +12,7 @@ import { takesInZip } from "../../../docs/excerpts/take-zip.mjs";
 import { looseTake, zipImports, LOOSE_PATTERNS, folderStamp, fileId } from "../../../docs/excerpts/take-import.mjs";
 import { mountPractice } from "../../../docs/excerpts/practice-panel.mjs";
 import { practiceModel } from "./practice-model.mjs";
+import { bandBar } from "./practice-band.mjs";
 
 const bridge = (window.__ENKERLI__ ??= {});
 const shell = createShell(bridge);
@@ -163,6 +164,8 @@ $("practise-open").addEventListener("click", () => {
       // The shell's dialogs: saving a feel profile, opening one (Motifs Exchange's open here too).
       saveFile: (blob, name) => window.VanePlayer.saveFile(blob, name),
       openFile: (patterns) => shell.openFile(patterns),
+      // The band plays the relay's bar 4 (practice-band.mjs, after Motifs Band).
+      band: bandBar,
       // GloriArp's score-line models in the library, for replies and gap fills (practice-model.mjs).
       models: async () => {
         const out = [];
