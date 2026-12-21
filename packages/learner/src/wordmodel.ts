@@ -24,7 +24,7 @@
 import type { Choice, ChoiceContext } from "./choice.js";
 import { contextSimilarity } from "./choice.js";
 import { analyzeLine, type LineAnalysis, type LineNote } from "./lineanalysis.js";
-import { condVec, eventVec, gruStep, ioiClass, ioiLogits, ivCtx, ivLogits, type ScoreModel } from "./scoremodel.js";
+import { condVec, eventVec, gruStep, ioiClass, ioiLogits, ivCtx, ivLogits, ReadingAcc, type LineReading, type ScoreModel } from "./scoremodel.js";
 import { wordId } from "./words.js";
 
 /** How a line was played: what the model needs to read it as it played it. */
@@ -41,23 +41,7 @@ export interface LineSetting {
   bars: number;
 }
 
-export interface LineReading {
-  /** The line in the model's terms: mean state, end-of-pass state, then surprise (mean and spread, intervals and rhythm). */
-  vec: number[];
-  /** Bits per interval, mean over the line. */
-  bits: number;
-  notes: number;
-}
-
-const LN2 = Math.log(2);
-
-function logSoftmaxAt(lo: ArrayLike<number>, k: number): number {
-  let mx = -Infinity;
-  for (let i = 0; i < lo.length; i++) if (lo[i]! > mx) mx = lo[i]!;
-  let sum = 0;
-  for (let i = 0; i < lo.length; i++) sum += Math.exp(lo[i]! - mx);
-  return lo[k]! - mx - Math.log(sum);
-}
+export type { LineReading };
 
 const ivClass = (iv: number): number => {
   if (iv > 12) iv = ((iv - 1) % 12) + 1;
@@ -79,17 +63,14 @@ const meanSd = (xs: number[]): [number, number] => {
 };
 
 /** Reads a line the way the model plays one, pass by pass, and describes it in the model's terms. */
-export function readLine(m: ScoreModel, line: LineNote[], set: LineSetting): LineReading {
+export function readLineInModel(m: ScoreModel, line: LineNote[], set: LineSetting): LineReading {
   const s = m.spec;
   const part = set.part;
   const partK = Math.max(0, s.parts.indexOf(part));
   const cond = condVec(s, partK, set.key, set.density, set.span, s.corpora ? (set.folk ?? 0) : 0);
   const center = s.center[part] ?? (part === "bass" ? 43 : 72);
   const passLen = Math.max(1, set.bars) * set.num * s.ticks;
-  const H = m.hidden;
-  const sum = new Float64Array(H), ends = new Float64Array(H);
-  let steps = 0, passes = 0;
-  const ivBits: number[] = [], ioiBits: number[] = [];
+  const acc = new ReadingAcc(m.hidden);
   const byPass = new Map<number, LineNote[]>();
   for (const n of line) {
     const k = Math.floor(n.on / passLen);
@@ -97,31 +78,22 @@ export function readLine(m: ScoreModel, line: LineNote[], set: LineSetting): Lin
   }
   for (const [k, ev] of [...byPass.entries()].sort((a, b) => a[0] - b[0])) {
     const start = k * passLen;
-    let h: Float64Array = new Float64Array(H);
+    let h: Float64Array = new Float64Array(m.hidden);
     let ioiK = ioiClass(s, s.ticks), ivK = s.intervals.indexOf(0), gateK = s.gates.length - 1;
     for (let t = 0; t < ev.length; t++) {
       const n = ev[t]!;
       h = gruStep(m, eventVec(s, ioiK, ivK, gateK, n.on - start, set.num, n.pitch, n.root, n.mask, center, t === 0, cond), h);
-      for (let i = 0; i < H; i++) sum[i]! += h[i]!;
-      steps++;
+      acc.state(h);
       const nx = ev[t + 1];
       if (!nx) break;
       const kIoi = ioiClass(s, nx.on - n.on);
-      ioiBits.push(-logSoftmaxAt(ioiLogits(m, h), kIoi) / LN2);
       const kIv = Math.max(0, Math.min(s.intervals.length - 1, ivClass(nx.pitch - n.pitch)));
-      ivBits.push(-logSoftmaxAt(ivLogits(m, h, ivCtx(s, kIoi, nx.on - start, set.num, n.pitch, nx.root, nx.mask)), kIv) / LN2);
+      acc.surprise(ioiLogits(m, h), kIoi, ivLogits(m, h, ivCtx(s, kIoi, nx.on - start, set.num, n.pitch, nx.root, nx.mask)), kIv);
       ioiK = kIoi; ivK = kIv; gateK = gateClass(s.gates, n.dur, nx.on - n.on);
     }
-    for (let i = 0; i < H; i++) ends[i]! += h[i]!;
-    passes++;
+    acc.endPass(h);
   }
-  const [mi, si] = meanSd(ivBits), [mr, sr] = meanSd(ioiBits);
-  const vec = [
-    ...Array.from(sum, (x) => x / Math.max(1, steps)),
-    ...Array.from(ends, (x) => x / Math.max(1, passes)),
-    mi, si, mr, sr,
-  ];
-  return { vec, bits: mi, notes: line.length };
+  return acc.done(line.length);
 }
 
 // ── The word ─────────────────────────────────────────────────────────────────
@@ -317,7 +289,7 @@ export function explainWord(f: WordFit, lines: ReadonlyArray<{ reading: LineRead
     const r = corr(sc, an.map((a) => Number(a[k])));
     return { r, text: r > 0 ? up : down };
   });
-  rows.push({ r: bits, text: bits > 0 ? "more surprising to the model" : "more expected by the model" });
+  rows.push({ r: bits, text: bits > 0 ? "more surprises for the model" : "fewer surprises for the model" });
   return rows.filter((x) => Math.abs(x.r) >= 0.3).sort((a, b) => Math.abs(b.r) - Math.abs(a.r)).slice(0, n).map((x) => x.text);
 }
 

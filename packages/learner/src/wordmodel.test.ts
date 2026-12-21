@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { readScoreModel, playScoreLines } from "./scoremodel.js";
-import { readLine, fitWord, wordScore, wordAmount, heldBackAgreement, explainWord, pickAlong, type WordItem } from "./wordmodel.js";
+import { readLineInModel, fitWord, wordScore, wordAmount, heldBackAgreement, explainWord, pickAlong, type WordItem } from "./wordmodel.js";
 import { compareWord, sayWord } from "./words.js";
 import type { Choice } from "./choice.js";
 
@@ -15,16 +15,23 @@ const play = (seed: number) => playScoreLines(m, { progression: "C | Am | F | G7
 describe("a word on what the line model learned", () => {
   const items: Array<WordItem & { line: any[] }> = Array.from({ length: 30 }, (_, k) => {
     const r = play(k + 1);
-    return { id: `seed ${k + 1}`, line: r.line, reading: readLine(m, r.line, set) };
+    return { id: `seed ${k + 1}`, line: r.line, reading: readLineInModel(m, r.line, set) };
   });
   const height = (x: { line: any[] }) => x.line.reduce((a, n) => a + n.pitch, 0) / x.line.length;
+
+  it("reads a line exactly as the model played it", () => {
+    const r = playScoreLines(m, { progression: "C | Am | F | G7", bars: 2, rounds: 3, seed: 5, read: true });
+    const again = readLineInModel(m, r.line, { ...set, bars: 2 });
+    expect(again.vec).toHaveLength(r.reading!.vec.length);
+    again.vec.forEach((v, i) => expect(v).toBeCloseTo(r.reading!.vec[i]!, 9));
+  });
 
   it("reads a line into the model's terms, and finds its own lines less surprising than scrambled ones", () => {
     const r = items[0]!.reading;
     expect(r.vec).toHaveLength(2 * m.hidden + 4);
     expect(r.vec.every(Number.isFinite)).toBe(true);
     const own = items.reduce((a, x) => a + x.reading.bits, 0) / items.length;
-    const scrambled = items.map((x) => readLine(m, x.line.map((n, i) => ({ ...n, pitch: n.pitch + ((i * 7) % 11) - 5 })), set).bits);
+    const scrambled = items.map((x) => readLineInModel(m, x.line.map((n, i) => ({ ...n, pitch: n.pitch + ((i * 7) % 11) - 5 })), set).bits);
     expect(own).toBeLessThan(scrambled.reduce((a, b) => a + b, 0) / scrambled.length);
   });
 

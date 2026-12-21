@@ -122,7 +122,16 @@ export function gruStep(m: Net, x: ArrayLike<number>, h: ArrayLike<number>): Flo
   const H = m.hidden;
   const gi = new Float64Array(3 * H), gh = new Float64Array(3 * H);
   for (let i = 0; i < 3 * H; i++) { gi[i] = m.w["gru.bias_ih_l0"]!.data[i]!; gh[i] = m.w["gru.bias_hh_l0"]!.data[i]!; }
-  matvec(m.w["gru.weight_ih_l0"]!, x, 0, 3 * H, gi);
+  // The input is mostly one-hot: only its non-zero entries are multiplied.
+  const Wi = m.w["gru.weight_ih_l0"]!, cols = Wi.shape[1]!;
+  const nz: number[] = [];
+  for (let c = 0; c < cols; c++) if (x[c] !== 0) nz.push(c);
+  for (let r = 0; r < 3 * H; r++) {
+    let sum = 0;
+    const base = r * cols;
+    for (const c of nz) sum += Wi.data[base + c]! * x[c]!;
+    gi[r] = gi[r]! + sum;
+  }
   matvec(m.w["gru.weight_hh_l0"]!, h, 0, 3 * H, gh);
   const out = new Float64Array(H);
   for (let i = 0; i < H; i++) {
@@ -247,6 +256,48 @@ export interface ScoreLineOptions {
   shape?: Shape;
   /** Start like line `a` and move toward line `b` (twelfths from the clip's start); `amount` 0 stays with a, 1 goes to b early. */
   morph?: { a: Array<{ on: number; pitch: number }>; b: Array<{ on: number; pitch: number }>; amount: number };
+  /** Also describe the line in the model's own terms as it plays it (wordmodel.ts); costs almost nothing. */
+  read?: boolean;
+}
+
+/**
+ * A line in the model's own terms (wordmodel.ts): the mean of its inner state
+ * over the line, its state at the end of each pass, then how surprised it was
+ * (bits per interval and per rhythm step, mean and spread), and the mean bits.
+ */
+export interface LineReading { vec: number[]; bits: number; notes: number }
+
+/** Gathers a reading step by step; scoremodel plays and wordmodel reads with the same one. */
+export class ReadingAcc {
+  private sum: Float64Array; private ends: Float64Array; private steps = 0; private passes = 0;
+  private ivBits: number[] = []; private ioiBits: number[] = [];
+  constructor(private H: number) { this.sum = new Float64Array(H); this.ends = new Float64Array(H); }
+  state(h: ArrayLike<number>): void { for (let i = 0; i < this.H; i++) this.sum[i]! += h[i]!; this.steps++; }
+  surprise(ioiLo: ArrayLike<number>, kIoi: number, ivLo: ArrayLike<number>, kIv: number): void {
+    this.ioiBits.push(-logSoftmaxAt(ioiLo, kIoi) / Math.LN2);
+    this.ivBits.push(-logSoftmaxAt(ivLo, kIv) / Math.LN2);
+  }
+  endPass(h: ArrayLike<number>): void { for (let i = 0; i < this.H; i++) this.ends[i]! += h[i]!; this.passes++; }
+  done(notes: number): LineReading {
+    const ms = (xs: number[]): [number, number] => {
+      if (!xs.length) return [0, 0];
+      const m = xs.reduce((a, b) => a + b, 0) / xs.length;
+      return [m, Math.sqrt(xs.reduce((a, b) => a + (b - m) ** 2, 0) / xs.length)];
+    };
+    const [mi, si] = ms(this.ivBits), [mr, sr] = ms(this.ioiBits);
+    return {
+      vec: [...Array.from(this.sum, (x) => x / Math.max(1, this.steps)), ...Array.from(this.ends, (x) => x / Math.max(1, this.passes)), mi, si, mr, sr],
+      bits: mi, notes,
+    };
+  }
+}
+
+export function logSoftmaxAt(lo: ArrayLike<number>, k: number): number {
+  let mx = -Infinity;
+  for (let i = 0; i < lo.length; i++) if (lo[i]! > mx) mx = lo[i]!;
+  let sum = 0;
+  for (let i = 0; i < lo.length; i++) sum += Math.exp(lo[i]! - mx);
+  return lo[k]! - mx - Math.log(sum);
 }
 
 export interface Shape { turnBack?: number; arch?: number; beatTones?: number; motifs?: number }
@@ -259,6 +310,8 @@ export interface ScoreLineResult {
   bars: number;
   meter: Meter;
   ticksPerBeat: number;
+  /** The line in the model's own terms, when asked for (`read`). */
+  reading?: LineReading;
   /** The settings it played with, after defaults: what a choice record keeps. */
   settings: { part: string; key: number; density: number; span: number; folk: number; temperature: number; repeatPenalty: number; seed: number };
   notices: string[];
@@ -327,6 +380,7 @@ export function playScoreLines(m: ScoreModel, opts: ScoreLineOptions): ScoreLine
   };
   const nextOnset = (ln: Array<{ on: number; pitch: number }>, t: number) => ln.find((x) => x.on > t)?.on ?? Infinity;
   const events: Array<{ on: number; pitch: number; dur: number }> = [];
+  const acc = opts.read ? new ReadingAcc(m.hidden) : null;
   for (let k = 0; k < rounds; k++) {
     const r = rng(seed, k);
     const start = k * bars * barLen, end = (k + 1) * bars * barLen;
@@ -348,7 +402,9 @@ export function playScoreLines(m: ScoreModel, opts: ScoreLineOptions): ScoreLine
       chord = chordAt(on);
       mask = pcsMask(chord.pcs);
       h = gruStep(m, eventVec(s, ioiK, ivK, gateK, on - start, num, pitch, chord.rootPc, mask, center, firstNote, cond), h);
-      const loIoi = Array.from(ioiLogits(m, h));
+      acc?.state(h);
+      const rawIoi = ioiLogits(m, h);
+      const loIoi = Array.from(rawIoi);
       const passEvents = events.filter((e) => e.on >= start);
       // Motifs: the gap that followed the note one bar back.
       const back = passEvents.findIndex((e) => e.on === on - barLen);
@@ -362,9 +418,10 @@ export function playScoreLines(m: ScoreModel, opts: ScoreLineOptions): ScoreLine
       });
       const kIoi = draw(loIoi, temperature, r);
       const next = on + s.ioi[kIoi]!;
-      if (next >= end) { events.push({ on, pitch, dur: Math.max(1, end - on) }); break; }
+      if (next >= end) { events.push({ on, pitch, dur: Math.max(1, end - on) }); acc?.endPass(h); break; }
       const c2 = chordAt(next);
-      const lo = Array.from(ivLogits(m, h, ivCtx(s, kIoi, next - start, num, pitch, c2.rootPc, pcsMask(c2.pcs))));
+      const rawIv = ivLogits(m, h, ivCtx(s, kIoi, next - start, num, pitch, c2.rootPc, pcsMask(c2.pcs)));
+      const lo = Array.from(rawIv);
       lo[REPEAT] = lo[REPEAT]! - repeatPenalty * (prevRep ? 2 : 1);
       const lastMove = passEvents.length ? pitch - passEvents[passEvents.length - 1]!.pitch : 0;
       const progress = (next - start) / (end - start);
@@ -388,6 +445,7 @@ export function playScoreLines(m: ScoreModel, opts: ScoreLineOptions): ScoreLine
         lo[k2] = lo[k2]! + bias;
       });
       const kIv = draw(lo, temperature, r);
+      acc?.surprise(rawIoi, kIoi, rawIv, kIv);
       const kGate = draw(gateLogits(m, h, kIoi, kIv), temperature, r);
       events.push({ on, pitch, dur: Math.max(1, Math.round(s.gates[kGate]! * s.ioi[kIoi]!)) });
       prevRep = s.intervals[kIv] === 0;
@@ -409,7 +467,7 @@ export function playScoreLines(m: ScoreModel, opts: ScoreLineOptions): ScoreLine
   const barQ = (meter.numerator * 4) / meter.denominator;
   return {
     loop: { lengthQ: total * barQ, notes: notes.map((n) => ({ start: n.start * q, len: Math.max(1 / 64, n.dur * q), pitch: n.pitch, vel: n.vel, ch })) },
-    line, notes, bars: total, meter, ticksPerBeat: MODEL_TPB,
+    line, notes, bars: total, meter, ticksPerBeat: MODEL_TPB, ...(acc ? { reading: acc.done(line.length) } : {}),
     settings: { part, key, density, span, folk, temperature, repeatPenalty, seed },
     notices: meter.denominator !== 4 || meter.numerator > 4 ? ["The model learned 2/4, 3/4 and 4/4; other meters are played as the nearest of those."] : [],
   };
