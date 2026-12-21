@@ -46,6 +46,7 @@ import { pickChoice, spanChoice, pickContext, keepChoice, browserChoiceItem } fr
 import { svpTracks, SYNTHV_VOICES } from "./synthv.js";
 import { svpLines, svpLine, singerMap, isSvpName } from "./svp-import.js";
 import { ABC_ACCEPT, isAbcName, addAbcFile, searchAbc, abcTuneLine, readAbcSheet, randomTune } from "./abc.js";
+import { LIBRARY_FORMATS, libraryRowText, openableItems, readLibraryItem } from "./library.js";
 import {
   readSheet, framesFor, exactFrames, clipBars, tonicPcOf, arrangementScore, leadsheetScore, MUSICXML_ACCEPT, isMusicXmlName,
 } from "./musicxml.js";
@@ -77,9 +78,10 @@ const inPlugin = bridge.inPlugin; // JUCE or DPF shell: the page needn't know wh
 /** The chords under it go out on the suite's chord channel (SUITE_MAP §4): 16 by default, or 1. 0-based. */
 const padChannelOf = (settings) => (settings?.chordChannel === 1 ? 0 : 15);
 let pendingOpen = null; // the handler waiting for a native file dialog's answer
-/** Everything Open… takes: a lead sheet (MusicXML), ABC tunes, a line (MIDI, or a SynthV take). */
-const OPEN_ACCEPT = [MUSICXML_ACCEPT, ABC_ACCEPT, ".mid,.midi,.svp,audio/midi"].join(",");
-const OPEN_PATTERNS = "*.musicxml;*.xml;*.mxl;*.abc;*.mid;*.midi;*.svp";
+let pendingLibraryLoad = null; // { file, open(text, error) }: the library item a pick is waiting for
+/** Everything Open… takes: a lead sheet (MusicXML), ABC tunes, a line (MIDI, or a SynthV take), a line kept in the suite library (.json). */
+const OPEN_ACCEPT = [MUSICXML_ACCEPT, ABC_ACCEPT, ".mid,.midi,.svp,audio/midi", ".json,application/json"].join(",");
+const OPEN_PATTERNS = "*.musicxml;*.xml;*.mxl;*.abc;*.mid;*.midi;*.svp;*.json";
 const isLineName = (n) => /\.(mid|midi|svp)$/i.test(n);
 
 const TPB = 480;
@@ -318,6 +320,7 @@ export default function App() {
   const [svpChoice, setSvpChoice] = useState(null);
   // ABC tune books: the tunes, the search, the one picked.
   const [abcBook, setAbcBook] = useState([]);
+  const [lib, setLib] = useState(null); // the suite library's lines (plugin), or null when the list is closed
   const [abcQuery, setAbcQuery] = useState("");
   const [abcPick, setAbcPick] = useState(null);
   // The layers open (wide: any; medium: one at a time; narrow: the one in the sheet), the stage's compare and why.
@@ -905,7 +908,30 @@ export default function App() {
     if (isMusicXmlName(file.name)) openSheet(file);
     else if (isAbcName(file.name)) openAbc(file);
     else if (isLineName(file.name)) openLine(file);
-    else say(`${file.name}: Consort opens lead sheets (MusicXML: .musicxml, .xml, .mxl), tunes in ABC (.abc), and lines (MIDI, or a SynthV .svp).`);
+    else if (/\.json$/i.test(file.name)) openItemFile(file);
+    else say(`${file.name}: Consort opens lead sheets (MusicXML: .musicxml, .xml, .mxl), tunes in ABC (.abc), lines (MIDI, or a SynthV .svp), and lines kept in the suite library (.json).`);
+  }
+
+  /** A line kept in the suite library (an item file, .json): its notes as the melody, its chords as the bars. */
+  async function openItemFile(file) {
+    const got = readLibraryItem(await file.text(), { ticksPerBeat: TPB });
+    if (!got) { say(`${file.name} isn't a line from the suite library (Consort opens lines kept by GloriArp and the other pieces).`); return; }
+    takeSheet(got.sheet, file.name);
+  }
+
+  /** The suite library's lines, in the plugin: the shell lists them, a pick loads one. */
+  function listLibrary() {
+    if (lib) { setLib(null); return; }
+    bridge.send("enkerliLibraryList", { kinds: ["phrase"], formats: LIBRARY_FORMATS });
+  }
+  function openLibraryItem(it) {
+    pendingLibraryLoad = { file: it.file, open: (text, error) => {
+      const got = text ? readLibraryItem(text, { ticksPerBeat: TPB }) : null;
+      if (!got) { say(`Couldn't open ${it.title} from the suite library${error ? ` (${error})` : ""}.`); return; }
+      setLib(null);
+      takeSheet(got.sheet, it.title);
+    } };
+    bridge.send("enkerliLibraryLoad", { file: it.file });
   }
 
   async function openSheet(file) {
@@ -1420,6 +1446,18 @@ export default function App() {
         ? `Kept ${Number(r.seconds ?? 0).toFixed(1)} s of what Consort played, ${r.notes ?? 0} notes: the Take Player has it.`
         : `Nothing kept: ${r?.error ?? "unknown error"}.`)),
       bridge.on("enkerliLibrarySaved", (r) => { if (r && r.ok === false) say(`Couldn't note that pick in the suite library: ${r.error ?? "unknown error"}.`); }),
+      // The suite library (docs/ECOSYSTEM.md): the lines it holds, and one of them loaded.
+      bridge.on("enkerliLibrary", (r) => {
+        const items = openableItems(r?.items);
+        setLib(items);
+        if (!items.length) say("The suite library holds no lines yet: press Keep take in GloriArp on a melody or bass take, and it keeps the line too.");
+      }),
+      bridge.on("enkerliLibraryItem", (r) => {
+        const w = pendingLibraryLoad;
+        if (!w || !r || r.file !== w.file) return;
+        pendingLibraryLoad = null;
+        w.open(typeof r.text === "string" ? r.text : null, r.error);
+      }),
       bridge.on("fileOpened", ({ name, b64 }) => {
         const bin = atob(b64), bytes = new Uint8Array(bin.length);
         for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
@@ -1790,6 +1828,11 @@ export default function App() {
               <button type="button" className={`es-btn${primary === "melody" ? " es-primary" : ""}`} onClick={writeMelodies} disabled={!frames.length}>
                 {mVersions.length > 1 ? "More melodies" : "Write a melody"}
               </button>
+              {inPlugin && (
+                <button type="button" className="es-btn" aria-expanded={!!lib} onClick={listLibrary} title="Lines kept in the suite library: the MTILT model's, GloriArp's and others'">
+                  Lines from the library
+                </button>
+              )}
               {melody && (
                 <button type="button" className="es-btn" onClick={() => suggestChordsFor(melody, tune ? `the melody of ${tune.title}` : "the chosen melody", { tonic: ASCII_TONIC(tonic), mode, modal })}>
                   Suggest chords
@@ -1841,6 +1884,25 @@ export default function App() {
                   </ul>
                 ) : <p className="ar-note">No tune matches every word of the search.</p>}
                 {abcMatches.length > ABC_SHOWN && <p className="ar-note">The first {ABC_SHOWN} are shown: add a word to the search to narrow them, or take one at random.</p>}
+              </div>
+            )}
+            {lib && (
+              <div className="ar-abc" role="group" aria-labelledby="lib-head">
+                <div className="ar-row">
+                  <span id="lib-head" className="ar-field ar-grow">Lines in the suite library: {lib.length}</span>
+                  <button type="button" className="es-btn es-small" onClick={() => setLib(null)}>Close</button>
+                </div>
+                {lib.length > 0 && (
+                  <ul className="ar-abc-list">
+                    {lib.slice(0, ABC_SHOWN).map((it) => (
+                      <li key={it.file}>
+                        <button type="button" className="ar-abc-tune" onClick={() => openLibraryItem(it)}>
+                          <span className="ar-abc-title">{it.title}</span> <span className="ar-abc-line">{libraryRowText(it)}</span>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
               </div>
             )}
             {svpChoice && (

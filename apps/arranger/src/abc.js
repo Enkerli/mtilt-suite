@@ -4,7 +4,7 @@
  * lead sheet as a MusicXML file would (packages/abc). Pure functions, so the
  * page and the tests share them.
  */
-import { abcTuneMatches, listAbcTunes, readAbcTune } from "@enkerli/abc";
+import { abcTuneMatches, listAbcTunes, readAbcTune, abcOfLineItem } from "@enkerli/abc";
 import { sheetOf } from "./musicxml.js";
 
 /** What the file pickers offer. */
@@ -51,4 +51,21 @@ export function randomTune(list, avoid, rand = Math.random) {
   if (!list.length) return null;
   const pool = list.length > 1 && avoid ? list.filter((t) => t.id !== avoid) : list;
   return pool[Math.floor(rand() * pool.length)] ?? null;
+}
+
+/**
+ * A line kept in the suite library (a melody or bass line with its chords, as GloriArp keeps the MTILT
+ * model's lines: docs/ECOSYSTEM.md, lines everywhere) as a lead sheet, from the item's JSON text; null
+ * when the text isn't such an item. It goes through ABC, so it reads exactly as a tune would, but it is
+ * not a trad tune: its source is "line", and Consort keeps its chords as they were made.
+ */
+export function readLineSheet(text, { ticksPerBeat = 480 } = {}) {
+  let o;
+  try { o = JSON.parse(text); } catch { return null; }
+  const abc = abcOfLineItem(o);
+  if (!abc) return null;
+  const sheet = sheetOf(readAbcTune(abc, { ticksPerBeat }));
+  sheet.title = typeof o.title === "string" && o.title ? o.title : sheet.title;
+  sheet.source = "line";
+  return sheet;
 }
