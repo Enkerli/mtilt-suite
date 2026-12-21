@@ -42,7 +42,7 @@ export const APPS = [
   "proggenie", "midicurator", "serpe", "vane", "drawnqurve",
   "pitchfold", "exquisite-fingerings", "pickpcs", "chord-dictionary",
   "drums", "rnd-companion", "learner", "consort", "gloriarp", "workspace",
-  "twirl", "external",
+  "twirl", "takeplayer", "external",
 ] as const;
 export type AppId = (typeof APPS)[number];
 

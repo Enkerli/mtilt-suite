@@ -24,6 +24,7 @@ import {
   takesFrom, searchTakes, describeTake, takeFiles, smfBytes, pieceName, flowMarks, addonSounds, patternMarks,
   takeKey, splitTags, curation, newerCuration, readCuration, curationText, filterTakes, tagCounts, stars, isTakeFolderNames,
 } from "./take-library.mjs";
+import { WORDS, findWord, wordId, sayWord, compareWord, sameWord, wordsSaid, saidText, wordsToOffer, settingOf, standings } from "./take-words.mjs";
 
 const $ = (id) => document.getElementById(id);
 const playerRoot = $("player");
@@ -197,10 +198,71 @@ $("cur-tag").addEventListener("keydown", (e) => {
   setCuration(current, { tags: [...curOf(current).tags, ...add] });
 });
 
+// ── Words (docs/ECOSYSTEM.md, Words): "it is cheesy", "this one is cheesier than that one", in a setting ──
+// Each saying is a word choice (take-words.mjs), kept in this browser, and inside the Take Player in the
+// suite library too (one private choice-log item per saying), where the local model reads it. Words said
+// in the library by any piece show here as well.
+const WORD_KEY = "take-player.words.v1";
+let wordLog = (() => { try { const x = JSON.parse(localStorage.getItem(WORD_KEY)); return Array.isArray(x) ? x : []; } catch { return []; } })();
+let wordsFromLibrary = [];
+const sameSaying = (a, b) => a.at === b.at && a.word === b.word && a.offered.map((o) => o.id).join() === b.offered.map((o) => o.id).join();
+const allWords = () => [...wordLog, ...wordsFromLibrary.filter((x) => !wordLog.some((y) => sameSaying(x, y)))];
+function addSaying(choice) {
+  wordLog = [...wordLog, choice];
+  try { localStorage.setItem(WORD_KEY, JSON.stringify(wordLog)); } catch { /* private window: this visit only */ }
+  shell?.onWord?.(choice);
+  showCuration();
+}
+function sayNow(amount) {
+  const w = $("cur-word").value.trim();
+  if (!current || !w) { $("cur-said").textContent = "Type or pick a word first."; return; }
+  addSaying(sayWord(current, w, amount, settingOf($("cur-setting").value)));
+}
+function compareNow(which) {
+  const w = $("cur-word").value.trim(), other = takes.find((x) => takeKey(x) === $("cur-other").value);
+  if (!current || !w) { $("cur-said").textContent = "Type or pick a word first."; return; }
+  if (!other) { $("cur-said").textContent = "Pick another take or line to compare it with."; return; }
+  const ctx = settingOf($("cur-setting").value);
+  addSaying(which === "same" ? sameWord(current, other, w, ctx) : which === "more" ? compareWord(current, other, w, ctx) : compareWord(other, current, w, ctx));
+}
+$("cur-is").addEventListener("click", () => sayNow(1));
+$("cur-isnt").addEventListener("click", () => sayNow(-1));
+$("cur-more").addEventListener("click", () => compareNow("more"));
+$("cur-less").addEventListener("click", () => compareNow("less"));
+$("cur-same").addEventListener("click", () => compareNow("same"));
+$("cur-word").addEventListener("input", () => showWords());
+
+const opt = (text, value) => { const o = document.createElement("option"); o.textContent = text; o.value = value; return o; };
+/** The words part of the panel: the picker's list, the takes to compare with, and what was said. */
+function showWords() {
+  const t = current;
+  if (!t) return;
+  const log = allWords();
+  $("cur-word-list").replaceChildren(...wordsToOffer(log).map((w) => {
+    const o = document.createElement("option"), known = findWord(w);
+    o.value = w; if (known) o.label = `${known.definition}${known.fr ? ` (${known.fr})` : ""}`;
+    return o;
+  }));
+  const others = takes.filter((x) => x !== t);
+  const sel = $("cur-other"), was = sel.value;
+  sel.replaceChildren(opt(others.length ? "choose…" : "nothing else listed", ""), ...others.map((x) => opt(x.title, takeKey(x))));
+  sel.value = others.some((x) => takeKey(x) === was) ? was : "";
+  for (const id of ["cur-more", "cur-less", "cur-same"]) $(id).disabled = !others.length;
+  const said = wordsSaid(log, t.id || t.file).map(saidText);
+  const w = $("cur-word").value.trim(), known = w && findWord(w);
+  const best = w ? standings(log, w).filter((x) => x.score > 0).slice(0, 3).map((x) => takes.find((y) => (y.id || y.file) === x.id)?.title).filter(Boolean) : [];
+  $("cur-said").textContent = [
+    said.length ? `Said of it: ${said.join("; ")}.` : "No words said of it yet.",
+    known ? `${known.en[0].toUpperCase()}${known.en.slice(1)}: ${known.definition}` : w ? `“${wordId(w)}” is a word of your own.` : "",
+    best.length ? `Most ${wordId(w)} so far: ${best.join(", ")}.` : "",
+  ].filter(Boolean).join(" ");
+}
+
 function showCuration() {
   const t = current, box = $("cur");
   box.hidden = !t;
   if (!t) return;
+  showWords();
   const c = curOf(t);
   $("cur-h").textContent = `Rate and tag "${t.title}"`;
   for (const input of $("cur-stars").querySelectorAll("input")) {
@@ -470,11 +532,12 @@ let shell = null;
 /**
  * items: [{ name, text }], the library items; dir: { names, file(folder, name), write?(folder, name, text) },
  * as the takes folder's; roots: where the shell looked, to say so; hooks: { openZip?, onChoose?,
- * onCuration?(take, before, after) }; now: what the library's change records say of each take, by id
- * ({ rating, tags, changedAt }), the third copy of its rating and tags.
+ * onCuration?(take, before, after), onWord?(choice) }; now: what the library's change records say of each take, by id
+ * ({ rating, tags, changedAt }), the third copy of its rating and tags; words: the word choices in the library.
  */
-export async function openFromShell({ items, dir, roots = [], hooks = {}, now = null }) {
+export async function openFromShell({ items, dir, roots = [], hooks = {}, now = null, words = [] }) {
   shell = { roots, ...hooks };
+  wordsFromLibrary = Array.isArray(words) ? words : [];
   fromLibrary = new Map([...(now || new Map())].map(([id, x]) => [id, curation({ rating: x.rating, tags: x.tags, updatedAt: x.changedAt })]));
   libItems = items;
   listTakes();

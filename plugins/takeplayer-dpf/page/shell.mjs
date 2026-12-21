@@ -65,6 +65,22 @@ export function createShell(bridge, { timeoutMs = 20000 } = {}) {
       }
       return { dir: list.dir || "", items: out, now };
     },
+    /**
+     * The word choices in the library (docs/ECOSYSTEM.md, Words): every choice-log item's choices of signal
+     * "word", whichever piece wrote them, for the rating panel's words.
+     */
+    async libraryWords() {
+      const list = await ask("enkerliLibraryList", { kinds: ["choice-log"] }, "enkerliLibrary");
+      const out = [];
+      for (const it of list.items || []) {
+        if (!(it.tags || []).includes("word") && !(it.facets && it.facets.word)) continue;   // only logs that hold words
+        const got = await ask("enkerliLibraryLoad", { file: it.file }, "enkerliLibraryItem", (p) => p.file === it.file);
+        try { for (const c of JSON.parse(got.text || "{}").payload?.choices || []) if (c && c.signal === "word") out.push(c); } catch { /* unreadable: skipped */ }
+      }
+      return out;
+    },
+    /** A new item in the library (never replacing one); resolves with the shell's answer, { file, ok, error? }. */
+    saveItem: (file, text) => ask("enkerliLibrarySave", { file, text }, "enkerliLibrarySaved", (p) => p.file === file),
     /** Every item in the library as it is now (summaries, no payloads), or every item in its trash. */
     async libraryItems({ trash = false } = {}) {
       const list = await ask("enkerliLibraryList", trash ? { trash: true } : {}, "enkerliLibrary");

@@ -172,8 +172,8 @@ A library on disk is: `library-index.json` (array of envelopes with
 - `app`: `proggenie` · `midicurator` · `serpe` · `vane` · `drawnqurve` ·
   `pitchfold` · `exquisite-fingerings` · `pickpcs` · `chord-dictionary` ·
   `drums` · `rnd-companion` · `learner` · `consort` · `gloriarp` ·
-  `workspace` · `twirl` · `external`
-  (`drums` is the synthesised kit, not a windowed app; `rnd-companion` is the
+  `workspace` · `twirl` · `takeplayer` · `external`
+  (`takeplayer` is the Take Player, which writes the words said while curating, 2026-12-21; `drums` is the synthesised kit, not a windowed app; `rnd-companion` is the
   Cymaforma RND hardware companion, which saves captured seeds as `patch`
   items; `learner` is the Learner plugin, which saves `style-model` items,
   models and GloriArp styles, and `clip` items of format `learner-take`, the
