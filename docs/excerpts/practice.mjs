@@ -546,6 +546,29 @@ export function rhythmCall({ chords, bars, beatsPerBar = 4, role = "lead", steps
 const NAMES = ["C", "C♯", "D", "E♭", "E", "F", "F♯", "G", "A♭", "A", "B♭", "B"];
 const KIT = { 35: "kick", 36: "kick", 37: "rim", 38: "snare", 39: "clap", 40: "snare", 42: "hat", 44: "pedal hat", 46: "open hat", 41: "low tom", 43: "low tom", 45: "mid tom", 47: "mid tom", 48: "high tom", 50: "high tom", 49: "crash", 51: "ride" };
 /** A note's name for a musicker: "A♭4", or a kit piece for drums. */
+// ── Spelling, for the Grand Staff ──
+const FLAT_ROOTS = new Set([5, 10, 3, 8, 1, 6]);        // F, B♭, E♭, A♭, D♭, G♭ (major): their keys spell with flats
+const FLAT_MINOR = new Set([2, 7, 0, 5, 10, 3]);        // D, G, C, F, B♭, E♭ (minor): relatives of those
+/** Whether a chord's key spells with flats ("F", "B♭7", "Dm7", "Cm" do; "G7", "Am", "E" don't). */
+export function prefersFlats(name) {
+  const ch = parseChord(name);
+  if (!ch) return false;
+  if (/^[A-G][b♭]/.test(String(name))) return true;
+  const minor = ch.tones.includes(pc(ch.root + 3)) && !ch.tones.includes(pc(ch.root + 4));
+  return (minor ? FLAT_MINOR : FLAT_ROOTS).has(ch.root);
+}
+const SHARP_SPELL = [[0, 0], [0, 1], [1, 0], [1, 1], [2, 0], [3, 0], [3, 1], [4, 0], [4, 1], [5, 0], [5, 1], [6, 0]];
+const FLAT_SPELL = [[0, 0], [1, -1], [1, 0], [2, -1], [2, 0], [3, 0], [4, -1], [4, 0], [5, -1], [5, 0], [6, -1], [6, 0]];
+/**
+ * A pitch as written: its letter (0 = C … 6 = B), accidental (−1, 0, 1), octave, and `step`, its line or space
+ * counted in diatonic steps from C−1 (middle C, 60, is step 35; each line or space up is one more).
+ */
+export function spell(p, flats = false) {
+  const [letter, acc] = (flats ? FLAT_SPELL : SHARP_SPELL)[pc(p)];
+  const octave = Math.floor((p - acc) / 12) - 1;
+  return { letter, acc, octave, step: (octave + 1) * 7 + letter, name: "CDEFGAB"[letter] + (acc > 0 ? "♯" : acc < 0 ? "♭" : "") + octave };
+}
+
 export const nameOf = (p, kind = "line") => (kind === "groove" ? KIT[p] || `drum ${p}` : `${NAMES[pc(p)]}${Math.floor(p / 12) - 1}`);
 
 /**
