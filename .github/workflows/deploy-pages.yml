@@ -11,7 +11,7 @@ name: Deploy site to GitHub Pages
 # The whole docs/ tree is then uploaded as the Pages artifact (nothing committed
 # back), so the live site always matches source.
 #
-# The same tree also goes to https://mtilt.ca (the `mtilt-ca` job), the suite's
+# The same tree also goes to https://www.mtilt.ca (the `mtilt-ca` job), the suite's
 # own host, once its FTP secrets exist; until then that job is skipped and says
 # so. docs/HOSTING.md has the plan and the steps.
 
@@ -63,14 +63,16 @@ jobs:
         run: npm run check-inventory
       - name: Rebuild in-repo apps into docs/apps
         run: npm run sync-apps -- --monorepo
-      # The landing page's Download section lists the installers mtilt.ca
-      # serves. Without this file (host not set up, or unreachable) the section
-      # says where the installers are instead of linking to nothing.
-      - name: Fetch the list of installers from mtilt.ca
+      # The landing page's Download section lists the installers the suite's
+      # host serves. Without this file (host not set up, or unreachable) the
+      # section says where the installers are instead of linking to nothing.
+      # -L follows a host-level redirect (AlternC sends the bare mtilt.ca to
+      # www) instead of saving the redirect page as if it were the list.
+      - name: Fetch the list of installers from www.mtilt.ca
         run: |
-          curl -fsS --max-time 20 --retry 2 "${{ vars.MTILT_SITE_URL || 'https://mtilt.ca' }}/downloads/latest.json" -o docs/downloads.json \
+          curl -fsSL --max-time 20 --retry 2 "${{ vars.MTILT_SITE_URL || 'https://www.mtilt.ca' }}/downloads/latest.json" -o docs/downloads.json \
             && echo "listing $(jq '.files | length' docs/downloads.json) installers" \
-            || { rm -f docs/downloads.json; echo "no installers list on mtilt.ca yet; the Download section shows its pending text"; }
+            || { rm -f docs/downloads.json; echo "no installers list on www.mtilt.ca yet; the Download section shows its pending text"; }
       - name: Build site from docs/site.md
         run: node docs/build-site.mjs
       # Last, so it covers every page the steps above wrote. Every Enkerli site
@@ -102,8 +104,10 @@ jobs:
   # publish-downloads.yml owns, and it adds the Apache settings in
   # hosting/mtilt.ca/htaccess, which GitHub Pages cannot use.
   #   secrets   MTILT_FTP_HOST, MTILT_FTP_USER, MTILT_FTP_PASSWORD
-  #   variables MTILT_FTP_DIR (the folder mtilt.ca is served from, default /),
-  #             MTILT_SITE_URL (default https://mtilt.ca)
+  #   variables MTILT_FTP_DIR (the folder the site is served from, as the FTP
+  #             account sees it, default /), MTILT_SITE_URL (default
+  #             https://www.mtilt.ca: AlternC won't serve the bare name,
+  #             docs/HOSTING.md "Why www")
   mtilt-ca:
     needs: build
     runs-on: ubuntu-latest
@@ -112,7 +116,7 @@ jobs:
       actions: read
     env:
       HAS_FTP: ${{ secrets.MTILT_FTP_PASSWORD != '' && secrets.MTILT_FTP_HOST != '' && secrets.MTILT_FTP_USER != '' }}
-      SITE_URL: ${{ vars.MTILT_SITE_URL || 'https://mtilt.ca' }}
+      SITE_URL: ${{ vars.MTILT_SITE_URL || 'https://www.mtilt.ca' }}
     steps:
       - name: Say what is missing
         if: env.HAS_FTP != 'true'
@@ -165,7 +169,10 @@ jobs:
         if: env.HAS_FTP == 'true'
         run: |
           set -euo pipefail
-          curl -fsS --retry 3 "$SITE_URL/index.html" -o served.html
-          cmp served.html site/index.html && echo "index.html on $SITE_URL matches this run"
-          curl -fsSI "$SITE_URL/" | grep -i '^content-security-policy: frame-ancestors' \
+          # -L so a redirect at the host (AlternC's bare-name-to-www, say) is
+          # followed, and named, rather than failing the check on its own page.
+          final="$(curl -fsSL --retry 3 -o served.html -w '%{url_effective}' "$SITE_URL/index.html")"
+          [ "$final" = "$SITE_URL/index.html" ] || echo "::warning::$SITE_URL/index.html redirects to $final; set MTILT_SITE_URL to the address that serves the site"
+          cmp served.html site/index.html && echo "index.html on $final matches this run"
+          curl -fsSIL "$SITE_URL/" | grep -i '^content-security-policy: frame-ancestors' \
             || echo "::warning::$SITE_URL sends no frame-ancestors header: .htaccess or mod_headers may not be in effect (docs/HOSTING.md, Checking)"
