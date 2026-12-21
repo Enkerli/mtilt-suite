@@ -5,7 +5,13 @@ saves it where GloriArp finds it.
 
     python tools/scores/train.py [lines=build/scores/lines.jsonl] [out=build/scores/score-lines.json]
                                  [minutes=20] [hidden=192] [seed=1] [install=1] [name="Scores, …"]
-                                 [max_notes=6000000] [device=mps|cpu]
+                                 [max_notes=6000000] [device=mps|cpu] [open=0]
+
+open=1 trains only on material that may go into a model shared under an open
+licence: PDMX's scores (the dataset is CC BY 4.0, so a shared model credits
+it; the music kept is public domain), its traditional tunes included. The
+folk collections (O'Neill's transcriptions are GPL, the Nottingham collection
+states no licence) are left out. The model says which it is ("shareable").
 
 The model (spec.py has the events): a GRU reads the notes so far; one head
 says when the next note comes, a second which interval it moves by, given the
@@ -48,6 +54,10 @@ from spec import (CENTER, CORPORA, GATES, INTERVALS, IOI, MODES, N_GATE, N_IN, N
                   cond_vec, event_vec, gate_class, ioi_class, iv_class, iv_ctx, onset_allowed, spec_json)
 
 WINDOW = 64
+OPEN_SOURCES = {"pdmx"}
+LICENCES = {"pdmx": "PDMX, CC BY 4.0 (Long et al., 2024); music by composers who died by 1950, and traditional",
+            "oneills": "O'Neill's Music of Ireland, ABC transcriptions by the O'Neill's Project, GPL-2.0-or-later",
+            "nottingham": "Nottingham Music Database (ABC version), no licence stated"}
 REPEAT = INTERVALS.index(0)
 
 
@@ -318,6 +328,7 @@ def main() -> None:
     install = kv.get("install", "1") == "1"
     random.seed(seed)
     torch.manual_seed(seed)
+    open_only = kv.get("open", "0") == "1"
     # Two passes over the file, so a large corpus never sits in memory whole:
     # first each line's size and measures, then the chosen lines, compacted.
     import zlib
@@ -335,8 +346,11 @@ def main() -> None:
             l = json.loads(row)
             if len(l["events"]) < 9:
                 continue
+            source = l.get("source", "pdmx" if l.get("corpus", "scores") == "scores" else "folk")
+            if open_only and source not in OPEN_SOURCES:
+                continue
             stats.append({"i": i, "src": l["src"], "part": l["part"], "n": len(l["events"]), "composer": l.get("composer", ""),
-                          "corpus": l.get("corpus", "scores"),
+                          "corpus": l.get("corpus", "scores"), "source": source,
                           "density": density(l), "span": span(l)})
     # Lines from one score stay together, on one side of the split.
     held_i = {x["i"] for x in stats if zlib.crc32(x["src"].encode()) % 20 == 0}
@@ -373,6 +387,8 @@ def main() -> None:
                 if len(held) < 300:
                     held.append(l)
     by_corpus = Counter(x["corpus"] for x in train_s)
+    by_source = Counter(x["source"] for x in train_s)
+    shareable = set(by_source) <= OPEN_SOURCES
     print(f"{len(train_s)} lines to train on ({', '.join(f'{k} {v}' for k, v in by_corpus.items())}), {len(held_i)} held out ({n} notes)")
     device = kv.get("device") or ("mps" if torch.backends.mps.is_available() else "cuda" if torch.cuda.is_available() else "cpu")
     net = Net(hidden).to(device)
@@ -457,6 +473,8 @@ def main() -> None:
     model = {
         "format": "score-line-model", "version": 1, "name": name, "trainedAt": now,
         "spec": spec_json(), "hidden": hidden, "buckets": bk,
+        "shareable": shareable,
+        "sources": {k: {"lines": v, "licence": LICENCES.get(k, "unknown")} for k, v in by_source.items()},
         "trainedOn": {"lines": len(train_s), "notes": n, "corpora": dict(by_corpus), "composers": dict(sorted(composers.items(), key=lambda x: -x[1])[:40])},
         "heldOut": {"accuracy": dict(zip(("when", "interval", "length"), [round(x, 4) for x in accs])),
                     "repeats": {"real": round(mean(real, 0), 4), "model": round(mean(mine, 0), 4)},
@@ -466,7 +484,9 @@ def main() -> None:
     }
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(model, separators=(",", ":")))
-    print(f"saved the model to {out} ({out.stat().st_size // 1024} KB)")
+    print(f"saved the model to {out} ({out.stat().st_size // 1024} KB);"
+          + (" it learned only from openly licensed material (credit PDMX, CC BY 4.0, when sharing it)" if shareable
+             else " it learned from " + ", ".join(k for k in by_source if k not in OPEN_SOURCES) + ", so keep it on this computer"))
     if install:
         iid = str(uuid.uuid4())
         item = {
@@ -475,7 +495,7 @@ def main() -> None:
             "title": name, "app": "gloriarp", "savedAt": now,
             "provenance": {"license": "NOASSERTION", "generator": {"app": "gloriarp", "version": "tools/scores/train.py"},
                            "notes": "Weights learned from PDMX scores (CC BY 4.0) by composers who died in 1950 or earlier, and from folk tunes (O'Neill's Project transcriptions, GPL; the Nottingham Music Database)."},
-            "facets": {"lines": len(train_s), "localOnly": True},
+            "facets": {"lines": len(train_s), "localOnly": not shareable, "shareable": shareable},
             "tags": ["score-line-model", "gloriarp", "local-only"],
             "payload": model,
         }

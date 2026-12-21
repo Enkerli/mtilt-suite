@@ -15,7 +15,8 @@ model counts beats in quarter notes.
 
 O'Neill's transcriptions are GPL (credit to the O'Neill's Project's
 transcribers); the Nottingham collection states no licence. A model trained
-on them stays on this computer.
+on them stays on this computer: train.py open=1 leaves them out of a model
+meant to be shared.
 """
 from __future__ import annotations
 
@@ -33,7 +34,18 @@ from spec import TICKS  # noqa: E402
 MIN_NOTES = 24
 
 
-def lines_of(tune: abcread.Tune, src: str) -> dict | None:
+# Where each collection's tunes may go: O'Neill's transcriptions are GPL, and the
+# Nottingham collection states no licence, so neither goes into a model meant
+# to be shared under an open licence (train.py open=1 leaves them out).
+SOURCES = {"oneills": "GPL-2.0-or-later (O'Neill's Project transcriptions)", "nottingham": "no licence stated"}
+
+
+def source_of(path: Path) -> str:
+    low = str(path).lower()
+    return "oneills" if "oneill" in low else "nottingham" if ("nottingham" in low or "nmd" in low) else "folk"
+
+
+def lines_of(tune: abcread.Tune, src: str, source: str = "folk") -> dict | None:
     notes = tune.notes
     if len(notes) < MIN_NOTES:
         return None
@@ -60,7 +72,7 @@ def lines_of(tune: abcread.Tune, src: str) -> dict | None:
         events.append([s, p, max(1, min(e, nxt) - s), r, m])
     if len(events) < MIN_NOTES:
         return None
-    return {"src": src, "composer": "traditional", "corpus": "folk", "part": "melody", "mode": int(tune.minor),
+    return {"src": src, "composer": "traditional", "corpus": "folk", "source": source, "part": "melody", "mode": int(tune.minor),
             "num": tune.num, "title": tune.title, "events": events}
 
 
@@ -85,7 +97,7 @@ def main() -> None:
                     why["the same tune again"] += 1
                     continue
                 seen.add(sig)
-                l = lines_of(t, f"{f.parent.name}/{f.name}:{t.x}")
+                l = lines_of(t, f"{f.parent.name}/{f.name}:{t.x}", source_of(f))
                 if not l:
                     why["too short"] += 1
                     continue

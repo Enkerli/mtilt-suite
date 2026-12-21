@@ -193,12 +193,12 @@ def process(job: tuple[str, str, str, str]) -> list[dict]:
     out = []
     mel = line(parts[groups[-1][1]], top=True)
     if len(mel) >= MIN_NOTES:
-        out.append({"src": src, "composer": composer, "part": "melody", "mode": mode, "num": num, "events": events(mel, chord_at)})
+        out.append({"src": src, "composer": composer, "source": "pdmx", "part": "melody", "mode": mode, "num": num, "events": events(mel, chord_at)})
     low_mean, low_key = groups[0]
     if low_mean < 55:
         bass = line(parts[low_key], top=False, need_two=(low_key == groups[-1][1]))
         if len(bass) >= MIN_NOTES and sum(p for _, _, p in bass) / len(bass) < 57:
-            out.append({"src": src, "composer": composer, "part": "bass", "mode": mode, "num": num, "events": events(bass, chord_at)})
+            out.append({"src": src, "composer": composer, "source": "pdmx", "part": "bass", "mode": mode, "num": num, "events": events(bass, chord_at)})
     return out
 
 
