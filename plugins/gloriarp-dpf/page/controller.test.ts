@@ -1534,9 +1534,9 @@ describe("words for grooves on the beats", () => {
     expect(c.grooveTerms()).toContain("pushing");
     c.sayOfGroove(0.67);
     expect(c.ui.wordAnswers.at(-1)).toMatchObject({ signal: "word", word: "laid back", amount: 0.67, dimension: "rhythm" });
-    // One answer is too few to learn from, so steering starts from where the lexicon puts laid back.
+    // One answer is too few to learn from, so steering starts from the measure of laid back (kick and snare behind the beat).
     c.steerGrooveWord(1);
-    expect(c.grooveSteered).toMatchObject({ word: "laid back", carried: "lexicon" });
+    expect(c.grooveSteered).toMatchObject({ word: "laid back", carried: "measure" });
     c.steerGrooveWord(null);
     // A listener for the test: laid back means a late snare. Plumbing only.
     for (let k = 0; k < 5; k++) {
@@ -1706,6 +1706,44 @@ describe("shared axes: a word carried from grooves to lines", () => {
     expect(book.find((e) => e.id === "modal interchange")).toMatchObject({ kind: "technical", fr: "emprunt modal" });
     expect(book.find((e) => e.id === "cinematic")!.sources.length).toBe(3);
     expect(book.find((e) => e.id === "pad")!.kind).toBe("functional");
+  });
+
+  it("measures technical terms, steers by the measure, and says how far answers agree with it", () => {
+    const h = fakeHost();
+    const c = new Controller(h);
+    c.now = () => new Date(2026, 11, 21, 16, 0);
+    c.receive("gloriarpSession", { settings: {}, ui: { progression: "C | Fm | G7 | C", bars: 4, rounds: 1, keepTakes: false }, live: null, pending: [], clip: null });
+    c.setMode("melody");
+    c.receive("enkerliLibrary", { dir: "/lib", items: [scoreEntry, drumEntry] });
+    c.chooseScoreModel(scoreEntry.file);
+    c.receive("enkerliLibraryItem", { file: scoreEntry.file, text: JSON.stringify(scores) });
+    c.setWord("modal interchange");
+    expect(c.wordMeasure("line")).toMatchObject({ of: "chords", value: 0.5, says: "1 of 4 chords borrowed from the parallel minor", agree: null });
+    c.setWord("disjoint");
+    expect(c.ui.word).toBe("leapy");
+    const leaps = () => c.wordMeasure("line")!.value;
+    c.steerWord(0);
+    expect(c.steered).toMatchObject({ word: "leapy", carried: "measure", rank: 0 });
+    const low = leaps();
+    c.steerWord(1);
+    expect(leaps()).toBeGreaterThanOrEqual(low);
+    c.steerWord(null);
+    // Answers that follow the measure agree with it.
+    for (let k = 0; k < 4; k++) {
+      c.offerLines();
+      const ls = c.offers.map((o) => o.result.line.reduce((n, x, i, a) => n + (i && Math.abs(x.pitch - a[i - 1]!.pitch) >= 3 ? 1 : 0), 0) / o.result.line.length);
+      c.wordPick(ls.indexOf(Math.max(...ls)), true);
+      c.wordPick(ls.indexOf(Math.min(...ls)), false);
+    }
+    expect(c.wordMeasure("line")!.agree!.r).toBeGreaterThan(0.5);
+    // Grooves too.
+    c.setMode("drums");
+    c.chooseDrumModel(drumEntry.file);
+    c.receive("enkerliLibraryItem", { file: drumEntry.file, text: JSON.stringify(drums) });
+    c.setGrooveWord("loose");
+    expect(c.wordMeasure("groove")!.says).toMatch(/timing spread/);
+    c.steerGrooveWord(1);
+    expect(c.grooveSteered).toMatchObject({ word: "loose", carried: "measure" });
   });
 
   it("keeps a word book: what was said, where it sits on the axes, and a word to pick from it", async () => {

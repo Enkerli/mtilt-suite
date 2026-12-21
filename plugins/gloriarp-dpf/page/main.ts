@@ -705,6 +705,19 @@ function amountWords(a: number, w: string): string {
   return a < -0.5 ? `not ${w}` : a < 0.15 ? `hardly ${w}` : a < 0.5 ? `a bit ${w}` : a < 0.85 ? `very ${w}` : `all in ${w}`;
 }
 
+/** A technical term's measure in words: what it counts here, and how far your answers agree with it. */
+function measureParts(w: string, m: { of: string; value: number; says: string; agree: { r: number; n: number } | null } | null, kind: string): string[] {
+  if (!m) return [];
+  const out = [`Measured: ${m.of === "chords" ? "its chords" : "this one"}, ${m.says}.`];
+  if (m.agree) {
+    const r = m.agree.r;
+    out.push(r >= 0.5 ? `Your answers agree with the measure (${r} over ${m.agree.n} ${kind}).`
+      : r <= -0.2 ? `Your answers run against the measure (${r} over ${m.agree.n} ${kind}): you may mean something else by ${w}.`
+      : `Your answers and the measure only partly agree (${r} over ${m.agree.n} ${kind}).`);
+  }
+  return out;
+}
+
 /**
  * The shared axes in words: where the one playing sits among those heard, what
  * the word goes with here, and what it carries from the other dimension.
@@ -731,7 +744,7 @@ function axesParts(dim: "line" | "groove", w: string, ax: { here: string[]; carr
   return out;
 }
 
-const GUESS_FROM: Record<string, string> = { studies: "studies of taste", related: "related words", lexicon: "the lexicon", lines: "lines", grooves: "grooves" };
+const GUESS_FROM: Record<string, string> = { measure: "its measure", studies: "studies of taste", related: "related words", lexicon: "the lexicon", lines: "lines", grooves: "grooves" };
 
 /** The word book, drawn when open: words with answers in full, the rest as a list to pick from. */
 function drawBook() {
@@ -810,7 +823,7 @@ function drawWords(playing: boolean) {
   const steering = c.ui.wordSteer !== null;
   wordSteerOn.checked = steering;
   const ax = c.axesWords("line");
-  wordSteerOn.disabled = !st.held && st.answers < 2 && !ax.carried.length;
+  wordSteerOn.disabled = !st.held && st.answers < 2 && !ax.carried.length && c.wordMeasure("line")?.of !== "line";
   if (document.activeElement !== wordSteer) wordSteer.value = String(c.ui.wordSteer ?? 0.5);
   wordSteer.disabled = !steering;
   const parts: string[] = [];
@@ -820,6 +833,7 @@ function drawWords(playing: boolean) {
   if (st.held) parts.push(`Guessed ${st.held.right} of ${st.held.of} held back right (half is chance).`);
   if (st.goesWith.length) parts.push(`The more ${w} lines here tend to have ${st.goesWith.join(", ")}.`);
   if (st.playing !== null) parts.push(`This one: ${amountWords(st.playing, w)}, by its guess.`);
+  parts.push(...measureParts(w, c.wordMeasure("line"), "lines"));
   parts.push(...axesParts("line", w, ax, c.axesNow("line"), c.chordsOnAxes()));
   const s = c.steered;
   if (s) parts.push(s.beyond ? `Steering: the most ${w} of ${s.of} lines, past any you rated.` : `Steering: ${s.rank + 1} of ${s.of} lines, least to most ${w}${s.carried ? `, partly guessed from ${GUESS_FROM[s.carried]}` : ""}.`);
@@ -838,7 +852,7 @@ function drawGrooveWords(playing: boolean) {
   const steering = c.ui.grooveWordSteer !== null;
   grooveSteerOn.checked = steering;
   const ax = c.axesWords("groove");
-  grooveSteerOn.disabled = !st.held && st.answers < 2 && !ax.carried.length;
+  grooveSteerOn.disabled = !st.held && st.answers < 2 && !ax.carried.length && !c.wordMeasure("groove");
   if (document.activeElement !== grooveSteer) grooveSteer.value = String(c.ui.grooveWordSteer ?? 0.5);
   grooveSteer.disabled = !steering;
   const parts: string[] = [];
@@ -847,6 +861,7 @@ function drawGrooveWords(playing: boolean) {
   if (st.held) parts.push(`Guessed ${st.held.right} of ${st.held.of} held back right (half is chance).`);
   if (st.goesWith.length) parts.push(`The more ${w} grooves here tend to have ${st.goesWith.join(", ")}.`);
   if (st.playing !== null) parts.push(`This one: ${amountWords(st.playing, w)}, by its guess.`);
+  parts.push(...measureParts(w, c.wordMeasure("groove"), "grooves"));
   parts.push(...axesParts("groove", w, ax, c.axesNow("groove"), []));
   const s = c.grooveSteered;
   if (s) parts.push(s.beyond ? `Steering: the most ${w} of ${s.of} grooves, past any you rated.` : `Steering: ${s.rank + 1} of ${s.of} grooves, least to most ${w}${s.carried ? `, partly guessed from ${GUESS_FROM[s.carried]}` : ""}.`);
