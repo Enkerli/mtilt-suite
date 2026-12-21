@@ -26,6 +26,7 @@ import { contextSimilarity } from "./choice.js";
 import { analyzeLine, type LineAnalysis, type LineNote } from "./lineanalysis.js";
 import { condVec, eventVec, gruStep, ioiClass, ioiLogits, ivCtx, ivLogits, ReadingAcc, RETURN_FEATURES, type LineReading, type ScoreModel } from "./scoremodel.js";
 import { wordId } from "./words.js";
+import { GROOVE_HINTS } from "./drumwords.js";
 
 /** How a line was played: what the model needs to read it as it played it. */
 export interface LineSetting {
@@ -107,7 +108,12 @@ export function readLineInModel(m: ScoreModel, line: LineNote[], set: LineSettin
 export const HINTS: Readonly<Record<string, { label: string; features: (dim: number) => number[] }>> = {
   returns: { label: "leaving and not coming back", features: (dim) => RETURN_FEATURES.map((_, i) => dim - RETURN_FEATURES.length + i) },
   surprise: { label: "how surprising it is to the model", features: (dim) => [0, 1, 2, 3].map((i) => dim - RETURN_FEATURES.length - 4 + i) },
+  ...GROOVE_HINTS,
 };
+
+/** Which hints belong to lines and which to grooves. */
+export const LINE_HINTS = ["returns", "surprise"] as const;
+export const GROOVE_HINT_NAMES = Object.keys(GROOVE_HINTS);
 
 /** The hints a word starts with, from what the musicker said of it (Alex, 2026-12-21, of meandering). */
 export const DEFAULT_HINTS: Readonly<Record<string, string[]>> = { meandering: ["returns"] };

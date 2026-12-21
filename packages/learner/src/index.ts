@@ -62,3 +62,4 @@ export {
   type ProfileOptions, type OptionScore, type WrapChoiceLogOptions,
 } from "./choice.js";
 export * from "./wordmodel.js";
+export * from "./drumwords.js";
