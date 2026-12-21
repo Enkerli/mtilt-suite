@@ -225,7 +225,13 @@ MIDIcurator open the ones you keep.
 - Depends on: the model branch (`local-model/first-gain`) for the score model.
   Built on top of it without changing its model files.
 
-### B. Full beats
+### B. Full beats (built 2026-12-21)
+
+**Built on `ecosystem/lines`:** `@enkerli/learner` `groove.ts` (`playDrumsHolding`: held voices fed to
+the drum model as its own previous steps, no retraining; grooves as `mtilt-groove` items); GloriArp's
+beats source has *Hold* (a kit piece), *Pattern* (UPI) and *From Serpe* (patterns Serpe kept in the
+library), and *Keep take* also keeps the groove; Serpe's *open a groove…* opens one as a poly pattern,
+a labelled lane per piece. Serpe's own plugin (rhythm_pattern_explorer) reads the page from here.
 
 Serpe patterns plus the drum groove model: hold one or more voices from Serpe,
 let the model fill the kit, keep the result as a `mtilt-groove` item that

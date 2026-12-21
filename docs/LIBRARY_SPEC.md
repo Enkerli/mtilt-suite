@@ -146,7 +146,15 @@ A library on disk is: `library-index.json` (array of envelopes with
   `busy`, `wide`, `key`; tags `line`, the role, and `motif` for two bars or
   less. Written by `@enkerli/learner` `wrapLine`/`lineFromTake`; read by
   Consort, Twirl, the Take Player. See ECOSYSTEM.md) ·
-  `pattern` · `control-map` · `style-model` (what a learner keeps of a
+  `pattern` (a rhythm: format `upi`, Serpe's; and since 2026-12-21 a
+  **groove**, format `mtilt-groove`: `{ v, stepsPerBar, bars, meter, bpm?,
+  lanes: [{ name, gm, hits: [{ step, vel 0–1, off −0.5…0.5 }], upi, held?,
+  heldUpi? }], made? }`, a lane per kit piece, the pieces held to a pattern
+  marked; facets `groove: true`, `bars`, `lanes`, `held`, `style`,
+  `drumModel`, `hits`. Written by `@enkerli/learner` `wrapGroove`, from
+  GloriArp's Keep on beats; read by GloriArp (`readGroove`, `grooveNotes`)
+  and Serpe, which opens it as a poly pattern) ·
+  `control-map` · `style-model` (what a learner keeps of a
   style: statistics about the playing, never the source clips. Two
   formats so far: `enkerli.learner`, the Learner plugin's model of bar
   cells and transitions, and `gloriarp-style-model`, GloriArp's per-slot
