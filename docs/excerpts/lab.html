@@ -124,11 +124,21 @@
     <label><b>Screen capture</b> (optional)<input id="screen" type="file" accept="video/*"></label>
     <label><b>Audio input</b> (optional, e.g. a voice)<input id="input" type="file" accept="audio/*,.wav,.m4a"></label>
   </div>
+  <!-- Practise (practice-panel.mjs): play along with a line, or trade turns with a partner. Web MIDI where the
+       browser has it (Brave, Chrome, Edge; served from localhost or https), and the computer keyboard. -->
+  <div id="practice-box"></div>
 </div>
 <main class="vp" id="player" aria-live="polite"></main>
 <script src="chords.js"></script>
 <script src="player.js"></script>
 <script type="module" src="lab-library.mjs"></script>
 <script src="lab-page.js"></script>
+<script type="module">
+  import { mountPractice } from "./practice-panel.mjs";
+  import { currentPlayer, currentTake } from "./lab-library.mjs";
+  mountPractice(document.getElementById("practice-box"), {
+    getTake: () => { const p = currentPlayer(), t = currentTake(); return p?.state?.midi ? { title: t?.title || "", midi: p.state.midi } : null; },
+  });
+</script>
 </body>
 </html>
