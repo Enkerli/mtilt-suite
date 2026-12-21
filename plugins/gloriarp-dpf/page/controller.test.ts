@@ -839,7 +839,7 @@ describe("the suite library's messages", () => {
     const h = fakeHost();
     const c = new Controller(h);
     c.start();
-    expect(h.last("enkerliLibraryList")).toEqual({ kinds: ["style-model", "clip"] });
+    expect(h.last("enkerliLibraryList")).toEqual({ kinds: ["style-model", "clip", "pattern"] });
     c.receive("enkerliLibrary", { dir: "/lib", items: [
       { file: "funk-aaaa1111.json", id: "aaaa1111", kind: "style-model", format: "gloriarp-style-model", title: "Funk", savedAt: "" },
       { file: "take-bbbb2222.json", id: "bbbb2222", kind: "clip", format: "learner-take", title: "Take", savedAt: "" },
@@ -946,6 +946,8 @@ describe("the mutating loop source", () => {
     expect(line.payload.events.every((e: { chordRelation?: unknown }) => e.chordRelation)).toBe(true);
     c.keepTake();                                          // the same take: neither kept again
     expect(lines()).toHaveLength(1);
+    c.receive("enkerliLibrarySaved", { file: h.sent.filter((m) => m.id === "enkerliLibrarySave").at(-1)!.payload.file, ok: true });
+    expect(c.message).toBe(`Saved the line “${take.title}” to the suite library.`);
   });
 
   it("adds a take kept on its own as a line when Keep is pressed", () => {
@@ -1240,6 +1242,45 @@ describe("the beats source: whole-kit grooves from a model trained on the Groove
     expect(h.last("gloriarpSetClip")).not.toEqual(before);
     expect(c.choices.at(-1)).toMatchObject({ dimension: "rhythm", signal: "pick", kept: c.drumOffers[1]!.id });
     expect(c.choices.at(-1)!.offered[0]!.traits).toHaveProperty("backbeat");
+  });
+
+  it("holds a kit piece to Serpe's pattern from the library, and the model plays the rest (full beats)", () => {
+    const { h, c } = ready();
+    const pat = { file: "serpe-tresillo.json", id: "p1", kind: "pattern", format: "upi", title: "tresillo (10010010)", savedAt: "" };
+    c.receive("enkerliLibrary", { dir: "/lib", items: [entry, pat] });
+    expect(c.serpePatterns().map((e) => e.file)).toEqual([pat.file]);
+    c.holdPattern(pat.file);
+    expect(h.last("enkerliLibraryLoad")).toEqual({ file: pat.file });
+    c.receive("enkerliLibraryItem", { file: pat.file, text: JSON.stringify({ envelope: "enkerli-library-item", kind: "pattern", format: "upi", title: pat.title, payload: { upi: "10010010" } }) });
+    expect(c.ui).toMatchObject({ holdVoice: "kick", holdUpi: "10010010" });
+    expect(c.message).toMatch(/Holding the kick/);
+    const kicks = (h.last("gloriarpSetClip").notes as CapturedNote[]).filter((n) => n.pitch === 36).map((n) => Math.round(n.start * 4));
+    // the tresillo, twice a bar (eight sixteenths, cycling), over 4 bars × 2 rounds, give or take the drummers' timing
+    expect(kicks.length).toBe(6 * 4 * 2);
+    expect(kicks.slice(0, 6)).toEqual([0, 3, 6, 8, 11, 14]);
+    expect(h.sent.filter((m) => m.id === "gloriarpSetClip").length).toBeGreaterThan(1);
+  });
+
+  it("keeps a beats take as a groove too, when Keep is pressed, with the held piece marked", () => {
+    const { h, c } = ready();
+    c.setUi({ holdVoice: "snare", holdUpi: "0000100000001000" }, { isNew: true });
+    const take = c.keepTake()!;
+    const grooves = h.sent.filter((m) => m.id === "enkerliLibrarySave").map((m) => JSON.parse(m.payload.text)).filter((x) => x.format === "mtilt-groove");
+    expect(grooves).toHaveLength(1);
+    expect(grooves[0]).toMatchObject({ kind: "pattern", title: take.title });
+    expect(grooves[0].facets).toMatchObject({ groove: true, held: "snare" });
+    expect(grooves[0].provenance.derivedFrom).toEqual([{ id: take.id, role: "take" }]);
+    const snare = grooves[0].payload.lanes.find((l: { name: string }) => l.name === "snare");
+    expect(snare.heldUpi).toBe("0000100000001000");
+    c.keepTake();
+    expect(h.sent.filter((m) => m.id === "enkerliLibrarySave").map((m) => JSON.parse(m.payload.text)).filter((x) => x.format === "mtilt-groove")).toHaveLength(1);
+  });
+
+  it("says when a pattern can't be held, and plays the model's own groove", () => {
+    const { h, c } = ready();
+    c.setUi({ holdVoice: "kick", holdUpi: "not a pattern" }, { isNew: true });
+    expect(c.message).toMatch(/couldn't be read as a pattern/);
+    expect(h.last("gloriarpSetClip").notes.length).toBeGreaterThan(0);
   });
 
   it("puts every hit on the grid when Feel is all the way down", () => {

@@ -92,6 +92,11 @@
       <label title="A fill on the last bar of every so many bars">Fill every <select id="fillEvery"><option value="0">never</option><option value="2">2 bars</option><option value="4">4 bars</option><option value="8">8 bars</option></select></label>
       <label title="How much of the drummers' timing and loudness to keep: left on the grid at one loudness, right as they played">Grid <input type="range" id="feel" min="0" max="1" step="0.05" /> Feel</label>
     </div>
+    <div class="row" id="holdRow" role="group" aria-label="Hold a piece of the kit to a pattern">
+      <label title="One piece of the kit plays a pattern you choose (Serpe's, or typed); the model plays the rest around it">Hold <select id="holdVoice"><option value="">nothing</option></select></label>
+      <label title="The held piece's pattern in UPI, a sixteenth a step: 1000100010001000, or E(3,8)">Pattern <input type="text" id="holdUpi" size="18" spellcheck="false" autocomplete="off" /></label>
+      <label title="Patterns Serpe kept in the suite library">From Serpe <select id="serpePattern"><option value="">choose…</option></select></label>
+    </div>
     <div class="row">
       <button type="button" id="notThisBeat" title="A new groove; this one counts as one you moved on from">Not this one</button>
       <button type="button" id="offerGrooves" title="Three grooves side by side, with what each does">Offer three</button>

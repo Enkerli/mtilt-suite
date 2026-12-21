@@ -58,6 +58,7 @@ import {
   mutatingLoop, holdCells, fromLoopHold, DEFAULT_LOOP_RHYTHM, type LoopResult,
   playScoreLines, readScoreModel, looksLikeScoreModel, analyzeLine, describeAnalysis,
   playDrums, readDrumModel, looksLikeDrumModel, analyzeDrums, describeDrums, type DrumModel, type DrumResult, type DrumAnalysis,
+  playDrumsHolding, grooveOf, wrapGroove, heldFromPatternItem,
   type ScoreModel, type ScoreLineResult, type Shape, type LineAnalysis,
   type Choice, type ChoiceContext, type Gate, type Shaping, type ShapedNote, type LoopClip, type LearnerTake, type CapturedBar, type LearnerModel, type GenerateResult, type LiveState, type Mode, type ReplayResult,
 } from "@enkerli/learner";
@@ -195,6 +196,10 @@ export interface UiState {
   fillEvery: number;
   /** How much of the drummers' timing and loudness to keep: 0 on the grid, 1 as played. */
   feel: number;
+  /** Full beats (docs/ECOSYSTEM.md): one kit piece held to a pattern (Serpe's, or typed), the model filling the rest. "" holds none. */
+  holdVoice: string;
+  /** The held piece's pattern, in UPI ("1000100010001000", "E(3,8)"). */
+  holdUpi: string;
   /** 0: the mode's own (10 for drums, 1 otherwise). */
   outChannel: number;
   /** A new take each time a loop's worth of new bars has been learned. */
@@ -242,7 +247,7 @@ export const DEFAULT_UI: UiState = {
   source: "learned", progression: "Dm7 | G7 | Cmaj7 | A7", follow: false, learnOver: "",
   bars: 4, seed: 1, variation: 0.25, wander: 0.5, pocket: 0.125, rhythm: "", gate: "as-played", slide: 0, rounds: 4, change: 0.25, loopCells: null, scoreModel: null, busy: 1, wide: 1, keyChoice: "auto", folk: 0,
   shape: { turnBack: 0.4, arch: 0, beatTones: 0.4, motifs: 0.3 }, lineA: null, lineB: null, morphAmount: null,
-  drumModel: null, drumStyle: "funk", drumBusy: 1, drumNudge: 0, fillEvery: 4, feel: 1, outChannel: 0, evolve: true, names: {}, takeName: "",
+  drumModel: null, drumStyle: "funk", drumBusy: 1, drumNudge: 0, fillEvery: 4, feel: 1, holdVoice: "", holdUpi: "", outChannel: 0, evolve: true, names: {}, takeName: "",
   style: null, keepTakes: true, theme: "light", memory: [], idea: "", heardAs: [],
 };
 
@@ -297,6 +302,10 @@ export class Controller {
   drumModel: DrumModel | null = null;
   private drummed: DrumResult | null = null;
   private pendingDrum = "";
+  /** A Serpe pattern being loaded from the library, to hold a kit piece to. */
+  private pendingPattern = "";
+  /** The notes of the last take also kept as a groove. */
+  private keptGrooveSig: string | null = null;
   private drumFile = "";
   /** The grooves offered side by side. */
   drumOffers: DrumOffer[] = [];
@@ -364,8 +373,8 @@ export class Controller {
     }
     else if (id === "fileOpened") this.openFile(p?.name ?? "", p?.b64 ?? "");
     else if (id === "enkerliLibrary" || id === "gloriarpLibrary") {
-      // The folder holds every piece's items; GloriArp keeps its own kinds.
-      this.library = (Array.isArray(p?.items) ? p.items : []).filter((e: LibraryEntry) => entryKind(e) !== null);
+      // The folder holds every piece's items; GloriArp keeps its own kinds, and Serpe's patterns (to hold a kit piece to).
+      this.library = (Array.isArray(p?.items) ? p.items : []).filter((e: LibraryEntry) => entryKind(e) !== null || (e.kind === "pattern" && e.format === "upi"));
       this.libraryDir = typeof p?.dir === "string" ? p.dir : "";
     } else if (id === "enkerliLibrarySaved" || id === "gloriarpLibrarySaved") {
       this.message = p?.ok ? `Saved ${this.describeFile(p.file)} to the suite library.` : `Couldn't save to the library: ${p?.error ?? "unknown error"}`;
@@ -416,6 +425,8 @@ export class Controller {
     if (!(this.ui.drumNudge >= -1 && this.ui.drumNudge <= 1)) this.ui.drumNudge = 0;
     if (![0, 2, 4, 8].includes(this.ui.fillEvery)) this.ui.fillEvery = 4;
     if (!(this.ui.feel >= 0 && this.ui.feel <= 1)) this.ui.feel = 1;
+    if (typeof this.ui.holdVoice !== "string") this.ui.holdVoice = "";
+    if (typeof this.ui.holdUpi !== "string") this.ui.holdUpi = "";
     if (this.ui.drumModel && this.ui.drumModel.file !== this.drumFile) this.askDrumModel(this.ui.drumModel.file);
     // The model itself lives in the library; ask for it again.
     if (this.ui.scoreModel && this.ui.scoreModel.file !== this.scoreFile) this.askScoreModel(this.ui.scoreModel.file);
@@ -605,7 +616,9 @@ export class Controller {
       // Kept already as a take (as every take is, while asked): pressing Keep
       // still adds it as a line, once, when it is one.
       const line = opts.quiet ? null : this.keepLine(t, kept, this.keptTake!.id);
-      if (!opts.quiet) this.message = line ? `“${kept}” is in the suite library, now as a line too.` : `“${kept}” is already in the suite library.`;
+      const groove = opts.quiet || line ? null : this.keepGroove(t, kept, this.keptTake!.id);
+      if (!opts.quiet) this.message = line ? `“${kept}” is in the suite library, now as a line too.`
+        : groove ? `“${kept}” is in the suite library, now as a groove too.` : `“${kept}” is already in the suite library.`;
       return null;
     }
     const name = this.takeName();
@@ -617,7 +630,7 @@ export class Controller {
     item.facets = { ...item.facets, model: this.takeBase() };
     this.toLibrary(item);
     this.keptTake = { sig, id: item.id, title: name, base: this.takeBase() };
-    if (!opts.quiet) this.keepLine(t, name, item.id);
+    if (!opts.quiet && !this.keepLine(t, name, item.id)) this.keepGroove(t, name, item.id);
     // A typed name has been used; the next take gets a number.
     if (this.ui.takeName) this.setUi({ takeName: "" }, { retake: false });
     return item;
@@ -638,6 +651,21 @@ export class Controller {
     this.toLibrary(line as unknown as ReturnType<typeof wrapLearnerModel>);
     this.keptLineSig = sig;
     return line;
+  }
+
+  /**
+   * Keeps a beats take as a groove too: a `pattern` item with a lane per kit
+   * piece (held ones marked), which GloriArp and Serpe open again
+   * (docs/ECOSYSTEM.md, full beats). Only when you press Keep.
+   */
+  private keepGroove(t: LearnerTake, name: string, takeId: string): ReturnType<typeof wrapGroove> | null {
+    if (t.source !== "beats" || !this.drummed || !this.drumModel) return null;
+    const sig = signature(JSON.stringify(t.notes));
+    if (this.keptGrooveSig === sig) return null;
+    const item = wrapGroove(grooveOf(this.drummed, this.drumModel, t.bpm), { name, derivedFrom: [{ id: takeId, role: "take" }] });
+    this.toLibrary(item as unknown as ReturnType<typeof wrapLearnerModel>);
+    this.keptGrooveSig = sig;
+    return item;
   }
 
   /**
@@ -884,6 +912,18 @@ export class Controller {
   }
 
   /** The library's GloriArp models, for Load. */
+  /** The patterns Serpe kept in the library (kind pattern, format upi), to hold a kit piece to. */
+  serpePatterns(): LibraryEntry[] {
+    return this.library.filter((e) => e.kind === "pattern" && e.format === "upi");
+  }
+
+  /** Holds the chosen kit piece (the kick, when none is chosen) to a pattern from the library. */
+  holdPattern(file: string): void {
+    if (!file) return;
+    this.pendingPattern = file;
+    this.host.send("enkerliLibraryLoad", { file });
+  }
+
   libraryModels(): LibraryEntry[] {
     return this.library.filter((e) => entryKind(e) === "model");
   }
@@ -898,7 +938,7 @@ export class Controller {
 
   /** Asks the shell for the folder's items of GloriArp's kinds (models, styles, takes). */
   private listLibrary(): void {
-    this.host.send("enkerliLibraryList", { kinds: ["style-model", "clip"] });
+    this.host.send("enkerliLibraryList", { kinds: ["style-model", "clip", "pattern"] });
   }
 
   private titleOf(file: string): string {
@@ -909,12 +949,22 @@ export class Controller {
   private describeFile(file: string): string {
     const e = this.library.find((x) => x.file === file);
     if (!e) return `“${file}”`;
-    const word = { model: "the model", style: "the GloriArp style", take: "the take", scores: "the score line model", drums: "the drum groove model" }[entryKind(e) ?? "model"];
+    const word = e.kind === "phrase" ? "the line" : e.kind === "pattern" ? (e.format === "mtilt-groove" ? "the groove" : "the pattern")
+      : { model: "the model", style: "the GloriArp style", take: "the take", scores: "the score line model", drums: "the drum groove model" }[entryKind(e) ?? "model"];
     return `${word} “${e.title}”`;
   }
 
   private libraryItem(file: string, text: unknown, error: unknown): void {
     if (typeof text !== "string") { this.message = `Couldn't open ${file}: ${String(error ?? "no text")}`; return; }
+    if (file === this.pendingPattern) {
+      this.pendingPattern = "";
+      let held = null;
+      try { held = heldFromPatternItem(JSON.parse(text), this.ui.holdVoice || "kick"); } catch { /* unreadable: said below */ }
+      if (!held) { this.message = `${this.titleOf(file)} isn't a pattern GloriArp can hold.`; return; }
+      this.setUi({ holdVoice: held.voice, holdUpi: held.upi }, { isNew: true });
+      this.message = `Holding the ${held.voice} to Serpe's “${this.titleOf(file)}”; the model plays the rest of the kit.`;
+      return;
+    }
     if (file === this.pendingDrum) {
       this.pendingDrum = "";
       try {
@@ -1425,7 +1475,8 @@ export class Controller {
   private drumId(r: DrumResult): string {
     const st = r.settings;
     return `beats:${this.ui.drumModel?.title ?? this.drumModel?.name}:${st.style}:seed ${st.seed}:${this.ui.bars}x${this.ui.rounds}`
-      + `:busy ${st.busy} nudge ${st.nudge} fill ${st.fillEvery} feel ${st.feel} t ${st.temperature}`;
+      + `:busy ${st.busy} nudge ${st.nudge} fill ${st.fillEvery} feel ${st.feel} t ${st.temperature}`
+      + (this.ui.holdVoice && this.ui.holdUpi.trim() ? `:hold ${this.ui.holdVoice} ${this.ui.holdUpi.trim()}` : "");
   }
 
   private beatsTake(opts: { send?: boolean }): void {
@@ -1442,7 +1493,9 @@ export class Controller {
       return;
     }
     try {
-      const r = playDrums(m, this.drumOptions(this.ui.seed));
+      const holds = this.ui.holdVoice && this.ui.holdUpi.trim() ? [{ voice: this.ui.holdVoice, upi: this.ui.holdUpi.trim() }] : [];
+      const r = holds.length ? playDrumsHolding(m, holds, this.drumOptions(this.ui.seed)) : playDrums(m, this.drumOptions(this.ui.seed));
+      if ("notices" in r && r.notices.length) this.message = r.notices.join(" ");
       this.take = this.drummed = r;
       this.lastLoop = r.loop;
       const a = analyzeDrums(r, m.spec.voices);

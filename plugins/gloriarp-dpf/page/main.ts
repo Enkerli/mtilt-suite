@@ -158,6 +158,10 @@ drumBusy.onchange = () => c.setUi({ drumBusy: Number(drumBusy.value) });
 drumNudge.onchange = () => c.setUi({ drumNudge: Number(drumNudge.value) });
 fillEvery.onchange = () => c.setUi({ fillEvery: Number(fillEvery.value) });
 feel.onchange = () => c.setUi({ feel: Number(feel.value) });
+const holdVoice = $<HTMLSelectElement>("holdVoice"), holdUpi = $<HTMLInputElement>("holdUpi"), serpePattern = $<HTMLSelectElement>("serpePattern");
+holdVoice.onchange = () => c.setUi({ holdVoice: holdVoice.value }, { isNew: true });
+holdUpi.onchange = () => c.setUi({ holdUpi: holdUpi.value.trim(), ...(c.ui.holdVoice ? {} : { holdVoice: "kick" }) }, { isNew: true });
+serpePattern.onchange = () => { const f = serpePattern.value; serpePattern.value = ""; c.holdPattern(f); };
 $("notThisBeat").onclick = () => c.newTake();
 $("offerGrooves").onclick = () => c.offerGrooves();
 outCh.onchange = () => c.setUi({ outChannel: Number(outCh.value) });
@@ -502,6 +506,20 @@ function drawBeats() {
   set(drumNudge, String(c.ui.drumNudge));
   set(fillEvery, String(c.ui.fillEvery));
   set(feel, String(c.ui.feel));
+  const vkeys = styles.length ? m!.spec.voices.join(",") : "";
+  if (holdVoice.dataset.keys !== vkeys) {
+    holdVoice.replaceChildren(new Option("nothing", ""), ...(m ? m.spec.voices.map((v) => new Option(v, v)) : []));
+    holdVoice.dataset.keys = vkeys;
+  }
+  set(holdVoice, c.ui.holdVoice);
+  set(holdUpi, c.ui.holdUpi);
+  const pats = c.serpePatterns();
+  const pkeys = pats.map((e) => e.file).join(",");
+  if (serpePattern.dataset.keys !== pkeys) {
+    serpePattern.replaceChildren(new Option(pats.length ? "choose…" : "none kept yet", ""), ...pats.map((e) => new Option(e.title, e.file)));
+    serpePattern.dataset.keys = pkeys;
+  }
+  serpePattern.disabled = !pats.length;
   $("beatsNote").textContent = m ? `Learned from ${m.trainedOn?.bars?.toLocaleString("en") ?? "?"} bars of the Groove MIDI Dataset (CC BY 4.0).` : models.length ? "" : "tools/drums puts a model here.";
   const g = c.playingGroove();
   for (const id of ["notThisBeat", "offerGrooves"]) ($(id) as HTMLButtonElement).disabled = !g;
