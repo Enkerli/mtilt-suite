@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { readScoreModel, playScoreLines } from "./scoremodel.js";
-import { readLineInModel, fitWord, wordScore, wordAmount, heldBackAgreement, explainWord, pickAlong, type WordItem } from "./wordmodel.js";
+import { readLineInModel, fitWord, wordScore, wordAmount, heldBackAgreement, explainWord, pickAlong, wordStandings, type WordItem } from "./wordmodel.js";
 import { compareWord, sayWord } from "./words.js";
 import type { Choice } from "./choice.js";
 
@@ -88,5 +88,19 @@ describe("a word on what the line model learned", () => {
     const hinted = fitWord("meandering", choices, items, { hints: ["returns"] })!;
     const share = (f: typeof plain) => { const tail = f.w.slice(-6).reduce((s, x) => s + x * x, 0); return tail / f.w.reduce((s, x) => s + x * x, 0); };
     expect(share(hinted)).toBeGreaterThan(share(plain));
+  });
+});
+
+describe("standings for a word from answers alone", () => {
+  it("ranks items by amounts said and comparisons won, with no model", () => {
+    const o = { app: "gloriarp", word: "cheesy" };
+    const choices: Choice[] = [
+      sayWord({ id: "a" }, 1, o), sayWord({ id: "b" }, -1, o),
+      compareWord({ id: "c" }, { id: "b" }, o), compareWord({ id: "a" }, { id: "c" }, o),
+    ];
+    const st = new Map(wordStandings(choices, "cheesy").map((x) => [x.id, x.score]));
+    expect(st.get("a")!).toBeGreaterThan(st.get("c")!);
+    expect(st.get("c")!).toBeGreaterThan(st.get("b")!);
+    expect(wordStandings(choices, "muddy")).toEqual([]);
   });
 });

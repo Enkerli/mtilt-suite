@@ -173,6 +173,26 @@ function pairsOf(choices: readonly Choice[], word: string, here?: ChoiceContext,
   return { pairs, said: amounts, used };
 }
 
+/**
+ * Where each item stands for a word from what was said alone, with no model:
+ * the amount said (averaged), moved up by comparisons won and down by those
+ * lost. Enough to see how a word goes with the shared axes in a dimension
+ * where no line model reads the items (axes.ts).
+ */
+export function wordStandings(choices: readonly Choice[], word: string): Array<{ id: string; score: number }> {
+  const { pairs, said } = pairsOf(choices, word);
+  const net = new Map<string, { won: number; n: number }>();
+  for (const p of pairs) {
+    const m = net.get(p.more) ?? { won: 0, n: 0 }; m.won += p.w; m.n += p.w; net.set(p.more, m);
+    const l = net.get(p.less) ?? { won: 0, n: 0 }; l.won -= p.w; l.n += p.w; net.set(p.less, l);
+  }
+  const ids = new Set([...said.keys(), ...net.keys()]);
+  return [...ids].map((id) => {
+    const c = net.get(id);
+    return { id, score: (said.get(id) ?? 0) + (c ? c.won / (c.n + 1) : 0) };
+  });
+}
+
 const dot = (a: number[], b: number[]) => { let s = 0; for (let i = 0; i < a.length; i++) s += a[i]! * b[i]!; return s; };
 
 /** The fitted word's score for a reading: higher is more of the word. */
