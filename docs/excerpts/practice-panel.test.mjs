@@ -1,0 +1,265 @@
+// @vitest-environment jsdom
+// The practice panel in a DOM, with a pretend audio clock: playing the line along, a note of one's own kept,
+// a change the line takes on after two passes, and a partner answering in a trade.
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { mountPractice } from "./practice-panel.mjs";
+import { loopBeats } from "./practice.mjs";
+
+const param = () => ({ value: 0, setValueAtTime() {}, linearRampToValueAtTime() {}, setTargetAtTime() {}, exponentialRampToValueAtTime() {} });
+const node = (extra = {}) => ({ connect(x) { return x; }, ...extra });
+let started = [];
+class FakeAudio {
+  constructor() { this.currentTime = 0; this.sampleRate = 48000; this.destination = node(); this.outputLatency = 0; }
+  resume() {}
+  createGain() { return node({ gain: param() }); }
+  createBiquadFilter() { return node({ type: "", frequency: param() }); }
+  createOscillator() { const o = node({ type: "", frequency: param(), start(at) { started.push({ at, type: o.type, f: o.frequency.value }); }, stop() {} }); return o; }
+  createBuffer() { return { getChannelData: () => new Float32Array(16) }; }
+  createBufferSource() { return node({ start() {}, stop() {} }); }
+}
+
+// A 2D context that takes every call, so the grid's drawing runs whole (and would throw on a mistake).
+let drawn = 0;
+HTMLCanvasElement.prototype.getContext = function () {
+  const calls = {};
+  return new Proxy(calls, { get: (o, k) => (k in o ? o[k] : (k === "fillRect" || k === "fill" ? () => { drawn++; } : () => {})), set: (o, k, v) => { o[k] = v; return true; } });
+};
+
+let panel, root, audio;
+const $ = (id) => root.querySelector(`#pr-${id}`);
+function at(t) { audio.currentTime = t; vi.advanceTimersByTime(25); }
+const send = (status, d1, d2) => panel.heard([{ ms: performance.now(), status, d1, d2 }]);
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  started = [];
+  globalThis.AudioContext = class extends FakeAudio { constructor() { super(); audio = this; } };
+  const store = new Map();
+  root = document.createElement("div");
+  document.body.append(root);
+  panel = mountPractice(root, { store: { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) } });
+});
+afterEach(() => { vi.useRealTimers(); root.remove(); delete globalThis.AudioContext; });
+
+/** Plays notes ({ start, len, pitch } in loop beats) over pass `pass`, at 120 BPM after a bar's count-in. */
+function playPass(notes, pass, line) {
+  const spb = 0.5, t0 = 0.15 + 4 * spb, L = loopBeats(line), events = [];
+  for (const n of notes) {
+    events.push({ t: t0 + (pass * L + n.start) * spb, on: true, n });
+    events.push({ t: t0 + (pass * L + n.start + n.len * 0.8) * spb, on: false, n });
+  }
+  events.sort((a, b) => a.t - b.t);
+  for (const e of events) { at(e.t); send(e.on ? 0x90 : 0x80, e.n.pitch, e.on ? 90 : 0); }
+  at(t0 + (pass + 1) * L * spb + 0.05);   // just past the pass's end: the round is looked at
+}
+
+describe("the practice panel", () => {
+  it("shows the starter, the tempo and both ways to play, with nothing scored", () => {
+    expect($("source").value).toBe("melody");
+    expect(root.textContent).toMatch(/Nothing is scored/);
+    expect(root.textContent).toMatch(/Along with the line/);
+    expect(root.textContent).toMatch(/Exchange phrases/);
+    expect(root.textContent).not.toMatch(/score:|points|streak|wrong/i);
+    expect($("lean").disabled).toBe(true);
+  });
+
+  it("plays the line along, and calls a pass played as written just that", () => {
+    $("bpm").value = "120"; $("bpm").dispatchEvent(new Event("input"));
+    $("start").click();
+    const line = panel.state().line;
+    playPass(line.notes, 0, line);
+    const r = panel.state().lastRound;
+    expect(r.cmp.marks.every((m) => m.status === "with")).toBe(true);
+    expect(r.cmp.extras).toEqual([]);
+    expect($("say").textContent).toBe("Round again.");
+    expect(started.some((s) => s.type === "triangle")).toBe(true);   // the line was heard
+    expect(drawn).toBeGreaterThan(0);                                 // and the grid drawn
+  });
+
+  it("marks a note of one's own, and keeps it in the line when asked", () => {
+    $("bpm").value = "120"; $("bpm").dispatchEvent(new Event("input"));
+    $("start").click();
+    const line = panel.state().line;
+    playPass([...line.notes, { start: 3, len: 0.5, pitch: 74 }], 0, line);
+    expect($("say").textContent).toMatch(/A note of your own is marked/);
+    expect($("keep-mine").disabled).toBe(false);
+    $("keep-mine").click();
+    expect(panel.state().line.notes.some((n) => n.pitch === 74 && n.start === 3)).toBe(true);
+    $("undo").click();
+    expect(panel.state().line.notes.some((n) => n.pitch === 74)).toBe(false);
+  });
+
+  it("takes on a change made twice, and says so", () => {
+    $("bpm").value = "120"; $("bpm").dispatchEvent(new Event("input"));
+    $("start").click();
+    const line = panel.state().line;
+    const mine = line.notes.map((n, i) => (i === 1 ? { ...n, pitch: 69 } : n));   // an A where the line has a G
+    playPass(mine, 0, line);
+    playPass(mine, 1, line);
+    expect($("say").textContent).toMatch(/The line now has your A4 on beat 2 of bar 1/);
+    expect(panel.state().line.notes.find((n) => n.start === 1).pitch).toBe(69);
+  });
+
+  it("gives one quiet hint for a note that keeps arriving early, and none with the beat snapped", () => {
+    $("bpm").value = "120"; $("bpm").dispatchEvent(new Event("input"));
+    $("start").click();
+    const line = panel.state().line;
+    const early = line.notes.map((n, i) => (i === 2 ? { ...n, start: n.start - 0.15 } : n));
+    playPass(early, 0, line);
+    playPass(early, 1, line);
+    expect($("hearing").textContent).toMatch(/beat 3 of bar 1 has been arriving a little early/);
+    expect(root.querySelector("#pr-hearing-box").hidden).toBe(false);
+    $("beat").checked = true; $("beat").dispatchEvent(new Event("change"));
+    playPass(early, 2, line);
+    expect(root.querySelector("#pr-hearing-box").hidden).toBe(true);
+  });
+
+  it("keeps nothing scored and nothing in red: no grades or streaks in the panel's words", () => {
+    expect(root.textContent).not.toMatch(/score:|points|streak|grade|wrong|mistake/i);
+  });
+});
+
+describe("exchanging phrases (after Motifs Exchange)", () => {
+  const T0 = 0.15 + 2;                 // a bar's count-in at 120 BPM
+  const bar = (k) => T0 + k * 2;       // segment k starts here (one-bar phrases)
+  function setup({ keepTrading = true, iStart = false, lean = "0" } = {}) {
+    $("bpm").value = "120"; $("bpm").dispatchEvent(new Event("input"));
+    $("exchange").checked = true; $("exchange").dispatchEvent(new Event("change"));
+    $("phraseBars").value = "1"; $("phraseBars").dispatchEvent(new Event("change"));
+    $("keepTrading").checked = keepTrading; $("keepTrading").dispatchEvent(new Event("change"));
+    $("iStart").checked = iStart; $("iStart").dispatchEvent(new Event("change"));
+    $("lean").value = lean; $("lean").dispatchEvent(new Event("input"));
+  }
+  function playIn(k, notes) {
+    for (const n of notes) { at(bar(k) + n.start * 0.5); send(0x90, n.pitch, 90); at(bar(k) + n.start * 0.5 + 0.3); send(0x80, n.pitch, 0); }
+  }
+  const run = (from, to) => { for (let t = from; t < to; t += 0.05) at(t); };
+
+  it("plays the call, takes your turn, and replies from what you played; the reply is the next call", () => {
+    setup();
+    $("start").click();
+    expect(panel.state().call.map((n) => n.pitch)).toEqual([64, 67, 72]);          // the melody's first bar
+    run(0, bar(1));
+    expect(started.filter((s) => s.type === "triangle").length).toBe(3);            // the call was heard
+    playIn(1, [{ start: 0, pitch: 64 }, { start: 1, pitch: 68 }, { start: 2, pitch: 72 }]);
+    run(bar(1) + 1.6, bar(2) + 0.05);
+    const st = panel.state();
+    expect(st.lastTake.map((n) => n.pitch)).toEqual([64, 68, 72]);
+    expect(st.reply.map((n) => n.pitch)).toEqual([64, 68, 72]);                     // lean 0: an echo
+    expect(st.call).toEqual(st.reply);                                               // Keep trading
+    expect($("hearing").textContent).toMatch(/One possible hearing: A♭4 in place of G4 over C/);
+    run(bar(2) + 0.05, bar(3));
+    expect(started.filter((s) => s.type === "sawtooth").length).toBe(3);             // the reply was heard
+  });
+
+  it("ends at a silent turn and keeps nothing from it", () => {
+    setup();
+    $("start").click();
+    run(0, bar(1));
+    playIn(1, [{ start: 0, pitch: 64 }]);
+    run(bar(1) + 0.4, bar(4) + 0.1);                                                  // reply, then a silent turn
+    expect(panel.state().running).toBe(false);
+    expect($("say").textContent).toMatch(/Silence ends the exchange/);
+    expect(panel.state().exchanges).toBe(1);
+  });
+
+  it("stops after one exchange without Keep trading, and starts with your turn with I'll start", () => {
+    setup({ keepTrading: false, iStart: true });
+    $("start").click();
+    playIn(0, [{ start: 0, pitch: 62 }, { start: 2, pitch: 65 }]);
+    run(bar(0) + 1.4, bar(2) + 0.1);
+    expect(panel.state().running).toBe(false);
+    expect($("say").textContent).toMatch(/That was one exchange/);
+    expect(panel.state().reply.length).toBeGreaterThan(0);
+  });
+
+  it("hides the hearings when asked", () => {
+    setup();
+    $("hints").checked = false; $("hints").dispatchEvent(new Event("change"));
+    $("start").click();
+    run(0, bar(1));
+    playIn(1, [{ start: 1, pitch: 68 }]);
+    run(bar(1) + 0.9, bar(2) + 0.05);
+    expect(root.querySelector("#pr-hearing-box").hidden).toBe(true);
+  });
+
+  it("offers another reply and the first one back, and uses the take as the line", () => {
+    setup({ lean: "100", keepTrading: false });
+    $("start").click();
+    run(0, bar(1));
+    playIn(1, [{ start: 0, pitch: 64 }, { start: 1, pitch: 67 }, { start: 2, pitch: 72 }, { start: 3, pitch: 71 }]);
+    run(bar(1) + 1.9, bar(3) + 0.1);
+    const first = panel.state().reply;
+    $("another").click();
+    expect(panel.state().reply).not.toEqual(first);
+    $("first").click();
+    expect(panel.state().reply).toEqual(first);
+    $("use-take").click();
+    expect(panel.state().line.notes.map((n) => n.pitch)).toEqual([64, 67, 72, 71]);
+    $("undo").click();
+    expect(panel.state().line.notes.length).toBeGreaterThan(4);
+  });
+
+  it("keeps breath (CC2) with the take, and in the kept MIDI", async () => {
+    let kept = null;
+    root.remove();
+    root = document.createElement("div");
+    document.body.append(root);
+    panel = mountPractice(root, { store: { getItem: () => null, setItem() {} }, keepTake: async (bytes) => { kept = bytes; return "Kept."; } });
+    setup({ keepTrading: false });
+    $("start").click();
+    run(0, bar(1));
+    at(bar(1) + 0.1); send(0xb0, 2, 88);
+    playIn(1, [{ start: 0.5, pitch: 64 }]);
+    run(bar(1) + 0.6, bar(3) + 0.1);
+    expect(panel.state().lastCc.map((c) => c.value)).toEqual([88]);
+    $("keep").click();
+    await vi.waitFor(() => expect(kept).not.toBeNull());
+    expect([...kept].some((x, k) => x === 0xb1 && kept[k + 1] === 2 && kept[k + 2] === 88)).toBe(true);
+  });
+});
+
+describe("writing a call and teaching a feel", () => {
+  it("writes a call from a chart and a Serpe rhythm", () => {
+    root.querySelector("#pr-chart").value = "Dm7 | G7";
+    root.querySelector("#pr-chart").dispatchEvent(new Event("input"));
+    root.querySelector("#pr-rhythm").value = "E(3,8)";
+    root.querySelector("#pr-rhythm").dispatchEvent(new Event("input"));
+    $("write-call").click();
+    const l = panel.state().line;
+    expect(l.notes.map((n) => n.start)).toEqual([0, 1.5, 3, 4, 5.5, 7]);
+    expect(l.chords.map((c) => c.name)).toEqual(["Dm7", "G7"]);
+    expect($("source").value).toBe("written");
+  });
+  it("says what's wrong with a chart in words a musicker can act on", () => {
+    root.querySelector("#pr-chart").value = "Dm7 G7 C";
+    root.querySelector("#pr-chart").dispatchEvent(new Event("input"));
+    $("write-call").click();
+    expect($("say").textContent).toMatch(/One or two chords a bar/);
+  });
+  it("teaches the feel only when asked, saves it and opens it again", async () => {
+    let saved = null;
+    root.remove();
+    root = document.createElement("div");
+    document.body.append(root);
+    const store = new Map();
+    panel = mountPractice(root, {
+      store: { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) },
+      saveFile: (blob) => { const r = new FileReader(); r.onload = () => { saved = r.result; }; r.readAsText(blob); },
+      openFile: async () => ({ name: "feel.json", bytes: new TextEncoder().encode(saved) }),
+    });
+    $("bpm").value = "120"; $("bpm").dispatchEvent(new Event("input"));
+    $("start").click();
+    const line = panel.state().line;
+    playPass(line.notes.map((n) => ({ ...n, start: n.start + 0.06 })), 0, line);
+    expect(Object.keys(panel.state().feel.parts)).toEqual([]);                      // nothing learned unasked
+    $("teach").click();
+    expect($("feel-out").textContent).toMatch(/Melody in eighths, from 1 take/);
+    $("feel-save").click();
+    await vi.waitFor(() => expect(saved).toMatch(/motifs-exchange-1/));
+    $("feel-clear").click();
+    expect($("feel-out").textContent).toMatch(/No feel taught yet/);
+    $("feel-open").click();
+    await vi.waitFor(() => expect($("feel-out").textContent).toMatch(/from 1 take/));
+  });
+});

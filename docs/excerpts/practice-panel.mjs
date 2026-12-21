@@ -1,0 +1,851 @@
+// Practise with a partner: the Take Player's practice space, on the page (the pure part is practice.mjs; why it
+// looks the way it does is docs/PRACTICE.md). The same panel runs in the Take Player plugin and app
+// (plugins/takeplayer-dpf/page/main.mjs: notes coming in from the host or the app's MIDI inputs) and in the
+// excerpts lab page in a browser (lab.html: Web MIDI where the browser has it). The computer keyboard plays too.
+//
+// Two ways to play:
+//   Along with the line   the line loops; after each pass what was played sits beside it on the grid
+//   Exchange phrases      Motifs Exchange's conversation: a count-in, the call, your turn, the reply. Keep
+//                         trading makes the reply the next call. Silence ends an exchange, and keeps nothing.
+// Nothing is scored. Colours, not grades: the call or line in green, your part in ochre, the reply in purple
+// (the player's own --vp-note, --vp-cc and --vp-note2, so they follow light and dark). Hints are one possible
+// hearing of the differences, and can be hidden. The guides (Beat, Chord scale) shape what is heard back and
+// the reply, never what was played, which is kept as played.
+//
+// The clock is the page's audio clock (AudioContext.currentTime). A note coming in is placed on it from its own
+// time stamp (performance clock), less the output latency, since the musicker plays to what they hear.
+import {
+  starterLine, STARTERS, lineFromTake, loopBeats, comparePass, nextHint, adoptions, adopt, keepNote,
+  answer, placeOf, practiceSmf, roleOf, ROLES, parseChart, simpleCall, rhythmCall, hearings, nameOf,
+  emptyFeel, teachFeel, loadFeel, describeFeel, guide,
+} from "./practice.mjs";
+import { parseUPI } from "../../packages/upi/src/index.js";
+
+const STEPS = [["0.25", "sixteenths"], ["0.3333333333", "triplet eighths"], ["0.5", "eighths"]];
+const KEYS = "awsedftgyhujkolp;";   // the computer keyboard, from C: white keys on the home row, black above
+const PHASE = { count: "Count in", call: "Listen", turn: "Your turn", reply: "Reply" };
+
+function el(tag, attrs = {}, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k === "class") e.className = v; else if (k === "text") e.textContent = v;
+    else if (v === true) e.setAttribute(k, ""); else if (v !== false && v != null) e.setAttribute(k, v);
+  }
+  for (const c of kids) if (c != null) e.append(c);
+  return e;
+}
+
+/** The panel's styles, once per page (the lab page's .lab rules give the buttons and fields their look). */
+function addStyles() {
+  if (document.getElementById("pr-styles")) return;
+  const s = el("style", { id: "pr-styles" });
+  s.textContent = `
+.pr { background: var(--raised); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; margin: 14px 0; }
+.pr h2 { margin-top: 2px; }
+.pr .row { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin: 8px 0; }
+.pr fieldset { border: 0; margin: 0; padding: 0; display: inline-flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; }
+.pr legend { float: left; margin-right: 6px; font-size: 13px; color: var(--ink2); }
+.pr label { font-size: 13px; color: var(--ink2); display: inline-flex; gap: 6px; align-items: center; }
+.pr input[type=range] { width: 140px; accent-color: var(--accent); }
+.pr input[type=checkbox], .pr input[type=radio] { width: 18px; height: 18px; accent-color: var(--accent); }
+.pr input[type=text] { font: inherit; min-height: 36px; padding: 4px 10px; border-radius: 8px; border: 1px solid var(--border-strong); background: var(--bg); color: var(--ink); }
+.pr output { font: 600 14px var(--mono); color: var(--ink); min-width: 3.5ch; }
+.pr-grid { width: 100%; height: 260px; display: block; border-radius: 10px; background: var(--vp-plot); border: 1px solid var(--border); touch-action: manipulation; }
+.pr-say { min-height: 1.4em; color: var(--ink); font-size: 14px; margin: 6px 0; }
+.pr-hearing { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; color: var(--ink2); font-size: 14px; margin: 2px 0 6px; }
+.pr-hearing p { margin: 0; flex: 1 1 260px; }
+.pr-lean { display: inline-grid; grid-template-columns: auto 140px auto; gap: 6px; align-items: center; font-size: 12px; color: var(--muted); }
+.pr details { margin-top: 8px; border-top: 1px solid var(--border); padding-top: 6px; }
+.pr summary { cursor: pointer; font: 600 14px var(--sans); color: var(--ink); }
+.pr .pr-key { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--muted); }
+.pr .pr-sw { display: inline-block; width: 18px; height: 10px; border-radius: 3px; }
+.pr .lab-chip { min-height: 32px; padding: 4px 12px; font-size: 13px; font-weight: 500; }
+`;
+  document.head.append(s);
+}
+
+/**
+ * Mounts the panel in `root`. getTake(): the take that is open, as player.js holds it ({ title, midi }), or
+ * null. keepTake(bytes, { title, parts }): keeps the practice as a take (the plugin: in the library; otherwise
+ * a download). saveFile(blob, name) and openFile(patterns) → { name, bytes }: the shell's dialogs, where there
+ * is a shell. Returns { heard(events), state() }: heard takes notes and breath (CC2) coming in from outside
+ * ([{ ms, status, d1, d2 }], ms on the page's performance clock).
+ */
+export function mountPractice(root, { getTake = () => null, keepTake = null, saveFile = null, openFile = null, store = globalThis.localStorage } = {}) {
+  addStyles();
+  const read = (k, d) => { try { return JSON.parse(store?.getItem(k) || "null") ?? d; } catch { return d; } };
+  const write = (k, v) => { try { store?.setItem(k, JSON.stringify(v)); } catch {} };
+  const settings = {
+    source: "melody", bpm: 84, click: true, hearLine: true, mode: "along", phraseBars: 0, lean: 35, iStart: false, keepTrading: true,
+    beat: false, step: "0.5", strength: 100, pocket: false, scale: false, hints: true, follow: true, hearMine: true, offsetMs: 0,
+    role: "lead", chart: "Dm7 | G7 | Cmaj7 | A7", rhythm: "", ...read("tp-practice", {}),
+  };
+  if (!STEPS.some(([v]) => v === settings.step)) settings.step = "0.5";
+  const keep = () => write("tp-practice", settings);
+  let feel = (() => { try { return loadFeel(read("tp-practice-feel", emptyFeel())); } catch { return emptyFeel(); } })();
+
+  // ── The panel ──
+  const $ = {};
+  const id = (k) => `pr-${k}`;
+  const select = (k, label, options, value) => {
+    $[k] = el("select", { id: id(k) }, ...options.map(([v, t]) => el("option", { value: v, text: t })));
+    $[k].value = String(value);
+    return el("label", {}, label, $[k]);
+  };
+  const check = (k, label, on, title = null) => {
+    $[k] = el("input", { type: "checkbox", id: id(k) });
+    $[k].checked = !!on;
+    return el("label", title ? { title } : {}, $[k], label);
+  };
+  const button = (k, text, primary = false) => ($[k] = el("button", { type: "button", id: id(k), class: primary ? "primary" : "lab-chip", text }));
+  const range = (k, min, max, step, value, label) => { $[k] = el("input", { type: "range", min, max, step, id: id(k), "aria-label": label }); $[k].value = String(value); return $[k]; };
+  const text = (k, value, placeholder, label) => { $[k] = el("input", { type: "text", id: id(k), placeholder, spellcheck: "false", autocomplete: "off", "aria-label": label }); $[k].value = value; return $[k]; };
+
+  button("start", "Start", true);
+  range("bpm", "36", "200", "1", settings.bpm, "Tempo");
+  $.bpmOut = el("output", { id: id("bpm-out"), for: id("bpm"), text: String(settings.bpm) });
+  $.along = el("input", { type: "radio", name: "pr-mode", value: "along", id: id("along") });
+  $.exchange = el("input", { type: "radio", name: "pr-mode", value: "exchange", id: id("exchange") });
+  ($[settings.mode === "exchange" ? "exchange" : "along"]).checked = true;
+  range("lean", "0", "100", "1", settings.lean, "How far the reply goes from what you played: echo, answer, wander");
+  range("strength", "0", "100", "5", settings.strength, "How far the beat guide pulls");
+  range("offset", "-150", "150", "5", settings.offsetMs, "Timing offset");
+  $.offsetOut = el("output", { id: id("offset-out"), for: id("offset"), text: `${settings.offsetMs} ms` });
+  $.grid = el("canvas", { class: "pr-grid", id: id("grid"), role: "img", "aria-label": "The line on a grid" });
+  $.say = el("p", { class: "pr-say", id: id("say"), role: "status" });
+  $.hearingText = el("p", { id: id("hearing"), "aria-live": "polite" });
+  $.hearingBox = el("div", { class: "pr-hearing", id: id("hearing-box"), hidden: true }, $.hearingText, button("hear-prev", "‹"), button("hear-next", "›"), button("hear-both", "Hear both"));
+  $["hear-prev"].setAttribute("aria-label", "The hearing before");
+  $["hear-next"].setAttribute("aria-label", "The next hearing");
+  $.input = el("p", { class: "lab-hint", id: id("input") });
+  $.feelOut = el("span", { class: "lab-hint", id: id("feel-out"), role: "status" });
+  $.feelFile = el("input", { type: "file", accept: ".json,application/json", hidden: true });
+
+  const sources = [["take", "The take that's open"], ...STARTERS.map((s) => [s.id, s.title]), ["written", "The call I wrote (below)"]];
+  const panel = el("section", { class: "pr lab", "aria-labelledby": id("h") },
+    el("h2", { id: id("h"), text: "Practise" }),
+    el("p", { class: "lab-hint", text: "Play along with a line, or exchange phrases with a partner that answers what you play. Nothing is scored: the differences are there to listen to, and you can keep anything you play." }),
+    el("div", { class: "row" }, select("source", "Start from", sources, settings.source), $.start,
+      el("label", {}, "Tempo", $.bpm, $.bpmOut), check("click", "Click", settings.click), check("hearLine", "Hear the line as I play", settings.hearLine)),
+    el("div", { class: "row" },
+      el("fieldset", {}, el("legend", { text: "Play" }), el("label", {}, $.along, "Along with the line"), el("label", {}, $.exchange, "Exchange phrases")),
+      el("span", { id: id("ex-opts"), class: "row", style: "margin:0" },
+        select("phraseBars", "Phrase", [["0", "the whole line"], ["1", "1 bar"], ["2", "2 bars"]], settings.phraseBars),
+        check("iStart", "I'll start", settings.iStart), check("keepTrading", "Keep trading", settings.keepTrading),
+        el("span", { class: "pr-lean" }, el("span", { text: "Echo" }), $.lean, el("span", { text: "Wander" })))),
+    el("div", { class: "row" },
+      check("beat", "Beat", settings.beat, "Pulls a copy of what you play toward the grid, for what you hear back and the reply"),
+      select("step", "in", STEPS, settings.step), el("label", {}, "by", $.strength),
+      check("pocket", "with my learned timing", settings.pocket, "The beat's target leans to where your taught feel puts each step"),
+      check("scale", "Chord scale", settings.scale, "Brings pitches to the nearest note of each chord's scale, after any timing move"),
+      check("hints", "Hints", settings.hints, "One possible hearing of the differences"), check("follow", "Let the line follow my changes", settings.follow)),
+    $.grid,
+    el("div", { class: "row", "aria-hidden": "true" },
+      el("span", { class: "pr-key" }, el("span", { class: "pr-sw", style: "background: var(--vp-note)" }), "the line, or the call"),
+      el("span", { class: "pr-key" }, el("span", { class: "pr-sw", style: "background: var(--vp-cc)" }), "what you played (◆ your own)"),
+      el("span", { class: "pr-key" }, el("span", { class: "pr-sw", style: "background: var(--vp-note2)" }), "the reply")),
+    $.say, $.hearingBox,
+    el("div", { class: "row", id: id("ex-acts"), hidden: true },
+      button("hear-call", "Hear the call"), button("hear-take", "My take as played"), button("hear-guided", "With the guides"), button("hear-reply", "Hear the reply"),
+      button("use-take", "Use my take"), button("from-reply", "Trade from the reply"), button("another", "Another reply"), button("first", "First reply")),
+    el("div", { class: "row" }, button("keep-mine", "Keep my own notes in the line"), button("undo", "Undo the last change to the line"),
+      button("reset", "Back to the starting line"), button("keep", keepTake ? "Keep this practice as a take" : "Download this practice (.mid)")),
+    el("details", { id: id("write") }, el("summary", { text: "Write a call" }),
+      el("p", { class: "lab-hint", text: "A chart of one to four bars, one or two chords a bar, and if you like a Serpe rhythm, such as E(3,8) or 10010010, laid over each bar." }),
+      el("div", { class: "row" }, select("role", "For", Object.entries(ROLES), settings.role),
+        el("label", {}, "Chords", text("chart", settings.chart, "Dm7 | G7 | Cmaj7 | A7", "Chords")),
+        el("label", {}, "Rhythm", text("rhythm", settings.rhythm, "E(3,8)", "Rhythm, as a Serpe pattern")), button("write-call", "Write the call"))),
+    el("details", { id: id("feel") }, el("summary", { text: "Teach this feel" }),
+      el("p", { class: "lab-hint", text: "A separate choice: the feel learns where your attacks sit against each step of the bar, how hard and how long, from the take you teach it. Never the notes. Replies lean toward it, and the beat can use it. It opens and saves Motifs Exchange's feel profiles." }),
+      el("div", { class: "row" }, button("teach", "Teach this feel from my last take"), button("feel-save", "Save the feel…"), button("feel-open", "Open a feel…"), button("feel-clear", "Forget the feel"), $.feelOut, $.feelFile)),
+    el("details", {}, el("summary", { text: "Timing and sound" }),
+      el("div", { class: "row" }, el("label", {}, "If your notes sit late or early on the grid, move this", $.offset, $.offsetOut),
+        check("hearMine", "Sound the notes I play here (off when your instrument makes its own sound)", settings.hearMine)),
+      $.input),
+  );
+  root.append(panel);
+
+  // ── State ──
+  let line = null, start = null;
+  const undo = [];
+  let history = [], playedPasses = [], lastRound = null;   // along: comparisons, oldest first, and the pass just ended
+  let session = [];                                       // every pass or exchange, for keeping: { at, line, you, partner, cc }
+  let ctx = null, master = null, t0 = 0, timer = null, until = 0, running = false, countIn = 0;
+  const open = new Map();                                 // notes held now: pitch → { start (absolute beats), vel }
+  let heardNow = [], ccNow = [];                          // notes and breath since the segment began (absolute beats)
+  // Exchange state.
+  let call = [], reply = [], firstReply = [], lastTake = null, lastCc = [], heard = [], hearingAt = 0, segNow = -1, exchangeSeed = 1, replied = new Set();
+  const exchanges = [];
+  let inputs = new Set(), octave = 4, midiNames = [], hostSeen = false;
+
+  const kind = () => line.kind;
+  const role = () => roleOf(line);
+  const stepBeats = () => Number(settings.step);
+  const guides = (notes) => guide(notes, { beat: settings.beat, step: stepBeats(), strength: settings.strength / 100, pocket: settings.pocket, feel, scale: settings.scale, chords: line.chords, role: role(), kind: kind() });
+
+  function setLine(next, { reset = true } = {}) {
+    line = next;
+    if (reset) { start = line; undo.length = 0; }
+    history = []; playedPasses = []; lastRound = null;
+    call = phraseOf(line); reply = []; firstReply = []; lastTake = null; heard = [];
+    refresh();
+  }
+  function loadLine() {
+    if (settings.source === "take") {
+      const t = getTake(), midi = t?.midi;
+      if (!midi?.notes?.length) {
+        setLine(starterLine("melody"));
+        $.say.textContent = "The take that's open has no notes to practise with, so here is a short melody instead.";
+        return;
+      }
+      const lane = globalThis.EnkerliChords?.chordLane?.(midi);
+      const drums = midi.notes.every((n) => n.ch === 9);
+      const l = lineFromTake(midi.notes, { bpm: midi.bpm, beatsPerBar: midi.meter?.numerator || 4, bars: 4, part: midi.parts?.length ? 0 : null, chordSpans: lane?.spans || [], drums, title: t.title || "The take" });
+      if (midi.bpm > 0) setTempo(Math.round(midi.bpm));
+      setLine(l || starterLine("melody"));
+    } else if (settings.source === "written") {
+      try { setLine(writtenCall()); } catch (err) { setLine(starterLine("melody")); $.say.textContent = err.message; }
+    } else setLine(starterLine(settings.source));
+  }
+  function writtenCall() {
+    const { chords, bars } = parseChart(settings.chart, 4);
+    const r = settings.role;
+    if (!settings.rhythm.trim()) return simpleCall({ chords, bars, role: r });
+    const p = parseUPI(settings.rhythm.trim(), { n: 8 });
+    if (!p.ok || !p.steps?.some(Boolean) || p.steps.length > 64) throw new Error("That rhythm isn't one this reads. Try E(3,8), 10010010 or tresillo.");
+    return rhythmCall({ chords, bars, role: r, steps: p.steps, accents: p.accents || [], from: simpleCall({ chords, bars, role: r }).notes });
+  }
+  const clampBpm = (v) => Math.max(36, Math.min(200, v));
+  function setTempo(v) { settings.bpm = clampBpm(v); $.bpm.value = String(settings.bpm); $.bpmOut.textContent = String(settings.bpm); }
+
+  // ── Sound: a soft voice for the line and the call, a brighter one for the reply, a plain one for the musicker ──
+  function audio() {
+    if (ctx) return ctx;
+    const AC = globalThis.AudioContext || globalThis.webkitAudioContext;
+    if (!AC) return null;
+    ctx = new AC();
+    master = ctx.createGain();
+    master.gain.value = 0.6;
+    master.connect(ctx.destination);
+    return ctx;
+  }
+  function tone(at, pitch, len, vel, voice) {
+    if (!ctx) return;
+    const g = ctx.createGain(), o = ctx.createOscillator(), lp = ctx.createBiquadFilter();
+    o.type = voice === "reply" ? "sawtooth" : voice === "line" ? "triangle" : "square";
+    o.frequency.value = 440 * 2 ** ((pitch - 69) / 12);
+    lp.type = "lowpass";
+    lp.frequency.value = voice === "reply" ? 2200 : voice === "line" ? 1600 : 1200;
+    const peak = (voice === "line" ? 0.12 : 0.16) * (vel / 127) + 0.02, end = at + Math.max(0.08, len);
+    g.gain.setValueAtTime(0, at);
+    g.gain.linearRampToValueAtTime(peak, at + 0.008);
+    g.gain.setTargetAtTime(peak * 0.5, at + 0.01, 0.15);
+    g.gain.setTargetAtTime(0, end, 0.06);
+    o.connect(lp).connect(g).connect(master);
+    o.start(at);
+    o.stop(end + 0.4);
+  }
+  let noise = null;
+  function drum(at, pitch, vel) {
+    if (!ctx) return;
+    const v = 0.25 + 0.5 * (vel / 127), g = ctx.createGain();
+    g.connect(master);
+    if (pitch <= 36 || [41, 43, 45, 47, 48, 50].includes(pitch)) {
+      const o = ctx.createOscillator(), hi = pitch <= 36 ? 140 : 120 + (pitch - 40) * 12, lo = pitch <= 36 ? 42 : hi / 2;
+      o.frequency.setValueAtTime(hi, at);
+      o.frequency.exponentialRampToValueAtTime(lo, at + 0.12);
+      g.gain.setValueAtTime(v, at);
+      g.gain.exponentialRampToValueAtTime(0.001, at + 0.35);
+      o.connect(g); o.start(at); o.stop(at + 0.4);
+      return;
+    }
+    if (!noise) {
+      noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
+      const d = noise.getChannelData(0);
+      for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    }
+    const src = ctx.createBufferSource(), f = ctx.createBiquadFilter(), hat = [42, 44, 46].includes(pitch) || pitch >= 49;
+    src.buffer = noise;
+    f.type = hat ? "highpass" : "bandpass";
+    f.frequency.value = hat ? 7000 : 1800;
+    const dur = pitch === 46 || pitch >= 49 ? 0.35 : hat ? 0.06 : 0.18;
+    g.gain.setValueAtTime(v * (hat ? 0.5 : 0.9), at);
+    g.gain.exponentialRampToValueAtTime(0.001, at + dur);
+    src.connect(f).connect(g); src.start(at); src.stop(at + dur + 0.05);
+  }
+  const spb = () => 60 / settings.bpm;
+  function play(at, n, voice) { if (kind() === "groove") drum(at, n.pitch, n.vel || 90); else tone(at, n.pitch, n.len * spb(), n.vel || 90, voice); }
+  function click(at, strong, always = false) {
+    if (!ctx || (!settings.click && !always)) return;
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.frequency.value = strong ? 1600 : 1100;
+    g.gain.setValueAtTime(strong ? 0.08 : 0.05, at);
+    g.gain.exponentialRampToValueAtTime(0.0001, at + 0.04);
+    o.connect(g).connect(master); o.start(at); o.stop(at + 0.05);
+  }
+  /** Plays notes (beats from 0) now, for listening: the call, a take, a reply. */
+  function audition(notes, voice) {
+    if (!audio() || !notes.length) return;
+    ctx.resume?.();
+    const at = ctx.currentTime + 0.05;
+    for (const n of notes) play(at + n.start * spb(), n, voice);
+  }
+
+  // ── The clock ──
+  const beatAt = (t) => (t - t0) / spb();
+  const timeOf = (b) => t0 + b * spb();
+  const L = () => loopBeats(line);
+  const phraseBeats = () => Math.min(L(), (Number(settings.phraseBars) || line.bars) * line.beatsPerBar);
+  const phraseOf = (l) => l.notes.filter((n) => n.start < Math.min(loopBeats(l), (Number(settings.phraseBars) || l.bars) * l.beatsPerBar) - 1e-9).map((n) => ({ ...n }));
+  /** What exchange segment k (absolute) is: the call, your turn or the reply. */
+  function segment(k) {
+    if (!settings.iStart && k === 0) return "call";
+    return (k - (settings.iStart ? 0 : 1)) % 2 === 0 ? "turn" : "reply";
+  }
+
+  function begin() {
+    if (!audio()) { $.say.textContent = "This page can't make sound, so practice can't start here."; return; }
+    ctx.resume?.();
+    running = true;
+    countIn = line.beatsPerBar;
+    t0 = ctx.currentTime + 0.15 + countIn * spb();
+    until = -countIn;
+    segNow = -1; replied = new Set();
+    heardNow = []; ccNow = []; open.clear();
+    if (settings.mode === "exchange") { call = phraseOf(line); reply = []; firstReply = []; heard = []; exchangeSeed = (exchangeSeed * 7151 + 17) >>> 0; }
+    $.start.textContent = "Stop";
+    $.say.textContent = settings.mode === "exchange"
+      ? (settings.iStart ? "A bar to count in, then your turn. The reply follows." : "A bar to count in, then the call. Then your turn, then the reply.")
+      : "A bar to count in, then the line loops. Play along whenever you like.";
+    showHearing(null);
+    startWebMidi();
+    timer = setInterval(tick, 25);
+    tick();
+    refresh();
+  }
+  function end(why = "") {
+    if (!running) return;
+    running = false;
+    clearInterval(timer);
+    timer = null;
+    if (settings.mode === "along" && segNow >= 0) finishPass(segNow);
+    $.start.textContent = "Start";
+    if (why) $.say.textContent = why;
+    refresh();
+  }
+
+  function tick() {
+    if (!running) return;
+    const now = ctx.currentTime, b = beatAt(now), ahead = beatAt(now + 0.12);
+    for (let k = Math.ceil(until - 1e-9); k < ahead; k++) {
+      if (k < until - 1e-9) continue;
+      if (k < 0) click(timeOf(k), (k + countIn) % line.beatsPerBar === 0, true);
+      else click(timeOf(k), k % line.beatsPerBar === 0);
+    }
+    if (settings.mode === "along") tickAlong(Math.max(0, until), ahead, b);
+    else tickExchange(Math.max(0, until), ahead, b);
+    if (!running) return;
+    until = ahead;
+    draw();
+  }
+
+  // Along: the line loops; each pass is looked at when it ends.
+  function tickAlong(from, to, b) {
+    if (to > 0 && settings.hearLine) {
+      for (let r = Math.floor(from / L()); r * L() < to; r++) for (const n of line.notes) {
+        const at = r * L() + n.start;
+        if (at >= from - 1e-9 && at < to - 1e-9) play(timeOf(at), n, "line");
+      }
+    }
+    if (b >= 0) {
+      const r = Math.floor(b / L());
+      if (r !== segNow) { if (segNow >= 0) finishPass(segNow); segNow = r; heardNow = heardNow.filter((n) => n.start >= r * L() - 0.15); ccNow = ccNow.filter((c) => c.start >= r * L()); }
+    }
+  }
+
+  // Exchange: the call, your turn, the reply; the reply is made as your turn ends.
+  function tickExchange(from, to, b) {
+    const P = phraseBeats();
+    for (let k = Math.floor(from / P); k * P < to; k++) {
+      const seg = segment(k), base = k * P;
+      if (seg === "reply" && !replied.has(k)) {
+        replied.add(k);
+        if (!makeReply(k)) { end(); return; }
+      }
+      const notes = seg === "call" ? call : seg === "reply" ? reply : [];
+      for (const n of notes) { const at = base + n.start; if (at >= from - 1e-9 && at < to - 1e-9) play(timeOf(at), n, seg === "reply" ? "reply" : "line"); }
+    }
+    if (b >= 0) {
+      const k = Math.floor(b / P);
+      if (k !== segNow) {
+        const was = segNow;
+        segNow = k;
+        // The exchange ends after its reply, unless Keep trading is on.
+        if (was >= 0 && segment(was) === "reply" && !settings.keepTrading) { end("That was one exchange. Start again, or turn on Keep trading to go on."); return; }
+        if (segment(k) === "turn") { heardNow = heardNow.filter((n) => n.start >= k * P - 0.2); ccNow = []; }
+      }
+    }
+  }
+
+  /** Your turn (segment k - 1) is over: the reply for segment k, from what was played. False when nothing was (silence ends it). */
+  function makeReply(k) {
+    const P = phraseBeats(), base = (k - 1) * P;
+    const raw = heardNow.filter((n) => n.start >= base - 0.2 && n.start < base + P - 0.05).map((n) => ({ ...n, start: Math.max(0, n.start - base) }));
+    for (const [pitch, o] of open) if (o.start >= base - 0.2) raw.push({ start: Math.max(0, o.start - base), len: Math.max(0.05, beatAt(ctx.currentTime) - o.start), pitch, vel: o.vel });
+    if (!raw.length) { $.say.textContent = "Silence ends the exchange. Nothing from it is kept."; return false; }
+    raw.sort((a, c) => a.start - c.start || a.pitch - c.pitch);
+    const cc = ccNow.filter((c) => c.start >= base - 0.2 && c.start < base + P).map((c) => ({ ...c, start: Math.max(0, c.start - base) }));
+    const heardCall = call;
+    lastTake = raw; lastCc = cc;
+    const r = replyFor(raw, heardCall, exchangeSeed + k);
+    firstReply = r; reply = r;
+    exchanges.push({ call: heardCall.map((n) => ({ ...n })), take: raw, cc, first: r, reply: r, seed: exchangeSeed + k });
+    if (exchanges.length > 24) exchanges.shift();
+    session.push({ at: base - P, line: heardCall, you: raw.map((n) => ({ ...n, start: n.start + P })), partner: r.map((n) => ({ ...n, start: n.start + 2 * P })), cc: cc.map((c) => ({ ...c, start: c.start + P })) });
+    if (session.length > 200) session.shift();
+    heard = settings.hints ? hearings(heardCall, raw, { chords: line.chords, kind: kind(), bpm: settings.bpm }) : [];
+    showHearing(heard.length ? 0 : null);
+    $.say.textContent = settings.keepTrading ? "The reply. It's the next call: your turn follows." : "The reply.";
+    // With Keep trading, the reply becomes the next call (heard once, as the reply).
+    if (settings.keepTrading) call = r.map((n) => ({ ...n }));
+    refresh();
+    return true;
+  }
+  function replyFor(take, heardCall, seed) {
+    const P = phraseBeats();
+    const phraseLine = { ...line, notes: heardCall, bars: P / line.beatsPerBar, role: role() };
+    return answer(guides(take), phraseLine, { lean: settings.lean / 100, from: 0, to: 0, turn: P, seed, feel: Object.keys(feel.parts).length ? feel : null, step: stepBeats() })
+      .filter((n) => n.start < P - 1e-9);
+  }
+
+  // ── What the musicker plays ──
+  function noteOn(pitch, vel, t) {
+    if (!running) return;
+    const b = beatAt(t);
+    if (b < -0.5) return;                                  // during the count-in: heard, not kept
+    open.set(pitch, { start: Math.max(0, b), vel });
+  }
+  function noteOff(pitch, t) {
+    const o = open.get(pitch);
+    if (!o) return;
+    open.delete(pitch);
+    heardNow.push({ start: o.start, len: Math.max(0.05, beatAt(t) - o.start), pitch, vel: o.vel });
+  }
+  /** Where a time stamp (performance clock, ms) falls on the audio clock, less what the musicker hears late. */
+  function audioTime(ms) {
+    if (!ctx) return 0;
+    const ts = ctx.getOutputTimestamp?.();
+    const ctxNow = ts && ts.performanceTime ? ts.contextTime + (ms - ts.performanceTime) / 1000 : ctx.currentTime - (performance.now() - ms) / 1000;
+    return ctxNow - (ctx.outputLatency || 0) - (settings.offsetMs || 0) / 1000;
+  }
+  function message(ms, status, d1, d2, from) {
+    const k = status & 0xf0, t = audioTime(ms);
+    if (k === 0x90 && d2 > 0) {
+      noteOn(d1, d2, t);
+      if (from !== "host" && settings.hearMine && ctx && running) { if (kind() === "groove") drum(ctx.currentTime, d1, d2); else tone(ctx.currentTime, d1, 0.3, d2, "mine"); }
+    } else if (k === 0x80 || k === 0x90) noteOff(d1, t);
+    else if (k === 0xb0 && d1 === 2 && running) { const b = beatAt(t); if (b >= 0) ccNow.push({ start: b, value: d2 }); }   // breath (CC2), kept with the take
+    if (!inputs.has(from)) { inputs.add(from); showInputs(); }
+  }
+  let midiAsked = false;
+  function startWebMidi() {
+    if (midiAsked || !globalThis.navigator?.requestMIDIAccess) return;
+    midiAsked = true;
+    navigator.requestMIDIAccess().then((acc) => {
+      const hook = () => {
+        const names = [];
+        for (const inp of acc.inputs.values()) {
+          inp.onmidimessage = (e) => { const d = e.data; if (d.length >= 3) message(e.timeStamp, d[0], d[1], d[2], "midi"); };
+          names.push(inp.name);
+        }
+        midiNames = names;
+        showInputs();
+      };
+      hook();
+      acc.onstatechange = hook;
+    }).catch(() => { midiNames = []; showInputs(); });
+  }
+  function showInputs() {
+    const parts = [];
+    if (hostSeen) parts.push("the notes coming into the Take Player");
+    if (midiNames.length) parts.push(`MIDI from ${midiNames.join(", ")}`);
+    parts.push("the computer keyboard (A to K, with W E T Y U for the black keys; Z and X move an octave; Shift for an accent)");
+    $.input.textContent = `Listening to ${parts.length > 1 ? parts.slice(0, -1).join(", ") + " and " + parts.at(-1) : parts[0]}. Breath (CC2) is kept with what you play.`;
+  }
+  const down = new Set();
+  function key(e, on) {
+    if (!running || e.metaKey || e.ctrlKey || e.altKey) return;
+    const tag = (e.target?.tagName || "").toLowerCase();
+    if ((tag === "input" && !["checkbox", "radio", "range"].includes(e.target.type)) || tag === "textarea" || tag === "select") return;
+    const k = e.key.toLowerCase();
+    if (on && (k === "z" || k === "x")) { octave = Math.max(1, Math.min(7, octave + (k === "z" ? -1 : 1))); e.preventDefault(); return; }
+    const i = KEYS.indexOf(k);
+    if (i < 0) return;
+    e.preventDefault();
+    const pitch = kind() === "groove" ? [36, 38, 42, 46, 37, 39, 41, 45, 48, 49, 51][i % 11] : (octave + 1) * 12 + i;
+    if (on) { if (down.has(k)) return; down.add(k); message(e.timeStamp, 0x90, pitch, e.shiftKey ? 118 : 92, "keys"); }
+    else { down.delete(k); message(e.timeStamp, 0x80, pitch, 0, "keys"); }
+  }
+  addEventListener("keydown", (e) => key(e, true));
+  addEventListener("keyup", (e) => key(e, false));
+
+  // ── Along: a pass ends; how it sat, maybe one hint, maybe a change the line takes on ──
+  function finishPass(r) {
+    const base = r * L();
+    const now = ctx ? beatAt(ctx.currentTime) : base + L();
+    const mine = heardNow.filter((n) => n.start >= base - 0.15 && n.start < base + L() - 0.15);
+    for (const [pitch, o] of open) if (o.start >= base && o.start < base + L()) mine.push({ start: o.start, len: Math.max(0.05, now - o.start), pitch, vel: o.vel });
+    const raw = mine.map((n) => ({ ...n, start: n.start - base }));
+    const cc = ccNow.filter((c) => c.start >= base && c.start < base + L()).map((c) => ({ ...c, start: c.start - base }));
+    const onLoop = (b) => ((b % L()) + L()) % L();
+    const placed = guides(raw.map((n) => ({ ...n, start: onLoop(n.start) }))).map((n) => ({ ...n, start: onLoop(n.start) }));
+    const cmp = comparePass(line, placed);
+    session.push({ at: base, line: line.notes.map((n) => ({ ...n })), you: raw, partner: [], cc });
+    if (session.length > 200) session.shift();
+    const anything = raw.length > 0;
+    lastRound = { notes: placed, cmp };
+    if (anything) { history.push(cmp); playedPasses.push(placed); lastTake = raw; lastCc = cc; }
+    if (history.length > 12) { history.shift(); playedPasses.shift(); }
+    showHearing(null);
+    if (anything && settings.hints && !settings.beat) {
+      const h = nextHint(history, line);
+      if (h) { lastRound.hint = h; heard = [{ at: line.notes[h.index].start, kind: "habit", text: h.text, call: line.notes[h.index] }]; showHearing(0); }
+    }
+    let took = null;
+    if (anything && settings.follow) {
+      const ch = adoptions(history, playedPasses, line);
+      if (ch.length) { took = ch[0]; change(adopt(line, took)); }
+    }
+    $.say.textContent = took
+      ? `The line now has your ${nameOf(took.pitch, kind())} on ${placeOf(took.start, line.beatsPerBar)}, since you've played it there more than once.${took.replaces != null ? " It takes the place of a note you left open." : ""}`
+      : !anything ? "The line goes round again, whenever you want to join in."
+      : cmp.extras.length ? `${cmp.extras.length === 1 ? "A note of your own is" : "Notes of your own are"} marked with ◆. Tap one on the grid to keep it in the line.`
+      : "Round again.";
+    refresh();
+  }
+
+  function change(next) {
+    undo.push(line);
+    if (undo.length > 40) undo.shift();
+    line = next;
+    history = []; playedPasses = [];
+    if (!running) call = phraseOf(line);
+    refresh();
+  }
+
+  // ── Hearings: one possible hearing of the differences, one at a time ──
+  function showHearing(i) {
+    hearingAt = i ?? 0;
+    const h = i == null ? null : heard[i];
+    $.hearingBox.hidden = !h || !settings.hints;
+    if (!h) return;
+    $.hearingText.textContent = `${heard.length > 1 ? `${i + 1} of ${heard.length}. ` : ""}One possible hearing: ${h.text}`;
+    $["hear-prev"].disabled = i <= 0;
+    $["hear-next"].disabled = i >= heard.length - 1;
+    $["hear-both"].disabled = !(h.call && h.take);
+    draw();
+  }
+
+  // ── The grid ──
+  function shown() {
+    // What the grid shows, in beats from 0: the line or the call, what you played, the reply.
+    if (settings.mode === "exchange") {
+      const P = phraseBeats(), base = running && segNow >= 0 ? segNow * P : 0;
+      const live = running && segNow >= 0 && segment(segNow) === "turn"
+        ? heardNow.filter((n) => n.start >= base - 0.2).map((n) => ({ ...n, start: n.start - base })) : null;
+      const callShown = running && segNow >= 0 && segment(segNow) === "reply" && exchanges.length ? exchanges.at(-1).call : call;
+      return { beats: P, ref: callShown, mine: live ?? lastTake ?? [], partner: running && segNow >= 0 && segment(segNow) === "turn" ? [] : reply, extras: new Set(), marks: [], live: [] };
+    }
+    return { beats: L(), ref: line.notes, mine: lastRound?.notes || [], partner: [], extras: new Set((lastRound?.cmp?.extras || []).map((e) => e.played)), marks: lastRound?.cmp?.marks || [],
+      live: running && segNow >= 0 ? heardNow.filter((n) => n.start >= segNow * L() - 0.2).map((n) => ({ ...n, start: n.start - segNow * L() })) : [] };
+  }
+  function rows(s) {
+    const ps = new Set([...s.ref, ...s.mine, ...s.partner, ...s.live].map((n) => n.pitch));
+    if (kind() === "groove") return [...ps].sort((a, b) => a - b);
+    let lo = Math.min(...ps), hi = Math.max(...ps);
+    if (!Number.isFinite(lo)) { lo = 60; hi = 72; }
+    lo -= 2; hi += 2;
+    while (hi - lo < 12) { lo--; hi++; }
+    if (hi - lo > 40) { const mid = Math.round((hi + lo) / 2); lo = mid - 20; hi = mid + 20; }
+    const out = [];
+    for (let p = lo; p <= hi; p++) out.push(p);
+    return out;
+  }
+  let hit = null;
+  function draw() {
+    if (!line) return;
+    const cv = $.grid, dpr = globalThis.devicePixelRatio || 1, W = cv.clientWidth || 600, H = cv.clientHeight || 260;
+    if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
+    const g = cv.getContext("2d");
+    if (!g) return;
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const css = getComputedStyle(cv), v = (k, d) => css.getPropertyValue(k).trim() || d;
+    const C = { grid: v("--vp-grid", "#ddd4c4"), call: v("--vp-note", "#2f6c70"), mine: v("--vp-cc", "#a8661a"), reply: v("--vp-note2", "#5b5f9e"),
+      ink: v("--ink", "#2a2620"), muted: v("--muted", "#7a7266"), accent: v("--accent", "#9c4423") };
+    g.clearRect(0, 0, W, H);
+    const s = shown(), beats = s.beats, rs = rows(s), left = kind() === "groove" ? 64 : 36, top = 20, rh = (H - top - 4) / rs.length;
+    const x = (b) => left + (b / beats) * (W - left - 6), y = (p) => top + (rs.length - 1 - rs.indexOf(p)) * rh;
+    g.font = "11px system-ui, sans-serif";
+    g.textBaseline = "middle";
+    for (const p of rs) {
+      const yy = y(p);
+      if (kind() !== "groove" && [1, 3, 6, 8, 10].includes(((p % 12) + 12) % 12)) { g.fillStyle = C.grid; g.globalAlpha = 0.25; g.fillRect(left, yy, W - left - 6, rh); g.globalAlpha = 1; }
+      if (kind() === "groove" || p % 12 === 0 || rs.length <= 18) { g.fillStyle = C.muted; g.fillText(nameOf(p, kind()), 2, yy + rh / 2); }
+    }
+    if (settings.beat) { g.strokeStyle = C.grid; g.globalAlpha = 0.4; g.lineWidth = 1; for (let b = 0; b <= beats + 1e-9; b += stepBeats()) { g.beginPath(); g.moveTo(x(b), top); g.lineTo(x(b), H - 4); g.stroke(); } g.globalAlpha = 1; }
+    for (let b = 0; b <= beats; b++) { g.strokeStyle = C.grid; g.lineWidth = b % line.beatsPerBar === 0 ? 2 : 1; g.beginPath(); g.moveTo(x(b), top); g.lineTo(x(b), H - 4); g.stroke(); }
+    g.fillStyle = C.ink;
+    g.font = "600 12px system-ui, sans-serif";
+    for (const c of line.chords) if (c.start < beats) g.fillText(c.name, x(c.start) + 3, 10);
+    const phase = !running ? "" : beatAt(ctx.currentTime) < 0 ? PHASE.count : settings.mode === "exchange" && segNow >= 0 ? PHASE[segment(segNow)] : "";
+    if (phase) { g.textAlign = "right"; g.fillStyle = C.accent; g.fillText(phase, W - 10, 10); g.textAlign = "left"; }
+    const box = (n, color, mode, alpha = 1) => {
+      if (rs.indexOf(n.pitch) < 0) return;
+      const st = ((n.start % beats) + beats) % beats, xx = x(st), ww = Math.max(4, Math.min(x(st + n.len), W - 6) - xx - 1), yy = y(n.pitch);
+      g.globalAlpha = alpha;
+      round(g, xx, yy + (mode === "fill" ? 1 : 2), ww, rh - (mode === "fill" ? 2 : 4), 3);
+      if (mode === "fill") { g.fillStyle = color; g.fill(); } else { g.strokeStyle = color; g.lineWidth = 2; g.stroke(); }
+      g.globalAlpha = 1;
+    };
+    s.ref.forEach((n, i) => {
+      box(n, C.call, "fill", 0.38);
+      if (s.marks[i]?.status === "with" && rs.indexOf(n.pitch) >= 0) { g.beginPath(); g.arc(x(n.start) + 4, y(n.pitch) + rh / 2, Math.min(3, rh / 3), 0, 7); g.fillStyle = C.call; g.fill(); }
+    });
+    for (const n of s.partner) box(n, C.reply, "fill", 0.6);
+    s.mine.forEach((n, k) => {
+      box(n, C.mine, "stroke");
+      if (s.extras.has(k) && rs.indexOf(n.pitch) >= 0) diamond(g, x(n.start) + 2, y(n.pitch) + rh / 2, Math.min(5, rh / 2.4), C.mine);
+    });
+    for (const n of s.live) box(n, C.mine, "fill", 0.45);
+    // The hearing in view: its notes ringed; the hint's note where it has been arriving.
+    const h = !$.hearingBox.hidden ? heard[hearingAt] : null;
+    if (h && settings.mode === "exchange") for (const n of [h.call, h.take].filter(Boolean)) { g.setLineDash([3, 3]); box(n, C.ink, "stroke", 0.8); g.setLineDash([]); }
+    if (lastRound?.hint && settings.mode === "along" && line.notes[lastRound.hint.index]) {
+      const n = line.notes[lastRound.hint.index];
+      g.setLineDash([3, 3]); box({ ...n, start: n.start + lastRound.hint.offset }, C.muted, "stroke"); g.setLineDash([]);
+    }
+    if (running && ctx) {
+      const b = beatAt(ctx.currentTime);
+      if (b >= 0) { const xx = x(((b % beats) + beats) % beats); g.strokeStyle = C.accent; g.lineWidth = 2; g.beginPath(); g.moveTo(xx, top - 4); g.lineTo(xx, H - 4); g.stroke(); }
+    }
+    hit = { x, y, rs, rh, s };
+  }
+  function round(g, x0, y0, w, h, r) { g.beginPath(); g.moveTo(x0 + r, y0); g.arcTo(x0 + w, y0, x0 + w, y0 + h, r); g.arcTo(x0 + w, y0 + h, x0, y0 + h, r); g.arcTo(x0, y0 + h, x0, y0, r); g.arcTo(x0, y0, x0 + w, y0, r); g.closePath(); }
+  function diamond(g, cx, cy, r, color) { g.beginPath(); g.moveTo(cx, cy - r); g.lineTo(cx + r, cy); g.lineTo(cx, cy + r); g.lineTo(cx - r, cy); g.closePath(); g.fillStyle = color; g.fill(); }
+  function describe() {
+    const what = kind() === "groove" ? "groove" : ROLES[role()].toLowerCase();
+    return `The ${what}, ${line.notes.length} notes over ${line.bars} bars${line.chords.length ? `, chords ${line.chords.map((c) => c.name).join(", ")}` : ""}.` +
+      (lastTake ? ` You played ${lastTake.length} notes last time.` : "") + (reply.length ? ` The reply has ${reply.length}.` : "");
+  }
+
+  // Tapping the grid: a note of your own (◆, along) is kept in the line; anywhere else plays the nearest onset.
+  $.grid.addEventListener("click", (e) => {
+    if (!hit) return;
+    const r = $.grid.getBoundingClientRect(), px = e.clientX - r.left, py = e.clientY - r.top;
+    if (settings.mode === "along" && lastRound) {
+      for (const xr of lastRound.cmp.extras) {
+        const n = lastRound.notes[xr.played], x0 = hit.x(n.start), x1 = Math.max(x0 + 10, hit.x(n.start + n.len)), y0 = hit.y(n.pitch);
+        if (px >= x0 - 4 && px <= x1 + 2 && py >= y0 - 2 && py <= y0 + hit.rh + 2) {
+          change(keepNote(line, n));
+          $.say.textContent = `Kept your ${nameOf(n.pitch, kind())} on ${placeOf(n.start, line.beatsPerBar)} in the line.`;
+          lastRound.cmp.extras = lastRound.cmp.extras.filter((y) => y !== xr);
+          draw();
+          return;
+        }
+      }
+    }
+    const all = [...hit.s.ref.map((n) => [n, "line"]), ...hit.s.mine.map((n) => [n, "mine"]), ...hit.s.partner.map((n) => [n, "reply"])];
+    let best = null, bd = Infinity;
+    for (const [n, voice] of all) {
+      if (hit.rs.indexOf(n.pitch) < 0) continue;
+      const d = Math.abs(hit.x(n.start) - px) + Math.abs(hit.y(n.pitch) + hit.rh / 2 - py) * 0.5;
+      if (d < bd) { bd = d; best = [n, voice]; }
+    }
+    if (best && bd < 60) audition([{ ...best[0], start: 0 }], best[1]);
+  });
+
+  // ── Controls ──
+  function refresh() {
+    if (!line) return;
+    const ex = settings.mode === "exchange";
+    $.lean.disabled = !ex;
+    for (const k of ["phraseBars", "iStart", "keepTrading"]) $[k].disabled = !ex;
+    $.hearLine.disabled = ex;
+    $.follow.disabled = ex;
+    $.step.disabled = $.strength.disabled = $.pocket.disabled = !settings.beat;
+    $["keep-mine"].disabled = ex || !lastRound?.cmp?.extras?.length;
+    $.undo.disabled = !undo.length;
+    $.reset.disabled = line === start;
+    $.keep.disabled = !session.length || running;
+    $.teach.disabled = !lastTake?.length;
+    const parts = describeFeel(feel);
+    $.feelOut.textContent = parts ? `The feel: ${parts}.` : "No feel taught yet.";
+    $["feel-save"].disabled = $["feel-clear"].disabled = !parts;
+    root.querySelector(`#${id("ex-acts")}`).hidden = !ex || !lastTake;
+    $["hear-call"].disabled = !call.length;
+    $["hear-take"].disabled = $["hear-guided"].disabled = $["use-take"].disabled = !lastTake?.length;
+    $["hear-reply"].disabled = $["from-reply"].disabled = !reply.length;
+    $.another.disabled = !lastTake?.length || running;
+    $.first.disabled = !firstReply.length || reply === firstReply || running;
+    $.grid.setAttribute("aria-label", describe());
+    draw();
+  }
+  const on = (k, f, ev = "change") => $[k].addEventListener(ev, f);
+  $.start.addEventListener("click", () => (running ? end() : begin()));
+  on("source", () => { settings.source = $.source.value; keep(); end(); loadLine(); });
+  on("bpm", () => {
+    const b = ctx && running ? beatAt(ctx.currentTime) : 0;
+    setTempo(Number($.bpm.value));
+    if (ctx && running) { t0 = ctx.currentTime - b * spb(); until = beatAt(ctx.currentTime); }   // the music goes on from where it is
+    keep();
+  }, "input");
+  for (const k of ["click", "hearLine", "beat", "pocket", "scale", "follow", "hearMine", "iStart", "keepTrading"]) on(k, () => { settings[k] = $[k].checked; keep(); refresh(); });
+  on("hints", () => { settings.hints = $.hints.checked; keep(); if (!settings.hints) showHearing(null); refresh(); });
+  on("step", () => { settings.step = $.step.value; keep(); refresh(); });
+  on("phraseBars", () => { settings.phraseBars = Number($.phraseBars.value); keep(); end(); call = phraseOf(line); refresh(); });
+  for (const r of [$.along, $.exchange]) r.addEventListener("change", () => {
+    settings.mode = $.exchange.checked ? "exchange" : "along"; keep(); end();
+    history = []; playedPasses = []; lastRound = null; reply = []; firstReply = []; lastTake = null; heard = []; call = phraseOf(line); showHearing(null); refresh();
+  });
+  on("lean", () => { settings.lean = Number($.lean.value); keep(); }, "input");
+  on("strength", () => { settings.strength = Number($.strength.value); keep(); }, "input");
+  on("offset", () => { settings.offsetMs = Number($.offset.value); $.offsetOut.textContent = `${settings.offsetMs} ms`; keep(); }, "input");
+  on("role", () => { settings.role = $.role.value; keep(); });
+  on("chart", () => { settings.chart = $.chart.value; keep(); }, "input");
+  on("rhythm", () => { settings.rhythm = $.rhythm.value; keep(); }, "input");
+  $["write-call"].addEventListener("click", () => {
+    try {
+      const l = writtenCall();
+      end();
+      settings.source = "written"; $.source.value = "written"; keep();
+      setLine(l);
+      $.say.textContent = `Your call: ${l.title}${settings.rhythm.trim() ? `, on ${settings.rhythm.trim()}` : ""}. Press Start.`;
+    } catch (err) { $.say.textContent = err.message; }
+  });
+  $["hear-prev"].addEventListener("click", () => showHearing(Math.max(0, hearingAt - 1)));
+  $["hear-next"].addEventListener("click", () => showHearing(Math.min(heard.length - 1, hearingAt + 1)));
+  $["hear-both"].addEventListener("click", () => {
+    const h = heard[hearingAt];
+    if (!h?.call || !h?.take) return;
+    const a = Math.min(h.call.len, 1.5);
+    audition([{ ...h.call, start: 0, len: a }], "line");
+    audition([{ ...h.take, start: a + 0.25, len: Math.min(h.take.len, 1.5) }], "mine");
+  });
+  $["hear-call"].addEventListener("click", () => audition(exchanges.at(-1)?.call || call, "line"));
+  $["hear-take"].addEventListener("click", () => audition(lastTake || [], "mine"));
+  $["hear-guided"].addEventListener("click", () => audition(guides(lastTake || []), "mine"));
+  $["hear-reply"].addEventListener("click", () => audition(reply, "reply"));
+  const asLine = (notes, title) => ({ ...line, notes: notes.map((n) => ({ ...n })).sort((a, b) => a.start - b.start), bars: phraseBeats() / line.beatsPerBar, title, role: role() });
+  $["use-take"].addEventListener("click", () => {
+    if (!lastTake?.length) return;
+    change(asLine(lastTake, "Your take"));
+    call = phraseOf(line); reply = []; firstReply = [];
+    $.say.textContent = "Your take is the line now, as you played it. Undo brings the call back.";
+    refresh();
+  });
+  $["from-reply"].addEventListener("click", () => {
+    if (!reply.length) return;
+    end();
+    change(asLine(reply, "The reply"));
+    call = phraseOf(line);
+    $.say.textContent = "The reply is the call now.";
+    begin();
+  });
+  $.another.addEventListener("click", () => {
+    if (!lastTake?.length) return;
+    exchangeSeed = (exchangeSeed + 7151) >>> 0;
+    reply = replyFor(lastTake, exchanges.at(-1)?.call || call, exchangeSeed);
+    if (exchanges.length) exchanges.at(-1).reply = reply;
+    if (settings.keepTrading) call = reply.map((n) => ({ ...n }));
+    audition(reply, "reply");
+    $.say.textContent = "Another reply, from the same take.";
+    refresh();
+  });
+  $.first.addEventListener("click", () => {
+    reply = firstReply;
+    if (exchanges.length) exchanges.at(-1).reply = reply;
+    if (settings.keepTrading) call = reply.map((n) => ({ ...n }));
+    audition(reply, "reply");
+    $.say.textContent = "Back to the first reply.";
+    refresh();
+  });
+  $["keep-mine"].addEventListener("click", () => {
+    if (!lastRound?.cmp?.extras?.length) return;
+    let next = line;
+    for (const xr of lastRound.cmp.extras) next = keepNote(next, lastRound.notes[xr.played]);
+    const n = lastRound.cmp.extras.length;
+    change(next);
+    lastRound.cmp.extras = [];
+    $.say.textContent = `Kept ${n === 1 ? "your note" : `your ${n} notes`} in the line.`;
+    refresh();
+  });
+  $.undo.addEventListener("click", () => { if (!undo.length) return; line = undo.pop(); history = []; playedPasses = []; call = phraseOf(line); $.say.textContent = "The line is back as it was before that change."; refresh(); });
+  $.reset.addEventListener("click", () => { if (line === start) return; undo.push(line); line = start; history = []; playedPasses = []; call = phraseOf(line); $.say.textContent = "Back to the starting line. Undo brings the changes back."; refresh(); });
+
+  // Teach this feel: a separate, deliberate choice, from the last take.
+  $.teach.addEventListener("click", () => {
+    if (!lastTake?.length) return;
+    feel = teachFeel(feel, lastTake, { role: role(), step: stepBeats() });
+    write("tp-practice-feel", feel);
+    $.say.textContent = `The feel learned from that take: where your attacks sat in ${STEPS.find(([v]) => v === settings.step)[1]}, how hard and how long. Not the notes.`;
+    refresh();
+  });
+  $["feel-clear"].addEventListener("click", () => { feel = emptyFeel(); write("tp-practice-feel", feel); $.say.textContent = "The feel is forgotten here. A saved copy stays where you saved it."; refresh(); });
+  $["feel-save"].addEventListener("click", () => save(new Blob([JSON.stringify(feel, null, 2) + "\n"], { type: "application/json" }), "feel.motifs-exchange.json"));
+  $["feel-open"].addEventListener("click", async () => {
+    if (openFile) { try { const { bytes } = await openFile("*.json"); takeFeel(new TextDecoder().decode(bytes)); } catch (err) { $.say.textContent = err.message; } }
+    else $.feelFile.click();
+  });
+  $.feelFile.addEventListener("change", async () => { const f = $.feelFile.files?.[0]; if (f) takeFeel(await f.text()); $.feelFile.value = ""; });
+  function takeFeel(t) {
+    try { feel = loadFeel(t); write("tp-practice-feel", feel); $.say.textContent = `Feel opened: ${describeFeel(feel)}.`; }
+    catch (err) { $.say.textContent = err.message; }
+    refresh();
+  }
+  function save(blob, name) {
+    if (saveFile) return saveFile(blob, name);
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = name;
+    document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+  }
+
+  // Keep this practice: one MIDI file, the line or the calls, you (with your breath) and the replies, as played.
+  $.keep.addEventListener("click", async () => {
+    if (!session.length) return;
+    const ex = settings.mode === "exchange";
+    const abs = (list, at) => list.map((n) => ({ ...n, start: n.start + at }));
+    const parts = [
+      { name: ex ? "The calls" : "The line", notes: session.flatMap((s) => abs(s.line, s.at)) },
+      { name: "You", notes: session.flatMap((s) => abs(s.you, s.at)), cc: session.flatMap((s) => abs(s.cc || [], s.at)) },
+      { name: "The replies", notes: session.flatMap((s) => abs(s.partner, s.at)) },
+    ].filter((p) => p.notes.length);
+    const lastBeat = Math.max(...parts.flatMap((p) => p.notes.map((n) => n.start + n.len)), 1);
+    const P = ex ? phraseBeats() : L(), chords = [];
+    for (let r = 0; r * P < lastBeat; r++) for (const c of line.chords) if (c.start < P) chords.push({ ...c, start: c.start + r * P });
+    const bytes = practiceSmf(parts.map((p, i) => ({ ...p, channel: kind() === "groove" ? 9 : i })), { bpm: settings.bpm, beatsPerBar: line.beatsPerBar, chords });
+    const title = `Practice: ${line.title || "a line"}`;
+    try {
+      $.keep.disabled = true;
+      if (keepTake) $.say.textContent = await keepTake(bytes, { title, parts: parts.map((p) => p.name) });
+      else { save(new Blob([bytes], { type: "audio/midi" }), `${title.replace(/[\\/:*?"<>|]/g, "-")}.mid`); $.say.textContent = "The practice is saved as a MIDI file."; }
+    } catch (err) { $.say.textContent = `Couldn't keep it (${err.message}). Nothing is lost here: try again.`; }
+    refresh();
+  });
+  globalThis.addEventListener?.("resize", () => draw());
+
+  loadLine();
+  showInputs();
+
+  return {
+    /** Notes and breath coming in from outside the page: [{ ms, status, d1, d2 }], ms on this page's performance clock. */
+    heard(events) {
+      if (!hostSeen) { hostSeen = true; showInputs(); }
+      const now = performance.now();
+      for (const e of events) if (now - e.ms < 3000) message(e.ms, e.status, e.d1, e.d2, "host");
+    },
+    /** For tests: the line now, the panel's settings and what an exchange holds. */
+    state: () => ({ line, settings: { ...settings }, running, rounds: session.length, call, reply, firstReply, lastTake, lastCc, heard, exchanges: exchanges.length, feel, lastRound }),
+  };
+}
