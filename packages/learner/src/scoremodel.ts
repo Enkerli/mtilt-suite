@@ -37,6 +37,8 @@ export const SCORE_MODEL_FORMAT = "score-line-model";
 interface Spec {
   ioi: number[]; intervals: number[]; gates: number[]; parts: string[]; modes: string[];
   buckets: number; center: Record<string, number>; ticks: number; nIn: number; nIvCtx: number;
+  /** Where lines came from (["scores", "folk"]); absent in a model trained on the scores alone. */
+  corpora?: string[];
 }
 
 interface Tensor { shape: number[]; data: Float32Array }
@@ -160,8 +162,25 @@ export function ioiClass(s: Spec, gap: number): number {
   return best;
 }
 
-export function condVec(s: Spec, part: number, mode: number, density: number, span: number): number[] {
-  return [...one(s.parts.length, part), ...one(s.modes.length, mode), ...one(s.buckets, density), ...one(s.buckets, span)];
+export function condVec(s: Spec, part: number, mode: number, density: number, span: number, folk = 0): number[] {
+  const base = [...one(s.parts.length, part), ...one(s.modes.length, mode), ...one(s.buckets, density), ...one(s.buckets, span)];
+  return s.corpora ? [...base, 1 - folk, folk] : base;
+}
+
+/**
+ * Where a note may start within a beat (tools/scores/spec.py, onset_allowed):
+ * on the beat, the sixteenths or the triplet eighths, and within one beat only
+ * one of the two, so a line never drifts off the beat.
+ */
+export function onsetAllowed(s: Spec, cur: number, next: number): boolean {
+  const p2 = next % s.ticks;
+  const duple = [3, 6, 9], triple = [4, 8];
+  if (p2 !== 0 && !duple.includes(p2) && !triple.includes(p2)) return false;
+  if (Math.floor(next / s.ticks) !== Math.floor(cur / s.ticks) || p2 === 0) return true;
+  const p1 = cur % s.ticks;
+  if (duple.includes(p1)) return duple.includes(p2);
+  if (triple.includes(p1)) return triple.includes(p2);
+  return true;
 }
 
 function beatOf(s: Spec, onset: number, num: number): [number, number] {
@@ -197,6 +216,8 @@ export interface ScoreLineOptions {
   mode?: Mode;
   /** 0 major, 1 minor; default: from the first chord. */
   key?: number;
+  /** How much the line leans to the folk tunes: 0 the scores, 1 the folk tunes, between a blend. Default 0. Ignored by a model trained on the scores alone. */
+  folk?: number;
   /** How busy (0–2) and how wide (0–2): the model's own three steps of each. Default 1, 1. */
   density?: number;
   span?: number;
@@ -215,7 +236,7 @@ export interface ScoreLineResult {
   meter: Meter;
   ticksPerBeat: number;
   /** The settings it played with, after defaults: what a choice record keeps. */
-  settings: { part: string; key: number; density: number; span: number; temperature: number; repeatPenalty: number; seed: number };
+  settings: { part: string; key: number; density: number; span: number; folk: number; temperature: number; repeatPenalty: number; seed: number };
   notices: string[];
 }
 
@@ -258,7 +279,8 @@ export function playScoreLines(m: ScoreModel, opts: ScoreLineOptions): ScoreLine
   const temperature = Math.max(0.3, Math.min(1.6, opts.temperature ?? 0.9));
   const repeatPenalty = Math.max(0, opts.repeatPenalty ?? 2.5);
   const seed = Math.round(opts.seed ?? 1);
-  const cond = condVec(s, partK, key, density, span);
+  const folk = s.corpora ? Math.max(0, Math.min(1, opts.folk ?? 0)) : 0;
+  const cond = condVec(s, partK, key, density, span, folk);
   const center = s.center[part] ?? (part === "bass" ? 43 : 72);
   const low = center - 14, high = center + 16;
   const barLen = num * s.ticks;
@@ -286,7 +308,9 @@ export function playScoreLines(m: ScoreModel, opts: ScoreLineOptions): ScoreLine
       chord = chordAt(on);
       mask = pcsMask(chord.pcs);
       h = gruStep(m, eventVec(s, ioiK, ivK, gateK, on - start, num, pitch, chord.rootPc, mask, center, firstNote, cond), h);
-      const kIoi = draw(ioiLogits(m, h), temperature, r);
+      const loIoi = Array.from(ioiLogits(m, h));
+      s.ioi.forEach((gap, k2) => { if (!onsetAllowed(s, on - start, on - start + gap)) loIoi[k2] = -1e9; });
+      const kIoi = draw(loIoi, temperature, r);
       const next = on + s.ioi[kIoi]!;
       if (next >= end) { events.push({ on, pitch, dur: Math.max(1, end - on) }); break; }
       const c2 = chordAt(next);
@@ -312,7 +336,7 @@ export function playScoreLines(m: ScoreModel, opts: ScoreLineOptions): ScoreLine
   return {
     loop: { lengthQ: total * barQ, notes: notes.map((n) => ({ start: n.start * q, len: Math.max(1 / 64, n.dur * q), pitch: n.pitch, vel: n.vel, ch })) },
     notes, bars: total, meter, ticksPerBeat: MODEL_TPB,
-    settings: { part, key, density, span, temperature, repeatPenalty, seed },
+    settings: { part, key, density, span, folk, temperature, repeatPenalty, seed },
     notices: meter.denominator !== 4 || meter.numerator > 4 ? ["The model learned 2/4, 3/4 and 4/4; other meters are played as the nearest of those."] : [],
   };
 }

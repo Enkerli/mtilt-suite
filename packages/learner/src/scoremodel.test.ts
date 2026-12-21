@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
   readScoreModel, looksLikeScoreModel, gruStep, ioiLogits, ivLogits, gateLogits, eventVec, ivCtx, ioiClass,
-  playScoreLines, condVec,
+  playScoreLines, condVec, onsetAllowed,
 } from "./scoremodel.js";
 
 // A tiny model train.py made from the made-up pieces of tools/scores/fixture.py: it proves the plumbing, not the music.
@@ -36,7 +36,7 @@ describe("the score line model", () => {
       const [on2, , , r2, m2] = events[t + 1];
       expect(ivCtx(s, ioiClass(s, on2 - on), on2, num, p, r2, m2)).toEqual(c.ivc[t]);
     }
-    expect(condVec(s, 0, 0, 1, 1)).toHaveLength(s.parts.length + s.modes.length + 2 * s.buckets);
+    expect(condVec(s, 0, 0, 1, 1)).toHaveLength(s.parts.length + s.modes.length + 2 * s.buckets + (s.corpora?.length ?? 0));
   });
 
   it("runs the network as PyTorch does", () => {
@@ -78,5 +78,32 @@ describe("the score line model", () => {
 
   it("refuses drums", () => {
     expect(() => playScoreLines(m, { ...base, mode: "drums" })).toThrow(/over chords/);
+  });
+});
+
+describe("folk tunes and the beat", () => {
+  const base = { progression: "C | F | G7 | C", bars: 4, seed: 2, mode: "melody" as const };
+
+  it("blends from the scores to the folk tunes, and a scores-only model ignores the blend", () => {
+    expect(m.spec.corpora).toEqual(["scores", "folk"]);
+    const a = playScoreLines(m, { ...base, folk: 0 }), b = playScoreLines(m, { ...base, folk: 1 });
+    expect(b.settings.folk).toBe(1);
+    expect(a.loop).not.toEqual(b.loop);
+    const old = { ...m, spec: { ...m.spec, corpora: undefined } };
+    expect(condVec(old.spec, 0, 0, 1, 1, 1)).toHaveLength(m.spec.parts.length + m.spec.modes.length + 2 * m.spec.buckets);
+  });
+
+  it("keeps each beat in one subdivision", () => {
+    expect(onsetAllowed(m.spec, 0, 3)).toBe(true);
+    expect(onsetAllowed(m.spec, 3, 4)).toBe(false);
+    expect(onsetAllowed(m.spec, 4, 8)).toBe(true);
+    expect(onsetAllowed(m.spec, 8, 9)).toBe(false);
+    expect(onsetAllowed(m.spec, 9, 12)).toBe(true);
+    expect(onsetAllowed(m.spec, 0, 1)).toBe(false);
+    for (let seed = 1; seed <= 30; seed++) {
+      const r = playScoreLines(m, { ...base, seed, rounds: 2 });
+      const on = r.notes.map((n) => Math.round((n.start * m.spec.ticks) / r.ticksPerBeat));
+      for (let i = 1; i < on.length; i++) expect(onsetAllowed(m.spec, on[i - 1]!, on[i]!), `seed ${seed} at ${on[i]}`).toBe(true);
+    }
   });
 });
