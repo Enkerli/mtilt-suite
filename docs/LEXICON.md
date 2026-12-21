@@ -74,6 +74,16 @@ holds between terms:
 
 The word book lists every term, grouped by kind, with its gloss, sources, relatives and places on the axes.
 
+## Definitions (gathered December 21)
+
+[DEFINITIONS.md](DEFINITIONS.md) gives every term's definitions from the sources, paraphrased, each naming its source,
+and says how they relate: they agree (29 terms), differ (27), are vague by their own account (5), come from one source
+so far (55), appear only as a label such as a preset tag (31), or have no source definition yet (17). The data is in
+`packages/learner/src/definitions.ts`; GloriArp's word book shows it. Where sources differ, the note says how: "warm"
+is agreed as more low middle and softer highs, but its cause (frequency balance, analog distortion, even harmonics) is
+argued; "harsh" sits at 2 kHz for one glossary and 3 to 6 kHz for another; "airy" is breath for the studies and the top
+octave for audio glossaries.
+
 ## Measured terms (built December 21)
 
 `packages/learner/src/measures.ts` computes 25 measures for the technical terms the suite can read from what it plays.
