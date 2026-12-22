@@ -1,6 +1,6 @@
 # Redeploys the site when enkerli-juce has published new installers, so the
 # landing page's Download section (drawn at deploy time from
-# www.mtilt.ca/downloads/latest.json) never lags the downloads folder.
+# mtilt.ca/downloads/latest.json) never lags the downloads folder.
 #
 # enkerli-juce can't start a workflow here without a personal token, so this
 # looks every quarter of an hour instead (GitHub may start it some minutes
