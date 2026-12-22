@@ -544,6 +544,8 @@ describe("tap to play: one loop per memorized chord, and taps as choices", () =>
     c.setSettings({ tapping: true });
     const loop = h.last("gloriarpSetClip");
     expect(loop.lengthQ).toBe(8);
+    expect(loop.grouped).toBe(true);                                              // the engine lets taps choose
+    expect(plain.grouped).toBeUndefined();
     const groups = [...new Set(loop.notes.map((x: any) => x.group))].sort();
     expect(groups).toEqual([0, 1, 3]);                                            // the empty slot has none
     const starts = (g: number) => loop.notes.filter((x: any) => x.group === g).map((x: any) => x.start);
@@ -1336,8 +1338,10 @@ describe("the beats source: whole-kit grooves from a model trained on the Groove
     const t = (o: object) => c.receive("transport", { host: false, playing: true, clock: true, beat: 1, sent: 0, refused: 0, clipNotes: 8, tapping: false, slot: 0, ...o });
     t({ clipNotes: 0 });
     expect(c.clockWarning()).toMatch(/no take has reached/);
-    t({ tapping: true, slot: REST_SLOT });
-    expect(c.clockWarning()).toMatch(/no slot is chosen/);
+    t({ tapping: true, gated: true, slot: REST_SLOT });
+    expect(c.clockWarning()).toMatch(/no chord pad is chosen/);
+    t({ tapping: true, gated: false, slot: REST_SLOT, sent: 4 });   // beats aren't grouped: they play whole
+    expect(c.clockWarning()).toMatch(/4 notes sent/);
     t({ refused: 3 });
     expect(c.clockWarning()).toMatch(/couldn't pass on 3/);
     t({ sent: 12 });
