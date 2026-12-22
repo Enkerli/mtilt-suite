@@ -176,6 +176,8 @@ public:
     bool thru() const noexcept { return fThru.load(std::memory_order_relaxed); }
     bool listenToOwnPort() const noexcept { return fListenToOwnPort.load(std::memory_order_relaxed); }
     bool tapping() const noexcept { return fTapping.load(std::memory_order_relaxed); }
+    /** Whether Tap to play chooses what plays: on, with a take grouped by chord. */
+    bool gated() const noexcept { return tapping() && fClipGrouped.load(std::memory_order_relaxed); }
     bool steering() const noexcept { return fSteering.load(std::memory_order_relaxed); }
     /** The chord-channel notes held now, as a pitch-class set (bit 0 = C). */
     uint16_t heldChord() const noexcept { return fHeldMask.load(std::memory_order_relaxed); }
@@ -392,6 +394,7 @@ public:
         t.set("refused", Json::number(refusedCount()));
         t.set("clipNotes", Json::number(clipNotes()));
         t.set("tapping", Json::boolean(tapping()));
+        t.set("gated", Json::boolean(gated()));
         shell.emit("transport", t.dump());
     }
 
@@ -529,7 +532,7 @@ public:
                       ! fHostless.load(std::memory_order_relaxed) ? "a host keeps time"
                           : fHostPlaying.load(std::memory_order_relaxed) ? "running" : "not running (no audio stream?)",
                       playing() ? "on" : "off", clipNotes(),
-                      ! tapping() ? "every note plays"
+                      ! gated() ? "every note plays"
                           : s >= 0 && s < kSlots ? "Tap to play, a slot chosen" : "Tap to play with no slot chosen, so rests");
         const uint32_t sent = sentCount();
         const bool flowing = sent != fLoggedSent;
@@ -1080,10 +1083,15 @@ private:
         updateGroup();
     }
 
-    /** With Tap to play on, the chosen slot's group (or a rest); otherwise every note. */
+    /**
+     * With Tap to play on and a take made of one loop per chord, the chosen slot's group
+     * (or a rest); otherwise every note. A take that isn't grouped (beats, or no chords to
+     * tap yet) plays whole, Tap to play or not: Alex, 2026-12-22, had Tap to play left on
+     * from an earlier session, and the beats played rests with nothing to say why.
+     */
     void updateGroup() noexcept
     {
-        if (! tapping())
+        if (! gated())
         {
             fScheduler.selectGroup(enkerli::ClipScheduler::kAllGroups);
             return;
@@ -1109,6 +1117,8 @@ private:
     /** The kept clip to the scheduler while PLAY is on; nothing otherwise (its notes end). */
     void applyPlayback()
     {
+        fClipGrouped.store(fClip.isObject() && fClip.flag("grouped", false), std::memory_order_relaxed);
+        updateGroup();
         if (! playing() || ! fClip.isObject())
         {
             fClipNotes.store(0, std::memory_order_relaxed);
@@ -1172,6 +1182,7 @@ private:
     std::atomic<uint32_t> fHeard { 0 };
     std::atomic<uint32_t> fSent { 0 }, fRefused { 0 };
     std::atomic<int> fClipNotes { 0 };
+    std::atomic<bool> fClipGrouped { false };   // the take is one loop per chord (gloriarpSetClip's "grouped")
     std::string fLoggedState;    // outLine(): what it last said, without the counts
     uint32_t fLoggedSent = 0, fLogTick = 0;
     bool fWasFlowing = false;
