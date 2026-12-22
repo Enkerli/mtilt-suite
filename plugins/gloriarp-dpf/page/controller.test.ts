@@ -1288,6 +1288,28 @@ describe("the beats source: whole-kit grooves from a model trained on the Groove
     expect(h.last("gloriarpUi")).toMatchObject({ pocketLay: 0, pocketSwing: 0.67, pocketLoose: 0 });
   });
 
+  it("leans different parts, drifts, swings in kinds and levels, accents, and says what it set and what the beats measure", () => {
+    const { h, c } = ready();
+    const clip = () => h.last("gloriarpSetClip").notes as CapturedNote[];
+    c.setUi({ pocketSwing: 0.5, pocketLevel: 8, pocketKind: "layered" });
+    expect(c.pocketNow()).toMatchObject({ swing: 0.5, level: 8, kind: "layered", lean: "backbeat", shape: "even" });
+    expect(c.pocketWords()).toMatch(/Swing set to triplet swing, 2 to 1 on the eighths, the ride hardest\. The beats measure .* on the eighths/);
+    c.receive("transport", { bpm: 200 });
+    c.setUi({ pocketTempo: true });
+    expect(c.pocketWords()).toMatch(/at 200 BPM/);
+    expect(c.pocketWords()).not.toMatch(/triplet/);       // lighter at 200 BPM
+    const before = clip().map((n) => n.vel);
+    c.setUi({ pocketAccent: 1 });
+    expect(clip().map((n) => n.vel)).not.toEqual(before);
+    c.setUi({ pocketLay: 1, pocketLean: "kit", pocketShape: "builds", pocketDrift: 0.5 });
+    expect(c.pocketWords()).toMatch(/The whole kit laid back, grows over each phrase\./);
+    expect(h.last("gloriarpUi")).toMatchObject({ pocketLean: "kit", pocketShape: "builds", pocketDrift: 0.5, pocketKind: "layered", pocketLevel: 8, pocketTempo: true, pocketAccent: 1 });
+    // a saved session with nonsense in it comes back to the defaults
+    const { c: d } = ready();
+    d.receive("gloriarpSession", { ui: { pocketLean: "sideways", pocketShape: 3, pocketKind: "", pocketLevel: 12, pocketTempo: "yes", pocketDrift: 4, pocketAccent: -1 } });
+    expect(d.pocketNow()).toMatchObject({ lean: "backbeat", shape: "even", kind: "even", level: 16, tempo: false, drift: 0, accent: 0 });
+  });
+
   it("says when the app's own clock is on but not running, and when Play is off", () => {
     const { c } = ready();
     let now = 1000;

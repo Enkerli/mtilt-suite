@@ -60,7 +60,7 @@ import {
   playDrums, readDrumModel, looksLikeDrumModel, analyzeDrums, describeDrums, type DrumModel, type DrumResult, type DrumAnalysis,
   playDrumsHolding, grooveOf, wrapGroove, heldFromPatternItem, qurveValues, contourLine, followContour, contourWords,
   type ScoreModel, type ScoreLineResult, type Shape, type LineAnalysis, type LineNote,
-  lineAxes, grooveAxes, chordAxes, percentiles, axisProfile, transferScore, profileSays, describeProfile, describeAxes, pickByScore, wordStandings, AXES, type Axes, TASTES, tasteOf, wordBook, bookEntry, WORDS, type BookEntry, LEXICON, TERM_KINDS, findTerm, termId, termAxes, guessFromRelatives, termSources, type TermKind, measurable, measureLine, measureGroove, measureChords, chordsOfLine, guessKey, agreement, type Key, applyPocket, DRUM_MAPS, DRUM_COPIES, mapDrumLoop, customDrumMap, type DrumMap, definitionsOf, DEF_STATUS_WORDS, LEX_SOURCES,
+  lineAxes, grooveAxes, chordAxes, percentiles, axisProfile, transferScore, profileSays, describeProfile, describeAxes, pickByScore, wordStandings, AXES, type Axes, TASTES, tasteOf, wordBook, bookEntry, WORDS, type BookEntry, LEXICON, TERM_KINDS, findTerm, termId, termAxes, guessFromRelatives, termSources, type TermKind, measurable, measureLine, measureGroove, measureChords, chordsOfLine, guessKey, agreement, type Key, applyPocket, type Pocket, type Lean, type LeanShape, type SwingKind, LEANS, SHAPES, SWING_KINDS, swingRatio, ratioWords, measureSwing, DRUM_MAPS, DRUM_COPIES, mapDrumLoop, customDrumMap, type DrumMap, definitionsOf, DEF_STATUS_WORDS, LEX_SOURCES,
   readLineInModel, fitWord, HINTS, DEFAULT_HINTS, LINE_HINTS, GROOVE_HINT_NAMES, readGrooveInModel, explainGrooveWord, GROOVE_TERMS, type DrumHit, wordScore, wordAmount, heldBackAgreement, explainWord, pickAlong, sayWord, compareWord, findWord, wordId,
   type LineReading, type LineSetting, type WordFit,
   type Choice, type ChoiceContext, type Gate, type Shaping, type ShapedNote, type LoopClip, type LearnerTake, type CapturedBar, type LearnerModel, type GenerateResult, type LiveState, type Mode, type ReplayResult,
@@ -233,6 +233,16 @@ export interface UiState {
   pocketLay: number;
   pocketSwing: number;
   pocketLoose: number;
+  /** Who leans, how the lean moves over each phrase, and how far each part wanders bar by bar (0 … 1). */
+  pocketLean: Lean;
+  pocketShape: LeanShape;
+  pocketDrift: number;
+  /** How swing spreads across the kit, the level it swings (8 or 16), and whether it lightens as the tempo rises. */
+  pocketKind: SwingKind;
+  pocketLevel: 8 | 16;
+  pocketTempo: boolean;
+  /** Swung off-beats louder, the downbeats between softer, the backbeat firmer (0 … 1). */
+  pocketAccent: number;
   /** A new take each time a loop's worth of new bars has been learned. */
   evolve: boolean;
   /** Each mode's model's name, as saved to the library or a file. */
@@ -280,7 +290,7 @@ export const DEFAULT_UI: UiState = {
   shape: { turnBack: 0.4, arch: 0, beatTones: 0.4, motifs: 0.3 }, lineA: null, lineB: null, morphAmount: null, contour: null,
   word: "cheesy", wordSteer: null, wordAnswers: [], wordLines: {}, wordHints: {},
   grooveWord: "laid back", grooveWordSteer: null, grooveLines: {},
-  drumModel: null, drumStyle: "funk", drumBusy: 1, drumNudge: 0, fillEvery: 4, feel: 1, holdVoice: "", holdUpi: "", outChannel: 0, drumMap: "gm", drumMapNotes: "", drumCopies: 0, pocketLay: 0, pocketSwing: 0, pocketLoose: 0, evolve: true, names: {}, takeName: "",
+  drumModel: null, drumStyle: "funk", drumBusy: 1, drumNudge: 0, fillEvery: 4, feel: 1, holdVoice: "", holdUpi: "", outChannel: 0, drumMap: "gm", drumMapNotes: "", drumCopies: 0, pocketLay: 0, pocketSwing: 0, pocketLoose: 0, pocketLean: "backbeat", pocketShape: "even", pocketDrift: 0, pocketKind: "even", pocketLevel: 16, pocketTempo: false, pocketAccent: 0, evolve: true, names: {}, takeName: "",
   style: null, keepTakes: true, theme: "light", memory: [], idea: "", heardAs: [],
 };
 
@@ -478,7 +488,12 @@ export class Controller {
     if (typeof this.ui.drumMapNotes !== "string") this.ui.drumMapNotes = "";
     if (![0, 1, 2, 3, 4].includes(this.ui.drumCopies)) this.ui.drumCopies = 0;
     if (!(this.ui.pocketLay >= -1 && this.ui.pocketLay <= 1)) this.ui.pocketLay = 0;
-    for (const k of ["pocketSwing", "pocketLoose"] as const) if (!(this.ui[k] >= 0 && this.ui[k] <= 1)) this.ui[k] = 0;
+    for (const k of ["pocketSwing", "pocketLoose", "pocketDrift", "pocketAccent"] as const) if (!(this.ui[k] >= 0 && this.ui[k] <= 1)) this.ui[k] = 0;
+    if (!LEANS.some((l) => l.id === this.ui.pocketLean)) this.ui.pocketLean = "backbeat";
+    if (!SHAPES.some((l) => l.id === this.ui.pocketShape)) this.ui.pocketShape = "even";
+    if (!SWING_KINDS.some((l) => l.id === this.ui.pocketKind)) this.ui.pocketKind = "even";
+    if (this.ui.pocketLevel !== 8 && this.ui.pocketLevel !== 16) this.ui.pocketLevel = 16;
+    if (typeof this.ui.pocketTempo !== "boolean") this.ui.pocketTempo = false;
     if (!(this.ui.drumNudge >= -1 && this.ui.drumNudge <= 1)) this.ui.drumNudge = 0;
     if (![0, 2, 4, 8].includes(this.ui.fillEvery)) this.ui.fillEvery = 4;
     if (!(this.ui.feel >= 0 && this.ui.feel <= 1)) this.ui.feel = 1;
@@ -1794,6 +1809,32 @@ export class Controller {
   private clockSince = 0;
   private sentAt = 0;
 
+  /** What the pocket's choices are, for the page. */
+  pocketChoices() { return { leans: LEANS, shapes: SHAPES, kinds: SWING_KINDS }; }
+
+  /** The beats' pocket as set (pocket.ts), at the clock's tempo. */
+  pocketNow(): Pocket {
+    const u = this.ui;
+    return {
+      lay: u.pocketLay, swing: u.pocketSwing, loose: u.pocketLoose, lean: u.pocketLean, shape: u.pocketShape, drift: u.pocketDrift,
+      phrase: u.fillEvery || 4, kind: u.pocketKind, level: u.pocketLevel, tempo: u.pocketTempo, bpm: this.transport.bpm || 120, accent: u.pocketAccent,
+    };
+  }
+
+  /** The pocket in words: the swing set (its ratio and level, at this tempo when it follows it), what the beats measure, and who leans. */
+  pocketWords(): string {
+    const p = this.pocketNow();
+    const parts: string[] = [];
+    const r = swingRatio(p);
+    if (r > 1.001) parts.push(`Swing set to ${ratioWords(r)} on the ${p.level === 8 ? "eighths" : "sixteenths"}${p.tempo ? ` at ${Math.round(p.bpm ?? 120)} BPM` : ""}${p.kind === "layered" ? ", the ride hardest" : ""}.`);
+    if (this.drummed && (r > 1.001 || p.loose || p.drift)) {
+      const m = measureSwing(this.drummed);
+      if (m) parts.push(`The beats measure ${m.says}.`);
+    }
+    if (p.lay) parts.push(`${LEANS.find((l) => l.id === p.lean)?.label ?? "The backbeat"} ${p.lay > 0 ? "laid back" : "pushing"}${p.shape !== "even" ? `, ${SHAPES.find((x) => x.id === p.shape)!.label.toLowerCase()}` : ""}.`);
+    return parts.join(" ");
+  }
+
   /** The drum map chosen, or General MIDI when a custom one doesn't read. */
   drumMapNow(): DrumMap {
     if (this.ui.drumMap === "custom") return customDrumMap(this.ui.drumMapNotes) ?? DRUM_MAPS[0]!;
@@ -1843,7 +1884,7 @@ export class Controller {
     try {
       const holds = this.ui.holdVoice && this.ui.holdUpi.trim() ? [{ voice: this.ui.holdVoice, upi: this.ui.holdUpi.trim() }] : [];
       const held = holds.length ? playDrumsHolding(m, holds, this.drumOptions(this.ui.seed)) : null;
-      const pocket = { lay: this.ui.pocketLay, swing: this.ui.pocketSwing, loose: this.ui.pocketLoose };
+      const pocket = this.pocketNow();
       let r: DrumResult = applyPocket(held ?? playDrums(m, this.drumOptions(this.ui.seed)), pocket);
       if (held?.notices.length) this.message = held.notices.join(" ");
       this.grooveSteered = null;

@@ -107,8 +107,18 @@
     </div>
     <div class="row" id="pocketRow" role="group" aria-label="Where the hits sit around the grid">
       <label title="The snare and toms ahead of or behind the kick and hats, up to about a third of a sixteenth, without the tempo moving">Pushing <input type="range" id="pocketLay" min="-1" max="1" step="0.05" aria-label="Pocket: pushing to laid back" /> Laid back</label>
-      <label title="The off-sixteenths late: at two thirds, the triplet feel">Swing <input type="range" id="pocketSwing" min="0" max="1" step="0.05" /></label>
+      <label title="Which parts lean when it's laid back or pushing">Who leans <select id="pocketLean"></select></label>
+      <label title="How the lean moves over each phrase (as many bars as the fills come every)">Over the phrase <select id="pocketShape"></select></label>
+      <label title="Each part of the kit wanders in and out of its place, bar by bar, as players do (Keil, Prögler)">Drift <input type="range" id="pocketDrift" min="0" max="1" step="0.05" /></label>
       <label title="Each hit a little off by chance">Loose <input type="range" id="pocketLoose" min="0" max="1" step="0.05" /></label>
+    </div>
+    <div class="row" id="swingRow" role="group" aria-label="How the beats swing">
+      <label title="The long-short ratio, from straight to 3 to 1: the triplet shuffle (2 to 1) halfway">Swing <input type="range" id="pocketSwing" min="0" max="1" step="0.05" /></label>
+      <label title="Eighths swing in jazz and older styles, sixteenths in funk and hip-hop">On the <select id="pocketLevel"><option value="16">sixteenths</option><option value="8">eighths</option></select></label>
+      <label title="How swing spreads across the kit">Across the kit <select id="pocketKind"></select></label>
+      <label title="Lighter swing as the tempo rises, wider below 120 BPM"><input type="checkbox" id="pocketTempo" /> Follows the tempo</label>
+      <label title="Swing is loudness too: swung off-beats louder, the downbeats between softer, the backbeat firmer">Accents <input type="range" id="pocketAccent" min="0" max="1" step="0.05" /></label>
+      <p class="note" id="pocketNote" aria-live="polite"></p>
     </div>
     <div class="row" id="holdRow" role="group" aria-label="Hold a piece of the kit to a pattern">
       <label title="One piece of the kit plays a pattern you choose (Serpe's, or typed); the model plays the rest around it">Hold <select id="holdVoice"><option value="">nothing</option></select></label>

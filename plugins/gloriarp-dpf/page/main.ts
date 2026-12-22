@@ -195,6 +195,23 @@ const pocketLay = $<HTMLInputElement>("pocketLay"), pocketSwing = $<HTMLInputEle
 pocketLay.onchange = () => c.setUi({ pocketLay: Number(pocketLay.value) }, { isNew: false });
 pocketSwing.onchange = () => c.setUi({ pocketSwing: Number(pocketSwing.value) }, { isNew: false });
 pocketLoose.onchange = () => c.setUi({ pocketLoose: Number(pocketLoose.value) }, { isNew: false });
+const pocketLean = $<HTMLSelectElement>("pocketLean"), pocketShape = $<HTMLSelectElement>("pocketShape"), pocketKind = $<HTMLSelectElement>("pocketKind");
+const pocketLevel = $<HTMLSelectElement>("pocketLevel"), pocketTempo = $<HTMLInputElement>("pocketTempo");
+const pocketDrift = $<HTMLInputElement>("pocketDrift"), pocketAccent = $<HTMLInputElement>("pocketAccent");
+{
+  const fill = (sel: HTMLSelectElement, items: ReadonlyArray<{ id: string; label: string; about?: string }>) => {
+    for (const it of items) { const o = document.createElement("option"); o.value = it.id; o.textContent = it.label; if (it.about) o.title = it.about; sel.append(o); }
+  };
+  const ch = c.pocketChoices();
+  fill(pocketLean, ch.leans); fill(pocketShape, ch.shapes); fill(pocketKind, ch.kinds);
+}
+pocketLean.onchange = () => c.setUi({ pocketLean: pocketLean.value as typeof c.ui.pocketLean }, { isNew: false });
+pocketShape.onchange = () => c.setUi({ pocketShape: pocketShape.value as typeof c.ui.pocketShape }, { isNew: false });
+pocketKind.onchange = () => c.setUi({ pocketKind: pocketKind.value as typeof c.ui.pocketKind }, { isNew: false });
+pocketLevel.onchange = () => c.setUi({ pocketLevel: pocketLevel.value === "8" ? 8 : 16 }, { isNew: false });
+pocketTempo.onchange = () => c.setUi({ pocketTempo: pocketTempo.checked }, { isNew: false });
+pocketDrift.onchange = () => c.setUi({ pocketDrift: Number(pocketDrift.value) }, { isNew: false });
+pocketAccent.onchange = () => c.setUi({ pocketAccent: Number(pocketAccent.value) }, { isNew: false });
 $("offerGrooves").onclick = () => c.offerGrooves();
 const grooveWordName = $<HTMLInputElement>("grooveWordName"), grooveWordHint = $<HTMLSelectElement>("grooveWordHint");
 const grooveSteer = $<HTMLInputElement>("grooveSteer"), grooveSteerOn = $<HTMLInputElement>("grooveSteerOn");
@@ -767,6 +784,14 @@ function drawDrumMap() {
   set(pocketLay, String(c.ui.pocketLay));
   set(pocketSwing, String(c.ui.pocketSwing));
   set(pocketLoose, String(c.ui.pocketLoose));
+  set(pocketLean, c.ui.pocketLean);
+  set(pocketShape, c.ui.pocketShape);
+  set(pocketKind, c.ui.pocketKind);
+  set(pocketLevel, String(c.ui.pocketLevel));
+  pocketTempo.checked = c.ui.pocketTempo;
+  set(pocketDrift, String(c.ui.pocketDrift));
+  set(pocketAccent, String(c.ui.pocketAccent));
+  $("pocketNote").textContent = c.pocketWords();
   set(drumMap, c.ui.drumMap);
   set(drumCopies, String(c.ui.drumCopies));
   if (document.activeElement !== drumMapNotes) drumMapNotes.value = c.ui.drumMapNotes;
