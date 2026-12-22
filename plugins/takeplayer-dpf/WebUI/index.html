@@ -393,6 +393,434 @@ body.tp-lib-off .tp-lib { display: none; }
  * The excerpt player's chord lane. Public Domain (CC0-1.0), like the rest of the MTILT Suite. */
 var EnkerliChords=(()=>{var j=Object.defineProperty;var ae=Object.getOwnPropertyDescriptor;var se=Object.getOwnPropertyNames;var ie=Object.prototype.hasOwnProperty;var re=(n,e)=>{for(var t in e)j(n,t,{get:e[t],enumerable:!0})},oe=(n,e,t,a)=>{if(e&&typeof e=="object"||typeof e=="function")for(let s of se(e))!ie.call(n,s)&&s!==t&&j(n,s,{get:()=>e[s],enumerable:!(a=ae(e,s))||a.enumerable});return n};var le=n=>oe(j({},"__esModule",{value:!0}),n);var Ce={};re(Ce,{chordAt:()=>Se,chordFromMarker:()=>X,chordLane:()=>Ie,chordOf:()=>J,chordsFromMarkers:()=>ee,chordsFromNotes:()=>F,describeSource:()=>Ee,isSingleLine:()=>ne});function f(n){return(n%12+12)%12}var $=["C","D","E","F","G","A","B"],O=[0,2,4,5,7,9,11];function w(n){return f(O[n.letterIndex]+n.alteration)}function N(n){let e=/^([A-Ga-g])(.*)$/.exec(n.trim());if(!e)return;let t=$.indexOf(e[1].toUpperCase());if(t<0)return;let a=0;for(let s of e[2])if(s==="#"||s==="\u266F")a+=1;else if(s==="b"||s==="\u266D")a-=1;else if(s==="x"||s==="\u{1D12A}")a+=2;else if(s==="\u{1D12B}")a-=2;else return;return{letterIndex:t,alteration:a}}function v(n){let e=$[n.letterIndex],t=n.alteration,a="";for(;t>=2;)a+="\u{1D12A}",t-=2;for(;t<=-2;)a+="\u{1D12B}",t+=2;return t===1&&(a="\u266F"+a),t===-1&&(a="\u266D"+a),e+a}function B(n,e,t){let a=((n.letterIndex+e)%7+7)%7,s=f(w(n)+t),i=O[a],r=s-i;return r>6&&(r-=12),r<-6&&(r+=12),{letterIndex:a,alteration:r}}function ce(n){if(/^R$/i.test(n.trim()))return 1;let e=/(\d+)/.exec(n);if(!e)return;let t=parseInt(e[1],10);return t>=1?t:void 0}function V(n,e,t){let a=N(n);if(!a)return;let s=[];for(let i=0;i<t.length;i++){let r=ce(e[i]??""),o=r!==void 0?(r-1)%7:0;s.push(v(B(a,o,t[i])))}return s}var de=["C","C\u266F","D","E\u266D","E","F","F\u266F","G","A\u266D","A","B\u266D","B"],me=["C","C\u266F","D","D\u266F","E","F","F\u266F","G","G\u266F","A","A\u266F","B"],ue=["C","D\u266D","D","E\u266D","E","F","G\u266D","G","A\u266D","A","B\u266D","B"];function y(n){return de[(n%12+12)%12]}function q(n){return me[(n%12+12)%12]}function z(n){return ue[(n%12+12)%12]}var fe=new Set([7,2,9,4,11,6]),pe=new Set([5,10,3,8,1]);function he(n,e){if(e===void 0)return y(n);let t=(e%12+12)%12,a=(n%12+12)%12;return t===6&&a===0?"B\u266F":t===6&&a===5||t===11&&a===5?"E\u266F":t===8&&a===4?"F\u266D":t===1&&a===11?"C\u266D":fe.has(t)?q(a):pe.has(t)?z(a):y(a)}function U(n,e,t){let a=t??y(e),s=(n%12+12)%12,i=(e%12+12)%12;return a.includes("\u266F")||a.includes("#")?i===1&&s===5?"E\u266F":i===1&&s===0||i===6&&s===0?"B\u266F":i===6&&s===5?"E\u266F":q(s):a.includes("\u266D")||a.length>1&&a.includes("b")?i===8&&s===4?"F\u266D":i===1&&s===11?"C\u266D":i===6&&s===4?"F\u266D":i===6&&s===11?"C\u266D":z(s):he(s,e)}function G(n,e,t){let a=new Map,s=(n%12+12)%12,i=t??y(s),r=V(i,e.intervals,e.pcs);for(let o=0;o<e.pcs.length;o++){let l=(s+e.pcs[o])%12;a.set(l,r?r[o]:y(l))}return a}function x(n){let e=0;for(let t of n)e|=1<<(t%12+12)%12;return e}function E(n,e){let t=n.map(a=>((a-e)%12+12)%12);return[...new Set(t)].sort((a,s)=>a-s)}var C=[{key:"4",fullName:"quartal",displayName:"q",pcs:[0,5,10,3],binary:"100101000010",decimal:1065,intervals:["R","4","\u266D7","\u266D3"],aliases:["4","quartal"]},{key:"5",fullName:"fifth",displayName:"5",pcs:[0,7],binary:"100000010000",decimal:129,intervals:["R","5"],aliases:["5"]},{key:"6",fullName:"major sixth",displayName:"6",pcs:[0,4,7,9],binary:"100010010100",decimal:657,intervals:["R","3","5","6"],aliases:["6","add6","add13","M6"]},{key:"7",fullName:"dominant seventh",displayName:"7",pcs:[0,4,7,10],binary:"100010010010",decimal:1169,intervals:["R","3","5","\u266D7"],aliases:["7","dom"]},{key:"9",fullName:"dominant ninth",displayName:"9",pcs:[0,4,7,10,2],binary:"101010010010",decimal:1173,intervals:["R","3","5","\u266D7","9"],aliases:["9"]},{key:"11",fullName:"dominant eleventh",displayName:"11",pcs:[0,4,7,10,2,5],binary:"101011010010",decimal:1205,intervals:["R","3","5","\u266D7","9","11"],aliases:["11","dom11"]},{key:"13",fullName:"dominant thirteenth",displayName:"13",pcs:[0,4,7,10,2,5,9],binary:"101011010110",decimal:1717,intervals:["R","3","5","\u266D7","9","11","13"],aliases:["13"]},{key:"maj",fullName:"major triad",displayName:"",pcs:[0,4,7],binary:"100010010000",decimal:145,intervals:["R","3","5"],aliases:["maj","M","major"]},{key:"min",fullName:"minor triad",displayName:"-",pcs:[0,3,7],binary:"100100010000",decimal:137,intervals:["R","\u266D3","5"],aliases:["min","m","minor","-"]},{key:"dim",fullName:"diminished triad",displayName:"\xB0",pcs:[0,3,6],binary:"100100100000",decimal:73,intervals:["R","\u266D3","\u266D5"],aliases:["dim","\xB0"]},{key:"aug",fullName:"augmented triad",displayName:"+",pcs:[0,4,8],binary:"100010001000",decimal:273,intervals:["R","3","\u266F5"],aliases:["aug","+"]},{key:"maj7",fullName:"major seventh",displayName:"\u2206",pcs:[0,4,7,11],binary:"100010010001",decimal:2193,intervals:["R","3","5","7"],aliases:["maj7","M7","\u2206","\u22067"]},{key:"min7",fullName:"minor seventh",displayName:"-7",pcs:[0,3,7,10],binary:"100100010010",decimal:1161,intervals:["R","\u266D3","5","\u266D7"],aliases:["min7","m7","-7"]},{key:"dim7",fullName:"diminished seventh",displayName:"\xB07",pcs:[0,3,6,9],binary:"100100100100",decimal:585,intervals:["R","\u266D3","\u266D5","\u{1D12B}7"],aliases:["dim7","\xB07"]},{key:"m7b5",fullName:"half-diminished seventh",displayName:"\xF8",pcs:[0,3,6,10],binary:"100100100010",decimal:1097,intervals:["R","\u266D3","\u266D5","\u266D7"],aliases:["m7b5","\xF8","\xF87"]},{key:"minMaj7",fullName:"minor-major seventh",displayName:"m\u2206",pcs:[0,3,7,11],binary:"100100010001",decimal:2185,intervals:["R","\u266D3","5","7"],aliases:["minMaj7","mM7","m\u2206"]},{key:"augMaj7",fullName:"augmented major seventh",displayName:"+\u2206",pcs:[0,4,8,11],binary:"100010001001",decimal:2321,intervals:["R","3","\u266F5","7"],aliases:["augMaj7","+M7","+\u2206"]},{key:"m6",fullName:"minor sixth",displayName:"-6",pcs:[0,3,7,9],binary:"100100010100",decimal:649,intervals:["R","\u266D3","5","6"],aliases:["m6","-6"]},{key:"maj9",fullName:"major ninth",displayName:"\u22069",pcs:[0,4,7,11,2],binary:"101010010001",decimal:2197,intervals:["R","3","5","7","9"],aliases:["maj9","M9","\u22069"]},{key:"min9",fullName:"minor ninth",displayName:"-9",pcs:[0,3,7,10,2],binary:"101100010010",decimal:1165,intervals:["R","\u266D3","5","\u266D7","9"],aliases:["min9","m9","-9"]},{key:"m9add13",fullName:"minor ninth added thirteenth",displayName:"-9add13",pcs:[0,3,7,10,2,9],binary:"101100010110",decimal:1677,intervals:["R","\u266D3","5","\u266D7","9","13"],aliases:["m9add13","m13no11","-9add13"]},{key:"maj11",fullName:"major eleventh",displayName:"\u220611",pcs:[0,4,7,11,2,5],binary:"101011010001",decimal:2229,intervals:["R","3","5","7","9","11"],aliases:["maj11","M11","\u220611"]},{key:"min11",fullName:"minor eleventh",displayName:"-11",pcs:[0,3,7,10,2,5],binary:"101101010010",decimal:1197,intervals:["R","\u266D3","5","\u266D7","9","11"],aliases:["min11","m11","-11"]},{key:"maj13",fullName:"major thirteenth",displayName:"\u220613",pcs:[0,4,7,11,2,5,9],binary:"101011010101",decimal:2741,intervals:["R","3","5","7","9","11","13"],aliases:["maj13","M13","\u220613"]},{key:"min13",fullName:"minor thirteenth",displayName:"-13",pcs:[0,3,7,10,2,5,9],binary:"101101010110",decimal:1709,intervals:["R","\u266D3","5","\u266D7","9","11","13"],aliases:["min13","m13","-13"]},{key:"sus2",fullName:"suspended second",displayName:"sus2",pcs:[0,2,7],binary:"101000010000",decimal:133,intervals:["R","2","5"],aliases:["sus2"]},{key:"7sus2",fullName:"dominant seventh suspended second",displayName:"7sus2",pcs:[0,2,7,10],binary:"101000010010",decimal:1157,intervals:["R","2","5","\u266D7"],aliases:["7sus2"]},{key:"M7sus2",fullName:"major seventh suspended second",displayName:"M7sus2",pcs:[0,2,7,11],binary:"101000010001",decimal:2181,intervals:["R","2","5","7"],aliases:["M7sus2"]},{key:"13sus2",fullName:"dominant thirteenth suspended second",displayName:"13sus2",pcs:[0,2,7,10,9],binary:"101000010110",decimal:1669,intervals:["R","2","5","\u266D7","13"],aliases:["13sus2"]},{key:"M13sus2",fullName:"major thirteenth suspended second",displayName:"M13sus2",pcs:[0,2,7,11,9],binary:"101000010101",decimal:2693,intervals:["R","2","5","7","13"],aliases:["M13sus2"]},{key:"7#11sus2",fullName:"lydian dominant suspended second",displayName:"7#11sus2",pcs:[0,2,7,10,6],binary:"101000110010",decimal:1221,intervals:["R","2","5","\u266D7","\u266F11"],aliases:["7#11sus2"]},{key:"M7#11sus2",fullName:"lydian major seventh suspended second",displayName:"M7#11sus2",pcs:[0,2,7,11,6],binary:"101000110001",decimal:2245,intervals:["R","2","5","7","\u266F11"],aliases:["M7#11sus2"]},{key:"13#11sus2",fullName:"lydian dominant thirteenth suspended second",displayName:"13#11sus2",pcs:[0,2,6,7,9,10],binary:"101000110110",decimal:1733,intervals:["R","2","\u266F11","5","13","\u266D7"],aliases:["13#11sus2"]},{key:"M13#11sus2",fullName:"lydian major thirteenth suspended second",displayName:"M13#11sus2",pcs:[0,2,6,7,9,11],binary:"101000110101",decimal:2757,intervals:["R","2","\u266F11","5","13","7"],aliases:["M13#11sus2"]},{key:"sus4",fullName:"suspended fourth",displayName:"sus4",pcs:[0,5,7],binary:"100001010000",decimal:161,intervals:["R","4","5"],aliases:["sus4"]},{key:"7sus4",fullName:"dominant seventh suspended fourth",displayName:"7sus4",pcs:[0,5,7,10],binary:"100001010010",decimal:1185,intervals:["R","4","5","\u266D7"],aliases:["7sus4"]},{key:"9sus4",fullName:"dominant ninth suspended fourth",displayName:"9sus4",pcs:[0,5,7,10,2],binary:"101001010010",decimal:1189,intervals:["R","4","5","\u266D7","9"],aliases:["9sus4"]},{key:"7b5",fullName:"dominant seventh diminished",displayName:"7b5",pcs:[0,4,6,10],binary:"100010100010",decimal:1105,intervals:["R","3","\u266D5","\u266D7"],aliases:["7b5"]},{key:"aug7",fullName:"augmented dominant seventh",displayName:"+7",pcs:[0,4,8,10],binary:"100010001010",decimal:1297,intervals:["R","3","\u266F5","\u266D7"],aliases:["aug7","+7","7#5"]},{key:"7b9",fullName:"dominant seventh flat ninth",displayName:"7b9",pcs:[0,4,7,10,1],binary:"110010010010",decimal:1171,intervals:["R","3","5","\u266D7","\u266D9"],aliases:["7b9"]},{key:"7#9",fullName:"dominant seventh sharp ninth",displayName:"7#9",pcs:[0,4,7,10,3],binary:"100110010010",decimal:1177,intervals:["R","3","5","\u266D7","\u266F9"],aliases:["7#9"]},{key:"7#11",fullName:"lydian dominant seventh",displayName:"7#11",pcs:[0,4,7,10,6],binary:"100010110010",decimal:1233,intervals:["R","3","5","\u266D7","\u266F11"],aliases:["7#11"]},{key:"7b13",fullName:"dominant seventh flat thirteen",displayName:"7b13",pcs:[0,4,7,10,8],binary:"100010011010",decimal:1425,intervals:["R","3","5","\u266D7","\u266D13"],aliases:["7b13"]},{key:"9b13",fullName:"dominant ninth flat thirteenth",displayName:"9b13",pcs:[0,4,7,10,2,8],binary:"101010011010",decimal:1429,intervals:["R","3","5","\u266D7","9","\u266D13"],aliases:["9b13","dom9b13"]},{key:"6add9",fullName:"sixth added ninth",displayName:"69",pcs:[0,4,7,9,2],binary:"101010010100",decimal:661,intervals:["R","3","5","6","9"],aliases:["6add9","69"]},{key:"M6#11",fullName:"sixth sharp eleventh",displayName:"M6#11",pcs:[0,4,7,9,6],binary:"100010110100",decimal:721,intervals:["R","3","5","6","\u266F11"],aliases:["M6#11"]},{key:"69#11",fullName:"major sixth ninth sharp eleventh",displayName:"69#11",pcs:[0,4,7,9,2,6],binary:"101010110100",decimal:725,intervals:["R","3","5","6","9","\u266F11"],aliases:["69#11"]},{key:"maj7add13",fullName:"major seventh added thirteenth",displayName:"\u2206add13",pcs:[0,4,7,11,9],binary:"100010010101",decimal:2705,intervals:["R","3","5","7","13"],aliases:["maj7add13","M7add13","\u2206add13","\u220613no9"]},{key:"maj7b13",fullName:"major seventh flat thirteenth",displayName:"\u2206b13",pcs:[0,4,7,8,11],binary:"100010011001",decimal:2449,intervals:["R","3","5","\u266D13","7"],aliases:["maj7b13","M7b13","\u2206b13"]},{key:"maj#4",fullName:"major seventh sharp eleventh",displayName:"\u2206#4",pcs:[0,4,7,11,6],binary:"100010110001",decimal:2257,intervals:["R","3","5","7","\u266F11"],aliases:["maj#4","\u2206#11"]},{key:"maj7#11add13",fullName:"major seventh sharp eleventh added thirteenth",displayName:"\u2206#11add13",pcs:[0,4,6,7,9,11],binary:"100010110101",decimal:2769,intervals:["R","3","\u266F11","5","13","7"],aliases:["maj7#11add13","\u2206#11add13","M7#11add13"]},{key:"maj9add13",fullName:"major ninth added thirteenth",displayName:"\u22069add13",pcs:[0,2,4,7,9,11],binary:"101010010101",decimal:2709,intervals:["R","9","3","5","13","7"],aliases:["maj9add13","maj13","\u220613","M13"]},{key:"9add13",fullName:"dominant ninth added thirteenth",displayName:"9add13",pcs:[0,2,4,7,9,10],binary:"101010010110",decimal:1685,intervals:["R","9","3","5","13","\u266D7"],aliases:["9add13","13no11","dom13no11"]},{key:"maj9#11",fullName:"major sharp eleventh (lydian)",displayName:"\u22069#11",pcs:[0,4,7,11,2,6],binary:"101010110001",decimal:2261,intervals:["R","3","5","7","9","\u266F11"],aliases:["maj9#11","\u22069#11"]},{key:"maj7#9#11",fullName:"major sharp ninth sharp eleventh",displayName:"\u2206#9#11",pcs:[0,4,7,11,3,6],binary:"100110110001",decimal:2265,intervals:["R","3","5","7","\u266F9","\u266F11"],aliases:["maj7#9#11"]},{key:"M13#11",fullName:"major thirteenth sharp eleventh",displayName:"\u220613#11",pcs:[0,4,7,11,2,6,9],binary:"101010110101",decimal:2773,intervals:["R","3","5","7","9","\u266F11","13"],aliases:["M13#11"]},{key:"M7b9",fullName:"major seventh flat ninth",displayName:"\u2206b9",pcs:[0,4,7,11,1],binary:"110010010001",decimal:2195,intervals:["R","3","5","7","\u266D9"],aliases:["M7b9"]},{key:"Madd9",fullName:"major added ninth",displayName:"add9",pcs:[0,4,7,2],binary:"101010010000",decimal:149,intervals:["R","3","5","9"],aliases:["Madd9","add9"]},{key:"add11",fullName:"major added eleventh",displayName:"add11",pcs:[0,4,5,7],binary:"100011010000",decimal:177,intervals:["R","3","4","5"],aliases:["add11","Madd11","add4"]},{key:"6add11",fullName:"sixth added eleventh",displayName:"6add11",pcs:[0,4,5,7,9],binary:"100011010100",decimal:689,intervals:["R","3","4","5","6"],aliases:["6add11","6(11)","6_11"]},{key:"6_9_11",fullName:"sixth ninth eleventh",displayName:"6/9add11",pcs:[0,2,4,5,7,9],binary:"101011010100",decimal:693,intervals:["R","9","3","4","5","6"],aliases:["6_9_11","69add11","6(9,11)"]},{key:"6sus2",fullName:"sixth suspended second",displayName:"6sus2",pcs:[0,2,7,9],binary:"101000010100",decimal:645,intervals:["R","2","5","6"],aliases:["6sus2"]},{key:"6b5",fullName:"sixth flat fifth",displayName:"6b5",pcs:[0,4,6,9],binary:"100010100100",decimal:593,intervals:["R","3","\u266D5","6"],aliases:["6b5","M6b5"]},{key:"Maddb9",fullName:"major added flat ninth",displayName:"addb9",pcs:[0,4,7,1],binary:"110010010000",decimal:147,intervals:["R","3","5","\u266D9"],aliases:["Maddb9"]},{key:"Mb5",fullName:"major diminished",displayName:"b5",pcs:[0,4,6],binary:"100010100000",decimal:81,intervals:["R","3","\u266D5"],aliases:["Mb5"]},{key:"M7b5",fullName:"major seventh diminished",displayName:"\u2206b5",pcs:[0,4,6,11],binary:"100010100001",decimal:2129,intervals:["R","3","\u266D5","7"],aliases:["M7b5"]},{key:"M9b5",fullName:"major ninth diminished",displayName:"\u22069b5",pcs:[0,4,6,11,2],binary:"101010100001",decimal:2133,intervals:["R","3","\u266D5","7","9"],aliases:["M9b5"]},{key:"mb6",fullName:"minor flat sixth",displayName:"-b6",pcs:[0,3,7,8],binary:"100100011000",decimal:393,intervals:["R","\u266D3","5","\u266D6"],aliases:["mb6"]},{key:"m69",fullName:"minor sixth ninth",displayName:"-69",pcs:[0,3,7,9,2],binary:"101100010100",decimal:653,intervals:["R","\u266D3","5","6","9"],aliases:["m69"]},{key:"m7b9",fullName:"minor seventh flat 9th",displayName:"-7b9",pcs:[0,3,7,10,1],binary:"110100010010",decimal:1163,intervals:["R","\u266D3","5","\u266D7","\u266D9"],aliases:["m7b9"]},{key:"mM9",fullName:"minor/major ninth",displayName:"mM9",pcs:[0,3,7,11,2],binary:"101100010001",decimal:2189,intervals:["R","\u266D3","5","7","9"],aliases:["mM9"]},{key:"m7add11",fullName:"minor seventh added eleventh",displayName:"-7add11",pcs:[0,3,7,10,5],binary:"100101010010",decimal:1193,intervals:["R","\u266D3","5","\u266D7","11"],aliases:["m7add11"]},{key:"madd4",fullName:"minor added fourth",displayName:"-add4",pcs:[0,3,7,5],binary:"100101010000",decimal:169,intervals:["R","\u266D3","5","4"],aliases:["madd4"]},{key:"m9add11",fullName:"minor ninth added eleventh (no seventh)",displayName:"-9add11",pcs:[0,2,3,5,7],binary:"101101010000",decimal:173,intervals:["R","\u266D3","5","9","11"],aliases:["m9add11","madd9add11"]},{key:"mMaj7b6",fullName:"minor/Major seventh flat sixth",displayName:"m\u2206b6",pcs:[0,3,7,11,8],binary:"100100011001",decimal:2441,intervals:["R","\u266D3","5","7","\u266D6"],aliases:["mMaj7b6"]},{key:"mMaj9b6",fullName:"minor/Major ninth flat sixth",displayName:"m\u22069b6",pcs:[0,3,7,11,2,8],binary:"101100011001",decimal:2445,intervals:["R","\u266D3","5","7","9","\u266D6"],aliases:["mMaj9b6"]},{key:"madd9",fullName:"minor added ninth",displayName:"-add9",pcs:[0,3,7,2],binary:"101100010000",decimal:141,intervals:["R","\u266D3","5","9"],aliases:["madd9"]},{key:"m7#5",fullName:"minor seventh sharp fifth",displayName:"-7+",pcs:[0,3,8,10],binary:"100100001010",decimal:1289,intervals:["R","\u266D3","\u266F5","\u266D7"],aliases:["m7#5"]},{key:"m9#5",fullName:"minor ninth sharp fifth",displayName:"-9+",pcs:[0,3,8,10,2],binary:"101100001010",decimal:1293,intervals:["R","\u266D3","\u266F5","\u266D7","9"],aliases:["m9#5"]},{key:"m11A",fullName:"augmented minor eleventh",displayName:"-11+",pcs:[0,3,8,10,2,5],binary:"101101001010",decimal:1325,intervals:["R","\u266D3","\u266F5","\u266D7","9","11"],aliases:["m11A"]},{key:"mb6b9",fullName:"minor flat sixth flat ninth",displayName:"-b6b9",pcs:[0,3,7,8,1],binary:"110100011000",decimal:395,intervals:["R","\u266D3","5","\u266D6","\u266D9"],aliases:["mb6b9"]},{key:"m9b5",fullName:"minor ninth flat fifth",displayName:"\xF89",pcs:[0,3,6,10,2],binary:"101100100010",decimal:1101,intervals:["R","\u266D3","\u266D5","\u266D7","9"],aliases:["m9b5","\xF89"]},{key:"o7M7",fullName:"diminished seventh Major seventh",displayName:"\xB07M7",pcs:[0,3,6,9,11],binary:"100100100101",decimal:2633,intervals:["R","\u266D3","\u266D5","\u{1D12B}7","7"],aliases:["o7M7"]},{key:"oM7",fullName:"diminished/Major seventh",displayName:"\xB0M7",pcs:[0,3,6,11],binary:"100100100001",decimal:2121,intervals:["R","\u266D3","\u266D5","7"],aliases:["oM7"]},{key:"alt7",fullName:"altered",displayName:"alt7",pcs:[0,4,10,1],binary:"110010000010",decimal:1043,intervals:["R","3","\u266D7","\u266D9"],aliases:["alt7"]},{key:"7#11b13",fullName:"dominant flat sixth flat fifth",displayName:"7#11b13",pcs:[0,4,7,10,6,8],binary:"100010111010",decimal:1489,intervals:["R","3","5","\u266D7","\u266F11","\u266D13"],aliases:["7#11b13"]},{key:"7add6",fullName:"dominant added thirteenth",displayName:"7add6",pcs:[0,4,7,9,10],binary:"100010010110",decimal:1681,intervals:["R","3","5","6","\u266D7"],aliases:["7add6"]},{key:"7#9#11",fullName:"dominant sharp ninth sharp eleventh",displayName:"7#9#11",pcs:[0,4,7,10,3,6],binary:"100110110010",decimal:1241,intervals:["R","3","5","\u266D7","\u266F9","\u266F11"],aliases:["7#9#11"]},{key:"13#9#11",fullName:"dominant thirteenth sharp ninth sharp eleventh",displayName:"13#9#11",pcs:[0,4,7,10,3,6,9],binary:"100110110110",decimal:1753,intervals:["R","3","5","\u266D7","\u266F9","\u266F11","13"],aliases:["13#9#11"]},{key:"7#9#11b13",fullName:"dominanth flat thirteenth sharp ninth sharp eleventh",displayName:"7#9#11b13",pcs:[0,4,7,10,3,6,8],binary:"100110111010",decimal:1497,intervals:["R","3","5","\u266D7","\u266F9","\u266F11","\u266D13"],aliases:["7#9#11b13"]},{key:"13#9",fullName:"dominant thirteenth sharp ninth",displayName:"13#9",pcs:[0,4,7,10,3,5,9],binary:"100111010110",decimal:1721,intervals:["R","3","5","\u266D7","\u266F9","11","13"],aliases:["13#9"]},{key:"7#9b13",fullName:"dominant sharp ninth flat thirteenth",displayName:"7#9b13",pcs:[0,4,7,10,3,8],binary:"100110011010",decimal:1433,intervals:["R","3","5","\u266D7","\u266F9","\u266D13"],aliases:["7#9b13"]},{key:"9#11",fullName:"dominant ninth sharp eleventh",displayName:"9#11",pcs:[0,4,7,10,2,6],binary:"101010110010",decimal:1237,intervals:["R","3","5","\u266D7","9","\u266F11"],aliases:["9#11"]},{key:"13#11",fullName:"dominant thirteenth sharp eleventh",displayName:"13#11",pcs:[0,4,7,10,2,6,9],binary:"101010110110",decimal:1749,intervals:["R","3","5","\u266D7","9","\u266F11","13"],aliases:["13#11"]},{key:"9#11b13",fullName:"dominant ninth sharp eleventh flat thirteenth",displayName:"9#11b13",pcs:[0,4,7,10,2,6,8],binary:"101010111010",decimal:1493,intervals:["R","3","5","\u266D7","9","\u266F11","\u266D13"],aliases:["9#11b13"]},{key:"7b9#11",fullName:"dominant flat ninth sharp eleventh",displayName:"7b9#11",pcs:[0,4,7,10,1,6],binary:"110010110010",decimal:1235,intervals:["R","3","5","\u266D7","\u266D9","\u266F11"],aliases:["7b9#11"]},{key:"13b9#11",fullName:"dominant thirteenth flat ninth sharp eleventh",displayName:"13b9#11",pcs:[0,4,7,10,1,6,9],binary:"110010110110",decimal:1747,intervals:["R","3","5","\u266D7","\u266D9","\u266F11","13"],aliases:["13b9#11"]},{key:"7b9b13#11",fullName:"dominant flat thirteenth flat ninth sharp eleventh",displayName:"7b9b13#11",pcs:[0,4,7,10,1,6,8],binary:"110010111010",decimal:1491,intervals:["R","3","5","\u266D7","\u266D9","\u266F11","\u266D13"],aliases:["7b9b13#11"]},{key:"13b9",fullName:"dominant thirteenth flat ninth",displayName:"13b9",pcs:[0,4,7,10,1,5,9],binary:"110011010110",decimal:1715,intervals:["R","3","5","\u266D7","\u266D9","11","13"],aliases:["13b9"]},{key:"7b9b13",fullName:"dominant flat thirteenth flat ninth",displayName:"7b9b13",pcs:[0,4,7,10,1,8],binary:"110010011010",decimal:1427,intervals:["R","3","5","\u266D7","\u266D9","\u266D13"],aliases:["7b9b13"]},{key:"7b9#9",fullName:"dominant flat ninth sharp ninth",displayName:"7b9#9",pcs:[0,3,4,7,10,1],binary:"110110010010",decimal:1179,intervals:["R","\u266D3","3","5","\u266D7","\u266D9"],aliases:["7b9#9"]},{key:"7#5#9",fullName:"altered dominant",displayName:"7#5#9",pcs:[0,4,8,10,3],binary:"100110001010",decimal:1305,intervals:["R","3","\u266F5","\u266D7","\u266F9"],aliases:["7#5#9"]},{key:"9#5",fullName:"dominant ninth augmented",displayName:"9#5",pcs:[0,4,8,10,2],binary:"101010001010",decimal:1301,intervals:["R","3","\u266F5","\u266D7","9"],aliases:["9#5"]},{key:"9#5#11",fullName:"dominant ninth augmented sharp eleventh",displayName:"9#5#11",pcs:[0,4,8,10,2,6],binary:"101010101010",decimal:1365,intervals:["R","3","\u266F5","\u266D7","9","\u266F11"],aliases:["9#5#11"]},{key:"7#5b9",fullName:"dominant augmented flat ninth",displayName:"7#5b9",pcs:[0,4,8,10,1],binary:"110010001010",decimal:1299,intervals:["R","3","\u266F5","\u266D7","\u266D9"],aliases:["7#5b9"]},{key:"7#5b9#11",fullName:"dominant augmented flat ninth sharp eleventh",displayName:"7#5b9#11",pcs:[0,4,8,10,1,6],binary:"110010101010",decimal:1363,intervals:["R","3","\u266F5","\u266D7","\u266D9","\u266F11"],aliases:["7#5b9#11"]},{key:"13b5",fullName:"dominant thirteenth diminished",displayName:"13b5",pcs:[0,4,6,10,2,5,9],binary:"101011100110",decimal:1653,intervals:["R","3","\u266D5","\u266D7","9","11","13"],aliases:["13b5"]},{key:"9b5",fullName:"dominant ninth diminished",displayName:"9b5",pcs:[0,4,6,10,2],binary:"101010100010",decimal:1109,intervals:["R","3","\u266D5","\u266D7","9"],aliases:["9b5"]},{key:"7no5",fullName:"dominant seventh no fifth",displayName:"7no5",pcs:[0,4,10],binary:"100010000010",decimal:1041,intervals:["R","3","\u266D7"],aliases:["7no5"]},{key:"9no5",fullName:"dominant ninth no fifth",displayName:"9no5",pcs:[0,4,10,2],binary:"101010000010",decimal:1045,intervals:["R","3","\u266D7","9"],aliases:["9no5"]},{key:"13no5",fullName:"dominant thirteenth no fifth",displayName:"13no5",pcs:[0,4,10,2,5,9],binary:"101011000110",decimal:1589,intervals:["R","3","\u266D7","9","11","13"],aliases:["13no5"]},{key:"sus24",fullName:"suspended second fourth",displayName:"sus24",pcs:[0,2,5,7],binary:"101001010000",decimal:165,intervals:["R","2","4","5"],aliases:["sus24"]},{key:"b9sus",fullName:"suspended fourth flat ninth",displayName:"b9sus",pcs:[0,5,7,10,1],binary:"110001010010",decimal:1187,intervals:["R","4","5","\u266D7","\u266D9"],aliases:["b9sus"]},{key:"13sus4",fullName:"dominant thirteenth suspended fourth",displayName:"13sus4",pcs:[0,5,7,10,2,9],binary:"101001010110",decimal:1701,intervals:["R","4","5","\u266D7","9","13"],aliases:["13sus4"]},{key:"7sus4b9b13",fullName:"dominant seventh suspended fourth flat ninth flat thirteenth",displayName:"7sus4b9b13",pcs:[0,5,7,10,1,8],binary:"110001011010",decimal:1443,intervals:["R","4","5","\u266D7","\u266D9","\u266D13"],aliases:["7sus4b9b13"]},{key:"M7sus4",fullName:"major seventh suspended fourth",displayName:"M7sus4",pcs:[0,5,7,11],binary:"100001010001",decimal:2209,intervals:["R","4","5","7"],aliases:["M7sus4"]},{key:"M9sus4",fullName:"major ninth suspended fourth",displayName:"M9sus4",pcs:[0,5,7,11,2],binary:"101001010001",decimal:2213,intervals:["R","4","5","7","9"],aliases:["M9sus4"]},{key:"M7#5sus4",fullName:"major seventh augmented suspended fourth",displayName:"M7#5sus4",pcs:[0,5,11,8],binary:"100001001001",decimal:2337,intervals:["R","4","\u266F5","7"],aliases:["M7#5sus4"]},{key:"M9#5sus4",fullName:"major ninth augmented suspended fourth",displayName:"M9#5sus4",pcs:[0,5,8,11,2],binary:"101001001001",decimal:2341,intervals:["R","4","\u266F5","7","9"],aliases:["M9#5sus4"]},{key:"7b13sus",fullName:"dominant flat 13th sus",displayName:"7b13sus",pcs:[0,5,7,8],binary:"100001011000",decimal:417,intervals:["R","4","5","\u266D6"],aliases:["7b13sus"]},{key:"7#5sus4",fullName:"dominant seventh sharp fifth suspended fourth",displayName:"7#5sus4",pcs:[0,5,8,10],binary:"100001001010",decimal:1313,intervals:["R","4","\u266F5","\u266D7"],aliases:["7#5sus4"]},{key:"m#5",fullName:"minor augmented",displayName:"m#5",pcs:[0,3,8],binary:"100100001000",decimal:265,intervals:["R","\u266D3","\u266F5"],aliases:["m#5"]},{key:"maj9#5",fullName:"augmented ninth",displayName:"maj9#5",pcs:[0,4,8,11,2],binary:"101010001001",decimal:2325,intervals:["R","3","\u266F5","7","9"],aliases:["maj9#5"]},{key:"M#5add9",fullName:"augmented added ninth",displayName:"M#5add9",pcs:[0,4,8,2],binary:"101010001000",decimal:277,intervals:["R","3","\u266F5","9"],aliases:["M#5add9"]},{key:"+add#9",fullName:"augmented added sharp ninth",displayName:"+add#9",pcs:[0,4,8,3],binary:"100110001000",decimal:281,intervals:["R","3","\u266F5","\u266F9"],aliases:["+add#9"]},{key:"mb9",fullName:"minor added flat ninth",displayName:"m(\u266D9)",pcs:[0,3,7,1],binary:"110100010000",decimal:139,intervals:["R","\u266D3","5","\u266D9"],aliases:["mb9","madd\u266D9","m(\u266D9)"]},{key:"7Maj7add9",fullName:"dominant with major seventh add nine",displayName:"7(\u22067,9)",pcs:[0,4,7,10,11,2],binary:"101010010011",decimal:3221,intervals:["R","3","5","\u266D7","\u22067","9"],aliases:["7Maj7add9","7(maj7,9)","7(\u22067,9)"]},{key:"7b9add11",fullName:"dominant flat ninth added eleventh",displayName:"7(\u266D9,11)",pcs:[0,4,7,10,1,5],binary:"110011010010",decimal:1203,intervals:["R","3","5","\u266D7","\u266D9","11"],aliases:["7b9add11","7(\u266D9,11)"]},{key:"6sus4",fullName:"sixth suspended fourth",displayName:"6sus4",pcs:[0,5,7,9],binary:"100001010100",decimal:673,intervals:["R","4","5","6"],aliases:["6sus4"]},{key:"dimadd9",fullName:"diminished added ninth",displayName:"\xB0add9",pcs:[0,3,6,2],binary:"101100100000",decimal:77,intervals:["R","\u266D3","\u266D5","9"],aliases:["dimadd9","dim(9)","\xB0add9"]},{key:"dim7add9",fullName:"diminished seventh added ninth",displayName:"\xB07(9)",pcs:[0,3,6,9,2],binary:"101100100100",decimal:589,intervals:["R","\u266D3","\u266D5","\u{1D12B}7","9"],aliases:["dim7add9","dim7(9)","\xB07(9)"]},{key:"m7add13",fullName:"minor seventh added thirteenth",displayName:"-7(13)",pcs:[0,3,7,10,9],binary:"100100010110",decimal:1673,intervals:["R","\u266D3","5","\u266D7","13"],aliases:["m7add13","m7(13)","-7(13)"]},{key:"add#11",fullName:"major added sharp eleventh",displayName:"(\u266F11)",pcs:[0,4,6,7],binary:"100010110000",decimal:209,intervals:["R","3","\u266F11","5"],aliases:["add#11","(\u266F11)"]},{key:"7no3",fullName:"dominant seventh no third",displayName:"5(\u266D7)",pcs:[0,7,10],binary:"100000010010",decimal:1153,intervals:["R","5","\u266D7"],aliases:["7no3","5(7)","5(\u266D7)"]},{key:"mAdd9b13",fullName:"minor added ninth flat thirteenth",displayName:"m(9,\u266D13)",pcs:[0,2,3,7,8],binary:"101100011000",decimal:397,intervals:["R","9","\u266D3","5","\u266D13"],aliases:["mAdd9b13","m(9,\u266D13)"]},{key:"sus4_6_9",fullName:"suspended fourth with sixth and ninth",displayName:"(6,9)sus4",pcs:[0,2,5,7,9],binary:"101001010100",decimal:677,intervals:["R","9","4","5","6"],aliases:["sus4_6_9","6_9sus4","(6,9)sus4"]},{key:"m7b13",fullName:"minor seventh flat thirteenth",displayName:"-7(\u266D13)",pcs:[0,3,7,8,10],binary:"100100011010",decimal:1417,intervals:["R","\u266D3","5","\u266D13","\u266D7"],aliases:["m7b13","-7(\u266D13)","m7\u266D13"]},{key:"7sus4b13",fullName:"dominant seventh suspended fourth flat thirteenth",displayName:"7(\u266D13)sus4",pcs:[0,5,7,8,10],binary:"100001011010",decimal:1441,intervals:["R","4","5","\u266D13","\u266D7"],aliases:["7sus4b13","7(\u266D13)sus4"]},{key:"m6_9_11_b13",fullName:"minor sixth added ninth eleventh flat thirteenth",displayName:"-6(9,11,\u266D13)",pcs:[0,2,3,5,7,8,9],binary:"101101011100",decimal:941,intervals:["R","9","\u266D3","11","5","\u266D13","6"],aliases:["m6_9_11_b13","-6(9,11,\u266D13)"]},{key:"7b9no3",fullName:"dominant seventh flat ninth no third",displayName:"5(7,\u266D9)",pcs:[0,1,7,10],binary:"110000010010",decimal:1155,intervals:["R","\u266D9","5","\u266D7"],aliases:["7b9no3","5(7,\u266D9)"]},{key:"5b9",fullName:"power chord with flat ninth",displayName:"5(\u266D9)",pcs:[0,1,7],binary:"110000010000",decimal:131,intervals:["R","\u266D9","5"],aliases:["5b9","5(\u266D9)"]},{key:"M7add11",fullName:"major seventh added eleventh",displayName:"\u2206add11",pcs:[0,4,5,7,11],binary:"100011010001",decimal:2225,intervals:["R","3","4","5","\u22067"],aliases:["M7add11","\u2206add11","maj7add11"]},{key:"7sus4add13",fullName:"dominant seventh suspended fourth added thirteenth",displayName:"7(13)sus4",pcs:[0,5,7,9,10],binary:"100001010110",decimal:1697,intervals:["R","4","5","13","\u266D7"],aliases:["7sus4add13","7(13)sus4","13sus4"]},{key:"maj#9#11",fullName:"major sharp ninth sharp eleventh",displayName:"(\u266F9,\u266F11)",pcs:[0,3,4,6,7],binary:"100110110000",decimal:217,intervals:["R","\u266F9","3","\u266F11","5"],aliases:["maj#9#11","(\u266F9,\u266F11)"]},{key:"m6#11",fullName:"minor sixth sharp eleventh",displayName:"-6(\u266F11)",pcs:[0,3,6,7,9],binary:"100100110100",decimal:713,intervals:["R","\u266D3","\u266F11","5","6"],aliases:["m6#11","-6(\u266F11)"]},{key:"augMaj7add13",fullName:"augmented major seventh added thirteenth",displayName:"+\u2206(13)",pcs:[0,4,8,9,11],binary:"100010001101",decimal:2833,intervals:["R","3","\u266F5","13","\u22067"],aliases:["augMaj7add13","+\u2206(13)","+M7(13)"]},{key:"maj13sus4",fullName:"major thirteenth suspended fourth",displayName:"\u220613sus4",pcs:[0,2,5,7,9,11],binary:"101001010101",decimal:2725,intervals:["R","9","4","5","13","\u22067"],aliases:["maj13sus4","\u220613sus4","Maj7(9,13)sus4"]},{key:"maj7b9b13",fullName:"major seventh flat ninth flat thirteenth",displayName:"\u2206(\u266D9,\u266D13)",pcs:[0,1,4,7,8,11],binary:"110010011001",decimal:2451,intervals:["R","\u266D9","3","5","\u266D13","\u22067"],aliases:["maj7b9b13","\u2206(\u266D9,\u266D13)","Maj7\u266D9\u266D13"]},{key:"maj7b5add13",fullName:"major seventh flat fifth added thirteenth",displayName:"\u2206b5(13)",pcs:[0,4,6,9,11],binary:"100010100101",decimal:2641,intervals:["R","3","\u266D5","13","\u22067"],aliases:["maj7b5add13","\u2206b5(13)"]},{key:"7add11",fullName:"dominant seventh added eleventh",displayName:"7(11)",pcs:[0,4,5,7,10],binary:"100011010010",decimal:1201,intervals:["R","3","4","5","\u266D7"],aliases:["7add11","7(11)","dom7add11"]},{key:"m9b13",fullName:"minor ninth flat thirteenth",displayName:"-7(9,\u266D13)",pcs:[0,2,3,7,8,10],binary:"101100011010",decimal:1421,intervals:["R","9","\u266D3","5","\u266D13","\u266D7"],aliases:["m9b13","m7(9,\u266D13)","-7(9,\u266D13)"]},{key:"7b9b13no3",fullName:"dominant flat ninth flat thirteenth no third",displayName:"5(7,\u266D9,\u266D13)",pcs:[0,1,7,8,10],binary:"110000011010",decimal:1411,intervals:["R","\u266D9","5","\u266D13","\u266D7"],aliases:["7b9b13no3","5(7,\u266D9,\u266D13)"]},{key:"dimb9",fullName:"diminished flat ninth",displayName:"\xB0(\u266D9)",pcs:[0,1,3,6],binary:"110100100000",decimal:75,intervals:["R","\u266D9","\u266D3","\u266D5"],aliases:["dimb9","dim\u266D9","\xB0(\u266D9)"]},{key:"5_7_13",fullName:"power chord dominant seventh thirteenth",displayName:"5(7,13)",pcs:[0,7,9,10],binary:"100000010110",decimal:1665,intervals:["R","5","13","\u266D7"],aliases:["5_7_13","5(7,13)"]},{key:"Madd9add11",fullName:"major added ninth added eleventh",displayName:"add9(11)",pcs:[0,2,4,5,7],binary:"101011010000",decimal:181,intervals:["R","9","3","11","5"],aliases:["Madd9add11","add9(11)","add9add11"]},{key:"5add6",fullName:"power chord added sixth",displayName:"5(6)",pcs:[0,7,9],binary:"100000010100",decimal:641,intervals:["R","5","6"],aliases:["5add6","5(6)"]},{key:"5b13",fullName:"power chord flat thirteenth",displayName:"5(\u266D13)",pcs:[0,7,8],binary:"100000011000",decimal:385,intervals:["R","5","\u266D13"],aliases:["5b13","5(\u266D13)"]},{key:"5_7_b13",fullName:"power chord dominant seventh flat thirteenth",displayName:"5(7,\u266D13)",pcs:[0,7,8,10],binary:"100000011010",decimal:1409,intervals:["R","5","\u266D13","\u266D7"],aliases:["5_7_b13","5(7,\u266D13)"]},{key:"5Maj7",fullName:"power chord major seventh",displayName:"5\u2206",pcs:[0,7,11],binary:"100000010001",decimal:2177,intervals:["R","5","\u22067"],aliases:["5Maj7","5\u2206","5maj7"]},{key:"5_7_#11",fullName:"power chord dominant seventh sharp eleventh",displayName:"5(7,\u266F11)",pcs:[0,6,7,10],binary:"100000110010",decimal:1217,intervals:["R","\u266F11","5","\u266D7"],aliases:["5_7_#11","5(7,\u266F11)"]},{key:"5Maj7#11",fullName:"power chord major seventh sharp eleventh",displayName:"5\u2206(\u266F11)",pcs:[0,6,7,11],binary:"100000110001",decimal:2241,intervals:["R","\u266F11","5","\u22067"],aliases:["5Maj7#11","5\u2206(\u266F11)"]},{key:"aug#11",fullName:"augmented sharp eleventh",displayName:"+(\u266F11)",pcs:[0,4,6,8],binary:"100010101000",decimal:337,intervals:["R","3","\u266F11","\u266F5"],aliases:["aug#11","+(\u266F11)","augAdd#11"]},{key:"sus2b13",fullName:"suspended second flat thirteenth",displayName:"(\u266D13)sus2",pcs:[0,2,7,8],binary:"101000011000",decimal:389,intervals:["R","9","5","\u266D13"],aliases:["sus2b13","(\u266D13)sus2"]},{key:"mAdd9#11",fullName:"minor added ninth sharp eleventh",displayName:"m(9,\u266F11)",pcs:[0,2,3,6,7],binary:"101100110000",decimal:205,intervals:["R","9","\u266D3","\u266F11","5"],aliases:["mAdd9#11","m(9,\u266F11)"]},{key:"5b9b13",fullName:"power chord flat ninth flat thirteenth",displayName:"5(\u266D9,\u266D13)",pcs:[0,1,7,8],binary:"110000011000",decimal:387,intervals:["R","\u266D9","5","\u266D13"],aliases:["5b9b13","5(\u266D9,\u266D13)"]},{key:"7b9#5no3",fullName:"dominant seventh flat ninth sharp fifth no third",displayName:"(7,\u266D9,\u266F5)",pcs:[0,1,8,10],binary:"110000001010",decimal:1283,intervals:["R","\u266D9","\u266F5","\u266D7"],aliases:["7b9#5no3","5(7,\u266D9,\u266F5)"]},{key:"6#9",fullName:"major sixth sharp ninth",displayName:"6(\u266F9)",pcs:[0,3,4,7,9],binary:"100110010100",decimal:665,intervals:["R","\u266F9","3","5","6"],aliases:["6#9","6(\u266F9)"]},{key:"7b5b9",fullName:"dominant seventh flat fifth flat ninth",displayName:"7\u266D5\u266D9",pcs:[0,4,6,10,1],binary:"110010100010",decimal:1107,intervals:["R","3","\u266D5","\u266D7","\u266D9"],aliases:["7b5b9","7b9b5"]},{key:"7b5#9",fullName:"dominant seventh flat fifth sharp ninth",displayName:"7\u266D5\u266F9",pcs:[0,4,6,10,3],binary:"100110100010",decimal:1113,intervals:["R","3","\u266D5","\u266D7","\u266F9"],aliases:["7b5#9","7#9b5"]},{key:"M7#9b5",fullName:"major seventh flat fifth sharp ninth",displayName:"\u2206\u266D5\u266F9",pcs:[0,4,6,11,3],binary:"100110100001",decimal:2137,intervals:["R","3","\u266D5","7","\u266F9"],aliases:["M7#9b5","maj7#9b5","M7b5#9"]},{key:"add9no3",fullName:"added ninth no third",displayName:"add9no3",pcs:[0,7,2],binary:"101000010000",decimal:133,intervals:["R","5","9"],aliases:["add9no3","add9(no3)"]},{key:"m11b5",fullName:"minor eleventh flat fifth",displayName:"\xF811",pcs:[0,3,6,10,2,5],binary:"101101100010",decimal:1133,intervals:["R","\u266D3","\u266D5","\u266D7","9","11"],aliases:["m11b5","\xF811","m11(b5)"]}],S=new Map;for(let n of C)S.has(n.decimal)||S.set(n.decimal,n);function T(n){return S.get(n)}function g(){return C}var I=null;function ye(){return I||(I=new Map(C.map(n=>[n.key,n]))),I}function A(n){return ye().get(n)}function H(n){if(n.length===0)return null;let e=[...new Set(n.map(i=>(i%12+12)%12))];if(e.length<2)return null;let t=Math.min(...n),a=be(e,t);if(a)return a;let s=Ne(e,t);return s||null}function be(n,e){let t=[];for(let s=0;s<12;s++){let i=E(n,s),r=x(i),o=T(r);o&&[...new Set(o.pcs.map(c=>(c%12+12)%12))].length===n.length&&t.push({root:s,quality:o,extraNotes:0})}if(t.length===0)return null;t.sort((s,i)=>{let r=s.quality.pcs.length,o=i.quality.pcs.length;return r!==o?r-o:s.root-i.root});let a=t[0];return K(a.root,a.quality,n,e)}function Ne(n,e){let t=[];for(let s=0;s<12;s++){let i=E(n,s),r=new Set(i);if(n.length>=3)for(let o=0;o<i.length;o++){let l=i.filter((u,p)=>p!==o);if(l.length<2||!l.includes(0))continue;let c=x(l),d=T(c);if(d){let u=[...new Set(d.pcs.map(b=>(b%12+12)%12))],p=r.size-u.length;t.push({root:s,quality:d,extraNotes:Math.max(0,p)})}}}if(t.length===0)return null;t.sort((s,i)=>{if(s.extraNotes!==i.extraNotes)return s.extraNotes-i.extraNotes;let r=s.quality.pcs.length,o=i.quality.pcs.length;return r!==o?o-r:s.root-i.root});let a=t[0];return K(a.root,a.quality,n,e)}function ve(n){return{0:"R",1:"b9",2:"9",3:"#9",4:"3",5:"11",6:"#11",7:"5",8:"b13",9:"13",10:"b7",11:"7"}[n]??`+${n}`}function K(n,e,t,a){let s=y(n),i=e.pcs.map(m=>(m+n)%12).sort((m,h)=>m-h),r=new Set(i),o=new Set(t),l=t.filter(m=>!r.has(m)).sort((m,h)=>m-h),c=i.filter(m=>!o.has(m)).sort((m,h)=>m-h),d=e.displayName,u="";l.length>0&&(u=`(${l.map(h=>`add${ve((h-n+12)%12)}`).join(",")})`);let p,b,L="";if(a!==void 0){let m=(a%12+12)%12;m!==n&&r.has(m)&&(p=m,b=G(n,e,s).get(m)??U(m,n,s),L=`/${b}`)}let te=`${s}${d}${u}${L}`;return{root:n,rootName:s,quality:e,symbol:te,observedPcs:[...o].sort((m,h)=>m-h),templatePcs:i,extras:l,missing:c,...p!==void 0&&b!==void 0?{bassPc:p,bassName:b}:{}}}function R(n){let e=n.trim().toUpperCase();return e==="NC"||e==="N.C."||e==="N.C"||e==="X"}var xe={"":"maj","+7":"aug7","+add9":"M#5add9","13sus":"13sus4",2:"sus2",4:"sus4",67:"7add6",69:"6add9","6#11":"M6#11","7+":"aug7","7add13":"7add6","7alt":"alt7","7b6":"7b13","7sus":"7sus4","7b9sus4":"b9sus","7sus4b9":"b9sus","7susb9":"b9sus","9+":"9#5","9sus":"9sus4",M:"maj",M13:"maj13",M6:"6",M69:"6add9","M69#11":"69#11",M7:"maj7","M7#11":"maj#4","maj7#11":"maj#4","M7#5":"augMaj7","M7#9#11":"maj7#9#11","M9#11":"maj9#11","M7+":"augMaj7",M7add13:"maj7add13","M9#5":"maj9#5",addb9:"Maddb9",h7:"m7b5",m:"min","m+":"m#5",m7add4:"m7add11","maj7#5":"augMaj7",mi:"min",mM7:"minMaj7",mM7b6:"mMaj7b6",mMaj7:"minMaj7",o:"dim",phryg:"b9sus",o7:"dim7",oM7:"oM7",sus:"sus4",susb9:"b9sus"},_=null;function ge(){if(_)return _;let n=new Map;for(let e of g())for(let t of e.aliases)n.set(t.toLowerCase(),e.key);for(let e of g())for(let t of e.aliases)n.set(t,e.key);for(let e of g())n.set(e.key,e.key);for(let[e,t]of Object.entries(xe))n.set(e,t);return _=n,n}function Me(n){let e=new Set([n,n.toLowerCase()]),t=n.replace(/𝄪/g,"##").replace(/𝄫/g,"bb").replace(/♯/g,"#").replace(/♭/g,"b").replace(/Δ/g,"\u2206");e.add(t),e.add(t.toLowerCase());for(let a of[...e]){let s=a.replace(/^min(?=$|[^a-z])/,"m").replace(/^mi(?=[0-9#♯b♭MΔ∆])/,"m");s!==a&&e.add(s)}return[...e]}function W(n){let e=ge();for(let t of Me(n)){let a=e.get(t);if(a!==void 0&&A(a))return a}}var Re=/^([A-Ga-g])(𝄪|𝄫|##|bb|♯♯|♭♭|[#♯b♭])?/;function k(n){let e=n.trim();if(!e||R(e))return null;let t=Re.exec(e);if(!t)return null;let a=t[0],s=N(a);if(!s)return null;let i=e.slice(a.length),r,o=i.lastIndexOf("/");if(o>=0){let u=N(i.slice(o+1));u&&(r=v(u),i=i.slice(0,o))}let l=i,c={symbol:e,rootName:v(s),root:s,suffix:l,...r!==void 0?{bassName:r}:{}},d=W(l);return d!==void 0?{...c,qualityKey:d}:c}var ke={4:"quartal",maj:"",min:"m",min7:"m7",min9:"m9",min11:"m11",min13:"m13",minMaj7:"mM7",aug:"+",aug7:"7#5",augMaj7:"M7#5","6add9":"69","maj#4":"M7#11",Maddb9:"addb9",Madd9:"add9","M#5add9":"+add9",b9sus:"7sus4b9","m#5":"m#5",alt7:"7alt"};function je(n){return ke[n]??n}function M(n){let e=t=>({"##":"\u{1D12A}",bb:"\u{1D12B}","#":"\u266F",b:"\u266D"})[t]??t;return n.replace(/([A-G])(##|bb|#|b)/g,(t,a,s)=>a+e(s)).replace(/(##|bb|#|b)(?=\d)/g,t=>e(t)).replace(/#/g,"\u266F")}function D(n){let e=n.trim();if(!e)return e;if(R(e))return"NC";let t=k(e);if(!t)return M(e);let a=t.qualityKey?je(t.qualityKey):t.suffix;return M(t.rootName+a+(t.bassName?"/"+t.bassName:""))}var P=.04,Q=.08,Y=.12;function X(n){let e=String(n||"").trim();if(!e||e.length>24)return null;if(R(e))return"NC";let t=k(e);return t&&t.qualityKey?M(e):null}function J(n){let e=n.length>=2?H(n):null;return e?D(e.symbol):null}function F(n,e){let t=[...n].sort((r,o)=>r.t-o.t),a=[];for(let r of t)(!a.length||r.t-a[a.length-1]>P)&&a.push(r.t);let s=[];for(let r of a){let o=t.filter(d=>d.t>=r-1e-9&&d.t<=r+P||d.t<r&&d.end>r+Q),l=J(o.map(d=>d.n)),c=o.length?Math.max(...o.map(d=>d.end)):r;s.push({t:r,until:c,name:l})}let i=[];return s.forEach((r,o)=>{if(!r.name)return;let l=s[o-1],c=l&&!l.name&&r.t-l.t<Y&&l.until>r.t?l.t:r.t,d=s.slice(o+1).find(p=>p.name),u=d?d.t:e;i.push({t:c,made:r.t,end:Math.min(u,Math.max(r.until,r.t+.01)),name:r.name})}),Z(i)}function Z(n){let e=n.slice();for(let a=0;a<e.length-1;a++){let s=e[a],i=e[a+1];s.end-(s.made??s.t)<Y&&i.t-s.end<P*2&&(e[a+1]={...i,t:s.t},e.splice(a,1),a--)}let t=[];for(let a of e){let s=t[t.length-1];s&&s.name===a.name&&a.t-s.end<.25?s.end=Math.max(s.end,a.end):t.push({t:a.t,end:a.end,name:a.name})}return t}function ee(n,e){let t=n.map(s=>({t:s.t,name:X(s.text)})).filter(s=>s.name).sort((s,i)=>s.t-i.t),a=t.map((s,i)=>({t:s.t,end:i+1<t.length?t[i+1].t:e,name:s.name}));return Z(a.filter(s=>s.end>s.t)).filter(s=>s.name!=="NC")}function Ie(n,{chordChannel:e=16}={}){let t=n.notes||[],a=Math.max(n.end||0,...t.map(c=>c.end),0),s=ee(n.markers||[],a);if(s.length)return{from:"file",spans:s,single:!1};let i=e-1,r=e?t.filter(c=>c.ch===i):[],o=r.length?t.filter(c=>c.ch!==i):t;if(r.length&&o.length){let c=F(r,a);if(c.length)return{from:"channel",spans:c,single:!1}}let l=F(o,a);return l.length?{from:"notes",spans:l,single:!1}:{from:"none",spans:[],single:ne(o)}}function ne(n){let e=[...n].sort((t,a)=>t.t-a.t);for(let t=0;t<e.length;t++)for(let a=t+1;a<e.length&&e[a].t<e[t].end;a++)if(Math.min(e[t].end,e[a].end)-e[a].t>Q)return!1;return!0}function Se(n,e){for(let t of n)if(e>=t.t&&e<t.end)return t;return null}function Ee(n,e=16){return n.from==="file"?"Chords written in the file":n.from==="channel"?`Chords played on the chord channel (${e})`:n.from==="notes"?"Chords read from the notes":n.single?"No chords: the take is a single line":"No chords found in the notes"}return le(Ce);})();
 
+/* GENERATED by packages/clair/build.mjs from packages/clair (src/ and suite.mjs). Do not edit by hand.
+ * Clair EP 0.1, a sample-free electric piano, and the suite's way into it. CC0-1.0 (packages/clair/LICENSE). */
+var EnkerliClair=(()=>{
+// SPDX-License-Identifier: CC0-1.0
+// Clair EP | all channels here are zero-based. Time is measured in samples.
+const base = {
+  body: .49, bell: .61, ratio: 14, stretch: .18, strike: .52, decay: 3.1,
+  ring: .55, release: .34, shimmer: .32, space: .19, tremolo: .08,
+  sustain: .06, slide: .8, press: .7, breath: .5, velocity: .75, trim: 1
+}
+                               
+const bank                       = {
+  'Clearwater': {...base},
+  'Velvet Current': {...base, body:.68, bell:.23, strike:.27, ratio:7, stretch:.08, ring:.26,
+    decay:2.5, shimmer:.16, tremolo:.49, space:.13, sustain:.04, trim:1.02},
+  'Ice Lantern': {...base, body:.16, bell:.84, strike:.57, ratio:10, stretch:.52, ring:1.56,
+    decay:3.9, shimmer:.52, space:.32, sustain:.02, release:.69, trim:.95},
+  'Pocket Wire': {...base, body:.93, bell:.5, strike:.92, ratio:5, stretch:.04, ring:.19,
+    decay:1.08, release:.14, shimmer:.06, space:.04, sustain:0, velocity:.62, trim:1.32},
+  'Air Choir': {...base, body:.24, bell:.39, strike:.14, ratio:4, stretch:.25, ring:1.15,
+    decay:3.7, release:.62, shimmer:.6, space:.34, sustain:.39, breath:.94, press:.94, trim:.86},
+  'Orbit Glass': {...base, body:.39, bell:.82, strike:.68, ratio:6, stretch:.91, ring:1.25,
+    decay:2.25, release:.52, shimmer:.35, space:.24, tremolo:.28, sustain:.12, trim:.99}
+}
+const limits                                      = {
+  body:[0,1],bell:[0,1],ratio:[1,18],stretch:[0,1],strike:[0,1],decay:[.25,9],
+  ring:[.06,3],release:[.04,2],shimmer:[0,1],space:[0,1],tremolo:[0,1],
+  sustain:[0,1],slide:[0,1],press:[0,1],breath:[0,1],velocity:[0,1],trim:[.2,1.5]
+}
+function patch(src               , from=base) {
+  const p={...from}
+  for (const k of Object.keys(base)                   ) {
+    const v=src[k]
+    if(typeof v==='number' && Number.isFinite(v)) p[k]=Math.max(limits[k][0], Math.min(limits[k][1],v))
+  }
+  return p
+}
+function equal(n       ) { return 440*2**((n-69)/12) }
+function just(root=60) {
+  const ji=[1,16/15,9/8,6/5,5/4,4/3,45/32,3/2,8/5,5/3,9/5,15/8]
+  return Array.from({length:128},(_,n)=>equal(root)*ji[((n-root)%12+12)%12]*2**Math.floor((n-root)/12))
+}
+const unit=(x       )=>Math.max(0,Math.min(1,x))
+const wave=new Float32Array(4097)
+for(let i=0;i<=4096;i++) wave[i]=Math.sin(i*Math.PI/2048)
+function sine(x       ) {
+  x=(x-Math.floor(x))*4096
+  const i=x|0
+  return wave[i]+(x-i)*(wave[i+1]-wave[i])
+}
+function channel(range=48) {
+  return {bend:0,range,y:0,z:0,damper:false,msb:127,lsb:127,vol:1,exp:1}
+}
+class Voice {
+  ch=0; n=0; down=false; pedal=false; live=false; start=0; off=-1; lift=.5
+  poly=-1; baseHz=440; hz=440; target=440; vel=0; gain=0; y=0; z=0; v=1
+  a=0; m=0; h=0; b=0; e=1; t=1; hit=1; attack=0; gate=1; glide=false
+  pan=0; level=1; last=0; toY=0; toZ=0; toV=1
+}
+class Clair {
+  rate       
+  p      ={...base}
+  voices        
+  channels=Array.from({length:16},(_,i)=>channel(i?48:2))
+  lower=15; upper=0; memberRange=48
+  legato=false; glideMs=44; breath=-1; air=0; breathActive=0; volume=.78; frame=0
+  tuning=Float64Array.from({length:128},(_,n)=>equal(n))
+  // A small delay network is shared across voices. No lookahead on the dry path.
+  dl             ; dr             ; w=0; wetL=0; wetR=0; phase=0
+  steal=0; sm       ; fast       ; tap1       ; tap2       
+  constructor(rate=48000, polyphony=32) {
+    this.rate=rate
+    this.voices=Array.from({length:polyphony},()=>new Voice())
+    this.dl=new Float32Array(Math.ceil(rate*.12));this.dr=new Float32Array(this.dl.length)
+    this.sm=1-Math.exp(-1/(rate*.003))
+    this.fast=1-Math.exp(-1/(rate*.00048))
+    this.tap1=Math.round(.0713*rate);this.tap2=Math.round(.0937*rate)
+  }
+  zone(ch       ) {
+    if(this.lower && ch<=this.lower) return 0
+    if(this.upper && ch>=15-this.upper) return 15
+    return ch
+  }
+  zones(lo       ,hi       ,range=this.memberRange) {
+    if(!Number.isInteger(lo)||!Number.isInteger(hi)||lo<0||hi<0||lo+hi>(lo&&hi?14:15)) return
+    this.lower=lo; this.upper=hi; this.memberRange=range
+    this.panic()
+    for(let i=0;i<16;i++) this.channels[i]=channel(this.zone(i)===i?2:range)
+  }
+  tune(hz                  ) {
+    if((hz.length!==128 && hz.length!==2048)||Array.from(hz).some(x=>!Number.isFinite(x)||x<0||x>1e6))
+      throw Error('Expected 128 or 16 × 128 non-negative Hz values')
+    this.tuning=Float64Array.from(hz)
+    for (const v of this.voices) if(v.live&&v.pedal) {
+      const ratio=this.frequency(v.ch,v.n)
+      if(ratio && v.baseHz) v.target*=ratio/v.baseHz
+      if(ratio) v.baseHz=ratio
+    }
+  }
+  frequency(c       ,n       ) {return this.tuning[n+(this.tuning.length===128?0:128*c)]}
+  panic() {
+    for(const v of this.voices) v.live=v.down=v.pedal=false
+    for(const c of this.channels) {c.damper=false;c.bend=c.y=c.z=0;c.exp=c.vol=1}
+    this.breath=-1; this.air=this.breathActive=0
+    this.dl.fill(0);this.dr.fill(0);this.wetL=this.wetR=this.steal=0
+  }
+  on(c       ,n       ,velocity       ,pan        ,level=1) {
+    const hz=this.frequency(c,n)
+    if(!hz) return
+    let v                
+    // Each MPE member can be a separate melodic line. Never merge a block chord on ch 1.
+    if(this.legato && this.zone(c)!==c) {
+      for(const u of this.voices) if(u.live && u.ch===c && u.n!==n &&
+        (u.down || (!u.pedal && this.frame-u.off < .032*this.rate && u.gate>.3)) &&
+        (!v || u.start>v.start)) v=u
+    }
+    if(v) {
+      v.n=n; v.down=true; v.off=-1; v.start=this.frame; v.pedal=false; v.poly=-1
+      v.vel=velocity;v.glide=true
+      return
+    }
+    let score=Infinity
+    for(const u of this.voices) {
+      if(!u.live) {v=u;break}
+      const weight=(u.down?4:u.pedal?2:0)+u.gate*(.1+u.e)*(.1+u.vel)
+      if(weight<score) {score=weight;v=u}
+    }
+    if(!v) return
+    if(v.live) this.steal+=v.last
+    v.live=v.down=true;v.pedal=v.glide=false;v.ch=c;v.n=n;v.vel=velocity;v.poly=-1
+    v.start=this.frame;v.off=-1;v.a=v.m=v.h=v.b=v.attack=v.last=0
+    v.gate=v.e=v.t=v.hit=1; v.pan=pan===undefined?Math.max(-.36,Math.min(.36,(n-60)*.009)):Math.max(-1,Math.min(1,pan)); v.level=level
+    this.targets(v)
+    v.hz=v.target
+  }
+  targets(v      ) {
+    const c=this.channels[v.ch], manager=this.zone(v.ch), g=this.channels[manager], member=c!==g
+    const f=this.frequency(v.ch,v.n)
+    if(f) v.baseHz=f
+    if(f) v.target=Math.min(this.rate*.47, f*2**((c.bend*c.range+(member?g.bend*g.range:0))/12))
+    const y=c.y+(member?g.y:0), z=unit((v.poly>=0?v.poly:c.z)+(member?g.z:0))
+    const vol=c.vol*c.exp*(member?g.vol*g.exp:1)
+    if(!v.attack) {v.y=y;v.z=z;v.v=vol;v.gain=v.vel}
+    v.toY=y;v.toZ=z;v.toV=vol
+  }
+  off(v      ,lift       ) {
+    this.targets(v)
+    v.down=false; v.lift=lift; v.off=this.frame
+    v.pedal=this.channels[v.ch].damper||this.channels[this.zone(v.ch)].damper
+    // Freeze member expression on lift. A reused channel must not bend the tail.
+  }
+  midi(data                  ,pan        ,level        ) {
+    const status=data[0], c=status&15, op=status>>4, a=data[1]&127, b=data[2]&127
+    const s=this.channels[c]
+    if(op===9 && b) return this.on(c,a,b/127,pan,level)
+    if(op===8 || op===9) {
+      let old                
+      for(const v of this.voices) if(v.live&&v.down&&v.ch===c&&v.n===a&&(!old||old.start>v.start)) old=v
+      if(old) this.off(old,op===8?b/127:.5)
+    } else if(op===14) s.bend=((b<<7)+a-8192)/8192
+    else if(op===13) s.z=a/127
+    else if(op===10) {for(const v of this.voices) if(v.live&&v.down&&v.n===a&&v.ch===c) v.poly=b/127}
+    else if(op===11) {
+      if(a===74) s.y=(b-64)/64
+      if(a===2) this.breath=b/127
+      if(a===7) s.vol=b/127
+      if(a===11) s.exp=b/127
+      if(a===101) s.msb=b
+      if(a===100) s.lsb=b
+      if(a===98||a===99) s.msb=127
+      if(s.msb===0 && s.lsb===0) {
+        if(a===6) s.range=b
+        if(a===38) s.range=Math.floor(s.range)+b/100
+      }
+      if(a===6 && !s.msb && s.lsb===6 && b<=15) {
+        const other=(n       )=>b===0?n:Math.max(0,Math.min(n,14-b))
+        if(c===0) this.zones(b,other(this.upper))
+        if(c===15) this.zones(other(this.lower),b)
+      }
+      if(a===121) {this.channels[c]=channel(s.range);this.breath=-1}
+      if(a===64) s.damper=b>=64
+      if(a===64||a===121||a===120||a===123) for(const v of this.voices) {
+        if(!v.live || (c!==v.ch && c!==this.zone(v.ch))) continue
+        if(a===120) v.live=v.down=v.pedal=false
+        if(a===123 && v.down) this.off(v,.5)
+        if(v.pedal && !this.channels[v.ch].damper&&!this.channels[this.zone(v.ch)].damper) v.pedal=false
+      }
+    }
+  }
+  render(left             ,right             ,start=0,end=left.length) {
+    const rate=this.rate,p=this.p,sm=this.sm
+    left.fill(0,start,end); right.fill(0,start,end)
+    const airTo=Math.max(0,this.breath), air0=this.air
+    const glide=1-Math.exp(-3/(rate*Math.max(.0005,this.glideMs*.001)))
+    for(const v of this.voices) {
+      if(!v.live) continue
+      let y=v.toY,z=v.toZ,vol=v.toV
+      if(v.down) {this.targets(v); y=v.toY; z=v.toZ; vol=v.toV}
+      const speed=2**((v.n-60)/57)/rate
+      const d=Math.exp(-3*speed/p.decay), t=Math.exp(-3*speed/p.ring)
+      const k=Math.exp(-speed/.033), rel=Math.exp(-6*(.57+v.lift)/(rate*p.release))
+      const bend=v.glide?glide:sm
+      let air=air0,active=this.breathActive
+      for(let i=start;i<end;i++) {
+        v.hz+=(v.target-v.hz)*bend
+        v.y+=(y-v.y)*sm; v.z+=(z-v.z)*sm; v.v+=(vol-v.v)*sm; v.gain+=(v.vel-v.gain)*sm
+        air+=(airTo-air)*sm;active+=((this.breath<0?0:1)-active)*sm
+        const f=v.hz/rate, press=v.z*p.press, lift=v.y*p.slide, wind=air*p.breath
+        const energy=unit(.78*press+.76*wind)
+        const vel=1-p.velocity*(1-v.gain)
+        const open=unit(.47+.55*lift+.29*energy)
+        const key=unit((.46/f-1.3)/(p.ratio+1))
+        const bodyIndex=p.body*(.20+.66*open+.7*vel*(v.t+.48*v.hit)+.35*energy)*unit((.47/f-1)/5)
+        // Parallel phase-modulation pairs + a short struck, slightly stretched partial.
+        const core=sine(v.a+.159155*bodyIndex*sine(v.m))
+        const edge=unit(.21+.78*open+.19*energy)*p.bell
+        const index=key*edge*(.25+(1.02*vel+1.03*vel*vel)*v.t+.59*vel*v.hit+1.15*Math.max(0,lift)+.86*energy)
+        const tine=sine(v.a+.159155*index*sine(v.h))
+        const bite=unit((.46/f-2)/5)*p.strike*v.hit*vel
+        const strike=bite*(.33*sine(v.b)+.18*sine(2*v.a))
+        const body=core*.56+tine*.44+(.05+.19*open)*p.body*sine(2*v.a)*unit(.46/f-2)
+        const floor=unit(p.sustain+.56*energy+.14*Math.max(lift,0))
+        const env=v.e+(1-v.e)*floor
+        v.attack+=(1-v.attack)*this.fast
+        if(!v.down&&!v.pedal) v.gate*=rel
+        else v.gate+=(1-v.gate)*sm
+        const amp=.168*p.trim*v.level*Math.sqrt(vel)*(.33+.67*vel)*v.attack*v.gate*v.v
+        const control=(1+.54*press)*(1+p.breath*(1.36*air-.86*active))
+        const sample=(body*env+strike)*amp*control*unit(.48/f-1)
+        v.last=sample;left[i]+=sample*(1-v.pan);right[i]+=sample*(1+v.pan)
+        v.a+=f;v.a-=Math.floor(v.a)
+        v.m+=f*2;v.m-=Math.floor(v.m)
+        v.h+=f*(p.ratio+p.stretch*.071)+.47*p.stretch/rate;v.h-=Math.floor(v.h)
+        v.b+=f*(3.003+3.78*p.stretch);v.b-=Math.floor(v.b)
+        v.e*=d; v.t*=t; v.hit*=k
+        if(v.gate<.0001) {v.live=false;break}
+      }
+      if(Math.abs(v.target-v.hz)<.01) v.glide=false
+    }
+    const l=this.dl,r=this.dr,len=l.length
+    for(let i=start;i<end;i++) {
+      this.air+=(airTo-this.air)*sm;this.breathActive+=((this.breath<0?0:1)-this.breathActive)*sm
+      let a=left[i]+this.steal,b=right[i]+this.steal
+      this.steal*=.94
+      const w=this.w,ph=this.phase
+      const x=(w+len-rate*(.012+.0024*sine(ph))),y=(w+len-rate*(.015+.0027*sine(ph+.31)))
+      const ix=x|0,iy=y|0
+      const cl=l[ix%len]*(1-x+ix)+l[(ix+1)%len]*(x-ix)
+      const cr=r[iy%len]*(1-y+iy)+r[(iy+1)%len]*(y-iy)
+      this.wetL+=.31*(r[(w+len-this.tap1)%len]-this.wetL)
+      this.wetR+=.31*(l[(w+len-this.tap2)%len]-this.wetR)
+      l[w]=a+.56*this.wetL;r[w]=b+.51*this.wetR
+      const t=p.tremolo*sine(ph*11)
+      a=(a+p.shimmer*.57*cl+p.space*.77*this.wetL)*(1+.44*t)*this.volume
+      b=(b+p.shimmer*.57*cr+p.space*.77*this.wetR)*(1-.44*t)*this.volume
+      left[i]=a/Math.sqrt(1+a*a);right[i]=b/Math.sqrt(1+b*b)
+      this.w=(w+1)%len;this.phase+=.39/rate;if(this.phase>=1)this.phase--
+    }
+    this.frame+=end-start
+  }
+}
+// SPDX-License-Identifier: CC0-1.0
+                                                
+function phrase(mode=0)         {
+  const out        =[]
+  const put=(time       ,...data         )=>out.push({time,data})
+  function key(c       ,n       ,v       ,t       ,d       ) {
+    put(t,144+c,n,v);put(t+d,128+c,n,45+v%50)
+  }
+  if(mode===0) {
+    // Voicings in the middle register, leaving room for the bell to decay.
+    const changes=[[38,53,60,64,69],[43,53,59,64,68],[36,52,59,62,67],[41,52,57,60,67]]
+    changes.forEach((notes,i)=>{
+      const t=i*2
+      notes.forEach((n,j)=>key(1+j,n,[83,71,81,65,87][j]+(i===1?6:0),t+j*.011, j===0?1.53:1.27))
+      key(6, [72,71,71,69][i],91,t+.786,.28)
+      key(7, [76,74,74,72][i],106,t+1.17,.39)
+      key(8, [69,68,67,64][i],69,t+1.59,.35)
+      for(let j=0;j<=30;j++) put(t+.15+j*.03,181,74,64+Math.round(55*Math.sin(Math.PI*j/30)))
+    })
+  } else if(mode===1) {
+    for(const [c,n] of [[1,48],[2,55],[3,64],[4,71]]) key(c,n,72,c*.035,7.34)
+    for(let j=0;j<=360;j++) {
+      const t=j*.02
+      const bump=(center       ,width       )=>Math.exp(-(((t-center)/width)**2))
+      put(t,180,74,Math.round(64+62*bump(1.4,.55)-60*bump(3.3,.55)+52*bump(5.8,.8)))
+      put(t,211,Math.round(120*bump(3,.67)))
+      const pb=Math.round(8192+8192/48*(1.0*bump(4.2,.55)+.07*Math.sin(t*34)*bump(5,.54)))
+      put(t,228,pb&127,pb>>7)
+      put(t,176,2,Math.round(59+64*bump(6.05,.7)-55*bump(5.13,.49)))
+    }
+    put(7.7,176,2,64)
+  } else {
+    const lines=[[48,50,53,52,48],[55,57,59,57,55],[64,65,67,65,64],[71,72,74,72,71]]
+    lines.forEach((line,c)=>line.forEach((n,i)=>key(c+1,n,85-c*3,i*1.5+c*.016,1.55)))
+    for(let j=0;j<=360;j++) {
+      const t=j*.02
+      for(let c=1;c<=4;c++) put(t,208+c,Math.round(54-50*Math.cos(3.8*t+c*.65)))
+    }
+  }
+  return out.sort((a,b)=>a.time-b.time)
+}
+// SPDX-License-Identifier: CC0-1.0
+// The build inlines the worklet so the package needs no loader or secondary URL.
+const code="// SPDX-License-Identifier: CC0-1.0\n// Clair EP | all channels here are zero-based. Time is measured in samples.\nconst base = {\n  body: .49, bell: .61, ratio: 14, stretch: .18, strike: .52, decay: 3.1,\n  ring: .55, release: .34, shimmer: .32, space: .19, tremolo: .08,\n  sustain: .06, slide: .8, press: .7, breath: .5, velocity: .75, trim: 1\n}\n                               \nconst bank                       = {\n  'Clearwater': {...base},\n  'Velvet Current': {...base, body:.68, bell:.23, strike:.27, ratio:7, stretch:.08, ring:.26,\n    decay:2.5, shimmer:.16, tremolo:.49, space:.13, sustain:.04, trim:1.02},\n  'Ice Lantern': {...base, body:.16, bell:.84, strike:.57, ratio:10, stretch:.52, ring:1.56,\n    decay:3.9, shimmer:.52, space:.32, sustain:.02, release:.69, trim:.95},\n  'Pocket Wire': {...base, body:.93, bell:.5, strike:.92, ratio:5, stretch:.04, ring:.19,\n    decay:1.08, release:.14, shimmer:.06, space:.04, sustain:0, velocity:.62, trim:1.32},\n  'Air Choir': {...base, body:.24, bell:.39, strike:.14, ratio:4, stretch:.25, ring:1.15,\n    decay:3.7, release:.62, shimmer:.6, space:.34, sustain:.39, breath:.94, press:.94, trim:.86},\n  'Orbit Glass': {...base, body:.39, bell:.82, strike:.68, ratio:6, stretch:.91, ring:1.25,\n    decay:2.25, release:.52, shimmer:.35, space:.24, tremolo:.28, sustain:.12, trim:.99}\n}\nconst limits                                      = {\n  body:[0,1],bell:[0,1],ratio:[1,18],stretch:[0,1],strike:[0,1],decay:[.25,9],\n  ring:[.06,3],release:[.04,2],shimmer:[0,1],space:[0,1],tremolo:[0,1],\n  sustain:[0,1],slide:[0,1],press:[0,1],breath:[0,1],velocity:[0,1],trim:[.2,1.5]\n}\nfunction patch(src               , from=base) {\n  const p={...from}\n  for (const k of Object.keys(base)                   ) {\n    const v=src[k]\n    if(typeof v==='number' && Number.isFinite(v)) p[k]=Math.max(limits[k][0], Math.min(limits[k][1],v))\n  }\n  return p\n}\nfunction equal(n       ) { return 440*2**((n-69)/12) }\nfunction just(root=60) {\n  const ji=[1,16/15,9/8,6/5,5/4,4/3,45/32,3/2,8/5,5/3,9/5,15/8]\n  return Array.from({length:128},(_,n)=>equal(root)*ji[((n-root)%12+12)%12]*2**Math.floor((n-root)/12))\n}\nconst unit=(x       )=>Math.max(0,Math.min(1,x))\nconst wave=new Float32Array(4097)\nfor(let i=0;i<=4096;i++) wave[i]=Math.sin(i*Math.PI/2048)\nfunction sine(x       ) {\n  x=(x-Math.floor(x))*4096\n  const i=x|0\n  return wave[i]+(x-i)*(wave[i+1]-wave[i])\n}\nfunction channel(range=48) {\n  return {bend:0,range,y:0,z:0,damper:false,msb:127,lsb:127,vol:1,exp:1}\n}\nclass Voice {\n  ch=0; n=0; down=false; pedal=false; live=false; start=0; off=-1; lift=.5\n  poly=-1; baseHz=440; hz=440; target=440; vel=0; gain=0; y=0; z=0; v=1\n  a=0; m=0; h=0; b=0; e=1; t=1; hit=1; attack=0; gate=1; glide=false\n  pan=0; level=1; last=0; toY=0; toZ=0; toV=1\n}\nclass Clair {\n  rate       \n  p      ={...base}\n  voices        \n  channels=Array.from({length:16},(_,i)=>channel(i?48:2))\n  lower=15; upper=0; memberRange=48\n  legato=false; glideMs=44; breath=-1; air=0; breathActive=0; volume=.78; frame=0\n  tuning=Float64Array.from({length:128},(_,n)=>equal(n))\n  // A small delay network is shared across voices. No lookahead on the dry path.\n  dl             ; dr             ; w=0; wetL=0; wetR=0; phase=0\n  steal=0; sm       ; fast       ; tap1       ; tap2       \n  constructor(rate=48000, polyphony=32) {\n    this.rate=rate\n    this.voices=Array.from({length:polyphony},()=>new Voice())\n    this.dl=new Float32Array(Math.ceil(rate*.12));this.dr=new Float32Array(this.dl.length)\n    this.sm=1-Math.exp(-1/(rate*.003))\n    this.fast=1-Math.exp(-1/(rate*.00048))\n    this.tap1=Math.round(.0713*rate);this.tap2=Math.round(.0937*rate)\n  }\n  zone(ch       ) {\n    if(this.lower && ch<=this.lower) return 0\n    if(this.upper && ch>=15-this.upper) return 15\n    return ch\n  }\n  zones(lo       ,hi       ,range=this.memberRange) {\n    if(!Number.isInteger(lo)||!Number.isInteger(hi)||lo<0||hi<0||lo+hi>(lo&&hi?14:15)) return\n    this.lower=lo; this.upper=hi; this.memberRange=range\n    this.panic()\n    for(let i=0;i<16;i++) this.channels[i]=channel(this.zone(i)===i?2:range)\n  }\n  tune(hz                  ) {\n    if((hz.length!==128 && hz.length!==2048)||Array.from(hz).some(x=>!Number.isFinite(x)||x<0||x>1e6))\n      throw Error('Expected 128 or 16 × 128 non-negative Hz values')\n    this.tuning=Float64Array.from(hz)\n    for (const v of this.voices) if(v.live&&v.pedal) {\n      const ratio=this.frequency(v.ch,v.n)\n      if(ratio && v.baseHz) v.target*=ratio/v.baseHz\n      if(ratio) v.baseHz=ratio\n    }\n  }\n  frequency(c       ,n       ) {return this.tuning[n+(this.tuning.length===128?0:128*c)]}\n  panic() {\n    for(const v of this.voices) v.live=v.down=v.pedal=false\n    for(const c of this.channels) {c.damper=false;c.bend=c.y=c.z=0;c.exp=c.vol=1}\n    this.breath=-1; this.air=this.breathActive=0\n    this.dl.fill(0);this.dr.fill(0);this.wetL=this.wetR=this.steal=0\n  }\n  on(c       ,n       ,velocity       ,pan        ,level=1) {\n    const hz=this.frequency(c,n)\n    if(!hz) return\n    let v                \n    // Each MPE member can be a separate melodic line. Never merge a block chord on ch 1.\n    if(this.legato && this.zone(c)!==c) {\n      for(const u of this.voices) if(u.live && u.ch===c && u.n!==n &&\n        (u.down || (!u.pedal && this.frame-u.off < .032*this.rate && u.gate>.3)) &&\n        (!v || u.start>v.start)) v=u\n    }\n    if(v) {\n      v.n=n; v.down=true; v.off=-1; v.start=this.frame; v.pedal=false; v.poly=-1\n      v.vel=velocity;v.glide=true\n      return\n    }\n    let score=Infinity\n    for(const u of this.voices) {\n      if(!u.live) {v=u;break}\n      const weight=(u.down?4:u.pedal?2:0)+u.gate*(.1+u.e)*(.1+u.vel)\n      if(weight<score) {score=weight;v=u}\n    }\n    if(!v) return\n    if(v.live) this.steal+=v.last\n    v.live=v.down=true;v.pedal=v.glide=false;v.ch=c;v.n=n;v.vel=velocity;v.poly=-1\n    v.start=this.frame;v.off=-1;v.a=v.m=v.h=v.b=v.attack=v.last=0\n    v.gate=v.e=v.t=v.hit=1; v.pan=pan===undefined?Math.max(-.36,Math.min(.36,(n-60)*.009)):Math.max(-1,Math.min(1,pan)); v.level=level\n    this.targets(v)\n    v.hz=v.target\n  }\n  targets(v      ) {\n    const c=this.channels[v.ch], manager=this.zone(v.ch), g=this.channels[manager], member=c!==g\n    const f=this.frequency(v.ch,v.n)\n    if(f) v.baseHz=f\n    if(f) v.target=Math.min(this.rate*.47, f*2**((c.bend*c.range+(member?g.bend*g.range:0))/12))\n    const y=c.y+(member?g.y:0), z=unit((v.poly>=0?v.poly:c.z)+(member?g.z:0))\n    const vol=c.vol*c.exp*(member?g.vol*g.exp:1)\n    if(!v.attack) {v.y=y;v.z=z;v.v=vol;v.gain=v.vel}\n    v.toY=y;v.toZ=z;v.toV=vol\n  }\n  off(v      ,lift       ) {\n    this.targets(v)\n    v.down=false; v.lift=lift; v.off=this.frame\n    v.pedal=this.channels[v.ch].damper||this.channels[this.zone(v.ch)].damper\n    // Freeze member expression on lift. A reused channel must not bend the tail.\n  }\n  midi(data                  ,pan        ,level        ) {\n    const status=data[0], c=status&15, op=status>>4, a=data[1]&127, b=data[2]&127\n    const s=this.channels[c]\n    if(op===9 && b) return this.on(c,a,b/127,pan,level)\n    if(op===8 || op===9) {\n      let old                \n      for(const v of this.voices) if(v.live&&v.down&&v.ch===c&&v.n===a&&(!old||old.start>v.start)) old=v\n      if(old) this.off(old,op===8?b/127:.5)\n    } else if(op===14) s.bend=((b<<7)+a-8192)/8192\n    else if(op===13) s.z=a/127\n    else if(op===10) {for(const v of this.voices) if(v.live&&v.down&&v.n===a&&v.ch===c) v.poly=b/127}\n    else if(op===11) {\n      if(a===74) s.y=(b-64)/64\n      if(a===2) this.breath=b/127\n      if(a===7) s.vol=b/127\n      if(a===11) s.exp=b/127\n      if(a===101) s.msb=b\n      if(a===100) s.lsb=b\n      if(a===98||a===99) s.msb=127\n      if(s.msb===0 && s.lsb===0) {\n        if(a===6) s.range=b\n        if(a===38) s.range=Math.floor(s.range)+b/100\n      }\n      if(a===6 && !s.msb && s.lsb===6 && b<=15) {\n        const other=(n       )=>b===0?n:Math.max(0,Math.min(n,14-b))\n        if(c===0) this.zones(b,other(this.upper))\n        if(c===15) this.zones(other(this.lower),b)\n      }\n      if(a===121) {this.channels[c]=channel(s.range);this.breath=-1}\n      if(a===64) s.damper=b>=64\n      if(a===64||a===121||a===120||a===123) for(const v of this.voices) {\n        if(!v.live || (c!==v.ch && c!==this.zone(v.ch))) continue\n        if(a===120) v.live=v.down=v.pedal=false\n        if(a===123 && v.down) this.off(v,.5)\n        if(v.pedal && !this.channels[v.ch].damper&&!this.channels[this.zone(v.ch)].damper) v.pedal=false\n      }\n    }\n  }\n  render(left             ,right             ,start=0,end=left.length) {\n    const rate=this.rate,p=this.p,sm=this.sm\n    left.fill(0,start,end); right.fill(0,start,end)\n    const airTo=Math.max(0,this.breath), air0=this.air\n    const glide=1-Math.exp(-3/(rate*Math.max(.0005,this.glideMs*.001)))\n    for(const v of this.voices) {\n      if(!v.live) continue\n      let y=v.toY,z=v.toZ,vol=v.toV\n      if(v.down) {this.targets(v); y=v.toY; z=v.toZ; vol=v.toV}\n      const speed=2**((v.n-60)/57)/rate\n      const d=Math.exp(-3*speed/p.decay), t=Math.exp(-3*speed/p.ring)\n      const k=Math.exp(-speed/.033), rel=Math.exp(-6*(.57+v.lift)/(rate*p.release))\n      const bend=v.glide?glide:sm\n      let air=air0,active=this.breathActive\n      for(let i=start;i<end;i++) {\n        v.hz+=(v.target-v.hz)*bend\n        v.y+=(y-v.y)*sm; v.z+=(z-v.z)*sm; v.v+=(vol-v.v)*sm; v.gain+=(v.vel-v.gain)*sm\n        air+=(airTo-air)*sm;active+=((this.breath<0?0:1)-active)*sm\n        const f=v.hz/rate, press=v.z*p.press, lift=v.y*p.slide, wind=air*p.breath\n        const energy=unit(.78*press+.76*wind)\n        const vel=1-p.velocity*(1-v.gain)\n        const open=unit(.47+.55*lift+.29*energy)\n        const key=unit((.46/f-1.3)/(p.ratio+1))\n        const bodyIndex=p.body*(.20+.66*open+.7*vel*(v.t+.48*v.hit)+.35*energy)*unit((.47/f-1)/5)\n        // Parallel phase-modulation pairs + a short struck, slightly stretched partial.\n        const core=sine(v.a+.159155*bodyIndex*sine(v.m))\n        const edge=unit(.21+.78*open+.19*energy)*p.bell\n        const index=key*edge*(.25+(1.02*vel+1.03*vel*vel)*v.t+.59*vel*v.hit+1.15*Math.max(0,lift)+.86*energy)\n        const tine=sine(v.a+.159155*index*sine(v.h))\n        const bite=unit((.46/f-2)/5)*p.strike*v.hit*vel\n        const strike=bite*(.33*sine(v.b)+.18*sine(2*v.a))\n        const body=core*.56+tine*.44+(.05+.19*open)*p.body*sine(2*v.a)*unit(.46/f-2)\n        const floor=unit(p.sustain+.56*energy+.14*Math.max(lift,0))\n        const env=v.e+(1-v.e)*floor\n        v.attack+=(1-v.attack)*this.fast\n        if(!v.down&&!v.pedal) v.gate*=rel\n        else v.gate+=(1-v.gate)*sm\n        const amp=.168*p.trim*v.level*Math.sqrt(vel)*(.33+.67*vel)*v.attack*v.gate*v.v\n        const control=(1+.54*press)*(1+p.breath*(1.36*air-.86*active))\n        const sample=(body*env+strike)*amp*control*unit(.48/f-1)\n        v.last=sample;left[i]+=sample*(1-v.pan);right[i]+=sample*(1+v.pan)\n        v.a+=f;v.a-=Math.floor(v.a)\n        v.m+=f*2;v.m-=Math.floor(v.m)\n        v.h+=f*(p.ratio+p.stretch*.071)+.47*p.stretch/rate;v.h-=Math.floor(v.h)\n        v.b+=f*(3.003+3.78*p.stretch);v.b-=Math.floor(v.b)\n        v.e*=d; v.t*=t; v.hit*=k\n        if(v.gate<.0001) {v.live=false;break}\n      }\n      if(Math.abs(v.target-v.hz)<.01) v.glide=false\n    }\n    const l=this.dl,r=this.dr,len=l.length\n    for(let i=start;i<end;i++) {\n      this.air+=(airTo-this.air)*sm;this.breathActive+=((this.breath<0?0:1)-this.breathActive)*sm\n      let a=left[i]+this.steal,b=right[i]+this.steal\n      this.steal*=.94\n      const w=this.w,ph=this.phase\n      const x=(w+len-rate*(.012+.0024*sine(ph))),y=(w+len-rate*(.015+.0027*sine(ph+.31)))\n      const ix=x|0,iy=y|0\n      const cl=l[ix%len]*(1-x+ix)+l[(ix+1)%len]*(x-ix)\n      const cr=r[iy%len]*(1-y+iy)+r[(iy+1)%len]*(y-iy)\n      this.wetL+=.31*(r[(w+len-this.tap1)%len]-this.wetL)\n      this.wetR+=.31*(l[(w+len-this.tap2)%len]-this.wetR)\n      l[w]=a+.56*this.wetL;r[w]=b+.51*this.wetR\n      const t=p.tremolo*sine(ph*11)\n      a=(a+p.shimmer*.57*cl+p.space*.77*this.wetL)*(1+.44*t)*this.volume\n      b=(b+p.shimmer*.57*cr+p.space*.77*this.wetR)*(1-.44*t)*this.volume\n      left[i]=a/Math.sqrt(1+a*a);right[i]=b/Math.sqrt(1+b*b)\n      this.w=(w+1)%len;this.phase+=.39/rate;if(this.phase>=1)this.phase--\n    }\n    this.frame+=end-start\n  }\n}\n\n// SPDX-License-Identifier: CC0-1.0\nclass ClairProcessor extends AudioWorkletProcessor {\n  constructor(options) {\n    super()\n    this.synth=new Clair(sampleRate,options.processorOptions?.voices||32)\n    this.goal=null;this.params=Object.keys(base);this.queue=[];this.pos=0;this.done=false\n    this.port.onmessage=({data:m})=>{\n      const s=this.synth\n      if(m.dispose)this.done=true\n      if(m.stop) {this.queue.length=this.pos=0;s.panic()}\n      if(m.patch) {\n        this.goal=patch(m.patch,this.goal||s.p)\n        if(!s.voices.some(v=>v.live)){s.p=this.goal;this.goal=null}\n      }\n      if(m.tuning) s.tune(m.tuning)\n      if(m.zones) s.zones(...m.zones)\n      if(m.legato!=null) s.legato=m.legato\n      if(m.glideMs!=null) s.glideMs=m.glideMs\n      if(m.volume!=null) s.volume=m.volume\n      if(m.breath!=null) s.breath=m.breath\n      if(m.events) {\n        if(this.pos){this.queue.splice(0,this.pos);this.pos=0}\n        for(const ev of m.events) this.queue.push({pan:ev.pan,level:ev.level,frame:Math.round((m.at+ev.time)*sampleRate),data:ev.data})\n        this.queue.sort((a,b)=>a.frame-b.frame)\n      }\n      if(m.midi) s.midi(m.midi)\n    }\n  }\n  process(ins,outs) {\n    if(this.done)return false\n    const [l,r]=outs[0], end=currentFrame+l.length\n    if(this.goal){\n      const a=1-Math.exp(-l.length/(sampleRate*.006))\n      let left=false\n      for(const key of this.params) {\n        const d=this.goal[key]-this.synth.p[key]\n        if(Math.abs(d)>.00001){left=true;this.synth.p[key]+=d*a}\n        else this.synth.p[key]=this.goal[key]\n      }\n      if(!left)this.goal=null\n    }\n    let pos=0\n    while(this.pos<this.queue.length && this.queue[this.pos].frame<end) {\n      const ev=this.queue[this.pos++], next=Math.max(0,ev.frame-currentFrame)\n      if(next>pos) this.synth.render(l,r,pos,next)\n      this.synth.midi(ev.data,ev.pan,ev.level);pos=next\n    }\n    if(pos<l.length) this.synth.render(l,r,pos)\n    return true\n  }\n}\nregisterProcessor('clair-ep',ClairProcessor)\n"
+const running=new WeakMap()
+async function createClair(context, options={}) {
+  if(!context.audioWorklet) throw Error('AudioWorklet needs a browser with secure audio access. Try localhost or HTTPS.')
+  if(!running.has(context)) {
+    const url=URL.createObjectURL(new Blob([code],{type:'text/javascript'}))
+    running.set(context,context.audioWorklet.addModule(url).catch(()=>context.audioWorklet.addModule("data:text/javascript;charset=utf-8,"+encodeURIComponent(code))).finally(()=>URL.revokeObjectURL(url)))
+  }
+  await running.get(context)
+  const node=new AudioWorkletNode(context,'clair-ep',{numberOfInputs:0, numberOfOutputs:1,outputChannelCount:[2],
+    processorOptions:{voices:options.voices||32}})
+  const set=m=>node.port.postMessage(m)
+  set(options)
+  return {node,set,midi:data=>set({midi:data}),schedule:(events,at=context.currentTime)=>set({events,at}),
+    stop:()=>set({stop:true}),dispose(){set({stop:true,dispose:true});node.disconnect();node.port.close()}}
+}
+
+// SPDX-License-Identifier: CC0-1.0
+// The suite's way into Clair: notes as the pieces hold them, turned into Clair's MIDI events, played
+// live on an AudioContext or rendered offline. Consort's preview, the Take Player's sketch and
+// MIDIcurator's preview all go through here (packages/clair/README.md).
+//
+// A note: { t, end } in seconds, n (a MIDI note number, fractional for a pitch between keys), vel
+// (1..127), and optionally cents (away from n), bend [{t, v}] in semitones, press [{t, v}] and slide
+// [{t, v}] from 0 to 1, pan (-1..1) and level (1 = as played). Each note gets an MPE member channel
+// of its own while it sounds, so its bend, pressure and slide stay its own; with more than 15
+// overlapping notes, the next ones go to another group (another Clair), as Clair's Consort adapter did.
+
+
+const RANGE = 48   // Clair's member channels bend ±48 semitones until an RPN says otherwise
+
+const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, Math.round(v)))
+const bendBytes = (semis) => { const b = clamp(8192 + 8192 * semis / RANGE, 0, 16383); return [b & 127, b >> 7] }
+/** The value in force at time t in a list of {t, v} points (the first point before it starts). */
+const valueAt = (list, t, otherwise) => {
+  if (!list || !list.length) return otherwise
+  let v = list[0].v
+  for (const p of list) { if (p.t > t + 1e-9) break; v = p.v }
+  return v
+}
+
+/** Notes → { groups: [[{time, data, pan?, level?}]], duration } (seconds from the first note's clock). */
+function clairEvents(notes) {
+  const groups = [], free = []
+  let duration = 0
+  for (const note of [...notes].sort((a, b) => a.t - b.t)) {
+    const t = Math.max(0, note.t), end = Math.max(t + 0.005, note.end)
+    let slot = free.findIndex((x) => x <= t + 1e-8)
+    if (slot < 0) slot = free.length
+    free[slot] = end
+    const c = 1 + slot % 15, q = (groups[Math.floor(slot / 15)] ??= [])
+    const key = clamp(note.n, 0, 127), extra = note.n - key + (note.cents ?? 0) / 100
+    const put = (time, ...data) => q.push({ time, data })
+    const at = (time) => {
+      put(time, 0xe0 + c, ...bendBytes(extra + valueAt(note.bend, time, 0)))
+      put(time, 0xb0 + c, 74, clamp(valueAt(note.slide, time, 0.5) * 127, 0, 127))
+      put(time, 0xd0 + c, clamp(valueAt(note.press, time, 0) * 127, 0, 127))
+    }
+    at(t)
+    q.push({ time: t, data: [0x90 + c, key, clamp(note.vel ?? 96, 1, 127)], pan: note.pan, level: note.level ?? 1 })
+    // Every later point of any curve, until the note ends.
+    const times = new Set()
+    for (const list of [note.bend, note.press, note.slide]) for (const p of list || []) if (p.t > t && p.t < end) times.add(p.t)
+    for (const time of [...times].sort((a, b) => a - b)) at(time)
+    put(end, 0x80 + c, key, 64)
+    duration = Math.max(duration, end)
+  }
+  for (const q of groups) q.sort((a, b) => a.time - b.time)   // stable: a channel's bend still comes before its note
+  return { groups, duration }
+}
+
+/** Global breath (CC2), [{t, v}] with v from 0 to 127, as events for every group. */
+function breathEvents(points) {
+  return (points || []).map((p) => ({ time: Math.max(0, p.t), data: [0xb0, 2, clamp(p.v, 0, 127)] }))
+}
+
+/**
+ * Play notes on a live AudioContext from `when` (its clock; default: a moment from now).
+ * Resolves to { stop(), done } once Clair is ready; rejects where the browser has no AudioWorklet,
+ * so the caller can fall back to its own voice.
+ */
+async function playClair(ac, notes, { patch = bank.Clearwater, when, breath, destination = ac.destination, gain = 1 } = {}) {
+  const { groups, duration } = clairEvents(notes)
+  const asked = when ?? ac.currentTime + 0.06
+  const voices = await Promise.all(groups.map(() => createClair(ac, { patch })))
+  const out = ac.createGain(); out.gain.value = gain; out.connect(destination)
+  const start = Math.max(asked, ac.currentTime + 0.005)
+  const extra = breathEvents(breath)
+  voices.forEach((v, i) => { v.node.connect(out); v.schedule([...groups[i], ...extra].sort((a, b) => a.time - b.time), start) })
+  let ended = false, timer = 0, resolve
+  const done = new Promise((r) => { resolve = r })
+  const stop = () => {
+    if (ended) return
+    ended = true; clearTimeout(timer)
+    for (const v of voices) v.dispose()
+    out.disconnect(); resolve()
+  }
+  timer = setTimeout(stop, (start - ac.currentTime + duration + (patch.release ?? 0.4) + 0.4) * 1000)
+  return { stop, done, start }
+}
+
+/**
+ * Render notes offline: an AudioBuffer of `channels` channels (1: a mono mix), `tail` seconds after
+ * the last note. `also(ctx, out)` may add other sounds (drums) to the same render.
+ * Rejects where OfflineAudioContext has no AudioWorklet.
+ */
+async function renderClair(notes, { patch = bank.Clearwater, sampleRate = 44100, channels = 1, tail = 1.5, length, breath, gain = 1, also } = {}) {
+  const { groups, duration } = clairEvents(notes)
+  const seconds = length ?? duration + tail
+  const ctx = new OfflineAudioContext(channels, Math.max(1, Math.ceil(sampleRate * seconds)), sampleRate)
+  const out = ctx.createGain(); out.gain.value = gain; out.connect(ctx.destination)
+  const voices = await Promise.all(groups.map(() => createClair(ctx, { patch })))
+  const extra = breathEvents(breath)
+  voices.forEach((v, i) => { v.node.connect(out); v.schedule([...groups[i], ...extra].sort((a, b) => a.time - b.time), 0) })
+  if (also) await also(ctx, ctx.destination)
+  return ctx.startRendering()
+}
+
+/** The six sounds, in the kit's order, for a menu. */
+const sounds = Object.keys(bank)
+
+return {base,bank,limits,patch,equal,just,Clair,phrase,createClair,clairEvents,breathEvents,playClair,renderClair,sounds}
+})();
+
 /* Excerpt player: MIDI piano roll + CC2 breath, the rendered sound, and an optional voice input,
  * all on one time axis. Every [data-vane-player] element holding a <script type="application/json">
  * becomes a player. Media are URLs (sibling files on Pages, or data: URLs in a standalone page).
@@ -1162,7 +1590,35 @@ var EnkerliChords=(()=>{var j=Object.defineProperty;var ae=Object.getOwnProperty
     return hiss("bandpass", 300 * 2 ** ((n - 48) / 24), 4, 0.12, 1.4);                                   // other percussion: pitched by number
   }
 
-  async function sketchOf(midi, { drums = false } = {}) {
+  // The sketch's voice: Clair (packages/clair, a sample-free electric piano, CC0), where clair.js is on the
+  // page and the browser runs AudioWorklets offline: each note with its own bend, pressure and slide, breath
+  // on CC2, drums as below. Else, or if Clair fails, the plain sawtooth sketch.
+  const CLAIR = typeof EnkerliClair !== "undefined" ? EnkerliClair : null;
+  const clairCan = () => !!CLAIR && typeof OfflineAudioContext !== "undefined" && "audioWorklet" in OfflineAudioContext.prototype;
+  const SKETCH_CLAIR = "MIDI sketch (Clair, a built-in electric piano)", SKETCH_PLAIN = "MIDI sketch (a plain built-in synth)";
+  async function sketchOf(midi, opts = {}) {
+    if (clairCan()) {
+      try { return { wav: await clairSketch(midi, opts), voice: "clair" }; }
+      catch (e) { console.warn("Clair couldn't sketch this take; the plain synth does", e); }
+    }
+    return { wav: await plainSketch(midi, opts), voice: "plain" };
+  }
+  async function clairSketch(midi, { drums = false, sound } = {}) {
+    const sr = 44100, pitched = [], hits = [];
+    for (const n of midi.notes) (drums || n.ch === 9 ? hits : pitched).push(n);
+    const patch = CLAIR.bank[sound] || CLAIR.bank.Clearwater;
+    const notes = pitched.map((n) => ({ t: n.t, end: n.end, n: n.n, vel: n.vel, bend: n.bend, press: n.press, slide: n.slide }));
+    const buf = await CLAIR.renderClair(notes, {
+      patch, sampleRate: sr, channels: 1, length: midi.duration + 0.5, breath: midi.cc,
+      also: hits.length ? (ctx, dest) => {
+        const out = ctx.createGain(); out.gain.value = 0.22; out.connect(dest);
+        const noise = ctx.createBuffer(1, sr, sr), x = noise.getChannelData(0); for (let i = 0; i < x.length; i++) x[i] = Math.random() * 2 - 1;
+        for (const n of hits) drumVoice(ctx, noise, out, n.n, n.t, n.vel);
+      } : null,
+    });
+    return wavOf(buf.getChannelData(0), sr);
+  }
+  async function plainSketch(midi, { drums = false } = {}) {
     const sr = 44100, dur = midi.duration + 0.5, ctx = new OfflineAudioContext(1, Math.ceil(sr * dur), sr);
     const out = ctx.createGain(); out.gain.value = 0.22; out.connect(ctx.destination);
     const breath = ctx.createGain(); breath.gain.value = midi.cc.length ? 0 : 1; breath.connect(out);
@@ -1180,7 +1636,11 @@ var EnkerliChords=(()=>{var j=Object.defineProperty;var ae=Object.getOwnProperty
       g.gain.setValueAtTime(0, n.t); g.gain.linearRampToValueAtTime(v, n.t + 0.012); g.gain.setValueAtTime(v, Math.max(n.t + 0.012, n.end)); g.gain.linearRampToValueAtTime(0, n.end + 0.06);
       o.connect(g).connect(lp); o.start(n.t); o.stop(n.end + 0.08);
     }
-    const buf = await ctx.startRendering(), ch = buf.getChannelData(0), wav = new DataView(new ArrayBuffer(44 + ch.length * 2));
+    return wavOf((await ctx.startRendering()).getChannelData(0), sr);
+  }
+  // 16-bit mono WAV bytes.
+  function wavOf(ch, sr) {
+    const wav = new DataView(new ArrayBuffer(44 + ch.length * 2));
     const str = (o, t) => [...t].forEach((c, i) => wav.setUint8(o + i, c.charCodeAt(0)));
     str(0, "RIFF"); wav.setUint32(4, 36 + ch.length * 2, true); str(8, "WAVEfmt "); wav.setUint32(16, 16, true); wav.setUint16(20, 1, true); wav.setUint16(22, 1, true);
     wav.setUint32(24, sr, true); wav.setUint32(28, sr * 2, true); wav.setUint16(32, 2, true); wav.setUint16(34, 16, true); str(36, "data"); wav.setUint32(40, ch.length * 2, true);
@@ -1266,10 +1726,12 @@ var EnkerliChords=(()=>{var j=Object.defineProperty;var ae=Object.getOwnProperty
       const get = async (u) => { const r = await fetch(u); if (!r.ok) throw Error(`${u}: HTTP ${r.status}`); return r.text(); };
       // The chord lane's script sits beside the player; an excerpt made before it existed has none.
       const chords = await get(new URL("chords.js", SCRIPT.src)).catch(() => "");
-      return { js: await get(SCRIPT.src), css: await get(new URL("player.css", SCRIPT.src)), chords };
+      // Clair, the sketch's voice, sits beside it too (an older excerpt has none: the plain sketch plays).
+      const clair = await get(new URL("clair.js", SCRIPT.src)).catch(() => "");
+      return { js: await get(SCRIPT.src), css: await get(new URL("player.css", SCRIPT.src)), chords, clair };
     }
-    // One HTML file: the player's script already holds the chord lane's, if the page had it.
-    return { chords: "", js: SCRIPT?.textContent || "", css: [...document.querySelectorAll("style")].map((x) => x.textContent).find((t) => t.includes(".vp-views")) || "" };
+    // One HTML file: the player's script already holds the chord lane's and Clair, if the page had them.
+    return { chords: "", clair: "", js: SCRIPT?.textContent || "", css: [...document.querySelectorAll("style")].map((x) => x.textContent).find((t) => t.includes(".vp-views")) || "" };
   }
   // The excerpt's media as files: [{ key, name, blob }] and a copy of the data naming them.
   async function gather(data) {
@@ -1291,7 +1753,7 @@ var EnkerliChords=(()=>{var j=Object.defineProperty;var ae=Object.getOwnProperty
     return { data: out, files };
   }
   const dataUrl = (blob) => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => no(r.error); r.readAsDataURL(blob); });
-  function pageOf(data, { css, js, chords = "", chordsFile = false } = {}) {
+  function pageOf(data, { css, js, chords = "", chordsFile = false, clair = "", clairFile = false } = {}) {
     const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
     const json = JSON.stringify(data, null, 1).replace(/</g, "\\u003c");
     return `<!doctype html>
@@ -1306,7 +1768,7 @@ ${css != null ? `<style>${css}</style>` : `<link rel="stylesheet" href="player.c
 <main class="vp" data-vane-player>
 <script type="application/json">${json}<\/script>
 </main>
-${js != null ? `<script>${((chords ? chords + "\n" : "") + js).replace(/<\/script/gi, "<\\/script")}<\/script>` : `${chordsFile ? `<script src="chords.js"><\/script>\n` : ""}<script src="player.js"><\/script>`}
+${js != null ? `<script>${((chords ? chords + "\n" : "") + (clair ? clair + "\n" : "") + js).replace(/<\/script/gi, "<\\/script")}<\/script>` : `${chordsFile ? `<script src="chords.js"><\/script>\n` : ""}${clairFile ? `<script src="clair.js"><\/script>\n` : ""}<script src="player.js"><\/script>`}
 </body>
 </html>
 `;
@@ -1339,7 +1801,7 @@ To embed it in another page (a WordPress Custom HTML block, Ghost, any blog):
 Substack takes no iframes: link to the page, or upload a video of it.
 Made with the MTILT Suite player: https://enkerli.github.io/mtilt-suite/excerpts/
 `;
-    const all = [{ name: "index.html", blob: new Blob([pageOf(d, { chordsFile: !!src.chords })]) }, ...(src.chords ? [{ name: "chords.js", blob: new Blob([src.chords]) }] : []), { name: "player.js", blob: new Blob([src.js]) }, { name: "player.css", blob: new Blob([src.css]) }, { name: "README.txt", blob: new Blob([readme]) }, ...files];
+    const all = [{ name: "index.html", blob: new Blob([pageOf(d, { chordsFile: !!src.chords, clairFile: !!src.clair })]) }, ...(src.chords ? [{ name: "chords.js", blob: new Blob([src.chords]) }] : []), ...(src.clair ? [{ name: "clair.js", blob: new Blob([src.clair]) }] : []), { name: "player.js", blob: new Blob([src.js]) }, { name: "player.css", blob: new Blob([src.css]) }, { name: "README.txt", blob: new Blob([readme]) }, ...files];
     return zip(all.map((f) => ({ ...f, name: `${folder}/${f.name}` })));
   }
   const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
@@ -1390,7 +1852,7 @@ Made with the MTILT Suite player: https://enkerli.github.io/mtilt-suite/excerpts
     const outWave = el("canvas", { role: "img", "aria-label": "Waveform of the rendered sound" });
     const inWave = el("canvas", { role: "img", "aria-label": "Waveform of the voice input" });
     const hear = el("input", { type: "checkbox" });
-    const outName = data.audio ? `Rendered sound${data.appName ? ` (${data.appName})` : ""}` : clockPart >= 0 ? partsIn[clockPart].name || "Part 1" : "MIDI sketch (a plain built-in synth)";
+    let outName = data.audio ? `Rendered sound${data.appName ? ` (${data.appName})` : ""}` : clockPart >= 0 ? partsIn[clockPart].name || "Part 1" : clairCan() ? SKETCH_CLAIR : SKETCH_PLAIN;
     const outLane = el("div", { class: "vp-lane" }, el("div", { class: "vp-lane-head" }, el("span", { class: "vp-out-label", text: outName })), outWave);
     const inLane = el("div", { class: "vp-lane", hidden: true },
       el("div", { class: "vp-lane-head" }, el("span", { class: "vp-in-label", text: "Voice input (muted unless you turn it on)" }), el("label", { class: "vp-hear" }, hear, "Hear input")), inWave);
@@ -1965,7 +2427,17 @@ Made with the MTILT Suite player: https://enkerli.github.io/mtilt-suite/excerpts
         // A take of drums (Serpe's) shows its boxes when nothing else was chosen: a grid of pitches says little about it.
         setViews(data.drums && !chosen.filter((v) => v !== "grid").length && s.base.notes.length ? ["tubs"] : chosen, false);
         const clockUrl = clockUrl0;
-        const outBuf = clockUrl ? await fetchBuf(clockUrl) : await sketchOf(s.midi, { drums: !!data.drums });
+        let outBuf;
+        if (clockUrl) outBuf = await fetchBuf(clockUrl);
+        else {
+          const sk = await sketchOf(s.midi, { drums: !!data.drums, sound: data.sketchSound });
+          outBuf = sk.wav;
+          if (sk.voice !== "clair" && outName === SKETCH_CLAIR) {   // Clair couldn't: say what plays instead
+            outName = SKETCH_PLAIN;
+            outLane.querySelector(".vp-out-label").textContent = SKETCH_PLAIN;
+            for (const r of outLane.querySelectorAll("input[aria-label]")) r.setAttribute("aria-label", r.getAttribute("aria-label").replace(SKETCH_CLAIR, SKETCH_PLAIN));
+          }
+        }
         s.outBuf = outBuf;
         mainUrl = URL.createObjectURL(new Blob([outBuf], { type: clockUrl ? (data.audio && data.audioType) || typeOf(clockUrl) : "audio/wav" }));
         // The sound heard first: the page's choice, else the kind picked last, else an effect's wet sound.
