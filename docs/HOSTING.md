@@ -108,7 +108,9 @@ plan has 50 GB.
 | When | Where | What |
 |---|---|---|
 | A push to main touches the site | mtilt-suite `deploy-pages.yml` | Builds the site as before. Just before building, fetches <https://www.mtilt.ca/downloads/latest.json> so the landing page's **Download** section can link to the installers; without it, the section says where they are instead of linking to nothing. Publishes to GitHub Pages, then (job `mtilt-ca`) mirrors the same tree to www.mtilt.ca, leaving `downloads/` alone. |
-| Either installer workflow finishes on main | enkerli-juce `publish-downloads.yml` | Takes the newest successful run of both installer workflows, lays the files out with `tools/downloads-site`, and mirrors `downloads/`. Then downloads `latest.json` and one installer back from the site and checks them. |
+| A piece's main branch gets a new build (any repo in enkerli-juce `tools/ci-builds`) | enkerli-juce `sync-installers.yml`, every quarter of an hour | Runs the installer workflows for just the pieces with a newer build, plus the whole suite; re-runs jobs GitHub never gave a runner; rebuilds an installer before its artifact expires (20 days); and starts `publish-downloads.yml` when installers are newer than the last publish. Looking on a schedule is how it notices other repos' merges without a personal token in each. |
+| Either installer workflow finishes on main | enkerli-juce `publish-downloads.yml` | Takes the newest kept artifact of every installer, from whichever installer run made it, lays the files out with `tools/downloads-site`, and mirrors `downloads/`. Then downloads `latest.json` and one installer back from the site and checks them. |
+| `downloads/latest.json` is newer than the list the site was built from | mtilt-suite `refresh-downloads.yml`, every quarter of an hour | Compares the list's `generated` time with `downloads-stamp.txt`, which each deploy writes, and starts `deploy-pages.yml` so the **Download** section matches the folder. |
 
 Both upload with **lftp over FTP with TLS**. Koumbit's shared hosting has no
 SSH, so rsync and SFTP are out. Both jobs set `ftp:ssl-force`: if the server
@@ -117,9 +119,9 @@ doesn't offer TLS, they stop rather than send the password in the clear.
 Until the secrets below exist, both jobs skip the upload and leave a notice
 saying so. Nothing else changes.
 
-The landing page's Download section is drawn when the site is built, so after
-the very first publish of the installers, run **Deploy site** once by hand
-(step 6) to make it appear.
+The landing page's Download section is drawn when the site is built;
+`refresh-downloads.yml` redeploys the site after each publish, so nobody has
+to run **Deploy site** by hand for it.
 
 ## Alex's steps
 
