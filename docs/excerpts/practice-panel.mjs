@@ -86,7 +86,7 @@ export function mountPractice(root, { getTake = () => null, keepTake = null, sav
     source: "melody", bpm: 84, click: true, hearLine: true, mode: "along", phraseBars: 0, lean: 35, iStart: false, keepTrading: true,
     beat: false, step: "0.5", strength: 100, pocket: false, scale: false, hints: true, follow: true, hearMine: true, offsetMs: 0,
     role: "lead", chart: "Dm7 | G7 | Cmaj7 | A7", rhythm: "", replyWith: "scale",
-    showGrid: false, gridLayout: "exquis", gridPlace: "side", showStaff: false, keyboard: false,
+    showGrid: false, gridLayout: "exquis", gridPlace: "side", gridScale: true, showStaff: false, keyboard: false,
     relaySolo: "bass", relayShift: false, relayFill: false, relayBorrow: false, relayBed: false, relayBand: true, keepVocabulary: false, ...read("tp-practice", {}),
   };
   if (!STEPS.some(([v]) => v === settings.step)) settings.step = "0.5";
@@ -162,6 +162,7 @@ export function mountPractice(root, { getTake = () => null, keepTake = null, sav
     el("div", { class: "row" }, el("span", { class: "lab-hint", text: "Also show the line" }),
       hasGrids ? check("showGrid", "on the grid", settings.showGrid, "The player's grid, as on a controller: the note to play now lit, the next one ringed, what you hold dotted") : null,
       hasGrids ? select("gridLayout", "Layout", Object.entries(VP().GRIDS).map(([k, L]) => [k, L.name]), settings.gridLayout) : null,
+      hasGrids ? check("gridScale", "with each chord's scale", settings.gridScale, "Lights the scale of the chord sounding now, its root in another colour, as Exquis shows its scale") : null,
       hasGrids ? select("gridPlace", "standing", [["side", "upright, beside the roll"], ["under", "lying, under the roll"]], settings.gridPlace) : null,
       check("showStaff", "on a Grand Staff", settings.showStaff, "Treble and bass staves, the notes placed in time, your notes ringed beside the line's")),
     $.staff,
@@ -686,7 +687,7 @@ export function mountPractice(root, { getTake = () => null, keepTake = null, sav
   const themed = (cv) => {
     const css = getComputedStyle(cv), v = (k, d) => css.getPropertyValue(k).trim() || d;
     return { grid: v("--vp-grid", "#ddd4c4"), call: v("--vp-note", "#2f6c70"), mine: v("--vp-cc", "#a8661a"), reply: v("--vp-note2", "#5b5f9e"),
-      cell: v("--vp-cell", "#e6e0d4"), now: v("--vp-cell-now", "#9fbfe0"), ink: v("--ink", "#2a2620"), muted: v("--muted", "#7a7266"), accent: v("--accent", "#9c4423") };
+      cell: v("--vp-cell", "#e6e0d4"), now: v("--vp-cell-now", "#9fbfe0"), scale: v("--vp-v3", "#a35bbf"), root: v("--vp-v1", "#d28330"), ink: v("--ink", "#2a2620"), muted: v("--muted", "#7a7266"), accent: v("--accent", "#9c4423") };
   };
   const fitCanvas = (cv, H) => {
     const dpr = globalThis.devicePixelRatio || 1, W = cv.clientWidth || 600;
@@ -739,10 +740,15 @@ export function mountPractice(root, { getTake = () => null, keepTake = null, sav
       cv.style.width = "";
       Hs = Math.round(Math.max(120, Math.min(320, (cv.clientWidth || 600) * ratio)));
     }
-    const { g, W, H } = fitCanvas(cv, Hs);
+    const pad = settings.gridScale && kind() !== "groove" && line.chords.length ? 18 : 0;   // room for the chord's name
+    const { g, W, H } = fitCanvas(cv, Hs + pad);
     if (!g) return;
-    const C = themed(cv), { R, at: pos } = VP().gridGeometry(L, W, H), f = lineFocus(s.ref, s.beats), mine = new Set([...s.live.map((n) => n.pitch), ...held]);
+    const C = themed(cv), geo = VP().gridGeometry(L, W, H - pad), R = geo.R, pos = (c, r) => { const [px, py] = geo.at(c, r); return [px, py + pad]; };
+    const f = lineFocus(s.ref, s.beats), mine = new Set([...s.live.map((n) => n.pitch), ...held]);
     const inLine = new Set(s.ref.map((n) => n.pitch)), played = new Set(s.mine.map((n) => n.pitch));
+    // the chord sounding now (stopped: the first), its scale lit and its root marked, as Exquis does
+    const chordNow = settings.gridScale && kind() !== "groove" ? chordAt(line.chords, f.at ?? 0) || line.chords[0] : null;
+    const chord = chordNow ? parseChord(chordNow.name) : null, scale = new Set(chord ? chordScale(chord) : []);
     g.clearRect(0, 0, W, H);
     const shape = (x, y, k) => {
       g.beginPath();
@@ -755,8 +761,14 @@ export function mountPractice(root, { getTake = () => null, keepTake = null, sav
     for (const cell of L.cells) {
       const [x, y] = pos(cell.c, cell.r), n = cell.n, now = f.now.has(n), next = f.next.has(n);
       shape(x, y, R * 0.94);
-      g.fillStyle = now ? C.now : C.cell; g.globalAlpha = now || n % 12 === 0 ? 1 : 0.7; g.fill(); g.globalAlpha = 1;
-      if (inLine.has(n) && !now) { shape(x, y, R * 0.94); g.fillStyle = C.call; g.globalAlpha = f.at == null ? 0.35 : 0.18; g.fill(); g.globalAlpha = 1; }
+      const pcn = ((n % 12) + 12) % 12, isRoot = chord && pcn === chord.root, inScale = scale.has(pcn);
+      g.fillStyle = now ? C.now : C.cell; g.globalAlpha = now || n % 12 === 0 || chord ? 1 : 0.7; g.fill(); g.globalAlpha = 1;
+      if (!now && (isRoot || inScale)) { shape(x, y, R * 0.94); g.fillStyle = isRoot ? C.root : C.scale; g.globalAlpha = isRoot ? 0.8 : 0.45; g.fill(); g.globalAlpha = 1; }
+      if (inLine.has(n) && !now) {
+        shape(x, y, R * (chord ? 0.84 : 0.94));
+        if (chord) { g.strokeStyle = C.call; g.lineWidth = f.at == null ? 2.5 : 1.5; g.stroke(); }
+        else { g.fillStyle = C.call; g.globalAlpha = f.at == null ? 0.35 : 0.18; g.fill(); g.globalAlpha = 1; }
+      }
       if (now || next) { shape(x, y, R * 0.8); g.strokeStyle = C.call; g.lineWidth = now ? 3 : 2; if (next && !now) g.setLineDash([4, 3]); g.stroke(); g.setLineDash([]); }
       if (mine.has(n) || (f.at == null && played.has(n) && !inLine.has(n))) { g.beginPath(); g.arc(x, y + R * 0.38, Math.max(3, R * 0.2), 0, 2 * Math.PI); g.fillStyle = C.mine; g.fill(); }
       if (R > 9) {
@@ -766,9 +778,10 @@ export function mountPractice(root, { getTake = () => null, keepTake = null, sav
       }
     }
     g.textAlign = "start"; g.textBaseline = "alphabetic";
+    if (chordNow) { g.font = "600 12px system-ui, sans-serif"; g.fillStyle = C.ink; g.textBaseline = "top"; g.fillText(chordNow.name, 4, 3); g.textBaseline = "alphabetic"; }
     isoHit = { cells: L.cells.map((c) => ({ n: c.n, xy: pos(c.c, c.r) })), R };
     const outside = L.outside?.length ? ` ${L.outside.length} of its notes fall outside this layout.` : "";
-    cv.setAttribute("aria-label", `The line on the grid (${VP().GRIDS[settings.gridLayout]?.name || settings.gridLayout}): ${[...f.order.keys()].map((p) => nameOf(p, kind())).join(", ")}.${outside}`);
+    cv.setAttribute("aria-label", `The line on the grid (${VP().GRIDS[settings.gridLayout]?.name || settings.gridLayout}): ${[...f.order.keys()].map((p) => nameOf(p, kind())).join(", ")}.${outside}${chordNow ? ` The scale of ${chordNow.name} is lit.` : ""}`);
   }
   $.iso.addEventListener("click", (e) => {
     if (!isoHit) return;
@@ -961,6 +974,7 @@ export function mountPractice(root, { getTake = () => null, keepTake = null, sav
   for (const k of ["click", "hearLine", "beat", "pocket", "scale", "follow", "hearMine", "iStart", "keepTrading"]) on(k, () => { settings[k] = $[k].checked; keep(); refresh(); });
   for (const k of ["showGrid", "showStaff"]) if ($[k]) on(k, () => { settings[k] = $[k].checked; keep(); draw(); });
   if ($.gridLayout) on("gridLayout", () => { settings.gridLayout = $.gridLayout.value; keep(); isoKey = ""; draw(); });
+  if ($.gridScale) on("gridScale", () => { settings.gridScale = $.gridScale.checked; keep(); draw(); });
   if ($.gridPlace) on("gridPlace", () => { settings.gridPlace = $.gridPlace.value; keep(); isoKey = ""; draw(); });
   on("keyboard", () => { settings.keyboard = $.keyboard.checked; keep(); showInputs(); });
   on("hints", () => { settings.hints = $.hints.checked; keep(); if (!settings.hints) showHearing(null); refresh(); });

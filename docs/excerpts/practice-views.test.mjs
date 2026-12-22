@@ -92,6 +92,13 @@ describe("the grid and the Grand Staff, each optional", () => {
     expect($("views").classList.contains("pr-under")).toBe(true);
     expect($("iso").style.width).toBe("");
     expect(texts.get("pr-iso")).toContain("1");          // the order, while stopped
+    expect($("gridScale").checked).toBe(true);
+    const first = panel.state().line.chords[0].name;
+    expect(texts.get("pr-iso")).toContain(first);        // the chord whose scale is lit
+    expect($("iso").getAttribute("aria-label")).toContain(`The scale of ${first} is lit.`);
+    tick("gridScale", false);
+    expect($("iso").getAttribute("aria-label")).not.toContain("is lit");
+    tick("gridScale");
     $("gridLayout").value = "fourths"; $("gridLayout").dispatchEvent(new Event("change"));
     expect($("iso").getAttribute("aria-label")).toMatch(/Square, in fourths/);
     expect(names.length).toBeGreaterThan(0);
