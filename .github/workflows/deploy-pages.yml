@@ -74,14 +74,27 @@ jobs:
       # The shared host can be slow to answer a new connection (run
       # 50922091716 timed out three times at 20 s while the upload job, a few
       # minutes later, got through), so it waits longer and retries more.
+      # If the host doesn't answer, the same list comes from enkerli-juce's newest
+      # publish (publish-downloads.yml keeps it as the downloads-latest artifact
+      # once the host has served it back), so a slow host can't empty the section.
       - name: Fetch the list of installers from www.mtilt.ca
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          curl -fsSL --connect-timeout 45 --max-time 120 --retry 5 --retry-delay 10 --retry-all-errors "${{ vars.MTILT_SITE_URL || 'https://www.mtilt.ca' }}/downloads/latest.json" -o docs/downloads.json \
-            && echo "listing $(jq '.files | length' docs/downloads.json) installers" \
-            || { rm -f docs/downloads.json; echo "no installers list on www.mtilt.ca yet; the Download section shows its pending text"; }
-          # Which list this deploy drew from, for refresh-downloads.yml: it redeploys
-          # when www.mtilt.ca/downloads/latest.json says something newer.
-          jq -r '.generated // "none"' docs/downloads.json > docs/downloads-stamp.txt 2>/dev/null || echo none > docs/downloads-stamp.txt
+          if curl -fsSL --connect-timeout 45 --max-time 120 --retry 5 --retry-delay 10 --retry-all-errors "${{ vars.MTILT_SITE_URL || 'https://www.mtilt.ca' }}/downloads/latest.json" -o docs/downloads.json; then
+            echo "listing $(jq '.files | length' docs/downloads.json) installers, from www.mtilt.ca"
+          else
+            rm -f docs/downloads.json
+            id="$(gh api "repos/Enkerli/enkerli-juce/actions/artifacts?name=downloads-latest&per_page=10" \
+                  --jq '[.artifacts[] | select(.expired | not) | select(.workflow_run.head_branch == "main")][0].id // empty' 2>/dev/null || true)"
+            if [ -n "$id" ] && gh api "repos/Enkerli/enkerli-juce/actions/artifacts/$id/zip" > "$RUNNER_TEMP/dl.zip" \
+               && unzip -q -o "$RUNNER_TEMP/dl.zip" latest.json -d "$RUNNER_TEMP/dl" && jq -e '.files | length > 0' "$RUNNER_TEMP/dl/latest.json" >/dev/null; then
+              mv "$RUNNER_TEMP/dl/latest.json" docs/downloads.json
+              echo "::notice::www.mtilt.ca didn't answer; listing $(jq '.files | length' docs/downloads.json) installers from enkerli-juce's last publish"
+            else
+              echo "no installers list on www.mtilt.ca or in enkerli-juce's publishes yet; the Download section shows its pending text"
+            fi
+          fi
       - name: Build site from docs/site.md
         run: node docs/build-site.mjs
       # Last, so it covers every page the steps above wrote. Every Enkerli site
