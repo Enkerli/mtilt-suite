@@ -148,7 +148,7 @@ export function MidiCurator() {
     return {
       outputs: midi.outputs,
       selectedOutId: midi.selectedId,
-      noneOption: 'Internal (Web Audio)',
+      noneOption: 'Internal (Clair, an electric piano)',
       onSelectOut: midi.select,
     };
   }, [midi]);

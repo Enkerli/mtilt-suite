@@ -1,4 +1,5 @@
 import type { Gesture, Harmonic } from '../types/clip';
+import { playClair, bank } from '@enkerli/clair';
 
 /**
  * Optional MIDI destination for playback. When one is set AND active, notes
@@ -14,10 +15,15 @@ export interface MidiSink {
 
 /**
  * WebAudio-based MIDI playback engine.
- * Schedules notes from gesture+harmonic data using oscillators, or sends them
- * to a MIDI output when one is selected.
+ * Schedules notes from gesture+harmonic data through Clair (packages/clair, a
+ * sample-free electric piano in an AudioWorklet), or through triangle
+ * oscillators where the browser has no AudioWorklet or Clair fails, or sends
+ * them to a MIDI output when one is selected.
  * Pure class — no React dependency.
  */
+
+/** How far ahead the notes start, so Clair's worklet is ready for the first one. */
+const LEAD = 0.06;
 
 export type PlaybackState = 'stopped' | 'playing' | 'paused';
 
@@ -36,6 +42,8 @@ export class PlaybackEngine {
   private midiOut: MidiSink | null = null;
   private midiTimers: ReturnType<typeof setTimeout>[] = [];
   private midiRouted = false; // did the current run send to MIDI (→ allNotesOff on stop)
+  private clair: { stop(): void } | null = null;
+  private run = 0; // which run a late Clair belongs to
 
   setListener(listener: PlaybackListener | null) {
     this.listener = listener;
@@ -52,7 +60,7 @@ export class PlaybackEngine {
 
   getCurrentTime(): number {
     if (this.state === 'playing' && this.ctx) {
-      return this.ctx.currentTime - this.startTime + this.pauseOffset;
+      return Math.max(0, this.ctx.currentTime - this.startTime) + this.pauseOffset;
     }
     return this.pauseOffset;
   }
@@ -91,8 +99,11 @@ export class PlaybackEngine {
     this.scheduledNodes = [];
     this.midiTimers = [];
     // Decide the destination once per run: MIDI out (external synth / another
-    // suite app) when a port is selected, else the internal oscillators.
+    // suite app) when a port is selected, else Clair, else the oscillators.
     this.midiRouted = !!this.midiOut && this.midiOut.active();
+    const viaClair = !this.midiRouted && 'audioWorklet' in this.ctx;
+    const t0 = this.ctx.currentTime + (this.midiRouted ? 0 : LEAD);   // MIDI out is timed from now
+    const clairNotes: { t: number; end: number; n: number; vel: number }[] = [];
     let maxEndTime = 0;
 
     for (let i = 0; i < gesture.onsets.length; i++) {
@@ -120,43 +131,58 @@ export class PlaybackEngine {
         continue;
       }
 
-      const osc = this.ctx.createOscillator();
-      const noteGain = this.ctx.createGain();
-
-      // Frequency from MIDI note
-      osc.frequency.value = 440 * Math.pow(2, (pitch - 69) / 12);
-      osc.type = 'triangle';
-
-      // Velocity envelope
-      const vol = (velocity / 127) * 0.8;
-      noteGain.gain.setValueAtTime(0, this.ctx.currentTime + startSec);
-      noteGain.gain.linearRampToValueAtTime(
-        vol,
-        this.ctx.currentTime + startSec + 0.005,
-      );
-      noteGain.gain.setValueAtTime(
-        vol * 0.7,
-        this.ctx.currentTime + endSec - 0.01,
-      );
-      noteGain.gain.linearRampToValueAtTime(
-        0,
-        this.ctx.currentTime + endSec,
-      );
-
-      osc.connect(noteGain);
-      noteGain.connect(this.gainNode!);
-
-      osc.start(this.ctx.currentTime + startSec);
-      osc.stop(this.ctx.currentTime + endSec + 0.01);
-
-      this.scheduledNodes.push(osc);
+      if (viaClair) {
+        clairNotes.push({ t: startSec, end: endSec, n: pitch, vel: velocity });
+        continue;
+      }
+      this.oscillatorNote(pitch, velocity, t0 + startSec, t0 + endSec);
     }
 
+    if (viaClair) this.playThroughClair(clairNotes, t0);
     this.totalDuration = offsetSeconds + maxEndTime;
-    this.startTime = this.ctx.currentTime;
+    this.startTime = t0;
     this.state = 'playing';
     this.notify();
     this.startAnimationLoop();
+  }
+
+  /** Clair, or the oscillators for this run's notes if it can't start. */
+  private playThroughClair(notes: { t: number; end: number; n: number; vel: number }[], t0: number) {
+    const run = ++this.run, ctx = this.ctx!;
+    playClair(ctx, notes, { patch: bank.Clearwater, when: t0, destination: this.gainNode!, gain: 4 })
+      .then((h) => { if (run === this.run && this.ctx === ctx) this.clair = h; else h.stop(); })
+      .catch((e) => {
+        if (run !== this.run || this.ctx !== ctx) return;
+        console.warn('Clair is unavailable here: the oscillators play instead', e);
+        const now = ctx.currentTime;
+        for (const n of notes) if (t0 + n.end > now) this.oscillatorNote(n.n, n.vel, Math.max(now, t0 + n.t), t0 + n.end);
+      });
+  }
+
+  /** A triangle oscillator note, from `start` to `end` on the context's clock. */
+  private oscillatorNote(pitch: number, velocity: number, start: number, end: number) {
+    const ctx = this.ctx!;
+    const osc = ctx.createOscillator();
+    const noteGain = ctx.createGain();
+
+    // Frequency from MIDI note
+    osc.frequency.value = 440 * Math.pow(2, (pitch - 69) / 12);
+    osc.type = 'triangle';
+
+    // Velocity envelope
+    const vol = (velocity / 127) * 0.8;
+    noteGain.gain.setValueAtTime(0, start);
+    noteGain.gain.linearRampToValueAtTime(vol, start + 0.005);
+    noteGain.gain.setValueAtTime(vol * 0.7, end - 0.01);
+    noteGain.gain.linearRampToValueAtTime(0, end);
+
+    osc.connect(noteGain);
+    noteGain.connect(this.gainNode!);
+
+    osc.start(start);
+    osc.stop(end + 0.01);
+
+    this.scheduledNodes.push(osc);
   }
 
   pause() {
@@ -183,6 +209,9 @@ export class PlaybackEngine {
       try { osc.stop(); } catch { /* already stopped */ }
     }
     this.scheduledNodes = [];
+    this.run++;   // a Clair still starting for this run stops when it arrives
+    this.clair?.stop();
+    this.clair = null;
     // Cancel any pending MIDI sends and silence notes already sounding.
     for (const t of this.midiTimers) clearTimeout(t);
     this.midiTimers = [];
