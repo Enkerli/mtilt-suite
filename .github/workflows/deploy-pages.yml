@@ -14,6 +14,9 @@ name: Deploy site to GitHub Pages
 # The same tree also goes to https://www.mtilt.ca (the `mtilt-ca` job), the suite's
 # own host, once its FTP secrets exist; until then that job is skipped and says
 # so. docs/HOSTING.md has the plan and the steps.
+#
+# refresh-downloads.yml also starts it whenever enkerli-juce publishes new
+# installers, so the Download section never lags the downloads folder.
 
 on:
   push:
@@ -76,6 +79,9 @@ jobs:
           curl -fsSL --connect-timeout 45 --max-time 120 --retry 5 --retry-delay 10 --retry-all-errors "${{ vars.MTILT_SITE_URL || 'https://www.mtilt.ca' }}/downloads/latest.json" -o docs/downloads.json \
             && echo "listing $(jq '.files | length' docs/downloads.json) installers" \
             || { rm -f docs/downloads.json; echo "no installers list on www.mtilt.ca yet; the Download section shows its pending text"; }
+          # Which list this deploy drew from, for refresh-downloads.yml: it redeploys
+          # when www.mtilt.ca/downloads/latest.json says something newer.
+          jq -r '.generated // "none"' docs/downloads.json > docs/downloads-stamp.txt 2>/dev/null || echo none > docs/downloads-stamp.txt
       - name: Build site from docs/site.md
         run: node docs/build-site.mjs
       # Last, so it covers every page the steps above wrote. Every Enkerli site

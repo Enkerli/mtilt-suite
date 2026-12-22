@@ -1,0 +1,64 @@
+# Redeploys the site when enkerli-juce has published new installers, so the
+# landing page's Download section (drawn at deploy time from
+# www.mtilt.ca/downloads/latest.json) never lags the downloads folder.
+#
+# enkerli-juce can't start a workflow here without a personal token, so this
+# looks every quarter of an hour instead (GitHub may start it some minutes
+# late), a few minutes after enkerli-juce's sync-installers.yml: it compares
+# the list's "generated" time with downloads-stamp.txt, which each deploy
+# writes beside the page, and starts deploy-pages.yml when they differ.
+# Run it now from the Actions tab or with
+# `gh workflow run refresh-downloads.yml -R Enkerli/mtilt-suite`.
+name: Refresh the Download section
+
+on:
+  schedule:
+    - cron: '11,26,41,56 * * * *'
+  workflow_dispatch:
+  push:
+    paths:
+      - .github/workflows/refresh-downloads.yml
+
+permissions:
+  contents: read
+  actions: write   # to start deploy-pages.yml
+
+concurrency:
+  group: refresh-downloads
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      SITE_URL: ${{ vars.MTILT_SITE_URL || 'https://www.mtilt.ca' }}
+    steps:
+      - name: Compare the downloads list with what the site was built from
+        run: |
+          set -euo pipefail
+          # The shared host can be slow to answer a new connection; wait and retry
+          # (as deploy-pages.yml does). If it still doesn't answer, look next time.
+          c=(curl -fsSL --connect-timeout 45 --max-time 120 --retry 5 --retry-delay 10 --retry-all-errors)
+          if ! "${c[@]}" "$SITE_URL/downloads/latest.json" -o latest.json; then
+            echo "::notice::$SITE_URL/downloads/latest.json didn't answer; looking again next time"; exit 0
+          fi
+          want="$(jq -r '.generated // empty' latest.json)"
+          [ -n "$want" ] || { echo "::warning::latest.json has no generated time"; exit 0; }
+          have="$("${c[@]}" "$SITE_URL/downloads-stamp.txt" 2>/dev/null | head -1 || true)"
+          echo "downloads list generated $want; the site was built from ${have:-an unknown list}"
+          if [ "$want" = "$have" ]; then echo "The Download section is current."; exit 0; fi
+
+          # Leave a deploy that is going, or one started in the last half hour
+          # (the host may simply be slow to show it), to finish first.
+          since="$(date -u -d '-30 min' +%Y-%m-%dT%H:%M:%SZ)"
+          recent="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/deploy-pages.yml/runs?branch=main&per_page=5" \
+            --jq "[.workflow_runs[] | select(.status != \"completed\" or .created_at > \"$since\")] | length")"
+          if [ "$recent" -gt 0 ]; then echo "A deploy is going or just ran; looking again next time."; exit 0; fi
+
+          if [ "$GITHUB_REF" != refs/heads/main ]; then
+            echo "Would redeploy the site (not on main, so not doing it)."; exit 0
+          fi
+          gh api -X POST "repos/$GITHUB_REPOSITORY/actions/workflows/deploy-pages.yml/dispatches" -f ref=main
+          echo "Started deploy-pages.yml to redraw the Download section."
