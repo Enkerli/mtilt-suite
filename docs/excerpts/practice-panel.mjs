@@ -22,6 +22,7 @@ import {
   chordAt, parseChord, nearestIn, chordScale, spell, prefersFlats,
 } from "./practice.mjs";
 import { parseUPI } from "../../packages/upi/src/index.js";
+import { GLYPHS, STAFF_SPACE, STEM, ENGRAVING } from "./staff-glyphs.mjs";
 
 const STEPS = [["0.25", "sixteenths"], ["0.3333333333", "triplet eighths"], ["0.5", "eighths"]];
 const KEYS = "awsedftgyhujkolp;";   // the computer keyboard, from C: white keys on the home row, black above
@@ -53,6 +54,8 @@ function addStyles() {
 .pr input[type=text] { font: inherit; min-height: 36px; padding: 4px 10px; border-radius: 8px; border: 1px solid var(--border-strong); background: var(--bg); color: var(--ink); }
 .pr output { font: 600 14px var(--mono); color: var(--ink); min-width: 3.5ch; }
 .pr-iso, .pr-staff { width: 100%; display: block; margin-top: 8px; border-radius: 10px; background: var(--vp-plot); border: 1px solid var(--border); }
+.pr-views { display: flex; gap: 8px; align-items: flex-start; } .pr-views > .pr-grid { flex: 1 1 auto; min-width: 0; }
+.pr-views.pr-under { flex-direction: column; align-items: stretch; } .pr-views .pr-iso { margin-top: 0; flex: 0 0 auto; }
 .pr-iso { height: 200px; touch-action: manipulation; } .pr-staff { height: 230px; }
 .pr-grid { width: 100%; height: 260px; display: block; border-radius: 10px; background: var(--vp-plot); border: 1px solid var(--border); touch-action: manipulation; }
 .pr-say { min-height: 1.4em; color: var(--ink); font-size: 14px; margin: 6px 0; }
@@ -83,7 +86,7 @@ export function mountPractice(root, { getTake = () => null, keepTake = null, sav
     source: "melody", bpm: 84, click: true, hearLine: true, mode: "along", phraseBars: 0, lean: 35, iStart: false, keepTrading: true,
     beat: false, step: "0.5", strength: 100, pocket: false, scale: false, hints: true, follow: true, hearMine: true, offsetMs: 0,
     role: "lead", chart: "Dm7 | G7 | Cmaj7 | A7", rhythm: "", replyWith: "scale",
-    showGrid: false, gridLayout: "exquis", showStaff: false, keyboard: false,
+    showGrid: false, gridLayout: "exquis", gridPlace: "side", showStaff: false, keyboard: false,
     relaySolo: "bass", relayShift: false, relayFill: false, relayBorrow: false, relayBed: false, relayBand: true, keepVocabulary: false, ...read("tp-practice", {}),
   };
   if (!STEPS.some(([v]) => v === settings.step)) settings.step = "0.5";
@@ -151,7 +154,7 @@ export function mountPractice(root, { getTake = () => null, keepTake = null, sav
       check("pocket", "with my learned timing", settings.pocket, "The beat's target leans to where your taught feel puts each step"),
       check("scale", "Chord scale", settings.scale, "Brings pitches to the nearest note of each chord's scale, after any timing move"),
       check("hints", "Hints", settings.hints, "One possible hearing of the differences"), check("follow", "Let the line follow my changes", settings.follow)),
-    $.grid,
+    $.views = el("div", { class: "pr-views", id: id("views") }, $.grid, $.iso),
     el("div", { class: "row", "aria-hidden": "true" },
       el("span", { class: "pr-key" }, el("span", { class: "pr-sw", style: "background: var(--vp-note)" }), "the line, or the call"),
       el("span", { class: "pr-key" }, el("span", { class: "pr-sw", style: "background: var(--vp-cc)" }), "what you played (◆ your own)"),
@@ -159,8 +162,9 @@ export function mountPractice(root, { getTake = () => null, keepTake = null, sav
     el("div", { class: "row" }, el("span", { class: "lab-hint", text: "Also show the line" }),
       hasGrids ? check("showGrid", "on the grid", settings.showGrid, "The player's grid, as on a controller: the note to play now lit, the next one ringed, what you hold dotted") : null,
       hasGrids ? select("gridLayout", "Layout", Object.entries(VP().GRIDS).map(([k, L]) => [k, L.name]), settings.gridLayout) : null,
+      hasGrids ? select("gridPlace", "standing", [["side", "upright, beside the roll"], ["under", "lying, under the roll"]], settings.gridPlace) : null,
       check("showStaff", "on a Grand Staff", settings.showStaff, "Treble and bass staves, the notes placed in time, your notes ringed beside the line's")),
-    $.iso, $.staff,
+    $.staff,
     el("div", { class: "row" }, $.input, check("keyboard", "Computer keyboard too", settings.keyboard, "Off: only MIDI is heard. On: A to K play, with W E T Y U for the black keys, Z and X for the octave, Shift for an accent")),
     $.say, $.hearingBox,
     el("div", { class: "row", id: id("ex-acts"), hidden: true },
@@ -718,9 +722,24 @@ export function mountPractice(root, { getTake = () => null, keepTake = null, sav
     const s = shown(), held = [...open.keys()];
     const want = [...new Set([...s.ref, ...s.mine, ...s.live].map((n) => n.pitch).concat(held))];
     const key = `${settings.gridLayout}|${[...new Set(s.ref.map((n) => n.pitch))].sort((a, b) => a - b).join(",")}`;
-    if (key !== isoKey || (isoLayout && want.some((p) => !isoLayout.cells.some((c) => c.n === p)))) { isoLayout = VP().gridLayout(settings.gridLayout, want); isoKey = key; }
-    const L = isoLayout, W0 = cv.clientWidth || 600;
-    const { g, W, H } = fitCanvas(cv, Math.round(Math.max(120, Math.min(320, W0 * VP().gridRatio(L)))));
+    const side = settings.gridPlace !== "under";
+    $.views.classList.toggle("pr-under", !side);
+    const keyNow = `${key}|${side}`;
+    if (keyNow !== isoKey || (isoLayout && want.some((p) => !isoLayout.cells.some((c) => c.n === p)))) { isoLayout = VP().gridLayout(settings.gridLayout, want, { upright: side }); isoKey = keyNow; }
+    const L = isoLayout, ratio = VP().gridRatio(L);
+    let Hs;
+    if (side) {
+      // upright beside the roll: as tall as the roll or a little more, never wider than two fifths of the room
+      const room = $.views.clientWidth || 800;
+      let w = Math.round(Math.max(340, ($.grid.clientHeight || 260)) / ratio);
+      w = Math.min(w, Math.round(room * 0.4));
+      cv.style.width = `${w}px`;
+      Hs = Math.round(w * ratio);
+    } else {
+      cv.style.width = "";
+      Hs = Math.round(Math.max(120, Math.min(320, (cv.clientWidth || 600) * ratio)));
+    }
+    const { g, W, H } = fitCanvas(cv, Hs);
     if (!g) return;
     const C = themed(cv), { R, at: pos } = VP().gridGeometry(L, W, H), f = lineFocus(s.ref, s.beats), mine = new Set([...s.live.map((n) => n.pitch), ...held]);
     const inLine = new Set(s.ref.map((n) => n.pitch)), played = new Set(s.mine.map((n) => n.pitch));
@@ -759,85 +778,116 @@ export function mountPractice(root, { getTake = () => null, keepTake = null, sav
     if (best && bd < isoHit.R * 1.1) audition([{ start: 0, len: 0.6, pitch: best.n, vel: 92 }], "line");
   });
 
-  // The Grand Staff: treble and bass, middle C between them on its own ledger line. Notes sit where they fall
-  // in time (as on the roll), heads filled below two beats, with a faint line for how long each lasts; no
-  // beams or rests, so what you see is when and which. Spelling follows each chord's key; accidentals last the bar.
+  // The Grand Staff: treble and bass, engraved with Bravura's shapes (staff-glyphs.mjs). A note from middle C
+  // up sits on the treble staff (C4 on a ledger below it), anything lower on the bass. Notes line up on the
+  // beat (the guide's step when Beat is on, else sixteenths) and sit where they fall in the bar, so the
+  // staff and the roll agree; heads are black below two beats, open from two, whole from four, with no beams,
+  // ties or rests. Spelling follows each chord's key, and an accidental lasts the bar.
+  const glyphPaths = new Map();
+  function glyph(g, name, x, y, k, color, sx = 1, sy = 1) {
+    if (typeof Path2D !== "function") return;
+    let p = glyphPaths.get(name);
+    if (!p) { p = new Path2D(GLYPHS[name].d); glyphPaths.set(name, p); }
+    g.save(); g.translate(x, y); g.scale(k * sx, -k * sy); g.fillStyle = color; g.fill(p); g.restore();
+  }
   function drawStaff() {
     const cv = $.staff;
     cv.hidden = !settings.showStaff;
     if (cv.hidden || !line) return;
-    const { g, W, H } = fitCanvas(cv);
+    const W0 = cv.clientWidth || 600, sp = Math.max(7, Math.min(10, W0 / 70)), H0 = Math.round(22 + 17.5 * sp);
+    const { g, W, H } = fitCanvas(cv, H0);
     if (!g) return;
-    const C = themed(cv), s = shown(), beats = s.beats;
+    const C = themed(cv), s = shown(), beats = s.beats, k = sp / STAFF_SPACE, E = ENGRAVING;
     g.clearRect(0, 0, W, H);
     if (kind() === "groove") {
       g.fillStyle = C.muted; g.font = "13px system-ui, sans-serif"; g.textBaseline = "middle";
       g.fillText("A groove has no staff here: the roll and the grid show it.", 12, H / 2); g.textBaseline = "alphabetic";
       return;
     }
-    // Treble from E4 to F5 (steps 37 to 45), bass from G2 to A3 (25 to 33), four spaces apart; a note from
-    // middle C up sits on the treble staff (C4 on a ledger below it), anything lower on the bass.
-    const sp = Math.max(6, Math.min(12, (H - 26) / 19)), topT = 24 + 3 * sp, topB = topT + 8 * sp;
-    const y = (step, treble = step >= 35) => treble ? topT + (45 - step) * (sp / 2) : topB + (33 - step) * (sp / 2);
-    const left = 52, x = (b) => left + 10 + (b / beats) * (W - left - 20), yTop = y(45, true), yBot = y(25, false);
-    g.strokeStyle = C.muted; g.lineWidth = 1;
-    for (let st = 37; st <= 45; st += 2) { g.beginPath(); g.moveTo(left - 8, y(st, true)); g.lineTo(W - 8, y(st, true)); g.stroke(); }
-    for (let st = 25; st <= 33; st += 2) { g.beginPath(); g.moveTo(left - 8, y(st, false)); g.lineTo(W - 8, y(st, false)); g.stroke(); }
-    g.lineWidth = 2; g.beginPath(); g.moveTo(left - 8, yTop); g.lineTo(left - 8, yBot); g.stroke();
-    // a bracket joining the staves, as a brace would
-    g.lineWidth = 3; g.beginPath(); g.moveTo(left - 13, yTop); g.lineTo(left - 13, yBot); g.stroke(); g.lineWidth = 1;
-    g.fillStyle = C.ink; g.textBaseline = "alphabetic";
-    g.font = `${sp * 4.4}px "Apple Symbols", "Noto Music", "Bravura Text", serif`; g.fillText("𝄞", left - 6, y(37, true) + sp * 1.05);
-    g.font = `${sp * 3.2}px "Apple Symbols", "Noto Music", "Bravura Text", serif`; g.fillText("𝄢", left - 6, y(33, false) + sp * 1.55);
-    for (let b = 0; b <= beats + 1e-9; b++) {
-      const barline = b % line.beatsPerBar === 0;
-      if (!barline && !settings.beat) continue;
-      g.strokeStyle = barline ? C.muted : C.grid; g.lineWidth = barline ? 1.2 : 0.6; g.globalAlpha = barline ? 1 : 0.5;
-      for (const [a, z] of [[45, 37], [33, 25]]) { const tr = a === 45; g.beginPath(); g.moveTo(x(b), y(a, tr)); g.lineTo(x(b), y(z, tr)); g.stroke(); }
-      g.globalAlpha = 1;
+    // Vertical: chord names, room for two ledgers, the treble staff, four and a half spaces, the bass staff.
+    const topT = 20 + 2.5 * sp, topB = topT + 8.5 * sp;
+    const y = (step, treble) => treble ? topT + (45 - step) * (sp / 2) : topB + (33 - step) * (sp / 2);
+    const yTop = y(45, true), yBot = y(25, false);
+    // Horizontal: brace, system line, clefs, time signature, then the bars.
+    const braceS = (10.5 + 2) / 4, braceW = GLYPHS.brace.w * k * braceS * 0.8, xs = 4 + braceW + 3;   // the brace spans both staves
+    const xClef = xs + 0.8 * sp, xTime = xClef + (GLYPHS.gClef.w * k) + 0.7 * sp;
+    const top = String(line.beatsPerBar), timeW = Math.max(...[...top, "4"].map((d) => GLYPHS[`time${d}`].w)) * k * top.length;
+    const x0 = xTime + timeW + 1.4 * sp, x1 = W - 6 - 1.2 * sp;
+    const x = (b) => x0 + (b / beats) * (x1 - x0);
+    const q = settings.beat ? stepBeats() : 0.25, snap = (b) => Math.min(beats - q, Math.max(0, Math.round(b / q) * q));
+    // staff lines, system line, brace, clefs, time signature
+    g.fillStyle = C.ink;
+    const hline = (yy, xa, xb, t) => g.fillRect(xa, yy - (t * sp) / 2, xb - xa, t * sp);
+    for (let st = 37; st <= 45; st += 2) hline(y(st, true), xs, W - 6, E.staffLine);
+    for (let st = 25; st <= 33; st += 2) hline(y(st, false), xs, W - 6, E.staffLine);
+    g.fillRect(xs - (E.thinBarline * sp) / 2, yTop, E.thinBarline * sp, yBot - yTop);
+    g.fillRect(W - 6 - E.thinBarline * sp, yTop, E.thinBarline * sp, y(37, true) - yTop);
+    g.fillRect(W - 6 - E.thinBarline * sp, y(33, false), E.thinBarline * sp, yBot - y(33, false));
+    glyph(g, "brace", 4, yBot, k, C.ink, braceS * 0.8, (yBot - yTop) / sp / 4);
+    glyph(g, "gClef", xClef, y(39, true), k, C.ink);
+    glyph(g, "fClef", xClef, y(31, false), k, C.ink);
+    const numeral = (digits, xx, yy) => { let at = xx; for (const d of digits) { glyph(g, `time${d}`, at, yy, k, C.ink); at += GLYPHS[`time${d}`].w * k; } };
+    for (const tr of [true, false]) { numeral(top, xTime, y(tr ? 43 : 31, tr)); numeral("4", xTime + (timeW - GLYPHS.time4.w * k) / 2, y(tr ? 39 : 27, tr)); }
+    // barlines (just before each bar's first beat) and the beats, faintly, when Beat is on
+    for (let b = 0; b <= beats + 1e-9; b += settings.beat ? q : line.beatsPerBar) {
+      const bar = Math.abs(b / line.beatsPerBar - Math.round(b / line.beatsPerBar)) < 1e-9;
+      if (b < 1e-9 || b > beats - 1e-9) continue;
+      const xx = x(b) - (bar ? 0.9 * sp : 0);
+      if (bar) { g.fillStyle = C.ink; g.fillRect(xx, yTop, E.thinBarline * sp, y(37, true) - yTop); g.fillRect(xx, y(33, false), E.thinBarline * sp, yBot - y(33, false)); }
+      else { g.fillStyle = C.grid; g.globalAlpha = 0.5; g.fillRect(xx, yTop, 1, yBot - yTop); g.globalAlpha = 1; }
     }
-    g.font = "600 12px system-ui, sans-serif"; g.fillStyle = C.ink;
-    for (const c of line.chords) if (c.start < beats) g.fillText(c.name, x(c.start) + 3, 14);
+    g.font = "600 12px system-ui, sans-serif"; g.fillStyle = C.ink; g.textBaseline = "alphabetic";
+    for (const c of line.chords) if (c.start < beats) g.fillText(c.name, x(snap(c.start)), 14);
     const fallback = line.chords[0]?.name;
-    const placeOfNote = (n) => {
-      const sp_ = spell(n.pitch, prefersFlats(chordAt(line.chords, ((n.start % beats) + beats) % beats)?.name || fallback));
-      return sp_;
-    };
-    const heads = (list, mode, color) => {
-      const marks = new Map();                      // accidentals in force: "bar|step" → acc
-      for (const n of [...list].sort((a, b) => a.start - b.start)) {
-        const st0 = ((n.start % beats) + beats) % beats, w = placeOfNote(n), treble = n.pitch >= 60, xx = x(st0), yy = y(w.step, treble), bar = Math.floor(st0 / line.beatsPerBar);
-        // ledger lines, between the note and its staff
-        g.strokeStyle = C.muted; g.lineWidth = 1;
-        const [lo, hi] = treble ? [37, 45] : [25, 33], ledgers = [];
-        for (let st = hi + 2; st <= w.step; st += 2) ledgers.push(st);
-        for (let st = lo - 2; st >= w.step; st -= 2) ledgers.push(st);
-        if (mode !== "ring") for (const st of ledgers) { g.beginPath(); g.moveTo(xx - sp * 1.1, y(st, treble)); g.lineTo(xx + sp * 1.1, y(st, treble)); g.stroke(); }
-        // how long it lasts
-        if (mode === "fill") { g.strokeStyle = color; g.globalAlpha = 0.3; g.lineWidth = Math.max(2, sp * 0.3); g.beginPath(); g.moveTo(xx + sp * 0.6, yy); g.lineTo(Math.min(x(st0 + n.len), W - 8), yy); g.stroke(); g.globalAlpha = 1; }
-        // accidental, when this bar needs one
-        const k = `${bar}|${w.step}`, had = marks.has(k) ? marks.get(k) : 0;
-        if (w.acc !== had && mode !== "ring") { g.fillStyle = color; g.font = `${sp * 1.6}px system-ui, sans-serif`; g.textAlign = "right"; g.fillText(w.acc > 0 ? "♯" : w.acc < 0 ? "♭" : "♮", xx - sp * 0.75, yy + sp * 0.55); g.textAlign = "left"; }
-        marks.set(k, w.acc);
-        // the head
-        g.save(); g.translate(xx, yy); g.rotate(-0.35);
-        g.beginPath(); g.ellipse(0, 0, sp * (mode === "ring" ? 0.95 : 0.62), sp * (mode === "ring" ? 0.72 : 0.45), 0, 0, 2 * Math.PI);
-        if (mode === "fill" && n.len < 1.9) { g.fillStyle = color; g.fill(); } else { g.strokeStyle = color; g.lineWidth = mode === "ring" ? 2 : 1.6; g.stroke(); }
-        g.restore();
-        // the stem
-        if (mode === "fill" && n.len < 3.9) {
-          const up = w.step < (treble ? 41 : 29), sx = xx + (up ? sp * 0.58 : -sp * 0.58);
-          g.strokeStyle = color; g.lineWidth = 1.2; g.beginPath(); g.moveTo(sx, yy); g.lineTo(sx, yy + (up ? -3.5 : 3.5) * sp); g.stroke();
+    const written = (n) => spell(n.pitch, prefersFlats(chordAt(line.chords, ((n.start % beats) + beats) % beats)?.name || fallback));
+    const headW = GLYPHS.noteheadBlack.w * k;
+    // One voice's notes: stacked by staff and place, each stack with one stem.
+    const voice = (list, color, mode = "full") => {
+      const marks = new Map(), stacks = new Map();
+      for (const n of list) {
+        const at = snap(((n.start % beats) + beats) % beats), w = written(n), treble = n.pitch >= 60, key = `${treble}|${at}`;
+        if (!stacks.has(key)) stacks.set(key, { at, treble, notes: [] });
+        stacks.get(key).notes.push({ n, w });
+      }
+      for (const st of [...stacks.values()].sort((a, b) => a.at - b.at)) {
+        const notes = st.notes.sort((a, b) => a.w.step - b.w.step), xx = x(st.at), mid = st.treble ? 41 : 29;
+        const len = Math.max(...notes.map((o) => o.n.len)), head = len >= 3.9 ? "noteheadWhole" : len >= 1.9 ? "noteheadHalf" : "noteheadBlack";
+        const up = notes.reduce((a, o) => a + o.w.step, 0) / notes.length < mid;
+        let prev = null;
+        for (const o of notes) {
+          const yy = y(o.w.step, st.treble), [lo, hi] = st.treble ? [37, 45] : [25, 33];
+          // a second (the next step up) goes to the stem's other side
+          const side = prev != null && o.w.step - prev.step === 1 && !prev.flipped ? (up ? headW : -headW) : 0;
+          o.flipped = side !== 0; prev = { step: o.w.step, flipped: o.flipped };
+          const hx = xx + side, hw = head === "noteheadWhole" ? GLYPHS.noteheadWhole.w * k : headW;
+          if (mode !== "ring") {
+            g.fillStyle = C.ink;
+            for (let s2 = hi + 2; s2 <= o.w.step; s2 += 2) hline(y(s2, st.treble), hx - E.ledgerExtension * sp, hx + hw + E.ledgerExtension * sp, E.ledger);
+            for (let s2 = lo - 2; s2 >= o.w.step; s2 -= 2) hline(y(s2, st.treble), hx - E.ledgerExtension * sp, hx + hw + E.ledgerExtension * sp, E.ledger);
+            const key = `${Math.floor(st.at / line.beatsPerBar)}|${o.w.step}`, had = marks.has(key) ? marks.get(key) : 0;
+            if (o.w.acc !== had) { const a = o.w.acc > 0 ? "sharp" : o.w.acc < 0 ? "flat" : "natural"; glyph(g, a, hx - GLYPHS[a].w * k - 0.25 * sp, yy, k, color); }
+            marks.set(key, o.w.acc);
+            glyph(g, head, hx, yy, k, color);
+          } else {
+            // your note: an open head, larger, around where you played it
+            glyph(g, "noteheadHalf", hx - headW * 0.2, yy, k, color, 1.4, 1.4);
+          }
+        }
+        if (mode !== "ring" && head !== "noteheadWhole") {
+          const ys = notes.map((o) => y(o.w.step, st.treble)), from = up ? Math.max(...ys) : Math.min(...ys), to = up ? Math.min(...ys) - 3.5 * sp : Math.max(...ys) + 3.5 * sp;
+          const sx = up ? xx + STEM.up[0] * sp - E.stem * sp : xx + STEM.down[0] * sp;
+          const a = STEM.up[1] * sp, [ya, yb] = up ? [to, from - a] : [from + a, to];
+          g.fillStyle = color; g.fillRect(sx, ya, E.stem * sp, yb - ya);
         }
       }
     };
-    heads(s.ref, "fill", C.call);
-    heads(s.partner, "fill", C.reply);
-    heads(s.mine, "ring", C.mine);
-    g.globalAlpha = 0.55; heads(s.live, "fill", C.mine); g.globalAlpha = 1;
-    const at = posNow(beats);
-    if (at != null) { g.strokeStyle = C.accent; g.lineWidth = 2; g.beginPath(); g.moveTo(x(at), yTop - sp * 2); g.lineTo(x(at), yBot + sp * 2); g.stroke(); }
-    cv.setAttribute("aria-label", `The line on a Grand Staff: ${[...s.ref].sort((a, b) => a.start - b.start).map((n) => placeOfNote(n).name).join(", ")}.`);
+    voice(s.ref, C.ink);
+    voice(s.partner, C.reply);
+    voice(s.mine, C.mine, "ring");
+    g.globalAlpha = 0.6; voice(s.live, C.mine); g.globalAlpha = 1;
+    const now = posNow(beats);
+    if (now != null) { g.fillStyle = C.accent; g.fillRect(x(now) + headW / 2 - 1, yTop - 1.5 * sp, 2, yBot - yTop + 3 * sp); }
+    cv.setAttribute("aria-label", `The line on a Grand Staff: ${[...s.ref].sort((a, b) => a.start - b.start).map((n) => written(n).name).join(", ")}.`);
   }
   function describe() {
     const what = kind() === "groove" ? "groove" : ROLES[role()].toLowerCase();
@@ -911,6 +961,7 @@ export function mountPractice(root, { getTake = () => null, keepTake = null, sav
   for (const k of ["click", "hearLine", "beat", "pocket", "scale", "follow", "hearMine", "iStart", "keepTrading"]) on(k, () => { settings[k] = $[k].checked; keep(); refresh(); });
   for (const k of ["showGrid", "showStaff"]) if ($[k]) on(k, () => { settings[k] = $[k].checked; keep(); draw(); });
   if ($.gridLayout) on("gridLayout", () => { settings.gridLayout = $.gridLayout.value; keep(); isoKey = ""; draw(); });
+  if ($.gridPlace) on("gridPlace", () => { settings.gridPlace = $.gridPlace.value; keep(); isoKey = ""; draw(); });
   on("keyboard", () => { settings.keyboard = $.keyboard.checked; keep(); showInputs(); });
   on("hints", () => { settings.hints = $.hints.checked; keep(); if (!settings.hints) showHearing(null); refresh(); });
   on("step", () => { settings.step = $.step.value; keep(); refresh(); });

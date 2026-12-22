@@ -24,6 +24,7 @@ HTMLCanvasElement.prototype.getContext = function () {
   return new Proxy(calls, { get: (o, k) => (k in o ? o[k] : k === "fill" || k === "stroke" ? () => drawn.set(cv.id, (drawn.get(cv.id) || 0) + 1) : k === "fillText" ? (t) => texts.set(cv.id, [...(texts.get(cv.id) || []), String(t)]) : () => {}), set: (o, k, v) => { o[k] = v; return true; } });
 };
 
+globalThis.Path2D = class { constructor(d) { this.d = d; } };
 let root, panel, audio;
 const $ = (id) => root.querySelector(`#pr-${id}`);
 const tick = (k, on = true) => { $(k).checked = on; $(k).dispatchEvent(new Event("change")); };
@@ -60,13 +61,12 @@ describe("the grid and the Grand Staff, each optional", () => {
     expect($("iso").hidden).toBe(true);
   });
 
-  it("draws the line on a Grand Staff, spelled, with the clefs and the chords", () => {
+  it("draws the line on a Grand Staff, spelled, with the chords over it", () => {
     mount();
     tick("showStaff");
     expect($("staff").hidden).toBe(false);
     expect(drawn.get("pr-staff")).toBeGreaterThan(4);
     const t = texts.get("pr-staff").join(" ");
-    expect(t).toContain("𝄞"); expect(t).toContain("𝄢");
     const line = panel.state().line;
     for (const c of line.chords) expect(t).toContain(c.name);
     expect($("staff").getAttribute("aria-label")).toMatch(/^The line on a Grand Staff: [A-G]/);
@@ -85,6 +85,12 @@ describe("the grid and the Grand Staff, each optional", () => {
     expect(drawn.get("pr-iso")).toBeGreaterThan(10);
     const names = panel.state().line.notes.map((n) => n.pitch);
     expect($("iso").getAttribute("aria-label")).toMatch(/^The line on the grid \(Hex, Exquis \(thirds\)\): /);
+    expect($("gridPlace").value).toBe("side");
+    expect($("iso").style.width).toMatch(/px$/);                 // upright, beside the roll
+    expect($("views").contains($("iso"))).toBe(true);
+    $("gridPlace").value = "under"; $("gridPlace").dispatchEvent(new Event("change"));
+    expect($("views").classList.contains("pr-under")).toBe(true);
+    expect($("iso").style.width).toBe("");
     expect(texts.get("pr-iso")).toContain("1");          // the order, while stopped
     $("gridLayout").value = "fourths"; $("gridLayout").dispatchEvent(new Event("change"));
     expect($("iso").getAttribute("aria-label")).toMatch(/Square, in fourths/);
