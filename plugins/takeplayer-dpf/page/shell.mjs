@@ -79,6 +79,16 @@ export function createShell(bridge, { timeoutMs = 20000 } = {}) {
       }
       return out;
     },
+    /** The score-line models GloriArp keeps in the library (style-model, score-line-model), for Practise: [{ title, text }]. */
+    async libraryScoreModels() {
+      const list = await ask("enkerliLibraryList", { formats: ["score-line-model"] }, "enkerliLibrary");
+      const out = [];
+      for (const it of list.items || []) {
+        const got = await ask("enkerliLibraryLoad", { file: it.file }, "enkerliLibraryItem", (p) => p.file === it.file);
+        if (typeof got.text === "string") out.push({ title: it.title || it.file, text: got.text });
+      }
+      return out;
+    },
     /** A new item in the library (never replacing one); resolves with the shell's answer, { file, ok, error? }. */
     saveItem: (file, text) => ask("enkerliLibrarySave", { file, text }, "enkerliLibrarySaved", (p) => p.file === file),
     /** Every item in the library as it is now (summaries, no payloads), or every item in its trash. */

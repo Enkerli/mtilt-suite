@@ -546,6 +546,29 @@ export function rhythmCall({ chords, bars, beatsPerBar = 4, role = "lead", steps
 const NAMES = ["C", "C♯", "D", "E♭", "E", "F", "F♯", "G", "A♭", "A", "B♭", "B"];
 const KIT = { 35: "kick", 36: "kick", 37: "rim", 38: "snare", 39: "clap", 40: "snare", 42: "hat", 44: "pedal hat", 46: "open hat", 41: "low tom", 43: "low tom", 45: "mid tom", 47: "mid tom", 48: "high tom", 50: "high tom", 49: "crash", 51: "ride" };
 /** A note's name for a musicker: "A♭4", or a kit piece for drums. */
+// ── Spelling, for the Grand Staff ──
+const FLAT_ROOTS = new Set([5, 10, 3, 8, 1, 6]);        // F, B♭, E♭, A♭, D♭, G♭ (major): their keys spell with flats
+const FLAT_MINOR = new Set([2, 7, 0, 5, 10, 3]);        // D, G, C, F, B♭, E♭ (minor): relatives of those
+/** Whether a chord's key spells with flats ("F", "B♭7", "Dm7", "Cm" do; "G7", "Am", "E" don't). */
+export function prefersFlats(name) {
+  const ch = parseChord(name);
+  if (!ch) return false;
+  if (/^[A-G][b♭]/.test(String(name))) return true;
+  const minor = ch.tones.includes(pc(ch.root + 3)) && !ch.tones.includes(pc(ch.root + 4));
+  return (minor ? FLAT_MINOR : FLAT_ROOTS).has(ch.root);
+}
+const SHARP_SPELL = [[0, 0], [0, 1], [1, 0], [1, 1], [2, 0], [3, 0], [3, 1], [4, 0], [4, 1], [5, 0], [5, 1], [6, 0]];
+const FLAT_SPELL = [[0, 0], [1, -1], [1, 0], [2, -1], [2, 0], [3, 0], [4, -1], [4, 0], [5, -1], [5, 0], [6, -1], [6, 0]];
+/**
+ * A pitch as written: its letter (0 = C … 6 = B), accidental (−1, 0, 1), octave, and `step`, its line or space
+ * counted in diatonic steps from C−1 (middle C, 60, is step 35; each line or space up is one more).
+ */
+export function spell(p, flats = false) {
+  const [letter, acc] = (flats ? FLAT_SPELL : SHARP_SPELL)[pc(p)];
+  const octave = Math.floor((p - acc) / 12) - 1;
+  return { letter, acc, octave, step: (octave + 1) * 7 + letter, name: "CDEFGAB"[letter] + (acc > 0 ? "♯" : acc < 0 ? "♭" : "") + octave };
+}
+
 export const nameOf = (p, kind = "line") => (kind === "groove" ? KIT[p] || `drum ${p}` : `${NAMES[pc(p)]}${Math.floor(p / 12) - 1}`);
 
 /**
@@ -668,3 +691,178 @@ export function guide(notes, { beat = false, step = 0.5, strength = 1, pocket = 
     return { ...n, start, pitch };
   });
 }
+
+// ── From Motifs Relay 0.5 (Alex's, CC0): pass one bar of a take round the band ──
+// A take's bar becomes a gesture: each group of near-simultaneous attacks keeps its time, length and loudness,
+// and how far its note sits above the chord's root (drums: a degree from the kit piece). Over new chords the
+// solo player takes the gesture up relative to the new roots; then the whole band shares its rhythm: melody on
+// top, keys adding shells, bass on some attacks, the kit mapping accents. "What should stay?" protects one
+// attack: its interval to the root survives even with the chord-scale guide on. Written afresh in beats.
+const DRUM_DEGREE = { 36: 0, 38: 7, 42: 3, 46: 10, 49: 0, 51: 5 };
+export const RELAY_ROLES = ["lead", "comp", "bass", "kit"];
+
+/** The take's attack groups (within 1/15 of a beat), each its strongest note or the protected one, with its degree. */
+export function relayCells(take, { chords = [], role = "lead", pin = -1 } = {}) {
+  const groups = [];
+  take.forEach((n, i) => {
+    let g = groups.at(-1);
+    const pinned = i === pin;
+    if (!g || n.start - g.start > 1 / 15) groups.push((g = { start: n.start, vel: 0 }));
+    if (pinned || (!g.pin && (n.vel || 90) >= g.vel)) {
+      const ch = parseChord(chordAt(chords, n.start)?.name), root = ch ? ch.root : 0;
+      Object.assign(g, { t: n.start, len: n.len, pitch: n.pitch, vel: n.vel || 90, pin: pinned,
+        degree: role === "kit" ? DRUM_DEGREE[n.pitch] ?? 5 : pc(n.pitch - root), drum: role === "kit" ? n.pitch : null });
+    }
+  });
+  return groups;
+}
+
+/** What a phrase looks like for borrowing: the loudest attack in each sixteenth of the bar, and its contour. */
+export function relaySignature(notes) {
+  const v = Array(16).fill(0), seq = [];
+  let last = -1;
+  for (const n of [...notes].sort((a, b) => a.start - b.start)) {
+    const i = Math.min(15, Math.round(n.start / 0.25));
+    v[i] = Math.max(v[i], (n.vel || 90) / 127);
+    if (i !== last) { seq.push(n.pitch); last = i; }
+  }
+  return { v, dir: seq.slice(1).map((p, i) => Math.sign(p - seq[i])) };
+}
+/** The remembered take most like this one (loudness by sixteenth, then contour), never this very take; or null. */
+export function closestTake(take, bank) {
+  const x = relaySignature(take.notes);
+  let best = null, cost = Infinity;
+  for (const b of bank) {
+    if (b.role === take.role && JSON.stringify(toTicks(b.notes)) === JSON.stringify(toTicks(take.notes))) continue;   // the same take, kept or not
+    const y = relaySignature(b.notes);
+    let d = x.v.reduce((s, v, i) => s + (v - y.v[i]) ** 2, 0);
+    if (take.role !== "kit" && b.role !== "kit") d += 0.22 * x.dir.reduce((s, k, i) => s + Math.abs(k - (y.dir[i] ?? 0)), 0);
+    if (d < cost) { best = b; cost = d; }
+  }
+  return best;
+}
+/** The cells with the second half borrowed from another take's cells (or its first half, moved), the protected attack kept. */
+export function borrowEnding(cells, donor) {
+  let end = donor.filter((z) => z.t >= 2).map((z) => ({ ...z, pin: false }));
+  if (!end.length) end = donor.map((z) => ({ ...z, t: z.t + 2, pin: false }));
+  const keep = cells.filter((z) => z.t < 2 || z.pin);
+  return keep.concat(end.filter((z) => keep.every((k) => Math.abs(z.t - k.t) > 0.1))).sort((a, b) => a.t - b.t);
+}
+
+/**
+ * One bar of the relay, over `chords` (beats 0–4 of that bar). `ensemble` false: the solo player alone
+ * (`solo`: lead, comp, bass or kit); true: the whole band shares the rhythm. Options as Relay has them: Beat
+ * (step, strength), Displacement (one step later, round the bar), Chord scale (never for the protected
+ * attack). Returns { parts: { lead, comp, bass, kit }, pinned: [{ t, pitch, chord }] } in beats from the bar.
+ */
+export function relayBar(cells, { chords = [], solo = "bass", ensemble = false, scale = true, beat = false, step = 0.5, strength = 1, shift = false, soft = 0.72 } = {}) {
+  const parts = { lead: [], comp: [], bass: [], kit: [] }, pinned = [], onsets = [];
+  const add = (r, t, len, pitch, vel) => parts[r].push({ start: t, len: Math.max(0.05, Math.min(len, 4 - t)), pitch, vel: clamp(Math.round(ensemble && r !== solo ? vel * soft : vel), 1, 127) });
+  let top = 68, low = 40;
+  cells.forEach((z, k) => {
+    let t = z.t;
+    if (beat) t += (Math.min(4 - step, Math.round(t / step) * step) - t) * clamp(strength, 0, 1);
+    if (shift) t = (t + step) % 4;
+    t = clamp(t, 0, 3.999);
+    const ch = parseChord(chordAt(chords, t)?.name) || parseChord("C");
+    const rel = pc(ch.root + z.degree);
+    const q = scale && !z.pin ? nearestUp(60 + rel, chordScale(ch)) : 60 + rel;
+    let hi = nearestIn(top, [pc(q)]), lo = nearestIn(low, [pc(q)]);
+    hi = hi < 60 ? hi + 12 : hi > 79 ? hi - 12 : hi;
+    lo = lo < 32 ? lo + 12 : lo > 50 ? lo - 12 : lo;
+    top = hi; low = lo;
+    if (z.pin) pinned.push({ t, pitch: hi, chord: ch.name });
+    const len = z.drum != null && z.len <= 0.21 ? 0.32 : z.len, vel = z.vel;
+    const drum = z.drum ?? (k === 0 ? 36 : z.pin ? 47 : vel > 82 ? 38 : k % 2 ? 42 : 43);
+    if (ensemble || solo === "lead") add("lead", t, clamp(len, 0.125, 1.33), hi, vel);
+    if ((!ensemble && solo === "bass") || (ensemble && (k === 0 || z.pin || k % 2 === 0))) add("bass", t, clamp(len * 0.85, 0.15, 0.875), solo === "bass" || z.pin ? lo : nearestIn(39, [ch.root]), vel + 4);
+    if ((!ensemble && solo === "comp") || (ensemble && (z.pin || k % 2 === 1))) {
+      const shell = [ch.tones[1] ?? ch.root, ch.tones[3] ?? ch.tones[0]];
+      for (const p of new Set([nearestIn(55, [shell[0]]), nearestIn(61, [shell[1]]), hi])) add("comp", t, clamp(len * 0.72, 0.17, 0.73), p, vel * (p === hi ? 0.86 : 0.7));
+    }
+    if (solo === "kit" || ensemble) add("kit", t, 0.14, drum, vel * (z.pin ? 1 : 0.86));
+    onsets.push(t);
+  });
+  if (ensemble || solo === "kit") {
+    for (let t = 0; t < 4; t += 0.5) {
+      if (t % 1 === 0) add("kit", t, 0.14, t % 2 ? 38 : 36, t % 2 ? 82 : 87);
+      if (onsets.every((o) => Math.abs(o - t) > 0.11)) add("kit", t, 0.11, 42, t % 1 ? 46 : 60);
+    }
+  }
+  if (ensemble) {
+    // Every chord in the bar gets a root and a voicing where nobody played one.
+    for (const c of chords) {
+      const ch = parseChord(c.name);
+      if (!ch || c.start >= 4) continue;
+      if (!parts.bass.some((n) => Math.abs(n.start - c.start) < 0.19)) add("bass", c.start, 0.6, nearestIn(39, [ch.root]), 94);
+      if (!parts.comp.some((n) => Math.abs(n.start - c.start) < 0.19)) for (const p of voicingOf(ch)) add("comp", c.start, 0.62, p, 63);
+    }
+  }
+  for (const r of RELAY_ROLES) parts[r].sort((a, b) => a.start - b.start || a.pitch - b.pitch);
+  return { parts, pinned, onsets };
+}
+
+/** The nearest pitch in `pcs`, the one above on a tie (as Relay pulls D♭ up to D over G7). */
+function nearestUp(pitch, pcs) {
+  for (let d = 0; d < 12; d++) { if (pcs.includes(pc(pitch + d))) return pitch + d; if (pcs.includes(pc(pitch - d))) return pitch - d; }
+  return pitch;
+}
+
+/** Guide chords: a quiet root, third and seventh under each chord, for the bars that ask for them. */
+export function guideChords(chords) {
+  const out = [];
+  for (const c of chords) {
+    const ch = parseChord(c.name);
+    if (!ch) continue;
+    for (const p of new Set([nearestIn(46, [ch.root]), nearestIn(56, [ch.tones[1] ?? ch.root]), nearestIn(61, [ch.tones[3] ?? ch.tones[2] ?? ch.root])]))
+      out.push({ start: c.start, len: c.len * 0.9, pitch: p, vel: 38 });
+  }
+  return out;
+}
+
+// ── A vocabulary of takes (Relay's "motifs-relay/1", up to 48 one-bar phrases, in its ticks) ──
+export const VOCABULARY_FORMAT = "motifs-relay/1";
+const toTicks = (ns) => ns.map((n) => [Math.round(n.start * TPQ), Math.max(1, Math.round(n.len * TPQ)), n.pitch, clamp(Math.round(n.vel || 90), 1, 127)]);
+const fromTicks = (ns) => ns.map(([t, d, p, v]) => ({ start: t / TPQ, len: d / TPQ, pitch: p, vel: v }));
+/** A remembered take as Relay writes it: one bar, its chord(s), its role, the protected attack and its breath. */
+export function vocabularyEntry({ name, role, chords, bpm, pin = -1, notes, call = [], cc = [] }) {
+  const bar = (ns) => ns.filter((n) => n.start >= 0 && n.start < 4).map((n) => ({ ...n, len: Math.min(n.len, 4 - n.start) })).sort((a, b) => a.start - b.start);
+  return { name: String(name).trim().slice(0, 54) || "A take", grid: chords.filter((c) => c.start < 4).map((c) => c.name).slice(0, 2).join(" ") || "C",
+    role, bpm: clamp(Math.round(bpm), 36, 180), pin: pin < notes.length ? pin : -1, raw: toTicks(bar(notes)), call: toTicks(bar(call)),
+    cc: cc.filter((c) => c.start >= 0 && c.start < 4).map((c) => [Math.round(c.start * TPQ), clamp(Math.round(c.value), 0, 127)]) };
+}
+/** An entry as notes in beats, with its chords spread over the bar. */
+export function fromVocabulary(e) {
+  const names = e.grid.trim().split(/\s+/);
+  return { name: e.name, role: e.role, bpm: e.bpm, pin: e.pin, notes: fromTicks(e.raw), call: fromTicks(e.call), cc: e.cc.map(([t, v]) => ({ start: t / TPQ, value: v })),
+    chords: names.map((n, i) => ({ start: (i * 4) / names.length, len: 4 / names.length, name: n })) };
+}
+/** A vocabulary from Relay's JSON or this page's: every entry checked as Relay checks it, before any is taken. */
+export function readVocabulary(text) {
+  const v = typeof text === "string" ? JSON.parse(text) : text;
+  if (v?.format !== VOCABULARY_FORMAT || !Array.isArray(v.phrases) || v.phrases.length > 48) throw new Error("That isn't a vocabulary of takes (Motifs Relay's, up to 48 phrases).");
+  const notes = (ns) => {
+    if (!Array.isArray(ns) || ns.length > 512 || !ns.every((n) => Array.isArray(n) && n.length === 4 && n.every(Number.isInteger) && n[0] >= 0 && n[1] >= 1 && n[0] + n[1] <= 4 * TPQ && n[2] >= 0 && n[2] < 128 && n[3] > 0 && n[3] < 128))
+      throw new Error("A phrase in that vocabulary has notes this can't read.");
+    if (ns.some((n, i) => i && ns[i - 1][0] > n[0])) throw new Error("A phrase in that vocabulary is out of order.");
+    return ns.map((n) => n.slice());
+  };
+  return v.phrases.map((a) => {
+    if (!a || typeof a.name !== "string" || !a.name.trim() || a.name.length > 54 || !RELAY_ROLES.includes(a.role) || !Number.isInteger(a.bpm) || a.bpm < 36 || a.bpm > 180
+      || !Number.isInteger(a.pin) || a.pin < -1 || a.pin >= (a.raw?.length ?? 0)) throw new Error("A phrase in that vocabulary has details this can't read.");
+    const g = String(a.grid || "").trim();
+    if (!g || g.includes("|") || g.split(/\s+/).length > 2 || g.split(/\s+/).some((n) => !parseChord(n))) throw new Error("A phrase in that vocabulary has chords this can't read.");
+    if (!Array.isArray(a.cc) || a.cc.length > 6001 || !a.cc.every((z) => Array.isArray(z) && z.length === 2 && z.every(Number.isInteger) && z[0] >= 0 && z[0] < 4 * TPQ && z[1] >= 0 && z[1] <= 127))
+      throw new Error("A phrase in that vocabulary has breath this can't read.");
+    return { name: a.name.trim(), grid: g, role: a.role, bpm: a.bpm, pin: a.pin, raw: notes(a.raw), call: notes(a.call || []), cc: a.cc.map((z) => z.slice()) };
+  });
+}
+/** Merges entries into a vocabulary, skipping ones already there, up to 48. */
+export function mergeVocabulary(list, more) {
+  const key = (e) => JSON.stringify([e.role, e.grid, e.raw]);
+  const seen = new Set(list.map(key)), out = list.slice();
+  let skipped = 0;
+  for (const e of more) { if (seen.has(key(e)) || out.length >= 48) { skipped++; continue; } seen.add(key(e)); out.push(e); }
+  return { list: out, skipped };
+}
+export const vocabularyJson = (list) => JSON.stringify({ format: VOCABULARY_FORMAT, phrases: list }, null, 1) + "\n";

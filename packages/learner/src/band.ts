@@ -316,6 +316,12 @@ export interface BarRequest {
   /** 0–1: the chance each part with a profile plays from it this bar ("My style"). */
   myStyle?: number;
   fill?: boolean;
+  /**
+   * Steps a musicker played this bar (0 to steps − 1). With them, the leader
+   * plays the musicker's rhythm (the kick, when the drums lead) and the
+   * others listen to it as they would to any leader, as far as Follow says.
+   */
+  heard?: readonly number[];
 }
 
 /** What a bar remembers of the one before: the keys' last voicing, the bass's last note, and the beats two bars back. */
@@ -367,6 +373,14 @@ export function planBar(req: BarRequest, profile: BandProfile | null = null, mem
   const starts = req.chords.map((_, j) => Math.round((j * N) / req.chords.length));
   for (const s of starts) B.add(s);
   const isChange = (i: number) => starts.includes(i);
+
+  // A musicker's rhythm, when one was heard: the leader takes it as its own.
+  const heard = [...new Set((req.heard ?? []).map((i) => Math.round(i)).filter((i) => i >= 0 && i < N))];
+  if (heard.length) {
+    if (leader === "bass") { B.clear(); for (const i of heard) B.add(i); }
+    else if (leader === "keys") { K.clear(); for (const i of heard) K.add(i); }
+    else kit = [...kit.filter((x) => x.p !== 36), ...heard.map((i) => ({ p: 36, i, v: 86, dev: 0 }))];
+  }
 
   if (!kit.some((x) => x.p === 36)) kit.push({ p: 36, i: 0, v: 84, dev: 0 });
   const kicks = new Set(kit.filter((x) => x.p === 36).map((x) => x.i));

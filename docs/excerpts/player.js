@@ -402,29 +402,47 @@
   // each odd row shifted half a cell right; a square grid in plain rows. right/upRight/up are semitones.
   // Lying down (as a lane) a grid is wide; standing upright (beside the lanes) it takes the shape in `tall`,
   // as a controller does on a desk. Exquis upright is the device itself: 11 rows of 6 and 5 (`short`: the
-  // odd rows one cell shorter), semitones across and thirds up, as its user guide says it starts.
+  // odd rows one cell shorter), semitones across and thirds up, as its user guide says it starts, with the
+  // device's own notes in each place (`anchor`: its bottom-left pad, D♯2, moved only by whole octaves, as
+  // its octave buttons do). A square grid stands as a square (`square`): 5 × 5, up to 8 × 8 for a wider
+  // line, then taller rather than wider, since a note 11 semitones away is nearer two rows up than across.
   const GRIDS = {
-    exquis: { name: "Hex, Exquis (thirds)", hex: true, right: 1, upRight: 4, cols: 12, short: true, tall: { cols: 6, rows: 11 }, about: "right a semitone, up-right a major third, up-left a minor third, as Exquis starts" },
+    exquis: { name: "Hex, Exquis (thirds)", hex: true, right: 1, upRight: 4, cols: 12, short: true, anchor: 39, tall: { cols: 6, rows: 11 }, about: "right a semitone, up-right a major third, up-left a minor third, as Exquis starts" },
     harmonic: { name: "Hex, harmonic table", hex: true, right: 4, upRight: 7, cols: 9, tall: { cols: 5, rows: 9 }, about: "right a major third, up-right a fifth, up-left a minor third" },
     wicki: { name: "Hex, Wicki-Hayden", hex: true, right: 2, upRight: 7, cols: 8, tall: { cols: 5, rows: 9 }, about: "right a whole tone, up-right a fifth, up-left a fourth" },
-    fourths: { name: "Square, in fourths", hex: false, right: 1, up: 5, cols: 12, tall: { cols: 6, rows: 9 }, about: "right a semitone, up a fourth" },
+    fourths: { name: "Square, in fourths", hex: false, right: 1, up: 5, cols: 12, tall: { cols: 5, rows: 5, max: 8, square: true }, about: "right a semitone, up a fourth" },
   };
   const gridPitch = (L, base, c, r) => L.hex ? base + L.right * c + (2 * L.upRight - L.right) * Math.floor(r / 2) + (r % 2 ? L.upRight : 0) : base + L.right * c + L.up * r;
-  /** The grid for a set of notes: the fewest rows (3 to 12 lying down; from its own height to 16 upright) that
-   *  hold every note, its lowest cell as close below the lowest note as it can be.
+  /** The grid for a set of notes: the smallest shape (3 to 12 rows lying down; upright, from its own shape up
+   *  to 16 rows) that holds every note, its lowest cell as close below the lowest note as it can be (an
+   *  anchored grid upright: the octave of the device's own layout that best centres the notes).
    *  → { id, ...layout, cols, rows, upright, base, cells: [{ c, r, n }], outside: [notes] } */
   function gridLayout(id, notes, { upright = false } = {}) {
     const L = GRIDS[id] || GRIDS.exquis, want = [...new Set(notes)].sort((a, b) => a - b);
-    const lo = want.length ? want[0] : 60, up = upright && !!L.tall, cols = up ? L.tall.cols : L.cols, short = up && L.short;
-    const cellsOf = (base, rows) => { const out = []; for (let r = 0; r < rows; r++) for (let c = 0; c < cols - (short && r % 2 ? 1 : 0); c++) out.push({ c, r, n: gridPitch(L, base, c, r) }); return out; };
+    const lo = want.length ? want[0] : 60, hi = want.length ? want[want.length - 1] : 60, up = upright && !!L.tall, short = up && L.short;
+    const shapes = [];
+    if (!up) for (let rows = 3; rows <= 12; rows++) shapes.push([L.cols, rows]);
+    else if (L.tall.square) {
+      for (let n = L.tall.cols; n <= L.tall.max; n++) shapes.push([n, n]);
+      for (let rows = L.tall.max + 1; rows <= 16; rows++) shapes.push([L.tall.max, rows]);
+    } else for (let rows = L.tall.rows; rows <= 16; rows++) shapes.push([L.tall.cols, rows]);
+    const anchored = up && L.anchor != null;
+    const bases = [];
+    if (anchored) for (let b = L.anchor + 12 * Math.floor((lo - L.anchor) / 12); b >= lo - 60; b -= 12) bases.push(b);
+    else for (let b = lo; b >= lo - 24; b--) bases.push(b);
+    const cellsOf = (base, cols, rows) => { const out = []; for (let r = 0; r < rows; r++) for (let c = 0; c < cols - (short && r % 2 ? 1 : 0); c++) out.push({ c, r, n: gridPitch(L, base, c, r) }); return out; };
     let best = null;
-    for (let rows = up ? L.tall.rows : 3; rows <= (up ? 16 : 12) && !(best && !best.outside.length); rows++) {
-      for (let base = lo; base >= lo - 24; base--) {
-        const cells = cellsOf(base, rows), has = new Set(cells.map((x) => x.n)), outside = want.filter((n) => !has.has(n));
-        if (!best || outside.length < best.outside.length) best = { ...L, id, cols, rows, upright: up, base, cells, outside };
-        if (!outside.length) break;
+    for (const [cols, rows] of shapes) {
+      for (const base of bases) {
+        const cells = cellsOf(base, cols, rows), ns = cells.map((x) => x.n), has = new Set(ns), outside = want.filter((n) => !has.has(n));
+        // anchored: of the octaves that hold the most, the one whose middle is nearest the notes' middle
+        const off = anchored ? Math.abs((Math.min(...ns) + Math.max(...ns)) / 2 - (lo + hi) / 2) : 0;
+        if (!best || outside.length < best.outside.length || (outside.length === best.outside.length && best.cols === cols && best.rows === rows && off < best.off)) best = { ...L, id, cols, rows, upright: up, base, cells, outside, off };
+        if (!outside.length && !anchored) break;
       }
+      if (best && !best.outside.length) break;
     }
+    delete best.off;
     return best;
   }
   // How tall a grid is for its width (its cells' own proportions).
@@ -1798,6 +1816,6 @@ Made with the MTILT Suite player: https://enkerli.github.io/mtilt-suite/excerpts
       players.push(mount(root, JSON.parse(json.textContent)));
     }
   }
-  window.VanePlayer = { ...(window.VanePlayer || {}), mount, parseMIDI, retime, merge, guessAlign, fitAlign, zip, save, pageOf, players, gridLayout, gridRatio, GRIDS, tubsLayout, TUBS_STEPS, spectrumOf };
+  window.VanePlayer = { ...(window.VanePlayer || {}), mount, parseMIDI, retime, merge, guessAlign, fitAlign, zip, save, pageOf, players, gridLayout, gridRatio, gridGeometry, GRIDS, tubsLayout, TUBS_STEPS, spectrumOf };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
 })();

@@ -79,6 +79,20 @@ describe("the band: three parts that plan each bar together", () => {
     expect(shared).toBeGreaterThan(sharedOff);
   });
 
+  it("the leader plays a musicker's rhythm when one is heard, and the others listen to it", () => {
+    const heard = [0, 3, 6, 10, 14];
+    const req = { bar: 0, chords: ["G7"], next: "Cmaj7", seed: 5, follow: 1 };
+    const keys = planBar({ ...req, leader: "keys", heard });
+    expect(keys.keys).toEqual(heard);
+    expect(heard.filter((i) => keys.bass.includes(i)).length).toBe(heard.length);
+    const bass = planBar({ ...req, leader: "bass", heard: [...heard, 99, -1] });
+    expect(bass.bass).toEqual(heard);
+    const kit = planBar({ ...req, leader: "kit", heard });
+    expect(stepsOf(kit.plan.accents.kick, 16)).toEqual(heard);
+    // Without it, the band is the band it was.
+    expect(planBar({ ...req, leader: "keys" })).toEqual(planBar({ ...req, leader: "keys", heard: [] }));
+  });
+
   it("a silent part still shapes the plan", () => {
     const all = playBand({ chords: chart, bars: 8, leader: "bass", follow: 1 });
     const quiet = playBand({ chords: chart, bars: 8, leader: "bass", follow: 1, playing: ["kit", "keys"] });
