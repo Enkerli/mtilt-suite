@@ -363,7 +363,9 @@ export class Controller {
    * beat: where the take is, in beats (-1: not playing); at: when this report came (ms, `clock`),
    * so the playhead can glide between reports.
    */
-  transport = { playing: false, bar: -1, bpm: 120, beat: -1, travel: -1, direction: "forward" as Direction, hearing: 0, slot: REST_SLOT, host: true, clock: false, guard: false, at: 0 };
+  transport = { playing: false, bar: -1, bpm: 120, beat: -1, travel: -1, direction: "forward" as Direction, hearing: 0, slot: REST_SLOT, host: true, clock: false, guard: false, at: 0,
+    /** Note-ons made, events the shell couldn't pass on, the take's notes in the engine, Tap to play (-1: an older plugin that doesn't say). */
+    sent: -1, refused: 0, clipNotes: -1, tapping: false };
   /** The loop last made, as sent (or not) to the plugin. */
   private lastLoop: LoopClip | null = null;
   /** The take's length in beats (quarters), for the playhead to wrap at; 0 with no take. */
@@ -402,7 +404,9 @@ export class Controller {
     if (id === "gloriarpSession") this.restore(p);
     else if (id === "gloriarpBars") this.learnBars(p?.bars ?? []);
     else if (id === "transport") {
+      const before = this.transport.sent;
       this.transport = { ...this.transport, ...p, at: this.clock() };
+      if (this.transport.sent !== before) this.sentAt = this.clock();
       if (this.transport.slot < REST_SLOT) this.used(this.transport.slot);
     }
     else if (id === "fileOpened") this.openFile(p?.name ?? "", p?.b64 ?? "");
@@ -1779,9 +1783,16 @@ export class Controller {
       return "The clock is on, but the app isn't running it: no audio stream is open, so nothing plays or goes out. In the app's settings, choose an audio output device (any one; it plays silent).";
     }
     if (t.playing && !this.settings.playing) return "The clock runs, but Play is off, so the take isn't sent.";
-    return "";
+    if (!t.playing || t.sent < 0) return "";
+    // Where notes stop, from the engine's own counts (Alex, 2026-12-22: the clock ran and GloriArp Virtual Out stayed empty).
+    if (t.clipNotes === 0) return "The clock runs and Play is on, but no take has reached the app's engine, so nothing goes out. Make or pick a take.";
+    if (t.tapping && !(t.slot >= 0 && t.slot < REST_SLOT)) return "Tap to play is on and no slot is chosen yet, so it plays rests.";
+    if (t.refused > 0) return `The app couldn't pass on ${t.refused} MIDI events: its output was full.`;
+    if (now - this.sentAt > 4000) return `A take of ${t.clipNotes} notes is loaded and the clock runs, but no notes have gone out for a while.`;
+    return `${t.sent} notes sent to the app's MIDI out so far. If GloriArp Virtual Out shows none, they're lost in the app's MIDI port.`;
   }
   private clockSince = 0;
+  private sentAt = 0;
 
   /** The drum map chosen, or General MIDI when a custom one doesn't read. */
   drumMapNow(): DrumMap {

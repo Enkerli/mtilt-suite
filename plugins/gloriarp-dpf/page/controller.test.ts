@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { readSmfNotes } from "@enkerli/midi";
 import { looksLikeModel, validateModel } from "@enkerli/accompaniment";
 import type { CapturedBar, CapturedNote } from "@enkerli/learner";
-import { Controller, chordMask, fromBase64, pcsMask, portamentoOf, toBase64 } from "./controller";
+import { Controller, REST_SLOT, chordMask, fromBase64, pcsMask, portamentoOf, toBase64 } from "./controller";
 import { prettyChordText } from "@enkerli/theory";
 
 const FUNKA = join(__dirname, "../../../funka");
@@ -1301,9 +1301,28 @@ describe("the beats source: whole-kit grooves from a model trained on the Groove
     c.setSettings({ playing: false });
     expect(c.clockWarning()).toMatch(/Play is off/);
     c.setSettings({ playing: true });
-    expect(c.clockWarning()).toBe("");
+    expect(c.clockWarning()).toBe("");       // an older plugin that doesn't count says nothing more
     c.receive("transport", { host: true, playing: false });
     expect(c.clockWarning()).toBe("");
+  });
+
+  it("says where notes stop when the clock runs and Play is on, from the engine's counts", () => {
+    const { c } = ready();
+    let now = 1000;
+    c.clock = () => now;
+    c.setSettings({ clock: true, playing: true });
+    const t = (o: object) => c.receive("transport", { host: false, playing: true, clock: true, beat: 1, sent: 0, refused: 0, clipNotes: 8, tapping: false, slot: 0, ...o });
+    t({ clipNotes: 0 });
+    expect(c.clockWarning()).toMatch(/no take has reached/);
+    t({ tapping: true, slot: REST_SLOT });
+    expect(c.clockWarning()).toMatch(/no slot is chosen/);
+    t({ refused: 3 });
+    expect(c.clockWarning()).toMatch(/couldn't pass on 3/);
+    t({ sent: 12 });
+    expect(c.clockWarning()).toMatch(/12 notes sent .* GloriArp Virtual Out/);
+    now += 5000;
+    t({ sent: 12 });
+    expect(c.clockWarning()).toMatch(/no notes have gone out/);
   });
 
   it("records grooves moved on from and kept as rhythm choices", () => {
