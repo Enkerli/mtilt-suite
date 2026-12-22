@@ -187,14 +187,23 @@ jobs:
           put site/.htaccess -o "${FTP_DIR%/}/.htaccess"
           bye
           EOF
+      # The upload above already succeeded over FTP. This reads the site back
+      # over HTTPS, which the shared host sometimes refuses GitHub's runners for
+      # an hour or more (run 51041483378: four 2-minute connect timeouts right
+      # after a good upload). A host that doesn't answer is a warning, so
+      # refresh-downloads.yml sees the deploy as done instead of trying again
+      # every hour while the host keeps refusing.
       - name: Check what the site now serves
         if: env.HAS_FTP == 'true'
         run: |
           set -euo pipefail
           # -L so a redirect at the host (AlternC's bare-name-to-www, say) is
           # followed, and named, rather than failing the check on its own page.
-          final="$(curl -fsSL --retry 3 -o served.html -w '%{url_effective}' "$SITE_URL/index.html")"
+          if ! final="$(curl -fsSL --connect-timeout 45 --max-time 300 --retry 5 --retry-delay 20 --retry-all-errors -o served.html -w '%{url_effective}' "$SITE_URL/index.html")"; then
+            echo "::warning title=Not read back::$SITE_URL didn't answer over HTTPS; the FTP upload succeeded, so the site is there, but this run couldn't check it"
+            exit 0
+          fi
           [ "$final" = "$SITE_URL/index.html" ] || echo "::warning::$SITE_URL/index.html redirects to $final; set MTILT_SITE_URL to the address that serves the site"
           cmp served.html site/index.html && echo "index.html on $final matches this run"
-          curl -fsSIL "$SITE_URL/" | grep -i '^content-security-policy: frame-ancestors' \
+          curl -fsSIL --connect-timeout 45 "$SITE_URL/" | grep -i '^content-security-policy: frame-ancestors' \
             || echo "::warning::$SITE_URL sends no frame-ancestors header: .htaccess or mod_headers may not be in effect (docs/HOSTING.md, Checking)"
