@@ -15,6 +15,7 @@
  */
 import { analyzeLine, type LineNote } from "./lineanalysis.js";
 import type { DrumHit } from "./drummodel.js";
+import { playedOff } from "./pocket.js";
 
 export type MeasureOf = "line" | "groove" | "chords";
 
@@ -89,14 +90,17 @@ function lineMeasure(id: string, line: readonly LineNote[], key: Key): Measured 
 
 // ── Grooves ─────────────────────────────────────────────────────────────────
 
-function grooveMeasure(id: string, g: { hits: readonly DrumHit[]; bars: number }): Measured | null {
+function grooveMeasure(id: string, g: { hits: readonly DrumHit[]; bars: number; settings?: { feel: number } }): Measured | null {
   const hits = g.hits;
+  const feel = g.settings?.feel ?? 1;
+  const played = (x: DrumHit) => playedOff(x, feel);
   if (hits.length < 4) return null;
   const offStep = hits.filter((x) => x.step % 2 === 1);
-  const backbeat = hits.filter((x) => x.voice <= 1);
-  const lateOff = mean(hits.filter((x) => x.step % 4 === 2 || x.step % 2 === 1).map((x) => x.off));
-  const spread = sd(hits.map((x) => x.off));
-  const push = -mean(backbeat.map((x) => x.off));
+  // Laid back or pushing: the snare against the kick and hats, as a backbeat lands late or early without the tempo moving.
+  const snare = hits.filter((x) => x.voice === 1), steady = hits.filter((x) => x.voice === 0 || x.voice === 2 || x.voice === 3);
+  const lateOff = mean(hits.filter((x) => x.step % 4 === 2 || x.step % 2 === 1).map(played));
+  const spread = sd(hits.map(played));
+  const push = snare.length && steady.length ? mean(steady.map(played)) - mean(snare.map(played)) : 0;
   const perBar = hits.length / Math.max(1, g.bars);
   const accentsOff = offStep.filter((x) => x.vel > 0.75).length / Math.max(1, hits.filter((x) => x.vel > 0.75).length);
   switch (id) {
@@ -105,8 +109,8 @@ function grooveMeasure(id: string, g: { hits: readonly DrumHit[]; bars: number }
     case "straight": return { value: 1 - clamp01(Math.abs(lateOff) * 6), says: `off-beats ${pct(Math.abs(lateOff))} of a sixteenth from the grid` };
     case "tight": return { value: 1 - clamp01(spread * 5), says: `timing spread ${pct(spread)} of a sixteenth` };
     case "loose": return { value: clamp01(spread * 5), says: `timing spread ${pct(spread)} of a sixteenth` };
-    case "laid back": return { value: clamp01(0.5 - push * 4), says: `kick and snare ${push < 0 ? "behind" : "ahead of"} the beat by ${pct(Math.abs(push))} of a sixteenth` };
-    case "pushing": return { value: clamp01(0.5 + push * 4), says: `kick and snare ${push > 0 ? "ahead of" : "behind"} the beat by ${pct(Math.abs(push))} of a sixteenth` };
+    case "laid back": return { value: clamp01(0.5 - push * 2), says: `the snare ${push < 0 ? "behind" : "ahead of"} the kick and hats by ${pct(Math.abs(push))} of a sixteenth` };
+    case "pushing": return { value: clamp01(0.5 + push * 2), says: `the snare ${push > 0 ? "ahead of" : "behind"} the kick and hats by ${pct(Math.abs(push))} of a sixteenth` };
     case "busy": return { value: clamp01(perBar / 32), says: `${Math.round(perBar)} hits a bar` };
     case "sparse": return { value: 1 - clamp01(perBar / 32), says: `${Math.round(perBar)} hits a bar` };
     default: return null;
@@ -165,7 +169,7 @@ export const MEASURED_TERMS: Readonly<Record<MeasureOf, readonly string[]>> = {
 export const measurable = (id: string, of: MeasureOf): boolean => MEASURED_TERMS[of].includes(id);
 
 export function measureLine(id: string, line: readonly LineNote[], key: Key): Measured | null { return lineMeasure(id, line, key); }
-export function measureGroove(id: string, g: { hits: readonly DrumHit[]; bars: number }): Measured | null { return grooveMeasure(id, g); }
+export function measureGroove(id: string, g: { hits: readonly DrumHit[]; bars: number; settings?: { feel: number } }): Measured | null { return grooveMeasure(id, g); }
 export function measureChords(id: string, chords: readonly ChordLite[], key: Key): Measured | null { return chordMeasure(id, chords, key); }
 
 /**

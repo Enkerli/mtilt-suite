@@ -21,6 +21,7 @@ import { analyzeLine, type LineNote } from "./lineanalysis.js";
 import { chordShape } from "./harmony.js";
 import type { Chord } from "./types.js";
 import type { DrumHit } from "./drummodel.js";
+import { playedOff } from "./pocket.js";
 
 export const AXES = [
   { id: "bright", low: "dark", high: "bright" },
@@ -69,9 +70,9 @@ export function grooveAxes(g: { hits: readonly DrumHit[]; bars: number }, feel =
   const hits = g.hits;
   if (!hits.length) return { bright: 0, rough: 0, heavy: 0, tense: 0, onward: 0 };
   const high = new Set([2, 3, 6, 7, 8]), low = new Set([0, 1, 4]);
-  const offs = hits.map((x) => feel * x.off), vels = hits.map((x) => feel * x.vel + (1 - feel) * 0.7);
+  const offs = hits.map((x) => playedOff(x, feel)), vels = hits.map((x) => feel * x.vel + (1 - feel) * 0.7);
   const weight = hits.filter((x) => low.has(x.voice)).reduce((a, x) => a + x.vel, 0) / Math.max(1, g.bars);
-  const ahead = -mean(hits.filter((x) => x.voice <= 1).map((x) => feel * x.off));
+  const ahead = -mean(hits.filter((x) => x.voice <= 1).map((x) => playedOff(x, feel)));
   const bars: Array<Set<string>> = [];
   for (const x of hits) (bars[Math.floor(x.step / 16)] ??= new Set()).add(`${x.step % 16}:${x.voice}`);
   const changes: number[] = [];

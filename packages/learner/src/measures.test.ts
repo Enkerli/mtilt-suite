@@ -25,8 +25,8 @@ describe("measures for the lexicon's technical terms", () => {
   });
 
   it("measures grooves: timing spread, where kick and snare sit, density", () => {
-    const grid = Array.from({ length: 16 }, (_, s) => ({ step: s, voice: s % 4 === 0 ? 0 : 2, vel: 0.7, off: 0 }));
-    const late = grid.map((h) => (h.voice <= 1 ? { ...h, off: 0.15 } : h));
+    const grid = Array.from({ length: 16 }, (_, s) => ({ step: s, voice: s === 4 || s === 12 ? 1 : s % 4 === 0 ? 0 : 2, vel: 0.7, off: 0 }));
+    const late = grid.map((h) => (h.voice === 1 ? { ...h, off: 0.15 } : h));
     const sloppy = grid.map((h, i) => ({ ...h, off: (i % 2 ? 1 : -1) * 0.2 }));
     expect(measureGroove("laid back", { hits: late, bars: 1 })!.value).toBeGreaterThan(measureGroove("laid back", { hits: grid, bars: 1 })!.value);
     expect(measureGroove("loose", { hits: sloppy, bars: 1 })!.value).toBeGreaterThan(measureGroove("loose", { hits: grid, bars: 1 })!.value);
@@ -45,6 +45,17 @@ describe("measures for the lexicon's technical terms", () => {
     expect(guessKey([{ rootPc: 9, pcs: [9, 0, 4] }])).toEqual({ tonic: 9, minor: true });
     expect(scaleOf({ tonic: 9, minor: true }).has(8)).toBe(true); // the raised 7th of A minor
     expect(chordsOfLine([note(0, 60), note(6, 64), { ...note(12, 65), root: 5, mask: 0b1000100001 }]).map((c) => c.rootPc)).toEqual([0, 5]);
+  });
+
+  it("reads where a pocket puts the hits, not only the model's offsets", async () => {
+    const { applyPocket } = await import("./pocket.js");
+    const hits = Array.from({ length: 16 }, (_, s) => ({ step: s, voice: s === 4 || s === 12 ? 1 : s % 4 === 0 ? 0 : 2, vel: 0.7, off: 0 }));
+    const r = { hits, bars: 1, notes: [], loop: { lengthQ: 4, notes: [] }, meter: { numerator: 4, denominator: 4 }, ticksPerBeat: 480, settings: { style: "", busy: 1, nudge: 0, fillEvery: 0, feel: 1, temperature: 1, seed: 1 } } as never;
+    const back = applyPocket(r, { lay: 1 }), ahead = applyPocket(r, { lay: -1 }), swung = applyPocket(r, { swing: 1 });
+    expect(measureGroove("laid back", back)!.value).toBeGreaterThan(0.9);
+    expect(measureGroove("pushing", ahead)!.value).toBeGreaterThan(0.9);
+    expect(measureGroove("swung", swung)!.value).toBe(1);
+    expect(measureGroove("laid back", r)!.value).toBe(0.5);
   });
 
   it("says how far answers agree with a measure", () => {
