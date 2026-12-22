@@ -69,3 +69,4 @@ export * from "./wordbook.js";
 export * from "./lexicon.js";
 export * from "./measures.js";
 export * from "./definitions.js";
+export * from "./drummap.js";
