@@ -820,6 +820,24 @@ describe("its own clock, where no host gives a transport", () => {
     expect(odd.settings.listenToOwnPort).toBe(false);
   });
 
+  it("keeps its own sound: auto unless chosen, one of Clair's or none, and shows what plays now", () => {
+    const h = fakeHost();
+    const c = new Controller(h);
+    c.receive("gloriarpSession", { settings: {}, ui: null, live: null, pending: [], clip: null });
+    expect(c.settings.sound).toBe("auto");
+    expect(c.transport.sound).toBe("off");
+    c.receive("transport", { playing: false, host: false, sound: "Clearwater" });
+    expect(c.transport.sound).toBe("Clearwater");
+    c.setSettings({ sound: "Air Choir" });
+    expect(h.last("gloriarpSettings")).toMatchObject({ sound: "Air Choir" });
+    const again = new Controller(fakeHost());
+    again.receive("gloriarpSession", { settings: h.last("gloriarpSettings"), ui: null, live: null, pending: [], clip: null });
+    expect(again.settings.sound).toBe("Air Choir");
+    const odd = new Controller(fakeHost());
+    odd.receive("gloriarpSession", { settings: { sound: "Tubular Bells" }, ui: null, live: null, pending: [], clip: null });
+    expect(odd.settings.sound).toBe("auto");
+  });
+
   it("notes when each report came, for the playhead, and asks for a restart", () => {
     const h = fakeHost();
     const c = new Controller(h);

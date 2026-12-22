@@ -77,6 +77,8 @@ struct Session
     long frame = 0;
     std::vector<Out> out;
     std::vector<clap_event_midi_t> pendingMidi;
+    std::vector<float> outL, outR;
+    float peak = 0.0f;   // the loudest output sample so far
     struct Timed { long frame; uint8_t s, d1, d2; };
     std::vector<Timed> timed;
 
@@ -109,13 +111,20 @@ struct Session
             OutEvents oe; oe.blockStart = frame; oe.sink = &out;
             clap_output_events_t outList { &oe, OutEvents::push };
 
+            // GloriArp's stereo output (its own sound, core/GloriArpSound.hpp): silent in a host unless chosen.
+            outL.assign(n, 1.0f); outR.assign(n, 1.0f);
+            float* chans[2] = { outL.data(), outR.data() };
+            clap_audio_buffer_t audioOut {};
+            audioOut.data32 = chans; audioOut.channel_count = 2;
             clap_process_t pr {};
             pr.steady_time = frame; pr.frames_count = n;
+            pr.audio_outputs = &audioOut; pr.audio_outputs_count = 1;
             pr.transport = songQuarters ? &tr : nullptr;
             pr.in_events = &inList; pr.out_events = &outList;
             const clap_process_status st = p->process(p, &pr);
             CHECK(st != CLAP_PROCESS_ERROR, "process error");
             CHECK(oe.ordered, "output events not in time order");
+            for (uint32_t k = 0; k < n; ++k) peak = std::max(peak, std::max(std::fabs(outL[k]), std::fabs(outR[k])));
             pendingMidi.clear();
 
             frame += n; done += n;
@@ -215,6 +224,8 @@ int main(int argc, char** argv)
     CHECK(s.p && s.p->init(s.p), "create and init");
     auto* np = (const clap_plugin_note_ports_t*) s.p->get_extension(s.p, CLAP_EXT_NOTE_PORTS);
     CHECK(np && np->count(s.p, true) == 1 && np->count(s.p, false) == 1, "one note port in, one out");
+    auto* ap = (const clap_plugin_audio_ports_t*) s.p->get_extension(s.p, CLAP_EXT_AUDIO_PORTS);
+    CHECK(ap && ap->count(s.p, true) == 0 && ap->count(s.p, false) == 1, "no audio in, one stereo out (its own sound)");
     auto* st = (const clap_plugin_state_t*) s.p->get_extension(s.p, CLAP_EXT_STATE);
     CHECK(st != nullptr, "state extension");
 
@@ -304,6 +315,18 @@ int main(int argc, char** argv)
     for (size_t i = 0; i < on.size() && i < 4; ++i) CHECK(std::fabs(on[i] - want[i]) < 0.001, "on %zu at quarter %.4f", i, on[i]);
     s.run(4096, 512, false, bpm, 4, 4, &pos);
     CHECK(openNotes(s.out, "all") == 0, "every note closed after stop");
+    CHECK(s.peak == 0.0f, "silent in a host: its own sound is off unless chosen (peak %g)", (double) s.peak);
+
+    // 3b. The same take with its own sound chosen (Clair's Clearwater): heard on the stereo output.
+    std::puts("the take heard through its own sound");
+    std::string sounding = take;
+    sounding.replace(sounding.find("\"thru\":true"), 11, "\"thru\":true,\"sound\":\"Clearwater\"");
+    CHECK(loadState(s, st, sounding), "session with a sound loads");
+    CHECK(saveState(s, st).find("\"sound\":\"Clearwater\"") != std::string::npos, "it keeps the sound");
+    pos = 0.0;
+    s.run(4 * q, 512, true, bpm, 4, 4, &pos);
+    CHECK(s.peak > 0.01f && s.peak <= 1.0f, "Clair plays the take (peak %g)", (double) s.peak);
+    s.run(4096, 512, false, bpm, 4, 4, &pos);
 
     // 4. 6/8 at quarter = 90 from quarter 1: CLAP positions are quarters, whatever the meter.
     std::puts("6/8 at 90, starting at quarter 1");
