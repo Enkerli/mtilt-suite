@@ -98,6 +98,12 @@
       <label title="A fill on the last bar of every so many bars">Fill every <select id="fillEvery"><option value="0">never</option><option value="2">2 bars</option><option value="4">4 bars</option><option value="8">8 bars</option></select></label>
       <label title="How much of the drummers' timing and loudness to keep: left on the grid at one loudness, right as they played">Grid <input type="range" id="feel" min="0" max="1" step="0.05" /> Feel</label>
     </div>
+    <div class="row" id="drumMapRow" role="group" aria-label="Which notes the drums go out on">
+      <label title="Which MIDI note each drum goes out on, so the beats reach your kit">Drum map <select id="drumMap"></select></label>
+      <label id="drumMapNotesLabel" title="Nine note numbers: kick, snare, closed hat, open hat, low tom, mid tom, high tom, crash, ride">Notes <input type="text" id="drumMapNotes" size="26" spellcheck="false" autocomplete="off" placeholder="36 38 42 46 45 47 50 49 51" /></label>
+      <label title="Each hit again in other octaves, for kits mapped from another C than expected. In a General MIDI kit, a copy can land on another drum.">Copies <select id="drumCopies"></select></label>
+      <span class="muted" id="drumMapNote"></span>
+    </div>
     <div class="row" id="holdRow" role="group" aria-label="Hold a piece of the kit to a pattern">
       <label title="One piece of the kit plays a pattern you choose (Serpe's, or typed); the model plays the rest around it">Hold <select id="holdVoice"><option value="">nothing</option></select></label>
       <label title="The held piece's pattern in UPI, a sixteenth a step: 1000100010001000, or E(3,8)">Pattern <input type="text" id="holdUpi" size="18" spellcheck="false" autocomplete="off" /></label>

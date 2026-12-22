@@ -60,7 +60,7 @@ import {
   playDrums, readDrumModel, looksLikeDrumModel, analyzeDrums, describeDrums, type DrumModel, type DrumResult, type DrumAnalysis,
   playDrumsHolding, grooveOf, wrapGroove, heldFromPatternItem, qurveValues, contourLine, followContour, contourWords,
   type ScoreModel, type ScoreLineResult, type Shape, type LineAnalysis, type LineNote,
-  lineAxes, grooveAxes, chordAxes, percentiles, axisProfile, transferScore, profileSays, describeProfile, describeAxes, pickByScore, wordStandings, AXES, type Axes, TASTES, tasteOf, wordBook, bookEntry, WORDS, type BookEntry, LEXICON, TERM_KINDS, findTerm, termId, termAxes, guessFromRelatives, termSources, type TermKind, measurable, measureLine, measureGroove, measureChords, chordsOfLine, guessKey, agreement, type Key, definitionsOf, DEF_STATUS_WORDS, LEX_SOURCES,
+  lineAxes, grooveAxes, chordAxes, percentiles, axisProfile, transferScore, profileSays, describeProfile, describeAxes, pickByScore, wordStandings, AXES, type Axes, TASTES, tasteOf, wordBook, bookEntry, WORDS, type BookEntry, LEXICON, TERM_KINDS, findTerm, termId, termAxes, guessFromRelatives, termSources, type TermKind, measurable, measureLine, measureGroove, measureChords, chordsOfLine, guessKey, agreement, type Key, DRUM_MAPS, DRUM_COPIES, mapDrumLoop, customDrumMap, type DrumMap, definitionsOf, DEF_STATUS_WORDS, LEX_SOURCES,
   readLineInModel, fitWord, HINTS, DEFAULT_HINTS, LINE_HINTS, GROOVE_HINT_NAMES, readGrooveInModel, explainGrooveWord, GROOVE_TERMS, type DrumHit, wordScore, wordAmount, heldBackAgreement, explainWord, pickAlong, sayWord, compareWord, findWord, wordId,
   type LineReading, type LineSetting, type WordFit,
   type Choice, type ChoiceContext, type Gate, type Shaping, type ShapedNote, type LoopClip, type LearnerTake, type CapturedBar, type LearnerModel, type GenerateResult, type LiveState, type Mode, type ReplayResult,
@@ -223,6 +223,12 @@ export interface UiState {
   holdUpi: string;
   /** 0: the mode's own (10 for drums, 1 otherwise). */
   outChannel: number;
+  /** The beats' drum map (drummap.ts): "gm", "pads", "suite" or "custom". */
+  drumMap: string;
+  /** For "custom": nine note numbers, kick to ride. */
+  drumMapNotes: string;
+  /** Copies of each hit in other octaves: an id of DRUM_COPIES (0 none … 4 two octaves each way). */
+  drumCopies: number;
   /** A new take each time a loop's worth of new bars has been learned. */
   evolve: boolean;
   /** Each mode's model's name, as saved to the library or a file. */
@@ -270,7 +276,7 @@ export const DEFAULT_UI: UiState = {
   shape: { turnBack: 0.4, arch: 0, beatTones: 0.4, motifs: 0.3 }, lineA: null, lineB: null, morphAmount: null, contour: null,
   word: "cheesy", wordSteer: null, wordAnswers: [], wordLines: {}, wordHints: {},
   grooveWord: "laid back", grooveWordSteer: null, grooveLines: {},
-  drumModel: null, drumStyle: "funk", drumBusy: 1, drumNudge: 0, fillEvery: 4, feel: 1, holdVoice: "", holdUpi: "", outChannel: 0, evolve: true, names: {}, takeName: "",
+  drumModel: null, drumStyle: "funk", drumBusy: 1, drumNudge: 0, fillEvery: 4, feel: 1, holdVoice: "", holdUpi: "", outChannel: 0, drumMap: "gm", drumMapNotes: "", drumCopies: 0, evolve: true, names: {}, takeName: "",
   style: null, keepTakes: true, theme: "light", memory: [], idea: "", heardAs: [],
 };
 
@@ -460,6 +466,9 @@ export class Controller {
     if (!(dm && typeof dm === "object" && typeof dm.title === "string" && typeof dm.file === "string" && dm.file)) this.ui.drumModel = null;
     if (typeof this.ui.drumStyle !== "string") this.ui.drumStyle = DEFAULT_UI.drumStyle;
     if (![0, 1, 2].includes(this.ui.drumBusy)) this.ui.drumBusy = 1;
+    if (!["gm", "pads", "suite", "custom"].includes(this.ui.drumMap)) this.ui.drumMap = "gm";
+    if (typeof this.ui.drumMapNotes !== "string") this.ui.drumMapNotes = "";
+    if (![0, 1, 2, 3, 4].includes(this.ui.drumCopies)) this.ui.drumCopies = 0;
     if (!(this.ui.drumNudge >= -1 && this.ui.drumNudge <= 1)) this.ui.drumNudge = 0;
     if (![0, 2, 4, 8].includes(this.ui.fillEvery)) this.ui.fillEvery = 4;
     if (!(this.ui.feel >= 0 && this.ui.feel <= 1)) this.ui.feel = 1;
@@ -1748,6 +1757,24 @@ export class Controller {
     this.message = `Playing grooves from “${title}”, now in the suite library too.`;
   }
 
+  /** The drum map chosen, or General MIDI when a custom one doesn't read. */
+  drumMapNow(): DrumMap {
+    if (this.ui.drumMap === "custom") return customDrumMap(this.ui.drumMapNotes) ?? DRUM_MAPS[0]!;
+    return DRUM_MAPS.find((m) => m.id === this.ui.drumMap) ?? DRUM_MAPS[0]!;
+  }
+
+  /** The beats moved to the chosen drum map, with any octave copies, on their way out. */
+  private mapDrums(loop: LoopClip): LoopClip {
+    const shifts = DRUM_COPIES.find((c) => c.id === this.ui.drumCopies)?.shifts ?? [];
+    const m = this.drumMapNow();
+    return m.id === "gm" && !shifts.length ? loop : mapDrumLoop(loop, m, shifts);
+  }
+
+  /** The maps and copies to choose from, and what the chosen map says. */
+  drumMaps(): { maps: ReadonlyArray<{ id: string; label: string; about: string }>; copies: ReadonlyArray<{ id: number; label: string }>; customOk: boolean } {
+    return { maps: [...DRUM_MAPS, { id: "custom", label: "Your own notes", about: "Nine note numbers, kick, snare, closed hat, open hat, low tom, mid tom, high tom, crash, ride." }], copies: DRUM_COPIES, customOk: !!customDrumMap(this.ui.drumMapNotes) };
+  }
+
   private drumOptions(seed: number) {
     return {
       bars: this.ui.bars, rounds: this.ui.rounds, style: this.ui.drumStyle, busy: this.ui.drumBusy, nudge: this.ui.drumNudge,
@@ -1804,6 +1831,7 @@ export class Controller {
         r = got.pick.res;
         this.grooveSteered = { word: wordId(this.ui.grooveWord), at: this.ui.grooveWordSteer, of: n, rank: got.rank, beyond: !!f && !carried && !byMeasure && wordScore(f, got.pick.reading) > f.top, carried: byMeasure ? "measure" : guess?.from };
       }
+      r = { ...r, loop: this.mapDrums(r.loop) };
       this.take = this.drummed = r;
       this.lastLoop = r.loop;
       const a = analyzeDrums(r, m.spec.voices);

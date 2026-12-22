@@ -1252,6 +1252,26 @@ describe("the beats source: whole-kit grooves from a model trained on the Groove
     expect(c.grooveAnalysis().length).toBeGreaterThan(2);
   });
 
+  it("sends the beats on the drum map chosen, with copies in other octaves when asked", () => {
+    const { h, c } = ready();
+    const pitches = () => new Set<number>(h.last("gloriarpSetClip").notes.map((n: CapturedNote) => n.pitch));
+    const gm = pitches();
+    expect([...gm].every((p) => [36, 38, 42, 46, 45, 47, 50, 49, 51].includes(p))).toBe(true);
+    const count = h.last("gloriarpSetClip").notes.length;
+    c.setUi({ drumMap: "pads" });
+    expect([...pitches()].every((p) => p >= 36 && p <= 44)).toBe(true);
+    expect(h.last("gloriarpSetClip").notes.length).toBe(count); // the same groove, moved
+    c.setUi({ drumMap: "gm", drumCopies: 3 });
+    expect(pitches().has(24) && pitches().has(48)).toBe(true);
+    expect(h.last("gloriarpSetClip").notes.length).toBeGreaterThan(count * 2);
+    c.setUi({ drumMap: "custom", drumMapNotes: "36 38", drumCopies: 0 });
+    expect(c.drumMapNow().id).toBe("gm");
+    expect(c.drumMaps().customOk).toBe(false);
+    c.setUi({ drumMapNotes: "60 61 62 63 64 65 66 67 68" });
+    expect([...pitches()].every((p) => p >= 60 && p <= 68)).toBe(true);
+    expect(h.last("gloriarpUi")).toMatchObject({ drumMap: "custom", drumMapNotes: "60 61 62 63 64 65 66 67 68" });
+  });
+
   it("records grooves moved on from and kept as rhythm choices", () => {
     const { h, c } = ready();
     const first = h.last("gloriarpSetClip");
@@ -1578,6 +1598,9 @@ describe("words for grooves on the beats", () => {
     sel.dispatchEvent(new dom.window.Event("change"));
     receive("enkerliLibraryItem", { file: entry.file, text: JSON.stringify(item) });
     expect(doc.getElementById("gwNot")!.textContent).toBe("not laid back");
+    expect([...doc.querySelectorAll("#drumMap option")].map((o) => (o as HTMLOptionElement).value)).toEqual(["gm", "pads", "suite", "custom"]);
+    expect(doc.querySelectorAll("#drumCopies option")).toHaveLength(5);
+    expect(doc.getElementById("drumMapNotesLabel")!.hidden).toBe(true);
     expect([...doc.querySelectorAll("#grooveWordList option")].map((o) => (o as HTMLOptionElement).value)).toContain("stiff");
     (doc.getElementById("gwVery") as HTMLButtonElement).click();
     expect(doc.getElementById("grooveWordNote")!.textContent).toMatch(/1 answer so far/);

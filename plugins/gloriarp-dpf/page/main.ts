@@ -182,6 +182,15 @@ holdVoice.onchange = () => c.setUi({ holdVoice: holdVoice.value }, { isNew: true
 holdUpi.onchange = () => c.setUi({ holdUpi: holdUpi.value.trim(), ...(c.ui.holdVoice ? {} : { holdVoice: "kick" }) }, { isNew: true });
 serpePattern.onchange = () => { const f = serpePattern.value; serpePattern.value = ""; c.holdPattern(f); };
 $("notThisBeat").onclick = () => c.newTake();
+const drumMap = $<HTMLSelectElement>("drumMap"), drumMapNotes = $<HTMLInputElement>("drumMapNotes"), drumCopies = $<HTMLSelectElement>("drumCopies");
+{
+  const dm = c.drumMaps();
+  drumMap.replaceChildren(...dm.maps.map((m) => Object.assign(new Option(m.label, m.id), { title: m.about })));
+  drumCopies.replaceChildren(...dm.copies.map((x) => new Option(x.label, String(x.id))));
+}
+drumMap.onchange = () => c.setUi({ drumMap: drumMap.value }, { isNew: false });
+drumMapNotes.onchange = () => c.setUi({ drumMapNotes: drumMapNotes.value.trim() }, { isNew: false });
+drumCopies.onchange = () => c.setUi({ drumCopies: Number(drumCopies.value) }, { isNew: false });
 $("offerGrooves").onclick = () => c.offerGrooves();
 const grooveWordName = $<HTMLInputElement>("grooveWordName"), grooveWordHint = $<HTMLSelectElement>("grooveWordHint");
 const grooveSteer = $<HTMLInputElement>("grooveSteer"), grooveSteerOn = $<HTMLInputElement>("grooveSteerOn");
@@ -583,6 +592,7 @@ function drawBeats() {
     view.dataset.key = vkey;
   }
   drawGrooveWords(!!g);
+  drawDrumMap();
   drawBook();
   const box = $("grooveOffers");
   const okey = c.drumOffers.map((o) => o.id).join("\n") + `|${c.ui.seed}:${c.ui.grooveWord}`;
@@ -745,6 +755,20 @@ function axesParts(dim: "line" | "groove", w: string, ax: { here: string[]; carr
 }
 
 const GUESS_FROM: Record<string, string> = { measure: "its measure", studies: "studies of taste", related: "related words", lexicon: "the lexicon", lines: "lines", grooves: "grooves" };
+
+/** The drum map row: the choice, the custom notes when chosen, and what the map is for. */
+function drawDrumMap() {
+  const dm = c.drumMaps();
+  set(drumMap, c.ui.drumMap);
+  set(drumCopies, String(c.ui.drumCopies));
+  if (document.activeElement !== drumMapNotes) drumMapNotes.value = c.ui.drumMapNotes;
+  $("drumMapNotesLabel").hidden = c.ui.drumMap !== "custom";
+  const m = dm.maps.find((x) => x.id === c.ui.drumMap);
+  const parts = [m?.about ?? ""];
+  if (c.ui.drumMap === "custom" && !dm.customOk) parts.unshift("Type nine note numbers from 0 to 127; until then, General MIDI plays.");
+  if (c.ui.drumCopies && c.ui.drumMap === "gm") parts.push("In a General MIDI kit, copies can land on other drums (an octave above the kick is a tom).");
+  $("drumMapNote").textContent = parts.join(" ");
+}
 
 /** The word book, drawn when open: words with answers in full, the rest as a list to pick from. */
 function drawBook() {
