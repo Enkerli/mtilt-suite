@@ -95,7 +95,13 @@ export interface DrumOptions {
 }
 
 /** One hit, in steps (sixteenths) from the start. */
-export interface DrumHit { step: number; voice: number; vel: number; off: number }
+export interface DrumHit {
+  step: number; voice: number; vel: number;
+  /** The model's timing offset, in sixteenths. */
+  off: number;
+  /** Where the hit is played, in sixteenths from its step, once a pocket is applied (pocket.ts). */
+  at?: number;
+}
 
 export interface DrumResult {
   loop: LoopClip;

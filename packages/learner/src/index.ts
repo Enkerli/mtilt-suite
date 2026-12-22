@@ -70,3 +70,4 @@ export * from "./lexicon.js";
 export * from "./measures.js";
 export * from "./definitions.js";
 export * from "./drummap.js";
+export * from "./pocket.js";
