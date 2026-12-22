@@ -212,6 +212,22 @@ hats or ride on eighths, and how far off the grid and how varied in loudness.
 *Offer three* shows three grooves side by side; the pick is recorded with all
 three and their numbers, as a rhythm choice.
 
+### Drum maps and octave copies
+
+Drum kits disagree on which note is which drum. The beats come out in General MIDI unless you pick another **Drum
+map** (packages/learner/src/drummap.ts):
+
+- **General MIDI:** kick 36, snare 38, closed hat 42, open hat 46, toms 45, 47 and 50, crash 49, ride 51. Most drum
+  plug-ins and GM kits follow it.
+- **Pads in order from 36:** one drum per note, 36 to 44, for pad racks and samplers with no fixed roles.
+- **Suite kit, one drum per pitch class:** the suite's drum synth layout; every drum on its own pitch class.
+- **Your own notes:** nine note numbers, kick to ride.
+
+**Copies** send every hit again an octave or two down or up, for samplers mapped from another C than expected. In a
+General MIDI kit a copy can land on another drum (an octave above the kick is a tom), so copies suit pad racks and
+the suite kit best. Note names differ by maker (36 is C1 where middle C is C3, C2 where it is C4); the maps use
+numbers. What you hear is what a kept take or saved MIDI file holds.
+
 ## Its part in the harmony side of the suite
 
 The harmony side, roughly: **ProgGenie** writes and edits progressions;
