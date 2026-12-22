@@ -561,6 +561,15 @@ int main()
         for (auto& e : host.heard) ons += (e.data[0] & 0xF0) == 0x90 && e.data[2] > 0 && e.data[1] == 60 && (e.data[0] & 0x0F) == 2;
         CHECK(ons == 3);                       // the take's note at quarters 0, 4 and 8
 
+        // What goes out is counted, and the app's log line says so when it changes, then stays quiet.
+        CHECK(core.sentCount() == 3 && core.clipNotes() == 1 && core.refusedCount() == 0 && core.hostless());
+        const std::string said = core.outLine();
+        CHECK(said.find("clock on, running, Play on, take of 1 notes, every note plays; 3 note-ons made, 0 refused") != std::string::npos);
+        CHECK(core.outLine().find("(none going out now)") != std::string::npos);   // the notes stopped
+        CHECK(core.outLine().empty());
+        core.refused(2);
+        CHECK(core.refusedCount() == 2);
+
         // The setting travels in the session; a stop ends the notes.
         CHECK(core.sessionState().find("\"clock\":true") != std::string::npos);
         s.set("clock", Json::boolean(false));
