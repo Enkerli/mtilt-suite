@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <!-- MTILT: the M of the brand, its middle in the suite's rust. Drawn for 16 px first. -->
+  <!-- MTILT: a ball resting on a tilted line, in the suite's ink and rust. Drawn for 16 px first. -->
   <rect x="1" y="1" width="62" height="62" rx="14" fill="#f5f2eb"/>
   <rect x="1" y="1" width="62" height="62" rx="14" fill="none" stroke="#ddd6ca" stroke-width="1.5"/>
-  <path d="M16 48V17M48 48V17" stroke="#2d2b27" stroke-width="8" stroke-linecap="round" fill="none"/>
-  <path d="M16 17L32 37L48 17" stroke="#c2683a" stroke-width="8" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  <path d="M12 47L52 27" stroke="#2d2b27" stroke-width="7" stroke-linecap="round" fill="none"/>
+  <circle cx="25" cy="29.5" r="9" fill="#c2683a"/>
 </svg>
