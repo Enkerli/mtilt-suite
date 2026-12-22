@@ -157,7 +157,9 @@ jobs:
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02   # v4
         with:
           name: gloriarp-macos
-          retention-days: 14
+          # main's builds feed enkerli-juce's installers, which its sync-installers
+          # refreshes every 20 days, so they stay long enough for that.
+          retention-days: ${{ github.ref == 'refs/heads/main' && 90 || 14 }}
           path: plugins/gloriarp-dpf/mac-bundles/*.zip
 
   ipados:
