@@ -66,6 +66,7 @@ export const EXTRAS = {
   // Clair (packages/clair) builds its AudioWorklet from a Blob: Consort's
   // preview voice, and the Take Player's sketch on the excerpt pages.
   "apps/arranger/": { "script-src": ["blob:"] },
+  "apps/twirl/": { "script-src": ["blob:"] },
   "excerpts/": { "script-src": ["blob:"] },
 };
 

@@ -560,6 +560,32 @@ describe.skipIf(!browser)("Twirl · chimes, sounds across banks, Start over", ()
     await context.close();
   });
 
+  it("the Clair pack plays through Clair once it has loaded (Paper's until then), each note on its own channel; drums stay Paper's", async () => {
+    const { page, context, errors } = await openTwirl(browser);
+    const r = await page.evaluate(async () => {
+      ensureAudio(); state.pack = "clair";
+      sound("pluck", 0.5, 0.5, 0.5, ctx.currentTime + 0.05, 0);          // starts Clair loading; this one is Paper's
+      for (let i = 0; i < 60 && !clairOf.get(ctx)?.synth; i++) await new Promise((ok) => setTimeout(ok, 50));
+      const c = clairOf.get(ctx);
+      if (!c?.synth) return { loaded: false };
+      const sent = [], keep = c.synth.schedule;
+      c.synth.schedule = (events, at) => { sent.push({ events, at }); return keep(events, at); };
+      sound("pluck", 0.5, 0.5, 0.5, ctx.currentTime + 0.05, 0);
+      sound("bell", 0.3, 0.3, 0.5, ctx.currentTime + 0.05, 0);
+      sound("drum", 0.5, 0.9, 0.5, ctx.currentTime + 0.05, 0);
+      c.synth.schedule = keep;
+      const ons = sent.map((s) => s.events.find((e) => (e.data[0] & 0xf0) === 0x90).data);
+      return { loaded: true, count: sent.length, channels: ons.map((d) => d[0] & 15), offs: sent.every((s) => s.events.some((e) => (e.data[0] & 0xf0) === 0x80 && e.time > 0)) };
+    });
+    expect(r.loaded).toBe(true);
+    expect(r.count).toBe(2);                                                  // the pluck and the bell; not the drum
+    expect(new Set(r.channels).size).toBe(2);
+    expect(r.channels.every((ch) => ch >= 1 && ch <= 15)).toBe(true);
+    expect(r.offs).toBe(true);
+    expect(errors).toEqual([]);
+    await context.close();
+  });
+
   it("the sheet never keeps stale pixels: a buffer that's the wrong size is fixed on the next frame, and every pixel is cleared", async () => {
     const { page, context } = await openTwirl(browser);
     const r = await page.evaluate(async () => {
@@ -2967,6 +2993,21 @@ describe.skipIf(!browser)("Twirl · the ground's marks: traces and paint (PLAN.m
     expect(older).toBe("none");
     expect(errors).toEqual([]);
     await context.close();
+  });
+});
+
+describe("Twirl · Clair, its electric piano pack", () => {
+  it("is packages/clair's clair.js as built now (run tools/twirl-clair.mjs after rebuilding the package)", async () => {
+    const { bundle, inlined } = await import("../tools/twirl-clair.mjs");
+    expect(inlined()).toBe(bundle());
+  });
+  it("is the last pack (codes store the index: append only), in both menus, in French too", async () => {
+    const { readFileSync } = await import("node:fs");
+    const src = readFileSync(new URL("../index.html", import.meta.url), "utf8");
+    expect(src).toContain('const PACK_ORDER = ["paper", "mallets", "felt", "steel", "kalimba", "chip", "chimes", "musicbox", "foley", "clair"];');
+    expect(src).toContain('<option value="clair">Sounds: Clair</option>');
+    expect(src).toContain('<option value="clair">Clair</option>');
+    expect(src).toMatch(/"Sounds: Clair":"Sons\u00a0: Clair"/);
   });
 });
 
