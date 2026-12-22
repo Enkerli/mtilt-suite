@@ -60,7 +60,7 @@ import {
   playDrums, readDrumModel, looksLikeDrumModel, analyzeDrums, describeDrums, type DrumModel, type DrumResult, type DrumAnalysis,
   playDrumsHolding, grooveOf, wrapGroove, heldFromPatternItem, qurveValues, contourLine, followContour, contourWords,
   type ScoreModel, type ScoreLineResult, type Shape, type LineAnalysis, type LineNote,
-  lineAxes, grooveAxes, chordAxes, percentiles, axisProfile, transferScore, profileSays, describeProfile, describeAxes, pickByScore, wordStandings, AXES, type Axes, TASTES, tasteOf, wordBook, bookEntry, WORDS, type BookEntry, LEXICON, TERM_KINDS, findTerm, termId, termAxes, guessFromRelatives, termSources, type TermKind, measurable, measureLine, measureGroove, measureChords, chordsOfLine, guessKey, agreement, type Key, DRUM_MAPS, DRUM_COPIES, mapDrumLoop, customDrumMap, type DrumMap, definitionsOf, DEF_STATUS_WORDS, LEX_SOURCES,
+  lineAxes, grooveAxes, chordAxes, percentiles, axisProfile, transferScore, profileSays, describeProfile, describeAxes, pickByScore, wordStandings, AXES, type Axes, TASTES, tasteOf, wordBook, bookEntry, WORDS, type BookEntry, LEXICON, TERM_KINDS, findTerm, termId, termAxes, guessFromRelatives, termSources, type TermKind, measurable, measureLine, measureGroove, measureChords, chordsOfLine, guessKey, agreement, type Key, applyPocket, DRUM_MAPS, DRUM_COPIES, mapDrumLoop, customDrumMap, type DrumMap, definitionsOf, DEF_STATUS_WORDS, LEX_SOURCES,
   readLineInModel, fitWord, HINTS, DEFAULT_HINTS, LINE_HINTS, GROOVE_HINT_NAMES, readGrooveInModel, explainGrooveWord, GROOVE_TERMS, type DrumHit, wordScore, wordAmount, heldBackAgreement, explainWord, pickAlong, sayWord, compareWord, findWord, wordId,
   type LineReading, type LineSetting, type WordFit,
   type Choice, type ChoiceContext, type Gate, type Shaping, type ShapedNote, type LoopClip, type LearnerTake, type CapturedBar, type LearnerModel, type GenerateResult, type LiveState, type Mode, type ReplayResult,
@@ -229,6 +229,10 @@ export interface UiState {
   drumMapNotes: string;
   /** Copies of each hit in other octaves: an id of DRUM_COPIES (0 none … 4 two octaves each way). */
   drumCopies: number;
+  /** The beats' pocket (pocket.ts): -1 pushing … 1 laid back; swing and looseness 0 … 1. */
+  pocketLay: number;
+  pocketSwing: number;
+  pocketLoose: number;
   /** A new take each time a loop's worth of new bars has been learned. */
   evolve: boolean;
   /** Each mode's model's name, as saved to the library or a file. */
@@ -276,7 +280,7 @@ export const DEFAULT_UI: UiState = {
   shape: { turnBack: 0.4, arch: 0, beatTones: 0.4, motifs: 0.3 }, lineA: null, lineB: null, morphAmount: null, contour: null,
   word: "cheesy", wordSteer: null, wordAnswers: [], wordLines: {}, wordHints: {},
   grooveWord: "laid back", grooveWordSteer: null, grooveLines: {},
-  drumModel: null, drumStyle: "funk", drumBusy: 1, drumNudge: 0, fillEvery: 4, feel: 1, holdVoice: "", holdUpi: "", outChannel: 0, drumMap: "gm", drumMapNotes: "", drumCopies: 0, evolve: true, names: {}, takeName: "",
+  drumModel: null, drumStyle: "funk", drumBusy: 1, drumNudge: 0, fillEvery: 4, feel: 1, holdVoice: "", holdUpi: "", outChannel: 0, drumMap: "gm", drumMapNotes: "", drumCopies: 0, pocketLay: 0, pocketSwing: 0, pocketLoose: 0, evolve: true, names: {}, takeName: "",
   style: null, keepTakes: true, theme: "light", memory: [], idea: "", heardAs: [],
 };
 
@@ -469,6 +473,8 @@ export class Controller {
     if (!["gm", "pads", "suite", "custom"].includes(this.ui.drumMap)) this.ui.drumMap = "gm";
     if (typeof this.ui.drumMapNotes !== "string") this.ui.drumMapNotes = "";
     if (![0, 1, 2, 3, 4].includes(this.ui.drumCopies)) this.ui.drumCopies = 0;
+    if (!(this.ui.pocketLay >= -1 && this.ui.pocketLay <= 1)) this.ui.pocketLay = 0;
+    for (const k of ["pocketSwing", "pocketLoose"] as const) if (!(this.ui[k] >= 0 && this.ui[k] <= 1)) this.ui[k] = 0;
     if (!(this.ui.drumNudge >= -1 && this.ui.drumNudge <= 1)) this.ui.drumNudge = 0;
     if (![0, 2, 4, 8].includes(this.ui.fillEvery)) this.ui.fillEvery = 4;
     if (!(this.ui.feel >= 0 && this.ui.feel <= 1)) this.ui.feel = 1;
@@ -1757,6 +1763,26 @@ export class Controller {
     this.message = `Playing grooves from “${title}”, now in the suite library too.`;
   }
 
+  /**
+   * Whether the app's own clock really runs (the Mac and iPad apps, where no host
+   * gives a transport): the clock can be on while the app runs no audio stream,
+   * and with no stream nothing is processed and nothing goes out. A warning in
+   * words, or "" when all is well or a host keeps time.
+   */
+  clockWarning(): string {
+    const t = this.transport;
+    if (t.host) { this.clockSince = 0; return ""; }
+    if (!this.settings.clock) { this.clockSince = 0; return ""; }
+    const now = this.clock();
+    if (!this.clockSince) this.clockSince = now;
+    if (!t.playing && now - this.clockSince > 2000) {
+      return "The clock is on, but the app isn't running it: no audio stream is open, so nothing plays or goes out. In the app's settings, choose an audio output device (any one; it plays silent).";
+    }
+    if (t.playing && !this.settings.playing) return "The clock runs, but Play is off, so the take isn't sent.";
+    return "";
+  }
+  private clockSince = 0;
+
   /** The drum map chosen, or General MIDI when a custom one doesn't read. */
   drumMapNow(): DrumMap {
     if (this.ui.drumMap === "custom") return customDrumMap(this.ui.drumMapNotes) ?? DRUM_MAPS[0]!;
@@ -1806,7 +1832,8 @@ export class Controller {
     try {
       const holds = this.ui.holdVoice && this.ui.holdUpi.trim() ? [{ voice: this.ui.holdVoice, upi: this.ui.holdUpi.trim() }] : [];
       const held = holds.length ? playDrumsHolding(m, holds, this.drumOptions(this.ui.seed)) : null;
-      let r: DrumResult = held ?? playDrums(m, this.drumOptions(this.ui.seed));
+      const pocket = { lay: this.ui.pocketLay, swing: this.ui.pocketSwing, loose: this.ui.pocketLoose };
+      let r: DrumResult = applyPocket(held ?? playDrums(m, this.drumOptions(this.ui.seed)), pocket);
       if (held?.notices.length) this.message = held.notices.join(" ");
       this.grooveSteered = null;
       const f = this.ui.grooveWordSteer !== null ? this.grooveWordFit() : null;
@@ -1819,7 +1846,7 @@ export class Controller {
         const n = this.ui.grooveWordSteer >= 0.95 ? 20 : 10;
         const cands = Array.from({ length: n }, (_, j) => {
           const seed = ((this.ui.seed * 131 + j * 7919) % 99991) + 1;
-          const res: DrumResult = j === 0 ? r : (holds.length ? playDrumsHolding(m, holds, this.drumOptions(seed)) : playDrums(m, this.drumOptions(seed)));
+          const res: DrumResult = j === 0 ? r : applyPocket(holds.length ? playDrumsHolding(m, holds, this.drumOptions(seed)) : playDrums(m, this.drumOptions(seed)), pocket);
           return { res, reading: this.grooveReading(res), axes: grooveAxes(res, res.settings.feel) };
         });
         this.groovePool = cands.map((x) => x.reading);

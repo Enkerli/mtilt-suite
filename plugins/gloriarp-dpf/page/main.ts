@@ -191,6 +191,10 @@ const drumMap = $<HTMLSelectElement>("drumMap"), drumMapNotes = $<HTMLInputEleme
 drumMap.onchange = () => c.setUi({ drumMap: drumMap.value }, { isNew: false });
 drumMapNotes.onchange = () => c.setUi({ drumMapNotes: drumMapNotes.value.trim() }, { isNew: false });
 drumCopies.onchange = () => c.setUi({ drumCopies: Number(drumCopies.value) }, { isNew: false });
+const pocketLay = $<HTMLInputElement>("pocketLay"), pocketSwing = $<HTMLInputElement>("pocketSwing"), pocketLoose = $<HTMLInputElement>("pocketLoose");
+pocketLay.onchange = () => c.setUi({ pocketLay: Number(pocketLay.value) }, { isNew: false });
+pocketSwing.onchange = () => c.setUi({ pocketSwing: Number(pocketSwing.value) }, { isNew: false });
+pocketLoose.onchange = () => c.setUi({ pocketLoose: Number(pocketLoose.value) }, { isNew: false });
 $("offerGrooves").onclick = () => c.offerGrooves();
 const grooveWordName = $<HTMLInputElement>("grooveWordName"), grooveWordHint = $<HTMLSelectElement>("grooveWordHint");
 const grooveSteer = $<HTMLInputElement>("grooveSteer"), grooveSteerOn = $<HTMLInputElement>("grooveSteerOn");
@@ -361,6 +365,7 @@ createPlayhead({
 
 function draw() {
   const mode = c.session.mode;
+  $("clockNote").textContent = c.clockWarning();
   if (resolvedTheme() !== c.ui.theme) { applyTheme(c.ui.theme); cluster.update(); }
   for (const b of modes.querySelectorAll<HTMLButtonElement>("button")) {
     const on = b.dataset.mode === mode;
@@ -759,6 +764,9 @@ const GUESS_FROM: Record<string, string> = { measure: "its measure", studies: "s
 /** The drum map row: the choice, the custom notes when chosen, and what the map is for. */
 function drawDrumMap() {
   const dm = c.drumMaps();
+  set(pocketLay, String(c.ui.pocketLay));
+  set(pocketSwing, String(c.ui.pocketSwing));
+  set(pocketLoose, String(c.ui.pocketLoose));
   set(drumMap, c.ui.drumMap);
   set(drumCopies, String(c.ui.drumCopies));
   if (document.activeElement !== drumMapNotes) drumMapNotes.value = c.ui.drumMapNotes;
@@ -961,5 +969,7 @@ function drawLibrary() {
 }
 
 c.onChange = draw;
+// The clock's warning can come due with no message arriving (no audio stream sends none), so it is looked at each second too.
+setInterval(() => { $("clockNote").textContent = c.clockWarning(); }, 1000);
 draw();
 c.start();

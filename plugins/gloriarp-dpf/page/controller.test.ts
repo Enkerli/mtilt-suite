@@ -1272,6 +1272,40 @@ describe("the beats source: whole-kit grooves from a model trained on the Groove
     expect(h.last("gloriarpUi")).toMatchObject({ drumMap: "custom", drumMapNotes: "60 61 62 63 64 65 66 67 68" });
   });
 
+  it("moves the hits into a pocket: laid back, pushing, swing and looseness, and the pocket words measure it", () => {
+    const { h, c } = ready();
+    const starts = () => h.last("gloriarpSetClip").notes.map((n: CapturedNote) => n.start) as number[];
+    const grid = starts();
+    c.setUi({ pocketLay: 1 });
+    expect(starts()).not.toEqual(grid);
+    c.setGrooveWord("laid back");
+    expect(c.wordMeasure("groove")!.value).toBeGreaterThan(0.6);
+    c.setUi({ pocketLay: -1 });
+    expect(c.wordMeasure("groove")!.value).toBeLessThan(0.4);
+    c.setUi({ pocketLay: 0, pocketSwing: 0.67 });
+    c.setGrooveWord("swung");
+    expect(c.wordMeasure("groove")!.value).toBeGreaterThan(0.6);
+    expect(h.last("gloriarpUi")).toMatchObject({ pocketLay: 0, pocketSwing: 0.67, pocketLoose: 0 });
+  });
+
+  it("says when the app's own clock is on but not running, and when Play is off", () => {
+    const { c } = ready();
+    let now = 1000;
+    c.clock = () => now;
+    c.receive("transport", { host: false, playing: false, clock: true, beat: -1 });
+    c.setSettings({ clock: true });
+    expect(c.clockWarning()).toBe("");
+    now += 2500;
+    expect(c.clockWarning()).toMatch(/no audio stream is open/);
+    c.receive("transport", { host: false, playing: true, clock: true, beat: 1 });
+    c.setSettings({ playing: false });
+    expect(c.clockWarning()).toMatch(/Play is off/);
+    c.setSettings({ playing: true });
+    expect(c.clockWarning()).toBe("");
+    c.receive("transport", { host: true, playing: false });
+    expect(c.clockWarning()).toBe("");
+  });
+
   it("records grooves moved on from and kept as rhythm choices", () => {
     const { h, c } = ready();
     const first = h.last("gloriarpSetClip");
