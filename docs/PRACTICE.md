@@ -133,20 +133,23 @@ The roll is always there. Two more views can be shown under it, each with its ow
 
 - **On the grid**: the player's own grid view (player.js's isomorphic layouts: Exquis in thirds, the
   harmonic table, Wicki-Hayden, a square grid in fourths), so the line takes the shape it has under your
-  fingers on such a controller. Stopped, each of the line's notes is tinted and numbered in the order it
-  first comes. Playing, the note due now is lit, the next one ringed with a dashed line, and what you're
-  holding gets a dot in your colour. Tap a cell to hear it. It's offered where player.js is on the page
-  (the Take Player, the lab page).
-- **On a Grand Staff**: treble and bass staves, middle C on a ledger below the treble, notes from middle
-  C up on the treble and the rest on the bass. Notes sit where they fall in time, as on the roll, rather
-  than in engraved rhythm: heads are filled below two beats, a faint line shows how long each lasts, and
-  there are no beams, tuplets or rests. Spelling follows each chord's key (flats for F, B♭, E♭, A♭, D♭, G♭
-  and their relative minors, sharps otherwise), and an accidental lasts the bar. Your notes are ringed in
-  your colour beside the line's, and the reply is in its own colour. A groove has no staff. The clefs come
-  from the system's music symbols font (Apple Symbols on the Mac and iPad).
-
-A note's time is placed on the page's audio clock less the output latency, since the musicker plays to
-what they hear. *Timing and sound* has an offset for whatever is left.
+  fingers on such a controller. It stands upright beside the roll by default, or lies under it.
+  Upright, Exquis is the device: 11 rows of 6 and 5, D♯2 at the bottom left as the device starts, moved
+  only by whole octaves (as its octave buttons do) to centre the line. The square grid stands as a square,
+  5 × 5, growing to 8 × 8 for a wider line and then taller rather than wider (a note 11 semitones away is
+  nearer two rows up). Stopped, each of the line's notes is tinted and numbered in the order it first
+  comes. Playing, the note due now is lit, the next one ringed with a dashed line, and what you're holding
+  gets a dot in your colour. Tap a cell to hear it. It's offered where player.js is on the page (the Take
+  Player, the lab page). The player's own grid, upright, uses the same Exquis and square shapes.
+- **On a Grand Staff**: treble and bass staves joined by a brace, with clefs, time signature, noteheads
+  and accidentals drawn from Bravura's outlines (Steinberg, SIL Open Font License; the paths are in
+  `docs/excerpts/staff-glyphs.mjs`, the licence beside them), so it looks the same everywhere. Notes from
+  middle C up sit on the treble staff and the rest on the bass. They line up on the beat (the guide's step
+  when *Beat* is on, else sixteenths) and sit where they fall in the bar, as on the roll; heads are black
+  below two beats, open from two and whole from four, with stems, but no beams, ties or rests. Spelling
+  follows each chord's key (flats for F, B♭, E♭, A♭, D♭, G♭ and their relative minors, sharps otherwise),
+  and an accidental lasts the bar. Your notes are open heads in your colour around the line's, and the
+  reply is in its own colour. A groove has no staff.
 
 ## Where things are
 
