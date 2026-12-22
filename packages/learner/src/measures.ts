@@ -99,12 +99,22 @@ function lineMeasure(id: string, line: readonly LineNote[], key: Key): Measured 
  */
 export function measureSwing(g: { hits: readonly DrumHit[]; settings?: { feel: number } }): { ratio: number; level: 8 | 16; says: string } | null {
   const feel = g.settings?.feel ?? 1;
-  const at = (xs: readonly DrumHit[]) => mean(xs.map((x) => playedOff(x, feel)));
-  const on = g.hits.filter((x) => x.step % 4 === 0);
-  const off8 = g.hits.filter((x) => x.step % 4 === 2), off16 = g.hits.filter((x) => x.step % 2 === 1);
-  if (!off8.length && !off16.length) return null;
-  const d = on.length ? at(on) : 0;
-  const late8 = off8.length ? at(off8) - d : -Infinity, late16 = off16.length ? at(off16) - d : -Infinity;
+  // Each piece of the kit against itself: its off-beats against its own beats, so a lean
+  // (a laid-back snare, a ride ahead) doesn't read as swing. Pieces weighted by their off-beats.
+  const lateness = (isOff: (step: number) => boolean): number => {
+    let sum = 0, n = 0;
+    for (let v = 0; v < 16; v++) {
+      const mine = g.hits.filter((x) => x.voice === v);
+      const on = mine.filter((x) => x.step % 4 === 0), off = mine.filter((x) => isOff(x.step));
+      if (!off.length) continue;
+      const base = on.length ? mean(on.map((x) => playedOff(x, feel))) : 0;
+      sum += off.reduce((a, x) => a + playedOff(x, feel) - base, 0);
+      n += off.length;
+    }
+    return n ? sum / n : -Infinity;
+  };
+  const late8 = lateness((s) => s % 4 === 2), late16 = lateness((s) => s % 2 === 1);
+  if (late8 === -Infinity && late16 === -Infinity) return null;
   const level: 8 | 16 = late8 > late16 + 0.02 ? 8 : 16;
   const span = level === 8 ? 4 : 2;
   const first = span / 2 + (level === 8 ? late8 : late16);

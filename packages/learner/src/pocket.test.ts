@@ -158,3 +158,16 @@ describe("laid back that varies", () => {
     expect(p.notes[i]!.vel).toBe(p.loop.notes[i]!.vel);
   });
 });
+
+describe("the swing measure with a lean", () => {
+  it("doesn't read a laid-back snare, ghost notes and all, as swing", () => {
+    const r = grid();
+    // ghost snare notes on off-sixteenths, then the backbeat laid back all the way
+    const ghosts: DrumHit[] = [3, 7, 11, 15, 19, 23, 27, 31].map((step) => ({ step, voice: 1, vel: 0.3, off: 0 }));
+    const withGhosts: DrumResult = { ...r, hits: [...r.hits, ...ghosts], notes: [], loop: { ...r.loop, notes: [] } };
+    const p = applyPocket(withGhosts, { lay: 1, swing: 1 / 6 });   // 4:3, septuplet
+    const m = measureSwing(p)!;
+    expect(m.ratio).toBeCloseTo(4 / 3, 1);
+    expect(m.says).toMatch(/septuplet/);
+  });
+});
