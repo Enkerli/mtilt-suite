@@ -61,6 +61,12 @@ describe("policy text", () => {
     expect(other).not.toContain("8765");
   });
 
+  it("lets the pages that play Clair build its AudioWorklet from a Blob, and no others", () => {
+    for (const page of ["apps/arranger/index.html", "apps/midicurator/index.html", "excerpts/lab.html", "excerpts/exquelsh-2026-12-05/index.html"])
+      expect(serialize(policyFor(page, ""))).toMatch(/script-src 'self' blob:/);
+    expect(serialize(policyFor("apps/serpe/index.html", ""))).not.toMatch(/script-src[^;]*blob:/);
+  });
+
   it("puts the policy first in <head>, keeps a hand-written one, and restamps its own", () => {
     const page = "<!doctype html><html><head><script src=a.js></script></head></html>";
     const once = stamp("x.html", page);
