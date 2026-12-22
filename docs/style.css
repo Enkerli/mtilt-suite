@@ -1,4 +1,9 @@
 /* MTILT Suite docs site — "paper & ink", self-contained (light + warm dark). */
+/* The downloads pages (www.mtilt.ca/downloads/, written by enkerli-juce
+   tools/downloads-site) load this file from one folder up and use its
+   topbar, wrap, brand, topnav, hero, eyebrow, lede, cta, btn, sub, note and
+   footer classes, plus favicon.* at the site root. Renaming one of those
+   classes changes that page too. */
 @import url("fonts/fonts.css"); /* self-hosted: no request to Google (audit 2026-12-13, finding 4) */
 
 :root {
