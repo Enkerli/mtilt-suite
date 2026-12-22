@@ -2309,7 +2309,7 @@ function clairFor() {
       dry.gain.value = 0.6; wet.gain.value = 0.3;
       h.node.connect(dry).connect(master); h.node.connect(wet).connect(delaySend);
       c.synth = h;
-    }).catch((e) => { console.warn("Clair is unavailable here: its pack plays as Paper", e); });
+    }).catch((e) => { diag.clair = String(e); });               // its pack plays as Paper
   }
   return c.synth ? c : null;
 }

@@ -2611,7 +2611,8 @@ describe.skipIf(!browser)("Twirl · new sounds: a music box, a Foley kit, more s
     const r = await page.evaluate(() => {
       const opts = (id) => [...$(id).options].map((o) => o.value);
       const kinds = [0.85, 0.45, 0.1].map((y) => drumKind(y));
-      return { order: PACK_ORDER.slice(-2), pack: opts("pack").slice(-2), insp: opts("inspPack").slice(-2), host: HOST_PARAMS.find((p) => p.id === "pack").list.slice(-2),
+      const two = (list) => list.slice(list.indexOf("musicbox"), list.indexOf("musicbox") + 2);   // Clair comes after them (its own test)
+      return { order: two(PACK_ORDER), pack: two(opts("pack")), insp: two(opts("inspPack")), host: two(HOST_PARAMS.find((p) => p.id === "pack").list),
         kinds, voices: Object.keys(FOLEY), box: Object.keys(MUSICBOX) };
     });
     expect(r).toEqual({ order: ["musicbox", "foley"], pack: ["musicbox", "foley"], insp: ["musicbox", "foley"], host: ["musicbox", "foley"],
