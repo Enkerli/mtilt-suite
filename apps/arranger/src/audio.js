@@ -1,10 +1,12 @@
 /**
- * A small Web Audio voice for previews: a filtered sawtooth per note, reedy
- * enough to tell five horns apart. Real sounds come from your own synths via
- * the MIDI files (or later the plugin); this is only for choosing versions.
+ * The page's sound for previews, in a browser: Clair (packages/clair), a sample-free electric piano that
+ * plays each note's bend, pressure and slide, in one of its six sounds; or the reeds, a filtered sawtooth
+ * per note, reedy enough to tell five horns apart (and the fallback where there is no AudioWorklet).
+ * Real sounds come from your own synths via the MIDI files or the plugin; this is for choosing versions.
  */
 
 import { tuneNotes } from "@enkerli/theory";
+import { playClair, bank, sounds } from "@enkerli/clair";
 
 let ctx = null;
 
@@ -58,13 +60,60 @@ export function soundCents(heard, tunedNotes) {
   return noteCents(heard, tunedNotes).map((n, i) => (heard[i].curve && heard[i].cents !== undefined ? { ...n, cents: 0 } : n));
 }
 
+/** The page's voices: Clair's six sounds, then the reeds. Keys are what the page remembers. */
+export const PAGE_VOICES = Object.fromEntries([...sounds.map((k) => [k, `Clair: ${k}`]), ["reeds", "Reeds (the plain preview)"]]);
+export const DEFAULT_VOICE = "Clearwater";
+export const pageVoice = (v) => (PAGE_VOICES[v] ? v : DEFAULT_VOICE);
+
+/**
+ * Notes as play() takes them, as Clair's (@enkerli/clair): seconds, the curves as points in time, the
+ * bend in semitones; the level relative to a part's usual (0.07), as the reeds have it.
+ */
+export function clairNotesOf(notes, { bpm = 120, ticksPerBeat = 480 } = {}) {
+  const spt = 60 / bpm / ticksPerBeat;
+  return notes.map((n) => {
+    const t = n.startTick * spt, end = t + Math.max(0.05, n.durationTicks * spt);
+    const note = { t, end, n: n.pitch, vel: n.velocity ?? 96, cents: n.cents ?? 0, pan: n.pan ?? 0, level: (n.level ?? 0.07) / 0.07 };
+    if (n.curve) {
+      const step = n.curve.stepTicks * spt, pts = (list, f = (v) => v) => (list || []).map((v, k) => ({ t: t + k * step, v: f(v) })).filter((p) => p.t <= end);
+      note.bend = pts(n.curve.bend, (c) => c / 100);
+      note.press = pts(n.curve.pressure);
+      note.slide = pts(n.curve.slide);
+    }
+    return note;
+  });
+}
+
 /**
  * Play notes: [{ pitch, startTick, durationTicks, velocity?, pan?, level?, cents?, curve? }] (cents: away from equal
  * temperament; curve: a played note's curves from @enkerli/arrange's perform, { stepTicks, bend (cents),
- * pressure, slide } — heard as the oscillator's detune, a gain and the filter's cutoff).
+ * pressure, slide }), in the page's voice (PAGE_VOICES; Clair's Clearwater unless chosen).
  * Returns { stop(), done: Promise } — stop() silences at once.
  */
-export function play(notes, { bpm = 120, ticksPerBeat = 480 } = {}) {
+export function play(notes, { bpm = 120, ticksPerBeat = 480, voice = DEFAULT_VOICE } = {}) {
+  const ac = audio();
+  const v = pageVoice(voice);
+  if (v === "reeds" || !ac.audioWorklet) return playReeds(notes, { bpm, ticksPerBeat });
+  // Clair starts when its worklet is ready, at the time the reeds would have started (the playhead's).
+  const when = ac.currentTime + 0.08;
+  let handle = null, backup = null, stopped = false, resolve;
+  const done = new Promise((r) => { resolve = r; });
+  playClair(ac, clairNotesOf(notes, { bpm, ticksPerBeat }), { patch: bank[v], when })
+    .then((h) => { if (stopped) { h.stop(); return; } handle = h; h.done.then(resolve); })
+    .catch((e) => {
+      console.warn("Clair is unavailable here: the reeds play instead", e);
+      if (stopped) return;
+      backup = playReeds(notes, { bpm, ticksPerBeat });
+      backup.done.then(resolve);
+    });
+  return {
+    done,
+    stop() { stopped = true; handle?.stop(); backup?.stop(); resolve(); },
+  };
+}
+
+/** The reeds: a filtered sawtooth per note, the curves on its detune, a gain and the cutoff. */
+function playReeds(notes, { bpm = 120, ticksPerBeat = 480 } = {}) {
   const ac = audio();
   const secPerTick = 60 / bpm / ticksPerBeat;
   const t0 = ac.currentTime + 0.08;
