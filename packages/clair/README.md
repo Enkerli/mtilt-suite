@@ -1,0 +1,48 @@
+# Clair (`@enkerli/clair`)
+
+Clair EP 0.1: a sample-free electric piano that runs in a browser's AudioWorklet. Two parallel
+phase-modulation pairs share a fundamental (a 2× body and an adjustable "tine" ratio with stretch), a
+short struck partial adds the hit, and a small shared delay network gives it room. It answers MPE:
+per-note bend (±48 semitones on member channels), pressure and CC74 slide, with CC2 breath for all
+notes. Six sounds: Clearwater, Velvet Current, Ice Lantern, Pocket Wire, Air Choir, Orbit Glass.
+
+Alex brought it in as a kit (Clair-EP-0.1.zip) on 2026-12-22, dedicated to the public domain under
+CC0 1.0 ([LICENSE](LICENSE)). Keep that file with any copy.
+
+## What's here
+
+| File | What it is |
+|---|---|
+| `src/` | The kit's sources: the voice (`clair.ts`), the worklet, the loader, the kit's demo phrases |
+| `clair.mjs` | The ES module, byte for byte what the kit's build wrote (`createClair`, `bank`, `Clair`, …) |
+| `suite.mjs` | The suite's way in: notes as the pieces hold them → Clair's events, played live (`playClair`) or rendered offline (`renderClair`) |
+| `clair.js` | Both as one classic script (`var EnkerliClair`), for pages that load no modules |
+| `patches.json` | The six sounds |
+| `build.mjs` | Rebuilds `clair.mjs`, `clair.js`, `docs/excerpts/clair.js` and `patches.json` from `src/` (Node 22.13+) |
+
+Left out of the kit, on purpose: its demo page, its Consort generator (the suite now does the same
+through `suite.mjs`), its MTS-ESP bridge and its Vane web patches and wavetables (Vane isn't in this
+change). They are in the kit if they're wanted later.
+
+## Where the suite uses it
+
+- **Take Player** (`docs/excerpts/player.js`): the sketch of a take that has MIDI and no recorded sound.
+- **Consort** (`apps/arranger/src/audio.js`): the page's preview sound in a browser.
+- **MIDIcurator** (`apps/MIDIcurator/src/lib/playback.ts`): the preview of a clip in a browser.
+
+Each keeps its old voice as the fallback where the browser has no AudioWorklet.
+
+## A note
+
+```js
+{ t, end, n, vel, cents, bend: [{t, v}], press: [{t, v}], slide: [{t, v}], pan, level }
+```
+
+Seconds; `n` a MIDI note number (fractional between keys); `bend` in semitones; `press` and `slide`
+from 0 to 1. Each sounding note gets a member channel of its own; past 15 at once, another Clair.
+
+## Not done
+
+Clair is a browser voice. GloriArp, Twirl's plugin and the apps around Consort make their sound in
+C++ (or send MIDI to the host), so they would need a native port of the voice, which is small:
+two PM pairs, a strike partial, envelopes and two room delays.

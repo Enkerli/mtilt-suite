@@ -1,0 +1,29 @@
+{
+  "name": "@enkerli/clair",
+  "version": "0.1.0",
+  "description": "Clair EP: a sample-free FM electric piano in an AudioWorklet, MPE-aware, with the suite's way into it (notes to events, live and offline)",
+  "type": "module",
+  "license": "CC0-1.0",
+  "exports": {
+    ".": {
+      "types": "./suite.d.ts",
+      "default": "./suite.mjs"
+    },
+    "./clair.mjs": {
+      "types": "./clair.d.ts",
+      "default": "./clair.mjs"
+    },
+    "./clair.js": "./clair.js",
+    "./patches.json": "./patches.json"
+  },
+  "files": [
+    "clair.mjs",
+    "clair.d.ts",
+    "clair.js",
+    "suite.mjs",
+    "suite.d.ts",
+    "patches.json",
+    "src",
+    "LICENSE"
+  ]
+}
