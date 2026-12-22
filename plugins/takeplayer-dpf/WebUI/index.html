@@ -726,6 +726,7 @@ async function createClair(context, options={}) {
 // overlapping notes, the next ones go to another group (another Clair), as Clair's Consort adapter did.
 
 
+
 const RANGE = 48   // Clair's member channels bend ±48 semitones until an RPN says otherwise
 
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, Math.round(v)))

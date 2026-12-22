@@ -9,6 +9,7 @@
 // of its own while it sounds, so its bend, pressure and slide stay its own; with more than 15
 // overlapping notes, the next ones go to another group (another Clair), as Clair's Consort adapter did.
 import { createClair, bank } from './clair.mjs'
+export { createClair, bank } from './clair.mjs'
 
 const RANGE = 48   // Clair's member channels bend ±48 semitones until an RPN says otherwise
 
