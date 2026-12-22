@@ -98,7 +98,10 @@ jobs:
         run: |
           SA=build-mac/_deps/clap-wrapper-src/src/detail/standalone
           grep -rn "out_events\|outputEventPush\|tryPush\|try_push\|CLAP_EVENT_MIDI\|sendMidi\|midiOutput\|Virtual Out\|MIDISourceCreate\|MIDIReceived\|MIDISend" "$SA" || true
-          for f in "$SA"/macos/coremidi_backend.cpp "$SA"/standalone_host.cpp "$SA"/standalone_host_midi.cpp; do
+          # the whole of the MIDI half of the host: where the output thread starts and the virtual port opens
+          echo "== $SA/standalone_host_midi.cpp (whole)"; cat -n "$SA"/standalone_host_midi.cpp || true
+          grep -n "midiVirtual\|openVirtual\|startMidiOutput\|VirtualOutput" -r "$SA" || true
+          for f in "$SA"/macos/coremidi_backend.cpp "$SA"/standalone_host.cpp; do
             [ -f "$f" ] || continue
             echo "== $f"
             awk '/void .*[Ss]end|outputEventPush|try_push|tryPush|MIDIReceived|MIDISourceCreate/{p=60} p>0{print FNR": "$0; p--}' "$f" | head -400
