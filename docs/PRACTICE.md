@@ -139,7 +139,9 @@ The roll is always there. Two more views can be shown under it, each with its ow
   5 × 5, growing to 8 × 8 for a wider line and then taller rather than wider (a note 11 semitones away is
   nearer two rows up). Stopped, each of the line's notes is tinted and numbered in the order it first
   comes. Playing, the note due now is lit, the next one ringed with a dashed line, and what you're holding
-  gets a dot in your colour. Tap a cell to hear it. It's offered where player.js is on the page (the Take
+  gets a dot in your colour. *With each chord's scale* (on by default) lights the scale of the chord
+  sounding now, its root in another colour, as Exquis shows its scale; the line's notes are then outlined.
+  Tap a cell to hear it. It's offered where player.js is on the page (the Take
   Player, the lab page). The player's own grid, upright, uses the same Exquis and square shapes.
 - **On a Grand Staff**: treble and bass staves joined by a brace, with clefs, time signature, noteheads
   and accidentals drawn from Bravura's outlines (Steinberg, SIL Open Font License; the paths are in
