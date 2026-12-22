@@ -18,6 +18,7 @@ CC0 1.0 ([LICENSE](LICENSE)). Keep that file with any copy.
 | `suite.mjs` | The suite's way in: notes as the pieces hold them → Clair's events, played live (`playClair`) or rendered offline (`renderClair`) |
 | `clair.js` | Both as one classic script (`var EnkerliClair`), for pages that load no modules |
 | `patches.json` | The six sounds |
+| `cpp/Clair.hpp` | The same voice in C++, header only, real-time safe, for the native pieces; `cpp/test` checks it renders the browser's samples exactly |
 | `build.mjs` | Rebuilds `clair.mjs`, `clair.js`, `docs/excerpts/clair.js` and `patches.json` from `src/` (Node 22.13+) |
 
 Left out of the kit, on purpose: its demo page, its Consort generator (the suite now does the same
@@ -41,8 +42,10 @@ Each keeps its old voice as the fallback where the browser has no AudioWorklet.
 Seconds; `n` a MIDI note number (fractional between keys); `bend` in semitones; `press` and `slide`
 from 0 to 1. Each sounding note gets a member channel of its own; past 15 at once, another Clair.
 
-## Not done
+## In C++
 
-Clair is a browser voice. GloriArp, Twirl's plugin and the apps around Consort make their sound in
-C++ (or send MIDI to the host), so they would need a native port of the voice, which is small:
-two PM pairs, a strike partial, envelopes and two room delays.
+`cpp/Clair.hpp` is clair.ts and its worklet's event handling, line for line: `clair::Synth`, the six
+sounds (`clair::bank`), zones, tuning, legato. `native.test.js` plays one performance (MPE curves,
+breath, the pedal, legato, patch changes while notes ring, plain MIDI) through both and compares
+every sample; at 44.1 and 48 kHz they come out identical. It needs a C++ compiler and is skipped
+without one.

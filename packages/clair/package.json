@@ -24,6 +24,7 @@
     "suite.d.ts",
     "patches.json",
     "src",
+    "cpp/Clair.hpp",
     "LICENSE"
   ]
 }
