@@ -212,6 +212,27 @@ hats or ride on eighths, and how far off the grid and how varied in loudness.
 *Offer three* shows three grooves side by side; the pick is recorded with all
 three and their numbers, as a rhythm choice.
 
+### The pocket
+
+The drum model's own timing is real but small: it learned the drummers' average, so its offsets shrink toward the grid
+(about 6 ms on average at 120 BPM), and the beats sound square. The **pocket** row puts timing back on purpose, on top
+of what the model played (packages/learner/src/pocket.ts):
+
+- **Pushing to laid back:** the snare and toms ahead of or behind the kick and hats, up to about a third of a sixteenth
+  (37 ms at 120 BPM), without the tempo moving.
+- **Swing:** the off-sixteenths late, up to half a sixteenth (3 to 1); two thirds of the way is the triplet feel.
+- **Loose:** each hit a little off by chance, the same way for the same take.
+
+The measures for laid back, pushing, swung, tight and loose read where the hits are played, so these words now mean
+something on the beats.
+
+### When nothing comes out of the Mac app
+
+In GloriArp.app no host keeps time, so its own clock does, and that clock runs on the app's audio stream: with no
+stream, nothing is processed and nothing reaches GloriArp Virtual Out or any port, even with the clock on. The page now
+says so after two seconds. Choose an audio output device in the app's settings (any one; it plays silent). Play must
+be on as well for the take to go out.
+
 ### Drum maps and octave copies
 
 Drum kits disagree on which note is which drum. The beats come out in General MIDI unless you pick another **Drum
