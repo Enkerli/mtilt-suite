@@ -15,7 +15,7 @@
  */
 import { analyzeLine, type LineNote } from "./lineanalysis.js";
 import type { DrumHit } from "./drummodel.js";
-import { playedOff } from "./pocket.js";
+import { playedOff, ratioWords } from "./pocket.js";
 
 export type MeasureOf = "line" | "groove" | "chords";
 
@@ -90,31 +90,66 @@ function lineMeasure(id: string, line: readonly LineNote[], key: Key): Measured 
 
 // ── Grooves ─────────────────────────────────────────────────────────────────
 
+/**
+ * A groove's swing as a long-short ratio, the one part of swing measured without
+ * dispute (the MPI swing study's summary): at the level it swings (eighths when the
+ * off-eighths lean later than the off-sixteenths, else sixteenths), how far into each
+ * pair its off-beats land against its downbeats, as the first part's length over the
+ * second's. 1 is straight, 2 the triplet shuffle. Null with no off-beats to read.
+ */
+export function measureSwing(g: { hits: readonly DrumHit[]; settings?: { feel: number } }): { ratio: number; level: 8 | 16; says: string } | null {
+  const feel = g.settings?.feel ?? 1;
+  const at = (xs: readonly DrumHit[]) => mean(xs.map((x) => playedOff(x, feel)));
+  const on = g.hits.filter((x) => x.step % 4 === 0);
+  const off8 = g.hits.filter((x) => x.step % 4 === 2), off16 = g.hits.filter((x) => x.step % 2 === 1);
+  if (!off8.length && !off16.length) return null;
+  const d = on.length ? at(on) : 0;
+  const late8 = off8.length ? at(off8) - d : -Infinity, late16 = off16.length ? at(off16) - d : -Infinity;
+  const level: 8 | 16 = late8 > late16 + 0.02 ? 8 : 16;
+  const span = level === 8 ? 4 : 2;
+  const first = span / 2 + (level === 8 ? late8 : late16);
+  const ratio = Math.max(0.5, Math.min(4, first / Math.max(0.05, span - first)));
+  const r = Math.round(ratio * 100) / 100;
+  return { ratio: r, level, says: `${ratioWords(r)} on the ${level === 8 ? "eighths" : "sixteenths"}` };
+}
+
 function grooveMeasure(id: string, g: { hits: readonly DrumHit[]; bars: number; settings?: { feel: number } }): Measured | null {
   const hits = g.hits;
   const feel = g.settings?.feel ?? 1;
   const played = (x: DrumHit) => playedOff(x, feel);
   if (hits.length < 4) return null;
   const offStep = hits.filter((x) => x.step % 2 === 1);
-  // Laid back or pushing: the snare against the kick and hats, as a backbeat lands late or early without the tempo moving.
-  const snare = hits.filter((x) => x.voice === 1), steady = hits.filter((x) => x.voice === 0 || x.voice === 2 || x.voice === 3);
-  const lateOff = mean(hits.filter((x) => x.step % 4 === 2 || x.step % 2 === 1).map(played));
+  const swing = measureSwing(g);
+  // Laid back or pushing: the snare against the kick and hats, read on the beats and the steps that don't swing,
+  // so swing doesn't read as a lean; plus the whole kit late or early on the beats (late downbeats, or a kit behind the line).
+  const still = (x: DrumHit) => (swing?.level === 8 ? x.step % 4 === 0 : x.step % 2 === 0);
+  const snare = hits.filter((x) => x.voice === 1 && still(x)), steady = hits.filter((x) => (x.voice === 0 || x.voice === 2 || x.voice === 3) && still(x));
+  const onBeat = hits.filter((x) => x.step % 4 === 0 && (x.voice === 0 || x.voice >= 7 || x.voice === 2 || x.voice === 3));   // kick and cymbals
+  const lagOn = onBeat.length ? mean(onBeat.map(played)) : 0;
   const spread = sd(hits.map(played));
   const push = snare.length && steady.length ? mean(steady.map(played)) - mean(snare.map(played)) : 0;
+  const behind = lagOn - push;     // sixteenths: the snare behind the rest, and the beats behind the grid
+  const swung = swing ? clamp01((swing.ratio - 1) / 1.5) : 0;
   const perBar = hits.length / Math.max(1, g.bars);
   const accentsOff = offStep.filter((x) => x.vel > 0.75).length / Math.max(1, hits.filter((x) => x.vel > 0.75).length);
   switch (id) {
     case "syncopated": { const v = clamp01(0.6 * offStep.length / hits.length * 2 + 0.4 * accentsOff); return { value: v, says: `${pct(offStep.length / hits.length)} of hits on off-sixteenths, ${pct(accentsOff)} of accents there` }; }
-    case "swung": return { value: clamp01(lateOff * 6), says: `off-beats land ${lateOff >= 0 ? "late" : "early"} by ${pct(Math.abs(lateOff))} of a sixteenth on average` };
-    case "straight": return { value: 1 - clamp01(Math.abs(lateOff) * 6), says: `off-beats ${pct(Math.abs(lateOff))} of a sixteenth from the grid` };
+    case "swung": return { value: swung, says: swing ? `swing ${swing.says}` : "no off-beats to swing" };
+    case "straight": return { value: 1 - swung, says: swing ? `swing ${swing.says}` : "no off-beats to swing" };
     case "tight": return { value: 1 - clamp01(spread * 5), says: `timing spread ${pct(spread)} of a sixteenth` };
     case "loose": return { value: clamp01(spread * 5), says: `timing spread ${pct(spread)} of a sixteenth` };
-    case "laid back": return { value: clamp01(0.5 - push * 2), says: `the snare ${push < 0 ? "behind" : "ahead of"} the kick and hats by ${pct(Math.abs(push))} of a sixteenth` };
-    case "pushing": return { value: clamp01(0.5 + push * 2), says: `the snare ${push > 0 ? "ahead of" : "behind"} the kick and hats by ${pct(Math.abs(push))} of a sixteenth` };
+    case "laid back": return { value: clamp01(0.5 + behind * 2), says: leanSays(push, lagOn) };
+    case "pushing": return { value: clamp01(0.5 - behind * 2), says: leanSays(push, lagOn) };
     case "busy": return { value: clamp01(perBar / 32), says: `${Math.round(perBar)} hits a bar` };
     case "sparse": return { value: 1 - clamp01(perBar / 32), says: `${Math.round(perBar)} hits a bar` };
     default: return null;
   }
+}
+
+/** The lean in words: the snare against the kick and hats, and the kick and cymbals against the beat when they're off it. */
+function leanSays(push: number, lagOn: number): string {
+  const snare = Math.abs(push) < 0.005 ? "the snare with the kick and hats" : `the snare ${push < 0 ? "behind" : "ahead of"} the kick and hats by ${pct(Math.abs(push))} of a sixteenth`;
+  return Math.abs(lagOn) < 0.02 ? snare : `${snare}, the kick and cymbals ${pct(Math.abs(lagOn))} of a sixteenth ${lagOn > 0 ? "behind" : "ahead of"} the beat`;
 }
 
 // ── Progressions ────────────────────────────────────────────────────────────
