@@ -32,6 +32,8 @@
 #define DISTRHO_PLUGIN_IS_SYNTH         1
 #define DISTRHO_PLUGIN_WANT_MIDI_INPUT  1
 #define DISTRHO_PLUGIN_WANT_MIDI_OUTPUT 0
+// MPE: a note per channel (CLAP declares the MIDI-MPE dialect, so hosts such as Bitwig send it).
+#define DISTRHO_PLUGIN_WANT_MIDI_AS_MPE 1
 // Two state keys: "preset" (the preset's JSON, recordings and study included, so a project opens with its sound)
 // and "session" (drift, and the morph's plan and place). One parameter: the morph's place, for automation.
 #define DISTRHO_PLUGIN_WANT_STATE       1

@@ -72,7 +72,9 @@ struct StudyVoice : Voice {
         s->noteOn(n, std::max(1, int(jsRound(vel * 127))));
     }
     void noteOff() override { if (n >= 0 && has) s->noteOff(n); on = false; }
-    void setExpr(int which, real v) override { if (which == kPress) s->expression = v; else if (which == kMod) s->mod = v; else s->bend = v; }
+    /** Pressure swells a study from 0.7 of its loudness to all of it (borrowed.js does the same), so a player that
+     *  always says how hard the key is pressed, at rest none, still hears it. */
+    void setExpr(int which, real v) override { if (which == kPress) s->expression = 0.7 + 0.3 * v; else if (which == kMod) s->mod = v; else s->bend = v; }
     bool active() const override { return on; }   // a study's tail is short; the host keeps rendering while the note is held
     bool isOn() const override { return on; }
     void render(float* out, int from, int to) override { if (has) s->render(out, from, to); }
