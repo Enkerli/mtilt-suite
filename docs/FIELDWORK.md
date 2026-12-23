@@ -121,7 +121,7 @@ The page: `python3 tools/serve.py`, then `http://localhost:8000/apps/fieldwork/`
 
 `plugins/fieldwork-dpf` is Fieldwork as an instrument (AU `aumu` `Fldw`, CLAP `com.enkerli.fieldwork`) and a standalone app, on the Take Player's DPF route: LV2, CLAP, VST3 and a JACK app on Linux, CLAP, VST3 and an app on Windows, AU, CLAP, VST3 and Fieldwork.app on the Mac (Apple Silicon), an AUv3 in an app on the iPad. The page is this one, built into one file, with the shell's dialogs for files and a button that keeps a study in the suite library. The study plays in C++ (`packages/fieldwork/cpp/FieldworkVoice.hpp`), which `cpp/native.test.js` checks against voice.js sample for sample (within 1e-4 of the peak). The study and its settings are the plugin's state, so a project opens with its sound. Probing a synth stays in the browser page, which has WebMIDI. Its README says what's built where and what isn't tried yet; enkerli-juce's installers take its CI builds once they are on main.
 
-The icon is `packages/ui/icons/fieldwork.svg`: a wave in, its harmonics out, the fundamental in the expression teal. It is the first of three drafts (the others: one sound into two routes; a field notebook with a sound's harmonics on its page) and stands in until one is picked.
+The icon is `packages/ui/icons/fieldwork.svg`: one sound gathered into two routes, a teal path to an open ring (the open model) and an ink path to a closed box (your own). Alex picked it from three drafts on Dec 23.
 
 ## Files
 

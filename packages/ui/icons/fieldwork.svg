@@ -2,12 +2,12 @@
   <rect x="16" y="16" width="992" height="992" rx="208" fill="#f5f2eb"/>
   <rect x="16" y="16" width="992" height="992" rx="208" fill="none" stroke="#ddd6ca" stroke-width="12"/>
 
-  <polyline points="104,512 140,512 164,404 196,636 228,424 260,604 292,456 324,568 356,512 388,512" fill="none" stroke="#2d2b27" stroke-width="22" stroke-linecap="round" stroke-linejoin="round"/>
-  <rect x="444" y="320" width="56" height="440" rx="10" fill="#2d9d8a" stroke="#2d2b27" stroke-width="14"/>
-  <rect x="522" y="460" width="56" height="300" rx="10" fill="#fcfbf7" stroke="#2d2b27" stroke-width="14"/>
-  <rect x="600" y="400" width="56" height="360" rx="10" fill="#fcfbf7" stroke="#2d2b27" stroke-width="14"/>
-  <rect x="678" y="550" width="56" height="210" rx="10" fill="#fcfbf7" stroke="#2d2b27" stroke-width="14"/>
-  <rect x="756" y="510" width="56" height="250" rx="10" fill="#fcfbf7" stroke="#2d2b27" stroke-width="14"/>
-  <rect x="834" y="610" width="56" height="150" rx="10" fill="#fcfbf7" stroke="#2d2b27" stroke-width="14"/>
-  <line x1="424" y1="760" x2="920" y2="760" stroke="#2d2b27" stroke-width="14" stroke-linecap="round"/>
+  <g transform="translate(-6 11)">
+  <polyline points="150,512 186,512 210,430 240,600 270,446 300,578 330,470 360,512 410,512" fill="none" stroke="#2d2b27" stroke-width="22" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M 410 512 C 520 512 540 316 660 316 L 700 316" fill="none" stroke="#2d9d8a" stroke-width="32" stroke-linecap="round"/>
+  <path d="M 410 512 C 520 512 540 708 660 708 L 680 708" fill="none" stroke="#2d2b27" stroke-width="22" stroke-linecap="round"/>
+  <circle cx="790" cy="316" r="92" fill="#fcfbf7" stroke="#2d9d8a" stroke-width="30"/>
+  <rect x="700" y="624" width="176" height="168" rx="36" fill="#fcfbf7" stroke="#2d2b27" stroke-width="16"/>
+  <circle cx="788" cy="708" r="30" fill="#2d2b27" stroke="#2d2b27" stroke-width="14"/>
+  </g>
 </svg>
