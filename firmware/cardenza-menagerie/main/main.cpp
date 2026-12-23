@@ -721,7 +721,7 @@ extern "C" void app_main()
     else ESP_LOGE(kTag, "no audio output: the keys and the screen go on without sound");
 
     ESP_LOGI(kTag, "%s %s ready: %s, %s, %d voices", app->project_name, app->version, state.info().name,
-             state.info().presetCount ? state.info().presets[state.preset].name : "defaults", kPolyphony);
+             state.info().presetCount ? state.info().presets[state.preset].name : "defaults", VoicesFor(state.engine()));
 
     if (report.keyboard) Keyboard::enableLED(true);
     Display::FramePacer pacer;
