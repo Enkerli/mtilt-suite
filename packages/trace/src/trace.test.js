@@ -90,3 +90,19 @@ describe("exports", () => {
   });
   it("draws an SVG", () => expect(toSvg(c)).toMatch(/^<svg[\s\S]*<path d="M/));
 });
+
+import { trackPoly } from "./poly.js";
+import { choir } from "./bench.js";
+import { toMidiVoices, toCsvVoices } from "./export.js";
+
+describe("several voices (an experiment)", () => {
+  it("splits a sung duet into its two lines", () => {
+    const c = choir({ parts: 2 });
+    const { voices } = trackPoly(c.x, c.sampleRate, { voices: 2 });
+    expect(voices.length).toBe(2);
+    for (let v = 0; v < 2; v++) expect(score(voices[v], c.truths[v]).rpa50).toBeGreaterThan(0.9);
+    expect(toCsvVoices(voices).split("\n")[0]).toBe("t,voice1_hz,voice1_midi,voice2_hz,voice2_midi");
+    const m = toMidiVoices(voices);
+    expect([...m].some((b, i) => b === 0x91 && m[i + 2] > 0)).toBe(true); // the second voice plays on channel 2
+  }, 60000);
+});

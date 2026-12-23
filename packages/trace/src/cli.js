@@ -5,6 +5,8 @@
  *
  *   trace <file.wav> [--preset any|voice|bass|sax|lead] [--fmin Hz] [--fmax Hz]
  *         [--out <base>] [--csv] [--json] [--mid] [--svg] [--bend 12]
+ *   trace voices <file.wav> --voices 2|3|4 [--fmin Hz] [--fmax Hz] [--out <base>]
+ *                            several lines at once, lowest first (an experiment: docs/TRACE.md)
  *   trace bench              the synthetic benchmark (tools/compare.mjs)
  *   trace demo <folder>      renders the benchmark's lines as WAVs, with their true curves
  *
@@ -16,8 +18,9 @@ import { basename, join, dirname, resolve } from "node:path";
 import { readWav, mixDown, writeWav } from "./wav.js";
 import { track, runs, PRESETS } from "./track.js";
 import { vibrato, range } from "./describe.js";
-import { toCsv, toJson, toMidi, toSvg } from "./export.js";
-import { scenes, render } from "./bench.js";
+import { toCsv, toJson, toMidi, toSvg, toMidiVoices, toCsvVoices } from "./export.js";
+import { trackPoly } from "./poly.js";
+import { scenes, render, choir } from "./bench.js";
 
 const NAMES = ["C", "C♯", "D", "E♭", "E", "F", "F♯", "G", "A♭", "A", "B♭", "B"];
 const name = (m) => { const n = Math.round(m); const c = Math.round((m - n) * 100); return `${NAMES[((n % 12) + 12) % 12]}${Math.floor(n / 12) - 1}${c ? (c > 0 ? ` +${c}¢` : ` ${c}¢`) : ""}`; };
@@ -27,12 +30,28 @@ const flag = (f) => args.includes(f);
 const opt = (f, d) => (args.includes(f) ? args[args.indexOf(f) + 1] : d);
 
 if (!args.length || flag("--help") || flag("-h")) {
-  console.log(readFileSync(new URL(import.meta.url), "utf8").split("\n").slice(3, 13).map((l) => l.replace(/^ \* ?/, "")).join("\n"));
+  const own = readFileSync(new URL(import.meta.url), "utf8").split("\n");
+  console.log(own.slice(3, own.findIndex((l) => l.trim() === "*/")).map((l) => l.replace(/^ \* ?/, "")).join("\n"));
   process.exit(0);
 }
 
 if (args[0] === "bench") {
   await import("../tools/compare.mjs");
+} else if (args[0] === "voices") {
+  const file = args[1];
+  const { sampleRate, channels } = readWav(new Uint8Array(readFileSync(file)));
+  const x = mixDown(channels);
+  const o = { voices: Number(opt("--voices", 4)) };
+  if (opt("--fmin")) o.fMin = Number(opt("--fmin"));
+  if (opt("--fmax")) o.fMax = Number(opt("--fmax"));
+  const t0 = Date.now();
+  const { voices } = trackPoly(x, sampleRate, o);
+  const base = opt("--out", join(dirname(resolve(file)), basename(file).replace(/\.wav$/i, "")));
+  writeFileSync(`${base}.voices.csv`, toCsvVoices(voices));
+  writeFileSync(`${base}.voices.mid`, toMidiVoices(voices, { bendRange: Number(opt("--bend", 12)) }));
+  console.log(`${basename(file)}: ${o.voices} voices traced in ${((Date.now() - t0) / 1000).toFixed(1)} s`);
+  voices.forEach((v, i) => { const rg = range(v); console.log(`  voice ${i + 1}: ${rg ? `${name(rg.low)} to ${name(rg.high)}` : "not found"}`); });
+  console.log(`  wrote ${base}.voices.csv and ${base}.voices.mid (a channel per voice, lowest first)`);
 } else if (args[0] === "demo") {
   const folder = args[1] ?? "trace-demo";
   mkdirSync(folder, { recursive: true });
@@ -43,6 +62,11 @@ if (args[0] === "bench") {
     for (let t = 0; t < r.x.length / r.sampleRate; t += hop) rows.push(`${t.toFixed(4)},${r.truth(t).toFixed(4)}`);
     writeFileSync(join(folder, `${sc.id}.truth.csv`), rows.join("\n") + "\n");
     console.log(`${sc.id}.wav  ${sc.label}  (try: --preset ${sc.preset})`);
+  }
+  for (const parts of [2, 3, 4]) {
+    const c = choir({ parts });
+    writeFileSync(join(folder, `choir-${parts}.wav`), writeWav(c.x, c.sampleRate));
+    console.log(`choir-${parts}.wav  ${parts} sung voices  (try: trace voices … --voices ${parts})`);
   }
 } else {
   const file = args[0];

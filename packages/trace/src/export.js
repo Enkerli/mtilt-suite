@@ -46,35 +46,64 @@ const vlq = (n) => { const out = [n & 0x7f]; while ((n >>= 7)) out.unshift((n & 
  * opts: { bendRange (semitones, default 12), channel (0-15) }
  */
 export function toMidi(curve, { bendRange = 12, channel = 0 } = {}) {
-  const tpq = 480, tempo = 500000; // 120 bpm: 960 ticks a second
-  const ticksPerSecond = (tpq * 1e6) / tempo;
+  return smf(midiEvents(curve, { bendRange, channel }));
+}
+
+/**
+ * Several voices (trackPoly's) in one MIDI file, a channel each from the lowest
+ * voice up (channel 1, 2…, skipping 10), each with its own bend range and bends.
+ */
+export function toMidiVoices(curves, { bendRange = 12 } = {}) {
+  const chans = [0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 12, 13, 14, 15];
+  return smf(curves.flatMap((c, i) => midiEvents(c, { bendRange, channel: chans[i % chans.length] })));
+}
+
+/** "t,voice1_hz,voice2_hz,…" one row per frame, empty where a voice is silent. */
+export function toCsvVoices(curves) {
+  const lines = ["t," + curves.map((_, i) => `voice${i + 1}_hz,voice${i + 1}_midi`).join(",")];
+  for (let k = 0; k < curves[0].hz.length; k++) {
+    lines.push([curves[0].t[k].toFixed(4), ...curves.flatMap((c) => (c.hz[k] > 0 ? [c.hz[k].toFixed(4), hzToMidi(c.hz[k]).toFixed(4)] : ["", ""]))].join(","));
+  }
+  return lines.join("\n") + "\n";
+}
+
+const TICKS_PER_SECOND = 960; // 480 per quarter at 120 bpm
+
+function midiEvents(curve, { bendRange = 12, channel = 0 } = {}) {
   const ev = []; // [tick, bytes]
   const ch = channel & 15;
   ev.push([0, [0xb0 | ch, 101, 0]], [0, [0xb0 | ch, 100, 0]], [0, [0xb0 | ch, 6, bendRange]], [0, [0xb0 | ch, 38, 0]], [0, [0xb0 | ch, 101, 127]], [0, [0xb0 | ch, 100, 127]]);
   let peak = -120;
   for (const d of curve.db) peak = Math.max(peak, d);
   const vel = (d) => Math.max(1, Math.min(127, Math.round(127 * 10 ** ((d - peak) / 40))));
-  const tick = (t) => Math.round(t * ticksPerSecond);
+  const tick = (t) => Math.round(t * TICKS_PER_SECOND);
+  const clampBend = (b) => Math.max(0, Math.min(16383, b));
   for (const run of runs(curve)) {
     let note = -1, lastBend = -1;
     for (let k = run.start; k < run.end; k++) {
       const m = hzToMidi(curve.hz[k]);
       if (note < 0 || Math.abs(m - note) > bendRange - 0.5) {
         const nn = Math.max(0, Math.min(127, Math.round(m)));
-        const bend = Math.round(8192 + ((m - nn) / bendRange) * 8192);
-        ev.push([tick(curve.t[k]) , [0xe0 | ch, Math.max(0, Math.min(16383, bend)) & 0x7f, Math.max(0, Math.min(16383, bend)) >> 7]]);
+        const bend = clampBend(Math.round(8192 + ((m - nn) / bendRange) * 8192));
+        ev.push([tick(curve.t[k]), [0xe0 | ch, bend & 0x7f, bend >> 7]]);
         if (note >= 0) ev.push([tick(curve.t[k]), [0x80 | ch, note, 0]]);
         ev.push([tick(curve.t[k]), [0x90 | ch, nn, vel(curve.db[k])]]);
         note = nn; lastBend = bend;
         continue;
       }
-      const bend = Math.max(0, Math.min(16383, Math.round(8192 + ((m - note) / bendRange) * 8192)));
+      const bend = clampBend(Math.round(8192 + ((m - note) / bendRange) * 8192));
       if (bend !== lastBend) { ev.push([tick(curve.t[k]), [0xe0 | ch, bend & 0x7f, bend >> 7]]); lastBend = bend; }
     }
     const end = tick(curve.t[run.end - 1] + curve.hop / curve.sampleRate);
     ev.push([end, [0x80 | ch, note, 0]], [end, [0xe0 | ch, 0, 64]]);
   }
-  ev.sort((a, b) => a[0] - b[0]);
+  return ev;
+}
+
+/** A type-0 standard MIDI file at 120 bpm from [tick, bytes] events (stable-sorted by tick). */
+function smf(events) {
+  const tpq = 480, tempo = 500000;
+  const ev = events.map((e, i) => [e[0], e[1], i]).sort((a, b) => a[0] - b[0] || a[2] - b[2]);
   const track = [0, 0xff, 0x51, 3, tempo >> 16, (tempo >> 8) & 255, tempo & 255];
   let last = 0;
   for (const [t, bytes] of ev) { track.push(...vlq(t - last), ...bytes); last = t; }

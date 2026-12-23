@@ -131,20 +131,51 @@ The package is CC0, written here with no outside code. The benchmark is synthesi
 licence question. pYIN is a published method; librosa (ISC) is only used, optionally, to compare.
 Recordings used for tests stay outside the repository.
 
-## Next: several voices
+## Several voices: a first experiment
 
-The goal is tracing each line of a vocal ensemble separately. The published route, and the plan:
+The goal is tracing each line of a vocal ensemble separately. A first DSP version is in `src/poly.js`
+(`trace voices take.wav --voices 3`, which writes a CSV with a column per voice and a MIDI file with a channel
+per voice, lowest first):
 
-1. **Several pitches per frame.** Harmonic summation over a constant-Q spectrum with iterative estimation and
-   cancellation (Klapuri, 2006) gives candidates with salience; deep salience models for vocal ensembles
-   (Cuesta, Gómez and others, 2018 to 2022, trained on choir recordings with per-singer pitch) do better and
-   are the state of the art for choirs.
-2. **Lines through them.** Assigning candidates to voices over time (by register, continuity and crossing
-   costs; Cuesta and Gómez's voice assignment for SATB), then refining each voice's pitch with the
-   monophonic refinement above, on a signal with the other voices' harmonics cancelled.
-3. **Testing** on synthetic SATB from the bench's voice (known curves, crossings, unisons), then on choir
-   recordings with per-singer pitch curves, where their licences allow it (Dagstuhl ChoirSet is CC BY 4.0; the
-   Choral Singing Dataset is CC BY-NC-SA, so private use only).
+1. **Several pitches per frame.** A 90 ms spectrum, compressed, is searched for the fundamental whose
+   harmonics add up to the most, with Klapuri's weights (2006) so a fundamental gets credit for all its
+   harmonics; that voice's harmonics are taken out, each down to what its neighbouring harmonics say it should
+   be (the rest belongs to someone else), and the search runs again.
+2. **Voices through them.** With the number of voices given and the voices kept in register order, a Viterbi
+   search picks which candidate each voice takes, frame by frame, paying for jumps.
+3. **Each voice's pitch.** The harmonics no other voice shares are read between bins and divided by their
+   number; their weighted median is the voice's pitch.
 
-Monophonic first, then this. A neural candidate stage (trained only on synthesised and CC0 material, in
-keeping with Fieldwork's open route) is a possible later step if the DSP route plateaus.
+On a synthesised chorale (`choir()` in the benchmark: each voice its own vowel, vibrato and scoops, so each
+true curve is known):
+
+| Ensemble | Lowest voice | Middle voices | Highest voice |
+|---|---|---|---|
+| Duet (bass, soprano) | 97.6 · 93.6 · 2.2 | | 99.6 · 72.8 · 5.4 |
+| Trio (bass, alto, soprano) | 96.5 · 93.0 · 2.4 | alto 96.5 · 62.6 · 6.2 | 88.6 · 62.4 · 6.7 |
+| Four parts | 87.7 · 65.9 · 4.7 | tenor 37.6 · 33.2, alto 51.0 · 23.1 | 55.4 · 31.2 · 24.3 |
+
+Each cell: share of the voice's frames within 50 cents · within 10 cents · median error in cents.
+
+What that says:
+
+- **Two and three voices are already usable**, within 50 cents 89 to 100% of the time. The upper voices lose
+  fine detail (62 to 73% within 10 cents): a 90 ms window smooths a fast vibrato, and their harmonics meet the
+  lower voices' more often.
+- **Four parts fail where the tenor doubles the bass.** In this chorale the tenor sits an octave or a twelfth
+  above the bass in five chords of six, so every tenor harmonic is also a bass harmonic. The search finds a
+  pitch near the tenor's only 43% of the time, and the voice order then shifts the tenor onto the alto. A
+  harmonic model alone cannot separate exact doublings.
+- It runs at about a third of real time here, and the page doesn't offer it yet.
+
+Next, in order:
+
+1. **Common fate.** Partials of one voice move together (vibrato, scoops, level), and two voices' vibratos
+   differ. Following each partial's frequency over time, then grouping partials that move together, is the
+   cue that separates doublings; it is how listeners do it.
+2. **Shorter windows for high voices**, so their vibrato keeps its detail, and the monophonic refinement run on
+   each voice once the others are cancelled.
+3. **Recordings with per-singer pitch**: Dagstuhl ChoirSet (CC BY 4.0) has each singer's own microphone and
+   pitch curve; the Choral Singing Dataset (CC BY-NC-SA, so private use only) has the same for a choir. A
+   learned salience stage (Cuesta and Gómez, 2018 to 2022) is the state of the art for choirs; trained only on
+   synthesised and openly licensed material it could stay on the open route.

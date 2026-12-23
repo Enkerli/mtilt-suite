@@ -261,3 +261,29 @@ export function score(curve, truth) {
 }
 
 export { db };
+
+/**
+ * A four-part choir (bass, tenor, alto, soprano) singing a short chorale-like
+ * phrase, each voice with its own vowel, vibrato and scoops, so each voice's
+ * true curve is known. Returns { x, sampleRate, truths: [t → Hz] low to high }.
+ */
+export function choir({ sampleRate = 48000, seed = 21, parts = 4 } = {}) {
+  const chords = [[48, 55, 64, 72], [43, 55, 62, 71], [45, 57, 64, 72], [41, 57, 65, 69], [43, 55, 62, 71], [36, 55, 64, 72]];
+  const durs = [0.9, 0.7, 0.8, 0.9, 0.7, 1.4];
+  const vibs = [{ rate: 4.8, depth: 18 }, { rate: 5.3, depth: 25 }, { rate: 5.6, depth: 30 }, { rate: 6.0, depth: 35 }];
+  const vowelsByPart = [VOWELS.o, VOWELS.a, VOWELS.u, VOWELS.a];
+  const which = parts === 4 ? [0, 1, 2, 3] : parts === 2 ? [0, 3] : [0, 2, 3];
+  const n = Math.ceil((durs.reduce((s, d) => s + d, 0) + 0.4) * sampleRate);
+  const x = new Float32Array(n);
+  const truths = [];
+  for (const v of which) {
+    const notes = chords.map((c, i) => ({ midi: c[v], dur: durs[i], legato: i > 0, glide: 0.08 + 0.02 * v, scoop: i === 0 ? -60 : 0, vib: { ...vibs[v], delay: 0.2 } }));
+    const ph = phrase(notes, { drift: 5, seed: seed + v });
+    const r = render(ph, TIMBRES.voice(() => vowelsByPart[v]), { sampleRate, breath: -40, seed: seed + 10 * v });
+    for (let i = 0; i < Math.min(n, r.x.length); i++) x[i] += r.x[i] * (v === 0 ? 0.9 : 0.7);
+    truths.push(r.truth);
+  }
+  let peak = 0; for (const v of x) peak = Math.max(peak, Math.abs(v));
+  for (let i = 0; i < n; i++) x[i] *= 0.5 / peak;
+  return { x, sampleRate, truths };
+}
