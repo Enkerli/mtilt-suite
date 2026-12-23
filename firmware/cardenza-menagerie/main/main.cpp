@@ -17,9 +17,11 @@
 // USB MIDI: notes, CC1 mod, CC2/CC11 and pressure, bend; CC0 (bank select) chooses the engine by its number,
 // program change the engine's preset.
 //
-// Two tasks, as Clair's firmware: this one (keys, lights, screen, at 100 Hz) and the audio task on core 1, which owns
-// the sound: every event reaches it through a queue, and it reads USB MIDI itself, between blocks. A new engine is
-// made here (it allocates its voices) and handed over whole; the audio task hands the old one back to be deleted.
+// Three tasks, as Clair's firmware: this one (keys, lights, screen, at 100 Hz), the audio task on core 1, which owns
+// the sound, and its partner on core 0. Every event reaches the audio task through a queue, and it reads USB MIDI
+// itself, between blocks. A sound is two hosts of the same engine: the audio task renders one and the partner the
+// other, at the same time; each new note goes to the host holding fewer. A new engine is made here (it allocates its
+// voices) and handed over whole; the audio task hands the old one back to be deleted.
 
 #include <algorithm>
 #include <atomic>
@@ -74,18 +76,105 @@ int EngineAt(int i) { return g_engines[((i % g_engineCount) + g_engineCount) % g
 // ---- The audio side -----------------------------------------------------------------------------------------------
 
 constexpr double kRate = 44100;
-constexpr int kPolyphony = 6;       // voices an engine renders at most
+constexpr int kPolyphony = 6;       // voices an engine renders at most, half on each core
 constexpr int kBlock = 128;         // frames a block: 2.9 ms
 constexpr uint8_t kPanic = 0xFF;    // our own messages: everything silent at once,
 constexpr uint8_t kSound = 0xFE;    // a new sound (the pointer in `sound`),
 constexpr uint8_t kDrift = 0xFD;    // drift on or off (data[1])
 
-/** What plays: one engine with a preset, and its loudness. Made on the keys' task, played on the audio task. */
+/** Voices an engine plays here: three a core, or fewer where a voice costs too much. Chosen from six-note chords on the
+ *  board (scratchpad mg_cost.py; the log's "cost:" lines), for a worst block under about 85% of its 2.9 ms. Core 1
+ *  (I2S, USB) does the same work about 30% slower than core 0, so an odd count leaves core 0 the extra voice. Three
+ *  voices on core 1 took: granular 90%, vector 88%, Clair 87%, wavefolding 70%, wavetable and wavesequence 50 to 60%
+ *  with worst blocks near 90%; one additive voice of 16 partials 68%; the rest 9 to 54%. Clair at five voices still
+ *  had worst blocks of 88% (three on core 0, 63%). */
+int VoicesFor(int engine)
+{
+    const char* id = mg::kEngines[engine].id;
+    if (std::strcmp(id, "additive") == 0 || std::strcmp(id, "granular") == 0) return 2;
+    if (std::strcmp(id, "vector") == 0) return 3;
+    if (std::strcmp(id, "clair") == 0) return 4;
+    if (std::strcmp(id, "wavefold") == 0 || std::strcmp(id, "wavetable") == 0 || std::strcmp(id, "wavesequence") == 0) return 5;
+    return kPolyphony;
+}
+
+/** Additive's partials on the board, at most: each is a sine for every sample (48 of them made one voice cost more
+ *  than a core). */
+constexpr float kAdditivePartials = 16;
+
+/** Granular's grains sounding at once (grains a second times grain size), at most: each costs a window and a sample
+ *  read every sample. Both presets stay under it (7.2 and 4.8); drift, wandering, took one voice past a whole block. */
+constexpr float kGrainOverlap = 8;
+
+/** What plays: one engine with a preset, and its loudness, on two hosts (core 1's, core 0's). Made on the keys' task,
+ *  played on the audio task. */
 struct Sound
 {
-    mg::Host host;
+    mg::Host host[2];
     int engine = 0, preset = -1;
+    int voices = kPolyphony;            // both hosts together
+    int cap[2] = {kPolyphony / 2, kPolyphony / 2};  // core 1's host, core 0's
     float gain = 0.5f;
+    int8_t hostOf[128];                 // the host each held note went to (-1: none)
+    int held[2] = {0, 0};               // notes held on each host
+    Sound() { std::fill(std::begin(hostOf), std::end(hostOf), static_cast<int8_t>(-1)); }
+    bool split() const { return cap[1] > 0; }
+    /** Off the audio task: the engine, its voices shared between the hosts (core 0's takes the odd one). */
+    void setEngine(int e, int count)
+    {
+        engine = e;
+        voices = count;
+        cap[0] = std::max(1, count / 2);
+        cap[1] = count - cap[0];
+        host[0].setEngine(e, kRate, cap[0]);
+        if (split()) host[1].setEngine(e, kRate, cap[1]);
+    }
+    /** Settings for both hosts, in the engine's order, tamed for the board (Additive's partials, Granular's overlap). */
+    template <typename In> void setParams(const In* values)
+    {
+        const mg::EngineInfo& e = mg::kEngines[engine];
+        mg::real p[mg::kMaxParams];
+        int density = -1, size = -1;
+        for (int i = 0; i < e.paramCount; ++i)
+        {
+            p[i] = static_cast<mg::real>(values[i]);
+            const char* id = e.params[i].id;
+            if (std::strcmp(id, "partials") == 0 && p[i] > kAdditivePartials) p[i] = kAdditivePartials;
+            if (std::strcmp(id, "density") == 0) density = i;
+            if (std::strcmp(id, "size") == 0) size = i;
+        }
+        if (density >= 0 && size >= 0 && p[density] * p[size] > kGrainOverlap) p[density] = kGrainOverlap / p[size];
+        for (auto& h : host) h.setParams(p);
+    }
+    /** MIDI for the engine: a note to one host (on: the one holding fewer; off: the one it went to), the rest to both. */
+    void midi(const uint8_t* d, int size)
+    {
+        const int kind = d[0] & 0xF0;
+        if (size >= 3 && (kind == 0x90 || kind == 0x80))
+        {
+            const int note = d[1] & 0x7F;
+            const bool on = kind == 0x90 && d[2] > 0;
+            int h = hostOf[note];
+            if (on && h < 0)
+            {
+                h = split() && held[1] * cap[0] <= held[0] * cap[1] ? 1 : 0;  // the emptier host, for its size
+                ++held[h];
+                hostOf[note] = static_cast<int8_t>(h);
+            }
+            else if (!on && h >= 0)
+            {
+                --held[h];
+                hostOf[note] = -1;
+            }
+            if (h >= 0) { host[h].midi(d, size); return; }
+        }
+        if (kind == 0xB0 && size >= 3 && (d[1] == 120 || d[1] == 123)) forget();
+        for (auto& h : host) h.midi(d, size);
+    }
+    void allOff() { for (auto& h : host) h.allOff(); forget(); }
+    bool anySound() const { return host[0].anySound() || (split() && host[1].anySound()); }
+private:
+    void forget() { std::fill(std::begin(hostOf), std::end(hostOf), static_cast<int8_t>(-1)); held[0] = held[1] = 0; }
 };
 
 struct Event
@@ -99,6 +188,27 @@ QueueHandle_t g_events = nullptr;
 QueueHandle_t g_retired = nullptr;  // sounds the audio task let go of, for the keys' task to delete
 Sound* g_sound = nullptr;           // the audio task's
 
+// The partner on core 0: renders host[1] of the sound it is given into its own block, while the audio task renders
+// host[0]. Each wakes the other with a task notification (which orders their memory too).
+TaskHandle_t g_audioTask = nullptr;
+TaskHandle_t g_partnerTask = nullptr;
+Sound* g_partnerSound = nullptr;
+float g_partnerOut[kBlock];
+std::atomic<int> g_partnerUs{0};    // how long the partner's last block took
+
+void PartnerTask(void*)
+{
+    for (;;)
+    {
+        ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
+        std::fill(std::begin(g_partnerOut), std::end(g_partnerOut), 0.0f);
+        const int64_t start = esp_timer_get_time();
+        if (g_partnerSound) g_partnerSound->host[1].render(g_partnerOut, 0, kBlock);
+        g_partnerUs.store(static_cast<int>(esp_timer_get_time() - start), std::memory_order_relaxed);
+        xTaskNotifyGive(g_audioTask);
+    }
+}
+
 // What the screen shows of the audio task, written there, read here.
 std::atomic<int> g_loadPermille{0};
 std::atomic<int> g_peakLoadPermille{0};
@@ -106,6 +216,7 @@ std::atomic<int> g_voices{0};
 // What the sound that just left cost while it sounded (the log, one line per sound): its engine, preset, the mean
 // and the worst of its blocks with sound, in per mille of a block; ready says a report waits.
 std::atomic<int> g_reportEngine{-1}, g_reportPreset{-1}, g_reportMean{0}, g_reportWorst{0}, g_reportBlocks{0};
+std::atomic<int> g_reportOwn{0}, g_reportPartner{0};  // mean of each core's own rendering, per mille
 std::atomic<bool> g_reportReady{false};
 std::atomic<uint8_t> g_sounding[128];
 std::atomic<int> g_bankAsked{-1};      // USB MIDI asked for an engine (CC0) or a preset (program change): the keys'
@@ -130,18 +241,21 @@ int BytesOfUsbMidi(uint8_t cin)
 // Sustain, here: the host has no pedal of its own. Notes let go while it is down end when it comes up.
 bool g_sustain = false;
 bool g_heldBySustain[128] = {};
-mg::Drift g_drift;
 bool g_driftOn = false;
 
-void StartDrift()
-{
-    if (g_sound) g_drift.start(g_sound->engine, g_sound->host.params(), 0.08f, 0.3f);
-}
+// Drift walks on the keys' task, 100 times a second, not here: the engines' setting ranges are doubles, which this
+// FPU does not have, so each step (a pow for every setting) took about 15% of a block. The keys' task leaves each
+// step in one of two slots, tagged with its engine, and names it in g_driftReady; the audio task takes it and gives
+// the slot back (-1). The keys' task writes a slot only once the last one is taken, and the two in turn, so neither
+// task ever has a slot the other is using.
+struct DriftSlot { int engine; mg::real p[mg::kMaxParams]; };
+DriftSlot g_driftSlots[2];
+std::atomic<int> g_driftReady{-1};
 
 void Handle(const uint8_t* data, int size)
 {
     if (size <= 0 || g_sound == nullptr) return;
-    mg::Host& host = g_sound->host;
+    Sound& host = *g_sound;
     const int op = data[0] >> 4;
     if (data[0] == kPanic)
     {
@@ -154,8 +268,7 @@ void Handle(const uint8_t* data, int size)
     if (data[0] == kDrift)
     {
         g_driftOn = data[1] != 0;
-        if (g_driftOn) StartDrift();
-        else if (g_sound->preset >= 0) host.setParams(mg::kEngines[g_sound->engine].presets[g_sound->preset].values);
+        if (!g_driftOn && g_sound->preset >= 0) g_sound->setParams(mg::kEngines[g_sound->engine].presets[g_sound->preset].values);
         return;
     }
     if (op == 0xC) { g_programAsked.store(data[1]); return; }
@@ -193,6 +306,7 @@ void AudioTask(void*)
     float load = 0;
     int64_t soundSum = 0;
     int soundBlocks = 0, soundWorst = 0;
+    int64_t ownSum = 0, partnerSum = 0;
     for (;;)
     {
         Event event;
@@ -207,14 +321,15 @@ void AudioTask(void*)
                     g_reportMean.store(static_cast<int>(soundSum / soundBlocks), std::memory_order_relaxed);
                     g_reportWorst.store(soundWorst, std::memory_order_relaxed);
                     g_reportBlocks.store(soundBlocks, std::memory_order_relaxed);
+                    g_reportOwn.store(static_cast<int>(ownSum / soundBlocks), std::memory_order_relaxed);
+                    g_reportPartner.store(static_cast<int>(partnerSum / soundBlocks), std::memory_order_relaxed);
                     g_reportReady.store(true, std::memory_order_release);
                 }
-                soundSum = 0; soundBlocks = 0; soundWorst = 0;
-                if (g_sound) { g_sound->host.allOff(); xQueueSend(g_retired, &g_sound, portMAX_DELAY); }
+                soundSum = 0; soundBlocks = 0; soundWorst = 0; ownSum = 0; partnerSum = 0;
+                if (g_sound) { g_sound->allOff(); xQueueSend(g_retired, &g_sound, portMAX_DELAY); }
                 g_sound = event.sound;
                 std::fill(std::begin(g_heldBySustain), std::end(g_heldBySustain), false);
                 for (auto& n : g_sounding) n.store(0, std::memory_order_relaxed);
-                if (g_driftOn) StartDrift();
                 continue;
             }
             Handle(event.data, event.size);
@@ -224,17 +339,25 @@ void AudioTask(void*)
 
         const int64_t start = esp_timer_get_time();
         std::fill(std::begin(mono), std::end(mono), 0.0f);
-        int live = 0;
+        int live = 0, ownPermille = 0;
         if (g_sound)
         {
-            g_sound->host.render(mono, 0, kBlock);
-            if (g_driftOn)
+            const bool split = g_sound->split() && g_partnerTask != nullptr;
+            if (split) { g_partnerSound = g_sound; xTaskNotifyGive(g_partnerTask); }
+            g_sound->host[0].render(mono, 0, kBlock);
+            ownPermille = static_cast<int>((esp_timer_get_time() - start) * 1000 / blockUs);
+            if (split)
             {
-                mg::real p[mg::kMaxParams];
-                g_drift.step(kBlock / static_cast<float>(kRate), p);
-                g_sound->host.setParams(p);
+                ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
+                for (int i = 0; i < kBlock; ++i) mono[i] += g_partnerOut[i];
             }
-            live = g_sound->host.anySound() ? 1 : 0;
+            const int slot = g_driftReady.load(std::memory_order_acquire);
+            if (slot >= 0)
+            {
+                if (g_driftOn && g_driftSlots[slot].engine == g_sound->engine) g_sound->setParams(g_driftSlots[slot].p);
+                g_driftReady.store(-1, std::memory_order_release);
+            }
+            live = g_sound->anySound() ? 1 : 0;
         }
         // worklet.js: half level, the preset's trim, and a soft limit
         const float g = g_sound ? g_sound->gain : 0.5f;
@@ -254,10 +377,12 @@ void AudioTask(void*)
             soundSum += permille;
             ++soundBlocks;
             soundWorst = std::max(soundWorst, permille);
+            ownSum += ownPermille;
+            partnerSum += static_cast<int64_t>(g_partnerUs.load(std::memory_order_relaxed)) * 1000 / blockUs;
         }
         int held = 0;
         for (const auto& n : g_sounding) held += n.load(std::memory_order_relaxed) > 0;
-        g_voices.store(std::min(held, kPolyphony) + (held == 0 ? live : 0), std::memory_order_relaxed);
+        g_voices.store(std::min(held, g_sound ? g_sound->voices : kPolyphony) + (held == 0 ? live : 0), std::memory_order_relaxed);
 
         std::size_t written = 0;
         i2s_channel_write(tx, pcm, sizeof(pcm), &written, portMAX_DELAY);
@@ -320,12 +445,11 @@ void MakeSound(State& s)
     if (e.presetCount > 0) s.preset = ((s.preset % e.presetCount) + e.presetCount) % e.presetCount;
     else s.preset = 0;
     Sound* sound = new Sound();
-    sound->engine = s.engine();
-    sound->host.setEngine(sound->engine, kRate, kPolyphony);
+    sound->setEngine(s.engine(), VoicesFor(s.engine()));
     if (e.presetCount > 0)
     {
         sound->preset = s.preset;
-        sound->host.setParams(e.presets[s.preset].values);
+        sound->setParams(e.presets[s.preset].values);
         sound->gain = 0.5f * std::pow(10.0f, static_cast<float>(e.presets[s.preset].level) / 20.0f);
     }
     Send(kSound, 0, 0, sound);
@@ -385,6 +509,35 @@ void FollowUsb(State& s)
     if (program >= 0) s.preset = program;
     MakeSound(s);
     Save(s);
+}
+
+/** Drift, while it is on: the walk from the preset's settings, stepped here about 100 times a second and handed to the
+ *  audio task (g_driftSlots). It starts again from the preset whenever the sound changes. */
+void WalkDrift(const State& s)
+{
+    static mg::Drift drift;
+    static int engine = -1, preset = -1, next = 0;
+    static int64_t last = 0;
+    if (!s.drift) { engine = -1; return; }
+    const int64_t now = esp_timer_get_time();
+    if (engine != s.engine() || preset != s.preset)
+    {
+        engine = s.engine();
+        preset = s.preset;
+        const mg::EngineInfo& e = mg::kEngines[engine];
+        mg::real home[mg::kMaxParams];
+        for (int i = 0; i < e.paramCount; ++i) home[i] = static_cast<mg::real>(e.presetCount ? e.presets[preset].values[i] : e.params[i].def);
+        drift.start(engine, home, 0.08f, 0.3f);
+        last = now;
+        return;
+    }
+    if (now - last < 10000 || g_driftReady.load(std::memory_order_acquire) >= 0) return;
+    DriftSlot& slot = g_driftSlots[next];
+    drift.step(static_cast<mg::real>((now - last) * 1e-6), slot.p);
+    slot.engine = engine;
+    last = now;
+    g_driftReady.store(next, std::memory_order_release);
+    next = 1 - next;
 }
 
 void Lights(const State& s)
@@ -550,7 +703,6 @@ extern "C" void app_main()
     mg::prepare();
     ESP_LOGI(kTag, "tables built in %d ms", static_cast<int>((esp_timer_get_time() - prepStart) / 1000));
 
-
     State state;
     Load(state);
 
@@ -561,7 +713,11 @@ extern "C" void app_main()
 
     bool audio = report.audio;
     if (audio) audio = i2s_channel_enable(Audio::GetTxChannel()) == ESP_OK;
-    if (audio) xTaskCreatePinnedToCore(AudioTask, "menagerie-audio", 8192, nullptr, 10, nullptr, 1);
+    if (audio)
+    {
+        xTaskCreatePinnedToCore(PartnerTask, "menagerie-partner", 6144, nullptr, 10, &g_partnerTask, 0);
+        xTaskCreatePinnedToCore(AudioTask, "menagerie-audio", 8192, nullptr, 10, &g_audioTask, 1);
+    }
     else ESP_LOGE(kTag, "no audio output: the keys and the screen go on without sound");
 
     ESP_LOGI(kTag, "%s %s ready: %s, %s, %d voices", app->project_name, app->version, state.info().name,
@@ -585,6 +741,7 @@ extern "C" void app_main()
             Lights(state);
         }
         FollowUsb(state);
+        WalkDrift(state);
 
         if (report.display && pacer.DrawTick())
         {
@@ -596,9 +753,9 @@ extern "C" void app_main()
         {
             const mg::EngineInfo& e = mg::kEngines[g_reportEngine.load()];
             const int preset = g_reportPreset.load(), mean = g_reportMean.load(), worst = g_reportWorst.load();
-            ESP_LOGI(kTag, "cost: %s, %s: mean %d.%d%%, worst block %d.%d%% (%d blocks with sound)", e.name,
+            ESP_LOGI(kTag, "cost: %s, %s: mean %d.%d%%, worst block %d.%d%% (%d blocks with sound; core 1 %d%%, core 0 %d%%)", e.name,
                      preset >= 0 && preset < e.presetCount ? e.presets[preset].name : "defaults", mean / 10, mean % 10,
-                     worst / 10, worst % 10, g_reportBlocks.load());
+                     worst / 10, worst % 10, g_reportBlocks.load(), g_reportOwn.load() / 10, g_reportPartner.load() / 10);
             g_reportReady.store(false, std::memory_order_release);
         }
         // Once a minute: what the engine costs (for 203cli log).
