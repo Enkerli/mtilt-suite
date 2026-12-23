@@ -300,6 +300,13 @@ export function fetchSource(source, folders = [], { root = defaultRoot() } = {})
   return items;
 }
 
+/** A single cycle repeated to `length` samples, with short fades so it starts and stops cleanly. */
+export function loopCycle(cycle, length) {
+  const out = new Float32Array(length), fade = Math.min(441, length >> 3);
+  for (let i = 0; i < length; i++) out[i] = cycle[i % cycle.length] * Math.min(1, i / fade, (length - 1 - i) / fade);
+  return out;
+}
+
 /** The whole-octave move that makes file names match the pitch heard, from up to three files. */
 export function noteOffsetByEar(files, { tries = 3 } = {}) {
   const named = files.filter((f) => f.named !== undefined && f.named !== null);
@@ -407,8 +414,14 @@ import { withShapeModel, fillInCheck } from "./articulate.js";
 /** Listen to one catalogue entry (audio or probe): [{ analysis, notes, meta }]. */
 export function listenToItem(item) {
   if (!item.path || !existsSync(item.path)) return [];
-  const { samples, sampleRate } = readAudio(item.path);
+  let { samples, sampleRate } = readAudio(item.path);
   const meta = { id: item.id, title: item.title, licence: item.licence, route: item.route, ratings: item.ratings, weight: weightOf(item), ...item.about };
+  if (item.about?.singleCycle) {
+    // one cycle of a wave: repeat it for a second and a half, a held note at the cycle's own pitch
+    meta.note = hzToMidi(sampleRate / samples.length);
+    samples = loopCycle(samples, Math.round(1.5 * sampleRate));
+    meta.velocity ??= 100;
+  }
   if (item.kind === "probe") {
     const plan = readJson(join(dirname(item.path), item.about.plan ?? basename(item.path).replace(/\.wav$/, ".plan.json")));
     if (plan) return studyFromProbe(samples, sampleRate, plan, meta).sources;
