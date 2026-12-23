@@ -1,0 +1,10 @@
+SPDX-License-Identifier: CC0-1.0
+
+To the extent possible under law, all rights in the original ProgGenie firmware code, its generator
+(packages/proggen, including the derived corpus statistics), Clair's synth and patches, the font and the
+documentation are waived under the Creative Commons CC0 1.0 Universal Public Domain Dedication.
+
+https://creativecommons.org/publicdomain/zero/1.0/legalcode
+
+No warranty is provided. CardenzaHAL (components/CardenzaHAL) and ESP-IDF belong to their respective authors
+and keep their own terms. The source corpus behind the statistics is not part of this firmware.
