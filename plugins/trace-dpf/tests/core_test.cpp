@@ -7,6 +7,8 @@
 #include <cmath>
 #include <cstdio>
 #include <thread>
+#include <filesystem>
+#include <unistd.h>
 
 static int gFailures = 0, gChecks = 0;
 #define CHECK(cond, ...) do { ++gChecks; if (!(cond)) { ++gFailures; std::printf("  FAIL %s:%d: ", __FILE__, __LINE__); std::printf(__VA_ARGS__); std::printf("\n"); } } while (0)
@@ -112,6 +114,29 @@ int main() {
         CHECK(shell.last("traceSession").find("a.wav") != std::string::npos, "the session carries it");
         CHECK(send(core, shell, "enkerliSaveFile", "{\"name\":\"../x.trace.csv\",\"b64\":\"dCxoego=\"}") && shell.saved.size() == 1 && shell.saved[0] == "-x.trace.csv", "a save keeps to a plain name");
         CHECK(! send(core, shell, "somethingElse", "null"), "unknown messages are left alone");
+    }
+
+    std::puts("keep as a take: the line goes into the suite's takes and library");
+    {
+        namespace fs = std::filesystem;
+        const fs::path tmp = fs::temp_directory_path() / ("trace-core-" + std::to_string(::getpid()));
+        setenv("ENKERLI_TAKES_DIR", (tmp / "Takes").c_str(), 1);
+        setenv("ENKERLI_LIBRARY_DIR", (tmp / "Library").c_str(), 1);
+        traceplug::TraceCore core(48000);
+        TestShell shell;
+        const std::string folder = "2026-12-23 20-00-00 sax";
+        const std::string item = "{\"envelope\":\"enkerli-library-item\",\"id\":\"trace-1234abcd\",\"kind\":\"clip\",\"format\":\"mtilt-take\",\"payload\":{\"folder\":\"x\",\"take\":{}}}";
+        // "MThd" and "{}" in base64
+        const std::string payload = "{\"piece\":\"Trace\",\"folder\":\"" + folder + "\",\"files\":[{\"name\":\"" + folder + ".mid\",\"b64\":\"TVRoZA==\"},{\"name\":\"" + folder + ".json\",\"b64\":\"e30=\"}],\"item\":" + enkerli::Json::string(item).dump() + "}";
+        CHECK(send(core, shell, "enkerliTakeImport", payload), "enkerliTakeImport is answered");
+        const std::string got = shell.last("enkerliTakeImported");
+        CHECK(got.find("\"ok\":true") != std::string::npos, "kept: %s", got.c_str());
+        CHECK(fs::exists(tmp / "Takes" / "Trace" / folder / (folder + ".mid")), "in Takes/Trace/<folder>");
+        send(core, shell, "enkerliTakesList", "{}");
+        CHECK(shell.last("enkerliTakes").find(folder) != std::string::npos, "and listed among the takes");
+        unsetenv("ENKERLI_TAKES_DIR");
+        unsetenv("ENKERLI_LIBRARY_DIR");
+        fs::remove_all(tmp);
     }
 
     std::puts("the page's thread and the audio thread at once");

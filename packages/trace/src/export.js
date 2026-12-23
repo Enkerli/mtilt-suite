@@ -6,6 +6,7 @@
  */
 import { hzToMidi } from "./dsp.js";
 import { runs } from "./track.js";
+import { toNotes, toNotesVoices } from "./notes.js";
 
 /** "t,hz,midi,prob,db", one row per frame; hz and midi are empty where silent. */
 export function toCsv(curve) {
@@ -56,6 +57,51 @@ export function toMidi(curve, { bendRange = 12, channel = 0 } = {}) {
 export function toMidiVoices(curves, { bendRange = 12 } = {}) {
   const chans = [0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 12, 13, 14, 15];
   return smf(curves.flatMap((c, i) => midiEvents(c, { bendRange, channel: chans[i % chans.length] })));
+}
+
+/**
+ * An MPE MIDI file (type 0): the form Vane, Clair and Menagerie read, and any
+ * MPE synth in a DAW. Each note gets a member channel of its own (2–16, the
+ * lower zone, announced at the start with the MPE configuration message), so
+ * its bend and pressure stay its own and several voices can overlap. Member
+ * channels bend ±48 semitones (MPE's default, set with RPN 0 as well), which
+ * gives 0.6-cent steps and room for any glide.
+ * input: a curve, a list of curves (voices), or suite notes (toNotes').
+ * opts: { bendRange (48), members (15), ...NOTE_DEFAULTS for the curve's notes }
+ */
+export function toMpe(input, opts = {}) {
+  const { bendRange = 48, members = 15 } = opts;
+  const notes = Array.isArray(input) ? (input.length && input[0].hz ? toNotesVoices(input, opts) : input) : toNotes(input, opts);
+  const tick = (t) => Math.max(0, Math.round(t * TICKS_PER_SECOND));
+  const ev = [];
+  ev.push([0, [0xb0, 101, 0]], [0, [0xb0, 100, 6]], [0, [0xb0, 6, members]], [0, [0xb0, 101, 127]], [0, [0xb0, 100, 127]]);
+  for (let c = 1; c <= members; c++) ev.push([0, [0xb0 | c, 101, 0]], [0, [0xb0 | c, 100, 0]], [0, [0xb0 | c, 6, bendRange]], [0, [0xb0 | c, 38, 0]], [0, [0xb0 | c, 101, 127]], [0, [0xb0 | c, 100, 127]]);
+  const freeAt = new Array(members + 1).fill(-1), used = new Array(members + 1).fill(-1);
+  const bend14 = (v) => { const b = Math.max(0, Math.min(16383, Math.round(8192 + (v / bendRange) * 8192))); return [b & 0x7f, b >> 7]; };
+  const pr = (v) => Math.max(0, Math.min(127, Math.round(v * 127)));
+  let clock = 0;
+  for (const x of [...notes].sort((a, b) => a.t - b.t)) {
+    const t0 = tick(x.t), t1 = Math.max(t0 + 1, tick(x.end));
+    // The member channel free longest (so a release tail isn't bent by the next note).
+    let c = -1;
+    for (let k = 1; k <= members; k++) if (freeAt[k] <= t0 && (c < 0 || used[k] < used[c])) c = k;
+    if (c < 0) { c = 1; for (let k = 2; k <= members; k++) if (freeAt[k] < freeAt[c]) c = k; }
+    freeAt[c] = t1; used[c] = ++clock;
+    const bend = x.bend?.length ? x.bend : [{ t: x.t, v: (x.cents ?? 0) / 100 }];
+    const press = x.press ?? [];
+    ev.push([t0, [0xe0 | c, ...bend14(bend[0].v)]]);
+    ev.push([t0, [0xd0 | c, pr(press.length ? press[0].v : 0)]]);
+    ev.push([t0, [0x90 | c, Math.max(0, Math.min(127, x.n)), Math.max(1, Math.min(127, Math.round(x.vel ?? 96)))]]);
+    let lb = bend14(bend[0].v).join(), lp = press.length ? pr(press[0].v) : 0;
+    const points = [...bend.slice(1).map((p) => ({ t: p.t, b: p.v })), ...press.slice(1).map((p) => ({ t: p.t, p: p.v }))].sort((a, b) => a.t - b.t);
+    for (const p of points) {
+      const at = Math.min(t1 - 1, Math.max(t0, tick(p.t)));
+      if (p.b !== undefined) { const b = bend14(p.b); if (b.join() !== lb) { ev.push([at, [0xe0 | c, ...b]]); lb = b.join(); } }
+      else { const v = pr(p.p); if (v !== lp) { ev.push([at, [0xd0 | c, v]]); lp = v; } }
+    }
+    ev.push([t1, [0x80 | c, Math.max(0, Math.min(127, x.n)), 64]]);
+  }
+  return smf(ev);
 }
 
 /** "t,voice1_hz,voice2_hz,…" one row per frame, empty where a voice is silent. */

@@ -28,7 +28,8 @@ namespace borrowed {
 /** Clair, one note at a time (a voice of the host), with its seventeen controls in clair.ts's order. */
 struct ClairVoice : Voice {
     ::clair::Synth s; float l[128] = {}, r[128] = {}; int n = -1; bool on = false;
-    explicit ClairVoice(real sr) { s.setSampleRate(sr, 3); }
+    // Clair's channel 1 bends ±2 until told otherwise; ±48 lets a voice follow any glide (borrowed.js).
+    explicit ClairVoice(real sr) { s.setSampleRate(sr, 3); send(0xb0, 101, 0); send(0xb0, 100, 0); send(0xb0, 6, 48); send(0xb0, 38, 0); send(0xb0, 101, 127); send(0xb0, 100, 127); }
     void setParams(const real* p) override { ::clair::Patch q; for (int i = 0; i < ::clair::Patch::kCount; i++) q.begin()[i] = p[i]; s.setPatch(q); }
     void noteOn(real note, real vel, bool legato) override {
         if (n >= 0 && !legato) send(0x80, n, 64);
@@ -39,7 +40,7 @@ struct ClairVoice : Voice {
     void setExpr(int which, real v) override {
         if (which == kPress) send(0xd0, int(jsRound(v * 127)), 0);
         else if (which == kMod) send(0xb0, 74, int(jsRound(64 + v * 63)));
-        else { const int b = int(jsRound(8192 + (v / 2) * 8191)); send(0xe0, b & 127, (b >> 7) & 127); }
+        else { const int b = std::max(0, std::min(16383, int(jsRound(8192 + (v / 48) * 8192)))); send(0xe0, b & 127, (b >> 7) & 127); }
     }
     bool active() const override { return on || s.anyLive(); }
     bool isOn() const override { return on; }

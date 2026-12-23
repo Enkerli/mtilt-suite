@@ -32,7 +32,8 @@ const clairParams = Object.entries(limits).map(([id, [lo, hi]]) => {
 });
 
 class ClairVoice {
-  constructor(sr) { this.sr = sr; this.c = new Clair(sr, 3); this.l = new Float32Array(128); this.r = new Float32Array(128); this.n = -1; this.on = false; }
+  // Clair's channel 1 bends ±2 until told otherwise; ±48 lets a voice follow any glide (0.6-cent steps).
+  constructor(sr) { this.sr = sr; this.c = new Clair(sr, 3); this.l = new Float32Array(128); this.r = new Float32Array(128); this.n = -1; this.on = false; for (const [a, b] of [[101, 0], [100, 0], [6, 48], [38, 0], [101, 127], [100, 127]]) this.c.midi([0xb0, a, b]); }
   setParams(p) { this.p = p; this.c.p = { ...p }; }
   noteOn(note, vel, legato = false) {
     if (this.n >= 0 && !legato) this.c.midi([0x80, this.n, 64]);
@@ -43,7 +44,7 @@ class ClairVoice {
   setExpr(name, v) {
     if (name === "press") this.c.midi([0xd0, Math.round(v * 127), 0]);
     else if (name === "mod") this.c.midi([0xb0, 74, Math.round(64 + v * 63)]);
-    else if (name === "bend") { const b = Math.round(8192 + (v / 2) * 8191); this.c.midi([0xe0, b & 127, (b >> 7) & 127]); }
+    else if (name === "bend") { const b = Math.max(0, Math.min(16383, Math.round(8192 + (v / 48) * 8192))); this.c.midi([0xe0, b & 127, (b >> 7) & 127]); }
   }
   get active() { return this.on || this.c.voices.some((v) => v.live); }
   render(out, from, to) {

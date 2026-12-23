@@ -976,35 +976,52 @@ public:
     const real* params() const { return fParams; }
     void setAssets(const Assets* a) { for (int i = 0; i < fCount; i++) if (fSlots[i].v) fSlots[i].v->setAssets(a); }
 
-    void noteOn(int note, real vel = 0.8) {
-        removeHeld(note); if (fHeld < 128) { fHeldNotes[fHeld] = note; fHeldVels[fHeld] = vel; fHeld++; }
-        if (fLegato) { Slot& s = fSlots[0]; if (!s.v) return; const bool slur = s.v->isOn(); s.v->noteOn(note, vel, slur); s.note = note; return; }
+    /** Whether channel ch (0-15) is an MPE member channel (engine.js Host.isMember). */
+    bool isMember(int ch) const { return fMembers > 0 && ch >= 1 && ch <= fMembers; }
+    void noteOn(int note, real vel = 0.8, int ch = 0) {
+        removeHeld(note, ch, true); if (fHeld < 128) { fHeldNotes[fHeld] = note; fHeldVels[fHeld] = vel; fHeldChans[fHeld] = ch; fHeld++; }
+        const bool member = isMember(ch);
+        if (fLegato) {
+            Slot& s = fSlots[0]; if (!s.v) return; const bool slur = s.v->isOn();
+            if (member) { s.v->setExpr(kBend, fChan[0].bend + fChan[ch].bend); s.v->setExpr(kPress, fChan[ch].press); }
+            s.v->noteOn(note, vel, slur); s.note = note; s.ch = ch; return;
+        }
         Slot* s = nullptr;
         for (int i = 0; i < fCount; i++) if (!fSlots[i].v->active()) { s = &fSlots[i]; break; }
         if (!s) { s = &fSlots[0]; for (int i = 1; i < fCount; i++) if (fSlots[i].age < s->age) s = &fSlots[i]; }
-        s->v->noteOn(note, vel, false); s->note = note; s->age = ++fClock;
+        if (member) { s->v->setExpr(kBend, fChan[0].bend + fChan[ch].bend); s->v->setExpr(kPress, fChan[ch].press); }
+        s->v->noteOn(note, vel, false); s->note = note; s->ch = ch; s->age = ++fClock;
     }
-    void noteOff(int note) {
-        removeHeld(note);
+    void noteOff(int note, int ch = 0) {
+        const bool mpe = fMembers > 0;
+        removeHeld(note, ch, mpe);
         if (fLegato) {
             Slot& s = fSlots[0]; if (s.note != note) return;
-            if (fHeld) { const int back = fHeldNotes[fHeld - 1]; s.v->noteOn(back, fHeldVels[fHeld - 1], true); s.note = back; } else s.v->noteOff();
+            if (fHeld) { const int back = fHeldNotes[fHeld - 1]; s.v->noteOn(back, fHeldVels[fHeld - 1], true); s.note = back; s.ch = fHeldChans[fHeld - 1]; } else s.v->noteOff();
             return;
         }
-        for (int i = 0; i < fCount; i++) if (fSlots[i].note == note && fSlots[i].v->isOn()) fSlots[i].v->noteOff();
+        for (int i = 0; i < fCount; i++) if (fSlots[i].note == note && fSlots[i].v->isOn() && (!mpe || fSlots[i].ch == ch)) fSlots[i].v->noteOff();
     }
     void setExpr(int which, real v) { for (int i = 0; i < fCount; i++) fSlots[i].v->setExpr(which, v); }
     void allOff() { fHeld = 0; for (int i = 0; i < fCount; i++) if (fSlots[i].v && fSlots[i].v->isOn()) fSlots[i].v->noteOff(); }
-    /** MIDI bytes as engine.js reads them: notes, CC1 mod, CC2/CC11/channel pressure as press, bend ±2, all notes off. */
+    /**
+     * MIDI bytes as engine.js reads them: notes, CC1 mod, CC2/CC11/channel pressure as press, pitch
+     * bend (each channel's range, 2 unless an RPN sets it), RPN 0, MPE's RPN 6, all notes off.
+     */
     void midi(const uint8_t* d, int size) {
         if (size < 1) return;
-        const int kind = d[0] & 0xf0, a = size > 1 ? d[1] : 0, b = size > 2 ? d[2] : 0;
-        if (kind == 0x90 && b > 0) noteOn(a, b / 127.0);
-        else if (kind == 0x80 || kind == 0x90) noteOff(a);
+        const int kind = d[0] & 0xf0, ch = d[0] & 15, a = size > 1 ? d[1] : 0, b = size > 2 ? d[2] : 0;
+        Chan& c = fChan[ch];
+        if (kind == 0x90 && b > 0) noteOn(a, b / 127.0, ch);
+        else if (kind == 0x80 || kind == 0x90) noteOff(a, ch);
         else if (kind == 0xb0 && a == 1) setExpr(kMod, b / 127.0);
-        else if (kind == 0xb0 && (a == 2 || a == 11)) setExpr(kPress, b / 127.0);
-        else if (kind == 0xd0) setExpr(kPress, a / 127.0);
-        else if (kind == 0xe0) setExpr(kBend, (((b << 7) | a) - 8192) / 8192.0 * 2);
+        else if (kind == 0xb0 && (a == 2 || a == 11)) { c.press = b / 127.0; sendExpr(kPress, ch); }
+        else if (kind == 0xd0) { c.press = a / 127.0; sendExpr(kPress, ch); }
+        else if (kind == 0xe0) { c.bend = (((b << 7) | a) - 8192) / 8192.0 * c.range; sendExpr(kBend, ch); }
+        else if (kind == 0xb0 && a == 101) c.rpnHi = b;
+        else if (kind == 0xb0 && a == 100) c.rpnLo = b;
+        else if (kind == 0xb0 && a == 6) { c.msb = b; dataEntry(ch, b, 0); }
+        else if (kind == 0xb0 && a == 38) dataEntry(ch, c.msb, b);
         else if (kind == 0xb0 && (a == 123 || a == 120)) allOff();
     }
     /** Adds into out[from, to). */
@@ -1014,9 +1031,32 @@ public:
     bool anySound() const { for (int i = 0; i < fCount; i++) if (fSlots[i].v && (fSlots[i].v->active() || fSlots[i].v->isOn())) return true; return false; }
 
 private:
-    struct Slot { Voice* v = nullptr; int note = -1; long age = 0; };
+    struct Slot { Voice* v = nullptr; int note = -1, ch = 0; long age = 0; };
+    struct Chan { real range = 2, bend = 0, press = 0; int rpnHi = 127, rpnLo = 127, msb = 0; };
     void clearVoices() { for (auto& s : fSlots) { delete s.v; s.v = nullptr; } fCount = 0; }
-    void removeHeld(int note) { int w = 0; for (int r = 0; r < fHeld; r++) if (fHeldNotes[r] != note) { fHeldNotes[w] = fHeldNotes[r]; fHeldVels[w] = fHeldVels[r]; w++; } fHeld = w; }
+    void removeHeld(int note, int ch, bool byChannel) {
+        int w = 0;
+        for (int r = 0; r < fHeld; r++) if (!(fHeldNotes[r] == note && (!byChannel || fHeldChans[r] == ch))) { fHeldNotes[w] = fHeldNotes[r]; fHeldVels[w] = fHeldVels[r]; fHeldChans[w] = fHeldChans[r]; w++; }
+        fHeld = w;
+    }
+    void sendExpr(int which, int ch) {
+        if (fMembers > 0 && ch == 0) {
+            if (which != kBend) { for (int i = 0; i < fCount; i++) if (!isMember(fSlots[i].ch)) fSlots[i].v->setExpr(which, fChan[0].press); return; }
+            for (int i = 0; i < fCount; i++) fSlots[i].v->setExpr(kBend, fChan[0].bend + (isMember(fSlots[i].ch) ? fChan[fSlots[i].ch].bend : 0));
+        } else if (isMember(ch)) {
+            for (int i = 0; i < fCount; i++) if (fSlots[i].ch == ch) fSlots[i].v->setExpr(which, which == kBend ? fChan[0].bend + fChan[ch].bend : fChan[ch].press);
+        } else setExpr(which, which == kBend ? fChan[ch].bend : fChan[ch].press);
+    }
+    void dataEntry(int ch, int msb, int lsb) {
+        Chan& c = fChan[ch];
+        if (c.rpnHi != 0) return;
+        if (c.rpnLo == 0) c.range = msb + lsb / 100.0;
+        else if (c.rpnLo == 6 && ch == 0) {
+            fMembers = std::min(15, msb);
+            for (int k = 1; k < 16; k++) fChan[k].range = isMember(k) ? 48 : 2;
+        }
+    }
+    Chan fChan[16]; int fMembers = 0; int fHeldChans[128] = {};
     Slot fSlots[kMaxVoices]; int fCount = 0, fEngine = 0; real fSr = 44100; bool fLegato = false; long fClock = 0;
     real fParams[kMaxParams] = {}; int fHeldNotes[128] = {}; real fHeldVels[128] = {}; int fHeld = 0;
 };

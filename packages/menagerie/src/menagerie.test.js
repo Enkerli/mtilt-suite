@@ -2,7 +2,8 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { ENGINES, SYNTH_ENGINES, engineById } from "./engines/index.js";
-import { fill, fromUnit, renderNote, toUnit, toUnits, fromUnits } from "./engine.js";
+import { fill, fromUnit, renderNote, toUnit, toUnits, fromUnits, Host } from "./engine.js";
+import { getEngine } from "./engines/index.js";
 import { concordance, fitEngine, scorePreset, targetsFromPreset } from "./match.js";
 import { inherit, makePreset, wrapPreset } from "./preset.js";
 import { blend, morphParams, planMorph, stateAt } from "./morph.js";
@@ -96,5 +97,33 @@ describe("morph and evolve", () => {
   });
   it("the searchable engines are the ones that need no recording", () => {
     expect(SYNTH_ENGINES.some((x) => x.id === "pcm" || x.id === "study")).toBe(false);
+  });
+});
+
+describe("MPE", () => {
+  it("bends each member channel's note on its own, by more than 2 semitones, plus the master's bend", () => {
+    const h = new Host(getEngine("subtractive"), 44100, { voices: 4 });
+    for (const d of [[0xb0, 101, 0], [0xb0, 100, 6], [0xb0, 6, 15]]) h.midi(d);
+    h.midi([0xe1, 0, 64 + 8]); h.midi([0x91, 60, 100]);   // +8/64 of ±48: +6 semitones
+    h.midi([0x92, 64, 100]);
+    const on = h.voices.filter((s) => s.v.on);
+    expect(on.map((s) => s.ch).sort()).toEqual([1, 2]);
+    expect(on.find((s) => s.ch === 1).v.pitch).toBeCloseTo(66, 6);
+    expect(on.find((s) => s.ch === 2).v.pitch).toBeCloseTo(64, 6);
+    h.midi([0xe0, 0, 64 + 32]);                            // master: +32/64 of ±2 = +1
+    expect(on.find((s) => s.ch === 1).v.pitch).toBeCloseTo(67, 6);
+    expect(on.find((s) => s.ch === 2).v.pitch).toBeCloseTo(65, 6);
+    h.midi([0x81, 60, 0]);
+    expect(on.find((s) => s.ch === 1).v.on).toBe(false);
+    expect(on.find((s) => s.ch === 2).v.on).toBe(true);
+  });
+  it("keeps the old behaviour without MPE: any channel's bend reaches every note, ±2 or an RPN's range", () => {
+    const h = new Host(getEngine("subtractive"), 44100, { voices: 4 });
+    h.midi([0x90, 60, 100]); h.midi([0x93, 64, 100]);
+    h.midi([0xe0, 0, 127]);
+    for (const s of h.voices.filter((x) => x.v.on)) expect(s.v.bend).toBeCloseTo(2 * 8064 / 8192, 6);
+    for (const d of [[0xb0, 101, 0], [0xb0, 100, 0], [0xb0, 6, 12]]) h.midi(d);
+    h.midi([0xe0, 0, 96]);
+    for (const s of h.voices.filter((x) => x.v.on)) expect(s.v.bend).toBeCloseTo(6, 6);
   });
 });
