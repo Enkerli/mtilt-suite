@@ -402,29 +402,47 @@
   // each odd row shifted half a cell right; a square grid in plain rows. right/upRight/up are semitones.
   // Lying down (as a lane) a grid is wide; standing upright (beside the lanes) it takes the shape in `tall`,
   // as a controller does on a desk. Exquis upright is the device itself: 11 rows of 6 and 5 (`short`: the
-  // odd rows one cell shorter), semitones across and thirds up, as its user guide says it starts.
+  // odd rows one cell shorter), semitones across and thirds up, as its user guide says it starts, with the
+  // device's own notes in each place (`anchor`: its bottom-left pad, D♯2, moved only by whole octaves, as
+  // its octave buttons do). A square grid stands as a square (`square`): 5 × 5, up to 8 × 8 for a wider
+  // line, then taller rather than wider, since a note 11 semitones away is nearer two rows up than across.
   const GRIDS = {
-    exquis: { name: "Hex, Exquis (thirds)", hex: true, right: 1, upRight: 4, cols: 12, short: true, tall: { cols: 6, rows: 11 }, about: "right a semitone, up-right a major third, up-left a minor third, as Exquis starts" },
+    exquis: { name: "Hex, Exquis (thirds)", hex: true, right: 1, upRight: 4, cols: 12, short: true, anchor: 39, tall: { cols: 6, rows: 11 }, about: "right a semitone, up-right a major third, up-left a minor third, as Exquis starts" },
     harmonic: { name: "Hex, harmonic table", hex: true, right: 4, upRight: 7, cols: 9, tall: { cols: 5, rows: 9 }, about: "right a major third, up-right a fifth, up-left a minor third" },
     wicki: { name: "Hex, Wicki-Hayden", hex: true, right: 2, upRight: 7, cols: 8, tall: { cols: 5, rows: 9 }, about: "right a whole tone, up-right a fifth, up-left a fourth" },
-    fourths: { name: "Square, in fourths", hex: false, right: 1, up: 5, cols: 12, tall: { cols: 6, rows: 9 }, about: "right a semitone, up a fourth" },
+    fourths: { name: "Square, in fourths", hex: false, right: 1, up: 5, cols: 12, tall: { cols: 5, rows: 5, max: 8, square: true }, about: "right a semitone, up a fourth" },
   };
   const gridPitch = (L, base, c, r) => L.hex ? base + L.right * c + (2 * L.upRight - L.right) * Math.floor(r / 2) + (r % 2 ? L.upRight : 0) : base + L.right * c + L.up * r;
-  /** The grid for a set of notes: the fewest rows (3 to 12 lying down; from its own height to 16 upright) that
-   *  hold every note, its lowest cell as close below the lowest note as it can be.
+  /** The grid for a set of notes: the smallest shape (3 to 12 rows lying down; upright, from its own shape up
+   *  to 16 rows) that holds every note, its lowest cell as close below the lowest note as it can be (an
+   *  anchored grid upright: the octave of the device's own layout that best centres the notes).
    *  → { id, ...layout, cols, rows, upright, base, cells: [{ c, r, n }], outside: [notes] } */
   function gridLayout(id, notes, { upright = false } = {}) {
     const L = GRIDS[id] || GRIDS.exquis, want = [...new Set(notes)].sort((a, b) => a - b);
-    const lo = want.length ? want[0] : 60, up = upright && !!L.tall, cols = up ? L.tall.cols : L.cols, short = up && L.short;
-    const cellsOf = (base, rows) => { const out = []; for (let r = 0; r < rows; r++) for (let c = 0; c < cols - (short && r % 2 ? 1 : 0); c++) out.push({ c, r, n: gridPitch(L, base, c, r) }); return out; };
+    const lo = want.length ? want[0] : 60, hi = want.length ? want[want.length - 1] : 60, up = upright && !!L.tall, short = up && L.short;
+    const shapes = [];
+    if (!up) for (let rows = 3; rows <= 12; rows++) shapes.push([L.cols, rows]);
+    else if (L.tall.square) {
+      for (let n = L.tall.cols; n <= L.tall.max; n++) shapes.push([n, n]);
+      for (let rows = L.tall.max + 1; rows <= 16; rows++) shapes.push([L.tall.max, rows]);
+    } else for (let rows = L.tall.rows; rows <= 16; rows++) shapes.push([L.tall.cols, rows]);
+    const anchored = up && L.anchor != null;
+    const bases = [];
+    if (anchored) for (let b = L.anchor + 12 * Math.floor((lo - L.anchor) / 12); b >= lo - 60; b -= 12) bases.push(b);
+    else for (let b = lo; b >= lo - 24; b--) bases.push(b);
+    const cellsOf = (base, cols, rows) => { const out = []; for (let r = 0; r < rows; r++) for (let c = 0; c < cols - (short && r % 2 ? 1 : 0); c++) out.push({ c, r, n: gridPitch(L, base, c, r) }); return out; };
     let best = null;
-    for (let rows = up ? L.tall.rows : 3; rows <= (up ? 16 : 12) && !(best && !best.outside.length); rows++) {
-      for (let base = lo; base >= lo - 24; base--) {
-        const cells = cellsOf(base, rows), has = new Set(cells.map((x) => x.n)), outside = want.filter((n) => !has.has(n));
-        if (!best || outside.length < best.outside.length) best = { ...L, id, cols, rows, upright: up, base, cells, outside };
-        if (!outside.length) break;
+    for (const [cols, rows] of shapes) {
+      for (const base of bases) {
+        const cells = cellsOf(base, cols, rows), ns = cells.map((x) => x.n), has = new Set(ns), outside = want.filter((n) => !has.has(n));
+        // anchored: of the octaves that hold the most, the one whose middle is nearest the notes' middle
+        const off = anchored ? Math.abs((Math.min(...ns) + Math.max(...ns)) / 2 - (lo + hi) / 2) : 0;
+        if (!best || outside.length < best.outside.length || (outside.length === best.outside.length && best.cols === cols && best.rows === rows && off < best.off)) best = { ...L, id, cols, rows, upright: up, base, cells, outside, off };
+        if (!outside.length && !anchored) break;
       }
+      if (best && !best.outside.length) break;
     }
+    delete best.off;
     return best;
   }
   // How tall a grid is for its width (its cells' own proportions).
@@ -749,7 +767,41 @@
     return hiss("bandpass", 300 * 2 ** ((n - 48) / 24), 4, 0.12, 1.4);                                   // other percussion: pitched by number
   }
 
-  async function sketchOf(midi, { drums = false } = {}) {
+  // The sketch's voice: Clair (packages/clair, a sample-free electric piano, CC0), where clair.js is on the
+  // page and the browser runs AudioWorklets offline: each note with its own bend, pressure and slide, breath
+  // on CC2, drums as below. Else, or if Clair fails, the plain sawtooth sketch.
+  const CLAIR = typeof EnkerliClair !== "undefined" ? EnkerliClair : null;
+  const clairCan = () => !!CLAIR && typeof OfflineAudioContext !== "undefined";   // Clair renders on the page, no AudioWorklet needed
+  const SKETCH_CLAIR = "MIDI sketch (Clair, a built-in electric piano)", SKETCH_PLAIN = "MIDI sketch (a plain built-in synth)";
+  async function sketchOf(midi, opts = {}) {
+    if (clairCan()) {
+      try {
+        const wav = await clairSketch(midi, opts);
+        if (wav) return { wav, voice: "clair" };
+        console.warn("Clair's sketch of this take came out silent; the plain synth does it");
+      }
+      catch (e) { console.warn("Clair couldn't sketch this take; the plain synth does", e); }
+    }
+    return { wav: await plainSketch(midi, opts), voice: "plain" };
+  }
+  async function clairSketch(midi, { drums = false, sound } = {}) {
+    const sr = 44100, pitched = [], hits = [];
+    for (const n of midi.notes) (drums || n.ch === 9 ? hits : pitched).push(n);
+    const patch = CLAIR.bank[sound] || CLAIR.bank.Clearwater;
+    const notes = pitched.map((n) => ({ t: n.t, end: n.end, n: n.n, vel: n.vel, bend: n.bend, press: n.press, slide: n.slide }));
+    const buf = await CLAIR.renderClair(notes, {
+      patch, sampleRate: sr, channels: 1, length: midi.duration + 0.5, breath: midi.cc,
+      also: hits.length ? (ctx, dest) => {
+        const out = ctx.createGain(); out.gain.value = 0.22; out.connect(dest);
+        const noise = ctx.createBuffer(1, sr, sr), x = noise.getChannelData(0); for (let i = 0; i < x.length; i++) x[i] = Math.random() * 2 - 1;
+        for (const n of hits) drumVoice(ctx, noise, out, n.n, n.t, n.vel);
+      } : null,
+    });
+    const x = buf.getChannelData(0);
+    let peak = 0; for (let i = 0; i < x.length; i += 7) peak = Math.max(peak, Math.abs(x[i]));
+    return notes.length && peak < 1e-4 ? null : wavOf(x, sr);   // silent: let the plain synth try
+  }
+  async function plainSketch(midi, { drums = false } = {}) {
     const sr = 44100, dur = midi.duration + 0.5, ctx = new OfflineAudioContext(1, Math.ceil(sr * dur), sr);
     const out = ctx.createGain(); out.gain.value = 0.22; out.connect(ctx.destination);
     const breath = ctx.createGain(); breath.gain.value = midi.cc.length ? 0 : 1; breath.connect(out);
@@ -767,7 +819,11 @@
       g.gain.setValueAtTime(0, n.t); g.gain.linearRampToValueAtTime(v, n.t + 0.012); g.gain.setValueAtTime(v, Math.max(n.t + 0.012, n.end)); g.gain.linearRampToValueAtTime(0, n.end + 0.06);
       o.connect(g).connect(lp); o.start(n.t); o.stop(n.end + 0.08);
     }
-    const buf = await ctx.startRendering(), ch = buf.getChannelData(0), wav = new DataView(new ArrayBuffer(44 + ch.length * 2));
+    return wavOf((await ctx.startRendering()).getChannelData(0), sr);
+  }
+  // 16-bit mono WAV bytes.
+  function wavOf(ch, sr) {
+    const wav = new DataView(new ArrayBuffer(44 + ch.length * 2));
     const str = (o, t) => [...t].forEach((c, i) => wav.setUint8(o + i, c.charCodeAt(0)));
     str(0, "RIFF"); wav.setUint32(4, 36 + ch.length * 2, true); str(8, "WAVEfmt "); wav.setUint32(16, 16, true); wav.setUint16(20, 1, true); wav.setUint16(22, 1, true);
     wav.setUint32(24, sr, true); wav.setUint32(28, sr * 2, true); wav.setUint16(32, 2, true); wav.setUint16(34, 16, true); str(36, "data"); wav.setUint32(40, ch.length * 2, true);
@@ -853,10 +909,12 @@
       const get = async (u) => { const r = await fetch(u); if (!r.ok) throw Error(`${u}: HTTP ${r.status}`); return r.text(); };
       // The chord lane's script sits beside the player; an excerpt made before it existed has none.
       const chords = await get(new URL("chords.js", SCRIPT.src)).catch(() => "");
-      return { js: await get(SCRIPT.src), css: await get(new URL("player.css", SCRIPT.src)), chords };
+      // Clair, the sketch's voice, sits beside it too (an older excerpt has none: the plain sketch plays).
+      const clair = await get(new URL("clair.js", SCRIPT.src)).catch(() => "");
+      return { js: await get(SCRIPT.src), css: await get(new URL("player.css", SCRIPT.src)), chords, clair };
     }
-    // One HTML file: the player's script already holds the chord lane's, if the page had it.
-    return { chords: "", js: SCRIPT?.textContent || "", css: [...document.querySelectorAll("style")].map((x) => x.textContent).find((t) => t.includes(".vp-views")) || "" };
+    // One HTML file: the player's script already holds the chord lane's and Clair, if the page had them.
+    return { chords: "", clair: "", js: SCRIPT?.textContent || "", css: [...document.querySelectorAll("style")].map((x) => x.textContent).find((t) => t.includes(".vp-views")) || "" };
   }
   // The excerpt's media as files: [{ key, name, blob }] and a copy of the data naming them.
   async function gather(data) {
@@ -878,7 +936,7 @@
     return { data: out, files };
   }
   const dataUrl = (blob) => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => no(r.error); r.readAsDataURL(blob); });
-  function pageOf(data, { css, js, chords = "", chordsFile = false } = {}) {
+  function pageOf(data, { css, js, chords = "", chordsFile = false, clair = "", clairFile = false } = {}) {
     const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
     const json = JSON.stringify(data, null, 1).replace(/</g, "\\u003c");
     return `<!doctype html>
@@ -893,7 +951,7 @@ ${css != null ? `<style>${css}</style>` : `<link rel="stylesheet" href="player.c
 <main class="vp" data-vane-player>
 <script type="application/json">${json}</script>
 </main>
-${js != null ? `<script>${((chords ? chords + "\n" : "") + js).replace(/<\/script/gi, "<\\/script")}</script>` : `${chordsFile ? `<script src="chords.js"></script>\n` : ""}<script src="player.js"></script>`}
+${js != null ? `<script>${((chords ? chords + "\n" : "") + (clair ? clair + "\n" : "") + js).replace(/<\/script/gi, "<\\/script")}</script>` : `${chordsFile ? `<script src="chords.js"></script>\n` : ""}${clairFile ? `<script src="clair.js"></script>\n` : ""}<script src="player.js"></script>`}
 </body>
 </html>
 `;
@@ -926,7 +984,7 @@ To embed it in another page (a WordPress Custom HTML block, Ghost, any blog):
 Substack takes no iframes: link to the page, or upload a video of it.
 Made with the MTILT Suite player: https://enkerli.github.io/mtilt-suite/excerpts/
 `;
-    const all = [{ name: "index.html", blob: new Blob([pageOf(d, { chordsFile: !!src.chords })]) }, ...(src.chords ? [{ name: "chords.js", blob: new Blob([src.chords]) }] : []), { name: "player.js", blob: new Blob([src.js]) }, { name: "player.css", blob: new Blob([src.css]) }, { name: "README.txt", blob: new Blob([readme]) }, ...files];
+    const all = [{ name: "index.html", blob: new Blob([pageOf(d, { chordsFile: !!src.chords, clairFile: !!src.clair })]) }, ...(src.chords ? [{ name: "chords.js", blob: new Blob([src.chords]) }] : []), ...(src.clair ? [{ name: "clair.js", blob: new Blob([src.clair]) }] : []), { name: "player.js", blob: new Blob([src.js]) }, { name: "player.css", blob: new Blob([src.css]) }, { name: "README.txt", blob: new Blob([readme]) }, ...files];
     return zip(all.map((f) => ({ ...f, name: `${folder}/${f.name}` })));
   }
   const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
@@ -977,7 +1035,7 @@ Made with the MTILT Suite player: https://enkerli.github.io/mtilt-suite/excerpts
     const outWave = el("canvas", { role: "img", "aria-label": "Waveform of the rendered sound" });
     const inWave = el("canvas", { role: "img", "aria-label": "Waveform of the voice input" });
     const hear = el("input", { type: "checkbox" });
-    const outName = data.audio ? `Rendered sound${data.appName ? ` (${data.appName})` : ""}` : clockPart >= 0 ? partsIn[clockPart].name || "Part 1" : "MIDI sketch (a plain built-in synth)";
+    let outName = data.audio ? `Rendered sound${data.appName ? ` (${data.appName})` : ""}` : clockPart >= 0 ? partsIn[clockPart].name || "Part 1" : clairCan() ? SKETCH_CLAIR : SKETCH_PLAIN;
     const outLane = el("div", { class: "vp-lane" }, el("div", { class: "vp-lane-head" }, el("span", { class: "vp-out-label", text: outName })), outWave);
     const inLane = el("div", { class: "vp-lane", hidden: true },
       el("div", { class: "vp-lane-head" }, el("span", { class: "vp-in-label", text: "Voice input (muted unless you turn it on)" }), el("label", { class: "vp-hear" }, hear, "Hear input")), inWave);
@@ -1552,7 +1610,17 @@ Made with the MTILT Suite player: https://enkerli.github.io/mtilt-suite/excerpts
         // A take of drums (Serpe's) shows its boxes when nothing else was chosen: a grid of pitches says little about it.
         setViews(data.drums && !chosen.filter((v) => v !== "grid").length && s.base.notes.length ? ["tubs"] : chosen, false);
         const clockUrl = clockUrl0;
-        const outBuf = clockUrl ? await fetchBuf(clockUrl) : await sketchOf(s.midi, { drums: !!data.drums });
+        let outBuf;
+        if (clockUrl) outBuf = await fetchBuf(clockUrl);
+        else {
+          const sk = await sketchOf(s.midi, { drums: !!data.drums, sound: data.sketchSound });
+          outBuf = sk.wav;
+          if (sk.voice !== "clair" && outName === SKETCH_CLAIR) {   // Clair couldn't: say what plays instead
+            outName = SKETCH_PLAIN;
+            outLane.querySelector(".vp-out-label").textContent = SKETCH_PLAIN;
+            for (const r of outLane.querySelectorAll("input[aria-label]")) r.setAttribute("aria-label", r.getAttribute("aria-label").replace(SKETCH_CLAIR, SKETCH_PLAIN));
+          }
+        }
         s.outBuf = outBuf;
         mainUrl = URL.createObjectURL(new Blob([outBuf], { type: clockUrl ? (data.audio && data.audioType) || typeOf(clockUrl) : "audio/wav" }));
         // The sound heard first: the page's choice, else the kind picked last, else an effect's wet sound.
@@ -1798,6 +1866,6 @@ Made with the MTILT Suite player: https://enkerli.github.io/mtilt-suite/excerpts
       players.push(mount(root, JSON.parse(json.textContent)));
     }
   }
-  window.VanePlayer = { ...(window.VanePlayer || {}), mount, parseMIDI, retime, merge, guessAlign, fitAlign, zip, save, pageOf, players, gridLayout, gridRatio, GRIDS, tubsLayout, TUBS_STEPS, spectrumOf };
+  window.VanePlayer = { ...(window.VanePlayer || {}), mount, parseMIDI, retime, merge, guessAlign, fitAlign, zip, save, pageOf, players, gridLayout, gridRatio, gridGeometry, GRIDS, tubsLayout, TUBS_STEPS, spectrumOf };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
 })();

@@ -133,10 +133,22 @@ export async function smoke(playwright, pageFile, monorepo) {
     check(true, "the Twirl take plays in the player");
     if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT, fullPage: true });
     check(posted.includes("enkerliTakeRead") && posted.includes("takePlayerRemember"), "its files read through the shell, and the take remembered");
-    for (let i = 0; i < 50 && !hostLoads.length; i++) await page.waitForTimeout(100);
+    // The sketch takes a moment (Clair renders on the page): the take may go to the plugin first with its notes
+    // only, then again with the sketch's sound.
+    const sounded = () => hostLoads.at(-1)?.sounds?.some((x) => x.on && x.wav);
+    for (let i = 0; i < 150 && !sounded(); i++) await page.waitForTimeout(100);
     const fed = hostLoads.at(-1);
     check(fed && fed.sounds?.some((x) => x.on && x.wav.length > 1000) && fed.events.some((e) => (e[1] & 0xf0) === 0x90) && posted.includes("takePlayerHostFollow"),
       "the take goes to the plugin for the host: its sounds as WAVs and its notes");
+    // The Twirl take has notes and no recorded sound of its own: Clair sketches it (the label turns back to the
+    // plain synth's when Clair couldn't run or came out silent).
+    const outLabel = await page.textContent("#player .vp-out-label");
+    check(/Clair/.test(outLabel), `Clair sketches a take that has no recorded sound (${outLabel})`);
+    // And it is heard: the sketch's WAV, as it goes to the plugin, isn't silence (the label alone said Clair
+    // while TakePlayer.app's sketch came out silent, Dec 22).
+    const peakOf = (b64) => { const b = Buffer.from(b64, "base64"); let p = 0; for (let o = 44; o + 1 < b.length; o += 2) p = Math.max(p, Math.abs(b.readInt16LE(o))); return p; };
+    const peaks = (fed?.sounds || []).filter((x) => x.on && x.wav).map((x) => peakOf(x.wav));
+    check(peaks.length && Math.max(...peaks) > 300, `the sketch is heard, not silence (peaks ${peaks.join(", ")} of 32767)`);
     check(await page.isChecked("#host-tempo") && posted.includes("takePlayerHostTempo"), "following the host's tempo, unless turned off");
     check(await page.evaluate(() => document.querySelector("#player audio")?.muted === true) && await page.isChecked("#host-on"),
       "and the page's own sound is quiet (Play through the host is on)");

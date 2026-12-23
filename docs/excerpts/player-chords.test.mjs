@@ -221,11 +221,25 @@ describe("the grid layouts", () => {
     const lying = gridLayout("exquis", [60, 64, 67]);
     expect(lying.upright).toBe(false);
     expect(gridRatio(lying)).toBeLessThan(1);
+    // The device's own notes in each place: D♯ at the bottom left, G above it to the right, moved by octaves.
+    expect(g.base % 12).toBe(3);
+    expect(g.cells.find((c) => c.c === 0 && c.r === 0).n).toBe(39);
+    expect(g.cells.find((c) => c.c === 0 && c.r === 1).n).toBe(43);
+    expect(g.cells.find((c) => c.c === 0 && c.r === 10).n).toBe(74);   // the top row starts on D
+    expect(gridLayout("exquis", [84, 88, 91], { upright: true }).base).toBe(63);
+    // A square grid stands as a square: 5 × 5 for a line within two octaves, then up to 8 × 8.
+    const sq = gridLayout("fourths", [60, 64, 67, 72], { upright: true });
+    expect([sq.cols, sq.rows]).toEqual([5, 5]);
+    const wider = gridLayout("fourths", [48, 60, 67, 79], { upright: true });
+    expect(wider.cols).toBe(wider.rows);
+    expect(wider.cols).toBeGreaterThan(5);
+    expect(wider.cols).toBeLessThanOrEqual(8);
+    expect(wider.outside).toEqual([]);
     // Every layout can stand upright, and still holds a wide take.
     for (const id of ["exquis", "harmonic", "wicki", "fourths"]) {
       const up = gridLayout(id, [36, 48, 60, 64, 67, 72, 84], { upright: true });
       expect(up.outside, id).toEqual([]);
-      expect(gridRatio(up), id).toBeGreaterThan(1);
+      expect(gridRatio(up), id).toBeGreaterThanOrEqual(1);
     }
   });
   it("holds every note of a take in as few rows as it can", () => {

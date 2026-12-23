@@ -15,15 +15,25 @@ Options -Indexes
 DirectoryIndex index.html
 AddDefaultCharset utf-8
 
-# ── HTTPS, and one name ────────────────────────────────────────────────────
-# Only once Let's Encrypt has issued the certificate (HOSTING.md step 3):
+# ── HTTPS, and one name: mtilt.ca ─────────────────────────────────────────
+# Only once Let's Encrypt has issued the certificate (HOSTING.md step 2):
 # before that, this redirect would send every visitor to a page that fails.
+#
+# The suite's address is https://mtilt.ca. On 2026-12-22 Koumbit changed the
+# panel: the bare mtilt.ca now serves this folder (PHP 8.3, not that the site
+# uses PHP), and www.mtilt.ca redirects to it. Until then it was the other way
+# round, and this file sent the bare name to www; against Koumbit's new
+# www-to-bare redirect that made a loop, and the site stopped opening
+# (deploy run 51123973638: "Maximum (50) redirects followed"). Both rules now
+# send to the bare name, the same way as Koumbit's redirect, so they can't
+# bounce a visitor back against it. The second rule only matters if www ever
+# reaches this folder again.
 <IfModule mod_rewrite.c>
   RewriteEngine On
   RewriteCond %{HTTPS} !=on
   RewriteCond %{HTTP:X-Forwarded-Proto} !=https
   RewriteRule ^ https://mtilt.ca%{REQUEST_URI} [R=301,L]
-  RewriteCond %{HTTP_HOST} ^www\.mtilt\.ca$ [NC]
+  RewriteCond %{HTTP_HOST} ^www\.mtilt\.ca\.?(:\d+)?$ [NC]
   RewriteRule ^ https://mtilt.ca%{REQUEST_URI} [R=301,L]
 </IfModule>
 

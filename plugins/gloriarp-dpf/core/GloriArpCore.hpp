@@ -32,6 +32,8 @@
  *     A chord the map doesn't have goes to the page, which memorizes it,
  *     renders its loop and sends the map again; the core then switches to
  *     it. Letting go of the chord keeps the groove on it, as a held chord.
+ *   - SOUND: Clair (GloriArpSound.hpp) can play what it sends out: in the Mac app by default, in a host
+ *     when chosen. The plugin's shell renders it; the setting is the session's ("sound").
  *   - the session: { "v": 1, "settings": …, "ui": …, "live": …, "pending": […], "clip": …, "chordMap": […] }.
  *
  * Threads: process() is the audio thread's and never locks, allocates or
@@ -47,6 +49,7 @@
 #include "../../consort-dpf/core/Json.hpp"
 #include "../../consort-dpf/core/StandaloneMidi.hpp"
 #include "../../consort-dpf/core/LibraryMessages.hpp"
+#include "GloriArpSound.hpp"
 
 #include <algorithm>
 #include <array>
@@ -168,6 +171,11 @@ public:
     void setClockBpm(double bpm) noexcept { if (bpm > 0.0) fClockBpm.store(std::clamp(bpm, 20.0, 400.0), std::memory_order_relaxed); }
     bool clockOn() const noexcept { return fClockOn.load(std::memory_order_relaxed); }
     double clockBpm() const noexcept { return fClockBpm.load(std::memory_order_relaxed); }
+
+    /** Its own sound (GloriArpSound.hpp): the setting, and what plays now (in the Mac app, "auto" is Clair's Clearwater). */
+    Sound& sound() noexcept { return fSound; }
+    static bool inApp() noexcept { return enkerli::standalone_midi::available(); }
+    int soundHeard() const noexcept { return fSound.heard(inApp()); }
 
     bool listening() const noexcept { return fListening.load(std::memory_order_relaxed); }
     bool playing() const noexcept { return fPlaying.load(std::memory_order_relaxed); }
@@ -390,6 +398,7 @@ public:
         t.set("slot", Json::number(slot()));
         t.set("host", Json::boolean(! fHostless.load(std::memory_order_relaxed)));
         t.set("clock", Json::boolean(clockOn()));
+        t.set("sound", Json::string(Sound::nameOf(soundHeard())));
         t.set("sent", Json::number(sentCount()));
         t.set("refused", Json::number(refusedCount()));
         t.set("clipNotes", Json::number(clipNotes()));
@@ -974,6 +983,7 @@ private:
         s.set("clock", Json::boolean(clockOn()));
         s.set("clockBpm", Json::number(clockBpm()));
         s.set("direction", Json::string(direction()));
+        s.set("sound", Json::string(fSound.name()));
         return s;
     }
 
@@ -994,6 +1004,8 @@ private:
         const Json& dir = s.get("direction");
         if (dir.isString())
             setDirection(dir.asString());
+        if (s.get("sound").isString())
+            fSound.set(s.get("sound").asString());
         setTapping(s.flag("tapping", tapping()));
         setPlaying(s.flag("playing", playing()));
     }
@@ -1156,6 +1168,7 @@ private:
     uint64_t fSerial = 0, fSentUpTo = 0;
     bool fPageReady = false;
 
+    Sound fSound;
     std::atomic<bool> fListening { true }, fPlaying { false }, fThru { true }, fListenToOwnPort { false }, fTapping { false }, fSteering { false };
     std::array<std::atomic<uint32_t>, kMapSize> fChordMap {};   // (mask << 8) | (slot + 1); 0 ends the list
     std::atomic<uint16_t> fHeldMask { 0 };

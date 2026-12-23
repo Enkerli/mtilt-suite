@@ -19,7 +19,7 @@
  *   (the suite's names, as every shell answers them: LibraryMessages.hpp; the older
  *   gloriarpLibrary, gloriarpLibrarySaved and gloriarpLibraryItem are still understood)
  * Page → plugin:
- *   uiReady, gloriarpSettings {listening, playing, patternChannel, chordChannel, thru, tapping, tapChannel, tapBase, steer},
+ *   uiReady, gloriarpSettings {listening, playing, patternChannel, chordChannel, thru, tapping, tapChannel, tapBase, steer, sound},
  *   gloriarpUi {…}, gloriarpLive {mode, models, heard}, gloriarpLearned {upTo},
  *   gloriarpSetClip {notes, lengthQ}, enkerliSaveFile {name, b64}, enkerliOpenFile {patterns},
  *   enkerliLibraryList {kinds}, enkerliLibrarySave {file, text}, enkerliLibraryLoad {file},
@@ -63,6 +63,9 @@ import {
   lineAxes, grooveAxes, chordAxes, percentiles, axisProfile, transferScore, profileSays, describeProfile, describeAxes, pickByScore, wordStandings, AXES, type Axes, TASTES, tasteOf, wordBook, bookEntry, WORDS, type BookEntry, LEXICON, TERM_KINDS, findTerm, termId, termAxes, guessFromRelatives, termSources, type TermKind, measurable, measureLine, measureGroove, measureChords, chordsOfLine, guessKey, agreement, type Key, applyPocket, type Pocket, type Lean, type LeanShape, type SwingKind, LEANS, SHAPES, SWING_KINDS, swingRatio, ratioWords, measureSwing, DRUM_MAPS, DRUM_COPIES, mapDrumLoop, customDrumMap, type DrumMap, definitionsOf, DEF_STATUS_WORDS, LEX_SOURCES,
   readLineInModel, fitWord, HINTS, DEFAULT_HINTS, LINE_HINTS, GROOVE_HINT_NAMES, readGrooveInModel, explainGrooveWord, GROOVE_TERMS, type DrumHit, wordScore, wordAmount, heldBackAgreement, explainWord, pickAlong, sayWord, compareWord, findWord, wordId,
   type LineReading, type LineSetting, type WordFit,
+  playBand, kitFromDrums, describePlan, emptyBandProfile, trainBandProfile, readBandProfile, wrapBandProfile, isBandProfileItem, profileCounts,
+  BAND_STYLES, BAND_ROLES, BAND_PROFILE_FORMAT,
+  type BandStyle, type BandRole, type BandTake, type BandProfile,
   type Choice, type ChoiceContext, type Gate, type Shaping, type ShapedNote, type LoopClip, type LearnerTake, type CapturedBar, type LearnerModel, type GenerateResult, type LiveState, type Mode, type ReplayResult,
 } from "@enkerli/learner";
 import { createSMF } from "@enkerli/midi";
@@ -107,7 +110,13 @@ export interface Settings {
   clockBpm: number;
   /** Which way the take plays (DrawnQurve's three): forward, reverse, or forward then back (pingpong). */
   direction: Direction;
+  /** Its own sound (core/GloriArpSound.hpp): "auto" (Clair's Clearwater in the Mac app, none in a host), "off",
+   *  or one of SOUNDS. What plays now is transport.sound. */
+  sound: string;
 }
+
+/** Clair's six sounds (packages/clair), the ones GloriArp's own sound can play. */
+export const SOUNDS = ["Clearwater", "Velvet Current", "Ice Lantern", "Pocket Wire", "Air Choir", "Orbit Glass"];
 
 export type Direction = "forward" | "reverse" | "pingpong";
 
@@ -117,8 +126,8 @@ export type Direction = "forward" | "reverse" | "pingpong";
  * GloriArp style from the suite library, or a mutating loop (loop.ts): chord
  * tones on a Serpe rhythm that repeat, and drift as much as Change says.
  */
-export type Source = "learned" | "replay" | "style" | "loop" | "scores" | "beats";
-export const SOURCES: readonly Source[] = ["learned", "replay", "style", "loop", "scores", "beats"];
+export type Source = "learned" | "replay" | "style" | "loop" | "scores" | "beats" | "band";
+export const SOURCES: readonly Source[] = ["learned", "replay", "style", "loop", "scores", "beats", "band"];
 /** One of the grooves offered side by side. */
 export interface DrumOffer { label: string; seed: number; result: DrumResult; analysis: DrumAnalysis; id: string }
 
@@ -221,6 +230,26 @@ export interface UiState {
   holdVoice: string;
   /** The held piece's pattern, in UPI ("1000100010001000", "E(3,8)"). */
   holdUpi: string;
+  /**
+   * The band (@enkerli/learner band.ts, docs/BAND.md): drums, bass and keys that
+   * plan each bar together, on channels 10, 2 and 3. Its feel, who leads, how
+   * often the others follow (0–1), the energy (0–1), how much of the musicker's
+   * own profile plays (My style, 0–1), the parts that sound (a silent one still
+   * shapes the plan), and whether the drums come from the groove model chosen
+   * for the beats (else the band's own, or the profile's).
+   */
+  bandStyle: BandStyle;
+  bandLeader: BandRole;
+  bandFollow: number;
+  bandEnergy: number;
+  bandMine: number;
+  bandParts: BandRole[];
+  bandModelDrums: boolean;
+  /** What Teach the band learns next: the part, and the channel to take it from (0: every channel). */
+  bandTeachRole: BandRole;
+  bandTeachChannel: number;
+  /** The musicker's rhythm profile (bandprofile.ts), kept with the session, and its name. */
+  bandProfile: { title: string; profile: BandProfile } | null;
   /** 0: the mode's own (10 for drums, 1 otherwise). */
   outChannel: number;
   /** The beats' drum map (drummap.ts): "gm", "pads", "suite" or "custom". */
@@ -282,7 +311,7 @@ export const ROUNDS = [1, 2, 4, 8];
 export const DEFAULT_SETTINGS: Settings = {
   listening: true, playing: false, patternChannel: 0, chordChannel: 16, thru: true, listenToOwnPort: false,
   tapping: false, tapChannel: 15, tapBase: 36, steer: false, clock: false, clockBpm: 120,
-  direction: "forward",
+  direction: "forward", sound: "auto",
 };
 export const DEFAULT_UI: UiState = {
   source: "learned", progression: "Dm7 | G7 | Cmaj7 | A7", follow: false, learnOver: "",
@@ -291,6 +320,8 @@ export const DEFAULT_UI: UiState = {
   word: "cheesy", wordSteer: null, wordAnswers: [], wordLines: {}, wordHints: {},
   grooveWord: "laid back", grooveWordSteer: null, grooveLines: {},
   drumModel: null, drumStyle: "funk", drumBusy: 1, drumNudge: 0, fillEvery: 4, feel: 1, holdVoice: "", holdUpi: "", outChannel: 0, drumMap: "gm", drumMapNotes: "", drumCopies: 0, pocketLay: 0, pocketSwing: 0, pocketLoose: 0, pocketLean: "backbeat", pocketShape: "even", pocketDrift: 0, pocketKind: "even", pocketLevel: 16, pocketTempo: false, pocketAccent: 0, evolve: true, names: {}, takeName: "",
+  bandStyle: "Funk", bandLeader: "kit", bandFollow: 0.75, bandEnergy: 0.55, bandMine: 1, bandParts: ["kit", "bass", "keys"], bandModelDrums: false,
+  bandTeachRole: "bass", bandTeachChannel: 0, bandProfile: null,
   style: null, keepTakes: true, theme: "light", memory: [], idea: "", heardAs: [],
 };
 
@@ -345,6 +376,11 @@ export class Controller {
   drumModel: DrumModel | null = null;
   private drummed: DrumResult | null = null;
   private pendingDrum = "";
+  /** The band's last take, its plans bar by bar, and a band profile being loaded from the library. */
+  private banded: BandTake | null = null;
+  private pendingBandProfile = "";
+  /** The next MIDI file opened teaches the band (Teach the band…) rather than the mode's model. */
+  private teachingBand = false;
   /** A Serpe pattern being loaded from the library, to hold a kit piece to. */
   private pendingPattern = "";
   private pendingQurve = "";
@@ -373,7 +409,7 @@ export class Controller {
    * beat: where the take is, in beats (-1: not playing); at: when this report came (ms, `clock`),
    * so the playhead can glide between reports.
    */
-  transport = { playing: false, bar: -1, bpm: 120, beat: -1, travel: -1, direction: "forward" as Direction, hearing: 0, slot: REST_SLOT, host: true, clock: false, guard: false, at: 0,
+  transport = { playing: false, bar: -1, bpm: 120, beat: -1, travel: -1, direction: "forward" as Direction, hearing: 0, slot: REST_SLOT, host: true, clock: false, guard: false, sound: "off", at: 0,
     /** Note-ons made, events the shell couldn't pass on, the take's notes in the engine, Tap to play (-1: an older plugin that doesn't say). */
     sent: -1, refused: 0, clipNotes: -1, tapping: false, gated: undefined as boolean | undefined };
   /** The loop last made, as sent (or not) to the plugin. */
@@ -425,7 +461,7 @@ export class Controller {
       // and ProgGenie's progressions (to play over).
       this.library = (Array.isArray(p?.items) ? p.items : []).filter((e: LibraryEntry) => entryKind(e) !== null
         || (e.kind === "pattern" && e.format === "upi") || (e.kind === "progression" && typeof e.facets?.chords === "string")
-        || (e.kind === "qurve" && e.format === "drawnqurve-qurve"));
+        || (e.kind === "qurve" && e.format === "drawnqurve-qurve") || (e.kind === "style-model" && e.format === BAND_PROFILE_FORMAT));
       this.libraryDir = typeof p?.dir === "string" ? p.dir : "";
     } else if (id === "enkerliLibrarySaved" || id === "gloriarpLibrarySaved") {
       this.message = p?.ok ? `Saved ${this.describeFile(p.file)} to the suite library.` : `Couldn't save to the library: ${p?.error ?? "unknown error"}`;
@@ -442,6 +478,7 @@ export class Controller {
     this.settings = { ...DEFAULT_SETTINGS, ...(p?.settings ?? {}) };
     if (!["forward", "reverse", "pingpong"].includes(this.settings.direction)) this.settings.direction = "forward";
     if (typeof this.settings.listenToOwnPort !== "boolean") this.settings.listenToOwnPort = false;
+    if (this.settings.sound !== "auto" && this.settings.sound !== "off" && !SOUNDS.includes(this.settings.sound)) this.settings.sound = "auto";
     const saved = p?.ui && typeof p.ui === "object" ? p.ui : {};
     this.ui = { ...DEFAULT_UI, ...saved };
     if (!this.ui.names || typeof this.ui.names !== "object") this.ui.names = {};
@@ -499,6 +536,17 @@ export class Controller {
     if (!(this.ui.feel >= 0 && this.ui.feel <= 1)) this.ui.feel = 1;
     if (typeof this.ui.holdVoice !== "string") this.ui.holdVoice = "";
     if (typeof this.ui.holdUpi !== "string") this.ui.holdUpi = "";
+    if (!(BAND_STYLES as readonly string[]).includes(this.ui.bandStyle)) this.ui.bandStyle = DEFAULT_UI.bandStyle;
+    if (!(BAND_ROLES as readonly string[]).includes(this.ui.bandLeader)) this.ui.bandLeader = DEFAULT_UI.bandLeader;
+    if (!(BAND_ROLES as readonly string[]).includes(this.ui.bandTeachRole)) this.ui.bandTeachRole = DEFAULT_UI.bandTeachRole;
+    for (const k of ["bandFollow", "bandEnergy", "bandMine"] as const) if (!(this.ui[k] >= 0 && this.ui[k] <= 1)) this.ui[k] = DEFAULT_UI[k];
+    this.ui.bandParts = Array.isArray(this.ui.bandParts) ? BAND_ROLES.filter((r) => this.ui.bandParts.includes(r)) : [...DEFAULT_UI.bandParts];
+    if (typeof this.ui.bandModelDrums !== "boolean") this.ui.bandModelDrums = false;
+    if (!(Number.isInteger(this.ui.bandTeachChannel) && this.ui.bandTeachChannel >= 0 && this.ui.bandTeachChannel <= 16)) this.ui.bandTeachChannel = 0;
+    if (this.ui.bandProfile) {
+      try { this.ui.bandProfile = { title: String(this.ui.bandProfile.title || "My band profile"), profile: readBandProfile(this.ui.bandProfile.profile) }; }
+      catch { this.ui.bandProfile = null; }
+    }
     if (this.ui.drumModel && this.ui.drumModel.file !== this.drumFile) this.askDrumModel(this.ui.drumModel.file);
     // The model itself lives in the library; ask for it again.
     if (this.ui.scoreModel && this.ui.scoreModel.file !== this.scoreFile) this.askScoreModel(this.ui.scoreModel.file);
@@ -521,7 +569,7 @@ export class Controller {
     const pending: WireBar[] = p?.pending ?? [];
     if (pending.length) this.learnBars(pending, { quiet: true });
     // A session with nothing new keeps its take as it was saved (the plugin already plays it).
-    else if (p?.clip && (this.ui.source === "replay" ? this.heard.length : this.ui.source === "style" ? this.ui.style : this.ui.source === "loop" ? true : this.ui.source === "scores" ? this.scoreModel : this.ui.source === "beats" ? this.drumModel : this.session.model())) this.retake({ send: false });
+    else if (p?.clip && (this.ui.source === "replay" ? this.heard.length : this.ui.source === "style" ? this.ui.style : this.ui.source === "loop" ? true : this.ui.source === "scores" ? this.scoreModel : this.ui.source === "beats" ? this.drumModel : this.ui.source === "band" ? true : this.session.model())) this.retake({ send: false });
     this.sendChordMap();
   }
 
@@ -561,6 +609,10 @@ export class Controller {
         const parsed = (() => { try { return JSON.parse(text); } catch { return null; } })();
         if (looksLikeScoreModel(parsed)) { this.adoptScoreFile(parsed, name); return; }
         if (looksLikeDrumModel(parsed)) { this.adoptDrumFile(parsed, name); return; }
+        if (parsed?.schema === "motifs-band/1" || parsed?.format === "mtilt-band-profile" || isBandProfileItem(parsed)) {
+          this.adoptBandProfile(readBandProfile(parsed), isBandProfileItem(parsed) ? String(parsed.title) : name.replace(/\.json$/i, ""));
+          return;
+        }
         const style = readStyleText(text);
         if (style) {
           this.adoptStyle({ title: style.title || name.replace(/(\.style-model)?\.json$/i, ""), model: style.model });
@@ -570,6 +622,10 @@ export class Controller {
         const r = readModelText(text);
         this.adoptNamed(r.model, r.item ? r.name : name.replace(/\.json$/i, ""));
         this.message = `Loaded the ${r.model.mode} model “${this.modelName()}” from ${name}.`;
+      } else if (this.teachingBand) {
+        this.teachingBand = false;
+        this.teachBand(name, bytes);
+        return;
       } else {
         const lo = this.ui.learnOver.trim();
         const clip = clipFromSmf(bytes, name, { mode: this.session.mode, ...(lo ? { chords: lo } : {}) });
@@ -579,6 +635,7 @@ export class Controller {
       this.saveLive();
       this.retake({ isNew: true });
     } catch (e) {
+      this.teachingBand = false;
       this.message = `Couldn't learn ${name}: ${(e as Error).message}`;
     }
   }
@@ -640,7 +697,7 @@ export class Controller {
   forget(): void {
     this.session.forget();
     this.heard = [];
-    this.take = this.learned = this.replayed = this.styled = this.looped = this.scored = this.drummed = null;
+    this.take = this.learned = this.replayed = this.styled = this.looped = this.scored = this.drummed = this.banded = null;
     this.saveLive();
     this.host.send("gloriarpSetClip", null);
     this.newName();
@@ -771,7 +828,7 @@ export class Controller {
     if (t.source === "learned" && this.learned) return takeToSmf(this.learned, { bpm: t.bpm, trackName: name });
     const r = t.source === "replay" ? this.replayed : t.source === "style" ? this.styled : null;
     const controllers = r ? portamentoOf(r.notes) : [];
-    return createSMF(t.notes.map((n) => ({ pitch: n.pitch, startTick: n.start, durationTicks: n.dur, velocity: n.vel })),
+    return createSMF(t.notes.map((n) => ({ pitch: n.pitch, startTick: n.start, durationTicks: n.dur, velocity: n.vel, ...(n.channel !== undefined ? { channel: n.channel } : {}) })),
       { bpm: t.bpm, ticksPerBeat: t.ticksPerBeat, trackName: name, ...(controllers.length ? { controllers } : {}) });
   }
 
@@ -793,6 +850,7 @@ export class Controller {
     if (this.ui.source === "loop") return this.loopRhythmText();
     if (this.ui.source === "scores") return this.ui.scoreModel?.title ?? "Scores";
     if (this.ui.source === "beats") return `${this.ui.drumModel?.title ?? "Grooves"} ${this.ui.drumStyle}`;
+    if (this.ui.source === "band") return `Band ${this.ui.bandStyle}`;
     return this.ui.source === "style" && this.ui.style ? this.ui.style.title : this.modelName();
   }
   /** The take now playing, in the shape the library keeps. */
@@ -807,6 +865,18 @@ export class Controller {
     const shaped = { pocket, gate, slide, ...(rhythm.trim() ? { rhythm: rhythm.trim() } : {}) };
     const notes = (ns: Array<{ pitch: number; start: number; dur: number; vel: number }>) =>
       ns.map(({ pitch, start, dur, vel }) => ({ pitch, start, dur, vel }));
+    if (this.ui.source === "band") {
+      const r = this.banded;
+      if (!r) return null;
+      const u = this.ui;
+      return {
+        ...common, chords: prettyChordText(this.bandChords()), source: "band",
+        band: { style: u.bandStyle, leader: u.bandLeader, follow: u.bandFollow, energy: u.bandEnergy, myStyle: u.bandMine, parts: [...u.bandParts] },
+        fillEvery: u.fillEvery,
+        notes: r.notes.map(({ pitch, start, dur, vel, channel }) => ({ pitch, start, dur, vel, channel: channel ?? 0 })),
+        ticksPerBeat: 480, bars: r.bars, meter: { numerator: 4, denominator: 4 },
+      };
+    }
     if (this.ui.source === "beats") {
       const r = this.drummed;
       if (!r || !this.ui.drumModel) return null;
@@ -1061,6 +1131,12 @@ export class Controller {
 
   private libraryItem(file: string, text: unknown, error: unknown): void {
     if (typeof text !== "string") { this.message = `Couldn't open ${file}: ${String(error ?? "no text")}`; return; }
+    if (file === this.pendingBandProfile) {
+      this.pendingBandProfile = "";
+      try { this.adoptBandProfile(readBandProfile(JSON.parse(text)), this.titleOf(file)); }
+      catch (e) { this.message = `Couldn't read ${this.titleOf(file)} as a band profile: ${(e as Error).message}`; }
+      return;
+    }
     if (file === this.pendingQurve) {
       this.pendingQurve = "";
       let values: number[] | null = null;
@@ -1153,6 +1229,7 @@ export class Controller {
       const h = heardPhrase(this.heard, this.session.mode, { maxBars: this.ui.bars });
       return h ? `Replaying the last ${h.bars} bar(s) heard (${h.notes.length} notes).` : "Nothing heard yet. Play a few bars with Listen on, and they come back over the chords.";
     }
+    if (this.ui.source === "band") return this.bandSummary();
     if (this.ui.source === "beats") {
       if (!this.drumModel) return "No drum model chosen yet. tools/drums makes one from the Groove MIDI Dataset and puts it in the suite library.";
       return `Playing ${this.ui.drumStyle} grooves from “${this.ui.drumModel?.title ?? this.drumModel.name}” (learned from the Groove MIDI Dataset, CC BY 4.0).`;
@@ -1193,7 +1270,8 @@ export class Controller {
     if (this.ui.source === "loop") { this.loopTake(opts); return; }
     if (this.ui.source === "scores") { this.scoresTake(opts); return; }
     if (this.ui.source === "beats") { this.beatsTake(opts); return; }
-    this.replayed = this.styled = this.looped = this.scored = this.drummed = null;
+    if (this.ui.source === "band") { this.bandTake(opts); return; }
+    this.replayed = this.styled = this.looped = this.scored = this.drummed = this.banded = null;
     if (!this.session.model()) { this.take = this.learned = null; return; }
     const pitched = this.session.mode !== "drums";
     let frames;
@@ -1923,6 +2001,123 @@ export class Controller {
     }
   }
 
+  // ── The band (docs/BAND.md) ──────────────────────────────────────────────
+
+  /** The chords the band plays over: the chord channel's when following, else Play over. */
+  private bandChords(): string {
+    return this.ui.follow ? this.followedText() : this.ui.progression;
+  }
+
+  /**
+   * The band's take: bar by bar, each part draws its onsets, listens to the
+   * leader and plays, on channels 10 (drums), 2 (bass) and 3 (keys). It plays
+   * in any mode, over Play over, for Bars × Times round bars (64 at most).
+   */
+  private bandTake(opts: { send?: boolean }): void {
+    this.learned = this.replayed = this.styled = this.looped = this.scored = this.drummed = null;
+    const chords = this.bandChords().trim();
+    if (!chords) {
+      this.take = this.banded = null;
+      this.message = "Waiting for chords on the chord channel.";
+      return;
+    }
+    try {
+      const u = this.ui;
+      const bars = Math.max(1, Math.min(64, u.bars * u.rounds));
+      const m = u.bandModelDrums ? this.drumModel : null;
+      let drums = null;
+      if (m) {
+        const per = Math.min(bars, 16);
+        const r = playDrums(m, { bars: per, rounds: Math.ceil(bars / per), style: u.drumStyle, busy: u.drumBusy, nudge: u.drumNudge, fillEvery: 0, feel: u.feel, seed: u.seed });
+        drums = kitFromDrums(r, m.spec.gm, u.bandStyle);
+      }
+      const t = playBand({
+        chords, bars, style: u.bandStyle, seed: u.seed, leader: u.bandLeader, follow: u.bandFollow, energy: u.bandEnergy,
+        fillEvery: u.fillEvery, myStyle: u.bandMine, profile: u.bandProfile?.profile ?? null, drums, playing: u.bandParts,
+      });
+      this.take = this.banded = t;
+      this.lastLoop = t.loop;
+      if (opts.send !== false) this.host.send("gloriarpSetClip", t.loop);
+    } catch (e) {
+      this.take = this.banded = null;
+      this.message = `No band: ${(e as Error).message}`;
+    }
+  }
+
+  /** The band's plans, bar by bar, as the take was made: what each bar agreed on (a `bar-plan` body each). */
+  bandPlans(): BandTake["plans"] {
+    return this.ui.source === "band" ? this.banded?.plans ?? [] : [];
+  }
+
+  private bandSummary(): string {
+    const u = this.ui;
+    const who = { kit: "Drums", bass: "Bass", keys: "Keys" } as const;
+    const t = this.banded;
+    const lead = `${who[u.bandLeader]} lead, the others follow ${Math.round(u.bandFollow * 100)}% of the time, energy ${Math.round(u.bandEnergy * 100)}%.`;
+    const counts = u.bandProfile ? profileCounts(u.bandProfile.profile, u.bandStyle) : null;
+    const mine = counts && (counts.kit || counts.bass || counts.keys)
+      ? ` My style ${Math.round(u.bandMine * 100)}%: “${u.bandProfile!.title}” knows ${counts.kit} bar(s) of drums, ${counts.bass} of bass and ${counts.keys} of keys in ${u.bandStyle}.`
+      : u.bandProfile ? ` “${u.bandProfile.title}” has nothing in ${u.bandStyle} yet.` : "";
+    const drums = u.bandModelDrums && this.drumModel ? ` Drums from “${u.drumModel?.title ?? this.drumModel.name}” (${u.drumStyle}).` : "";
+    const lock = t && t.locked.kicks ? ` The bass plays with ${t.locked.withBass} of ${t.locked.kicks} kicks.` : "";
+    const first = t?.plans[0] ? ` ${describePlan(t.plans[0])}` : "";
+    return `The band, ${u.bandStyle}: ${lead}${drums}${mine}${lock}${first}`;
+  }
+
+  /** Teach the band from a MIDI file: the next file opened goes to the part and channel chosen. */
+  teachBandDialog(): void {
+    this.teachingBand = true;
+    this.host.send("enkerliOpenFile", { patterns: "*.mid *.midi" });
+  }
+
+  /** Teach the chosen part of the band from a MIDI file's notes (one feel, 4/4, from a downbeat). */
+  teachBand(name: string, bytes: Uint8Array): void {
+    const u = this.ui;
+    const held = u.bandProfile ? readBandProfile(JSON.parse(JSON.stringify(u.bandProfile.profile))) : emptyBandProfile();
+    try {
+      const role = u.bandTeachRole;
+      const channel = u.bandTeachChannel || (role === "kit" ? 10 : 0);
+      const r = trainBandProfile(held, u.bandStyle, role, bytes, { channel });
+      const who = { kit: "the drums", bass: "the bass", keys: "the keys" } as const;
+      this.setUi({ source: "band", bandProfile: { title: u.bandProfile?.title ?? "My band profile", profile: held } }, { isNew: true });
+      this.message = `${who[role]} learned ${r.bars} bar(s) of ${u.bandStyle} from ${name}${channel ? ` (channel ${channel})` : ""}. Keep my profile saves it to the suite library.`;
+    } catch (e) {
+      this.message = `Couldn't teach the band from ${name}: ${(e as Error).message}`;
+    }
+  }
+
+  private adoptBandProfile(profile: BandProfile, title: string): void {
+    this.setUi({ source: "band", bandProfile: { title: title.trim() || "My band profile", profile } }, { isNew: true });
+    this.message = `The band plays with “${this.ui.bandProfile!.title}” now. My style says how much.`;
+  }
+
+  /** Band profiles in the suite library (kept here, or by Motifs Band's page through a file). */
+  libraryBandProfiles(): LibraryEntry[] {
+    return distinctItems(this.library.filter((e) => e.kind === "style-model" && e.format === BAND_PROFILE_FORMAT));
+  }
+
+  chooseBandProfile(file: string): void {
+    if (!file) return;
+    this.pendingBandProfile = file;
+    this.host.send("enkerliLibraryLoad", { file });
+  }
+
+  /** Keeps the profile in the suite library, local-only: it describes how someone plays. */
+  keepBandProfile(): void {
+    const p = this.ui.bandProfile;
+    if (!p) return;
+    const item = wrapBandProfile(p.profile, { name: p.title });
+    this.toLibrary(item as unknown as ReturnType<typeof wrapLearnerModel>);
+    this.message = `Kept “${p.title}” in the suite library, for this device only.`;
+  }
+
+  forgetBandProfile(): void {
+    if (!this.ui.bandProfile) return;
+    const title = this.ui.bandProfile.title;
+    this.setUi({ bandProfile: null }, { isNew: true });
+    this.message = `The band forgot “${title}” here (a copy kept in the library stays there).`;
+  }
+
   /** The groove now playing, for the page to draw, and what it does. */
   playingGroove(): DrumResult | null {
     return this.ui.source === "beats" ? this.drummed : null;
@@ -2408,7 +2603,7 @@ export class Controller {
 
   /** Whether takes are made one loop per memorized chord, for tapping (not for drums, which have no chords). */
   private tapsGrouped(): boolean {
-    return this.settings.tapping && this.session.mode !== "drums" && this.memorySlots().length > 0;
+    return this.settings.tapping && this.session.mode !== "drums" && this.ui.source !== "band" && this.memorySlots().length > 0;
   }
 
   /**

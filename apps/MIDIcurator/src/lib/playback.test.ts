@@ -3,6 +3,19 @@
 // hanging notes. A minimal AudioContext stub stands in for Web Audio.
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { PlaybackEngine, type MidiSink } from './playback';
+
+// Clair, as the engine sees it: what it was asked to play, and whether it starts.
+const clairCalls: { notes: { t: number; end: number; n: number; vel: number }[]; when?: number }[] = [];
+let clairFails = false;
+const clairStops = vi.fn();
+vi.mock('@enkerli/clair', () => ({
+  bank: { Clearwater: { release: 0.34 } },
+  playClair: vi.fn(async (_ctx: unknown, notes: { t: number; end: number; n: number; vel: number }[], opts: { when?: number }) => {
+    clairCalls.push({ notes, when: opts.when });
+    if (clairFails) throw new Error('no worklet');
+    return { stop: clairStops, done: new Promise(() => {}), start: opts.when };
+  }),
+}));
 import type { Gesture, Harmonic } from '../types/clip';
 
 let oscCount = 0;
@@ -50,6 +63,9 @@ beforeEach(() => {
 });
 afterEach(() => { vi.useRealTimers(); });
 
+/** A context with an AudioWorklet, where Clair can play. */
+class WorkletAudioContext extends FakeAudioContext { audioWorklet = {}; }
+
 describe('PlaybackEngine MIDI routing', () => {
   it('sends MIDI (not oscillators) when a sink is active', () => {
     const { sink, calls } = fakeSink(true);
@@ -83,5 +99,39 @@ describe('PlaybackEngine MIDI routing', () => {
     vi.advanceTimersByTime(2000);
     expect(calls).toEqual(afterStop);      // no note-ons fired after stop
     expect(afterStop).toContain('panic 1'); // …and everything was silenced
+  });
+});
+
+describe('PlaybackEngine through Clair', () => {
+  beforeEach(() => {
+    clairCalls.length = 0; clairFails = false; clairStops.mockClear();
+    (globalThis as unknown as { AudioContext: unknown }).AudioContext = WorkletAudioContext;
+  });
+
+  it('plays the notes through Clair where there is an AudioWorklet, no oscillators', async () => {
+    const engine = new PlaybackEngine();
+    engine.play(gesture(), harmonic(), 120);
+    await Promise.resolve();
+    expect(oscCount).toBe(0);
+    expect(clairCalls).toHaveLength(1);
+    expect(clairCalls[0]!.notes).toEqual([{ t: 0, end: 0.25, n: 60, vel: 100 }, { t: 0.5, end: 0.75, n: 64, vel: 80 }]);
+    expect(clairCalls[0]!.when).toBeCloseTo(0.06);
+    expect(engine.getCurrentTime()).toBe(0);   // the clock waits for the first note
+  });
+
+  it('falls back to the oscillators when Clair cannot start', async () => {
+    clairFails = true;
+    const engine = new PlaybackEngine();
+    engine.play(gesture(), harmonic(), 120);
+    for (let i = 0; i < 5; i++) await Promise.resolve();
+    expect(oscCount).toBe(2);
+  });
+
+  it('stop() silences Clair', async () => {
+    const engine = new PlaybackEngine();
+    engine.play(gesture(), harmonic(), 120);
+    await Promise.resolve(); await Promise.resolve();
+    engine.stop();
+    expect(clairStops).toHaveBeenCalled();
   });
 });

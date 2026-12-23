@@ -20,6 +20,7 @@
 #include "../../core/GloriArpCore.hpp"
 #include "../../../consort-dpf/core/HostTime.hpp"
 
+#include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <cstdio>
@@ -44,6 +45,7 @@ public:
 #ifdef GLORIARP_APPLE
         gloriarpLastCreated() = this;
 #endif
+        fCore.sound().prepare(getSampleRate());
         fService = std::thread([this] {
             while (! fQuit.load(std::memory_order_relaxed))
             {
@@ -99,14 +101,10 @@ protected:
 
     void deactivate() override { fNeedsPanic = true; }
 
+    void sampleRateChanged(const double rate) override { fCore.sound().prepare(rate); }
+
     void run(const float**, float** outputs, const uint32_t frames, const MidiEvent* const in, const uint32_t inCount) override
     {
-       #if DISTRHO_PLUGIN_NUM_OUTPUTS > 0
-        for (uint32_t c = 0; c < DISTRHO_PLUGIN_NUM_OUTPUTS; ++c)   // the iPad's silent output (DistrhoPluginInfo.h)
-            std::memset(outputs[c], 0, sizeof(float) * frames);
-       #else
-        (void)outputs;
-       #endif
         const TimePosition& tp = getTimePosition();
         enkerli::Transport t;
         t.valid = tp.bbt.valid;
@@ -142,11 +140,12 @@ protected:
         if (fNeedsPanic)
         {
             fCore.panic(fBlock);
+            fCore.sound().panic();
             fNeedsPanic = false;
         }
         fCore.process(t, hb, getSampleRate(), frames, fInBuf, n, fBlock);
 
-        uint32_t i = 0, j = 0;
+        uint32_t i = 0, j = 0, heard = 0;
         while (i < inCount || j < fBlock.size())
         {
             const bool takeIn = j == fBlock.size() || (i < inCount && in[i].frame <= fBlock[j].frame);
@@ -154,8 +153,12 @@ protected:
             {
                 const MidiEvent& m = in[i++];
                 const uint8_t* const data = m.size > MidiEvent::kDataSize ? m.dataExt : m.data;
-                if (fCore.passes(data, m.size) && ! writeMidiEvent(m))
+                if (! fCore.passes(data, m.size))
+                    continue;
+                if (! writeMidiEvent(m))
                     break;
+                if (m.size <= 3 && heard < kMaxIn)
+                    keep(heard++, m.frame, data, (uint8_t) m.size);
             }
             else
             {
@@ -170,8 +173,12 @@ protected:
                     fCore.refused(fBlock.size() - (j - 1));   // this event and the rest of the block
                     break;
                 }
+                if (heard < kMaxIn)
+                    keep(heard++, e.frame, e.data, (uint8_t) e.size);
             }
         }
+        // What went out, heard (or the silence, when GloriArp's own sound is off: a host's MIDI-effect slot).
+        fCore.sound().render(fCore.soundHeard(), outputs[0], outputs[1], frames, fOutBuf, heard);
     }
 
     // The window: a page while it's open.
@@ -265,6 +272,14 @@ private:
     gloriarp::GloriArpCore fCore;
     enkerli::EventBlock fBlock;
     gloriarp::InEvent fInBuf[kMaxIn];
+    gloriarp::InEvent fOutBuf[kMaxIn];   // what went out this block, for the sound
+    void keep(const uint32_t k, const uint32_t frame, const uint8_t* data, const uint8_t size) noexcept
+    {
+        gloriarp::InEvent& e = fOutBuf[k];
+        e.frame = frame;
+        e.size = size;
+        std::memcpy(e.data, data, std::min<size_t>(size, 3));
+    }
     bool fNeedsPanic = false;
 
     std::atomic<bool> fQuit { false };
@@ -308,8 +323,15 @@ private:
             path.truncate(path.rfind(DISTRHO_OS_SEP));
             path += "/resources";
         }
+       #ifdef DISTRHO_OS_WINDOWS
+        // file:///C:/…/resources/index.html: forward slashes, the drive's colon kept (as Twirl's).
+        path.replace('\\', '/');
+        path.urlEncode();
+        return "file:///" + path + "/index.html";
+       #else
         path.urlEncode();
         return "file://" + path + "/index.html";
+       #endif
 #endif
     }
 

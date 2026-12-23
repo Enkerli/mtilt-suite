@@ -1,0 +1,61 @@
+# Redeploys the site when enkerli-juce has published new installers, so the
+# landing page's Download section (drawn at deploy time from
+# mtilt.ca/downloads/latest.json) never lags the downloads folder.
+#
+# enkerli-juce can't start a workflow here without a personal token, so this
+# looks every quarter of an hour instead (GitHub may start it some minutes
+# late), a few minutes after enkerli-juce's sync-installers.yml. It asks
+# GitHub, not the shared host (which sometimes times out GitHub's runners):
+# when enkerli-juce's newest successful publish finished after the newest
+# deploy here started, it starts deploy-pages.yml.
+# Run it now from the Actions tab or with
+# `gh workflow run refresh-downloads.yml -R Enkerli/mtilt-suite`.
+name: Refresh the Download section
+
+on:
+  schedule:
+    - cron: '11,26,41,56 * * * *'
+  workflow_dispatch:
+  push:
+    paths:
+      - .github/workflows/refresh-downloads.yml
+
+permissions:
+  contents: read
+  actions: write   # to start deploy-pages.yml
+
+concurrency:
+  group: refresh-downloads
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Compare the newest publish with the newest deploy
+        run: |
+          set -euo pipefail
+          published="$(gh api "repos/Enkerli/enkerli-juce/actions/workflows/publish-downloads.yml/runs?branch=main&status=success&per_page=1" \
+            --jq '.workflow_runs[0].updated_at // empty')"
+          [ -n "$published" ] || { echo "No publish in enkerli-juce yet."; exit 0; }
+          deploys="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/deploy-pages.yml/runs?branch=main&per_page=10")"
+          if [ "$(jq '[.workflow_runs[] | select(.status != "completed")] | length' <<<"$deploys")" -gt 0 ]; then
+            echo "A deploy is going; looking again next time."; exit 0
+          fi
+          deployed="$(jq -r '[.workflow_runs[] | select(.conclusion == "success")][0].created_at // ""' <<<"$deploys")"
+          echo "newest publish finished $published; newest deploy started ${deployed:-never}"
+          if [[ "$published" < "$deployed" ]]; then echo "The Download section is current."; exit 0; fi
+          # A deploy that failed since the publish is tried again after an hour,
+          # not every quarter.
+          failed="$(jq -r '[.workflow_runs[] | select(.conclusion == "failure")][0].created_at // ""' <<<"$deploys")"
+          if [[ "$failed" > "$published" && "$failed" > "$(date -u -d '-1 hour' +%Y-%m-%dT%H:%M:%SZ)" ]]; then
+            echo "The last deploy failed less than an hour ago; trying again later."; exit 0
+          fi
+          if [ "$GITHUB_REF" != refs/heads/main ]; then
+            echo "Would redeploy the site (not on main, so not doing it)."; exit 0
+          fi
+          gh api -X POST "repos/$GITHUB_REPOSITORY/actions/workflows/deploy-pages.yml/dispatches" -f ref=main
+          echo "Started deploy-pages.yml to redraw the Download section."

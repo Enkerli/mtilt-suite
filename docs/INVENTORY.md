@@ -21,6 +21,7 @@ that adds or removes a deliverable. Vocabulary lives in
 | Consort (formerly the Arranger) | `aumi Arrg` | AU·VST3·CLAP (macOS) and AUv3 with a standalone (iPadOS), through clap-wrapper; LV2·VST3·CLAP·JACK on Linux (in this repo, `plugins/consort-dpf`, on DPF; CI `consort-dpf.yml`; `suite-build consort`). Took over the JUCE build's identity on 2026-12-07 | The Consort page in a DAW: the chosen version plays with the host, a MIDI channel per part; records a line from MIDI in |
 | GloriArp (formerly Learner, renamed 2026-12-12) | `aumi GlAr` | CLAP·VST3·AUv2 (macOS, through clap-wrapper, not yet built on a Mac); LV2·VST3·CLAP·JACK on Linux (`plugins/gloriarp-dpf`, on DPF) | Learns a pattern from MIDI in and plays takes over typed or incoming chords; or replays the bars just heard, or a GloriArp style, over new chords |
 | Take Player (2026-12-14) | `aumu TkPl` | CLAP·VST3·AUv2 and an app (macOS) and an AUv3 with an app (iPadOS), through clap-wrapper, compiled by CI only; LV2·VST3·CLAP·JACK on Linux (`plugins/takeplayer-dpf`, on DPF) | Finds every take in the suite library and the takes folders, plays it with its lanes, rates and tags it, shares it as a .zip or one HTML file. Plays its sound and notes into the host, on the host's clock |
+| Trace (2026-12-23) | `aufx Trce` | CLAP·VST3·AUv2 and an app (macOS) and an AUv3 with an app (iPadOS), through clap-wrapper, compiled by CI only; LV2·VST3·CLAP·JACK on Linux (`plugins/trace-dpf`, on DPF) | Records what passes through it on request and shows its pitch curve, unquantized; saves CSV, JSON, MIDI with bends or SVG |
 | RND Companion | `aumi Rndc` | AUv3·AU·VST3·CLAP·LV2·Standalone (its repo's CMake; not yet in `suite-build`) | Capture, send and curate patch seeds on a Cymaforma RND Synth, over SysEx |
 
 Twirl is a plugin too, in its own repo on DPF (`twirl-dpf`: LV2, CLAP, VST3,
@@ -39,17 +40,21 @@ directory, `apps/rnd-companion`, is the RND Companion plugin's UI and is not
 on Pages. The slugs above are checked against `scripts/sync-apps.mjs`'s
 `MANIFEST` by `npm run check-inventory`.
 
-## Packages (23, `@enkerli/*`, TypeScript/JS)
+## Packages (27, `@enkerli/*`, TypeScript/JS)
 
 | Package | One line (from its manifest) |
 |---|---|
 | theory | Zero-dependency music theory core: pitch classes, PCS, chords, voice leading, rhythm, notes over chords ([OVER_CHORD.md](OVER_CHORD.md)) |
 | ui | Design tokens + shared web components (browsers and JUCE WebViews) |
+| menagerie | Menagerie: sixteen synth engines behind one voice contract, a matcher that models a recording into presets on any engine (open or private), morphing across engines, breeding and drift; a header-only C++ port for plugins, Vane and boards (`apps/menagerie`, `plugins/menagerie-dpf`, `menagerie` command; MENAGERIE.md) |
 | midi | Standard MIDI File writing (promoted from MIDIcurator) |
 | webmidi | Shared real-time Web MIDI layer (wrapper over WEBMIDI.js) |
 | upi | Serpe's UPI rhythm engine: notation, generators, transforms, analysis |
 | proggen | ProgGenie's progression engine: Markov/trigram generation, curation, voicing |
 | accompaniment | GloriArp's engine: curated phrases reharmonized across a progression, seeded |
+| clair | Clair EP, a sample-free FM electric piano (CC0) in an AudioWorklet and in C++, with the suite's way into it (notes to events, live and offline) |
+| fieldwork | Fieldwork: gathers material for an open model (public domain and CC0 only, with provenance) and a private one (takes, ratings, plugin sound), and learns playable, explainable sound studies with their articulations from audio (`apps/fieldwork`, `fieldwork` command; FIELDWORK.md) |
+| trace | Trace: unquantized pitch tracking. Continuous pitch curves from a recording (voice, bass, sax, synth lead), never snapped to notes, with CSV, JSON, MIDI-with-bends and SVG exports, and an experiment that splits two or three voices (`apps/trace`, `plugins/trace-dpf`, `trace` command; TRACE.md) |
 | learner | Learns a pattern bar by bar in one of four modes (comping, bass, melody, drums) and plays new takes over any chords, or replays the bars just heard over new chords through GloriArp's engine (the Learner plugin, `plugins/learner-dpf`) |
 | arrange | One line in, an ensemble out: a melody voiced for a section (sax soli first), whole-phrase search, traced ([ARRANGE.md](ARRANGE.md)) |
 | consort-engine | Consort's one engine API: a JSON request in, versions and diagnostics out; the same seeded code in the page, Node and QuickJS (the DPF plugin). Stage E0 wraps `arrange` unchanged and adds the first validator check |
@@ -67,9 +72,9 @@ on Pages. The slugs above are checked against `scripts/sync-apps.mjs`'s
 | rnd | Cymaforma RND Synth wire codec: 32-bit seeds over SysEx, status frames, CC/note map. Twin of the C++ in the rnd-companion repo, pinned to it by shared vectors |
 | cli | `msuite` — the headless tools (below) |
 
-## `msuite` CLI (20 commands)
+## `msuite` CLI (21 commands)
 
-`accompany` · `arrange` · `bind` · `bridge` · `chord` · `chords` · `counter` · `describe` · `drums` ·
+`accompany` · `arrange` · `band` · `bind` · `bridge` · `chord` · `chords` · `counter` · `describe` · `drums` ·
 `generate` · `melody` · `pattern` · `play` · `recv` · `render` · `rnd` · `send` ·
 `smf` · `style` ·
 `upi` — matrix of what runs where: [HEADLESS.md](HEADLESS.md).

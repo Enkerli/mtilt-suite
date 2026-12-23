@@ -9,7 +9,7 @@ import { createTransport, bindPlayKey } from "@enkerli/ui/transport";
 import { createPlayhead } from "@enkerli/ui/playhead";
 import type { PlayState } from "@enkerli/ui/playback";
 import { octaveOf } from "@enkerli/theory";
-import { Controller, REST_SLOT, SLOTS, type Direction, type Source } from "./controller";
+import { Controller, REST_SLOT, SLOTS, SOUNDS, type Direction, type Source, type UiState } from "./controller";
 
 declare global {
   interface Window {
@@ -81,6 +81,12 @@ function channels(sel: HTMLSelectElement, zero: string) {
 channels(patternCh, "Any");
 channels(chordCh, "None");
 channels(outCh, "Auto (drums on 10)");
+
+// Its own sound: none, or one of Clair's. The menu shows what plays now (in the Mac app, Clearwater unless changed).
+const sound = $<HTMLSelectElement>("sound");
+sound.add(new Option("None (MIDI out only)", "off"));
+for (const name of SOUNDS) sound.add(new Option(`Clair: ${name}`, name));
+sound.onchange = () => c.setSettings({ sound: sound.value });
 
 // Tap to play
 const tapOn = $<HTMLInputElement>("tapOn");
@@ -239,6 +245,27 @@ for (const [box, dim] of [["tasteLines", "line"], ["tasteGrooves", "groove"]] as
   }));
 }
 outCh.onchange = () => c.setUi({ outChannel: Number(outCh.value) });
+// The band (docs/BAND.md): drums, bass and keys planning each bar together.
+const bandStyle = $<HTMLSelectElement>("bandStyle"), bandLeader = $<HTMLSelectElement>("bandLeader"), bandFill = $<HTMLSelectElement>("bandFill");
+const bandFollow = $<HTMLInputElement>("bandFollow"), bandEnergy = $<HTMLInputElement>("bandEnergy"), bandMine = $<HTMLInputElement>("bandMine");
+const bandModelDrums = $<HTMLInputElement>("bandModelDrums"), bandTeachRole = $<HTMLSelectElement>("bandTeachRole"), bandTeachCh = $<HTMLSelectElement>("bandTeachCh");
+const bandProfiles = $<HTMLSelectElement>("bandProfiles");
+const bandParts = (["kit", "bass", "keys"] as const).map((r) => [r, $<HTMLInputElement>(`bandPart-${r}`)] as const);
+channels(bandTeachCh, "Every channel");
+bandStyle.onchange = () => c.setUi({ bandStyle: bandStyle.value as UiState["bandStyle"] }, { isNew: true });
+bandLeader.onchange = () => c.setUi({ bandLeader: bandLeader.value as UiState["bandLeader"] });
+bandFill.onchange = () => c.setUi({ fillEvery: Number(bandFill.value) });
+bandFollow.onchange = () => c.setUi({ bandFollow: Number(bandFollow.value) });
+bandEnergy.onchange = () => c.setUi({ bandEnergy: Number(bandEnergy.value) });
+bandMine.onchange = () => c.setUi({ bandMine: Number(bandMine.value) });
+bandModelDrums.onchange = () => c.setUi({ bandModelDrums: bandModelDrums.checked });
+for (const [r, box] of bandParts) box.onchange = () => c.setUi({ bandParts: bandParts.filter(([k, b]) => (k === r ? box.checked : b.checked)).map(([k]) => k) });
+bandTeachRole.onchange = () => c.setUi({ bandTeachRole: bandTeachRole.value as UiState["bandTeachRole"] }, { retake: false });
+bandTeachCh.onchange = () => c.setUi({ bandTeachChannel: Number(bandTeachCh.value) }, { retake: false });
+$("bandTeach").onclick = () => c.teachBandDialog();
+bandProfiles.onchange = () => { const f = bandProfiles.value; bandProfiles.value = ""; c.chooseBandProfile(f); };
+$("bandKeepProfile").onclick = () => c.keepBandProfile();
+$("bandForgetProfile").onclick = () => c.forgetBandProfile();
 const sources = [...document.querySelectorAll<HTMLInputElement>('input[name="source"]')];
 for (const r of sources) r.onchange = () => { if (r.checked) c.setUi({ source: r.value as Source }); };
 $("newTake").onclick = () => c.newTake();
@@ -317,8 +344,12 @@ const SLIDERS: Record<Source, { variation: string; wander: string }> = {
     variation: "How adventurous each hit is: to the left the model's likeliest, to the right its rarer ones",
     wander: "Beats don't use Wander",
   },
+  band: {
+    variation: "The band uses Energy and Follow instead",
+    wander: "The band uses Energy and Follow instead",
+  },
 };
-const TAKE_WORD: Record<Source, string> = { learned: "Take", replay: "Replay", style: "Style take", loop: "Loop", scores: "Line", beats: "Beat" };
+const TAKE_WORD: Record<Source, string> = { learned: "Take", replay: "Replay", style: "Style take", loop: "Loop", scores: "Line", beats: "Beat", band: "Band take" };
 
 /*
  * Playback, the suite's shared control (@enkerli/ui/transport, docs: Playback
@@ -397,6 +428,7 @@ function draw() {
   // The switch means something only where the app's guard is (GloriArp.app on the Mac).
   ownPortRow.hidden = !c.transport.guard;
   set(patternCh, String(c.settings.patternChannel));
+  set(sound, c.settings.sound === "auto" ? c.transport.sound || "off" : c.settings.sound);
   set(chordCh, String(c.settings.chordChannel));
   for (const r of sources) r.checked = r.value === c.ui.source;
   keepTakes.checked = c.ui.keepTakes;
@@ -426,6 +458,9 @@ function draw() {
   ($("sourceLoop") as HTMLInputElement).disabled = drums;
   ($("sourceScores") as HTMLInputElement).disabled = drums;
   ($("sourceBeats") as HTMLInputElement).disabled = !drums;
+  const banding = source === "band";
+  $("bandBox").hidden = !banding;
+  if (banding) drawBand();
   const beating = source === "beats" && drums;
   $("beatsBox").hidden = !beating;
   if (beating) drawBeats();
@@ -439,11 +474,11 @@ function draw() {
   // GloriArp's shaping: only where its engine plays (the bars heard, a style), and not for drums.
   // A mutating loop has its own row: Change and Hold, then the rhythm and the gate.
   const looping = source === "loop" && !drums;
-  const shaping = source !== "learned" && source !== "scores" && !drums;
+  const shaping = source !== "learned" && source !== "scores" && source !== "band" && !drums;
   $("shaping").hidden = $("rhythmRow").hidden = !shaping;
   $("loopRow").hidden = !looping;
-  $("variationLabel").hidden = looping;
-  $("wanderLabel").hidden = looping || scoring || beating;
+  $("variationLabel").hidden = looping || banding;
+  $("wanderLabel").hidden = looping || scoring || beating || banding;
   for (const id of ["pocket", "slide"]) ($(id).closest("label") as HTMLElement).hidden = looping;
   rhythm.placeholder = source === "style" ? "blank: the style's own; or UPI, like E(3,8) or 10010010"
     : source === "loop" ? "blank: E(5,8); or UPI, like tresillo, E(7,16) or 10110110"
@@ -458,9 +493,9 @@ function draw() {
   }
   $("variationLabel").title = SLIDERS[source].variation;
   $("wanderLabel").title = SLIDERS[source].wander;
-  $("harmony").hidden = drums;
+  $("harmony").hidden = drums && !banding;
   progression.disabled = c.ui.follow;
-  $("over").textContent = drums ? "" : `Playing over: ${c.playingOver()}`;
+  $("over").textContent = drums && !banding ? "" : `Playing over: ${banding && drums ? c.ui.progression : c.playingOver()}`;
   $("summary").textContent = c.summary();
   for (const id of ["saveTake", "newTake"]) ($(id) as HTMLButtonElement).disabled = !c.take;
   const hasModel = !!c.session.model();
@@ -483,6 +518,42 @@ function draw() {
 
   drawTransport();
   $("message").textContent = c.message;
+}
+
+/** The band's controls, its profile, and what it agreed for the first bar (a bar plan, as a grid). */
+function drawBand() {
+  set(bandStyle, c.ui.bandStyle);
+  set(bandLeader, c.ui.bandLeader);
+  set(bandFill, String(c.ui.fillEvery));
+  set(bandFollow, String(c.ui.bandFollow));
+  set(bandEnergy, String(c.ui.bandEnergy));
+  set(bandMine, String(c.ui.bandMine));
+  set(bandTeachRole, c.ui.bandTeachRole);
+  set(bandTeachCh, String(c.ui.bandTeachChannel));
+  for (const [r, box] of bandParts) box.checked = c.ui.bandParts.includes(r);
+  bandModelDrums.checked = c.ui.bandModelDrums;
+  $<HTMLInputElement>("bandModelDrums").disabled = !c.drumModel;
+  $("bandModelDrumsLabel").title = c.drumModel
+    ? `Drums from “${c.ui.drumModel?.title ?? c.drumModel.name}” in its ${c.ui.drumStyle} style, instead of the band's own`
+    : "Choose a groove model first: drums mode, Beats from the Groove dataset";
+  bandMine.disabled = !c.ui.bandProfile;
+  ($("bandKeepProfile") as HTMLButtonElement).disabled = ($("bandForgetProfile") as HTMLButtonElement).disabled = !c.ui.bandProfile;
+  const items = c.libraryBandProfiles();
+  const keys = items.map((e) => e.file).join("|");
+  if (bandProfiles.dataset.keys !== keys) {
+    bandProfiles.replaceChildren(new Option(items.length ? "choose…" : "none kept yet", ""), ...items.map((e) => new Option(e.title, e.file)));
+    bandProfiles.dataset.keys = keys;
+  }
+  bandProfiles.disabled = !items.length;
+  $("bandNote").textContent = c.ui.bandProfile ? `Playing with “${c.ui.bandProfile.title}”` : "No profile yet: teach the band, or open one";
+  const plan = c.bandPlans()[0];
+  if (!plan) { $("bandPlan").textContent = ""; return; }
+  const lane = (name: string, mask: number) => name.padEnd(6) + Array.from({ length: plan.steps }, (_, i) =>
+    (Math.floor(mask / 2 ** i) % 2 ? "x" : i % (plan.steps / 4) === 0 ? "|" : "·")).join(" ");
+  $("bandPlan").textContent = [
+    `Bar 1 as planned: ${plan.chords.map((ch) => ch.symbol).join(" ")} → ${plan.next}`,
+    lane("Kick", plan.accents.kick), lane("Snare", plan.accents.snare), lane("Bass", plan.accents.bass), lane("Keys", plan.accents.keys),
+  ].join("\n");
 }
 
 /** Tap to play: the switch, the chords to tap as pads, and what is waiting to be kept. */

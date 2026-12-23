@@ -7,6 +7,7 @@
 <!-- suite tokens -->
 <style>
   /* Suite tokens only (packages/ui/tokens): light paper by default, warm dark on the toggle. */
+  #bandPlan { font: 12px/1.35 ui-monospace, Menlo, monospace; margin: 6px 0 0; white-space: pre-wrap; }
   * { box-sizing: border-box; }
   body { margin:0; padding:12px 14px; background:var(--es-bg); color:var(--es-fg);
          font:var(--es-text-sm)/1.4 var(--es-font-sans); }
@@ -78,6 +79,11 @@
     <label>Chord channel <select id="chordCh"></select></label>
     <label>Play on channel <select id="outCh"></select></label>
   </div>
+  <div class="row">
+    <!-- Its own sound (core/GloriArpSound.hpp): Clair, an electric piano, playing what GloriArp sends out. On in the
+         Mac app; in a host, the instrument after GloriArp plays, unless a sound is chosen here. Drums aren't played. -->
+    <label title="What GloriArp sends out, played by Clair, a built-in electric piano (drums aren't). In a host, an instrument after GloriArp usually makes the sound.">Sound <select id="sound"></select></label>
+  </div>
 </section>
 
 <section>
@@ -89,6 +95,36 @@
     <label title="Chord tones on a Serpe rhythm, in a loop that repeats and drifts as much as Change says, like a Turing Machine; it needs nothing learned"><input type="radio" name="source" value="loop" id="sourceLoop" /> A mutating loop</label>
     <label title="Grooves for a whole kit from a small model trained on the Groove MIDI Dataset (CC BY 4.0), in drums mode"><input type="radio" name="source" value="beats" id="sourceBeats" /> Beats from the Groove dataset</label>
     <label title="Lines from a small model trained on public-domain scores (composers who died by 1950, and traditional tunes), played over the chords"><input type="radio" name="source" value="scores" id="sourceScores" /> Lines from public-domain scores</label>
+    <label title="Drums, bass and keys that plan each bar together and follow a leader, on channels 10, 2 and 3, over the chords; in any mode"><input type="radio" name="source" value="band" id="sourceBand" /> The band</label>
+  </div>
+  <div id="bandBox">
+    <div class="row" role="group" aria-label="The band">
+      <label title="The feel: Swing plays in triplets, the others in sixteenths">Feel <select id="bandStyle"><option value="Funk">Funk</option><option value="Swing">Swing</option><option value="Rock">Rock</option><option value="New Orleans">New Orleans</option></select></label>
+      <label title="Who the others listen to. Drums: the bass joins the kick and the keys step off it. Bass: the kick picks up the bass's accents. Keys: bass and kick underline the keys.">Leader <select id="bandLeader"><option value="kit">Drums</option><option value="bass">Bass</option><option value="keys">Keys</option></select></label>
+      <label title="How often the others follow the leader: left never, right nearly always">Follow <input type="range" id="bandFollow" min="0" max="1" step="0.05" /></label>
+      <label title="How busy the parts are, and how loud">Energy <input type="range" id="bandEnergy" min="0" max="1" step="0.05" /></label>
+      <label title="Toms and snare on the last beat of every so many bars">Fill every <select id="bandFill"><option value="0">never</option><option value="2">2 bars</option><option value="4">4 bars</option><option value="8">8 bars</option></select></label>
+    </div>
+    <div class="row" role="group" aria-label="Parts that sound">
+      <span class="muted" title="A silent part still shapes the plan, so the others play as if it were there">Sounding</span>
+      <label><input type="checkbox" id="bandPart-kit" /> Drums (ch 10)</label>
+      <label><input type="checkbox" id="bandPart-bass" /> Bass (ch 2)</label>
+      <label><input type="checkbox" id="bandPart-keys" /> Keys (ch 3)</label>
+      <label id="bandModelDrumsLabel" title="Drums from the groove model chosen for the beats (drums mode, Beats from the Groove dataset), in its style, instead of the band's own"><input type="checkbox" id="bandModelDrums" /> Drums from the groove model</label>
+    </div>
+    <div class="row" role="group" aria-label="My style">
+      <label title="The chance that each part you taught plays from your profile, each bar: left the band's own, right yours every bar">My style <input type="range" id="bandMine" min="0" max="1" step="0.05" /></label>
+      <label title="The part the next MIDI file teaches">Teach <select id="bandTeachRole"><option value="bass">Bass</option><option value="keys">Keys</option><option value="kit">Drums</option></select></label>
+      <label title="The channel to learn that part from. Every channel takes them all (for drums: 10, unless you choose)">from <select id="bandTeachCh"></select></label>
+      <button type="button" id="bandTeach" title="Learn the part's rhythm from a 4/4 MIDI clip that starts on a downbeat, in the feel chosen above. Use clips you may learn from.">Teach the band…</button>
+    </div>
+    <div class="row">
+      <label title="Band profiles kept in the suite library">Profiles <select id="bandProfiles"><option value="">choose…</option></select></label>
+      <button type="button" id="bandKeepProfile" title="Keep the profile in the suite library, for this device only: it describes how you play">Keep my profile</button>
+      <button type="button" id="bandForgetProfile" title="The band stops using the profile here; a copy kept in the library stays there">Forget it here</button>
+      <span class="muted" id="bandNote"></span>
+    </div>
+    <pre id="bandPlan" class="muted" aria-label="What the band agreed for the first bar"></pre>
   </div>
   <div id="beatsBox">
     <div class="row" id="beatsRow" role="group" aria-label="Beats from the Groove dataset">

@@ -63,6 +63,23 @@ export {
 } from "./choice.js";
 export * from "./wordmodel.js";
 export * from "./drumwords.js";
+export {
+  playBand, planBar, playBar, bandChart, describePlan, drumBar, beatKeys, builtInKit, kitFromDrums, voiceLead, chordTones, maskOf, stepsOf, bandSteps,
+  BAND_STYLES, BAND_ROLES, BAND_CHANNELS, BAND_TPQ, BAND_BAR, KIT_NOTES,
+  type BandStyle, type BandRole, type BarPlan, type PlanChord, type KitVocabulary, type KitHit, type BandProfile, type BandStyleModels,
+  type BarRequest, type BandMemory, type PlannedBar, type BandNote, type PlayedBar, type BandOptions, type BandTake,
+} from "./band.js";
+export {
+  emptyBandProfile, trainBandProfile, readBandProfile, wrapBandProfile, isBandProfileItem, profileCounts, BAND_PROFILE_FORMAT, BAND_PROFILE_V,
+  type TrainOptions, type TrainResult,
+} from "./bandprofile.js";
+export {
+  patternFromNotes, notesFromPattern, analyzePattern, describePattern, weightAt, snapPitch, alignLines,
+  morphDrums, morphLines, morphChords, morphPattern, morphSteps, patternMap,
+  arrangementFromNotes, morphArrangement, accentMasks, PART_CHANNELS,
+  mutatePattern, crossPatterns, nextPatterns, starWeight as patternStarWeight, patternDistance, archetypes, rngOf, sourceRoute, inheritRoute,
+  type Pattern, type PEvent, type PSource, type PartKind, type PatternAnalysis, type Arrangement,
+} from "./patternmorph.js";
 export * from "./axes.js";
 export * from "./taste.js";
 export * from "./wordbook.js";

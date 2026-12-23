@@ -251,13 +251,14 @@ export function wrapGloriArpStyle(style: StyleModel, opts: WrapStyleOptions): Li
 // ── Takes ───────────────────────────────────────────────────────────────────
 
 /** Where a take came from: the model, the bars just heard, or a GloriArp style. */
-export type TakeSource = "learned" | "replay" | "style" | "loop" | "scores" | "beats";
+export type TakeSource = "learned" | "replay" | "style" | "loop" | "scores" | "beats" | "band";
 
 /** A take as the plugin keeps it: notes in ticks, and how it was made. */
 export interface LearnerTake {
   mode: Mode;
   source: TakeSource;
-  notes: Array<{ pitch: number; start: number; dur: number; vel: number }>;
+  /** `channel` (0–15) where a take plays several parts, as the band does (bass 1, keys 2, drums 9); absent: one part. */
+  notes: Array<{ pitch: number; start: number; dur: number; vel: number; channel?: number }>;
   ticksPerBeat: number;
   bars: number;
   meter: { numerator: number; denominator: number };
@@ -286,11 +287,13 @@ export interface LearnerTake {
   busy?: number;
   wide?: number;
   key?: number;
+  /** The band (band.ts): its feel, who led, how much the others followed, the energy, how much of the musicker's own profile, and the parts that sounded. */
+  band?: { style: string; leader: string; follow: number; energy: number; myStyle: number; parts: string[] };
   /** The same notes as a standard MIDI file, base64, for apps that read SMF. */
   smf?: string;
 }
 
-const SOURCE_WORD: Record<TakeSource, string> = { learned: "take", replay: "replay", style: "take", loop: "loop", scores: "line", beats: "beat" };
+const SOURCE_WORD: Record<TakeSource, string> = { learned: "take", replay: "replay", style: "take", loop: "loop", scores: "line", beats: "beat", band: "band take" };
 
 /**
  * A name for a take that no take in `taken` has: the model's name, then
@@ -345,6 +348,7 @@ export function wrapLearnerTake(take: LearnerTake, opts: WrapTakeOptions): Libra
       ...(take.scoreModel ? { scoreModel: take.scoreModel } : {}),
       ...(take.drumModel ? { drumModel: take.drumModel, drumStyle: take.drumStyle ?? "" } : {}),
       ...(take.rhythm ? { rhythm: take.rhythm } : {}),
+      ...(take.band ? { bandStyle: take.band.style, leader: take.band.leader, follow: take.band.follow, energy: take.band.energy } : {}),
       localOnly: true,
     },
     tags: [take.mode, "take", "local-only"],
