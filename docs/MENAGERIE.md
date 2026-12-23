@@ -112,9 +112,9 @@ Presets go to `~/Music/MTILT/Menagerie/presets/open` or `…/private`. The page:
 
 ## Not done yet
 
-- **Native.** The engines run in JavaScript only. Next: a header-only C++ port checked sample for sample against the JS (as Clair and Fieldwork are), then the engines as Vane sound sources and a Menagerie DPF plugin and app on the Take Player's route (Mac Apple Silicon, Linux, Windows, iPad).
+- **Native: done in this branch, not yet played.** `packages/menagerie/cpp` is a header-only C++ port, checked sample for sample against the JS. On it: the Menagerie plugin and app (`plugins/menagerie-dpf`: CLAP, VST3, AU, standalone; Mac Apple Silicon, Linux, Windows, iPad, all built on CI), a Cardenza app (`firmware/cardenza-menagerie`, fifteen engines with drift), a separate FM-1 firmware (mvane-yard's `menagerie/fm1` branch: seven engines in C, Karplus-Strong down to 25 Hz there), and a Vane sound source (Vane's `menagerie/first-slice`: fourteen engines with a preset, a morph toward a second preset, drift and a level; its panel is on Vane's page here). Nobody has played any of them in a host or on a device yet.
 - **The page in a real browser.** Its worklet and worker run in a stand-in in Node; it hasn't been opened in Brave yet.
 - **The matcher's reach.** Fits are "same family" on real recordings, not "sounds alike". Next: modes and peaks read from the recording, hybrid attacks, a guesser trained on each engine's renders to start the search (as on Vane's `local-model/from-research`), and fits across more notes and loudnesses at once.
 - **Patterns from the open corpus.** The pattern side reads MIDI files with licence flags; reading Fieldwork's `symbolic.jsonl` and PDMX lines directly, and morphing with the score-lines model's own sense of a line, come next.
 - **Cross-engine breeding on the page** mutates instead of bridging, to keep the page quick; the command line bridges.
-- **An icon**, when the name settles.
+- **The icon.** A working icon (a line that is a sine, then a saw, then a square, with a violet dot) is in use; two other drafts wait in `packages/ui/tools/icon-drafts/`.
