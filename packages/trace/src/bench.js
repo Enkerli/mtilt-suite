@@ -287,3 +287,114 @@ export function choir({ sampleRate = 48000, seed = 21, parts = 4 } = {}) {
   for (let i = 0; i < n; i++) x[i] *= 0.5 / peak;
   return { x, sampleRate, truths };
 }
+
+// ── Noisier material (Alex, 2026-12-23: lines with drums under them, occasional duophony, ensembles) ──
+
+/**
+ * A drum kit playing a plain rock-ish groove: kick (a falling sine thump), snare (noise and a 190 Hz body),
+ * closed hi-hat (bright noise ticks) on eighths. Float32Array of `seconds`, peak 0.5.
+ */
+export function drums(seconds, { sampleRate = 48000, bpm = 112, seed = 5, swing = 0 } = {}) {
+  const rnd = seeded(seed), n = Math.ceil(seconds * sampleRate), x = new Float32Array(n);
+  const beat = 60 / bpm;
+  const hit = (t0, fn, len) => { const a = Math.round(t0 * sampleRate), m = Math.round(len * sampleRate); for (let i = 0; i < m && a + i < n; i++) x[a + i] += fn(i / sampleRate); };
+  let hp = 0, last = 0;
+  const bright = () => { const w = rnd() * 2 - 1; hp = 0.85 * (hp + w - last); last = w; return hp; };
+  for (let t = 0, k = 0; t < seconds; t += beat / 2, k++) {
+    const at = t + (k % 2 ? swing * beat / 2 : 0);
+    hit(at, (u) => 0.18 * bright() * Math.exp(-u / 0.025), 0.12);                         // hat on every eighth
+    const step = k % 8;
+    if (step === 0 || step === 3 || step === 5) {
+      let ph = 0;
+      hit(at, (u) => { ph += TAU * (48 + 110 * Math.exp(-u / 0.03)) / sampleRate; return 0.9 * Math.sin(ph) * Math.exp(-u / 0.18); }, 0.45);
+    }
+    if (step === 2 || step === 6) {
+      let ph = 0;
+      hit(at, (u) => { ph += TAU * 190 / sampleRate; return (0.45 * (rnd() * 2 - 1) * Math.exp(-u / 0.06) + 0.35 * Math.sin(ph) * Math.exp(-u / 0.05)); }, 0.3);
+    }
+  }
+  let peak = 0; for (const v of x) peak = Math.max(peak, Math.abs(v));
+  for (let i = 0; i < n; i++) x[i] *= 0.5 / peak;
+  return x;
+}
+
+/** a + b·gain (b may be shorter), as a new array. */
+const mix = (a, b, gain) => Float32Array.from(a, (v, i) => v + (i < b.length ? b[i] * gain : 0));
+
+/**
+ * The noisier scenes: the mono tracker must stay on the line it's given (truth) while drums play under it,
+ * a second voice joins it now and then, or a room smears it. Each: { id, label, preset, x, sampleRate, truth }.
+ */
+export function noisyScenes({ sampleRate = 48000 } = {}) {
+  const base = Object.fromEntries(scenes().map((s) => [s.id, s]));
+  const out = [];
+  const line = (id) => { const s = base[id]; return render(s.ph, s.timbre, { ...s.opts, sampleRate }); };
+  const sax = line("sax"), bass = line("bass"), lead = line("lead-saw"), voice = line("voice");
+  out.push({ id: "sax+drums", label: "Saxophone over drums (drums as loud as the sax)", preset: "sax", x: mix(sax.x, drums(sax.x.length / sampleRate, { sampleRate }), 1), sampleRate, truth: sax.truth });
+  out.push({ id: "bass+drums", label: "Electric bass over drums (the kick under every phrase)", preset: "bass", x: mix(bass.x, drums(bass.x.length / sampleRate, { sampleRate, bpm: 100 }), 0.8), sampleRate, truth: bass.truth });
+  out.push({ id: "lead+drums+room", label: "Synth lead over drums, in a room", preset: "lead", x: addRoom(mix(lead.x, drums(lead.x.length / sampleRate, { sampleRate, bpm: 124 }), 0.9), sampleRate, { wet: 0.25 }), sampleRate, truth: lead.truth });
+  // Duophony: a second singer joins the line a third or a sixth below for two of its notes, softer.
+  const s = base.voice;
+  const second = phrase(s.ph.segs.map((seg, i) => ({ ...seg, midi: seg.midi - (i === 2 ? 4 : i === 4 ? 9 : 0), rest: i === 0 ? 0 : seg.rest })), { drift: 5, seed: 31 });
+  const sec = render(second, TIMBRES.voice(() => VOWELS.o), { sampleRate, breath: -40, seed: 33 });
+  const joined = Float32Array.from(voice.x);
+  for (const i of [2, 4]) {
+    const seg = s.ph.segs[i], a = Math.round((seg.t0 + 0.05) * sampleRate), b = Math.min(joined.length, Math.round(seg.t1 * sampleRate));
+    for (let j = a; j < b; j++) { const w = Math.min(1, (j - a) / (0.04 * sampleRate), (b - j) / (0.04 * sampleRate)); joined[j] += 0.55 * w * sec.x[j]; }
+  }
+  out.push({ id: "voice+second", label: "Solo voice, a second voice joining softly for two notes", preset: "voice", x: joined, sampleRate, truth: voice.truth });
+  out.push({ id: "voice+noise", label: "Solo voice, hiss 15 dB under it", preset: "voice", x: addNoise(voice.x, 15), sampleRate, truth: voice.truth });
+  return out;
+}
+
+/**
+ * An ensemble singing or playing a progression, every part's true curve known: a vocal quartet (SATB, the
+ * close harmony of barbershop and jazz quartets, with sevenths and ninths) or a five-part sax section (AATTB,
+ * drop-2 voicings, parallel moves). Each part has its own timbre, vibrato and scoops; `drums` adds a kit under
+ * it. Returns { x, sampleRate, truths: [t → Hz] lowest first, chords: [{ t0, t1, name, midis }], parts }.
+ */
+export function ensemble({ kind = "quartet", sampleRate = 48000, seed = 41, drumsLevel = 0, room = 0 } = {}) {
+  const Q = {
+    // Cmaj7, Am9 (no root in the top), Dm7, G13, Cmaj9, Ab7#11, Cmaj7(add6): bass, tenor, lead (melody in 2nd), baritone…
+    // written lowest first: bass, baritone, tenor-ish, soprano-ish
+    chords: [
+      { name: "Cmaj7", m: [48, 59, 64, 67] }, { name: "Am9", m: [45, 55, 60, 71] }, { name: "Dm7", m: [50, 57, 60, 65] },
+      { name: "G13", m: [43, 53, 59, 64] }, { name: "Cmaj9", m: [48, 59, 62, 64] }, { name: "Ab7♯11", m: [44, 54, 60, 62] },
+      { name: "C6/9", m: [48, 57, 62, 64] },
+    ],
+    durs: [1.0, 0.9, 0.8, 0.9, 1.0, 0.8, 1.6],
+    timbre: (v) => TIMBRES.voice(() => [VOWELS.o, VOWELS.a, VOWELS.u, VOWELS.a][v]),
+    vib: (v) => ({ rate: 4.9 + 0.35 * v, depth: 16 + 6 * v }),
+    level: (v) => [0.95, 0.7, 0.7, 0.75][v],
+  };
+  const S = {
+    // Dm9, G13, Cmaj9, A7♭9, Dm9, Db7♯11, Cmaj9(6): baritone, tenor 2, tenor 1, alto 2, alto 1, drop-2-ish
+    chords: [
+      { name: "Dm9", m: [38, 53, 57, 60, 64] }, { name: "G13", m: [43, 53, 59, 64, 69] }, { name: "Cmaj9", m: [36, 52, 59, 62, 67] },
+      { name: "A7♭9", m: [45, 55, 61, 64, 70] }, { name: "Dm9", m: [38, 53, 57, 60, 64] }, { name: "D♭7♯11", m: [37, 53, 59, 63, 67] },
+      { name: "C6/9", m: [36, 52, 57, 62, 67] },
+    ],
+    durs: [0.9, 0.8, 1.0, 0.8, 0.9, 0.8, 1.6],
+    timbre: (v) => { const t = TIMBRES.sax(); return v === 0 ? (k, f) => t(k, f) * (k === 1 ? 1.4 : 1) : t; },
+    vib: (v) => ({ rate: 5.0 + 0.3 * v, depth: 10 + 4 * v }),
+    level: (v) => [0.9, 0.7, 0.7, 0.7, 0.75][v],
+  };
+  const spec = kind === "sax" ? S : Q, parts = spec.chords[0].m.length;
+  const total = spec.durs.reduce((s, d) => s + d, 0) + 0.4;
+  const n = Math.ceil(total * sampleRate), x = new Float32Array(n), truths = [];
+  for (let v = 0; v < parts; v++) {
+    const notes = spec.chords.map((c, i) => ({ midi: c.m[v], dur: spec.durs[i], legato: i > 0, glide: 0.07 + 0.015 * v, scoop: i === 0 ? -50 - 10 * v : 0, vib: { ...spec.vib(v), delay: 0.25 } }));
+    const ph = phrase(notes, { drift: 4, seed: seed + v });
+    const r = render(ph, spec.timbre(v), { sampleRate, breath: kind === "sax" ? -32 : -40, seed: seed + 10 * v });
+    for (let i = 0; i < Math.min(n, r.x.length); i++) x[i] += r.x[i] * spec.level(v);
+    truths.push(r.truth);
+  }
+  let peak = 0; for (const v of x) peak = Math.max(peak, Math.abs(v));
+  for (let i = 0; i < n; i++) x[i] *= 0.5 / peak;
+  let y = x;
+  if (drumsLevel > 0) y = mix(y, drums(total, { sampleRate, bpm: 96 }), drumsLevel);
+  if (room > 0) y = addRoom(y, sampleRate, { wet: room });
+  let t = 0;
+  const chords = spec.chords.map((c, i) => { const o = { t0: t, t1: t + spec.durs[i], name: c.name, midis: c.m }; t += spec.durs[i]; return o; });
+  return { x: y, sampleRate, truths, chords, parts };
+}

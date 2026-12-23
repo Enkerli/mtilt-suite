@@ -15,6 +15,9 @@
  *   files                   enkerliSaveFile { name, b64 }      a save dialog (CSV, JSON, MIDI, SVG)
  *                           enkerliOpenFile { patterns }       → fileOpened { name, b64 } (a recording)
  *   the suite library       enkerliLibraryList / Load / Save   (LibraryMessages.hpp, as every DPF shell)
+ *   the takes               enkerliTakeImport and the others   (TakeMessages.hpp): "Keep as a take" writes
+ *                                                              the line (MPE MIDI, recording, curve) where
+ *                                                              the Take Player finds it
  *
  * Messages arrive on the page's thread; render() runs on the audio thread and never allocates, locks or
  * waits: the recording buffer is made on the page's thread before recording starts, and the audio thread
@@ -25,6 +28,7 @@
 
 #include "../../consort-dpf/core/Json.hpp"
 #include "../../consort-dpf/core/LibraryMessages.hpp"
+#include "../../consort-dpf/core/TakeMessages.hpp"
 
 #include <algorithm>
 #include <atomic>
@@ -102,6 +106,7 @@ public:
         }
         if (id == "enkerliOpenFile") { shell.openFile(p.text("patterns", "*")); return true; }
         if (enkerli::suitelib::handleLibraryMessage(id, p, shell)) return true;
+        if (enkerli::takes::handleTakeMessage(id, p, shell)) return true;
         return false;
     }
 

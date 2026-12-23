@@ -7,12 +7,12 @@
 name: trace-dpf
 on:
   push:
-    paths: [ "plugins/trace-dpf/**", "packages/trace/**", "apps/trace/**", "plugins/consort-dpf/dpf", "plugins/enkerli-dpf", "plugins/consort-dpf/core/**", "packages/library/native/**",
+    paths: [ "plugins/trace-dpf/**", "packages/trace/**", "apps/trace/**", "packages/clair/**", "plugins/consort-dpf/dpf", "plugins/enkerli-dpf", "plugins/consort-dpf/core/**", "packages/library/native/**",
              "plugins/consort-dpf/plugins/Consort/ConsortPage*.hpp", "plugins/consort-dpf/Makefile",
              "plugins/consort-dpf/apple/clap-wrapper-no-feedback.cmake", "plugins/gloriarp-dpf/apple/clap-wrapper-note-effect.cmake",
              ".github/workflows/trace-dpf.yml" ]
   pull_request:
-    paths: [ "plugins/trace-dpf/**", "packages/trace/**", "apps/trace/**", "plugins/consort-dpf/dpf", "plugins/enkerli-dpf", "plugins/consort-dpf/core/**", "packages/library/native/**",
+    paths: [ "plugins/trace-dpf/**", "packages/trace/**", "apps/trace/**", "packages/clair/**", "plugins/consort-dpf/dpf", "plugins/enkerli-dpf", "plugins/consort-dpf/core/**", "packages/library/native/**",
              "plugins/consort-dpf/plugins/Consort/ConsortPage*.hpp", "plugins/consort-dpf/Makefile",
              ".github/workflows/trace-dpf.yml" ]
   workflow_dispatch:
