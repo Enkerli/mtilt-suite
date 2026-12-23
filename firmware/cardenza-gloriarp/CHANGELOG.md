@@ -1,0 +1,12 @@
+# Changelog
+
+`203cli publish` takes a version's release notes from its `## <version>` entry here.
+
+## 0.1.0
+
+- Teach three parts (comping, bass, melody) by playing along to a progression; GloriArp plays them back together over any chords, in your feel, drifting each round.
+- The suite's groove learner, note for note the plugin's.
+- Type the progression on the keys (bar notation: `Dm7 G7 | Cmaj7 | %`).
+- Chord-aware keys: the chord's scale on two rows, its voicings or tones on the third; shift for approach notes, opt and alt for soft and accent.
+- Variation, wander, rounds (1, 2, 4, 8), a new take on one key; tempo, octave, a soft backing (pads or beats).
+- Clair's six electric piano sounds; USB MIDI in (learned too) and out (channels 1-3).
