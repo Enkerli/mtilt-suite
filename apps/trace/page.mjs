@@ -9,10 +9,17 @@
  *   capture?: { start(), stop() → Promise<{ sampleRate, channels: Float32Array[] }> }
  *                                record what reaches the plug-in (the host's track)
  *   remember?(state)             keep the take's curve with the host's project
+ *   keepTake?(plan) → Promise<{ ok, path?, already?, error? }>
+ *                                keep the line as a suite take (TakeMessages.hpp,
+ *                                enkerliTakeImport), where the Take Player finds it
  */
 import { track, runs, PRESETS } from "../../packages/trace/src/track.js";
 import { vibrato, range } from "../../packages/trace/src/describe.js";
-import { toCsv, toJson, toMidi, toSvg, fromJson } from "../../packages/trace/src/export.js";
+import { toCsv, toJson, toMidi, toMpe, toSvg, fromJson } from "../../packages/trace/src/export.js";
+import { toNotes } from "../../packages/trace/src/notes.js";
+import { traceTake } from "../../packages/trace/src/take.js";
+import { writeWav } from "../../packages/trace/src/wav.js";
+import { renderClair, bank } from "../../packages/clair/suite.mjs";
 import { hzToMidi } from "../../packages/trace/src/dsp.js";
 import { scenes, render } from "../../packages/trace/src/bench.js";
 
@@ -228,17 +235,32 @@ export function startPage(env) {
     }
     const b = ctx.createBuffer(1, n, sr); b.copyToChannel(out, 0); return b;
   }
-  function play(which) {
+  // The trace on Clair: its notes (toNotes, the same the MIDI file carries) from the view's start.
+  async function clairBuffer(from, to, sound) {
+    const notes = toNotes(curve).filter((x) => x.end > from && x.t < to).map((x) => ({
+      ...x, t: x.t - from, end: Math.min(to, x.end) - from,
+      bend: x.bend.map((p) => ({ t: p.t - from, v: p.v })), press: x.press.map((p) => ({ t: p.t - from, v: p.v })),
+    }));
+    return renderClair(notes, { patch: bank[sound], sampleRate: ctx.sampleRate, length: to - from });
+  }
+  async function play(which) {
     ctx ??= new AudioContext(); ctx.resume();
     stop();
-    const from = view.t0, to = view.t1, when = ctx.currentTime + 0.05;
+    const from = view.t0, to = view.t1;
+    const sound = $("voice").value;
+    let traced = null;
+    if ((which === "trace" || which === "both") && sound !== "tone") {
+      status(`Playing the trace on Clair (${sound})…`);
+      try { traced = await clairBuffer(from, to, sound); } catch (e) { status(`Clair couldn't play here (${e.message}); playing a plain tone.`); }
+    }
+    const when = ctx.currentTime + 0.05;
     const start = (buf, gain) => { const s = ctx.createBufferSource(); s.buffer = buf; const g = ctx.createGain(); g.gain.value = gain; s.connect(g).connect(ctx.destination); s.start(when); playing.push(s); s.onended = () => { if (playing[0] === s) { playhead.on = false; draw(); } }; };
     if ((which === "sound" || which === "both") && audio) {
       const a0 = Math.floor(from * audio.sampleRate), a1 = Math.min(audio.x.length, Math.ceil(to * audio.sampleRate));
       const b = ctx.createBuffer(1, Math.max(1, a1 - a0), audio.sampleRate); b.copyToChannel(audio.x.subarray(a0, a1), 0);
       start(b, which === "both" ? 0.6 : 1);
     }
-    if (which === "trace" || which === "both") start(traceBuffer(from, to), which === "both" ? 0.8 : 1);
+    if (which === "trace" || which === "both") start(traced ?? traceBuffer(from, to), which === "both" ? 0.8 : 1);
     playhead = { start: when, from, on: true };
     const tick = () => { if (!playhead.on) return; if (ctx.currentTime - playhead.start > to - from) { playhead.on = false; draw(); return; } draw(); requestAnimationFrame(tick); };
     requestAnimationFrame(tick);
@@ -249,7 +271,19 @@ export function startPage(env) {
   const base = () => (audio?.name ?? "take").replace(/\.[^.]+$/, "");
   $("saveCsv").onclick = () => env.save(`${base()}.trace.csv`, toCsv(curve), "text/csv");
   $("saveJson").onclick = () => env.save(`${base()}.trace.json`, toJson(curve, { source: audio?.name, preset: $("preset").value }), "application/json");
-  $("saveMidi").onclick = () => env.save(`${base()}.trace.mid`, toMidi(curve, { bendRange: Number($("bend").value) }), "audio/midi");
+  $("saveMidi").onclick = () => env.save(`${base()}.trace.mid`, $("bend").value === "mpe" ? toMpe(curve) : toMidi(curve, { bendRange: Number($("bend").value) }), "audio/midi");
+  if (env.keepTake) {
+    $("keepTake").hidden = false;
+    $("keepTake").onclick = async () => {
+      const wav = audio ? writeWav(audio.x, audio.sampleRate) : null;
+      const plan = traceTake(curve, { title: audio?.name ?? "Trace", wav });
+      status("Keeping the line as a take…");
+      try {
+        const r = await env.keepTake(plan);
+        status(r.ok ? `Kept as a take in Takes/Trace/${plan.folder}: the Take Player can play it into your host.` : r.already ? "That line is already kept as a take." : `Couldn't keep it as a take: ${r.error}`);
+      } catch (e) { status(`Couldn't keep it as a take: ${e.message}`); }
+    };
+  }
   $("saveSvg").onclick = () => env.save(`${base()}.trace.svg`, toSvg(curve, { title: audio?.name ?? "" }), "image/svg+xml");
 
   return {
