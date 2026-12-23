@@ -133,7 +133,10 @@ export async function smoke(playwright, pageFile, monorepo) {
     check(true, "the Twirl take plays in the player");
     if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT, fullPage: true });
     check(posted.includes("enkerliTakeRead") && posted.includes("takePlayerRemember"), "its files read through the shell, and the take remembered");
-    for (let i = 0; i < 50 && !hostLoads.length; i++) await page.waitForTimeout(100);
+    // The sketch takes a moment (Clair renders on the page): the take may go to the plugin first with its notes
+    // only, then again with the sketch's sound.
+    const sounded = () => hostLoads.at(-1)?.sounds?.some((x) => x.on && x.wav);
+    for (let i = 0; i < 150 && !sounded(); i++) await page.waitForTimeout(100);
     const fed = hostLoads.at(-1);
     check(fed && fed.sounds?.some((x) => x.on && x.wav.length > 1000) && fed.events.some((e) => (e[1] & 0xf0) === 0x90) && posted.includes("takePlayerHostFollow"),
       "the take goes to the plugin for the host: its sounds as WAVs and its notes");
