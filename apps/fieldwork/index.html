@@ -54,6 +54,8 @@
       <p>Drop audio files here (WAV, AIFF, MP3, FLAC… one note each or a phrase), or</p>
       <div class="row" style="justify-content:center">
         <input id="files" type="file" accept="audio/*" multiple aria-label="Choose audio files">
+        <button id="chooseSound" class="primary" hidden>Choose a sound…</button>
+        <button id="startOver" hidden>Start over</button>
       </div>
       <p class="note">A note name and dynamic in a file name (<code>Flute_C4_ff.wav</code>) are read as the note and its loudness.</p>
       <p class="note">Or open a study you kept: <input id="studyFile" type="file" accept=".json,application/json" aria-label="Open a study file"> <button id="sample">Try a sample study (Clair, Air Choir)</button></p>
@@ -74,6 +76,7 @@
       <p class="note">Open needs all of it: a public-domain licence, a source, and a page or note that shows the licence. Otherwise the sound stays private, which is fine for learning your own model.</p>
     </details>
 
+    <div id="probeBox">
     <h3 style="font-size:1rem">Or probe a synth</h3>
     <p class="note">Fieldwork plays a set of notes (low to high, soft to loud, staccato, a slurred line, a swell) to a synth through a MIDI output, and records what comes back on an audio input. On a Mac, an IAC bus to your host and a loopback audio device (or the interface's own input) work. Use Brave, which has WebMIDI.</p>
     <div class="row">
@@ -86,6 +89,7 @@
         <option value="60,60,12">C4 only</option>
       </select></label>
       <button id="probe" disabled>Probe it</button>
+    </div>
     </div>
     <p id="status" role="status" aria-live="polite"></p>
   </section>
@@ -135,6 +139,7 @@
       <button id="saveStudy" class="primary">Download the study</button>
       <button id="saveEntries">Download catalogue entries</button>
       <button id="saveProbe" hidden>Download the probe recording</button>
+      <button id="keepLibrary" hidden>Keep it in the suite library</button>
     </div>
     <p class="note">On a computer, <code>fieldwork gather folder</code> adds downloaded probes and sounds to the catalogues in <code>~/Music/MTILT/Fieldwork</code>; the command line's <code>export</code> writes the training sets.</p>
   </section>
