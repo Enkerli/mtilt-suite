@@ -74,6 +74,64 @@
         "AKWF/AKWF_aguitar",
         "AKWF/AKWF_epiano"
       ]
+    },
+    {
+      "id": "growlybass",
+      "name": "Growlybass (Karoryfer Samples): Squier Jazz Bass, direct",
+      "url": "https://github.com/sfzinstruments/karoryfer.growlybass",
+      "git": "https://github.com/sfzinstruments/karoryfer.growlybass",
+      "licence": "CC0-1.0",
+      "evidence": "LICENSE in the repository is the CC0 1.0 Universal text (read 2026-12-23, commit 4f48326). readme.txt still carries the 2014 line \"Royalty-free for all commercial and non-commercial use. Copyright 2014 Karoryfer Lecolds.\"; the LICENSE file is the later, wider grant.",
+      "credit": "Karoryfer Lecolds (Karoryfer Samples).",
+      "instrument": "Electric bass (Squier Jazz Bass, roundwounds, both pickups)",
+      "instrumentAt": 99,
+      "include": [
+        "sustain/",
+        "staccato/",
+        "release/"
+      ],
+      "suggested": [
+        "sustain"
+      ],
+      "note": "File names are an octave above what sounds (e2 is the open low E, 41 Hz); fetch moves them by ear."
+    },
+    {
+      "id": "fashionbass",
+      "name": "Fashionbass (Karoryfer Samples): Killer KB-Simmony bass guitar in fifths, direct",
+      "url": "https://github.com/sfzinstruments/karoryfer.fashionbass",
+      "git": "https://github.com/sfzinstruments/karoryfer.fashionbass",
+      "licence": "CC0-1.0",
+      "evidence": "LICENSE in the repository is the CC0 1.0 Universal text (read 2026-12-23, commit 0703973); readme.txt carries the older 2014 royalty-free line.",
+      "credit": "D. Smolken (Karoryfer Samples).",
+      "instrument": "Electric bass (tuned CGDA, low string down to A and F♯, neck pickup)",
+      "instrumentAt": 99,
+      "include": [
+        "notes/",
+        "release/"
+      ],
+      "suggested": [
+        "notes"
+      ],
+      "note": "Names match what sounds; the lowest notes go down to F♯0 (23 Hz)."
+    },
+    {
+      "id": "swagbass",
+      "name": "Swagbass (Karoryfer Samples): bass guitar with flatwounds, direct",
+      "url": "https://github.com/sfzinstruments/karoryfer.swagbass",
+      "git": "https://github.com/sfzinstruments/karoryfer.swagbass",
+      "licence": "CC0-1.0",
+      "evidence": "LICENSE in the repository is the CC0 1.0 Universal text (read 2026-12-23, commit 9d10fca); readme.txt carries the older 2014 royalty-free line.",
+      "credit": "D. Smolken (Karoryfer Samples).",
+      "instrument": "Electric bass (tuned CGDA, old flatwounds, neck pickup)",
+      "instrumentAt": 99,
+      "include": [
+        "notes/",
+        "release/"
+      ],
+      "suggested": [
+        "notes"
+      ],
+      "note": "File names are an octave above what sounds; fetch moves them by ear."
     }
   ],
   "elsewhere": [

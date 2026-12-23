@@ -1,0 +1,357 @@
+{
+  "format": "mtilt-test-corpus",
+  "version": 1,
+  "about": "Public-domain and CC0 material to test suite pieces on (Trace, Menagerie, Fieldwork and any piece that needs real audio or real scores). Every item says where its licence was read and when. Only public domain or CC0 is listed: for an old recording, the recording's own status, not only the song's. Small score files are kept in test-corpus/; audio is fetched, never committed. Fetch with: node tools/test-corpus.mjs list | fetch <id…> | fetch --cloud. Items marked where: \"mac\" come from hosts the cloud can't reach (Wikimedia Commons), so they are fetched on Alex's Mac.",
+  "items": [
+    {
+      "id": "growlybass",
+      "title": "Growlybass: Squier Jazz Bass, every note sustained, four layers and round robins (CC0)",
+      "kind": "notes",
+      "for": [
+        "trace:bass",
+        "menagerie:presets",
+        "fieldwork:studies"
+      ],
+      "licence": "CC0-1.0",
+      "evidence": "LICENSE in sfzinstruments/karoryfer.growlybass is the CC0 1.0 text (read 2026-12-23, commit 4f48326).",
+      "fetch": {
+        "how": "fieldwork",
+        "source": "growlybass",
+        "folders": [
+          "sustain"
+        ]
+      },
+      "where": "cloud",
+      "names": "an octave above what sounds (named-notes --middle-c C5)"
+    },
+    {
+      "id": "swagbass",
+      "title": "Swagbass: bass guitar with old flatwounds, neck pickup (CC0)",
+      "kind": "notes",
+      "for": [
+        "trace:bass",
+        "menagerie:presets"
+      ],
+      "licence": "CC0-1.0",
+      "evidence": "LICENSE in sfzinstruments/karoryfer.swagbass is the CC0 1.0 text (read 2026-12-23, commit 9d10fca).",
+      "fetch": {
+        "how": "fieldwork",
+        "source": "swagbass",
+        "folders": [
+          "notes"
+        ]
+      },
+      "where": "cloud",
+      "names": "an octave above what sounds (named-notes --middle-c C5)"
+    },
+    {
+      "id": "fashionbass",
+      "title": "Fashionbass: bass guitar in fifths down to F♯0, neck pickup (CC0)",
+      "kind": "notes",
+      "for": [
+        "trace:bass",
+        "trace:low-fundamental"
+      ],
+      "licence": "CC0-1.0",
+      "evidence": "LICENSE in sfzinstruments/karoryfer.fashionbass is the CC0 1.0 text (read 2026-12-23, commit 0703973).",
+      "fetch": {
+        "how": "fieldwork",
+        "source": "fashionbass",
+        "folders": [
+          "notes"
+        ]
+      },
+      "where": "cloud",
+      "names": "as they sound (named-notes --middle-c C4)"
+    },
+    {
+      "id": "bass-excerpts",
+      "title": "Four real bass notes, the first 0.9 s of each (Growlybass E1, Swagbass E♭1, F♯2, A2), kept here for tests",
+      "kind": "notes",
+      "for": [
+        "trace:bass"
+      ],
+      "licence": "CC0-1.0",
+      "evidence": "Cut from Growlybass (commit 4f48326) and Swagbass (commit 9d10fca), whose LICENSE files are CC0 1.0 (read 2026-12-23). Mono, low-passed and halved to 22.05 kHz, faded out, normalised; named by the note that sounds (middle C = C4).",
+      "file": "test-corpus/notes",
+      "made": "from sustain/e2_f_rr1, notes/eb2_f_rr1, notes/gb3_f_rr1, notes/a3_f_rr1"
+    },
+    {
+      "id": "vcsl-tenor-sax",
+      "title": "VCSL tenor saxophone, non-vibrato and vibrato notes (CC0)",
+      "kind": "notes",
+      "for": [
+        "trace:sax",
+        "menagerie:presets"
+      ],
+      "licence": "CC0-1.0",
+      "evidence": "LICENSE in sgossner/VCSL is CC0 1.0 (read 2026-12-23, as in open-sources.json).",
+      "fetch": {
+        "how": "fieldwork",
+        "source": "vcsl",
+        "folders": [
+          "Aerophones/Reed Aerophones/Tenor Saxophone/Non-Vibrato",
+          "Aerophones/Reed Aerophones/Tenor Saxophone/Vibrato"
+        ]
+      },
+      "where": "cloud",
+      "names": "middle C named C3 (named-notes --middle-c C3)"
+    },
+    {
+      "id": "vsco-orchestra-notes",
+      "title": "VSCO 2 CE sustained notes: flute, clarinet, oboe, trumpet, solo violin (CC0)",
+      "kind": "notes",
+      "for": [
+        "menagerie:presets",
+        "fieldwork:studies"
+      ],
+      "licence": "CC0-1.0",
+      "evidence": "LICENSE in sgossner/VSCO-2-CE is CC0 1.0 (read 2026-12-23, as in open-sources.json).",
+      "fetch": {
+        "how": "fieldwork",
+        "source": "vsco2ce",
+        "folders": [
+          "Woodwinds/Flute/susNV",
+          "Woodwinds/Clarinet/susLong",
+          "Woodwinds/Oboe/Sus",
+          "Brass/Trumpet/sus",
+          "Strings/Solo Violin/Arco Vib"
+        ]
+      },
+      "where": "cloud"
+    },
+    {
+      "id": "tallis-if-ye-love-me",
+      "title": "Tallis, If ye love me: SATB, one part per staff (Mutopia, CC0)",
+      "kind": "score",
+      "for": [
+        "trace:quartet",
+        "trace:chords"
+      ],
+      "voices": 4,
+      "licence": "CC0-1.0",
+      "evidence": "license = \"CC0-1.0\" in the header of ftp/TallisT/tallis-love/tallis-love.ly, MutopiaProject/MutopiaProject commit f53cfa5 (read 2026-12-23); its footer: \"Placed in the public domain by the typesetter\". Thomas Tallis died 1585.",
+      "file": "test-corpus/scores/tallis-if-ye-love-me.mid",
+      "made": "LilyPond 2.25.12 (from PyPI), after convert-ly, from the .ly as published"
+    },
+    {
+      "id": "bach-o-haupt-voll-blut",
+      "title": "Bach, chorale O Haupt voll Blut und Wunden: SATB on two staves (Mutopia, CC0)",
+      "kind": "score",
+      "for": [
+        "trace:quartet",
+        "trace:chords"
+      ],
+      "voices": 4,
+      "licence": "CC0-1.0",
+      "evidence": "license = \"CC0-1.0\" in ftp/BachJS/O_Haupt_voll_Blut/O_Haupt_voll_Blut.ly, Mutopia commit f53cfa5 (read 2026-12-23). J. S. Bach died 1750.",
+      "file": "test-corpus/scores/bach-o-haupt-voll-blut.mid",
+      "made": "LilyPond 2.25.12, two voices per staff, split by register when read"
+    },
+    {
+      "id": "bach-bwv269",
+      "title": "Bach, chorale Aus meines Herzens Grunde, BWV 269: four voices on two staves (Mutopia, CC0)",
+      "kind": "score",
+      "for": [
+        "trace:quartet",
+        "trace:chords"
+      ],
+      "voices": 4,
+      "licence": "CC0-1.0",
+      "evidence": "license = \"CC0-1.0\" in ftp/BachJS/BWV269/bwv_269/bwv_269.ly, Mutopia commit f53cfa5 (read 2026-12-23).",
+      "file": "test-corpus/scores/bach-bwv269-aus-meines-herzens-grunde.mid",
+      "made": "LilyPond 2.25.12"
+    },
+    {
+      "id": "bach-bwv347",
+      "title": "Bach, chorale Ich dank dir, lieber Herre, BWV 347: four voices on two staves (Mutopia, CC0)",
+      "kind": "score",
+      "for": [
+        "trace:quartet",
+        "trace:chords"
+      ],
+      "voices": 4,
+      "licence": "CC0-1.0",
+      "evidence": "license = \"CC0-1.0\" in ftp/BachJS/BWV347/bwv347/bwv347.ly, Mutopia commit f53cfa5 (read 2026-12-23); footer: \"Placed in the public domain by the typesetter\".",
+      "file": "test-corpus/scores/bach-bwv347-ich-dank-dir-lieber-herre.mid",
+      "made": "LilyPond 2.25.12"
+    },
+    {
+      "id": "gibbons-silver-swan",
+      "title": "Gibbons, The Silver Swan: five voices, SAATB (Mutopia, CC0)",
+      "kind": "score",
+      "for": [
+        "trace:five",
+        "trace:chords"
+      ],
+      "voices": 5,
+      "licence": "CC0-1.0",
+      "evidence": "license = \"CC0-1.0\" in ftp/GibbonsO/SilverSwan/SilverSwan.ly, Mutopia commit f53cfa5 (read 2026-12-23). Orlando Gibbons died 1625.",
+      "file": "test-corpus/scores/gibbons-the-silver-swan.mid",
+      "made": "LilyPond 2.25.12"
+    },
+    {
+      "id": "morley-o-mistress-mine",
+      "title": "Morley, O Mistress Mine: a sung line over a keyboard part (Mutopia, CC0)",
+      "kind": "score",
+      "for": [
+        "trace:voice-over-accompaniment"
+      ],
+      "melody": "vocalist",
+      "licence": "CC0-1.0",
+      "evidence": "license = \"CC0-1.0\" in ftp/MorleyT/O_Mistress_Mine/O_Mistress_Mine.ly, Mutopia commit f53cfa5 (read 2026-12-23); footer: \"Placed in the public domain by the typesetter\". Thomas Morley died 1602.",
+      "file": "test-corpus/scores/morley-o-mistress-mine.mid",
+      "made": "LilyPond 2.25.12"
+    },
+    {
+      "id": "openscore-string-quartets",
+      "title": "OpenScore String Quartets: 19th-century quartets, MuseScore files (CC0)",
+      "kind": "score",
+      "for": [
+        "trace:quartet",
+        "trace:chords"
+      ],
+      "voices": 4,
+      "licence": "CC0-1.0",
+      "evidence": "README: \"These scores are released under Creative Commons Zero (CC0). See LICENSE.txt.\"; LICENSE.txt is the CC0 1.0 text (OpenScore/StringQuartets, read 2026-12-23).",
+      "fetch": {
+        "how": "git",
+        "repo": "https://github.com/OpenScore/StringQuartets",
+        "paths": [
+          "scores/"
+        ]
+      },
+      "where": "cloud",
+      "status": "listed, not read yet: the files are .mscx (MuseScore), so they need a reader or MuseScore's export to MIDI"
+    },
+    {
+      "id": "six-brown-brothers-moaning-sax",
+      "title": "Six Brown Brothers, That Moaning Saxophone Rag (saxophone sextet, Victor 17677-B, recorded 1914)",
+      "kind": "recording",
+      "for": [
+        "trace:sax-section",
+        "trace:noisy"
+      ],
+      "licence": "public-domain",
+      "evidence": "Commons file page (read 2026-12-23): \"Acoustically recorded November 20, 1914 in New York City\"; licence templates PD-old-75-record-expired and the Classics Protection and Access Act note, \"public domain in the United States because it was published before January 1, 1926\". Published 1914, so also past Canada's terms for recordings.",
+      "fetch": {
+        "how": "commons",
+        "file": "That_Moaning_Saxophone_Rag_•_Six_Brown_Brothers_(Victrola_Credenza).opus"
+      },
+      "page": "https://commons.wikimedia.org/wiki/File:That_Moaning_Saxophone_Rag_%E2%80%A2_Six_Brown_Brothers_(Victrola_Credenza).opus",
+      "where": "mac",
+      "note": "A 1926 Victrola playing the 1914 disc, recorded by the uploader: acoustic-era band, surface noise. No score with it, so it is listened to and traced, not scored."
+    },
+    {
+      "id": "peerless-quartet-boy-soldier",
+      "title": "Peerless Quartet, I Didn't Raise my Boy to be a Soldier (two tenors, baritone, bass; Columbia A1697, December 1914)",
+      "kind": "recording",
+      "for": [
+        "trace:quartet",
+        "trace:noisy"
+      ],
+      "licence": "public-domain",
+      "evidence": "Commons file page (read 2026-12-23): date December 1914, source Columbia A1697; \"public domain in the United States because it was published before January 1, 1926\".",
+      "fetch": {
+        "how": "commons",
+        "file": "Peerless_Quartet_-_I_Didn't_Raise_my_Boy_to_be_a_Soldier.ogg"
+      },
+      "page": "https://commons.wikimedia.org/wiki/File:Peerless_Quartet_-_I_Didn't_Raise_my_Boy_to_be_a_Soldier.ogg",
+      "where": "mac",
+      "note": "Male quartet with band accompaniment, acoustic recording, mild hiss reduction."
+    },
+    {
+      "id": "columbia-quartet-nellie-dean",
+      "title": "Columbia Quartet, Nellie Dean (cylinder, 1905)",
+      "kind": "recording",
+      "for": [
+        "trace:quartet",
+        "trace:noisy"
+      ],
+      "licence": "public-domain",
+      "evidence": "Commons file page source text (read 2026-12-23): Date=1905, licence {{PD-US}}, from archive.org item ColumbiaQuartet-11-20. Published 1905: past every term for recordings in the US and Canada.",
+      "fetch": {
+        "how": "commons",
+        "file": "Columbia_Quartet_Nellie_Dean.ogg"
+      },
+      "page": "https://commons.wikimedia.org/wiki/File:Columbia_Quartet_Nellie_Dean.ogg",
+      "where": "mac"
+    },
+    {
+      "id": "sea-chanters-eternal-father",
+      "title": "U.S. Navy Band Sea Chanters, Eternal Father, Strong to Save (a cappella; tune Melita, Dykes 1861)",
+      "kind": "recording",
+      "for": [
+        "trace:quartet",
+        "trace:chords"
+      ],
+      "licence": "public-domain",
+      "evidence": "Commons file page source text (read 2026-12-23): \"sung a capella by the U.S. Navy Band Sea Chanters ensemble\"; composition {{PD-old-100}}, performance {{PD-USGov-Navy}} (a work of the US federal government, public domain).",
+      "fetch": {
+        "how": "commons",
+        "file": "Eternal_Father_-_U.S._Navy_Band.ogg"
+      },
+      "page": "https://commons.wikimedia.org/wiki/File:Eternal_Father_-_U.S._Navy_Band.ogg",
+      "where": "mac",
+      "note": "A modern, clean a cappella choir: the closest thing here to the sung quartets Trace is tested on synthetically. A choir has several singers per part."
+    },
+    {
+      "id": "army-chorus-yankee-doodle",
+      "title": "U.S. Army Chorus, Yankee Doodle (2005)",
+      "kind": "recording",
+      "for": [
+        "trace:quartet",
+        "trace:noisy"
+      ],
+      "licence": "public-domain",
+      "evidence": "Commons file page source text (read 2026-12-23): United States Army Chorus, 2005 album Songs of the Soldier; licence {{PD-USGov-Military-Army}} and {{PD-old-100}}.",
+      "fetch": {
+        "how": "commons",
+        "file": "Yankee_Doodle_(choral).ogg"
+      },
+      "page": "https://commons.wikimedia.org/wiki/File:Yankee_Doodle_(choral).ogg",
+      "where": "mac",
+      "note": "Male chorus; may have band accompaniment."
+    },
+    {
+      "id": "favor-daisy-bell",
+      "title": "Edward M. Favor, Daisy Bell (solo voice, Edison brown wax cylinder, 1894)",
+      "kind": "recording",
+      "for": [
+        "trace:voice",
+        "trace:noisy"
+      ],
+      "licence": "public-domain",
+      "evidence": "Commons file page source text (read 2026-12-23): date 1894, UCSB Cylinder Preservation and Digitization Project, cylinder 10477; song {{PD-old}}, performance {{PD-US}} and {{PD-US-record-expired}}.",
+      "fetch": {
+        "how": "commons",
+        "file": "Daisy_Bell_sung_by_Edward_M._Favor.ogg"
+      },
+      "page": "https://commons.wikimedia.org/wiki/File:Daisy_Bell_sung_by_Edward_M._Favor.ogg",
+      "where": "mac",
+      "note": "Solo voice with accompaniment, through an 1894 horn: a hard, noisy case for the mono tracker."
+    }
+  ],
+  "leftOut": [
+    {
+      "name": "Mutopia pieces under CC BY or CC BY-SA (Gesualdo, Dolcissima mia vita; Marenzio, Solo e pensoso; Monteverdi, T'amo mia vita; Victoria, O magnum mysterium; Weelkes, O how amiable; Bach BWV 259, 264, 277)",
+      "why": "credit or share-alike is a licence term, so not public domain or CC0"
+    },
+    {
+      "name": "Bach 370 chorales (craigsapp/bach-370-chorales, Humdrum)",
+      "why": "no licence stated in the repository or the files"
+    },
+    {
+      "name": "Project Gutenberg, Moonlight Bay (Premier Quartet)",
+      "why": "the page and readme give no recording date, so the recording's own status couldn't be checked"
+    },
+    {
+      "name": "Dagstuhl ChoirSet, VocalSet, Annotated-VocalSet",
+      "why": "CC BY 4.0: credit is a licence term"
+    },
+    {
+      "name": "Choral Singing Dataset, MedleyDB, Jingju a cappella",
+      "why": "non-commercial licences"
+    }
+  ]
+}

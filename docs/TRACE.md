@@ -117,10 +117,55 @@ pressed vibrato comes out as bends above the plucked note, as it is played. Its 
 strings ring together, which is polyphony, and the tracker answers with their common period an octave or more
 down. A whistle siren is traced as long as it is louder than the room.
 
+Real electric basses, CC0 since 2026-12-23 ([Growlybass, Swagbass, Fashionbass](../packages/fieldwork/sources/test-corpus.json),
+Karoryfer Samples), first round robin, forte (`named-notes.mjs --any-case --only _f_rr1`):
+
+| Recordings | Files | Median pitch against the sounding note | Frames within a quarter tone |
+|---|---|---|---|
+| Growlybass, Squier Jazz, roundwounds, E1 to E♭4 | 14 | −0.4 cents | 100% |
+| Swagbass, old flatwounds, A0 to F♯4 | 20 | 4.0 cents | 95.8% |
+| Fashionbass, tuned in fifths down to F♯0, neck pickup | 19 | 2.3 cents | 75.2% |
+
+Growlybass and Swagbass name their notes an octave above what sounds (`--middle-c C5`); Fieldwork's fetch
+moves them by ear. The misses are octaves on the lowest notes: Fashionbass's A0 and F♯0 (27.5 and 23 Hz, under
+the bass range's floor of 28 Hz), its A♭1, D1, D2 and F2, and Swagbass's fretted A2 late in the note, where the
+fundamental fades under the second harmonic. Four of these notes (the first 0.9 s) are kept in the test corpus
+and tested (`src/real.test.js`).
+
+### Real part-writing (CC0 scores)
+
+`tools/score-bench.mjs` takes the CC0 scores of the test corpus (Mutopia editions rendered to MIDI; licences
+read per piece), sings each voice with a known pitch curve (`bench.fromScore`) and traces them together. Unlike
+the benchmark's progressions, these have the voices crossing, doubling, resting, moving in passing notes and
+suspensions. First 12 seconds of each:
+
+| Score | Parts | Voices, lowest first (within 50 · 10 cents) | Chord names | Voicings |
+|---|---|---|---|---|
+| Tallis, If ye love me | 4 | 99 · 82, 70 · 46, 50 · 37, 42 · 30 | 70% | 7% |
+| Bach, O Haupt voll Blut und Wunden | 4 | 98 · 89, 86 · 79, 77 · 58, 86 · 65 | 90% | 59% |
+| Bach, BWV 269 | 4 | 90 · 80, 84 · 78, 82 · 65, 83 · 71 | 86% | 70% |
+| Bach, BWV 347 | 4 | 90 · 81, 69 · 58, 72 · 54, 85 · 78 | 78% | 51% |
+| Gibbons, The Silver Swan | 5 | 59 · 52, 48 · 39, 32 · 16, 30 · 25, 51 · 41 | 47% | 17% |
+| Morley, O Mistress Mine (sung line over a plucked keyboard part, mono tracker) | 1 | 99 · 87 (alone 100 · 100) | | |
+
+"Chord names" is the share of time Trace's name for the chord is the score's; "voicings", the share where
+every pitch is the score's to the nearest semitone. With drums under them (`--drums 0.6`) the chorales drop to
+54 to 86 within 50 per voice and 55 to 67% of chord names, and the five-part Gibbons falls apart (0 to 50).
+Played as reeds (`--kind sax`) the chorales stay about the same; Tallis's upper voices fall to 42 and 33.
+
+What that says: the bass is found nearly always; in the chorales, inner and upper voices are mostly right, and
+chord names hold three times out of four or better. Tallis is harder than Bach because his alto and soprano
+sit within a few notes of each other and cross, and the voices are kept in register order. Five voices from
+real writing are where the sax section was: about half. Score in hand, these are the cases to work on.
+
 ### What it hasn't heard yet
 
-No real solo voice and no real electric bass: VCSL and VSCO 2 CE have neither, and no recording with a known
-pitch curve was within reach here. Those need your recordings and your ears (see below).
+No recording of a real solo voice or vocal ensemble with a known pitch curve: none that is public domain or
+CC0 was found (Dagstuhl ChoirSet and VocalSet are CC BY). The test corpus lists public-domain recordings to
+listen to and trace without a known answer, fetched on a Mac (`node tools/test-corpus.mjs fetch --mac`): the
+U.S. Navy Band Sea Chanters singing *Eternal Father* a cappella (a modern, clean choir), the Peerless and
+Columbia quartets (1914, 1905), the Six Brown Brothers' saxophone sextet (1914), the U.S. Army Chorus, and an
+1894 solo voice. Your own recordings and your ears are still the real test (see below).
 
 ## Choices kept open
 
@@ -251,7 +296,7 @@ a voice traced wrong, not from the naming.
 
 The package is CC0, written here with no outside code. The benchmark is synthesised, so it carries no
 licence question. pYIN is a published method; librosa (ISC) is only used, optionally, to compare.
-Recordings used for tests stay outside the repository.
+Recordings used for tests stay outside the repository, except four short CC0 bass notes and six small CC0 score files in the test corpus (`packages/fieldwork/sources/test-corpus/`).
 
 ## Several voices, the first way (frame by frame)
 
