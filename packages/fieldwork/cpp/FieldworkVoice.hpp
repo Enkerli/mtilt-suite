@@ -339,8 +339,8 @@ private:
             if (haveShape) hdb = sh[k - 1];
             else for (int i = 0; i < nz; ++i) {
                 const Zone& z = *zones[i].z; const double w = zones[i].w;
-                const double kz = fk / midiHz(z.pitch), far = std::min(1.0, std::fabs(v.pitch - z.pitch) / 12);
-                const double kk = k + (kz - k) * far;
+                const double kz = fk / midiHz(z.pitch), away = std::min(1.0, std::fabs(v.pitch - z.pitch) / 12);   // not "far": a macro on Windows
+                const double kk = k + (kz - k) * away;
                 hdb += w * (sampleHarm(z.harm, kk, false) + sampleHarm(z.attackDelta, kk, true) * attackBlend
                        + (struck && ! z.harmDecay.empty() ? sampleHarm(z.harmDecay, kk, true) * std::max(0.0, v.t - attack) : 0));
             }
