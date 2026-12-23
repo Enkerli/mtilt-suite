@@ -4,7 +4,7 @@
  * trace: pitch curves from recordings, from the command line.
  *
  *   trace <file.wav> [--preset any|voice|bass|sax|lead] [--fmin Hz] [--fmax Hz]
- *         [--out <base>] [--csv] [--json] [--mid] [--svg] [--bend 12]
+ *         [--out <base>] [--csv] [--json] [--mid] [--svg] [--one-channel [--bend 12]]
  *   trace voices <file.wav> --voices 2|3|4 [--fmin Hz] [--fmax Hz] [--out <base>]
  *                            several lines at once, lowest first (an experiment: docs/TRACE.md)
  *   trace bench              the synthetic benchmark (tools/compare.mjs)
@@ -12,13 +12,18 @@
  *
  * With no format flags it writes all four beside the input (<base>.trace.csv,
  * .trace.json, .trace.mid, .trace.svg) and prints a short description.
+ *
+ * The MIDI file is MPE: a member channel per note, bending ±48 semitones, the
+ * form Vane, Clair and Menagerie play (any MPE synth does). --one-channel
+ * writes the older form instead: one channel, the bend range from --bend.
  */
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { basename, join, dirname, resolve } from "node:path";
 import { readWav, mixDown, writeWav } from "./wav.js";
 import { track, runs, PRESETS } from "./track.js";
 import { vibrato, range } from "./describe.js";
-import { toCsv, toJson, toMidi, toSvg, toMidiVoices, toCsvVoices } from "./export.js";
+import { toCsv, toJson, toMidi, toMpe, toSvg, toMidiVoices, toCsvVoices } from "./export.js";
+import { toNotes } from "./notes.js";
 import { trackPoly } from "./poly.js";
 import { scenes, render, choir } from "./bench.js";
 
@@ -48,10 +53,10 @@ if (args[0] === "bench") {
   const { voices } = trackPoly(x, sampleRate, o);
   const base = opt("--out", join(dirname(resolve(file)), basename(file).replace(/\.wav$/i, "")));
   writeFileSync(`${base}.voices.csv`, toCsvVoices(voices));
-  writeFileSync(`${base}.voices.mid`, toMidiVoices(voices, { bendRange: Number(opt("--bend", 12)) }));
+  writeFileSync(`${base}.voices.mid`, flag("--one-channel") ? toMidiVoices(voices, { bendRange: Number(opt("--bend", 12)) }) : toMpe(voices));
   console.log(`${basename(file)}: ${o.voices} voices traced in ${((Date.now() - t0) / 1000).toFixed(1)} s`);
   voices.forEach((v, i) => { const rg = range(v); console.log(`  voice ${i + 1}: ${rg ? `${name(rg.low)} to ${name(rg.high)}` : "not found"}`); });
-  console.log(`  wrote ${base}.voices.csv and ${base}.voices.mid (a channel per voice, lowest first)`);
+  console.log(`  wrote ${base}.voices.csv and ${base}.voices.mid (${flag("--one-channel") ? "a channel per voice, lowest first" : "MPE, a channel per note"})`);
 } else if (args[0] === "demo") {
   const folder = args[1] ?? "trace-demo";
   mkdirSync(folder, { recursive: true });
@@ -85,12 +90,13 @@ if (args[0] === "bench") {
   const wrote = [];
   if (want("--csv")) { writeFileSync(`${base}.trace.csv`, toCsv(curve)); wrote.push(`${base}.trace.csv`); }
   if (want("--json")) { writeFileSync(`${base}.trace.json`, toJson(curve, { source: basename(file), preset })); wrote.push(`${base}.trace.json`); }
-  if (want("--mid")) { writeFileSync(`${base}.trace.mid`, toMidi(curve, { bendRange: Number(opt("--bend", 12)) })); wrote.push(`${base}.trace.mid`); }
+  if (want("--mid")) { writeFileSync(`${base}.trace.mid`, flag("--one-channel") ? toMidi(curve, { bendRange: Number(opt("--bend", 12)) }) : toMpe(curve)); wrote.push(`${base}.trace.mid`); }
   if (want("--svg")) { writeFileSync(`${base}.trace.svg`, toSvg(curve, { title: basename(file) })); wrote.push(`${base}.trace.svg`); }
   const rg = range(curve), vib = vibrato(curve), rs = runs(curve);
   console.log(`${basename(file)}: ${(x.length / sampleRate).toFixed(1)} s traced in ${((Date.now() - t0) / 1000).toFixed(1)} s`);
   if (rg) console.log(`  ${rs.length} phrase${rs.length === 1 ? "" : "s"}, from ${name(rg.low)} to ${name(rg.high)}, centred on ${name(rg.middle)}`);
   else console.log("  nothing pitched found (try another --preset, or --fmin/--fmax)");
   if (vib) console.log(`  clearest vibrato: ${vib.rate.toFixed(1)} Hz, about ±${vib.depth.toFixed(0)} cents`);
+  if (rg) console.log(`  ${toNotes(curve).length} notes for a synth (where it steps or re-attacks; the bends keep every cent)`);
   for (const w of wrote) console.log(`  wrote ${w}`);
 }
