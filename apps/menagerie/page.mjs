@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: CC0-1.0
 // Menagerie's page: play any engine, see its settings, morph, breed, drift, and model a recording.
+// startPage() runs it. In the browser (page.js) the sound is an AudioWorklet (worklet.js), the slow work a module
+// Worker (work.js) and files the browser's own; the plugin and the app (plugins/menagerie-dpf/page/main.mjs) give it
+// their own: the C++ engines through the shell, the same worker built in, and the shell's dialogs.
 import { ENGINES, getEngine } from "../../packages/menagerie/src/engines/index.js";
 import { fill, toUnit, fromUnit } from "../../packages/menagerie/src/engine.js";
 import { makePreset, inherit } from "../../packages/menagerie/src/preset.js";
@@ -8,28 +11,49 @@ import { mutate, nextGeneration } from "../../packages/menagerie/src/evolve.js";
 import { stateAt } from "../../packages/menagerie/src/morph.js";
 
 const $ = (id) => document.getElementById(id);
-let ac = null, node = null, worker = null;
+let ac = null, port = null, worker = null, chosenAudio = null;
 let current = makePreset({ engine: "fm", params: getEngine("fm").presets.Bell, name: "FM: Bell" });
 let A = null, B = null, plan = null, family = [], octave = 0;
 
+// ── Where the sound, the slow work and files come from ────────────────────────
+const browser = {
+  /** The sound: worklet.js's messages in, its answers to onMessage. */
+  async connect(onMessage) {
+    ac = new AudioContext();
+    await ac.audioWorklet.addModule(new URL("./worklet.js", import.meta.url));
+    const node = new AudioWorkletNode(ac, "menagerie-voice", { outputChannelCount: [2] });
+    node.connect(ac.destination);
+    node.port.onmessage = (e) => onMessage(e.data);
+    return { post: (m) => post(m) };
+  },
+  worker: () => new Worker(new URL("./work.js", import.meta.url), { type: "module" }),
+  saveText(name, text) {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([text], { type: "application/json" }));
+    a.download = name; a.click();
+  },
+  pickFile: null, // the page's own file inputs
+  midi: true,     // WebMIDI; a plugin hears its host's MIDI instead
+};
+let env = browser, starting = null;
+
 // ── Sound ───────────────────────────────────────────────────────────────────
-async function start() {
-  if (ac) return;
-  ac = new AudioContext();
-  await ac.audioWorklet.addModule(new URL("./worklet.js", import.meta.url));
-  node = new AudioWorkletNode(ac, "menagerie-voice", { outputChannelCount: [2] });
-  node.connect(ac.destination);
-  node.port.onmessage = (e) => {
-    if (e.data.t !== undefined) { $("morphT").value = e.data.t; showT(); }
-    if (e.data.params) load(makePreset({ engine: current.engine, params: e.data.params, name: `${current.name.replace(/ \(wandered\)$/, "")} (wandered)`, ...inherit([current]), assets: current.assets, lineage: { op: "drifted", parents: [current.id] } }));
-  };
-  $("start").textContent = "Sound on"; $("start").disabled = true;
-  send();
-  connectMidi();
+function start() {
+  starting ??= (async () => {
+    port = await env.connect((m) => {
+      if (m.t !== undefined) { $("morphT").value = m.t; showT(); }
+      if (m.params) load(makePreset({ engine: current.engine, params: m.params, name: `${current.name.replace(/ \(wandered\)$/, "")} (wandered)`, ...inherit([current]), assets: current.assets, lineage: { op: "drifted", parents: [current.id] } }));
+    });
+    $("start").textContent = "Sound on"; $("start").disabled = true;
+    send();
+    if (env.midi) connectMidi();
+  })();
+  return starting;
 }
-function send(extra = {}) { if (node) node.port.postMessage({ preset: current, drift: $("drift").checked ? driftOpts() : null, ...extra }); }
+const post = (m) => port?.post(m);
+function send(extra = {}) { post({ preset: current, drift: $("drift").checked ? driftOpts() : null, ...extra }); }
 const driftOpts = () => ({ width: Number($("driftWidth").value), rate: Number($("driftRate").value) });
-const midi = (d) => node?.port.postMessage({ midi: d });
+const midi = (d) => post({ midi: d });
 
 // ── Choosing a sound ────────────────────────────────────────────────────────
 function fillEngines() {
@@ -78,7 +102,7 @@ function drawSettings() {
     const v = ev.target.tagName === "SELECT" ? Number(ev.target.value) : fromUnit(q, Number(ev.target.value));
     if (ev.target.tagName !== "SELECT") ev.target.setAttribute("aria-valuetext", fmt(v));
     current = { ...current, params: { ...current.params, [id]: v }, lineage: { op: "edited", parents: [current.id] } };
-    node?.port.postMessage({ params: fill(e, current.params) });
+    post({ params: fill(e, current.params) });
   };
   box.onchange = () => words();
 }
@@ -120,22 +144,25 @@ async function connectMidi() {
 }
 
 $("start").onclick = start;
-$("panic").onclick = () => node?.port.postMessage({ stop: true });
+$("panic").onclick = () => post({ stop: true });
 const PHRASE = [0, 4, 7, 12, 7, 4, 0].map((d, i) => [{ t: i * 0.3, midi: [0x90, 60 + d, 80 + i * 5] }, { t: i * 0.3 + 0.26, midi: [0x80, 60 + d, 0] }]).flat()
   .concat([{ t: 2.2, midi: [0x90, 48, 90] }, { t: 2.2, midi: [0x90, 64, 80] }, { t: 2.2, midi: [0x90, 67, 80] }, { t: 3.8, midi: [0x80, 48, 0] }, { t: 3.8, midi: [0x80, 64, 0] }, { t: 3.8, midi: [0x80, 67, 0] }]);
-$("phrase").onclick = async () => { await start(); node.port.postMessage({ schedule: PHRASE }); };
-for (const id of ["drift", "driftWidth", "driftRate"]) $(id).onchange = () => node?.port.postMessage({ drift: $("drift").checked ? driftOpts() : null });
-$("keepDrift").onclick = () => node?.port.postMessage({ report: true }); // the worklet answers with where the sound has wandered to
+$("phrase").onclick = async () => { await start(); post({ schedule: PHRASE }); };
+for (const id of ["drift", "driftWidth", "driftRate"]) $(id).onchange = () => post({ drift: $("drift").checked ? driftOpts() : null });
+$("keepDrift").onclick = () => post({ report: true }); // the worklet answers with where the sound has wandered to
 
 // ── Save and open ───────────────────────────────────────────────────────────
 $("save").onclick = () => {
   const p = makePreset({ ...current, params: current.params, sources: current.sources, lineage: current.lineage });
   const keep = p.assets?.samples ? { ...p, assets: { ...p.assets, samples: p.assets.samples.map(({ data, ...z }) => z) } } : p;
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(new Blob([JSON.stringify(keep, null, 2)], { type: "application/json" }));
-  a.download = `${p.name.replace(/[^\w -]+/g, "").trim() || "preset"}.preset.json`; a.click();
+  env.saveText(`${p.name.replace(/[^\w -]+/g, "").trim() || "preset"}.preset.json`, JSON.stringify(keep, null, 2));
 };
-$("open").onchange = async () => { const f = $("open").files[0]; if (!f) return; const x = JSON.parse(await f.text()); load(makePreset(x.payload ?? x)); };
+const openPreset = async (f) => { const x = JSON.parse(await f.text()); load(makePreset(x.payload ?? x)); };
+$("open").onchange = () => { const f = $("open").files[0]; if (f) openPreset(f); };
+// where the shell has its own dialogs, the file inputs ask it instead
+$("open").onclick = (e) => { if (env.pickFile) { e.preventDefault(); env.pickFile("*.json", openPreset); } };
+$("audio").onclick = (e) => { if (env.pickFile) { e.preventDefault(); env.pickFile("*.wav;*.aif;*.aiff;*.flac;*.m4a;*.mp3;*.ogg;*.caf", (f) => { chosenAudio = f; $("matchStatus").textContent = `Chosen: ${f.name}`; }); } };
+$("audio").onchange = () => { chosenAudio = null; };
 
 // ── Morph ───────────────────────────────────────────────────────────────────
 $("keepA").onclick = () => { A = { ...current, params: fill(getEngine(current.engine), current.params) }; $("nameA").textContent = `A: ${A.name}`; };
@@ -144,7 +171,7 @@ function showT() { $("morphOut").textContent = `${Math.round($("morphT").value *
 $("buildMorph").onclick = async () => {
   if (!A || !B) { $("morphStatus").textContent = "Keep a sound as A and another as B first."; return; }
   await start();
-  const ready = (p) => { plan = p; $("morphT").disabled = $("holdChord").disabled = $("morphToPlay").disabled = false; node.port.postMessage({ plan, t: Number($("morphT").value) }); };
+  const ready = (p) => { plan = p; $("morphT").disabled = $("holdChord").disabled = $("morphToPlay").disabled = false; post({ plan, t: Number($("morphT").value) }); };
   if (A.engine === B.engine) { ready({ kind: "glide", a: A, b: B }); $("morphStatus").textContent = `A glide on ${getEngine(A.engine).name}. Move the slider or the mod wheel.`; return; }
   $("morphStatus").textContent = `Teaching ${getEngine(B.engine).name} to sound like ${A.name}…`;
   useWorker((m) => {
@@ -153,7 +180,7 @@ $("buildMorph").onclick = async () => {
     if (m.error) { $("morphStatus").textContent = m.error; return true; }
   }).postMessage({ bridge: { from: A, to: B.engine, budget: 40 } });
 };
-$("morphT").oninput = () => { showT(); node?.port.postMessage({ t: Number($("morphT").value) }); };
+$("morphT").oninput = () => { showT(); post({ t: Number($("morphT").value) }); };
 let held = false;
 $("holdChord").onclick = () => {
   held = !held; for (const n of [55, 60, 64]) midi(held ? [0x90, n, 90] : [0x80, n, 0]);
@@ -174,7 +201,7 @@ function drawFamily() {
     c.innerHTML = `<p><b>${f.preset.name}</b></p><p class="note">${getEngine(f.preset.engine).name} · ${f.preset.lineage?.op ?? "made"}</p><p class="note">${d.standouts.slice(0, 2).join("; ")}</p>
       <div class="row"><button data-play>Play</button><button data-use>Use</button></div>
       <div class="row stars" role="group" aria-label="Stars for ${f.preset.name}">${[1, 2, 3, 4, 5].map((s) => `<button data-star="${s}" aria-pressed="${f.stars === s}" aria-label="${s} star${s > 1 ? "s" : ""}">${s}★</button>`).join("")}</div>`;
-    c.querySelector("[data-play]").onclick = async () => { await start(); current = f.preset; send(); node.port.postMessage({ schedule: PHRASE }); };
+    c.querySelector("[data-play]").onclick = async () => { await start(); current = f.preset; send(); post({ schedule: PHRASE }); };
     c.querySelector("[data-use]").onclick = () => load(f.preset);
     c.querySelectorAll("[data-star]").forEach((b) => { b.onclick = () => { f.stars = Number(b.dataset.star); drawFamily(); }; });
     $("cards").append(c);
@@ -195,12 +222,12 @@ $("nextGen").onclick = () => {
 // ── Model a recording ───────────────────────────────────────────────────────
 function useWorker(onMessage) {
   worker?.terminate();
-  worker = new Worker(new URL("./work.js", import.meta.url), { type: "module" });
+  worker = env.worker();
   worker.onmessage = (e) => { if (onMessage(e.data)) { worker.terminate(); worker = null; } };
   return worker;
 }
 $("match").onclick = async () => {
-  const f = $("audio").files[0];
+  const f = chosenAudio ?? $("audio").files[0];
   if (!f) { $("matchStatus").textContent = "Choose a recording first."; return; }
   const tmp = new OfflineAudioContext(1, 1, 44100), buf = await tmp.decodeAudioData(await f.arrayBuffer());
   const mono = new Float32Array(buf.length);
@@ -230,4 +257,26 @@ $("match").onclick = async () => {
   }).postMessage({ match: { samples: mono, sampleRate: buf.sampleRate, note: $("note").value === "" ? null : Number($("note").value), label: f.name.replace(/\.[^.]+$/, ""), sources, budget } });
 };
 
-fillEngines(); drawSettings(); drawKeys(); words();
+/**
+ * Run the page. what: { connect, worker, saveText, pickFile, midi } to replace the browser's (see `browser`).
+ * Returns what a shell needs to bring a session back: load(preset), drift(opts | null) and morph(plan, t).
+ */
+export function startPage(what = {}) {
+  env = { ...browser, ...what };
+  fillEngines(); drawSettings(); drawKeys(); words();
+  return {
+    load: (preset) => load(makePreset(preset)),
+    drift(opts) {
+      $("drift").checked = Boolean(opts);
+      if (opts) { $("driftWidth").value = opts.width; $("driftRate").value = opts.rate; }
+    },
+    async morph(p, t = 0) {
+      A = p.a; B = p.b; plan = p;
+      $("nameA").textContent = `A: ${A.name}`; $("nameB").textContent = `B: ${B.name}`;
+      $("morphT").value = t; showT();
+      $("morphT").disabled = $("holdChord").disabled = $("morphToPlay").disabled = false;
+      await start(); post({ plan, t });
+    },
+    start,
+  };
+}
