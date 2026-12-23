@@ -1,0 +1,24 @@
+{
+  "format": 1,
+  "name": "Menagerie",
+  "author": "Alex",
+  "summary": "Fifteen synth engines behind one voice, with drift: FM, additive, wavetable, physical models and more",
+  "tags": [
+    "instrument",
+    "synth"
+  ],
+  "devices": [
+    "cardenza"
+  ],
+  "source": "https://github.com/Enkerli/mtilt-suite",
+  "license": "CC0-1.0",
+  "publish_source": false,
+  "publish": {
+    "channel": "stable",
+    "bins": {
+      "cardenza": "build/menagerie.bin"
+    },
+    "notes_file": "CHANGELOG.md",
+    "description_file": "docs/description.md"
+  }
+}
