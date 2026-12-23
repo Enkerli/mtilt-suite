@@ -1,6 +1,7 @@
 {
   "format": 1,
   "name": "Vane",
+  "code": "F2FMFQ",
   "author": "Alex",
   "summary": "A wind instrument model with breath: a reed, a cone, a mouth and a room, played one note at a time",
   "tags": [
