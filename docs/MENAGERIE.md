@@ -158,4 +158,4 @@ Presets go to `~/Music/MTILT/Menagerie/presets/open` or `…/private`. The page:
 - **The matcher's reach.** Fits are "same family" on real recordings, not "sounds alike". Next: modes and peaks read from the recording, hybrid attacks, a guesser trained on each engine's renders to start the search (as on Vane's `local-model/from-research`), and fits across more notes and loudnesses at once.
 - **Patterns from the open corpus.** The pattern side reads MIDI files with licence flags; reading Fieldwork's `symbolic.jsonl` and PDMX lines directly, and morphing with the score-lines model's own sense of a line, come next.
 - **Cross-engine breeding on the page** mutates instead of bridging, to keep the page quick; the command line bridges.
-- **The icon.** A working icon (a line that is a sine, then a saw, then a square, with a violet dot) is in use; two other drafts wait in `packages/ui/tools/icon-drafts/`.
+- **The icon.** Four tiles, four kinds of sound (sine, saw, square, a struck decay), one in violet: Alex picked it on 2026-12-23 of three drafts; the other two stay in `packages/ui/tools/icon-drafts/`.

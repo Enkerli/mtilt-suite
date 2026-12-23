@@ -44,7 +44,7 @@ computer's own audio device. The guide to the piece is [docs/FIELDWORK.md](../..
 
 Identity, which never changes once a project has saved it: CLAP `com.enkerli.fieldwork`, AU `aumu` `Fldw`
 `Enke`, bundle id `com.enkerli.fieldwork`. The icon is `packages/ui/icons/fieldwork.svg` (made by
-`packages/ui/tools/make-icons.mjs`), full-bleed in `Resources/icon.png` and the iPad's asset catalogue.
+`packages/ui/tools/make-icons.mjs`), rounded with clear corners in `Resources/icon.png` (the Mac app, like Consort's) and full-bleed in the iPad's asset catalogue.
 
 ## Building
 
