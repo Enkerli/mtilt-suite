@@ -65,6 +65,18 @@
       "names": "as they sound (named-notes --middle-c C4)"
     },
     {
+      "id": "bass-excerpts",
+      "title": "Four real bass notes, the first 0.9 s of each (Growlybass E1, Swagbass E♭1, F♯2, A2), kept here for tests",
+      "kind": "notes",
+      "for": [
+        "trace:bass"
+      ],
+      "licence": "CC0-1.0",
+      "evidence": "Cut from Growlybass (commit 4f48326) and Swagbass (commit 9d10fca), whose LICENSE files are CC0 1.0 (read 2026-12-23). Mono, low-passed and halved to 22.05 kHz, faded out, normalised; named by the note that sounds (middle C = C4).",
+      "file": "test-corpus/notes",
+      "made": "from sustain/e2_f_rr1, notes/eb2_f_rr1, notes/gb3_f_rr1, notes/a3_f_rr1"
+    },
+    {
       "id": "vcsl-tenor-sax",
       "title": "VCSL tenor saxophone, non-vibrato and vibrato notes (CC0)",
       "kind": "notes",
