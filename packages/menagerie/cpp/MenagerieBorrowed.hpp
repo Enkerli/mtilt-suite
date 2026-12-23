@@ -26,15 +26,15 @@ namespace borrowed {
 /** Clair, one note at a time (a voice of the host), with its seventeen controls in clair.ts's order. */
 struct ClairVoice : Voice {
     ::clair::Synth s; float l[128] = {}, r[128] = {}; int n = -1; bool on = false;
-    explicit ClairVoice(double sr) { s.setSampleRate(sr, 3); }
-    void setParams(const double* p) override { ::clair::Patch q; for (int i = 0; i < ::clair::Patch::kCount; i++) q.begin()[i] = p[i]; s.setPatch(q); }
-    void noteOn(double note, double vel, bool legato) override {
+    explicit ClairVoice(real sr) { s.setSampleRate(sr, 3); }
+    void setParams(const real* p) override { ::clair::Patch q; for (int i = 0; i < ::clair::Patch::kCount; i++) q.begin()[i] = p[i]; s.setPatch(q); }
+    void noteOn(real note, real vel, bool legato) override {
         if (n >= 0 && !legato) send(0x80, n, 64);
         s.setLegato(legato); n = int(jsRound(note)); on = true;
         send(0x90, n, std::max(1, int(jsRound(vel * 127))));
     }
     void noteOff() override { if (n >= 0) send(0x80, n, 64); on = false; }
-    void setExpr(int which, double v) override {
+    void setExpr(int which, real v) override {
         if (which == kPress) send(0xd0, int(jsRound(v * 127)), 0);
         else if (which == kMod) send(0xb0, 74, int(jsRound(64 + v * 63)));
         else { const int b = int(jsRound(8192 + (v / 2) * 8191)); send(0xe0, b & 127, (b >> 7) & 127); }
@@ -45,7 +45,7 @@ struct ClairVoice : Voice {
         for (int at = from; at < to; at += 128) {
             const int k = std::min(128, to - at);
             s.render(l, r, uint32_t(k));
-            for (int i = 0; i < k; i++) out[at + i] += (double(l[i]) + r[i]) * 1.2;
+            for (int i = 0; i < k; i++) out[at + i] += (real(l[i]) + real(r[i])) * 1.2;
         }
     }
     void send(int a, int b, int c) { const uint8_t m[3] = { uint8_t(a), uint8_t(b), uint8_t(c) }; s.midi(m, 3); }
@@ -54,28 +54,28 @@ struct ClairVoice : Voice {
 /** A Fieldwork study, with its six controls (−1 to 1). */
 struct StudyVoice : Voice {
     std::unique_ptr<::fieldwork::Synth> s; int n = -1; bool on = false; bool has = false;
-    explicit StudyVoice(double sr) : s(new ::fieldwork::Synth(sr)) {}
+    explicit StudyVoice(real sr) : s(new ::fieldwork::Synth(sr)) {}
     void setAssets(const Assets* a) override {
         if (a && a->study) { s->load(new ::fieldwork::Study(*static_cast<const ::fieldwork::Study*>(a->study))); has = true; }
     }
-    void setParams(const double* p) override {
+    void setParams(const real* p) override {
         static const char* const names[6] = { "brightness", "breath", "attack", "release", "vibrato", "stretch" };
         for (int i = 0; i < 6; i++) s->setControl(names[i], p[i]);
     }
-    void noteOn(double note, double vel, bool legato) override {
+    void noteOn(real note, real vel, bool legato) override {
         if (!has) return;
         if (n >= 0 && !legato) s->noteOff(n);
         s->legato = legato; n = int(jsRound(note)); on = true;
         s->noteOn(n, std::max(1, int(jsRound(vel * 127))));
     }
     void noteOff() override { if (n >= 0 && has) s->noteOff(n); on = false; }
-    void setExpr(int which, double v) override { if (which == kPress) s->expression = v; else if (which == kMod) s->mod = v; else s->bend = v; }
+    void setExpr(int which, real v) override { if (which == kPress) s->expression = v; else if (which == kMod) s->mod = v; else s->bend = v; }
     bool active() const override { return on; }   // a study's tail is short; the host keeps rendering while the note is held
     bool isOn() const override { return on; }
     void render(float* out, int from, int to) override { if (has) s->render(out, from, to); }
 };
 
-inline Voice* make(int engine, double sr) {
+inline Voice* make(int engine, real sr) {
     const char* id = kEngines[engine].id;
     if (!std::strcmp(id, "clair")) return new ClairVoice(sr);
     if (!std::strcmp(id, "study")) return new StudyVoice(sr);
