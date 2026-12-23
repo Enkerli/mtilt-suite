@@ -2,6 +2,7 @@ Menagerie turns the Cardenza into fifteen synths in one: subtractive, FM, additi
 
 ## Features
 - Fifteen engines and their presets, two keys away
+- Up to six voices, on both cores
 - Drift: a held sound wanders slowly around its settings
 - Play on the keys as an isomorphic grid: every chord and scale has the same shape in any key
 - USB MIDI in: pressure, mod and bend; bank select picks the engine, program change the preset

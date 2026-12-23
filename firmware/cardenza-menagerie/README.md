@@ -26,8 +26,32 @@ Everything is CC0 (`LICENSE`).
 | HOME | the system menu (the HAL's) |
 
 USB MIDI: notes, CC1 mod, CC2 or CC11 and channel pressure as pressure, bend; CC0 picks the engine by its number
-(the page's order, 0 subtractive to 14 Clair), program change the engine's preset. Six voices, one core. With an SD
+(the page's order, 0 subtractive to 14 Clair), program change the engine's preset. With an SD
 card, the engine, preset, octave, velocity and drift are kept in `/sdcard/Apps/menagerie/Settings/app.cfg`.
+
+## Voices, and what it takes to fit
+
+Each sound runs on both cores: two hosts of the same engine, one rendered by the audio task on core 1 and one by a
+partner task on core 0 at the same time, each new note going to the one holding fewer. How many voices depends on
+what one costs (`VoicesFor` in `main/main.cpp`), chosen for a worst block under about 90% of its 2.9 ms with six-note
+chords and drift on:
+
+| Voices | Engines |
+| --- | --- |
+| 6 | subtractive, FM, phase distortion, formant, Karplus-Strong, modal, waveguide, PCM |
+| 5 | wavetable, wavesequence, wavefolding |
+| 4 | Clair |
+| 3 | vector |
+| 2 | additive (16 partials at most, not 48), granular (8 grains overlapping at most) |
+
+What made it fit, all in this folder (the engines' headers are untouched):
+
+- `main/fastmath.c` takes over `sinf`, `cosf`, `expf`, `powf`, `fmodf`, `floorf` and the like through the linker's
+  `--wrap`: newlib's are exact and cost hundreds of cycles, called for every sample. These are good to about 1e-6.
+- `-fno-threadsafe-statics`: the wavetables are a function static read for every sample, and its guard took a lock
+  each time. `mg::prepare()` builds them in `app_main`, before the audio starts.
+- Drift walks on the keys' task, not the audio task: the settings' ranges are doubles, which this FPU lacks.
+- All of `main` runs from IRAM (`main/linker.lf`), the screen's frame lives in PSRAM.
 
 ## Build
 
@@ -50,4 +74,5 @@ python3 ../cardenza-clair/components/CardenzaHAL/tools/cardenza.py build    # bu
 ```
 
 Once a minute the log says what the engine costs (`dsp …%`, the share of a 2.9 ms block); the screen shows it too.
-Nobody has played it on a Cardenza yet: the heavier engines (additive, granular, waveguide) may need fewer voices.
+When a sound is replaced, a `cost:` line gives what it took while it sounded: the mean and worst block, and each
+core's own share.
