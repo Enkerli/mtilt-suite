@@ -121,7 +121,7 @@ export class StudySynth {
     } else this.held.push(n);
     let v = this.voices.find((x) => !x.active) ?? this.voices.reduce((a, b) => (a.level < b.level ? a : b));
     v.active = true; v.released = false; v.note = n; v.pitch = n; v.from = n; v.glideT = 1e9; v.vel = vel;
-    v.t = 0; v.relT = 0; v.relLevel = 1; v.level = 0; v.blip = 1e9; v.vibPhase = 0; v.slurred = false;
+    v.t = 0; v.relT = 0; v.relLevel = 1; v.level = 0; v.blip = 1e9; v.vibPhase = 0; v.slurred = false; v.env = 0;
     v.scoop = st.scoop?.cents ?? 0;
     for (let k = 0; k < MAXH; k++) { v.re[k] = 1; v.im[k] = 0; v.amp[k] = 0; }
     v.bandAmp.fill(0);
