@@ -30,6 +30,9 @@ change). They are in the kit if they're wanted later.
 - **Take Player** (`docs/excerpts/player.js`): the sketch of a take that has MIDI and no recorded sound.
 - **Consort** (`apps/arranger/src/audio.js`): the page's preview sound in a browser.
 - **MIDIcurator** (`apps/MIDIcurator/src/lib/playback.ts`): the preview of a clip in a browser.
+- **Vane** (the plugin, Enkerli/Vane `Source/Synth/ClairPack.h`): a sound source beside WindCore, from
+  `cpp/Clair.hpp` here (Vane's build finds it in this checkout, as it finds its page); its controls are on
+  Vane's page (`apps/vane/index.html`, MODEL_INFO.Clair) and its six sounds are Vane presets.
 
 Each keeps its old voice as the fallback where the browser has no AudioWorklet.
 

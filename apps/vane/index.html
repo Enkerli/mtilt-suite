@@ -1460,6 +1460,41 @@ function noteSeen(){ const m=state.meters; let changed=[];
 const REED_SAYS={
   MiniSax:'MiniSax: Vane\'s first reed and bore model. Breath blows the reed directly: dynamics, subtone and rearticulation come from the model, with no VCA routing needed.',
   WindCore:'WindCore (the default reed): a reed, cone and mouth model with character controls. Breath blows the reed directly, with no VCA routing needed.'};
+// Clair (Vane Source/Synth/ClairPack.h): the suite's Clair EP (packages/clair) as a sound source, in every plugin
+// build. Its seventeen numbers, with the kit's ranges; the defaults are Clearwater, the kit's first sound. Keys
+// match the plugin's panel keys (ClairBody ... ClairTrim). This browser version has no Clair: the plugin's own
+// model list (reedModels) is what offers it.
+const CLAIR_CTL={
+  ClairBody:['Body','thin','round','How much of the round body tone (the 2:1 pair) sounds under the tine.'],
+  ClairBell:['Bell','soft','bell-like','How bright the tine is: how deep its phase modulation goes.'],
+  ClairRatio:['Tine ratio','low','high','Where the tine’s partial sits above the note. Whole numbers stay in tune; between them it turns metallic.'],
+  ClairStretch:['Stretch','true','stretched','Detunes the tine and the struck partial a little, as real tines are: from pure toward bell-like.'],
+  ClairStrike:['Strike','soft','hard','The short struck partial at the start of a note.'],
+  ClairDecay:['Decay','short','long','How long the body rings while the key is down.'],
+  ClairRing:['Ring','brief','long','How long the tine’s brightness lasts after the strike.'],
+  ClairSustain:['Sustain','fades','holds','How much tone stays while the key is held, once the decay has passed.'],
+  ClairRelease:['Release','damped','free','How long a note takes to stop after the key comes up.'],
+  ClairSpace:['Space','dry','roomy','Clair’s own small room. Vane’s Room comes after it.'],
+  ClairShimmer:['Shimmer','still','chorused','A slow chorus inside Clair’s room.'],
+  ClairTremolo:['Tremolo','none','deep','Stereo tremolo, as an electric piano’s amp gives.'],
+  ClairVelocity:['Velocity response','even','touchy','How much key velocity changes loudness and brightness.'],
+  ClairSlide:['Slide response','none','full','How much slide (CC74) opens the tone.'],
+  ClairPress:['Pressure response','none','full','How much pressure brightens a held note and keeps it sounding.'],
+  ClairBreath:['Breath response','none','full','How much a breath controller swells and sustains the sound. It acts once a breath controller has sent breath; until then Clair plays from the keys alone.'],
+  ClairTrim:['Level','quiet','loud','Clair’s own level, before Vane’s Output.'],
+};
+{ const pct=v=>Math.round(v*100)+'%', secs=v=>(v<1?v.toFixed(2):v.toFixed(1))+' s';
+  Object.assign(state.patch,{ ClairBody:0.49,ClairBell:0.61,ClairRatio:14,ClairStretch:0.18,ClairStrike:0.52,ClairDecay:3.1,ClairRing:0.55,
+    ClairRelease:0.34,ClairShimmer:0.32,ClairSpace:0.19,ClairTremolo:0.08,ClairSustain:0.06,ClairSlide:0.8,ClairPress:0.7,ClairBreath:0.5,
+    ClairVelocity:0.75,ClairTrim:1 });
+  Object.assign(RANGE,{ ClairBody:[0,1,.01],ClairBell:[0,1,.01],ClairRatio:[1,18,.01],ClairStretch:[0,1,.01],ClairStrike:[0,1,.01],
+    ClairDecay:[0.25,9,.01],ClairRing:[0.06,3,.01],ClairRelease:[0.04,2,.01],ClairShimmer:[0,1,.01],ClairSpace:[0,1,.01],ClairTremolo:[0,1,.01],
+    ClairSustain:[0,1,.01],ClairSlide:[0,1,.01],ClairPress:[0,1,.01],ClairBreath:[0,1,.01],ClairVelocity:[0,1,.01],ClairTrim:[0.2,1.5,.01] });
+  Object.assign(LOGK,{ ClairDecay:true, ClairRing:true, ClairRelease:true });
+  Object.assign(FMT,{ ClairBody:pct,ClairBell:pct,ClairStretch:pct,ClairStrike:pct,ClairShimmer:pct,ClairSpace:pct,ClairTremolo:pct,ClairSustain:pct,
+    ClairSlide:pct,ClairPress:pct,ClairBreath:pct,ClairVelocity:pct,ClairTrim:pct, ClairDecay:secs,ClairRing:secs,ClairRelease:secs,
+    ClairRatio:v=>(Math.abs(v-Math.round(v))<0.005?String(Math.round(v)):v.toFixed(2))+' : 1' });
+  REED_SAYS.Clair='Clair: the suite’s electric piano, sample-free. Keys strike it at their velocity; pressure, slide and a breath controller shape a held note. It keeps Vane’s tunings, mono legato (it slurs), unison and chords.'; }
 // A build with extra reed models (Vane Source/Synth/ReedModelPack.h) can run a script before this page's own
 // (its panel.js) that sets window.VANE_EXTRA: {patch, fmt, range, intKeys, says} for its models' controls,
 // plus window.VANE_MODEL_INFO, VANE_CHOICE and VANE_CTL (read where Play and Design are drawn).
@@ -3029,6 +3064,12 @@ const MODEL_INFO=Object.assign({
     groups:[{label:'Reed and bore',keys:['WgEmbouchure','WgReedStiff','WgReedAperture','WgBoreDamping','WgBellBright','WgConical','WgBreathNoise','WgGrowl']}] },
   WindCore:{ range:[30,99], main:['WindMouth','WindAir','WindBite','WindResponse'],
     groups:WIND.groups.map(g=>({label:g.label,hint:g.hint,keys:WIND.controls.filter(c=>c.group===g.id).map(c=>c.key)})) },
+  Clair:{ range:[21,108], main:['ClairBell','ClairBody','ClairStrike','ClairDecay'],
+    groups:[{label:'Tone',keys:['ClairBody','ClairBell','ClairRatio','ClairStretch','ClairStrike']},
+            {label:'Time',keys:['ClairDecay','ClairRing','ClairSustain','ClairRelease']},
+            {label:'Clair’s room',hint:'before Vane’s Room',keys:['ClairSpace','ClairShimmer','ClairTremolo']},
+            {label:'Touch',hint:'how keys, pressure, slide and breath play it',keys:['ClairVelocity','ClairSlide','ClairPress','ClairBreath']},
+            {label:'Level',keys:['ClairTrim']}] },
 }, window.VANE_MODEL_INFO||{});
 const WAVETABLE_KEYS=['Morph','PW','Fold','Inharm','Sync','Noise'];
 const modelName=()=>state.reedModels[reedModel()]||'WindCore';
@@ -3073,6 +3114,7 @@ const CHOICE={ Mode:['Filter mode',['Low-pass','Band-pass','High-pass']], NoiseT
   VowelMode:['Vowel filter mode',['Vowel','Wah']], SbMode:['Keyboard breath',['Off','Auto','Always']], UniVox:['Unison',['1','2','3','4','6']], UniMode:['Unison mode',['Detune','Chord']],
   GlideMode:['Portamento mode',['Time','Rate']], GlideCurve:['Portamento curve',['Lin','Exp','RC','Béz']], TrTrigger:['Sample trigger',['Always','Non-legato']],
   TrFilt:['Through the filter',['Off','On']], VoiceTongue:['Voice tongue',['Off','On']], VoicePitch:['Voice pitch',['Off','Notes','Follow']], VoiceMidiOut:['Voice MIDI out',['Off','On']] };
+Object.assign(CTL, CLAIR_CTL);   // Clair's controls (defined with its ranges, in the first script)
 // A build may add its own choices, control text and models before this script runs:
 // window.VANE_CHOICE {key:[label,[names]]}, window.VANE_CTL {key:{label,lo,hi,says}}, window.VANE_MODEL_INFO (above).
 Object.assign(CHOICE, window.VANE_CHOICE||{});
