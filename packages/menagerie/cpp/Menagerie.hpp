@@ -1026,6 +1026,10 @@ public:
         fPlan = plan; fA.setEngine(plan.engineA, sampleRate, voices); fB.setEngine(plan.engineB, sampleRate, voices);
         fScratch.assign(4096, 0.0f); setT(0);
     }
+    /** Off the audio thread: the recordings or study each side plays from (morph.js gives each host its preset's assets). */
+    void setAssets(const Assets* a, const Assets* b) { fA.setAssets(a); fB.setAssets(b); }
+    /** The longest block render() takes; longer ones go in pieces. */
+    static constexpr int kMaxBlock = 4096;
     void setT(double t) {
         t = clampd(t, 0, 1); fT = t;
         auto db = [](double x) { return std::pow(10.0, x / 20); };
@@ -1044,14 +1048,18 @@ public:
         }
     }
     double t() const { return fT; }
+    const MorphPlan& plan() const { return fPlan; }
     void noteOn(int n, double v) { fA.noteOn(n, v); if (fPlan.bridged) fB.noteOn(n, v); }
     void noteOff(int n) { fA.noteOff(n); fB.noteOff(n); }
     void setExpr(int k, double v) { fA.setExpr(k, v); fB.setExpr(k, v); }
     void allOff() { fA.allOff(); fB.allOff(); }
     void render(float* out, int from, int to) {
-        const int n = to - from; if (n <= 0 || n > int(fScratch.size())) return;
-        mix(fA, fGainA, out, from, n);
-        if (fPlan.bridged) mix(fB, fGainB, out, from, n);
+        for (int at = from; at < to; at += kMaxBlock) {
+            const int n = std::min(kMaxBlock, to - at);
+            if (n <= 0 || n > int(fScratch.size())) return;
+            mix(fA, fGainA, out, at, n);
+            if (fPlan.bridged) mix(fB, fGainB, out, at, n);
+        }
     }
 private:
     void mix(Host& h, double g, float* out, int from, int n) {
