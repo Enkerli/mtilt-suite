@@ -11,15 +11,20 @@ guide to the piece is [docs/MENAGERIE.md](../../docs/MENAGERIE.md).
 - **Plays every engine in C++** ([`packages/menagerie/cpp`](../../packages/menagerie/cpp), sample for sample the
   page's engines, checked by `packages/menagerie/cpp/native.test.js`): subtractive, FM, additive, wavetable,
   wavesequence, vector, phase distortion, wavefolding, formant, Karplus-Strong, modal, waveguide, PCM, granular,
-  and the two it borrows, Clair and Fieldwork studies, from their own headers. From the host's MIDI (CC1 mod,
-  CC2/CC11 and channel pressure as pressure, bend ±2), the page's keys and computer keyboard, all on the audio clock.
+  and the two it borrows, Clair and Fieldwork studies, from their own headers. From the host's MIDI, the page's
+  keys and computer keyboard, all on the audio clock.
+- **Plays them expressively** (`packages/menagerie/cpp/MenageriePlayer.hpp`): MPE (a note per channel, the zones
+  and bend ranges from MPE's own messages), breath from CC2/CC34, CC11 or channel pressure to loudness and tone,
+  poly, mono and legato with glide, the sustain pedal, and a tuning: an MTS-ESP master's when one runs
+  (`mts-esp/`), else the page's (built-in temperaments and equal steps, or a Scala file). Each preset comes with
+  how it plays; the page's *How it plays* changes it. See docs/MENAGERIE.md, "Playing it live".
 - **The page is the browser's** (apps/menagerie): settings by group, presets, *Model a recording* (a sound
   through the shell's dialog, matched in a worker built into the page), morph A to B (a bridge across engines),
   a family to breed with stars, drift and *Keep where it wandered*.
 - **Morph in the host.** One parameter, *Morph*, moves a loaded morph from A (0) to B (1), so a host can
   automate it; the mod wheel moves it too, as in the browser.
-- **Keeps it.** The preset (its recordings and study included) and the session (drift, and a morph's plan and
-  place) are the plugin's state, so a project opens with its sound, page closed or not. *Save preset…* goes
+- **Keeps it.** The preset (its recordings and study included) and the session (drift, a morph's plan and
+  place, the play settings, the controller's and the tuning) are the plugin's state, so a project opens with its sound, page closed or not. *Save preset…* goes
   through a save dialog.
 
 ## What it doesn't do yet
