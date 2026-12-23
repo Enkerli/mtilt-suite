@@ -39,12 +39,13 @@ directory, `apps/rnd-companion`, is the RND Companion plugin's UI and is not
 on Pages. The slugs above are checked against `scripts/sync-apps.mjs`'s
 `MANIFEST` by `npm run check-inventory`.
 
-## Packages (25, `@enkerli/*`, TypeScript/JS)
+## Packages (26, `@enkerli/*`, TypeScript/JS)
 
 | Package | One line (from its manifest) |
 |---|---|
 | theory | Zero-dependency music theory core: pitch classes, PCS, chords, voice leading, rhythm, notes over chords ([OVER_CHORD.md](OVER_CHORD.md)) |
 | ui | Design tokens + shared web components (browsers and JUCE WebViews) |
+| menagerie | Menagerie: sixteen synth engines behind one voice contract, a matcher that models a recording into presets on any engine (open or private), morphing across engines, breeding and drift; a header-only C++ port for plugins, Vane and boards (`apps/menagerie`, `plugins/menagerie-dpf`, `menagerie` command; MENAGERIE.md) |
 | midi | Standard MIDI File writing (promoted from MIDIcurator) |
 | webmidi | Shared real-time Web MIDI layer (wrapper over WEBMIDI.js) |
 | upi | Serpe's UPI rhythm engine: notation, generators, transforms, analysis |
