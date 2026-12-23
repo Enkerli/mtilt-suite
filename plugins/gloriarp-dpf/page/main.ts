@@ -9,7 +9,7 @@ import { createTransport, bindPlayKey } from "@enkerli/ui/transport";
 import { createPlayhead } from "@enkerli/ui/playhead";
 import type { PlayState } from "@enkerli/ui/playback";
 import { octaveOf } from "@enkerli/theory";
-import { Controller, REST_SLOT, SLOTS, type Direction, type Source, type UiState } from "./controller";
+import { Controller, REST_SLOT, SLOTS, SOUNDS, type Direction, type Source, type UiState } from "./controller";
 
 declare global {
   interface Window {
@@ -81,6 +81,12 @@ function channels(sel: HTMLSelectElement, zero: string) {
 channels(patternCh, "Any");
 channels(chordCh, "None");
 channels(outCh, "Auto (drums on 10)");
+
+// Its own sound: none, or one of Clair's. The menu shows what plays now (in the Mac app, Clearwater unless changed).
+const sound = $<HTMLSelectElement>("sound");
+sound.add(new Option("None (MIDI out only)", "off"));
+for (const name of SOUNDS) sound.add(new Option(`Clair: ${name}`, name));
+sound.onchange = () => c.setSettings({ sound: sound.value });
 
 // Tap to play
 const tapOn = $<HTMLInputElement>("tapOn");
@@ -380,6 +386,7 @@ function draw() {
   // The switch means something only where the app's guard is (GloriArp.app on the Mac).
   ownPortRow.hidden = !c.transport.guard;
   set(patternCh, String(c.settings.patternChannel));
+  set(sound, c.settings.sound === "auto" ? c.transport.sound || "off" : c.settings.sound);
   set(chordCh, String(c.settings.chordChannel));
   for (const r of sources) r.checked = r.value === c.ui.source;
   keepTakes.checked = c.ui.keepTakes;

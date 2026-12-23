@@ -19,7 +19,7 @@
  *   (the suite's names, as every shell answers them: LibraryMessages.hpp; the older
  *   gloriarpLibrary, gloriarpLibrarySaved and gloriarpLibraryItem are still understood)
  * Page → plugin:
- *   uiReady, gloriarpSettings {listening, playing, patternChannel, chordChannel, thru, tapping, tapChannel, tapBase, steer},
+ *   uiReady, gloriarpSettings {listening, playing, patternChannel, chordChannel, thru, tapping, tapChannel, tapBase, steer, sound},
  *   gloriarpUi {…}, gloriarpLive {mode, models, heard}, gloriarpLearned {upTo},
  *   gloriarpSetClip {notes, lengthQ}, enkerliSaveFile {name, b64}, enkerliOpenFile {patterns},
  *   enkerliLibraryList {kinds}, enkerliLibrarySave {file, text}, enkerliLibraryLoad {file},
@@ -109,7 +109,13 @@ export interface Settings {
   clockBpm: number;
   /** Which way the take plays (DrawnQurve's three): forward, reverse, or forward then back (pingpong). */
   direction: Direction;
+  /** Its own sound (core/GloriArpSound.hpp): "auto" (Clair's Clearwater in the Mac app, none in a host), "off",
+   *  or one of SOUNDS. What plays now is transport.sound. */
+  sound: string;
 }
+
+/** Clair's six sounds (packages/clair), the ones GloriArp's own sound can play. */
+export const SOUNDS = ["Clearwater", "Velvet Current", "Ice Lantern", "Pocket Wire", "Air Choir", "Orbit Glass"];
 
 export type Direction = "forward" | "reverse" | "pingpong";
 
@@ -284,7 +290,7 @@ export const ROUNDS = [1, 2, 4, 8];
 export const DEFAULT_SETTINGS: Settings = {
   listening: true, playing: false, patternChannel: 0, chordChannel: 16, thru: true, listenToOwnPort: false,
   tapping: false, tapChannel: 15, tapBase: 36, steer: false, clock: false, clockBpm: 120,
-  direction: "forward",
+  direction: "forward", sound: "auto",
 };
 export const DEFAULT_UI: UiState = {
   source: "learned", progression: "Dm7 | G7 | Cmaj7 | A7", follow: false, learnOver: "",
@@ -382,7 +388,7 @@ export class Controller {
    * beat: where the take is, in beats (-1: not playing); at: when this report came (ms, `clock`),
    * so the playhead can glide between reports.
    */
-  transport = { playing: false, bar: -1, bpm: 120, beat: -1, travel: -1, direction: "forward" as Direction, hearing: 0, slot: REST_SLOT, host: true, clock: false, guard: false, at: 0 };
+  transport = { playing: false, bar: -1, bpm: 120, beat: -1, travel: -1, direction: "forward" as Direction, hearing: 0, slot: REST_SLOT, host: true, clock: false, guard: false, sound: "off", at: 0 };
   /** The loop last made, as sent (or not) to the plugin. */
   private lastLoop: LoopClip | null = null;
   /** The take's length in beats (quarters), for the playhead to wrap at; 0 with no take. */
@@ -447,6 +453,7 @@ export class Controller {
     this.settings = { ...DEFAULT_SETTINGS, ...(p?.settings ?? {}) };
     if (!["forward", "reverse", "pingpong"].includes(this.settings.direction)) this.settings.direction = "forward";
     if (typeof this.settings.listenToOwnPort !== "boolean") this.settings.listenToOwnPort = false;
+    if (this.settings.sound !== "auto" && this.settings.sound !== "off" && !SOUNDS.includes(this.settings.sound)) this.settings.sound = "auto";
     const saved = p?.ui && typeof p.ui === "object" ? p.ui : {};
     this.ui = { ...DEFAULT_UI, ...saved };
     if (!this.ui.names || typeof this.ui.names !== "object") this.ui.names = {};

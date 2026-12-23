@@ -24,7 +24,8 @@
     "@enkerli/ui": "*",
     "@enkerli/library": "*",
     "@enkerli/learner": "*",
-    "@enkerli/webmidi": "*"
+    "@enkerli/webmidi": "*",
+    "@enkerli/clair": "*"
   },
   "devDependencies": {
     "@types/react": "^18.3.12",

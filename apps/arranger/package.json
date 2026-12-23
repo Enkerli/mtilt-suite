@@ -13,6 +13,7 @@
   "dependencies": {
     "@enkerli/abc": "*",
     "@enkerli/arrange": "*",
+    "@enkerli/clair": "*",
     "@enkerli/harmonize": "*",
     "@enkerli/learner": "*",
     "@enkerli/melody": "*",

@@ -6,7 +6,9 @@ breath as CC2) against what came out, on one time line, and links back to the su
 
 What a page can hold, from least to most:
 
-1. **MIDI alone.** The page plays it through a plain sketch synth (CC2 drives level and brightness).
+1. **MIDI alone.** The page plays it through a sketch: Clair, a sample-free electric piano
+   ([packages/clair](../../packages/clair)), with each note's bend, pressure and slide and CC2 as breath;
+   where the browser can't run it, a plain synth (CC2 drives level and brightness).
 2. **MIDI + the bounced audio.** The audio is the clock; the roll, CC2 and waveform follow it.
 3. **+ a screen capture**, played in sync above the roll (muted; the audio carries the sound).
 4. **+ the audio input** that drove the sound (a voice into a synth, a sidechain, an effect's dry

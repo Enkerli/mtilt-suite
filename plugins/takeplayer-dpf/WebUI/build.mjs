@@ -6,7 +6,7 @@
 //  * an error overlay, so a blank page is never silent;
 //  * a smoke render in headless Chromium when Playwright is installed (page/smoke.mjs does more).
 //
-// Two scripts, on purpose. The player (docs/excerpts/chords.js and player.js) goes in a <script> of its own
+// Two scripts, on purpose. The player (docs/excerpts/chords.js, clair.js and player.js) goes in a <script> of its own
 // and its styles in a <style> of their own, as one excerpt HTML file has them: the player's "One HTML file"
 // download copies its own script and styles from the page, so they must hold the player and nothing else.
 // The library panel and the shell bridge (page/main.mjs, which imports docs/excerpts/lab-library.mjs) are
@@ -41,7 +41,8 @@ const out = await build({
 });
 const noEnd = (t) => t.replaceAll("</script", "<\\/script");
 const app = noEnd(out.outputFiles[0].text);
-const player = noEnd(readFileSync(join(excerpts, "chords.js"), "utf8") + "\n" + readFileSync(join(excerpts, "player.js"), "utf8"));
+// Clair (docs/excerpts/clair.js, built by packages/clair/build.mjs) goes before the player: it is the sketch's voice.
+const player = noEnd(["chords.js", "clair.js", "player.js"].map((f) => readFileSync(join(excerpts, f), "utf8")).join("\n"));
 const playerCss = readFileSync(join(excerpts, "player.css"), "utf8").replaceAll("</style", "<\\/style");
 if (!playerCss.includes(".vp-views")) throw new Error("player.css no longer holds .vp-views, which player.js looks for to copy its styles");
 

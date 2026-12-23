@@ -13,6 +13,14 @@ project that used Learner won't find it under the old name. The files it saved
 that had Learner, its old bundles can go: `Learner.clap`, `Learner.vst3` and
 `Learner.component` in `~/Library/Audio/Plug-Ins`.
 
+**Its own sound.** GloriArp can play what it sends out through Clair, a sample-free electric piano
+([packages/clair](../../packages/clair), its C++ voice in `cpp/Clair.hpp`), on a stereo output: Sound,
+under the channels. In GloriArp.app it plays Clair's Clearwater unless you choose otherwise, so the app is
+heard without a synth after it. In a host it stays silent unless you choose a sound there, since an
+instrument after GloriArp usually plays. Drums (channel 10) aren't played. Since 2026-12-22 the plug-in has
+that stereo output everywhere (before, only on the iPad, silent); a host that remembers a plug-in's ports
+may ask to reload a project that had GloriArp.
+
 Built on [DPF](https://github.com/DISTRHO/DPF) exactly as
 [Consort](../consort-dpf) is: the same submodule and web view, and the
 shared glue and DPF fixes in [enkerli-dpf](../enkerli-dpf).

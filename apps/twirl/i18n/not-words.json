@@ -99,5 +99,6 @@
  "Library/items/{id}.json",
  "~/Music/MTILT/Takes/Twirl/{folderName}",
  "Twirl {folderName}.zip",
- "no audio worklet"
+ "no audio worklet",
+ "@@TWIRL_FOLDER@@"
 ]

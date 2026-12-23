@@ -674,6 +674,52 @@ int main()
         CHECK(ok && tj.flag("guard", false));
     }
 
+    // Its own sound (GloriArpSound.hpp, Clair). This test process has the Mac app's MIDI guard (above), so "auto"
+    // means Clair's Clearwater here; in a host it means none.
+    {
+        NullShell shell;
+        GloriArpCore core;
+        CHECK(core.sound().name() == "auto");
+        CHECK(core.soundHeard() == clair::kClearwater);
+        CHECK(core.sound().heard(false) == Sound::kOff);
+        Json s = Json::object();
+        s.set("sound", Json::string("Air Choir"));
+        core.handle("gloriarpSettings", s, shell);
+        CHECK(core.soundHeard() == clair::kAirChoir && core.sound().heard(false) == clair::kAirChoir);
+        GloriArpCore restored;
+        restored.restoreSession(core.sessionState());
+        CHECK(restored.sound().name() == "Air Choir");
+        s.set("sound", Json::string("off"));
+        restored.handle("gloriarpSettings", s, shell);
+        CHECK(restored.soundHeard() == Sound::kOff);
+        s.set("sound", Json::string("a sound that went"));
+        restored.handle("gloriarpSettings", s, shell);
+        CHECK(restored.sound().name() == "auto");
+        restored.handle("uiReady", Json::object(), shell);
+        shell.sent.clear();
+        restored.idle(shell);
+        std::string transport;
+        for (auto& m : shell.sent) if (m.first == "transport") transport = m.second;
+        bool ok = false;
+        CHECK(Json::parse(transport, &ok).text("sound") == "Clearwater" && ok);
+
+        // What goes out is heard; drums aren't; off is silence.
+        Sound snd;
+        snd.prepare(48000.0);
+        std::vector<float> L(4800), R(4800);
+        const std::array<InEvent, 2> notes { { { 10, { 0x90, 60, 100 }, 3 }, { 2400, { 0x80, 60, 64 }, 3 } } };
+        const auto rms = [&](size_t a, size_t b) { double e = 0; for (size_t i = a; i < b; ++i) e += L[i] * L[i] + R[i] * R[i]; return std::sqrt(e / double(b - a)); };
+        snd.render(clair::kClearwater, L.data(), R.data(), 4800, notes.data(), (uint32_t) notes.size());
+        CHECK(rms(0, 10) == 0.0 && rms(100, 2400) > 0.01);
+        snd.panic();
+        const std::array<InEvent, 1> drum { { { 0, { 0x99, 36, 120 }, 3 } } };
+        snd.render(clair::kClearwater, L.data(), R.data(), 4800, drum.data(), 1);
+        CHECK(rms(0, 4800) == 0.0);
+        snd.render(clair::kClearwater, L.data(), R.data(), 480, notes.data(), 1);
+        snd.render(Sound::kOff, L.data(), R.data(), 4800, notes.data(), 0);
+        CHECK(rms(0, 4800) == 0.0 && ! snd.synth().anyLive());
+    }
+
     if (failures == 0)
         std::printf("gloriarp core: all checks passed\n");
     return failures == 0 ? 0 : 1;

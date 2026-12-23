@@ -560,6 +560,32 @@ describe.skipIf(!browser)("Twirl · chimes, sounds across banks, Start over", ()
     await context.close();
   });
 
+  it("the Clair pack plays through Clair once it has loaded (Paper's until then), each note on its own channel; drums stay Paper's", async () => {
+    const { page, context, errors } = await openTwirl(browser);
+    const r = await page.evaluate(async () => {
+      ensureAudio(); state.pack = "clair";
+      sound("pluck", 0.5, 0.5, 0.5, ctx.currentTime + 0.05, 0);          // starts Clair loading; this one is Paper's
+      for (let i = 0; i < 60 && !clairOf.get(ctx)?.synth; i++) await new Promise((ok) => setTimeout(ok, 50));
+      const c = clairOf.get(ctx);
+      if (!c?.synth) return { loaded: false };
+      const sent = [], keep = c.synth.schedule;
+      c.synth.schedule = (events, at) => { sent.push({ events, at }); return keep(events, at); };
+      sound("pluck", 0.5, 0.5, 0.5, ctx.currentTime + 0.05, 0);
+      sound("bell", 0.3, 0.3, 0.5, ctx.currentTime + 0.05, 0);
+      sound("drum", 0.5, 0.9, 0.5, ctx.currentTime + 0.05, 0);
+      c.synth.schedule = keep;
+      const ons = sent.map((s) => s.events.find((e) => (e.data[0] & 0xf0) === 0x90).data);
+      return { loaded: true, count: sent.length, channels: ons.map((d) => d[0] & 15), offs: sent.every((s) => s.events.some((e) => (e.data[0] & 0xf0) === 0x80 && e.time > 0)) };
+    });
+    expect(r.loaded).toBe(true);
+    expect(r.count).toBe(2);                                                  // the pluck and the bell; not the drum
+    expect(new Set(r.channels).size).toBe(2);
+    expect(r.channels.every((ch) => ch >= 1 && ch <= 15)).toBe(true);
+    expect(r.offs).toBe(true);
+    expect(errors).toEqual([]);
+    await context.close();
+  });
+
   it("the sheet never keeps stale pixels: a buffer that's the wrong size is fixed on the next frame, and every pixel is cleared", async () => {
     const { page, context } = await openTwirl(browser);
     const r = await page.evaluate(async () => {
@@ -1951,6 +1977,37 @@ describe.skipIf(!browser)("Twirl · inside the plugin (twirl-dpf)", () => {
     await context.close();
   });
 
+  it("Keep hands the take to the plugin, which writes it into Music/MTILT/Takes and the library (no download)", async () => {
+    // The plugin (twirl-dpf's TwirlKeep.hpp) says it can with __twirlKeep, and answers with twirlKept.
+    const init = `(${dpf})(); window.__twirlFiles = {}; window.__twirlKeep = 1;
+      const toHost = window.setState;
+      window.setState = (k, v) => { toHost(k, v); if (k === "keep") setTimeout(() => twirlKept({ ok: true, path: "~/Music/MTILT/Takes/Twirl/" + v.split("\\n")[0], item: "x.json" }), 20); };`;
+    const { page, context, errors } = await openTwirl(browser, { initScript: init });
+    await page.evaluate(() => { setHostSync(false); store.set("twirl:keepReach", "everything"); });
+    await page.waitForFunction(() => nowBeat() > 9.5, null, { timeout: 20_000 });
+    const r = await page.evaluate(async () => {
+      let clicked = 0; const click = HTMLAnchorElement.prototype.click; HTMLAnchorElement.prototype.click = function () { clicked++; };
+      const t = await keepTake();
+      HTMLAnchorElement.prototype.click = click;
+      const m = window.__host.find((x) => x.key === "keep");
+      if (!t || !m) return { t: !!t, m: !!m };
+      const lines = m.value.split("\n");
+      return { path: t.path, folder: lines[0], id: lines[1], item: JSON.parse(lines[2]), files: lines.slice(3).map((l) => l.split(" ").slice(0, -1).join(" ")), clicked,
+        json: JSON.parse(atob(lines.slice(3).find((l) => l.startsWith("take.json ")).split(" ").pop())) };
+    });
+    expect(r.folder).toMatch(/^\d{4}-\d\d-\d\d \d\d-\d\d-\d\d Take 1$/);
+    expect(r.files).toEqual(expect.arrayContaining(["take.json", "take.mid", "flow.json"]));
+    expect(r.json.format).toBe("mtilt-take");
+    expect(r.item.envelope).toBe("enkerli-library-item");
+    expect(r.item.id).toBe(r.id);
+    expect(JSON.stringify(r.item)).toContain("@@TWIRL_FOLDER@@");                   // the plugin puts the real folder there
+    expect(r.path).toBe(`~/Music/MTILT/Takes/Twirl/${r.folder}`);
+    expect(r.clicked).toBe(0);                                                      // no download: a web view would drop it
+    expect(await page.textContent("#toast").catch(() => "")).toContain("Kept take 1");   // said on the sheet, not only behind the dot
+    expect(errors).toEqual([]);
+    await context.close();
+  });
+
   it("keeps scenes, My toys and its look in the plugin's shared files, not the web view's storage", async () => {
     // A scene, as one instance saved it (scenes/Scene 1.json), and a setting.
     const a = await openPlugin();
@@ -2585,7 +2642,8 @@ describe.skipIf(!browser)("Twirl · new sounds: a music box, a Foley kit, more s
     const r = await page.evaluate(() => {
       const opts = (id) => [...$(id).options].map((o) => o.value);
       const kinds = [0.85, 0.45, 0.1].map((y) => drumKind(y));
-      return { order: PACK_ORDER.slice(-2), pack: opts("pack").slice(-2), insp: opts("inspPack").slice(-2), host: HOST_PARAMS.find((p) => p.id === "pack").list.slice(-2),
+      const two = (list) => list.slice(list.indexOf("musicbox"), list.indexOf("musicbox") + 2);   // Clair comes after them (its own test)
+      return { order: two(PACK_ORDER), pack: two(opts("pack")), insp: two(opts("inspPack")), host: two(HOST_PARAMS.find((p) => p.id === "pack").list),
         kinds, voices: Object.keys(FOLEY), box: Object.keys(MUSICBOX) };
     });
     expect(r).toEqual({ order: ["musicbox", "foley"], pack: ["musicbox", "foley"], insp: ["musicbox", "foley"], host: ["musicbox", "foley"],
@@ -2967,6 +3025,21 @@ describe.skipIf(!browser)("Twirl · the ground's marks: traces and paint (PLAN.m
     expect(older).toBe("none");
     expect(errors).toEqual([]);
     await context.close();
+  });
+});
+
+describe("Twirl · Clair, its electric piano pack", () => {
+  it("is packages/clair's clair.js as built now (run tools/twirl-clair.mjs after rebuilding the package)", async () => {
+    const { bundle, inlined } = await import("../tools/twirl-clair.mjs");
+    expect(inlined()).toBe(bundle());
+  });
+  it("is the last pack (codes store the index: append only), in both menus, in French too", async () => {
+    const { readFileSync } = await import("node:fs");
+    const src = readFileSync(new URL("../index.html", import.meta.url), "utf8");
+    expect(src).toContain('const PACK_ORDER = ["paper", "mallets", "felt", "steel", "kalimba", "chip", "chimes", "musicbox", "foley", "clair"];');
+    expect(src).toContain('<option value="clair">Sounds: Clair</option>');
+    expect(src).toContain('<option value="clair">Clair</option>');
+    expect(src).toMatch(/"Sounds: Clair":"Sons\u00a0: Clair"/);
   });
 });
 

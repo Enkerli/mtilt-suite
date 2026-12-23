@@ -36,7 +36,7 @@ import { melodyVersions, learnMelodyChoice, learnFromExample, defaultMelodyWeigh
 import { chordVersions, learnChordChoice, defaultHarmonyWeights, tonicPc, languageTable, estimateMode } from "@enkerli/harmonize";
 import ChordEditor, { barOf } from "./ChordEditor.jsx";
 import Grid, { Legend, noteName } from "./Grid.jsx";
-import { play, padNotes, tuned, adaptiveOf, noteCents, soundCents } from "./audio.js";
+import { play, padNotes, tuned, adaptiveOf, noteCents, soundCents, PAGE_VOICES, pageVoice } from "./audio.js";
 import { midiSchedule, midiOutputs, playMidi, hasWebMidi } from "./midiout.js";
 import { createBridge } from "./bridge.js";
 import { playhead, follow, fromTick, pluginTick } from "./playhead.js";
@@ -112,7 +112,7 @@ function nextStamp(prev) {
 }
 
 // Settings (the session's), preferences (the person's) and the wait-for-the-host choice, kept on this device too.
-const SETTINGS = "consort.settings", PREFS = "consort.preferences", WAIT = "consort.wait-for-host";
+const SETTINGS = "consort.settings", PREFS = "consort.preferences", WAIT = "consort.wait-for-host", VOICE = "consort.page-voice";
 function loadJson(key) {
   try { return JSON.parse(localStorage.getItem(key) ?? "null"); } catch { return null; }
 }
@@ -263,6 +263,9 @@ export default function App() {
   const [counterModel, setCounterModel] = useState(() => loadModel("counter"));
   // In a browser: a Web MIDI output the previews go to instead of the page's sound ("" = the page).
   const [midiOut, setMidiOut] = useState("");
+  // The page's own voice (audio.js PAGE_VOICES): one of Clair's sounds or the reeds, kept on this device.
+  const [pageSound, setPageSound] = useState(() => { try { return pageVoice(localStorage.getItem(VOICE)); } catch { return pageVoice(); } });
+  useEffect(() => { try { localStorage.setItem(VOICE, pageSound); } catch { /* blocked */ } }, [pageSound]);
   const [outs, setOuts] = useState([]);
   // New chords and new melodies start from a fresh seed each time the page opens: starting both at 1
   // made the first "Make chords" and "Write a melody" of every visit repeat the last visit's, note for note.
@@ -557,7 +560,7 @@ export default function App() {
       h = playMidi(midiOut, scheduleFrom(midiSchedule(m.all, m), from), { bpm, ticksPerBeat: TPB });
     } else {
       const sounding = [...playedOf(notesHeard), ...(withPad ? padNotes(fr) : [])];
-      h = play(fromTick(soundCents(sounding, tuned(sounding, fr, tuning).notes), from), { bpm, ticksPerBeat: TPB });
+      h = play(fromTick(soundCents(sounding, tuned(sounding, fr, tuning).notes), from), { bpm, ticksPerBeat: TPB, voice: pageSound });
     }
     if (!h) { say("That MIDI output is gone: choose another, or this page's sound."); setMidiOut(""); return; }
     player.current = h;
@@ -1769,10 +1772,11 @@ export default function App() {
             <input className="es-control es-num" type="number" min="40" max="260" value={bpm} aria-label="Tempo (bpm)" onChange={(e) => setBpm(Number(e.target.value) || 120)} />
           </label>
           <span className="ar-head-extra"><PlayedSwitch settings={settings} edit={edit} small /></span>
-          {!inPlugin && hasWebMidi() && (
+          {!inPlugin && (
             <label className="ar-field ar-head-extra"><span className="es-sr-only">Sound</span>
-              <select className="es-control" aria-label="Sound" value={midiOut} onChange={async (e) => {
+              <select className="es-control" aria-label="Sound" value={midiOut || `page:${pageSound}`} onChange={async (e) => {
                 const v = e.target.value;
+                if (v.startsWith("page:")) { stop(); setMidiOut(""); setPageSound(pageVoice(v.slice(5))); return; }
                 if (v === "?") {
                   try {
                     const o = await midiOutputs();
@@ -1783,9 +1787,9 @@ export default function App() {
                 }
                 stop(); setMidiOut(v);
               }}>
-                <option value="">Sound: this page</option>
+                {Object.entries(PAGE_VOICES).map(([k, label]) => <option key={k} value={`page:${k}`}>Sound: {label}</option>)}
                 {outs.map((o) => <option key={o.id} value={o.id}>MIDI out: {o.name}</option>)}
-                <option value="?">{outs.length ? "Look for MIDI outputs again…" : "Find MIDI outputs…"}</option>
+                {hasWebMidi() && <option value="?">{outs.length ? "Look for MIDI outputs again…" : "Find MIDI outputs…"}</option>}
               </select>
             </label>
           )}

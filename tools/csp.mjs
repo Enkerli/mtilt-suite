@@ -60,8 +60,14 @@ export const EXTRAS = {
     "script-src": ["blob:", "'wasm-unsafe-eval'"],
     "connect-src": ["http://localhost:8765", "http://127.0.0.1:8765"],
   },
-  // MIDIcurator keeps its library in SQLite compiled to WebAssembly (sql.js).
-  "apps/midicurator/": { "script-src": ["'wasm-unsafe-eval'"] },
+  // MIDIcurator keeps its library in SQLite compiled to WebAssembly (sql.js),
+  // and plays its previews through Clair, an AudioWorklet built from a Blob.
+  "apps/midicurator/": { "script-src": ["blob:", "'wasm-unsafe-eval'"] },
+  // Clair (packages/clair) builds its AudioWorklet from a Blob: Consort's
+  // preview voice, and the Take Player's sketch on the excerpt pages.
+  "apps/arranger/": { "script-src": ["blob:"] },
+  "apps/twirl/": { "script-src": ["blob:"] },
+  "excerpts/": { "script-src": ["blob:"] },
 };
 
 const META_RE = /<meta\s+http-equiv=["']Content-Security-Policy["'][^>]*>/i;
