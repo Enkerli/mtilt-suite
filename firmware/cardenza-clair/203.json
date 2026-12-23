@@ -25,7 +25,8 @@
       "docs/screens/3-ice-lantern.png",
       "docs/screens/4-air-choir.png",
       "docs/screens/5-octave-sustain.png"
-    ]
+    ],
+    "cover": "docs/cover.png"
   },
   "license": "CC0-1.0",
   "source": "https://github.com/Enkerli/mtilt-suite"
