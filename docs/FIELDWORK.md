@@ -67,6 +67,38 @@ Fieldwork probed four of Clair's sounds offline (C2 to C6 at three velocities, s
 
 The colour comes out within a dB or less on all four; the level over time is what is still off (Clair's own delay network and tremolo aren't part of a study). Two of the studies are in `packages/fieldwork/examples/` and open from the page's "Try a sample study".
 
+## Open material from the web
+
+`packages/fieldwork/sources/open-sources.json` lists the sources whose licence file has been read, with where and what it says. Each item gathered from one carries that evidence, the source's credit, and the file's place in it.
+
+| Source | Licence (read 2026-12-23) | What it gives |
+|---|---|---|
+| [VSCO 2 CE](https://github.com/sgossner/VSCO-2-CE) | CC0 1.0 (LICENSE). The Readme asks, as a courtesy, for credit and that the samples not be sold as they are. | orchestral instruments, several playing styles, two to four loudness layers |
+| [VCSL](https://github.com/sgossner/VCSL) | CC0 1.0 (LICENSE and README) | a wider sample library: winds, harmonicas, keyboards, folk and world instruments, percussion |
+| [AKWF](https://github.com/KristofferKarlAxelEkstrand/AKWF-FREE) | CC0 1.0 (LICENSE.md) | single-cycle waveforms; only the `AKWF` folder, since the `AKWF--…` folders are named after other synths and their origin isn't stated |
+
+`fieldwork fetch <source> --list` shows a source's folders without downloading its sounds; `fieldwork fetch <source> [folder…]` brings down those folders (or the source's suggested ones) and gathers them. The instrument and playing style come from the folder names, the loudness layer (`_v3`, `_vl2`) becomes a velocity guess (softest layer 40, loudest 120, marked as a guess) and the round robin is kept. Release samples are gathered but left out of learning.
+
+**Note names are checked by ear.** These libraries mostly name middle C as C3, so a file named A3 sounds at A4 (440 Hz), but VSCO's solo violin names it C4. Fetch listens to three files per folder and moves the names by whole octaves only when the pitch heard agrees; each item keeps the name it was given and says how it was moved.
+
+What came of it on the first fetch (338 files: 5 VSCO folders, 2 VCSL folders, 5 AKWF families), learned with the shape model and its fill-in test:
+
+| Study | Notes heard | Listening check | Fill-in: model vs zone blend |
+|---|---|---|---|
+| VSCO Flute (sustain, no vibrato) | 21, C4 to C7 | 75 | 4.9 vs 4.5 dB |
+| VSCO Clarinet (long sustain) | 34, D3 to D6 | 81 | 6.7 vs 6.6 dB |
+| VSCO Oboe (sustain) | 20, B♭3 to F6 | 66 | 7.3 vs 6.3 dB |
+| VSCO Trumpet (sustain) | 20, F3 to C6 | 74 | 5.3 vs 5.4 dB |
+| VSCO Solo Violin (arco, vibrato) | 113, G3 to C7 | 64 | 5.1 vs 6.6 dB |
+| VCSL Tenor Saxophone (no vibrato) | 54, A♭2 to E6 | 63 | 5.2 vs 5.2 dB |
+| VCSL Alto Recorder (sustain) | 14, F4 to E6 | 23 | 6.4 vs 6.9 dB |
+
+The recorder's low check is its level over time (38 dB off), not its colour (0.1 dB): its notes fade in a way the study's envelope doesn't follow yet. The violin is where the shape model helps most, since its 30 long vibrato recordings break into many notes to learn from. An AKWF single cycle learns as a held note at its own pitch (D2 for 600 samples at 44.1 kHz), which turns each waveform into a short sound-design lesson.
+
+On these recordings the shape model and the zone blend mostly come out about even on notes they never heard (the violin aside), unlike on Clair's probes, where the model won. These libraries sample every third or fourth semitone at two or three loudness layers, so hiding one pitch leaves a wide gap, and real players add vibrato and breath that a five-input model can't separate from colour. What helps next: more notes per instrument (VCSL and VSCO's other folders), and training one network across instruments.
+
+Elsewhere, by hand or from a Mac: Wikimedia Commons (`gather commons`), Musopen and IMSLP recordings marked public domain, Internet Archive items marked CC0 or with the Public Domain Mark, and PDMX scores through `tools/scores`. Freesound's CC0 sounds need an account and an API key. NSynth (CC BY) and the University of Iowa samples (no public-domain statement) stay off the open route.
+
 ## Trying it
 
 From the repository's top folder:
@@ -76,6 +108,9 @@ node packages/fieldwork/src/cli.js probe clair
 node packages/fieldwork/src/cli.js learn "air choir"
 node packages/fieldwork/src/cli.js play ~/Music/MTILT/Fieldwork/studies/open/clair-air-choir-probe.study.json --out ~/Desktop/air-choir.wav
 node packages/fieldwork/src/cli.js study path/to/a-sample.wav --demo ~/Desktop/sample-demo.wav
+node packages/fieldwork/src/cli.js sources
+node packages/fieldwork/src/cli.js fetch vsco2ce
+node packages/fieldwork/src/cli.js learn flute sustain --name "VSCO Flute" --check
 node packages/fieldwork/src/cli.js gather takes
 node packages/fieldwork/src/cli.js export private
 ```
@@ -111,7 +146,7 @@ The noise bands are measured from the spectrum bins left after the harmonics are
 
 ## Not done yet
 
-- **Real public-domain recordings.** The Commons gatherer is written and its parsing is tested, but this first run couldn't reach Commons, so no recording outside Clair has been learned yet. On the Mac it runs as written.
+- **Commons from the cloud.** The Commons gatherer is written and its parsing is tested, but the cloud can't reach Commons. On the Mac it runs as written.
 - **More from the shape model.** It learns from one study's sources at a time. Next: train it on a whole exported set (`synth-notes.jsonl`) with the synth or instrument as an input, so one network holds several sounds and can move between them.
 - **Attack transients.** A hammer or a pluck is noise bands plus an attack colour here; a short sampled residual would be closer.
 - **Takes as MIDI-to-sound pairs.** Takes with both `take.mid` and a `main` audio lane are gathered; pairing their notes with their sound for the private synth model is next.
