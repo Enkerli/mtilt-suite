@@ -43,7 +43,7 @@ guide to the piece is [docs/MENAGERIE.md](../../docs/MENAGERIE.md).
 
 Identity, which never changes once a project has saved it: CLAP `com.enkerli.menagerie`, AU `aumu` `Mnag`
 `Enke`, bundle id `com.enkerli.menagerie`. The icon is `packages/ui/icons/menagerie.svg` (made by
-`packages/ui/tools/make-icons.mjs`; two other drafts are in `packages/ui/tools/icon-drafts/`), rounded with clear corners in
+`packages/ui/tools/make-icons.mjs`; Alex picked *four tiles* of three drafts; the other two are in `packages/ui/tools/icon-drafts/`), rounded with clear corners in
 `Resources/icon.png` (the Mac app, like Consort's) and full-bleed in the iPad's asset catalogue.
 
 ## Building

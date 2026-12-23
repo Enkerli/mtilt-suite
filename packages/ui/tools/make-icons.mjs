@@ -179,12 +179,19 @@ ${dot(790, 316, 92, RAISED, ACCENT.expr, 30)}
 ${dot(788, 708, 30, INK)}
   </g>`),
 
-  // Menagerie (working name) — many engines behind one voice: one line that is a sine, then a saw, then a
-  // square, ending in the accent. Draft A of three (2026-12-23); B and C are in tools/icon-drafts/.
+  // Menagerie (working name) — a menagerie: four tiles, four kinds of sound (sine, saw, square, a struck
+  // decay), one in the accent. Alex picked B, *four tiles*, of three drafts (2026-12-23); A and C stay in tools/icon-drafts/.
   menagerie: tile(`
-  <path d="M 160 512 C 205 362 250 362 295 512 C 340 662 385 662 430 512 L 530 382 L 530 642 L 600 552 L 600 382 L 700 382 L 700 642 L 790 642 L 790 512" fill="none" stroke="${INK}" stroke-width="26" stroke-linecap="round" stroke-linejoin="round"/>
-${dot(858, 512, 56, ACCENT.vel)}`),
-
+  <g stroke="${INK}" stroke-width="14">
+    <rect x="232" y="232" width="264" height="264" rx="56" fill="${RAISED}"/>
+    <rect x="528" y="232" width="264" height="264" rx="56" fill="${RAISED}"/>
+    <rect x="232" y="528" width="264" height="264" rx="56" fill="${RAISED}"/>
+    <rect x="528" y="528" width="264" height="264" rx="56" fill="${ACCENT.vel}"/>
+  </g>
+  <path d="M 272 364 C 302 284 332 284 364 364 C 396 444 426 444 456 364" fill="none" stroke="${INK}" stroke-width="20" stroke-linecap="round"/>
+  <path d="M 568 424 L 660 304 L 660 424 L 752 304" fill="none" stroke="${INK}" stroke-width="20" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M 272 720 L 272 600 L 364 600 L 364 720 L 456 720 L 456 600" fill="none" stroke="${INK}" stroke-width="20" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M 568 660 C 590 580 606 580 622 660 C 638 720 650 720 662 660 C 674 620 684 620 694 660 C 704 690 714 690 724 660 L 752 660" fill="none" stroke="${RAISED}" stroke-width="20" stroke-linecap="round"/>`),
   // Trace (working name) — not snapped: the steps a quantizer would draw, faint, and the line as it was
   // really played weaving through them, the pen at its tip in the bend accent. Alex picked C of three (2026-12-23).
   trace: tile(`
@@ -205,20 +212,13 @@ ${dot(848, 390, 40, ACCENT.bend, INK, 16)}`),
 const here = dirname(fileURLToPath(import.meta.url));
 const outDir = join(here, "..", "icons");
 mkdirSync(outDir, { recursive: true });
-// Drafts waiting on a pick, written to tools/icon-drafts/ (not icons/), so nothing ships them.
+// Drafts not picked (kept for reference), written to tools/icon-drafts/ (not icons/), so nothing ships them.
 const drafts = {
-  // B — a menagerie: four tiles, four kinds of sound (sine, saw, square, a struck decay), one in the accent.
-  "menagerie-b": tile(`
-  <g stroke="${INK}" stroke-width="14">
-    <rect x="232" y="232" width="264" height="264" rx="56" fill="${RAISED}"/>
-    <rect x="528" y="232" width="264" height="264" rx="56" fill="${RAISED}"/>
-    <rect x="232" y="528" width="264" height="264" rx="56" fill="${RAISED}"/>
-    <rect x="528" y="528" width="264" height="264" rx="56" fill="${ACCENT.vel}"/>
-  </g>
-  <path d="M 272 364 C 302 284 332 284 364 364 C 396 444 426 444 456 364" fill="none" stroke="${INK}" stroke-width="20" stroke-linecap="round"/>
-  <path d="M 568 424 L 660 304 L 660 424 L 752 304" fill="none" stroke="${INK}" stroke-width="20" stroke-linecap="round" stroke-linejoin="round"/>
-  <path d="M 272 720 L 272 600 L 364 600 L 364 720 L 456 720 L 456 600" fill="none" stroke="${INK}" stroke-width="20" stroke-linecap="round" stroke-linejoin="round"/>
-  <path d="M 568 660 C 590 580 606 580 622 660 C 638 720 650 720 662 660 C 674 620 684 620 694 660 C 704 690 714 690 724 660 L 752 660" fill="none" stroke="${RAISED}" stroke-width="20" stroke-linecap="round"/>`),
+  // A — the first working icon: one line that is a sine, then a saw, then a square, ending in the accent.
+  "menagerie-a": tile(`
+  <path d="M 160 512 C 205 362 250 362 295 512 C 340 662 385 662 430 512 L 530 382 L 530 642 L 600 552 L 600 382 L 700 382 L 700 642 L 790 642 L 790 512" fill="none" stroke="${INK}" stroke-width="26" stroke-linecap="round" stroke-linejoin="round"/>
+${dot(858, 512, 56, ACCENT.vel)}`),
+
   // C — a morph: a saw (one engine) bends into a sine (another), with the accent where the morph stands.
   "menagerie-c": tile(`
   <path d="M 176 420 L 266 300 L 266 420 L 356 300 L 356 420" fill="none" stroke="${INK}" stroke-width="24" stroke-linecap="round" stroke-linejoin="round"/>
