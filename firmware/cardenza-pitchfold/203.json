@@ -1,6 +1,7 @@
 {
   "format": 1,
   "name": "PitchFold",
+  "code": "PEQHPF",
   "author": "Alex",
   "summary": "Every note folded onto a scale, a mode or a chord: from the keys or USB MIDI, to the speaker and out",
   "tags": [
