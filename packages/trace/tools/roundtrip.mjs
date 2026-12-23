@@ -84,7 +84,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const args = process.argv.slice(2);
   const opt = (k, d) => { const i = args.indexOf(k); return i >= 0 ? args[i + 1] : d; };
   const engines = (opt("--engines", "subtractive,fm,waveguide,formant,clair")).split(",");
-  const files = args.filter((a, i) => !a.startsWith("--") && args[i - 1] !== "--engines");
+  const files = args.filter((a, i) => !a.startsWith("--") && args[i - 1] !== "--engines" && args[i - 1] !== "--preset");
   const lines = files.length
     ? files.map((f) => { const w = readWav(readFileSync(f)); const ch = w.channels ?? [w.data ?? w.x]; const x = ch.length > 1 ? ch[0].map((v, i) => (v + ch[1][i]) / 2) : ch[0]; return { name: basename(f), x, sampleRate: w.sampleRate, preset: opt("--preset", "any") }; })
     : scenes().map((s) => { const r = render(s.ph, s.timbre, s.opts); return { name: s.id, x: r.x, sampleRate: r.sampleRate, preset: s.preset }; });

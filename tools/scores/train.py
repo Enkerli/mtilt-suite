@@ -16,7 +16,8 @@ by a composer the model trained on.
 open=1 trains only on material that may go into a model shared under an open
 licence: PDMX's scores (the dataset is CC BY 4.0, so a shared model credits
 it; the music kept is public domain), its traditional tunes included, and
-OpenScore Lieder's songs (CC0, from lieder.py). The
+OpenScore Lieder's songs (CC0, from lieder.py), and the Mutopia Project's
+CC0 pieces (from mutopia.py). The
 folk collections (O'Neill's transcriptions are GPL, the Nottingham collection
 states no licence) are left out. The model says which it is ("shareable").
 
@@ -66,9 +67,10 @@ from spec import (CENTER, CORPORA, GATES, INTERVALS, IOI, MODES, N_GATE, N_IN, N
                   cond_vec, event_vec, gate_class, ioi_class, iv_class, iv_ctx, onset_allowed, spec_json)
 
 WINDOW = 64
-OPEN_SOURCES = {"pdmx", "lieder"}
+OPEN_SOURCES = {"pdmx", "lieder", "mutopia"}
 LICENCES = {"pdmx": "PDMX, CC BY 4.0 (Long et al., 2024); music by composers who died by 1950, and traditional",
             "lieder": "OpenScore Lieder, CC0 (Gotham and Jonas, 2021)",
+            "mutopia": "The Mutopia Project, pieces whose own header says CC0-1.0, composers who died by 1950 (mutopia.py)",
             "oneills": "O'Neill's Music of Ireland, ABC transcriptions by the O'Neill's Project, GPL-2.0-or-later",
             "nottingham": "Nottingham Music Database (ABC version), no licence stated"}
 REPEAT = INTERVALS.index(0)
@@ -388,7 +390,7 @@ def library_dir() -> Path:
 def main() -> None:
     kv = dict(a.split("=", 1) for a in sys.argv[1:] if "=" in a)
     # One file or several, comma-separated (the scores and the folk tunes).
-    paths = [Path(x) for x in kv.get("lines", "build/scores/lines.jsonl,build/scores/lieder.jsonl,build/scores/folk.jsonl").split(",")]
+    paths = [Path(x) for x in kv.get("lines", "build/scores/lines.jsonl,build/scores/lieder.jsonl,build/scores/mutopia.jsonl,build/scores/folk.jsonl").split(",")]
     paths = [x for x in paths if x.exists()] or sys.exit("no lines to train on: run extract.py (and folk.py) first")
     out = Path(kv.get("out", "build/scores/score-lines.json"))
     minutes = float(kv.get("minutes", 20))

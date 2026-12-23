@@ -46,6 +46,7 @@ export function commonsUrls(file) {
 
 /** Where an item's files are (or will be). */
 export function itemPath(it) {
+  if (it.fetch?.how === "archive") return resolve(repo, it.fetch.to);
   if (it.file) return join(repo, "packages/fieldwork/sources", it.file);
   if (it.fetch?.how === "commons") return join(dir, it.id, `${it.id}.wav`);
   if (it.fetch?.how === "git") return join(dir, it.id);
@@ -60,12 +61,19 @@ function toWav(src, out) {
 
 async function fetchItem(it) {
   const f = it.fetch;
-  if (it.file) { console.log(`${it.id}: already here, ${itemPath(it)}`); return; }
+  if (it.file && f?.how !== "archive") { console.log(`${it.id}: already here, ${itemPath(it)}`); return; }
   if (!f) { console.log(`${it.id}: nothing to fetch`); return; }
   if (f.how === "fieldwork") {
     const extra = opt("root") ? ["--root", opt("root")] : [];
     console.log(`${it.id}: fieldwork fetch ${f.source} ${f.folders.join(" ")}`);
     execFileSync(process.execPath, [join(repo, "packages/fieldwork/src/cli.js"), "fetch", f.source, ...f.folders, ...extra], { stdio: "inherit" });
+    return;
+  }
+  if (f.how === "archive") {
+    const to = resolve(repo, f.to);
+    mkdirSync(to, { recursive: true });
+    execFileSync("tar", ["-xzf", join(repo, "packages/fieldwork/sources", f.file), "-C", to], { stdio: "inherit" });
+    console.log(`${it.id}: ${to}`);
     return;
   }
   if (f.how === "git") {

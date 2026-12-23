@@ -15,7 +15,7 @@
  * second kind by register, keeping each voice on the note nearest its last.
  */
 
-/** Notes per track: [{ track, name, channel, notes: [{ t0, t1, midi }] }] (seconds, tempo map followed). */
+/** Notes per track: [{ track, name, channel, notes: [{ t0, t1, midi, b0, b1 }] }] (seconds, tempo map followed; b0, b1 in quarter notes). */
 export function readScoreMidi(bytes) {
   const b = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
   const u32 = (i) => ((b[i] << 24) | (b[i + 1] << 16) | (b[i + 2] << 8) | b[i + 3]) >>> 0;
@@ -70,7 +70,7 @@ export function readScoreMidi(bytes) {
         open.get(k).push(tick);
       } else if (kind === 0x80 || (kind === 0x90 && d2 === 0)) {
         const q = open.get(`${ch}:${d1}`);
-        if (q && q.length) { const t0 = q.shift(); notes.push({ t0: seconds(t0), t1: seconds(tick), midi: d1 }); }
+        if (q && q.length) { const t0 = q.shift(); notes.push({ t0: seconds(t0), t1: seconds(tick), midi: d1, b0: t0 / division, b1: tick / division }); }
       }
     }
     if (notes.length) out.push({ track, name: name.replace(/\0/g, "").trim(), channel, notes: notes.sort((x, y) => x.t0 - y.t0 || x.midi - y.midi) });

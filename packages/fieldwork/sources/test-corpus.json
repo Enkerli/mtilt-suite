@@ -204,6 +204,27 @@
       "made": "LilyPond 2.25.12"
     },
     {
+      "id": "mutopia-cc0",
+      "title": "The Mutopia Project's CC0 pieces: 915 pieces as 1,073 MIDI files, with a table of every piece kept or left out and why",
+      "kind": "score",
+      "for": [
+        "scores:open-model",
+        "consort:stress",
+        "practise:stress",
+        "gloriarp:stress"
+      ],
+      "licence": "CC0-1.0",
+      "evidence": "Each piece kept says license = \"CC0-1.0\" in the header of its own LilyPond file (MutopiaProject/MutopiaProject commit f53cfa5, read by tools/scores/mutopia.py on 2026-12-23, one row per piece in mutopia.csv); composers died by 1950 by Mutopia's catalog/composers.scm. Pieces under CC BY or CC BY-SA are left out.",
+      "file": "test-corpus/mutopia-cc0.tar.gz",
+      "fetch": {
+        "how": "archive",
+        "file": "test-corpus/mutopia-cc0.tar.gz",
+        "to": "build/mutopia"
+      },
+      "where": "here",
+      "made": "tools/scores/mutopia.py harvest with LilyPond 2.25.12 (convert-ly first); 94 pieces LilyPond couldn't render and 90 that call Scheme outside the score were left out"
+    },
+    {
       "id": "openscore-string-quartets",
       "title": "OpenScore String Quartets: 19th-century quartets, MuseScore files (CC0)",
       "kind": "score",
