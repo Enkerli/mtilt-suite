@@ -291,7 +291,9 @@ void DrawDecay(const cushion::Params& p, int x, int y, int w, int h)
     }
     char buffer[16];
     std::snprintf(buffer, sizeof buffer, "%.0f S", top);
-    Text(x + w - 3 - TextWidth(buffer), y + h - 10, buffer, kDim);   // the top line's time, out of the points' way
+    // the top line's time, in the right-hand corner the air's point is away from
+    const bool airLow = py[3] > y + h / 2;
+    Text(x + w - 3 - TextWidth(buffer), airLow ? y + 3 : y + h - 10, buffer, kDim);
 }
 
 void Meter(int x, int y, int w, const char* name, int permille, bool live)
