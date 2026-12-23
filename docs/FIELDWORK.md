@@ -82,6 +82,12 @@ node packages/fieldwork/src/cli.js export private
 
 The page: `python3 tools/serve.py`, then `http://localhost:8000/apps/fieldwork/` in Brave (WebMIDI and the audio worklet need Chromium).
 
+## As a plugin and an app
+
+`plugins/fieldwork-dpf` is Fieldwork as an instrument (AU `aumu` `Fldw`, CLAP `com.enkerli.fieldwork`) and a standalone app, on the Take Player's DPF route: LV2, CLAP, VST3 and a JACK app on Linux, CLAP, VST3 and an app on Windows, AU, CLAP, VST3 and Fieldwork.app on the Mac (Apple Silicon), an AUv3 in an app on the iPad. The page is this one, built into one file, with the shell's dialogs for files and a button that keeps a study in the suite library. The study plays in C++ (`packages/fieldwork/cpp/FieldworkVoice.hpp`), which `cpp/native.test.js` checks against voice.js sample for sample (within 1e-4 of the peak). The study and its settings are the plugin's state, so a project opens with its sound. Probing a synth stays in the browser page, which has WebMIDI. Its README says what's built where and what isn't tried yet; enkerli-juce's installers take its CI builds once they are on main.
+
+The icon is `packages/ui/icons/fieldwork.svg`: a wave in, its harmonics out, the fundamental in the expression teal. It is the first of three drafts (the others: one sound into two routes; a field notebook with a sound's harmonics on its page) and stands in until one is picked.
+
 ## Files
 
 | File | What |
@@ -107,7 +113,6 @@ The noise bands are measured from the spectrum bins left after the harmonics are
 
 - **Real public-domain recordings.** The Commons gatherer is written and its parsing is tested, but this first run couldn't reach Commons, so no recording outside Clair has been learned yet. On the Mac it runs as written.
 - **More from the shape model.** It learns from one study's sources at a time. Next: train it on a whole exported set (`synth-notes.jsonl`) with the synth or instrument as an input, so one network holds several sounds and can move between them.
-- **Native builds.** The voice is plain code with no allocation while it plays, ready to port to C++ as Clair was, for a DPF plugin and a standalone app.
 - **Attack transients.** A hammer or a pluck is noise bands plus an attack colour here; a short sampled residual would be closer.
 - **Takes as MIDI-to-sound pairs.** Takes with both `take.mid` and a `main` audio lane are gathered; pairing their notes with their sound for the private synth model is next.
 - **Polyphonic sources.** A study listens for one note at a time; chords and pads confuse it.
