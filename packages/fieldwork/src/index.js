@@ -10,3 +10,5 @@ export * from "./compare.js";
 export * from "./catalogue.js";
 export * from "./learn.js";
 export { probePlan, slicePassages } from "./probe-plan.js";
+export * from "./net.js";
+export * from "./articulate.js";

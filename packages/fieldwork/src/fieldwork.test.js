@@ -186,3 +186,40 @@ describe("a study in the suite library", async () => {
     expect(item.provenance.license).toBe("NOASSERTION");
   });
 });
+
+describe("the shape model", async () => {
+  const { makeNet, train, forward, saveNet, loadNet } = await import("./net.js");
+  const { learnShapeModel, predictShape, fillInCheck, withShapeModel, shapeError } = await import("./articulate.js");
+  it("is a network that learns", () => {
+    const net = makeNet([2, 12, 1], 3);
+    const ex = Array.from({ length: 300 }, (_, i) => { const a = Math.sin(i * 1.7), b = Math.cos(i * 0.9); return { x: [a, b], y: [a * b] }; });
+    const losses = train(net, ex, { epochs: 40 });
+    expect(losses[losses.length - 1]).toBeLessThan(losses[0] / 5);
+    const back = loadNet(saveNet(net));
+    expect(forward(back, [0.3, 0.4])[0]).toBeCloseTo(forward(net, [0.3, 0.4])[0], 3);
+  });
+  it("skips values that weren't measured", () => {
+    const net = makeNet([1, 4, 2], 3);
+    const ex = Array.from({ length: 100 }, () => ({ x: [0.5], y: [1, 999], mask: [1, 0] }));
+    train(net, ex, { epochs: 30 });
+    expect(forward(net, [0.5])[0]).toBeCloseTo(1, 1);
+    expect(Math.abs(forward(net, [0.5])[1])).toBeLessThan(10);
+  });
+  it("fills in a note it never heard better than blending the study's nearest notes", () => {
+    const plan = probePlan({ low: 48, high: 72, step: 6, velocities: [60, 110], legato: false, swell: false });
+    const x = renderClairOffline(plan.notes, { patch: clairBank["Ice Lantern"], sampleRate: SR, tail: 1 });
+    const { study, sources } = studyFromProbe(x, SR, plan, { name: "Ice Lantern" });
+    const check = fillInCheck(sources, { epochs: 25 });
+    expect(check.rows.length).toBeGreaterThanOrEqual(3);
+    expect(check.model).toBeLessThan(check.study);
+    withShapeModel(study, sources, { epochs: 20 });
+    const p = predictShape(study.shape, { pitch: 63, velocity: 90, t: 0.3, loudness: -3 });
+    expect(p.harm).toHaveLength(40);
+    const y = renderStudy(study, [{ t: 0, end: 0.6, n: 63, vel: 90 }], { sampleRate: SR });
+    expect(y.every(Number.isFinite)).toBe(true);
+    expect(Math.max(...y.map(Math.abs))).toBeGreaterThan(0.01);
+  }, 60000);
+  it("measures shape, not level", () => {
+    expect(shapeError([0, -10, -20, -30], [5, -5, -15, -25])).toBe(0);
+  });
+});

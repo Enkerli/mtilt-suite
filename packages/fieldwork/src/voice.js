@@ -20,13 +20,19 @@
  * - vibrato: the learned rate, depth and delay, scaled by the vibrato
  *   control and the mod wheel.
  *
- * Plain JavaScript with no allocation while it plays, so it runs in a Node
- * render loop, in a browser's AudioWorklet, and could be ported to C++ line
- * for line, as Clair was.
+ * When the study carries a shape model (articulate.js), the colour comes
+ * from it instead of from the nearest zones: the network gives each
+ * harmonic's and band's level for this pitch, velocity, moment and loudness,
+ * so notes between those heard change colour smoothly. The envelope stays the
+ * study's either way. `useShape = false` plays the zones.
+ *
+ * Plain JavaScript, so it runs in a Node render loop, in a browser's
+ * AudioWorklet, and could be ported to C++ line for line, as Clair was.
  */
 import { BANDS } from "./analyze.js";
 import { seeded } from "./dsp.js";
 import { zonesFor } from "./study.js";
+import { predictShape } from "./articulate.js";
 
 const BLOCK = 64;
 const MAXH = 40;
@@ -74,7 +80,7 @@ export class StudySynth {
     this.voices = Array.from({ length: voices }, (_, i) => new Voice(sampleRate, 101 + i));
     this.controls = { brightness: 0, breath: 0, attack: 0, release: 0, vibrato: 0, stretch: 0 };
     this.expression = 1; this.mod = 0; this.bend = 0; this.legato = false; this.held = [];
-    this.gain = 1;
+    this.gain = 1; this.useShape = true;
     // measure each band's gain on white noise once, so a band asked for −30 dB gives −30 dB
     const probe = new Voice(sampleRate, 7), n = Math.round(sampleRate * 0.5);
     this.bandNorm = probe.bands.map((b, i) => {
@@ -111,11 +117,11 @@ export class StudySynth {
       // glide the sounding voice to the new note, no new attack
       const v = this.voices.find((x) => x.active && !x.released && x.note === this.held[this.held.length - 1]);
       this.held.push(n);
-      if (v) { v.note = n; v.from = v.pitch; v.glideT = 0; v.blip = 0; return; }
+      if (v) { v.note = n; v.from = v.pitch; v.glideT = 0; v.blip = 0; v.slurred = true; return; }
     } else this.held.push(n);
     let v = this.voices.find((x) => !x.active) ?? this.voices.reduce((a, b) => (a.level < b.level ? a : b));
     v.active = true; v.released = false; v.note = n; v.pitch = n; v.from = n; v.glideT = 1e9; v.vel = vel;
-    v.t = 0; v.relT = 0; v.relLevel = 1; v.level = 0; v.blip = 1e9; v.vibPhase = 0;
+    v.t = 0; v.relT = 0; v.relLevel = 1; v.level = 0; v.blip = 1e9; v.vibPhase = 0; v.slurred = false;
     v.scoop = st.scoop?.cents ?? 0;
     for (let k = 0; k < MAXH; k++) { v.re[k] = 1; v.im[k] = 0; v.amp[k] = 0; }
     v.bandAmp.fill(0);
@@ -169,16 +175,19 @@ export class StudySynth {
     if (v.t < attack) { const x = v.t / attack; env = 1 - (1 - x) * (1 - x); }
     else if (struck) env = 1;   // struck notes fade harmonic by harmonic (below)
     else { const sus = lerpEnv("sustain"), dec = Math.max(0.005, lerpEnv("decay")); env = sus + (1 - sus) * Math.exp(-(v.t - attack) / dec); }
+    const useShape = Boolean(st.shape && this.useShape);
     if (struck && !v.released) {
-      // the overall fade of a struck note when the study has no per-harmonic fades
-      if (!z0.harmDecay) env *= Math.exp(-Math.max(0, v.t - attack) / Math.max(0.05, lerpEnv("decay")));
+      // the overall fade of a struck note, when the colour doesn't fade it harmonic by harmonic
+      if (useShape || !z0.harmDecay) env *= Math.exp(-Math.max(0, v.t - attack) / Math.max(0.05, lerpEnv("decay")));
     }
     v.env = env;
     let out_env = env;
     if (v.released) { out_env = v.relLevel * Math.exp(-v.relT / release); v.relT += dt; }
     const expr = Math.max(0.001, this.expression);
     const loudDb = (st.dynamics?.dbPerVelocity ?? 0.3) * velOff + 20 * Math.log10(expr);
-    const tilt = (st.brightness?.perDb || 0) * loudDb + c.brightness * 6;
+    // the shape model learned brightness against loudness itself; the zones need the rule
+    const tilt = (useShape ? 0 : (st.brightness?.perDb || 0) * loudDb) + c.brightness * 6;
+    const shape = useShape ? predictShape(st.shape, { pitch: v.pitch, velocity: v.vel, t: v.t, loudness: 20 * Math.log10(Math.max(1e-6, out_env * expr)), slurred: v.slurred }) : null;
     const attackBlend = Math.exp(-v.t / Math.max(0.015, attack));
     const B = Math.max(0, (st.inharmonicity || 0) + c.stretch * (c.stretch > 0 ? 0.002 : 0) + (c.stretch < 0 ? c.stretch * (st.inharmonicity || 0) : 0));
     const gainDb = zoneDb + loudDb + 20 * Math.log10(Math.max(1e-6, out_env)) + 20 * Math.log10(this.gain);
@@ -189,7 +198,8 @@ export class StudySynth {
       if (fk >= nyq) break;
       count = k;
       let hdb = 0;
-      for (const [z, w] of zones) {
+      if (shape) hdb = k <= shape.harm.length ? shape.harm[k - 1] : shape.harm[shape.harm.length - 1] - 12 * Math.log2(k / shape.harm.length);
+      else for (const [z, w] of zones) {
         // Near a note it heard, the voice keeps that note's harmonic pattern (harmonic k for harmonic k);
         // an octave or more away, it keeps the body's resonances where they were in frequency.
         const kz = fk / midiHz(z.pitch), far = Math.min(1, Math.abs(v.pitch - z.pitch) / 12);
@@ -206,7 +216,8 @@ export class StudySynth {
     // noise bands
     for (let b = 0; b < BANDS.length; b++) {
       let ndb = 0;
-      for (const [z, w] of zones) ndb += w * (z.noise[b] + (z.noiseAttack[b] - z.noise[b]) * attackBlend);
+      if (shape) ndb = shape.noise[b];
+      else for (const [z, w] of zones) ndb += w * (z.noise[b] + (z.noiseAttack[b] - z.noise[b]) * attackBlend);
       if (v.blip < 0.15) ndb += 6 * (1 - v.blip / 0.15);
       ndb += c.breath * 18;
       v.bandTarget[b] = ndb > -100 && this.bandNorm[b] ? dbToLin(ndb + gainDb) * this.bandNorm[b] : 0;
@@ -261,8 +272,9 @@ function sampleHarm(arr, kz, delta = false) {
  * { t, end, n, vel, bend: [{t, v}] semitones, press: [{t, v}] expression 0..1, legato: true to slur into it }.
  * @returns {Float32Array}
  */
-export function renderStudy(study, notes, { sampleRate = 44100, controls = {}, legato = false, tail = 1.5, gain = 1, expression } = {}) {
+export function renderStudy(study, notes, { sampleRate = 44100, controls = {}, legato = false, tail = 1.5, gain = 1, expression, useShape = true } = {}) {
   const synth = new StudySynth(sampleRate, { study });
+  synth.useShape = useShape;
   synth.legato = legato; synth.gain = gain;
   for (const [k, val] of Object.entries(controls)) synth.setControl(k, val);
   const events = [];
