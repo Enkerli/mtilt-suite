@@ -137,15 +137,19 @@ namespace detail {
 
 inline real unit(const real x) noexcept { return std::max(real(0), std::min(real(1), x)); }
 
-/** The kit's sine table: 4097 float32 values (as its Float32Array), read as `real`. A namespace-scope inline
- *  variable, built before main: a function's static would test its guard at every read, and that test is a locked
- *  library call on chips without hardware atomics (the ESP32-S3 under ESP-IDF: 6 us a sine, measured). */
-struct SineTable {
-    float v[4097];
-    SineTable() noexcept { for (int i = 0; i <= 4096; ++i) v[i] = (float) std::sin(i * 3.14159265358979323846L / 2048); }
-};
-inline const SineTable kSineTable;
-inline const float* wave() noexcept { return kSineTable.v; }
+/** The kit's sine table: 4097 float32 values (as its Float32Array), read as `real`. Filled by makeWave(), which
+ *  Synth::setSampleRate() calls: not a function's static, whose guard is tested at every read (a locked library
+ *  call on chips without hardware atomics: 6 us a sine on the ESP32-S3, measured), and not built by a constructor
+ *  before main (floating point there faults on some chips: the ESP32-S3 under ESP-IDF's startup). */
+inline float gWave[4097];
+inline bool gWaveMade = false;
+inline void makeWave() noexcept
+{
+    if (gWaveMade) return;
+    for (int i = 0; i <= 4096; ++i) gWave[i] = (float) std::sin(i * 3.14159265358979323846L / 2048);
+    gWaveMade = true;
+}
+inline const float* wave() noexcept { return gWave; }
 
 /** std::floor for |x| < 2^31, inline: a library call on chips without a floor instruction (the ESP32-S3). */
 inline real floorOf(const real x) noexcept
@@ -196,6 +200,7 @@ public:
     /** Set up for a rate (allocates; not on the audio thread). Clears everything but the patch and settings. */
     void setSampleRate(const real rate, const int polyphony = 32)
     {
+        detail::makeWave();
         fRate = rate;
         fPolyphony = std::max(1, std::min(kMaxVoices, polyphony));
         const size_t len = (size_t) std::ceil(rate * .12);
