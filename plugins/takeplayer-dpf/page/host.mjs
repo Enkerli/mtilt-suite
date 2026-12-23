@@ -93,7 +93,7 @@ export function connectHost({ shell, root, getPlayer, box, tempoBox = null, say,
     const expressive = body.events.some((e) => [0xa0, 0xd0, 0xe0].includes(e[1] & 0xf0)) ? " (with their bends and pressure)" : "";
     const sketch = heard.find((x) => x.sketch);
     const parts = [];
-    if (heard.length) parts.push(listOf(heard.map((x) => (x.sketch ? "the sketch synth's sound (a plain stand-in: this take has no recorded sound)" : x.name))));
+    if (heard.length) parts.push(listOf(heard.map((x) => (x.sketch ? "the MIDI sketch's sound (this take has no recorded sound of its own)" : x.name))));
     if (notes) parts.push(`the notes${expressive} on MIDI out${sketch ? ", for a synth after the Take Player" : ""}`);
     const over = left > 0 ? ` ${left} more sound${left === 1 ? "" : "s"} left out: the host takes ${MAX_SOUNDS} at most.` : "";
     const time = tempo && body.tempo.length ? " At the host's tempo while its transport runs." : tempo && !body.tempo.length && heard.length ? " This take has no tempo to follow (no MIDI), so it plays at its own speed." : "";

@@ -3,7 +3,7 @@
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { Clair, bank } from "./clair.mjs";
-import { clairEvents, breathEvents, sounds } from "./suite.mjs";
+import { clairEvents, breathEvents, sounds, renderClair } from "./suite.mjs";
 
 const RATE = 48000;
 /** Render events (one group) through Clair, as the worklet does: events at their frames, blocks of 128. */
@@ -96,5 +96,27 @@ describe("the classic-script build", () => {
     const EnkerliClair = new Function(`${classic}; return EnkerliClair`)();
     expect(EnkerliClair.sounds).toEqual(sounds);
     expect(EnkerliClair.clairEvents([{ t: 0, end: 1, n: 60 }])).toEqual(clairEvents([{ t: 0, end: 1, n: 60 }]));
+  });
+});
+
+describe("renderClair", () => {
+  it("renders Clair on the page, no AudioWorklet, the same samples as the worklet's loop", async () => {
+    // A stand-in OfflineAudioContext that only passes the stereo buffer through, so the test sees Clair's own samples.
+    class FakeOffline {
+      constructor(ch, n, rate) { this.n = n; this.rate = rate; this.destination = {}; }
+      createBuffer(ch, n) { const d = Array.from({ length: ch }, () => new Float32Array(n)); return { getChannelData: (i) => d[i] }; }
+      createBufferSource() { const s = { connect: () => {}, start: () => {} }; this.src = s; return s; }
+      createGain() { return { gain: {}, connect: () => {} }; }
+      async startRendering() { return this.src.buffer; }
+    }
+    globalThis.OfflineAudioContext = FakeOffline;
+    try {
+      const notes = [{ t: 0.05, end: 0.6, n: 60, vel: 100 }, { t: 0.2, end: 0.7, n: 67, vel: 70, bend: [{ t: 0.2, v: 0 }, { t: 0.5, v: 0.5 }] }];
+      const buf = await renderClair(notes, { sampleRate: RATE, length: 1 });
+      const want = render(clairEvents(notes).groups[0], 1);
+      expect(rms(buf.getChannelData(0), 0, RATE)).toBeGreaterThan(0.005);
+      expect(Array.from(buf.getChannelData(0))).toEqual(Array.from(want.L));
+      expect(Array.from(buf.getChannelData(1))).toEqual(Array.from(want.R));
+    } finally { delete globalThis.OfflineAudioContext; }
   });
 });

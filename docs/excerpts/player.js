@@ -771,11 +771,15 @@
   // page and the browser runs AudioWorklets offline: each note with its own bend, pressure and slide, breath
   // on CC2, drums as below. Else, or if Clair fails, the plain sawtooth sketch.
   const CLAIR = typeof EnkerliClair !== "undefined" ? EnkerliClair : null;
-  const clairCan = () => !!CLAIR && typeof OfflineAudioContext !== "undefined" && "audioWorklet" in OfflineAudioContext.prototype;
+  const clairCan = () => !!CLAIR && typeof OfflineAudioContext !== "undefined";   // Clair renders on the page, no AudioWorklet needed
   const SKETCH_CLAIR = "MIDI sketch (Clair, a built-in electric piano)", SKETCH_PLAIN = "MIDI sketch (a plain built-in synth)";
   async function sketchOf(midi, opts = {}) {
     if (clairCan()) {
-      try { return { wav: await clairSketch(midi, opts), voice: "clair" }; }
+      try {
+        const wav = await clairSketch(midi, opts);
+        if (wav) return { wav, voice: "clair" };
+        console.warn("Clair's sketch of this take came out silent; the plain synth does it");
+      }
       catch (e) { console.warn("Clair couldn't sketch this take; the plain synth does", e); }
     }
     return { wav: await plainSketch(midi, opts), voice: "plain" };
@@ -793,7 +797,9 @@
         for (const n of hits) drumVoice(ctx, noise, out, n.n, n.t, n.vel);
       } : null,
     });
-    return wavOf(buf.getChannelData(0), sr);
+    const x = buf.getChannelData(0);
+    let peak = 0; for (let i = 0; i < x.length; i += 7) peak = Math.max(peak, Math.abs(x[i]));
+    return notes.length && peak < 1e-4 ? null : wavOf(x, sr);   // silent: let the plain synth try
   }
   async function plainSketch(midi, { drums = false } = {}) {
     const sr = 44100, dur = midi.duration + 0.5, ctx = new OfflineAudioContext(1, Math.ceil(sr * dur), sr);
