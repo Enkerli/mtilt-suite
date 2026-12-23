@@ -352,7 +352,7 @@ int main()
         core.handle("uiReady", Json(), shell);
         bool ok = false;
         // Two groups on one rhythm: group 0 is C (60), group 1 is D (62), each held 3.5 quarters from 0.
-        const Json clip = Json::parse(R"({"lengthQ":4,"notes":[{"start":0,"len":3.5,"pitch":60,"vel":90,"ch":1,"group":0},{"start":0,"len":3.5,"pitch":62,"vel":90,"ch":1,"group":1}]})", &ok);
+        const Json clip = Json::parse(R"({"lengthQ":4,"grouped":true,"notes":[{"start":0,"len":3.5,"pitch":60,"vel":90,"ch":1,"group":0},{"start":0,"len":3.5,"pitch":62,"vel":90,"ch":1,"group":1}]})", &ok);
         CHECK(ok);
         core.handle("gloriarpSetClip", clip, shell);
         Json s = Json::object();
@@ -370,6 +370,24 @@ int main()
         int before = 0;
         for (auto& e : host.heard) before += (e.data[0] & 0xF0) == 0x90 && e.data[2] > 0;
         CHECK(before == 0);
+        CHECK(core.gated());
+
+        // A take that isn't grouped by chord (the beats, or no chords to tap) plays whole,
+        // Tap to play or not: nothing to choose between, so no rests.
+        {
+            GloriArpCore whole;
+            Json st = Json::object(); st.set("playing", Json::boolean(true)); st.set("tapping", Json::boolean(true));
+            whole.handle("gloriarpSettings", st, shell);
+            bool ok2 = false;
+            whole.handle("gloriarpSetClip", Json::parse(R"({"lengthQ":4,"notes":[{"start":0,"len":0.5,"pitch":36,"vel":90,"ch":10}]})", &ok2), shell);
+            CHECK(ok2 && whole.tapping() && ! whole.gated());
+            Host h2;
+            h2.run(whole, 1.0);
+            int ons = 0;
+            for (auto& e : h2.heard) ons += (e.data[0] & 0xF0) == 0x90 && e.data[2] > 0;
+            CHECK(ons == 1);
+            CHECK(whole.outLine().find("every note plays") != std::string::npos);
+        }
 
         // Tap pad 2 (note 37) at quarter 1: D sounds within the block, mid-note.
         host.heard.clear();
@@ -444,7 +462,7 @@ int main()
         core.handle("uiReady", Json(), shell);
         bool ok = false;
         // Group 0 plays C (60), group 1 D (62), group 2 E (64), each held 3.5 quarters from 0.
-        const Json clip = Json::parse(R"({"lengthQ":4,"notes":[{"start":0,"len":3.5,"pitch":60,"vel":90,"ch":1,"group":0},{"start":0,"len":3.5,"pitch":62,"vel":90,"ch":1,"group":1},{"start":0,"len":3.5,"pitch":64,"vel":90,"ch":1,"group":2}]})", &ok);
+        const Json clip = Json::parse(R"({"lengthQ":4,"grouped":true,"notes":[{"start":0,"len":3.5,"pitch":60,"vel":90,"ch":1,"group":0},{"start":0,"len":3.5,"pitch":62,"vel":90,"ch":1,"group":1},{"start":0,"len":3.5,"pitch":64,"vel":90,"ch":1,"group":2}]})", &ok);
         CHECK(ok);
         core.handle("gloriarpSetClip", clip, shell);
         Json s = Json::object();
@@ -560,6 +578,15 @@ int main()
         int ons = 0;
         for (auto& e : host.heard) ons += (e.data[0] & 0xF0) == 0x90 && e.data[2] > 0 && e.data[1] == 60 && (e.data[0] & 0x0F) == 2;
         CHECK(ons == 3);                       // the take's note at quarters 0, 4 and 8
+
+        // What goes out is counted, and the app's log line says so when it changes, then stays quiet.
+        CHECK(core.sentCount() == 3 && core.clipNotes() == 1 && core.refusedCount() == 0 && core.hostless());
+        const std::string said = core.outLine();
+        CHECK(said.find("clock on, running, Play on, take of 1 notes, every note plays; 3 note-ons made, 0 refused") != std::string::npos);
+        CHECK(core.outLine().find("(none going out now)") != std::string::npos);   // the notes stopped
+        CHECK(core.outLine().empty());
+        core.refused(2);
+        CHECK(core.refusedCount() == 2);
 
         // The setting travels in the session; a stop ends the notes.
         CHECK(core.sessionState().find("\"clock\":true") != std::string::npos);

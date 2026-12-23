@@ -80,3 +80,11 @@ export {
   mutatePattern, crossPatterns, nextPatterns, starWeight as patternStarWeight, patternDistance, archetypes, rngOf, sourceRoute, inheritRoute,
   type Pattern, type PEvent, type PSource, type PartKind, type PatternAnalysis, type Arrangement,
 } from "./patternmorph.js";
+export * from "./axes.js";
+export * from "./taste.js";
+export * from "./wordbook.js";
+export * from "./lexicon.js";
+export * from "./measures.js";
+export * from "./definitions.js";
+export * from "./drummap.js";
+export * from "./pocket.js";

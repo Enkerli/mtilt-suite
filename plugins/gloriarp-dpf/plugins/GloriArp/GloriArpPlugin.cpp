@@ -23,6 +23,7 @@
 #include <algorithm>
 #include <atomic>
 #include <chrono>
+#include <cstdio>
 #include <cstring>
 #include <memory>
 #include <mutex>
@@ -168,7 +169,10 @@ protected:
                 m.data[0] = e.data[0]; m.data[1] = e.data[1]; m.data[2] = e.data[2]; m.data[3] = 0;
                 m.dataExt = nullptr;
                 if (! writeMidiEvent(m))
+                {
+                    fCore.refused(fBlock.size() - (j - 1));   // this event and the rest of the block
                     break;
+                }
                 if (heard < kMaxIn)
                     keep(heard++, e.frame, e.data, (uint8_t) e.size);
             }
@@ -215,6 +219,16 @@ protected:
     {
         if (++fIdleCount % 10 == 0)
             fCore.idle(*this);
+        // With no host keeping time (the Mac app), a line every so often in the app's log
+        // (stderr: run it from Terminal to see) about what goes out, when it changes.
+        const auto now = std::chrono::steady_clock::now();
+        if (fCore.hostless() && now - fLastLog >= std::chrono::seconds(2))
+        {
+            fLastLog = now;
+            const std::string line = fCore.outLine();
+            if (! line.empty())
+                std::fprintf(stderr, "%s\n", line.c_str());
+        }
     }
 
     // What the core asks of the shell.
@@ -276,6 +290,7 @@ private:
     std::atomic<ConsortPage*> fLive { nullptr };
     const std::shared_ptr<GloriArpPlugin*> fAlive;
     uint32_t fIdleCount = 0;
+    std::chrono::steady_clock::time_point fLastLog {};
 
     void closePage()
     {

@@ -2,7 +2,7 @@
  * The GloriArp page: a mode switch, Listen and Play, what to play over, and
  * the take's few knobs. Everything it does goes through controller.ts.
  */
-import { MODES, WORDS, type Mode, type ScoreLineResult, type DrumResult } from "@enkerli/learner";
+import { MODES, type Mode, type ScoreLineResult, type DrumResult, describeAxes, type Axes } from "@enkerli/learner";
 import { createGlobalCluster } from "@enkerli/ui/global-cluster";
 import { resolvedTheme, setTheme as applyTheme } from "@enkerli/ui/theme";
 import { createTransport, bindPlayKey } from "@enkerli/ui/transport";
@@ -156,7 +156,7 @@ const shapeInputs = SHAPES.map((k) => [k, $<HTMLInputElement>(`shape-${k}`)] as 
 for (const [k, el] of shapeInputs) el.onchange = () => c.setShape(k, Number(el.value));
 $("offerLines").onclick = () => c.offerLines();
 const wordName = $<HTMLInputElement>("wordName"), wordSteer = $<HTMLInputElement>("wordSteer"), wordSteerOn = $<HTMLInputElement>("wordSteerOn");
-$("wordList").replaceChildren(...WORDS.filter((w) => w.about.includes("line")).map((w) => new Option(w.en, w.en)));
+$("wordList").replaceChildren(...c.lineTerms().map((w) => new Option(w, w)));
 wordName.onchange = () => c.setWord(wordName.value);
 const wordHint = $<HTMLSelectElement>("wordHint");
 wordHint.onchange = () => c.setWordHint(wordHint.value);
@@ -188,6 +188,36 @@ holdVoice.onchange = () => c.setUi({ holdVoice: holdVoice.value }, { isNew: true
 holdUpi.onchange = () => c.setUi({ holdUpi: holdUpi.value.trim(), ...(c.ui.holdVoice ? {} : { holdVoice: "kick" }) }, { isNew: true });
 serpePattern.onchange = () => { const f = serpePattern.value; serpePattern.value = ""; c.holdPattern(f); };
 $("notThisBeat").onclick = () => c.newTake();
+const drumMap = $<HTMLSelectElement>("drumMap"), drumMapNotes = $<HTMLInputElement>("drumMapNotes"), drumCopies = $<HTMLSelectElement>("drumCopies");
+{
+  const dm = c.drumMaps();
+  drumMap.replaceChildren(...dm.maps.map((m) => Object.assign(new Option(m.label, m.id), { title: m.about })));
+  drumCopies.replaceChildren(...dm.copies.map((x) => new Option(x.label, String(x.id))));
+}
+drumMap.onchange = () => c.setUi({ drumMap: drumMap.value }, { isNew: false });
+drumMapNotes.onchange = () => c.setUi({ drumMapNotes: drumMapNotes.value.trim() }, { isNew: false });
+drumCopies.onchange = () => c.setUi({ drumCopies: Number(drumCopies.value) }, { isNew: false });
+const pocketLay = $<HTMLInputElement>("pocketLay"), pocketSwing = $<HTMLInputElement>("pocketSwing"), pocketLoose = $<HTMLInputElement>("pocketLoose");
+pocketLay.onchange = () => c.setUi({ pocketLay: Number(pocketLay.value) }, { isNew: false });
+pocketSwing.onchange = () => c.setUi({ pocketSwing: Number(pocketSwing.value) }, { isNew: false });
+pocketLoose.onchange = () => c.setUi({ pocketLoose: Number(pocketLoose.value) }, { isNew: false });
+const pocketLean = $<HTMLSelectElement>("pocketLean"), pocketShape = $<HTMLSelectElement>("pocketShape"), pocketKind = $<HTMLSelectElement>("pocketKind");
+const pocketLevel = $<HTMLSelectElement>("pocketLevel"), pocketTempo = $<HTMLInputElement>("pocketTempo");
+const pocketDrift = $<HTMLInputElement>("pocketDrift"), pocketAccent = $<HTMLInputElement>("pocketAccent");
+{
+  const fill = (sel: HTMLSelectElement, items: ReadonlyArray<{ id: string; label: string; about?: string }>) => {
+    for (const it of items) { const o = document.createElement("option"); o.value = it.id; o.textContent = it.label; if (it.about) o.title = it.about; sel.append(o); }
+  };
+  const ch = c.pocketChoices();
+  fill(pocketLean, ch.leans); fill(pocketShape, ch.shapes); fill(pocketKind, ch.kinds);
+}
+pocketLean.onchange = () => c.setUi({ pocketLean: pocketLean.value as typeof c.ui.pocketLean }, { isNew: false });
+pocketShape.onchange = () => c.setUi({ pocketShape: pocketShape.value as typeof c.ui.pocketShape }, { isNew: false });
+pocketKind.onchange = () => c.setUi({ pocketKind: pocketKind.value as typeof c.ui.pocketKind }, { isNew: false });
+pocketLevel.onchange = () => c.setUi({ pocketLevel: pocketLevel.value === "8" ? 8 : 16 }, { isNew: false });
+pocketTempo.onchange = () => c.setUi({ pocketTempo: pocketTempo.checked }, { isNew: false });
+pocketDrift.onchange = () => c.setUi({ pocketDrift: Number(pocketDrift.value) }, { isNew: false });
+pocketAccent.onchange = () => c.setUi({ pocketAccent: Number(pocketAccent.value) }, { isNew: false });
 $("offerGrooves").onclick = () => c.offerGrooves();
 const grooveWordName = $<HTMLInputElement>("grooveWordName"), grooveWordHint = $<HTMLSelectElement>("grooveWordHint");
 const grooveSteer = $<HTMLInputElement>("grooveSteer"), grooveSteerOn = $<HTMLInputElement>("grooveSteerOn");
@@ -203,6 +233,17 @@ $("gwYes").onclick = () => c.grooveWorks("yes");
 $("gwGreat").onclick = () => c.grooveWorks("great");
 grooveSteerOn.onchange = () => c.steerGrooveWord(grooveSteerOn.checked ? Number(grooveSteer.value) : null);
 grooveSteer.onchange = () => { if (grooveSteerOn.checked) c.steerGrooveWord(Number(grooveSteer.value)); };
+$("bookBox").addEventListener("toggle", () => drawBook());
+/** The taste playground: a button per taste and texture, for lines and for grooves. */
+for (const [box, dim] of [["tasteLines", "line"], ["tasteGrooves", "groove"]] as const) {
+  $(box).replaceChildren(...c.tastes().map((t) => {
+    const b = document.createElement("button");
+    b.type = "button"; b.textContent = t.id; b.dataset.taste = t.id;
+    b.title = `Steer toward very ${t.id}, from what studies of sound and taste find, until your answers take over`;
+    b.onclick = () => c.tryTaste(dim, t.id);
+    return b;
+  }));
+}
 outCh.onchange = () => c.setUi({ outChannel: Number(outCh.value) });
 // The band (docs/BAND.md): drums, bass and keys planning each bar together.
 const bandStyle = $<HTMLSelectElement>("bandStyle"), bandLeader = $<HTMLSelectElement>("bandLeader"), bandFill = $<HTMLSelectElement>("bandFill");
@@ -372,6 +413,7 @@ createPlayhead({
 
 function draw() {
   const mode = c.session.mode;
+  $("clockNote").textContent = c.clockWarning();
   if (resolvedTheme() !== c.ui.theme) { applyTheme(c.ui.theme); cluster.update(); }
   for (const b of modes.querySelectorAll<HTMLButtonElement>("button")) {
     const on = b.dataset.mode === mode;
@@ -643,6 +685,8 @@ function drawBeats() {
     view.dataset.key = vkey;
   }
   drawGrooveWords(!!g);
+  drawDrumMap();
+  drawBook();
   const box = $("grooveOffers");
   const okey = c.drumOffers.map((o) => o.id).join("\n") + `|${c.ui.seed}:${c.ui.grooveWord}`;
   if (box.dataset.key === okey) return;
@@ -731,6 +775,7 @@ function drawLines() {
   for (const id of ["setA", "setB", "offerLines"]) ($(id) as HTMLButtonElement).disabled = !playing;
   const box = $("offers");
   drawWords(!!playing);
+  drawBook();
   const okey = c.offers.map((o) => o.id).join("\n") + `|${c.ui.seed}:${c.ui.morphAmount}:${c.ui.word}`;
   if (box.dataset.key === okey) return;
   box.replaceChildren();
@@ -763,6 +808,146 @@ function amountWords(a: number, w: string): string {
   return a < -0.5 ? `not ${w}` : a < 0.15 ? `hardly ${w}` : a < 0.5 ? `a bit ${w}` : a < 0.85 ? `very ${w}` : `all in ${w}`;
 }
 
+/** A technical term's measure in words: what it counts here, and how far your answers agree with it. */
+function measureParts(w: string, m: { of: string; value: number; says: string; agree: { r: number; n: number } | null } | null, kind: string): string[] {
+  if (!m) return [];
+  const out = [`Measured: ${m.of === "chords" ? "its chords" : "this one"}, ${m.says}.`];
+  if (m.agree) {
+    const r = m.agree.r;
+    out.push(r >= 0.5 ? `Your answers agree with the measure (${r} over ${m.agree.n} ${kind}).`
+      : r <= -0.2 ? `Your answers run against the measure (${r} over ${m.agree.n} ${kind}): you may mean something else by ${w}.`
+      : `Your answers and the measure only partly agree (${r} over ${m.agree.n} ${kind}).`);
+  }
+  return out;
+}
+
+/**
+ * The shared axes in words: where the one playing sits among those heard, what
+ * the word goes with here, and what it carries from the other dimension.
+ */
+function axesParts(dim: "line" | "groove", w: string, ax: { here: string[]; carried: string[]; from: string | null; via: string[] }, now: Axes | null, chords: string[]): string[] {
+  const kind = dim === "line" ? "lines" : "grooves", other = dim === "line" ? "grooves" : "lines";
+  const out: string[] = [];
+  const at = now ? describeAxes(now) : [];
+  if (at.length) out.push(`On the shared axes, this one is ${at.join(", ")} next to the ${kind} heard.`);
+  if (chords.length) out.push(`Its chords: ${chords.join(", ")}.`);
+  if (ax.here.length) out.push(`Here, ${w} goes with ${ax.here.join(", ")}.`);
+  if (ax.carried.length && ax.from === "related") out.push(ax.here.length
+    ? `Related words (${ax.via.join(", ")}) put ${w} at ${ax.carried.join(", ")}.`
+    : `Guessing from related words (${ax.via.join(", ")}): ${ax.carried.join(", ")}; your answers here take over as they come.`);
+  else if (ax.carried.length && ax.from === "lexicon") out.push(ax.here.length
+    ? `The lexicon puts ${w} at ${ax.carried.join(", ")}.`
+    : `Starting from where the lexicon puts ${w} (${ax.carried.join(", ")}); your answers here take over as they come.`);
+  else if (ax.carried.length && ax.from === "studies") out.push(ax.here.length
+    ? `Studies of sound and taste put ${w} at ${ax.carried.join(", ")}.`
+    : `Starting from what studies of sound and taste find ${w} to be (${ax.carried.join(", ")}); your answers here take over as they come.`);
+  else if (ax.carried.length) out.push(ax.here.length
+    ? `With ${other}, ${w} goes with ${ax.carried.join(", ")}.`
+    : `Guessing from what ${w} means for ${other} (${ax.carried.join(", ")}); your answers here take over as they come.`);
+  return out;
+}
+
+const GUESS_FROM: Record<string, string> = { measure: "its measure", studies: "studies of taste", related: "related words", lexicon: "the lexicon", lines: "lines", grooves: "grooves" };
+
+/** The drum map row: the choice, the custom notes when chosen, and what the map is for. */
+function drawDrumMap() {
+  const dm = c.drumMaps();
+  set(pocketLay, String(c.ui.pocketLay));
+  set(pocketSwing, String(c.ui.pocketSwing));
+  set(pocketLoose, String(c.ui.pocketLoose));
+  set(pocketLean, c.ui.pocketLean);
+  set(pocketShape, c.ui.pocketShape);
+  set(pocketKind, c.ui.pocketKind);
+  set(pocketLevel, String(c.ui.pocketLevel));
+  pocketTempo.checked = c.ui.pocketTempo;
+  set(pocketDrift, String(c.ui.pocketDrift));
+  set(pocketAccent, String(c.ui.pocketAccent));
+  $("pocketNote").textContent = c.pocketWords();
+  set(drumMap, c.ui.drumMap);
+  set(drumCopies, String(c.ui.drumCopies));
+  if (document.activeElement !== drumMapNotes) drumMapNotes.value = c.ui.drumMapNotes;
+  $("drumMapNotesLabel").hidden = c.ui.drumMap !== "custom";
+  const m = dm.maps.find((x) => x.id === c.ui.drumMap);
+  const parts = [m?.about ?? ""];
+  if (c.ui.drumMap === "custom" && !dm.customOk) parts.unshift("Type nine note numbers from 0 to 127; until then, General MIDI plays.");
+  if (c.ui.drumCopies && c.ui.drumMap === "gm") parts.push("In a General MIDI kit, copies can land on other drums (an octave above the kick is a tom).");
+  $("drumMapNote").textContent = parts.join(" ");
+}
+
+/** The word book, drawn when open: words with answers in full, the rest as a list to pick from. */
+function drawBook() {
+  const box = $("bookBox") as HTMLDetailsElement;
+  if (!box.open) return;
+  const list = $("bookList");
+  const entries = c.book();
+  const key = `${c.ui.wordAnswers.length}:${c.ui.word}:${c.ui.grooveWord}`;
+  if (list.dataset.key === key) return;
+  list.dataset.key = key;
+  const name = (e: { en: string; fr?: string }) => (e.fr && e.fr !== e.en ? `${e.en} (${e.fr})` : e.en);
+  const use = (dim: "line" | "groove", id: string, label: string) => {
+    const b = document.createElement("button");
+    b.type = "button"; b.textContent = label; b.className = "useWord"; b.dataset.word = id; b.dataset.dim = dim;
+    b.onclick = () => c.useWord(dim, id);
+    return b;
+  };
+  // Words with answers get a card, and so do the words now chosen for lines and for grooves.
+  const chosen = new Set([c.ui.word, c.ui.grooveWord]);
+  const said = entries.filter((e) => e.answers || chosen.has(e.id));
+  const rest = entries.filter((e) => !e.answers && !chosen.has(e.id));
+  const cards = said.map((e) => {
+    const card = document.createElement("div");
+    card.className = "bookEntry";
+    const h = document.createElement("strong");
+    h.textContent = name(e);
+    const lines: string[] = [];
+    if (e.kind) lines.push(`${c.termKinds().find((k) => k.id === e.kind)!.label}.`);
+    if (e.definition) lines.push(e.definition);
+    else lines.push("Your own word.");
+    const of = Object.entries(e.of).map(([d, n]) => `${n} about ${d === "rhythm" ? "grooves" : d === "line" ? "lines" : d}`);
+    if (e.answers) lines.push(`${e.answers} answer${e.answers === 1 ? "" : "s"}: ${of.join(", ")}.`);
+    else lines.push("No answers yet.");
+    const r = e.range;
+    const range = [[r.notAtAll, "not at all"], [r.aBit, "a bit"], [r.very, "very"], [r.allIn, "all in"], [r.soGood, "so much it's good"]] as const;
+    const marks = range.filter(([xs]) => xs.length).map(([xs, w]) => `${xs.length} ${w}`);
+    if (marks.length) lines.push(`Range so far: ${marks.join(", ")}.`);
+    if (e.works.no + e.works.yes + e.works.great) lines.push(`Works here? ${e.works.yes} yes, ${e.works.no} no, ${e.works.great} so much it's good.`);
+    if (e.settings.length) lines.push(`Said ${e.settings.map((s) => s.setting).join(", ")}.`);
+    if (e.lines.length) lines.push(`For lines it goes with ${e.lines.join(", ")}.`);
+    if (e.grooves.length) lines.push(`For grooves it goes with ${e.grooves.join(", ")}.`);
+    if (e.sources.length) lines.push(`Found in: ${e.sources.join("; ")}.`);
+    const defs = document.createElement("ul");
+    defs.className = "bookDefs";
+    for (const x of e.defs) defs.append(Object.assign(document.createElement("li"), { textContent: `${x.by}: ${x.says}` }));
+    const verdict = document.createElement("p");
+    verdict.className = "muted";
+    verdict.textContent = `Definitions: ${e.defStatus}.${e.defNote ? ` ${e.defNote}` : ""}`;
+    const alike = e.relatives.filter((x) => x.r > 0).map((x) => x.id), unlike = e.relatives.filter((x) => x.r < 0).map((x) => x.id);
+    if (alike.length) lines.push(`Orders things like ${alike.join(", ")}.`);
+    if (unlike.length) lines.push(`Orders things the other way from ${unlike.join(", ")}.`);
+    const p = document.createElement("p");
+    p.textContent = lines.join(" ");
+    card.append(h, p, verdict, ...(e.defs.length ? [defs] : []), use("line", e.id, "Use for lines"), use("groove", e.id, "Use for grooves"));
+    return card;
+  });
+  // Not said yet: grouped by the kind of term (lexicon.ts), then the list's other words.
+  const groups = [...c.termKinds().map((k) => ({ label: k.label, about: k.about, xs: rest.filter((e) => e.kind === k.id) })),
+    { label: "Other words", about: "", xs: rest.filter((e) => !e.kind) }].filter((g) => g.xs.length);
+  const more = groups.map((g) => {
+    const p = document.createElement("p");
+    p.className = "muted bookGroup";
+    p.title = g.about;
+    p.append(`${g.label} (${g.xs.length}): `);
+    g.xs.forEach((e, i) => {
+      const b = use(c.session.mode === "drums" ? "groove" : "line", e.id, name(e));
+      b.title = e.definition ?? "";
+      p.append(...(i ? [" ", b] : [b]));
+    });
+    return p;
+  });
+  if (rest.length) more.unshift(Object.assign(document.createElement("p"), { className: "muted", textContent: `Not said yet: ${rest.length} words, by kind. Hover one for what it tends to name; press it to use it.` }));
+  list.replaceChildren(...cards, ...more);
+}
+
 /** The word box: its buttons named for the word, the steering, and what the word has learned. */
 function drawWords(playing: boolean) {
   const w = c.wordLabel();
@@ -774,7 +959,8 @@ function drawWords(playing: boolean) {
   const st = c.wordStatus();
   const steering = c.ui.wordSteer !== null;
   wordSteerOn.checked = steering;
-  wordSteerOn.disabled = !st.held && st.answers < 2;
+  const ax = c.axesWords("line");
+  wordSteerOn.disabled = !st.held && st.answers < 2 && !ax.carried.length && c.wordMeasure("line")?.of !== "line";
   if (document.activeElement !== wordSteer) wordSteer.value = String(c.ui.wordSteer ?? 0.5);
   wordSteer.disabled = !steering;
   const parts: string[] = [];
@@ -784,8 +970,10 @@ function drawWords(playing: boolean) {
   if (st.held) parts.push(`Guessed ${st.held.right} of ${st.held.of} held back right (half is chance).`);
   if (st.goesWith.length) parts.push(`The more ${w} lines here tend to have ${st.goesWith.join(", ")}.`);
   if (st.playing !== null) parts.push(`This one: ${amountWords(st.playing, w)}, by its guess.`);
+  parts.push(...measureParts(w, c.wordMeasure("line"), "lines"));
+  parts.push(...axesParts("line", w, ax, c.axesNow("line"), c.chordsOnAxes()));
   const s = c.steered;
-  if (s) parts.push(s.beyond ? `Steering: the most ${w} of ${s.of} lines, past any you rated.` : `Steering: ${s.rank + 1} of ${s.of} lines, least to most ${w}.`);
+  if (s) parts.push(s.beyond ? `Steering: the most ${w} of ${s.of} lines, past any you rated.` : `Steering: ${s.rank + 1} of ${s.of} lines, least to most ${w}${s.carried ? `, partly guessed from ${GUESS_FROM[s.carried]}` : ""}.`);
   $("wordNote").textContent = parts.join(" ");
 }
 
@@ -800,7 +988,8 @@ function drawGrooveWords(playing: boolean) {
   const st = c.grooveWordStatus();
   const steering = c.ui.grooveWordSteer !== null;
   grooveSteerOn.checked = steering;
-  grooveSteerOn.disabled = !st.held && st.answers < 2;
+  const ax = c.axesWords("groove");
+  grooveSteerOn.disabled = !st.held && st.answers < 2 && !ax.carried.length && !c.wordMeasure("groove");
   if (document.activeElement !== grooveSteer) grooveSteer.value = String(c.ui.grooveWordSteer ?? 0.5);
   grooveSteer.disabled = !steering;
   const parts: string[] = [];
@@ -809,8 +998,10 @@ function drawGrooveWords(playing: boolean) {
   if (st.held) parts.push(`Guessed ${st.held.right} of ${st.held.of} held back right (half is chance).`);
   if (st.goesWith.length) parts.push(`The more ${w} grooves here tend to have ${st.goesWith.join(", ")}.`);
   if (st.playing !== null) parts.push(`This one: ${amountWords(st.playing, w)}, by its guess.`);
+  parts.push(...measureParts(w, c.wordMeasure("groove"), "grooves"));
+  parts.push(...axesParts("groove", w, ax, c.axesNow("groove"), []));
   const s = c.grooveSteered;
-  if (s) parts.push(s.beyond ? `Steering: the most ${w} of ${s.of} grooves, past any you rated.` : `Steering: ${s.rank + 1} of ${s.of} grooves, least to most ${w}.`);
+  if (s) parts.push(s.beyond ? `Steering: the most ${w} of ${s.of} grooves, past any you rated.` : `Steering: ${s.rank + 1} of ${s.of} grooves, least to most ${w}${s.carried ? `, partly guessed from ${GUESS_FROM[s.carried]}` : ""}.`);
   $("grooveWordNote").textContent = parts.join(" ");
 }
 
@@ -874,5 +1065,7 @@ function drawLibrary() {
 }
 
 c.onChange = draw;
+// The clock's warning can come due with no message arriving (no audio stream sends none), so it is looked at each second too.
+setInterval(() => { $("clockNote").textContent = c.clockWarning(); }, 1000);
 draw();
 c.start();

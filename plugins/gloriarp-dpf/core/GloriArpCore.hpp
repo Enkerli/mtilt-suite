@@ -56,6 +56,7 @@
 #include <atomic>
 #include <cmath>
 #include <cstdint>
+#include <cstdio>
 #include <cstring>
 #include <deque>
 #include <mutex>
@@ -183,6 +184,8 @@ public:
     bool thru() const noexcept { return fThru.load(std::memory_order_relaxed); }
     bool listenToOwnPort() const noexcept { return fListenToOwnPort.load(std::memory_order_relaxed); }
     bool tapping() const noexcept { return fTapping.load(std::memory_order_relaxed); }
+    /** Whether Tap to play chooses what plays: on, with a take grouped by chord. */
+    bool gated() const noexcept { return tapping() && fClipGrouped.load(std::memory_order_relaxed); }
     bool steering() const noexcept { return fSteering.load(std::memory_order_relaxed); }
     /** The chord-channel notes held now, as a pitch-class set (bit 0 = C). */
     uint16_t heldChord() const noexcept { return fHeldMask.load(std::memory_order_relaxed); }
@@ -396,6 +399,11 @@ public:
         t.set("host", Json::boolean(! fHostless.load(std::memory_order_relaxed)));
         t.set("clock", Json::boolean(clockOn()));
         t.set("sound", Json::string(Sound::nameOf(soundHeard())));
+        t.set("sent", Json::number(sentCount()));
+        t.set("refused", Json::number(refusedCount()));
+        t.set("clipNotes", Json::number(clipNotes()));
+        t.set("tapping", Json::boolean(tapping()));
+        t.set("gated", Json::boolean(gated()));
         shell.emit("transport", t.dump());
     }
 
@@ -498,13 +506,71 @@ public:
         readTaps(t, sampleRate, in, inCount);
         steer(in, inCount);
         capture(t, hb, sampleRate, in, inCount, hostPlaying);
+        const uint32_t before = out.size();
         fScheduler.process(t, sampleRate, frames, out);
+        countSent(out, before);
         out.sort();
+    }
+
+    /** What the shell couldn't pass on (its output queue full): counted for the page and the log. */
+    void refused(uint32_t n) noexcept { if (n) fRefused.fetch_add(n, std::memory_order_relaxed); }
+
+    // ── What goes out, counted (the Mac app's log and the page) ────────────
+    //
+    // Alex, 2026-12-22: the Mac app's clock ran ("Playing Bar 13") and nothing reached
+    // GloriArp Virtual Out. These counts tell where notes stop: none made (an empty take,
+    // Play off, Tap to play with no slot chosen), made but refused by the shell, or made
+    // and passed on (then the app's MIDI port is where they're lost).
+    uint32_t sentCount() const noexcept { return fSent.load(std::memory_order_relaxed); }
+    uint32_t refusedCount() const noexcept { return fRefused.load(std::memory_order_relaxed); }
+    int clipNotes() const noexcept { return fClipNotes.load(std::memory_order_relaxed); }
+    /** No host transport in the last block: the Mac app, or a host that gives none. */
+    bool hostless() const noexcept { return fHostless.load(std::memory_order_relaxed); }
+
+    /**
+     * One line about what goes out, for the app's log, or "" to stay quiet. Called every
+     * couple of seconds: it speaks when the state changes, when notes start or stop going
+     * out, and otherwise once in a while as they go.
+     */
+    std::string outLine()
+    {
+        char state[200];
+        const int s = slot();
+        std::snprintf(state, sizeof state, "clock %s, %s, Play %s, take of %d notes, %s",
+                      clockOn() ? "on" : "off",
+                      ! fHostless.load(std::memory_order_relaxed) ? "a host keeps time"
+                          : fHostPlaying.load(std::memory_order_relaxed) ? "running" : "not running (no audio stream?)",
+                      playing() ? "on" : "off", clipNotes(),
+                      ! gated() ? "every note plays"
+                          : s >= 0 && s < kSlots ? "Tap to play, a slot chosen" : "Tap to play with no slot chosen, so rests");
+        const uint32_t sent = sentCount();
+        const bool flowing = sent != fLoggedSent;
+        const bool speak = fLoggedState != state || flowing != fWasFlowing || (flowing && ++fLogTick % 15 == 0);
+        fWasFlowing = flowing;
+        fLoggedSent = sent;
+        if (! speak)
+            return "";
+        fLoggedState = state;
+        char line[320];
+        std::snprintf(line, sizeof line, "GloriArp: %s; %u note-ons made, %u refused%s", state, sent, refusedCount(),
+                      flowing ? "" : " (none going out now)");
+        return line;
     }
 
     void panic(enkerli::EventBlock& out) noexcept { fScheduler.panic(out); }
 
 private:
+    /** Note-ons the scheduler added to `out` from `from` on (velocity above 0). */
+    void countSent(const enkerli::EventBlock& out, uint32_t from) noexcept
+    {
+        uint32_t n = 0;
+        for (uint32_t i = from; i < out.size(); ++i)
+            if ((out[i].data[0] & 0xF0) == 0x90 && out[i].data[2] > 0)
+                ++n;
+        if (n)
+            fSent.fetch_add(n, std::memory_order_relaxed);
+    }
+
     /** Its own clock, as a host's transport for this block, then one block on. A pause holds its place. */
     void runClock(enkerli::Transport& t, HostBar& hb, double sampleRate, uint32_t frames) noexcept
     {
@@ -1029,10 +1095,15 @@ private:
         updateGroup();
     }
 
-    /** With Tap to play on, the chosen slot's group (or a rest); otherwise every note. */
+    /**
+     * With Tap to play on and a take made of one loop per chord, the chosen slot's group
+     * (or a rest); otherwise every note. A take that isn't grouped (beats, or no chords to
+     * tap yet) plays whole, Tap to play or not: Alex, 2026-12-22, had Tap to play left on
+     * from an earlier session, and the beats played rests with nothing to say why.
+     */
     void updateGroup() noexcept
     {
-        if (! tapping())
+        if (! gated())
         {
             fScheduler.selectGroup(enkerli::ClipScheduler::kAllGroups);
             return;
@@ -1058,8 +1129,11 @@ private:
     /** The kept clip to the scheduler while PLAY is on; nothing otherwise (its notes end). */
     void applyPlayback()
     {
+        fClipGrouped.store(fClip.isObject() && fClip.flag("grouped", false), std::memory_order_relaxed);
+        updateGroup();
         if (! playing() || ! fClip.isObject())
         {
+            fClipNotes.store(0, std::memory_order_relaxed);
             fScheduler.clear();
             return;
         }
@@ -1078,6 +1152,7 @@ private:
                 cn.glideMs = (int16_t) std::clamp((int) std::lround(glide.asNumber()), 0, 2000);
             clip.notes.push_back(cn);
         }
+        fClipNotes.store((int) clip.notes.size(), std::memory_order_relaxed);
         fScheduler.setClip(std::move(clip));
     }
 
@@ -1118,6 +1193,12 @@ private:
     double fClockQ = 0.0;
     std::atomic<int> fHostBar { -1 };
     std::atomic<uint32_t> fHeard { 0 };
+    std::atomic<uint32_t> fSent { 0 }, fRefused { 0 };
+    std::atomic<int> fClipNotes { 0 };
+    std::atomic<bool> fClipGrouped { false };   // the take is one loop per chord (gloriarpSetClip's "grouped")
+    std::string fLoggedState;    // outLine(): what it last said, without the counts
+    uint32_t fLoggedSent = 0, fLogTick = 0;
+    bool fWasFlowing = false;
 };
 
 } // namespace gloriarp

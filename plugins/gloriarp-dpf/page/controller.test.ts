@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { readSmfNotes } from "@enkerli/midi";
 import { looksLikeModel, validateModel } from "@enkerli/accompaniment";
 import type { CapturedBar, CapturedNote } from "@enkerli/learner";
-import { Controller, chordMask, fromBase64, pcsMask, portamentoOf, toBase64 } from "./controller";
+import { Controller, REST_SLOT, chordMask, fromBase64, pcsMask, portamentoOf, toBase64 } from "./controller";
 import { prettyChordText } from "@enkerli/theory";
 
 const FUNKA = join(__dirname, "../../../funka");
@@ -544,6 +544,8 @@ describe("tap to play: one loop per memorized chord, and taps as choices", () =>
     c.setSettings({ tapping: true });
     const loop = h.last("gloriarpSetClip");
     expect(loop.lengthQ).toBe(8);
+    expect(loop.grouped).toBe(true);                                              // the engine lets taps choose
+    expect(plain.grouped).toBeUndefined();
     const groups = [...new Set(loop.notes.map((x: any) => x.group))].sort();
     expect(groups).toEqual([0, 1, 3]);                                            // the empty slot has none
     const starts = (g: number) => loop.notes.filter((x: any) => x.group === g).map((x: any) => x.start);
@@ -1270,6 +1272,103 @@ describe("the beats source: whole-kit grooves from a model trained on the Groove
     expect(c.grooveAnalysis().length).toBeGreaterThan(2);
   });
 
+  it("sends the beats on the drum map chosen, with copies in other octaves when asked", () => {
+    const { h, c } = ready();
+    const pitches = () => new Set<number>(h.last("gloriarpSetClip").notes.map((n: CapturedNote) => n.pitch));
+    const gm = pitches();
+    expect([...gm].every((p) => [36, 38, 42, 46, 45, 47, 50, 49, 51].includes(p))).toBe(true);
+    const count = h.last("gloriarpSetClip").notes.length;
+    c.setUi({ drumMap: "pads" });
+    expect([...pitches()].every((p) => p >= 36 && p <= 44)).toBe(true);
+    expect(h.last("gloriarpSetClip").notes.length).toBe(count); // the same groove, moved
+    c.setUi({ drumMap: "gm", drumCopies: 3 });
+    expect(pitches().has(24) && pitches().has(48)).toBe(true);
+    expect(h.last("gloriarpSetClip").notes.length).toBeGreaterThan(count * 2);
+    c.setUi({ drumMap: "custom", drumMapNotes: "36 38", drumCopies: 0 });
+    expect(c.drumMapNow().id).toBe("gm");
+    expect(c.drumMaps().customOk).toBe(false);
+    c.setUi({ drumMapNotes: "60 61 62 63 64 65 66 67 68" });
+    expect([...pitches()].every((p) => p >= 60 && p <= 68)).toBe(true);
+    expect(h.last("gloriarpUi")).toMatchObject({ drumMap: "custom", drumMapNotes: "60 61 62 63 64 65 66 67 68" });
+  });
+
+  it("moves the hits into a pocket: laid back, pushing, swing and looseness, and the pocket words measure it", () => {
+    const { h, c } = ready();
+    const starts = () => h.last("gloriarpSetClip").notes.map((n: CapturedNote) => n.start) as number[];
+    const grid = starts();
+    c.setUi({ pocketLay: 1 });
+    expect(starts()).not.toEqual(grid);
+    c.setGrooveWord("laid back");
+    expect(c.wordMeasure("groove")!.value).toBeGreaterThan(0.6);
+    c.setUi({ pocketLay: -1 });
+    expect(c.wordMeasure("groove")!.value).toBeLessThan(0.4);
+    c.setUi({ pocketLay: 0, pocketSwing: 0.67 });
+    c.setGrooveWord("swung");
+    expect(c.wordMeasure("groove")!.value).toBeGreaterThan(0.6);
+    expect(h.last("gloriarpUi")).toMatchObject({ pocketLay: 0, pocketSwing: 0.67, pocketLoose: 0 });
+  });
+
+  it("leans different parts, drifts, swings in kinds and levels, accents, and says what it set and what the beats measure", () => {
+    const { h, c } = ready();
+    const clip = () => h.last("gloriarpSetClip").notes as CapturedNote[];
+    c.setUi({ pocketSwing: 0.5, pocketLevel: 8, pocketKind: "layered" });
+    expect(c.pocketNow()).toMatchObject({ swing: 0.5, level: 8, kind: "layered", lean: "backbeat", shape: "even" });
+    expect(c.pocketWords()).toMatch(/Swing set to triplet swing, 2 to 1 on the eighths, the ride hardest\. The beats measure .* on the eighths/);
+    c.receive("transport", { bpm: 200 });
+    c.setUi({ pocketTempo: true });
+    expect(c.pocketWords()).toMatch(/at 200 BPM/);
+    expect(c.pocketWords()).not.toMatch(/triplet/);       // lighter at 200 BPM
+    const before = clip().map((n) => n.vel);
+    c.setUi({ pocketAccent: 1 });
+    expect(clip().map((n) => n.vel)).not.toEqual(before);
+    c.setUi({ pocketLay: 1, pocketLean: "kit", pocketShape: "builds", pocketDrift: 0.5 });
+    expect(c.pocketWords()).toMatch(/The whole kit laid back, grows over each phrase\./);
+    expect(h.last("gloriarpUi")).toMatchObject({ pocketLean: "kit", pocketShape: "builds", pocketDrift: 0.5, pocketKind: "layered", pocketLevel: 8, pocketTempo: true, pocketAccent: 1 });
+    // a saved session with nonsense in it comes back to the defaults
+    const { c: d } = ready();
+    d.receive("gloriarpSession", { ui: { pocketLean: "sideways", pocketShape: 3, pocketKind: "", pocketLevel: 12, pocketTempo: "yes", pocketDrift: 4, pocketAccent: -1 } });
+    expect(d.pocketNow()).toMatchObject({ lean: "backbeat", shape: "even", kind: "even", level: 16, tempo: false, drift: 0, accent: 0 });
+  });
+
+  it("says when the app's own clock is on but not running, and when Play is off", () => {
+    const { c } = ready();
+    let now = 1000;
+    c.clock = () => now;
+    c.receive("transport", { host: false, playing: false, clock: true, beat: -1 });
+    c.setSettings({ clock: true });
+    expect(c.clockWarning()).toBe("");
+    now += 2500;
+    expect(c.clockWarning()).toMatch(/no audio stream is open/);
+    c.receive("transport", { host: false, playing: true, clock: true, beat: 1 });
+    c.setSettings({ playing: false });
+    expect(c.clockWarning()).toMatch(/Play is off/);
+    c.setSettings({ playing: true });
+    expect(c.clockWarning()).toBe("");       // an older plugin that doesn't count says nothing more
+    c.receive("transport", { host: true, playing: false });
+    expect(c.clockWarning()).toBe("");
+  });
+
+  it("says where notes stop when the clock runs and Play is on, from the engine's counts", () => {
+    const { c } = ready();
+    let now = 1000;
+    c.clock = () => now;
+    c.setSettings({ clock: true, playing: true });
+    const t = (o: object) => c.receive("transport", { host: false, playing: true, clock: true, beat: 1, sent: 0, refused: 0, clipNotes: 8, tapping: false, slot: 0, ...o });
+    t({ clipNotes: 0 });
+    expect(c.clockWarning()).toMatch(/no take has reached/);
+    t({ tapping: true, gated: true, slot: REST_SLOT });
+    expect(c.clockWarning()).toMatch(/no chord pad is chosen/);
+    t({ tapping: true, gated: false, slot: REST_SLOT, sent: 4 });   // beats aren't grouped: they play whole
+    expect(c.clockWarning()).toMatch(/4 notes sent/);
+    t({ refused: 3 });
+    expect(c.clockWarning()).toMatch(/couldn't pass on 3/);
+    t({ sent: 12 });
+    expect(c.clockWarning()).toMatch(/12 notes sent .* GloriArp Virtual Out/);
+    now += 5000;
+    t({ sent: 12 });
+    expect(c.clockWarning()).toMatch(/no notes have gone out/);
+  });
+
   it("records grooves moved on from and kept as rhythm choices", () => {
     const { h, c } = ready();
     const first = h.last("gloriarpSetClip");
@@ -1552,8 +1651,10 @@ describe("words for grooves on the beats", () => {
     expect(c.grooveTerms()).toContain("pushing");
     c.sayOfGroove(0.67);
     expect(c.ui.wordAnswers.at(-1)).toMatchObject({ signal: "word", word: "laid back", amount: 0.67, dimension: "rhythm" });
+    // One answer is too few to learn from, so steering starts from the measure of laid back (kick and snare behind the beat).
     c.steerGrooveWord(1);
-    expect(c.ui.grooveWordSteer).toBeNull();
+    expect(c.grooveSteered).toMatchObject({ word: "laid back", carried: "measure" });
+    c.steerGrooveWord(null);
     // A listener for the test: laid back means a late snare. Plumbing only.
     for (let k = 0; k < 5; k++) {
       c.offerGrooves();
@@ -1594,6 +1695,9 @@ describe("words for grooves on the beats", () => {
     sel.dispatchEvent(new dom.window.Event("change"));
     receive("enkerliLibraryItem", { file: entry.file, text: JSON.stringify(item) });
     expect(doc.getElementById("gwNot")!.textContent).toBe("not laid back");
+    expect([...doc.querySelectorAll("#drumMap option")].map((o) => (o as HTMLOptionElement).value)).toEqual(["gm", "pads", "suite", "custom"]);
+    expect(doc.querySelectorAll("#drumCopies option")).toHaveLength(5);
+    expect(doc.getElementById("drumMapNotesLabel")!.hidden).toBe(true);
     expect([...doc.querySelectorAll("#grooveWordList option")].map((o) => (o as HTMLOptionElement).value)).toContain("stiff");
     (doc.getElementById("gwVery") as HTMLButtonElement).click();
     expect(doc.getElementById("grooveWordNote")!.textContent).toMatch(/1 answer so far/);
@@ -1723,6 +1827,209 @@ describe("the band: drums, bass and keys that plan each bar together (docs/BAND.
     const clip = posted.filter((m) => m.id === "gloriarpSetClip").pop()!.payload;
     expect(new Set(clip.notes.map((n: CapturedNote) => n.ch))).toEqual(new Set([2, 3, 10]));
     expect((doc.getElementById("bandMine") as HTMLInputElement).disabled).toBe(true);   // nothing taught yet
+  });
+});
+
+describe("shared axes: a word carried from grooves to lines", () => {
+  const read = (f: string) => JSON.parse(readFileSync(join(__dirname, "../../../packages/learner/src/fixtures", f), "utf8"));
+  const drums = { envelope: "enkerli-library-item", envelopeVersion: 1, id: "beef1234", kind: "style-model", format: "drum-groove-model", title: "Grooves test", savedAt: "", payload: read("drum-grooves-tiny.json") };
+  const drumEntry = { file: "grooves-test-beef1234.json", id: "beef1234", kind: "style-model", format: "drum-groove-model", title: "Grooves test", savedAt: "", facets: { bars: 40 } };
+  const scores = { envelope: "enkerli-library-item", envelopeVersion: 1, id: "abcd1234", kind: "style-model", format: "score-line-model", title: "Scores test", savedAt: "", payload: read("score-lines-tiny.json") };
+  const scoreEntry = { file: "scores-test-abcd1234.json", id: "abcd1234", kind: "style-model", format: "score-line-model", title: "Scores test", savedAt: "", facets: { lines: 94 } };
+
+  it("places a groove word on the axes, then guesses with it for lines until answers there take over", () => {
+    const h = fakeHost();
+    const c = new Controller(h);
+    c.now = () => new Date(2026, 11, 21, 12, 0);
+    c.receive("gloriarpSession", { settings: {}, ui: { progression: "C | Am | F | G7", bars: 4, rounds: 1, keepTakes: false }, live: null, pending: [], clip: null });
+    c.setMode("drums");
+    c.receive("enkerliLibrary", { dir: "/lib", items: [drumEntry, scoreEntry] });
+    c.chooseDrumModel(drumEntry.file);
+    c.receive("enkerliLibraryItem", { file: drumEntry.file, text: JSON.stringify(drums) });
+    c.setGrooveWord("bright");
+    // A listener for the test: "bright" grooves have the most hats and cymbals. Plumbing only.
+    const high = (o: { result: { hits: Array<{ voice: number }> } }) => o.result.hits.filter((x) => [2, 3, 6, 7, 8].includes(x.voice)).length / Math.max(1, o.result.hits.length);
+    for (let k = 0; k < 5; k++) {
+      c.offerGrooves();
+      const hs = c.drumOffers.map(high);
+      c.grooveWordPick(hs.indexOf(Math.max(...hs)), true);
+      c.grooveWordPick(hs.indexOf(Math.min(...hs)), false);
+    }
+    expect(c.axesWords("groove").here[0]).toBe("bright");
+    expect(c.axesNow("groove")).not.toBeNull();
+
+    c.setMode("melody");
+    c.chooseScoreModel(scoreEntry.file);
+    c.receive("enkerliLibraryItem", { file: scoreEntry.file, text: JSON.stringify(scores) });
+    c.setWord("bright");
+    const ax = c.axesWords("line");
+    expect(ax.here).toEqual([]);
+    expect(ax.carried[0]).toBe("bright");
+    expect(c.chordsOnAxes().length).toBeGreaterThanOrEqual(0);
+    // No answers about lines, yet it steers: the guess from grooves.
+    c.steerWord(0);
+    expect(c.steered).toMatchObject({ word: "bright", carried: "grooves", rank: 0 });
+    const low = c.axesNow("line")!.bright;
+    c.steerWord(1);
+    expect(c.steered).toMatchObject({ carried: "grooves", of: 20, rank: 19 });
+    expect(c.axesNow("line")!.bright).toBeGreaterThan(low);
+  });
+
+  it("plays with tastes: steers sweet and bitter from studies of sound and taste, before any answer", () => {
+    const h = fakeHost();
+    const c = new Controller(h);
+    c.now = () => new Date(2026, 11, 21, 12, 30);
+    c.receive("gloriarpSession", { settings: {}, ui: { progression: "C | Am | F | G7", bars: 4, rounds: 1, keepTakes: false }, live: null, pending: [], clip: null });
+    c.setMode("melody");
+    c.receive("enkerliLibrary", { dir: "/lib", items: [drumEntry, scoreEntry] });
+    c.chooseScoreModel(scoreEntry.file);
+    c.receive("enkerliLibraryItem", { file: scoreEntry.file, text: JSON.stringify(scores) });
+    expect(c.tastes().map((t) => t.id)).toEqual(["sweet", "sour", "bitter", "salty", "umami", "crunchy", "creamy", "sticky"]);
+    c.tryTaste("line", "sweet");
+    expect(c.ui.word).toBe("sweet");
+    expect(c.steered).toMatchObject({ word: "sweet", carried: "studies", at: 0.8 });
+    expect(c.axesWords("line")).toMatchObject({ from: "studies", here: [] });
+    expect(c.axesWords("line").carried).toContain("bright");
+    const sweet = c.axesNow("line")!;
+    c.tryTaste("line", "bitter");
+    const bitter = c.axesNow("line")!;
+    expect(sweet.bright - sweet.rough).toBeGreaterThan(bitter.bright - bitter.rough);
+    c.newTake();
+    expect(c.choices.at(-1)!.offered[0]!.id).toMatch(/:bitter at 0.8$/);
+    // Grooves too.
+    c.setMode("drums");
+    c.chooseDrumModel(drumEntry.file);
+    c.receive("enkerliLibraryItem", { file: drumEntry.file, text: JSON.stringify(drums) });
+    c.tryTaste("groove", "crunchy");
+    expect(c.grooveSteered).toMatchObject({ word: "crunchy", carried: "studies" });
+  });
+
+  it("shows the taste buttons on the built page", async () => {
+    // @ts-ignore: jsdom ships no types here; the test only needs JSDOM.
+    const { JSDOM } = await import("jsdom");
+    const dom = new JSDOM(readFileSync(WEBUI, "utf8"), {
+      runScripts: "dangerously",
+      beforeParse(w: any) { w.TextEncoder = TextEncoder; w.__ENKERLI__ = { framework: "test", post: () => {} }; },
+    });
+    const doc = dom.window.document;
+    expect([...doc.querySelectorAll("#tasteLines button")].map((b) => b.textContent)).toContain("umami");
+    expect(doc.querySelectorAll("#tasteGrooves button")).toHaveLength(8);
+    dom.window.close();
+  });
+
+  it("learns from the whole lexicon: a term starts from its place there, then from what its relatives learned", () => {
+    const h = fakeHost();
+    const c = new Controller(h);
+    c.now = () => new Date(2026, 11, 21, 15, 0);
+    c.receive("gloriarpSession", { settings: {}, ui: { progression: "C | Am | F | G7", bars: 4, rounds: 1, keepTakes: false }, live: null, pending: [], clip: null });
+    c.setMode("melody");
+    c.receive("enkerliLibrary", { dir: "/lib", items: [scoreEntry] });
+    c.chooseScoreModel(scoreEntry.file);
+    c.receive("enkerliLibraryItem", { file: scoreEntry.file, text: JSON.stringify(scores) });
+    expect(c.lineTerms()).toContain("modal interchange");
+    c.setWord("froid");
+    expect(c.ui.word).toBe("cold");
+    expect(c.axesWords("line")).toMatchObject({ from: "lexicon", here: [] });
+    c.steerWord(1);
+    expect(c.steered).toMatchObject({ word: "cold", carried: "lexicon" });
+    // A listener for the test: "warm" lines are the lowest. Plumbing only.
+    c.setWord("warm");
+    const height = (o: { result: { line: Array<{ pitch: number }> } }) => o.result.line.reduce((a, n) => a + n.pitch, 0) / o.result.line.length;
+    for (let k = 0; k < 5; k++) {
+      c.offerLines();
+      const hs = c.offers.map(height);
+      c.wordPick(hs.indexOf(Math.min(...hs)), true);
+      c.wordPick(hs.indexOf(Math.max(...hs)), false);
+    }
+    expect(c.axesWords("line").here.length).toBeGreaterThan(0);
+    c.setWord("cold");
+    expect(c.axesWords("line")).toMatchObject({ from: "related", via: ["not warm"] });
+    const book = c.book();
+    expect(book.length).toBeGreaterThan(150);
+    expect(book.find((e) => e.id === "modal interchange")).toMatchObject({ kind: "technical", fr: "emprunt modal" });
+    expect(book.find((e) => e.id === "cinematic")!.sources.length).toBe(3);
+    expect(book.find((e) => e.id === "pad")!.kind).toBe("functional");
+    const warm = book.find((e) => e.id === "warm")!;
+    expect(warm.defs.length).toBeGreaterThanOrEqual(3);
+    expect(warm.defStatus).toBe("Sources differ");
+    expect(warm.defs.some((x) => x.by === "Wikipedia, Tube sound")).toBe(true);
+  });
+
+  it("measures technical terms, steers by the measure, and says how far answers agree with it", () => {
+    const h = fakeHost();
+    const c = new Controller(h);
+    c.now = () => new Date(2026, 11, 21, 16, 0);
+    c.receive("gloriarpSession", { settings: {}, ui: { progression: "C | Fm | G7 | C", bars: 4, rounds: 1, keepTakes: false }, live: null, pending: [], clip: null });
+    c.setMode("melody");
+    c.receive("enkerliLibrary", { dir: "/lib", items: [scoreEntry, drumEntry] });
+    c.chooseScoreModel(scoreEntry.file);
+    c.receive("enkerliLibraryItem", { file: scoreEntry.file, text: JSON.stringify(scores) });
+    c.setWord("modal interchange");
+    expect(c.wordMeasure("line")).toMatchObject({ of: "chords", value: 0.5, says: "1 of 4 chords borrowed from the parallel minor", agree: null });
+    c.setWord("disjoint");
+    expect(c.ui.word).toBe("leapy");
+    const leaps = () => c.wordMeasure("line")!.value;
+    c.steerWord(0);
+    expect(c.steered).toMatchObject({ word: "leapy", carried: "measure", rank: 0 });
+    const low = leaps();
+    c.steerWord(1);
+    expect(leaps()).toBeGreaterThanOrEqual(low);
+    c.steerWord(null);
+    // Answers that follow the measure agree with it.
+    for (let k = 0; k < 4; k++) {
+      c.offerLines();
+      const ls = c.offers.map((o) => o.result.line.reduce((n, x, i, a) => n + (i && Math.abs(x.pitch - a[i - 1]!.pitch) >= 3 ? 1 : 0), 0) / o.result.line.length);
+      c.wordPick(ls.indexOf(Math.max(...ls)), true);
+      c.wordPick(ls.indexOf(Math.min(...ls)), false);
+    }
+    expect(c.wordMeasure("line")!.agree!.r).toBeGreaterThan(0.5);
+    // Grooves too.
+    c.setMode("drums");
+    c.chooseDrumModel(drumEntry.file);
+    c.receive("enkerliLibraryItem", { file: drumEntry.file, text: JSON.stringify(drums) });
+    c.setGrooveWord("loose");
+    expect(c.wordMeasure("groove")!.says).toMatch(/timing spread/);
+    c.steerGrooveWord(1);
+    expect(c.grooveSteered).toMatchObject({ word: "loose", carried: "measure" });
+  });
+
+  it("keeps a word book: what was said, where it sits on the axes, and a word to pick from it", async () => {
+    const h = fakeHost();
+    const c = new Controller(h);
+    c.now = () => new Date(2026, 11, 21, 13, 0);
+    c.receive("gloriarpSession", { settings: {}, ui: { progression: "C | Am | F | G7", bars: 4, rounds: 1, keepTakes: false }, live: null, pending: [], clip: null });
+    c.setMode("melody");
+    c.receive("enkerliLibrary", { dir: "/lib", items: [scoreEntry] });
+    c.chooseScoreModel(scoreEntry.file);
+    c.receive("enkerliLibraryItem", { file: scoreEntry.file, text: JSON.stringify(scores) });
+    c.sayOfLine(1);
+    c.newTake();
+    c.sayOfLine(-1);
+    const book = c.book();
+    expect(book[0]).toMatchObject({ id: "cheesy", fr: "quétaine", answers: 2 });
+    expect(book[0]!.range.allIn).toHaveLength(1);
+    expect(book.find((e) => e.id === "sour")).toMatchObject({ answers: 0, guessed: true });
+    expect(book.find((e) => e.id === "sour")!.lines).toContain("bright");
+    c.useWord("line", "warm");
+    expect(c.wordLabel()).toBe("warm");
+    // The page draws it when open.
+    // @ts-ignore: jsdom ships no types here; the test only needs JSDOM.
+    const { JSDOM } = await import("jsdom");
+    const posts: any[] = [];
+    const dom = new JSDOM(readFileSync(WEBUI, "utf8"), {
+      runScripts: "dangerously",
+      beforeParse(w: any) { w.TextEncoder = TextEncoder; w.__ENKERLI__ = { framework: "test", post: (m: string) => posts.push(JSON.parse(m.slice("enkerli ".length))) }; },
+    });
+    const doc = dom.window.document;
+    const receive = (dom.window as any).__ENKERLI__.receive;
+    receive("gloriarpSession", { settings: {}, ui: { progression: "C | F", wordAnswers: c.ui.wordAnswers, wordLines: c.ui.wordLines }, live: null, pending: [], clip: null });
+    const box = doc.getElementById("bookBox") as HTMLDetailsElement;
+    box.open = true;
+    box.dispatchEvent(new dom.window.Event("toggle"));
+    expect(doc.querySelector("#bookList .bookEntry strong")!.textContent).toBe("cheesy (quétaine)");
+    expect(doc.querySelector("#bookList .bookEntry p")!.textContent).toMatch(/2 answers: 2 about lines\. Range so far: 1 not at all, 1 all in\./);
+    (doc.querySelector('#bookList button[data-word="in the pocket"]') as HTMLButtonElement).click();
+    expect(posts.filter((m) => m.id === "gloriarpUi").at(-1)!.payload.word).toBe("in the pocket");
     dom.window.close();
   });
 });
