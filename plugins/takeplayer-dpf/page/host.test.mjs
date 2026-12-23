@@ -73,7 +73,7 @@ describe("the take through the host", () => {
     const load = r.sent("takePlayerHostLoad")[0].payload;
     expect(load.sounds.map((x) => [x.start, x.on, x.wav.length > 0])).toEqual([[0, true, true], [0.25, false, true]]);
     expect(load.tempo).toEqual([[0, 0, 96]]);
-    expect(r.said.at(-1)).toMatch(/sketch synth's sound .*and the notes on MIDI out, for a synth after the Take Player/);
+    expect(r.said.at(-1)).toMatch(/MIDI sketch's sound .*and the notes on MIDI out, for a synth after the Take Player/);
     expect(r.said.at(-1)).toMatch(/At the host's tempo/);
     // Alto shown again, the timing nudged: an update, without the WAVs.
     r.feed.sounds[1].on = true;
