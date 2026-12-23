@@ -15,7 +15,9 @@
 
 #include "Menagerie.hpp"
 #include "../../clair/cpp/Clair.hpp"
+#ifndef MENAGERIE_NO_STUDY   // a board with no way to bring a study leaves the study engine out
 #include "../../fieldwork/cpp/FieldworkVoice.hpp"
+#endif
 
 #include <cstring>
 #include <memory>
@@ -51,6 +53,7 @@ struct ClairVoice : Voice {
     void send(int a, int b, int c) { const uint8_t m[3] = { uint8_t(a), uint8_t(b), uint8_t(c) }; s.midi(m, 3); }
 };
 
+#ifndef MENAGERIE_NO_STUDY
 /** A Fieldwork study, with its six controls (−1 to 1). */
 struct StudyVoice : Voice {
     std::unique_ptr<::fieldwork::Synth> s; int n = -1; bool on = false; bool has = false;
@@ -75,10 +78,14 @@ struct StudyVoice : Voice {
     void render(float* out, int from, int to) override { if (has) s->render(out, from, to); }
 };
 
+#endif
+
 inline Voice* make(int engine, real sr) {
     const char* id = kEngines[engine].id;
     if (!std::strcmp(id, "clair")) return new ClairVoice(sr);
+#ifndef MENAGERIE_NO_STUDY
     if (!std::strcmp(id, "study")) return new StudyVoice(sr);
+#endif
     return nullptr;
 }
 

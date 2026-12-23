@@ -157,7 +157,13 @@ struct AllPass1 {
 
 // ── Wavetables ───────────────────────────────────────────────────────────────
 
-constexpr int kTableSize = 2048;
+/** Samples in a wavetable's cycle: the page's 2048, unless a board with little memory says fewer (MENAGERIE_TABLE_SIZE,
+ *  a power of two; 16 tables of 11 levels at 2048 take 1.4 MB). */
+#ifndef MENAGERIE_TABLE_SIZE
+#define MENAGERIE_TABLE_SIZE 2048
+#endif
+constexpr int kTableSize = MENAGERIE_TABLE_SIZE;
+static_assert((kTableSize & (kTableSize - 1)) == 0 && kTableSize >= 512, "MENAGERIE_TABLE_SIZE: a power of two, 512 or more");
 constexpr int kMipLevels = 11;
 
 struct Table { std::array<std::vector<float>, kMipLevels> levels; };
@@ -266,9 +272,13 @@ struct Zone {
 /** What an engine plays from: recordings (PCM, granular), or a fieldwork::Study for the study engine (MenagerieBorrowed.hpp). */
 struct Assets { std::vector<Zone> zones; const void* study = nullptr; };
 
+/** How long the made-here sample is (PCM and granular with no recordings): the page's 2 s. */
+#ifndef MENAGERIE_FALLBACK_SECONDS
+#define MENAGERIE_FALLBACK_SECONDS 2
+#endif
 inline const Zone& fallbackSample() {
     static Zone z = [] {
-        Zone s; const int sr = 44100, n = sr * 2; s.data.assign(size_t(n), 0.0f);
+        Zone s; const int sr = 44100, n = int(sr * MENAGERIE_FALLBACK_SECONDS); s.data.assign(size_t(n), 0.0f);
         const real f = midiToHz(60);
         for (int k = 1; k <= 24; k++) {
             const real a = (k % 2 ? 1.0 : 0.5) / k, t60 = 2.5 / std::pow(real(k), 0.6), stretch = 1 + 0.0004 * k * k;

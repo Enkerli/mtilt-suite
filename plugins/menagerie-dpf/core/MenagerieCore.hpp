@@ -583,7 +583,10 @@ private:
         Json params = Json::object();
         for (int k = 0; k < e.presetCount; ++k)
             if (std::strcmp(e.presets[k].name, "Bell") == 0)
+            {
                 for (int i = 0; i < e.paramCount; ++i) params.set(e.params[i].id, Json::number(e.presets[k].values[i]));
+                p.set("level", Json::number(e.presets[k].level));
+            }
         p.set("params", params);
         loadPreset(p.dump(), Json());
         const std::lock_guard<std::mutex> lock(fMutex);

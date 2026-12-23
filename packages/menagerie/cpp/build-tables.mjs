@@ -11,6 +11,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { ENGINES } from "../src/engines/index.js";
 import { fill } from "../src/engine.js";
+import { levelFor } from "../src/preset.js";
 
 const out = new URL("./MenagerieTables.hpp", import.meta.url);
 const ident = (s) => s.replace(/[^A-Za-z0-9_]/g, "_");
@@ -27,7 +28,7 @@ namespace menagerie {
 
 enum class Curve { Lin, Exp, Int };
 struct ParamInfo { const char* id; const char* label; double min, max, def; Curve curve; const char* group; const char* lo; const char* hi; bool glides; /** For whole-step settings with names: the names joined by |. */ const char* choices; };
-struct PresetInfo { const char* name; const double* values; };
+struct PresetInfo { const char* name; const double* values; /** The loudness trim, dB (preset.js levelFor: middle C at -20 dB RMS; 0 for a study, which needs its study). */ double level; };
 struct EngineInfo { const char* id; const char* name; const char* family; const char* summary; const char* lesson; const ParamInfo* params; int paramCount; const PresetInfo* presets; int presetCount; bool needsSamples; bool needsStudy; };
 
 `;
@@ -38,7 +39,7 @@ for (const e of ENGINES) {
   h += `inline constexpr ParamInfo kParams[] = {\n${e.params.map((p) => `    { ${str(p.id)}, ${str(p.label)}, ${num(p.min)}, ${num(p.max)}, ${num(p.def)}, ${CURVE[p.curve]}, ${str(p.group)}, ${p.ends ? str(p.ends[0]) : "nullptr"}, ${p.ends ? str(p.ends[1]) : "nullptr"}, ${p.morph !== "switch"}, ${p.choices ? str(p.choices.join("|")) : "nullptr"} },`).join("\n")}\n};\n`;
   const presets = Object.entries(e.presets ?? {});
   presets.forEach(([, v], i) => { const f = fill(e, v); h += `inline constexpr double kPreset${i}[] = { ${e.params.map((p) => num(f[p.id])).join(", ")} };\n`; });
-  h += `inline constexpr PresetInfo kPresets[] = {\n${presets.length ? presets.map(([name], i) => `    { ${str(name)}, kPreset${i} },`).join("\n") : "    { nullptr, nullptr },"}\n};\n} // namespace ${ns}\n\n`;
+  h += `inline constexpr PresetInfo kPresets[] = {\n${presets.length ? presets.map(([name, v], i) => `    { ${str(name)}, kPreset${i}, ${num(Math.round(levelFor(e, fill(e, v)) * 100) / 100)} },`).join("\n") : "    { nullptr, nullptr, 0.0 },"}\n};\n} // namespace ${ns}\n\n`;
   engineRows.push(`    { ${str(e.id)}, ${str(e.name)}, ${str(e.family)}, ${str(e.summary)}, ${str(e.lesson)}, ${ns}::kParams, ${ns}::kCount, ${ns}::kPresets, ${presets.length}, ${Boolean(e.needsSamples)}, ${Boolean(e.needsStudy)} },`);
 }
 h += `/** In the page's order. */\ninline constexpr EngineInfo kEngines[] = {\n${engineRows.join("\n")}\n};\ninline constexpr int kEngineCount = ${ENGINES.length};\n\n} // namespace menagerie\n`;

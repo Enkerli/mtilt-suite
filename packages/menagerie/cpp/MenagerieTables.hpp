@@ -7,7 +7,7 @@ namespace menagerie {
 
 enum class Curve { Lin, Exp, Int };
 struct ParamInfo { const char* id; const char* label; double min, max, def; Curve curve; const char* group; const char* lo; const char* hi; bool glides; /** For whole-step settings with names: the names joined by |. */ const char* choices; };
-struct PresetInfo { const char* name; const double* values; };
+struct PresetInfo { const char* name; const double* values; /** The loudness trim, dB (preset.js levelFor: middle C at -20 dB RMS; 0 for a study, which needs its study). */ double level; };
 struct EngineInfo { const char* id; const char* name; const char* family; const char* summary; const char* lesson; const ParamInfo* params; int paramCount; const PresetInfo* presets; int presetCount; bool needsSamples; bool needsStudy; };
 
 namespace subtractive {
@@ -35,9 +35,9 @@ inline constexpr double kPreset0[] = { 0.0, 0.5, -12.0, 0.5, 0.6, 0.02, 260.0, 0
 inline constexpr double kPreset1[] = { 0.0, 0.5, 0.08, 0.7, 0.2, 0.02, 500.0, 0.1, 2.2, 0.5, 0.5, 0.1, 0.06, 0.6, 0.85, 0.25, 0.6 };
 inline constexpr double kPreset2[] = { 1.0, 0.32, 12.0, 0.25, 0.2, 0.02, 2400.0, 0.45, 0.8, 0.3, 0.5, 0.1, 0.01, 0.6, 0.9, 0.2, 0.6 };
 inline constexpr PresetInfo kPresets[] = {
-    { "Round bass", kPreset0 },
-    { "Soft brass", kPreset1 },
-    { "Hollow lead", kPreset2 },
+    { "Round bass", kPreset0, -4.51 },
+    { "Soft brass", kPreset1, -6.81 },
+    { "Hollow lead", kPreset2, -13.34 },
 };
 } // namespace subtractive
 
@@ -69,10 +69,10 @@ inline constexpr double kPreset1[] = { 0.0, 1.0, 3.5, 1.41, 1.0, 0.55, 0.3, 0.0,
 inline constexpr double kPreset2[] = { 0.0, 0.5, 1.0, 1.0, 3.0, 0.5, 0.25, 0.1, 0.25, 0.15, 0.3, 0.2, 0.3, 0.6, 0.001, 0.6, 0.5, 0.08, 0.6 };
 inline constexpr double kPreset3[] = { 2.0, 1.0, 2.0, 1.0, 3.0, 0.3, 0.25, 0.2, 2.0, 3.0, 2.0, 0.7, 0.0, 0.6, 0.3, 1.0, 0.9, 0.8, 0.6 };
 inline constexpr PresetInfo kPresets[] = {
-    { "Struck tine", kPreset0 },
-    { "Bell", kPreset1 },
-    { "FM bass", kPreset2 },
-    { "Reedy pad", kPreset3 },
+    { "Struck tine", kPreset0, -1.97 },
+    { "Bell", kPreset1, -9.37 },
+    { "FM bass", kPreset2, -6.25 },
+    { "Reedy pad", kPreset3, -9.94 },
 };
 } // namespace fm
 
@@ -98,9 +98,9 @@ inline constexpr double kPreset0[] = { -9.0, 0.85, 900.0, 4.0, 0.8, 0.0, 0.4, 32
 inline constexpr double kPreset1[] = { -4.0, 0.0, 1200.0, 6.0, 0.8, 0.8, 0.6, 12.0, 0.05, 0.003, 5.0, 0.0, 1.5, 0.6 };
 inline constexpr double kPreset2[] = { -10.0, 0.0, 750.0, 18.0, 0.5, 0.0, 0.2, 32.0, 0.5, 0.25, 0.6, 0.9, 0.6, 0.6 };
 inline constexpr PresetInfo kPresets[] = {
-    { "Hollow wood", kPreset0 },
-    { "Glass bowl", kPreset1 },
-    { "Choir ah", kPreset2 },
+    { "Hollow wood", kPreset0, -7.92 },
+    { "Glass bowl", kPreset1, -3.06 },
+    { "Choir ah", kPreset2, -2.45 },
 };
 } // namespace additive
 
@@ -125,8 +125,8 @@ inline constexpr ParamInfo kParams[] = {
 inline constexpr double kPreset0[] = { 6.0, 2.0, 0.8, 1.0, 0.8, 0.0, 6.0, 9000.0, 0.1, 0.02, 0.6, 0.8, 0.25, 0.6 };
 inline constexpr double kPreset1[] = { 10.0, 4.0, 2.5, 1.5, 0.3, 0.4, 9.0, 9000.0, 0.1, 0.15, 0.6, 0.9, 1.2, 0.6 };
 inline constexpr PresetInfo kPresets[] = {
-    { "Opening vowel", kPreset0 },
-    { "Glass sweep", kPreset1 },
+    { "Opening vowel", kPreset0, 2.37 },
+    { "Glass sweep", kPreset1, -3.03 },
 };
 } // namespace wavetable
 
@@ -151,8 +151,8 @@ inline constexpr ParamInfo kParams[] = {
 inline constexpr double kPreset0[] = { 4.0, 1.0, 4.0, 0.8, 0.9, 1.0, 0.3, 7000.0, 0.15, 0.05, 0.6, 0.9, 0.5, 0.6 };
 inline constexpr double kPreset1[] = { 14.0, -5.0, 6.0, 8.0, 0.1, 1.0, 0.3, 7000.0, 0.15, 0.002, 1.5, 0.4, 0.25, 0.6 };
 inline constexpr PresetInfo kPresets[] = {
-    { "Shifting organ", kPreset0 },
-    { "Glass rhythm", kPreset1 },
+    { "Shifting organ", kPreset0, -6.19 },
+    { "Glass rhythm", kPreset1, -3.64 },
 };
 } // namespace wavesequence
 
@@ -181,8 +181,8 @@ inline constexpr ParamInfo kParams[] = {
 inline constexpr double kPreset0[] = { 3.0, 7.0, 12.0, 14.0, 0.1, 0.1, 0.7, 0.6, 3.0, 0.3, 0.1, 8000.0, 0.1, 0.4, 0.6, 0.9, 1.5, 0.6 };
 inline constexpr double kPreset1[] = { 6.0, 13.0, 3.0, 15.0, 0.2, 0.5, 0.3, -0.3, 0.4, 5.0, 0.03, 8000.0, 0.1, 0.05, 0.6, 0.85, 0.25, 0.6 };
 inline constexpr PresetInfo kPresets[] = {
-    { "Journey pad", kPreset0 },
-    { "Breathing reed", kPreset1 },
+    { "Journey pad", kPreset0, 1.65 },
+    { "Breathing reed", kPreset1, -1.18 },
 };
 } // namespace vector
 
@@ -205,8 +205,8 @@ inline constexpr ParamInfo kParams[] = {
 inline constexpr double kPreset0[] = { 0.0, 0.2, 0.7, 0.4, 0.6, 9.0, 1.0, 0.04, 0.6, 0.8, 0.25, 0.6 };
 inline constexpr double kPreset1[] = { 3.0, 0.1, 0.9, 0.25, 0.0, 8.0, 1.0, 0.001, 0.8, 0.1, 0.15, 0.6 };
 inline constexpr PresetInfo kPresets[] = {
-    { "CZ-ish brass", kPreset0 },
-    { "Resonant pluck", kPreset1 },
+    { "CZ-ish brass", kPreset0, -6.06 },
+    { "Resonant pluck", kPreset1, 0.61 },
 };
 } // namespace phasedist
 
@@ -231,8 +231,8 @@ inline constexpr ParamInfo kParams[] = {
 inline constexpr double kPreset0[] = { 0.15, 0.0, 0.8, 0.08, 2.0, 0.1, 0.0, 1.0, 0.4, 0.001, 0.35, 0.0, 0.2, 0.6 };
 inline constexpr double kPreset1[] = { 0.45, 0.3, 0.3, 0.3, 1.0, 0.15, 0.0, 0.4, 0.2, 0.01, 0.6, 0.85, 0.25, 0.6 };
 inline constexpr PresetInfo kPresets[] = {
-    { "Bongo ping", kPreset0 },
-    { "Rubber lead", kPreset1 },
+    { "Bongo ping", kPreset0, 1.79 },
+    { "Rubber lead", kPreset1, -8.63 },
 };
 } // namespace wavefold
 
@@ -257,8 +257,8 @@ inline constexpr ParamInfo kParams[] = {
 inline constexpr double kPreset0[] = { 4.0, 0.0, 0.3, 1.1, 0.85, 0.3, 0.2, 0.35, 5.5, 0.25, 0.6, 0.9, 0.6, 0.6 };
 inline constexpr double kPreset1[] = { 1.0, -1.0, 0.15, 0.8, 0.8, 0.9, 0.1, 0.25, 5.5, 0.005, 0.5, 0.6, 0.1, 0.6 };
 inline constexpr PresetInfo kPresets[] = {
-    { "Choir oo", kPreset0 },
-    { "Talking bass", kPreset1 },
+    { "Choir oo", kPreset0, -1.92 },
+    { "Talking bass", kPreset1, -8.33 },
 };
 } // namespace formant
 
@@ -280,10 +280,10 @@ inline constexpr double kPreset1[] = { 0.75, 5.0, 0.1, 0.85, 0.1, 0.25, 180.0, 0
 inline constexpr double kPreset2[] = { 0.6, 3.0, 0.06, 0.9, 0.3, 0.15, 200.0, 0.15, 0.7 };
 inline constexpr double kPreset3[] = { 0.2, 0.6, 0.25, 0.3, 0.1, 0.6, 90.0, 0.05, 0.7 };
 inline constexpr PresetInfo kPresets[] = {
-    { "Nylon", kPreset0 },
-    { "Steel", kPreset1 },
-    { "Koto-ish", kPreset2 },
-    { "Muted bass", kPreset3 },
+    { "Nylon", kPreset0, 4.4 },
+    { "Steel", kPreset1, 1.05 },
+    { "Koto-ish", kPreset2, 5.17 },
+    { "Muted bass", kPreset3, 8.86 },
 };
 } // namespace karplus
 
@@ -307,10 +307,10 @@ inline constexpr double kPreset1[] = { 3.0, 1.0, -2.0, 9.0, 0.4, 0.1, 0.9, 0.05,
 inline constexpr double kPreset2[] = { 5.0, 1.0, -8.0, 0.6, 0.6, 0.3, 0.5, 0.4, 0.0, 0.3, 0.7 };
 inline constexpr double kPreset3[] = { 6.0, 1.0, -2.0, 6.0, 0.2, 0.2, 0.1, 0.1, 0.6, 0.3, 0.7 };
 inline constexpr PresetInfo kPresets[] = {
-    { "Marimba", kPreset0 },
-    { "Church bell", kPreset1 },
-    { "Tom", kPreset2 },
-    { "Bowed glass", kPreset3 },
+    { "Marimba", kPreset0, -1.39 },
+    { "Church bell", kPreset1, 3.58 },
+    { "Tom", kPreset2, -7.85 },
+    { "Bowed glass", kPreset3, 6.99 },
 };
 } // namespace modal
 
@@ -335,8 +335,8 @@ inline constexpr ParamInfo kParams[] = {
 inline constexpr double kPreset0[] = { 0.0, 0.6, 0.4, 0.08, 0.5, 0.5, 0.4, 0.1, 5.2, 0.03, 0.6, 0.95, 0.06, 0.6 };
 inline constexpr double kPreset1[] = { 1.0, 0.75, 0.4, 0.35, 0.3, 0.45, 0.55, 0.3, 5.2, 0.06, 0.6, 0.95, 0.08, 0.6 };
 inline constexpr PresetInfo kPresets[] = {
-    { "Clarinet", kPreset0 },
-    { "Flute", kPreset1 },
+    { "Clarinet", kPreset0, 9.84 },
+    { "Flute", kPreset1, -8.12 },
 };
 } // namespace waveguide
 
@@ -360,8 +360,8 @@ inline constexpr ParamInfo kParams[] = {
 inline constexpr double kPreset0[] = { 0.0, 0.0, 0.0, 0.4, 0.15, 20000.0, 0.3, 0.0, 0.005, 0.6, 0.7, 0.25, 0.6 };
 inline constexpr double kPreset1[] = { 0.1, 0.0, 1.0, 0.3, 0.2, 3000.0, 0.3, 0.0, 0.2, 0.6, 0.9, 0.8, 0.6 };
 inline constexpr PresetInfo kPresets[] = {
-    { "As recorded", kPreset0 },
-    { "Looped and soft", kPreset1 },
+    { "As recorded", kPreset0, -0.8 },
+    { "Looped and soft", kPreset1, 6.6 },
 };
 } // namespace pcm
 
@@ -385,8 +385,8 @@ inline constexpr ParamInfo kParams[] = {
 inline constexpr double kPreset0[] = { 0.25, 0.0, 0.01, 0.12, 60.0, 5.0, 0.2, 12000.0, 0.3, 0.6, 0.9, 1.0, 0.6 };
 inline constexpr double kPreset1[] = { 0.5, 0.3, 0.3, 0.04, 120.0, 40.0, 0.2, 12000.0, 0.5, 0.6, 0.9, 2.0, 0.6 };
 inline constexpr PresetInfo kPresets[] = {
-    { "Frozen moment", kPreset0 },
-    { "Cloud", kPreset1 },
+    { "Frozen moment", kPreset0, -1.61 },
+    { "Cloud", kPreset1, 8.1 },
 };
 } // namespace granular
 
@@ -418,12 +418,12 @@ inline constexpr double kPreset3[] = { 0.93, 0.5, 5.0, 0.04, 0.92, 1.08, 0.19, 0
 inline constexpr double kPreset4[] = { 0.24, 0.39, 4.0, 0.25, 0.14, 3.7, 1.15, 0.62, 0.6, 0.34, 0.08, 0.39, 0.8, 0.94, 0.94, 0.75, 0.86 };
 inline constexpr double kPreset5[] = { 0.39, 0.82, 6.0, 0.91, 0.68, 2.25, 1.25, 0.52, 0.35, 0.24, 0.28, 0.12, 0.8, 0.7, 0.5, 0.75, 0.99 };
 inline constexpr PresetInfo kPresets[] = {
-    { "Clearwater", kPreset0 },
-    { "Velvet Current", kPreset1 },
-    { "Ice Lantern", kPreset2 },
-    { "Pocket Wire", kPreset3 },
-    { "Air Choir", kPreset4 },
-    { "Orbit Glass", kPreset5 },
+    { "Clearwater", kPreset0, -3.06 },
+    { "Velvet Current", kPreset1, -3.43 },
+    { "Ice Lantern", kPreset2, -1.6 },
+    { "Pocket Wire", kPreset3, -4.09 },
+    { "Air Choir", kPreset4, -1.35 },
+    { "Orbit Glass", kPreset5, -2.19 },
 };
 } // namespace clair
 
@@ -439,7 +439,7 @@ inline constexpr ParamInfo kParams[] = {
 };
 inline constexpr double kPreset0[] = { 0.0, 0.0, 0.0, 0.0, 0.0, 0.0 };
 inline constexpr PresetInfo kPresets[] = {
-    { "As learned", kPreset0 },
+    { "As learned", kPreset0, 0.0 },
 };
 } // namespace study
 
