@@ -102,6 +102,10 @@ Sound* g_sound = nullptr;           // the audio task's
 std::atomic<int> g_loadPermille{0};
 std::atomic<int> g_peakLoadPermille{0};
 std::atomic<int> g_voices{0};
+// What the sound that just left cost while it sounded (the log, one line per sound): its engine, preset, the mean
+// and the worst of its blocks with sound, in per mille of a block; ready says a report waits.
+std::atomic<int> g_reportEngine{-1}, g_reportPreset{-1}, g_reportMean{0}, g_reportWorst{0}, g_reportBlocks{0};
+std::atomic<bool> g_reportReady{false};
 std::atomic<uint8_t> g_sounding[128];
 std::atomic<int> g_bankAsked{-1};      // USB MIDI asked for an engine (CC0) or a preset (program change): the keys'
 std::atomic<int> g_programAsked{-1};   // task makes it
@@ -186,6 +190,8 @@ void AudioTask(void*)
     static int16_t pcm[kBlock * 2];
     const int64_t blockUs = static_cast<int64_t>(kBlock * 1e6 / kRate);
     float load = 0;
+    int64_t soundSum = 0;
+    int soundBlocks = 0, soundWorst = 0;
     for (;;)
     {
         Event event;
@@ -193,6 +199,16 @@ void AudioTask(void*)
         {
             if (event.data[0] == kSound && event.sound)
             {
+                if (g_sound && soundBlocks > 0 && !g_reportReady.load(std::memory_order_acquire))
+                {
+                    g_reportEngine.store(g_sound->engine, std::memory_order_relaxed);
+                    g_reportPreset.store(g_sound->preset, std::memory_order_relaxed);
+                    g_reportMean.store(static_cast<int>(soundSum / soundBlocks), std::memory_order_relaxed);
+                    g_reportWorst.store(soundWorst, std::memory_order_relaxed);
+                    g_reportBlocks.store(soundBlocks, std::memory_order_relaxed);
+                    g_reportReady.store(true, std::memory_order_release);
+                }
+                soundSum = 0; soundBlocks = 0; soundWorst = 0;
                 if (g_sound) { g_sound->host.allOff(); xQueueSend(g_retired, &g_sound, portMAX_DELAY); }
                 g_sound = event.sound;
                 std::fill(std::begin(g_heldBySustain), std::end(g_heldBySustain), false);
@@ -232,6 +248,12 @@ void AudioTask(void*)
         load += (permille - load) * 0.02f;
         g_loadPermille.store(static_cast<int>(load), std::memory_order_relaxed);
         if (permille > g_peakLoadPermille.load(std::memory_order_relaxed)) g_peakLoadPermille.store(permille, std::memory_order_relaxed);
+        if (live)
+        {
+            soundSum += permille;
+            ++soundBlocks;
+            soundWorst = std::max(soundWorst, permille);
+        }
         int held = 0;
         for (const auto& n : g_sounding) held += n.load(std::memory_order_relaxed) > 0;
         g_voices.store(std::min(held, kPolyphony) + (held == 0 ? live : 0), std::memory_order_relaxed);
@@ -562,6 +584,16 @@ extern "C" void app_main()
         {
             Draw(state, USB::Mounted());
             Display::PresentChanged(g_frame);
+        }
+        // When a sound is replaced: what it cost while it sounded (for 203cli log).
+        if (g_reportReady.load(std::memory_order_acquire))
+        {
+            const mg::EngineInfo& e = mg::kEngines[g_reportEngine.load()];
+            const int preset = g_reportPreset.load(), mean = g_reportMean.load(), worst = g_reportWorst.load();
+            ESP_LOGI(kTag, "cost: %s, %s: mean %d.%d%%, worst block %d.%d%% (%d blocks with sound)", e.name,
+                     preset >= 0 && preset < e.presetCount ? e.presets[preset].name : "defaults", mean / 10, mean % 10,
+                     worst / 10, worst % 10, g_reportBlocks.load());
+            g_reportReady.store(false, std::memory_order_release);
         }
         // Once a minute: what the engine costs (for 203cli log).
         if (pacer.Tick() % 6000 == 5999)
