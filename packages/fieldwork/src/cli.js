@@ -7,6 +7,8 @@
  *   fieldwork gather library [folder]         the suite library's patches and clips
  *   fieldwork gather folder <folder> [--licence CC0-1.0 --source-name … --source-url … --instrument …]
  *   fieldwork gather commons <Category>       Wikimedia Commons audio marked public domain or CC0
+ *   fieldwork sources                         open sources we know, with their licence evidence
+ *   fieldwork fetch <source> [folder…] [--list]   bring down folders of an open source and gather them
  *   fieldwork probe clair [--sounds "Clearwater,Ice Lantern"]
  *   fieldwork list [open|private]             what's gathered, and why anything isn't open
  *   fieldwork rate <id> <overall|sound|playing|fit|labels> <1-5>
@@ -28,6 +30,7 @@ import { studyText, toClair, explainStudy } from "./words.js";
 import { writeWav } from "./wav.js";
 import { closeness } from "./compare.js";
 import { withShapeModel } from "./articulate.js";
+import { findSource } from "./sources.js";
 
 const args = process.argv.slice(2);
 const flags = {};
@@ -51,7 +54,11 @@ function report(items, what) {
 function findItems(words) {
   const all = [...N.readCatalogue(root, "open"), ...N.readCatalogue(root, "private")];
   const q = words.join(" ").toLowerCase();
-  return all.filter((x) => x.id === q || x.id.startsWith(q) || x.title.toLowerCase().includes(q));
+  const words2 = q.split(/\s+/).filter(Boolean);
+  const text = (x) => [x.title, x.about?.instrument, x.about?.articulation, x.about?.style, x.source?.name, ...(x.tags ?? [])].filter(Boolean).join(" ").toLowerCase();
+  const found = all.filter((x) => x.id === q || x.id.startsWith(q) || x.title.toLowerCase().includes(q) || words2.every((w) => text(x).includes(w)));
+  // release samples are the end of a note, not a note: leave them out unless asked for by name
+  return words2.includes("release") ? found : found.filter((x) => x.about?.articulation !== "release");
 }
 
 async function main() {
@@ -70,6 +77,24 @@ async function main() {
     const { items, skipped } = await N.gatherCommons(rest.join(" "), { root, limit: Number(flags.limit ?? 50), about: flags.instrument ? { instrument: flags.instrument } : {} });
     for (const s of skipped.slice(0, 10)) say(`  left out: ${s.title}: ${s.reasons.join("; ")}`);
     return report(items, "Wikimedia Commons");
+  }
+  if (cmd === "sources") {
+    const reg = N.readSources();
+    for (const s of reg.sources) say(`${s.id}: ${s.name}\n  ${s.url}\n  ${s.licence}. ${s.evidence}${s.courtesy ? `\n  Asked, not required: ${s.courtesy}` : ""}\n  Suggested: ${(s.suggested ?? []).join("; ")}`);
+    say("\nElsewhere (by hand or from a Mac):");
+    for (const e of reg.elsewhere) say(`  ${e.name}: ${e.how}`);
+    say("\nNot open:");
+    for (const e of reg.notOpen) say(`  ${e.name}: ${e.why}`);
+    return;
+  }
+  if (cmd === "fetch") {
+    if (!sub) throw new Error("which source? (fieldwork sources lists them)");
+    const source = findSource(N.readSources(), sub);
+    if (flags.list) {
+      for (const { folder, files } of N.sourceFolders(source, { root })) say(`${String(files).padStart(4)}  ${folder}`);
+      return;
+    }
+    return report(N.fetchSource(source, rest, { root }), source.name);
   }
   if (cmd === "probe" && sub === "clair") {
     const sounds = flags.sounds ? String(flags.sounds).split(",").map((s) => s.trim()) : undefined;

@@ -25,6 +25,10 @@ import { makeItem, mergeItems, normaliseLicence, parseCatalogue, routeFor, seria
 export { guessAbout };
 import { mixDown, readWav, writeWav } from "./wav.js";
 import { probePlan, renderClairOffline, clairBank } from "./probe.js";
+import { describePath, velocityFromLayer, sourceFields, included, octaveFromPitches } from "./sources.js";
+import { analyzeAudio } from "./analyze.js";
+import { hzToMidi } from "./dsp.js";
+import { fileURLToPath } from "node:url";
 
 export const home = () => homedir();
 export const defaultRoot = () => join(homedir(), "Music", "MTILT", "Fieldwork");
@@ -174,7 +178,7 @@ export function gatherLibrary(libDir = defaultLibrary()) {
  * Without one, or without a public-domain licence, an entry goes to the private route.
  * Open files are copied into the open folder so the set travels whole.
  */
-export function gatherFolder(dir, { root = defaultRoot(), defaults = {} } = {}) {
+export function gatherFolder(dir, { root = defaultRoot(), defaults = {}, describe = null } = {}) {
   const items = [];
   const folderMeta = readJson(join(dir, "fieldwork.json")) ?? {};
   for (const file of walk(dir, 6)) {
@@ -184,7 +188,10 @@ export function gatherFolder(dir, { root = defaultRoot(), defaults = {} } = {}) 
     const kind = AUDIO.has(ext) ? (existsSync(planFile) ? "probe" : "audio") : MIDI.has(ext) ? "midi" : SCORE.has(ext) ? "score" : null;
     if (!kind) continue;
     const side = readJson(file + ".json") ?? (kind === "probe" ? null : readJson(file.replace(/\.[^.]+$/, ".json"))) ?? {};
-    const meta = { ...defaults, ...folderMeta, ...side, source: { ...(defaults.source ?? {}), ...(folderMeta.source ?? {}), ...(side.source ?? {}) }, about: { ...(defaults.about ?? {}), ...(folderMeta.about ?? {}), ...guessAbout(file), ...(side.about ?? {}) } };
+    const told = describe?.(file) ?? null;
+    if (describe && !told) continue; // the source says this file isn't one of its own
+    const extra = told ?? {};
+    const meta = { ...defaults, ...extra, ...folderMeta, ...side, source: { ...(defaults.source ?? {}), ...(extra.source ?? {}), ...(folderMeta.source ?? {}), ...(side.source ?? {}) }, about: { ...(defaults.about ?? {}), ...(folderMeta.about ?? {}), ...guessAbout(file), ...(extra.about ?? {}), ...(side.about ?? {}) } };
     const bytes = readFileSync(file), hash = sha256(bytes);
     const fields = { kind, title: side.title ?? basename(file), path: file, sha256: hash, bytes: bytes.length, mediaType: media[ext] ?? null, licence: meta.licence, source: meta.source, about: meta.about, tags: meta.tags ?? [], ratings: meta.ratings ?? [], gathered: { by: "fieldwork gather folder" } };
     const { route, reasons } = routeFor(fields);
@@ -207,6 +214,106 @@ export function gatherFolder(dir, { root = defaultRoot(), defaults = {} } = {}) 
     items.push(item);
   }
   return items;
+}
+
+// ── Open sources from the registry (sources/open-sources.json) ───────────────
+
+export function readSources(file = fileURLToPath(new URL("../sources/open-sources.json", import.meta.url))) {
+  return JSON.parse(readFileSync(file, "utf8"));
+}
+
+const git = (args, cwd) => execFileSync("git", args, { cwd, stdio: ["ignore", "pipe", "pipe"], maxBuffer: 1 << 26 }).toString();
+
+/** Where a source is kept on this computer before gathering: <root>/incoming/<id>. */
+export const incomingDir = (root, id) => join(root, "incoming", id);
+
+/**
+ * The folders a source offers (from its git tree, without downloading the sounds), with how many
+ * sound files each holds. Clones the tree only, the first time.
+ */
+export function sourceFolders(source, { root = defaultRoot() } = {}) {
+  const dir = ensureClone(source, root);
+  const counts = new Map();
+  for (const f of git(["ls-tree", "-r", "--name-only", "HEAD"], dir).split("\n")) {
+    if (!AUDIO.has(extname(f).toLowerCase()) || !included(source, f)) continue;
+    const folder = f.slice(0, f.lastIndexOf("/"));
+    counts.set(folder, (counts.get(folder) ?? 0) + 1);
+  }
+  return [...counts].map(([folder, files]) => ({ folder, files })).sort((a, b) => a.folder.localeCompare(b.folder));
+}
+
+function ensureClone(source, root) {
+  if (!source.git) throw new Error(`${source.id} has no git address; fetch it by hand and use gather folder`);
+  const dir = incomingDir(root, source.id);
+  if (!existsSync(join(dir, ".git"))) {
+    mkdirSync(dirname(dir), { recursive: true });
+    // the tree only: sounds come down when a folder is asked for
+    execFileSync("git", ["clone", "-q", "--depth", "1", "--filter=blob:none", "--no-checkout", source.git, dir], { stdio: "inherit" });
+    git(["sparse-checkout", "set", "--no-cone", "/LICENSE*", "/README*", "/Readme*"], dir);
+    git(["checkout", "-q"], dir);
+  }
+  return dir;
+}
+
+/**
+ * Bring down some folders of a source and gather them into the open catalogue (or private, if a
+ * file fails the open check). Each item carries the source's licence, its evidence, its credit,
+ * and what the file's place says: instrument, playing style, loudness layer, round robin.
+ * @param {object} source an entry of the registry
+ * @param {string[]} folders paths inside the source, e.g. "Woodwinds/Flute/susNV"; none: its suggested ones
+ */
+export function fetchSource(source, folders = [], { root = defaultRoot() } = {}) {
+  const dir = ensureClone(source, root);
+  const want = (folders.length ? folders : source.suggested ?? []).map((f) => f.replace(/\/+$/, ""));
+  if (!want.length) throw new Error("which folders? (fieldwork fetch <source> --list shows them)");
+  for (const f of want) if (!included(source, f + "/")) throw new Error(`${f} isn't among the folders ${source.id} is taken for (${(source.include ?? []).join(", ")})`);
+  const current = git(["sparse-checkout", "list"], dir).split("\n").filter(Boolean);
+  git(["sparse-checkout", "set", "--no-cone", ...new Set([...current, ...want.map((f) => `/${f}/`)])], dir);
+  git(["checkout", "-q"], dir);
+  const items = [];
+  for (const f of want) {
+    const folder = join(dir, ...f.split("/"));
+    // loudness layers are read per folder, so "the softest here" means something
+    const files = walk(folder, 4).filter((p) => AUDIO.has(extname(p).toLowerCase()));
+    const rels = new Map(files.map((p) => [p, relative(dir, p).split(/[\\/]/).join("/")]));
+    const layers = [...new Set(files.map((p) => describePath(source, rels.get(p)).layer).filter((x) => x !== null))];
+    // Libraries disagree on which C is middle C, even between instruments of one library, so
+    // listen to a few files and move the names by whole octaves until they match what sounds.
+    const octave = source.singleCycle ? { offset: 0, checked: 0 } : noteOffsetByEar(files.map((p) => ({ path: p, named: describePath(source, rels.get(p)).note })));
+    const describe = (p) => {
+      const rel = rels.get(p);
+      if (!rel || !included(source, rel)) return null;
+      const d = describePath(source, rel);
+      const velocity = velocityFromLayer(d.layer, layers);
+      const about = {
+        ...(d.note !== undefined ? { note: d.note + octave.offset } : {}),
+        ...(d.note !== undefined && octave.offset ? { noteNamedAs: d.note, noteCheck: `named ${octave.offset > 0 ? "an octave or more low" : "an octave or more high"}; moved ${octave.offset} semitones, by pitch on ${octave.checked} files of the folder` } : {}),
+        ...(d.instrument ? { instrument: d.instrument } : {}), ...(d.articulation ? { articulation: d.articulation } : {}), ...(d.style ? { style: d.style } : {}),
+        ...(d.layer !== null ? { layer: d.layer, layers: layers.length } : {}), ...(d.roundRobin !== null ? { roundRobin: d.roundRobin } : {}),
+        ...(velocity !== null ? { velocity, velocityGuess: `from loudness layer ${d.layer} of ${layers.length} in its folder` } : {}),
+        ...(source.singleCycle ? { singleCycle: source.singleCycle } : {}),
+      };
+      return { ...sourceFields(source, rel), about, tags: [source.id] };
+    };
+    items.push(...gatherFolder(folder, { root, describe }).map((x) => ({ ...x, gathered: { by: `fieldwork fetch ${source.id}`, folder: f } })));
+  }
+  return items;
+}
+
+/** The whole-octave move that makes file names match the pitch heard, from up to three files. */
+export function noteOffsetByEar(files, { tries = 3 } = {}) {
+  const named = files.filter((f) => f.named !== undefined && f.named !== null);
+  const step = Math.max(1, Math.floor(named.length / tries));
+  const pairs = [];
+  for (let i = 0; i < named.length && pairs.length < tries; i += step) {
+    try {
+      const { samples, sampleRate } = readAudio(named[i].path);
+      const part = samples.subarray(Math.floor(0.2 * sampleRate), Math.floor(3.2 * sampleRate));
+      const voiced = analyzeAudio(part, sampleRate).frames.filter((f) => f.voiced).map((f) => hzToMidi(f.f0));
+      if (voiced.length >= 10) pairs.push({ named: named[i].named, heard: voiced });
+    } catch { /* an unreadable file says nothing about the names */ }
+  }
+  return { offset: octaveFromPitches(pairs), checked: pairs.length };
 }
 
 // ── Wikimedia Commons: files whose page says public domain or CC0 ─────────────
