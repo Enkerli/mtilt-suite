@@ -166,6 +166,13 @@ ${dot(796, 316, 60, ACCENT.pressure)}
   <path d="M 572 512 C 664 512 660 360 752 360 C 778 360 794 352 806 346" fill="none" stroke="${ACCENT.breath}" stroke-width="38" stroke-linecap="round"/>
 ${dot(818, 340, 60, ACCENT.breath)}`),
 
+  // Fieldwork — a sound comes in as a wave and comes out as its harmonics, a bar each (the fundamental in
+  // the accent). Draft A of three (2026-12-23); B (two routes) and C (a field notebook) are with the drafts.
+  fieldwork: tile(`
+  <polyline points="104,512 140,512 164,404 196,636 228,424 260,604 292,456 324,568 356,512 388,512" fill="none" stroke="${INK}" stroke-width="22" stroke-linecap="round" stroke-linejoin="round"/>
+${[440, 300, 360, 210, 250, 150].map((h, i) => `  <rect x="${444 + i * 78}" y="${760 - h}" width="56" height="${h}" rx="10" fill="${i === 0 ? ACCENT.expr : RAISED}" stroke="${INK}" stroke-width="14"/>`).join("\n")}
+  <line x1="424" y1="760" x2="920" y2="760" stroke="${INK}" stroke-width="14" stroke-linecap="round"/>`),
+
   // Style gallery — the palette itself.
   "style-gallery": tile(`
   <g stroke="${INK}" stroke-width="14">

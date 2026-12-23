@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <rect x="16" y="16" width="992" height="992" rx="208" fill="#f5f2eb"/>
+  <rect x="16" y="16" width="992" height="992" rx="208" fill="none" stroke="#ddd6ca" stroke-width="12"/>
+
+  <polyline points="104,512 140,512 164,404 196,636 228,424 260,604 292,456 324,568 356,512 388,512" fill="none" stroke="#2d2b27" stroke-width="22" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="444" y="320" width="56" height="440" rx="10" fill="#2d9d8a" stroke="#2d2b27" stroke-width="14"/>
+  <rect x="522" y="460" width="56" height="300" rx="10" fill="#fcfbf7" stroke="#2d2b27" stroke-width="14"/>
+  <rect x="600" y="400" width="56" height="360" rx="10" fill="#fcfbf7" stroke="#2d2b27" stroke-width="14"/>
+  <rect x="678" y="550" width="56" height="210" rx="10" fill="#fcfbf7" stroke="#2d2b27" stroke-width="14"/>
+  <rect x="756" y="510" width="56" height="250" rx="10" fill="#fcfbf7" stroke="#2d2b27" stroke-width="14"/>
+  <rect x="834" y="610" width="56" height="150" rx="10" fill="#fcfbf7" stroke="#2d2b27" stroke-width="14"/>
+  <line x1="424" y1="760" x2="920" y2="760" stroke="#2d2b27" stroke-width="14" stroke-linecap="round"/>
+</svg>

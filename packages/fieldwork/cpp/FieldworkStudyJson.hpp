@@ -1,13 +1,15 @@
 // SPDX-License-Identifier: CC0-1.0
 /*
  * A study's JSON (format fieldwork-study, docs/FIELDWORK.md) into FieldworkVoice.hpp's Study.
- * Off the audio thread only: it allocates. Uses the suite's JSON reader (consort-dpf/core/Json.hpp);
- * the includer puts that folder on the include path.
+ * Off the audio thread only: it allocates. Uses the suite's JSON reader (consort-dpf/core/Json.hpp): include
+ * it first, or put its folder on the include path.
  */
 #pragma once
 
 #include "FieldworkVoice.hpp"
+#ifndef ENKERLI_JSON_HPP_INCLUDED
 #include "Json.hpp"
+#endif
 
 #include <memory>
 #include <string>
