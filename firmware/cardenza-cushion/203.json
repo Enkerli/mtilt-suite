@@ -1,6 +1,7 @@
 {
   "format": 1,
   "name": "Cushion",
+  "code": "VMWKEC",
   "author": "Alex",
   "summary": "A small room for any sound: a USB sound card that puts what a computer plays in a reverb",
   "tags": [
