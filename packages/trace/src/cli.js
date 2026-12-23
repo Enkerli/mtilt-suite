@@ -5,8 +5,9 @@
  *
  *   trace <file.wav> [--preset any|voice|bass|sax|lead] [--fmin Hz] [--fmax Hz]
  *         [--out <base>] [--csv] [--json] [--mid] [--svg] [--one-channel [--bend 12]]
- *   trace voices <file.wav> --voices 2|3|4 [--fmin Hz] [--fmax Hz] [--out <base>]
- *                            several lines at once, lowest first (an experiment: docs/TRACE.md)
+ *   trace voices <file.wav> --voices 2…6 [--fmin Hz] [--fmax Hz] [--out <base>] [--frames]
+ *                            every voice of an ensemble, lowest first, and its chords with
+ *                            their voicings (docs/TRACE.md); --frames: the older frame-by-frame way
  *   trace bench              the synthetic benchmark (tools/compare.mjs)
  *   trace demo <folder>      renders the benchmark's lines as WAVs, with their true curves
  *
@@ -25,7 +26,9 @@ import { vibrato, range } from "./describe.js";
 import { toCsv, toJson, toMidi, toMpe, toSvg, toMidiVoices, toCsvVoices } from "./export.js";
 import { toNotes } from "./notes.js";
 import { trackPoly } from "./poly.js";
-import { scenes, render, choir } from "./bench.js";
+import { trackEnsemble } from "./ensemble.js";
+import { chordsOf, chordLine, chordsCsv } from "./chords.js";
+import { scenes, render, choir, ensemble, noisyScenes } from "./bench.js";
 
 const NAMES = ["C", "C♯", "D", "E♭", "E", "F", "F♯", "G", "A♭", "A", "B♭", "B"];
 const name = (m) => { const n = Math.round(m); const c = Math.round((m - n) * 100); return `${NAMES[((n % 12) + 12) % 12]}${Math.floor(n / 12) - 1}${c ? (c > 0 ? ` +${c}¢` : ` ${c}¢`) : ""}`; };
@@ -50,13 +53,16 @@ if (args[0] === "bench") {
   if (opt("--fmin")) o.fMin = Number(opt("--fmin"));
   if (opt("--fmax")) o.fMax = Number(opt("--fmax"));
   const t0 = Date.now();
-  const { voices } = trackPoly(x, sampleRate, o);
+  const { voices } = (flag("--frames") ? trackPoly : trackEnsemble)(x, sampleRate, o);
   const base = opt("--out", join(dirname(resolve(file)), basename(file).replace(/\.wav$/i, "")));
   writeFileSync(`${base}.voices.csv`, toCsvVoices(voices));
   writeFileSync(`${base}.voices.mid`, flag("--one-channel") ? toMidiVoices(voices, { bendRange: Number(opt("--bend", 12)) }) : toMpe(voices));
   console.log(`${basename(file)}: ${o.voices} voices traced in ${((Date.now() - t0) / 1000).toFixed(1)} s`);
   voices.forEach((v, i) => { const rg = range(v); console.log(`  voice ${i + 1}: ${rg ? `${name(rg.low)} to ${name(rg.high)}` : "not found"}`); });
-  console.log(`  wrote ${base}.voices.csv and ${base}.voices.mid (${flag("--one-channel") ? "a channel per voice, lowest first" : "MPE, a channel per note"})`);
+  const chords = chordsOf(voices);
+  writeFileSync(`${base}.chords.csv`, chordsCsv(chords));
+  if (chords.length) { console.log("  chords (each voice's pitch, cents from equal temperament; a simple ratio above the root where it's within 12 cents):"); for (const c of chords) console.log("    " + chordLine(c)); }
+  console.log(`  wrote ${base}.voices.csv, ${base}.voices.mid (${flag("--one-channel") ? "a channel per voice, lowest first" : "MPE, a channel per note"}) and ${base}.chords.csv`);
 } else if (args[0] === "demo") {
   const folder = args[1] ?? "trace-demo";
   mkdirSync(folder, { recursive: true });
@@ -72,6 +78,15 @@ if (args[0] === "bench") {
     const c = choir({ parts });
     writeFileSync(join(folder, `choir-${parts}.wav`), writeWav(c.x, c.sampleRate));
     console.log(`choir-${parts}.wav  ${parts} sung voices  (try: trace voices … --voices ${parts})`);
+  }
+  for (const [kind, label] of [["quartet", "a vocal quartet in close harmony (Cmaj7 Am9 Dm7 G13 Cmaj9 A♭7♯11 C6/9)"], ["sax", "a five-part sax section (Dm9 G13 Cmaj9 A7♭9 Dm9 D♭9♯11 C6/9)"]]) {
+    const e = ensemble({ kind });
+    writeFileSync(join(folder, `${kind}.wav`), writeWav(e.x, e.sampleRate));
+    console.log(`${kind}.wav  ${label}  (try: trace voices … --voices ${e.parts})`);
+  }
+  for (const s of noisyScenes()) {
+    writeFileSync(join(folder, `${s.id}.wav`), writeWav(s.x, s.sampleRate));
+    console.log(`${s.id}.wav  ${s.label}  (try: --preset ${s.preset})`);
   }
 } else {
   const file = args[0];

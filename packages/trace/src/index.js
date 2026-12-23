@@ -7,5 +7,8 @@ export { toNotes, toNotesVoices, noteStarts, notesPitchAt, NOTE_DEFAULTS } from 
 export { traceTake } from "./take.js";
 export { readSmf, mpeNotes } from "./smf.js";
 export { trackPoly, POLY_DEFAULTS } from "./poly.js";
+export { trackEnsemble, ENSEMBLE_DEFAULTS } from "./ensemble.js";
+export { chordsOf, nameChord, nearestRatio, chordLine, chordsCsv, CHORD_TYPES } from "./chords.js";
+export { salienceGrid } from "./salience.js";
 export { readWav, writeWav, mixDown } from "./wav.js";
 export { hzToMidi, midiToHz, cents } from "./dsp.js";
