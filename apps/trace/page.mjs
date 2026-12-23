@@ -9,6 +9,7 @@
  *   capture?: { start(), stop() → Promise<{ sampleRate, channels: Float32Array[] }> }
  *                                record what reaches the plug-in (the host's track)
  *   remember?(state)             keep the take's curve with the host's project
+ *   keepProfile?(profile)        told when learned settings change (they also go to remember, and the browser keeps them)
  *   keepTake?(plan) → Promise<{ ok, path?, already?, error? }>
  *                                keep the line as a suite take (TakeMessages.hpp,
  *                                enkerliTakeImport), where the Take Player finds it
@@ -18,6 +19,7 @@ import { vibrato, range } from "../../packages/trace/src/describe.js";
 import { toCsv, toJson, toMidi, toMpe, toSvg, fromJson } from "../../packages/trace/src/export.js";
 import { toNotes } from "../../packages/trace/src/notes.js";
 import { traceTake } from "../../packages/trace/src/take.js";
+import { learnFromCorrections, newProfile } from "../../packages/trace/src/learn.js";
 import { writeWav } from "../../packages/trace/src/wav.js";
 import { renderClair, bank } from "../../packages/clair/suite.mjs";
 import { hzToMidi } from "../../packages/trace/src/dsp.js";
@@ -36,6 +38,10 @@ export function startPage(env) {
   let view = { t0: 0, t1: 1 };
   let ctx = null, playing = [];
   let playhead = { start: 0, from: 0, on: false };
+  // corrections (hints.js) and the settings learned from them (learn.js)
+  let hints = [], marked = null, wantPitch = false, untouched = null;
+  let profile = null;
+  try { profile = JSON.parse(globalThis.localStorage?.getItem("trace.profile") ?? "null"); } catch { profile = null; }
 
   const status = (s) => { $("status").textContent = s; };
   const setRange = (preset) => { const r = PRESETS[preset]; $("fmin").value = r.fMin; $("fmax").value = r.fMax; };
@@ -91,11 +97,11 @@ export function startPage(env) {
   }
 
   function useAudio(a, truthFn) {
-    audio = a; truth = truthFn;
+    audio = a; truth = truthFn; hints = []; marked = null; untouched = null; showFixes();
     $("retrace").disabled = false;
     traceNow();
   }
-  $("retrace").onclick = () => traceNow();
+  $("retrace").onclick = () => { untouched = null; traceNow(); };
 
   function traceNow() {
     if (!audio) return;
@@ -104,15 +110,21 @@ export function startPage(env) {
     setTimeout(() => {
       const t0 = performance.now();
       const fMin = Number($("fmin").value) || undefined, fMax = Number($("fmax").value) || undefined;
-      curve = track(audio.x, audio.sampleRate, { preset: $("preset").value, fMin, fMax });
+      const opts = { preset: $("preset").value, fMin, fMax };
+      if ($("useProfile").checked && profile) { opts.profile = profile; delete opts.fMin; delete opts.fMax; }
+      if (!hints.length || !untouched) untouched = track(audio.x, audio.sampleRate, opts);
+      curve = hints.length ? track(audio.x, audio.sampleRate, { ...opts, hints }) : untouched;
       status(`Traced ${audio.name}: ${seconds.toFixed(1)} s in ${((performance.now() - t0) / 1000).toFixed(1)} s.`);
       view = { t0: 0, t1: Math.max(0.5, seconds) };
       for (const id of ["lineSection", "heardSection", "outSection"]) $(id).hidden = false;
       $("legend").textContent = truth ? "Dark: the trace. Wide gold: the test line's true pitch." : "The trace in ink; the gold line marks where you point or play.";
       describe(); draw();
-      env.remember?.({ name: audio.name, preset: $("preset").value, curve: toJson(curve, { source: audio.name }) });
+      rememberNow();
     }, 30);
   }
+
+  // what the host keeps with its project: the curve, and the settings learned from fixes
+  function rememberNow() { if (curve) env.remember?.({ name: audio?.name ?? "kept take", preset: $("preset").value, curve: toJson(curve, { source: audio?.name }), profile }); }
 
   // A curve the host kept with its project (no audio: drawing and saving only).
   function showCurve(json, name = "kept take") {
@@ -142,6 +154,7 @@ export function startPage(env) {
 
   // drawing
   const canvas = $("curve");
+  let pitchAt = () => 60;
   function draw(hoverT = null) {
     if (!curve) return;
     const dpr = window.devicePixelRatio || 1, W = canvas.clientWidth, H = canvas.clientHeight;
@@ -166,6 +179,10 @@ export function startPage(env) {
       g.beginPath(); g.moveTo(left, Y(m)); g.lineTo(W - 8, Y(m)); g.stroke();
       if (isC || px >= 13) { g.globalAlpha = isC ? 0.8 : 0.45; g.fillStyle = ink; g.fillText(noteName(m), 4, Y(m)); }
     }
+    // corrections: each hint's stretch, faint; the stretch being marked, stronger
+    for (const h of hints) { g.fillStyle = "#c39529"; g.globalAlpha = 0.12; g.fillRect(X(h.t0), top, X(h.t1) - X(h.t0), H - top - bottom); }
+    if (marked) { g.fillStyle = "#c39529"; g.globalAlpha = 0.25; g.fillRect(X(marked.t0), top, X(marked.t1) - X(marked.t0), H - top - bottom); }
+    pitchAt = (clientY) => { const r = canvas.getBoundingClientRect(); return hi - ((clientY - r.top - top) / (H - top - bottom)) * (hi - lo); };
     g.globalAlpha = 0.6; g.fillStyle = ink; g.textBaseline = "alphabetic";
     const span = view.t1 - view.t0, step = [0.05, 0.1, 0.25, 0.5, 1, 2, 5, 10, 30, 60].find((s) => span / s <= 12) ?? 120;
     for (let t = Math.ceil(view.t0 / step) * step; t <= view.t1; t += step) g.fillText(`${+t.toFixed(2)} s`, X(t) - 10, H - 6);
@@ -203,14 +220,22 @@ export function startPage(env) {
   canvas.onwheel = (e) => { e.preventDefault(); if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) scroll((e.deltaX / canvas.clientWidth) * (view.t1 - view.t0)); else zoom(e.deltaY > 0 ? 1.2 : 1 / 1.2, tAt(e.clientX)); };
   const pointers = new Map();
   let dragFrom = null, pinch = null;
-  canvas.onpointerdown = (e) => { canvas.setPointerCapture(e.pointerId); pointers.set(e.pointerId, e.clientX); dragFrom = { x: e.clientX, t0: view.t0 }; if (pointers.size === 2) { const [a, b] = [...pointers.values()]; pinch = { d: Math.abs(a - b), span: view.t1 - view.t0, at: tAt((a + b) / 2) }; } };
+  let marking = null;
+  canvas.onpointerdown = (e) => {
+    if (wantPitch && marked) { wantPitch = false; addHint({ ...marked, midi: Number(pitchAt(e.clientY).toFixed(2)) }); return; }
+    if (e.shiftKey || $("markMode").getAttribute("aria-pressed") === "true") { canvas.setPointerCapture(e.pointerId); marking = tAt(e.clientX); marked = { t0: marking, t1: marking }; draw(); return; }
+    canvas.setPointerCapture(e.pointerId); pointers.set(e.pointerId, e.clientX); dragFrom = { x: e.clientX, t0: view.t0 }; if (pointers.size === 2) { const [a, b] = [...pointers.values()]; pinch = { d: Math.abs(a - b), span: view.t1 - view.t0, at: tAt((a + b) / 2) }; }
+  };
   canvas.onpointermove = (e) => {
+    if (marking !== null) { const t = tAt(e.clientX); marked = { t0: Math.max(0, Math.min(marking, t)), t1: Math.max(marking, t) }; draw(t); return; }
     if (pointers.has(e.pointerId)) pointers.set(e.pointerId, e.clientX);
     if (pinch && pointers.size === 2) { const [a, b] = [...pointers.values()]; const d = Math.max(10, Math.abs(a - b)); zoom((pinch.span * pinch.d) / d / (view.t1 - view.t0), pinch.at); return; }
     if (dragFrom && pointers.size === 1) { const r = canvas.getBoundingClientRect(); const dt = ((dragFrom.x - e.clientX) / (r.width - 60)) * (view.t1 - view.t0); const span = view.t1 - view.t0; const t0 = Math.max(0, Math.min(total() - span, dragFrom.t0 + dt)); view = { t0, t1: t0 + span }; }
     draw(tAt(e.clientX));
   };
-  canvas.onpointerup = canvas.onpointercancel = (e) => { pointers.delete(e.pointerId); if (pointers.size < 2) pinch = null; if (!pointers.size) dragFrom = null; };
+  canvas.onpointerup = canvas.onpointercancel = (e) => {
+    if (marking !== null) { marking = null; if (marked && marked.t1 - marked.t0 < 0.02) marked = null; showFixes(); draw(); return; }
+    pointers.delete(e.pointerId); if (pointers.size < 2) pinch = null; if (!pointers.size) dragFrom = null; };
   canvas.onkeydown = (e) => {
     const span = view.t1 - view.t0;
     if (e.key === "ArrowRight") scroll(span / 8); else if (e.key === "ArrowLeft") scroll(-span / 8);
@@ -267,6 +292,38 @@ export function startPage(env) {
   }
   $("playSound").onclick = () => play("sound"); $("playTrace").onclick = () => play("trace"); $("playBoth").onclick = () => play("both"); $("stop").onclick = stop;
 
+  // fixing the trace: mark a stretch, say what it is, and the line is traced again around what you said
+  function showFixes() {
+    const has = !!marked;
+    for (const id of ["fixDown", "fixUp", "fixSilent", "fixSound", "fixPitch"]) $(id).disabled = !has || !audio;
+    $("fixUndo").disabled = !hints.length; $("fixLearn").disabled = !hints.length || !audio;
+    $("fixList").textContent = hints.length ? hints.map((h) => `${h.t0.toFixed(2)}–${h.t1.toFixed(2)} s: ${h.silent ? "nothing sounds" : h.sound ? "something sounds" : h.octave ? `an octave ${h.octave < 0 ? "lower" : "higher"}` : `around ${noteName(h.midi)}`}`).join(" · ") : "";
+    $("fixHint").textContent = has ? `Marked ${marked.t0.toFixed(2)}–${marked.t1.toFixed(2)} s. What is it there?` : "Shift-drag on the line (or press Mark, then drag) to mark a stretch the trace got wrong.";
+  }
+  function addHint(h) { hints.push(h); marked = null; showFixes(); traceNow(); }
+  $("markMode").onclick = () => { const on = $("markMode").getAttribute("aria-pressed") !== "true"; $("markMode").setAttribute("aria-pressed", String(on)); };
+  $("fixDown").onclick = () => addHint({ ...marked, octave: -1 });
+  $("fixUp").onclick = () => addHint({ ...marked, octave: 1 });
+  $("fixSilent").onclick = () => addHint({ ...marked, silent: true });
+  $("fixSound").onclick = () => addHint({ ...marked, sound: true });
+  $("fixPitch").onclick = () => { wantPitch = true; $("fixHint").textContent = "Now tap the line's pitch inside the marked stretch."; };
+  $("fixUndo").onclick = () => { hints.pop(); showFixes(); traceNow(); };
+  $("fixLearn").onclick = () => {
+    const base = profile ?? newProfile(audio?.name ?? "My source", $("preset").value);
+    const { profile: next, lessons } = learnFromCorrections(base, untouched ?? curve, hints);
+    profile = next;
+    try { globalThis.localStorage?.setItem("trace.profile", JSON.stringify(profile)); } catch { /* private mode: kept for now only */ }
+    env.keepProfile?.(profile); rememberNow();
+    $("useProfile").checked = true; $("profileName").textContent = profile.name;
+    $("fixLessons").innerHTML = lessons.length ? lessons.map((l) => `<li>${l.replace(/</g, "&lt;")}</li>`).join("") : "<li>These fixes didn't teach it anything new: the trace already agreed with them.</li>";
+  };
+  $("profileSave").onclick = () => profile && env.save(`${(profile.name || "trace").replace(/[^\w .-]+/g, "_")}.trace-profile.json`, JSON.stringify(profile, null, 2) + "\n", "application/json");
+  $("profileForget").onclick = () => { profile = null; try { globalThis.localStorage?.removeItem("trace.profile"); } catch { /* */ } env.keepProfile?.(null); rememberNow(); $("useProfile").checked = false; $("profileName").textContent = "none yet"; $("fixLessons").innerHTML = ""; };
+  $("profileName").textContent = profile?.name ?? "none yet";
+  $("useProfile").checked = !!profile;
+  $("useProfile").onchange = () => { untouched = null; traceNow(); };
+  showFixes();
+
   // saving
   const base = () => (audio?.name ?? "take").replace(/\.[^.]+$/, "");
   $("saveCsv").onclick = () => env.save(`${base()}.trace.csv`, toCsv(curve), "text/csv");
@@ -288,6 +345,7 @@ export function startPage(env) {
 
   return {
     showCurve,
+    setProfile(p) { profile = p; $("profileName").textContent = p?.name ?? "none yet"; $("useProfile").checked = !!p; },
     openAudio: (a) => useAudio(a, null),
     get curve() { return curve; },
   };

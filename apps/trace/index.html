@@ -92,6 +92,26 @@
       <canvas id="curve" tabindex="0" aria-label="The traced pitch over time. Arrow keys move, plus and minus zoom."></canvas>
     </div>
     <p id="readout" aria-live="off"></p>
+    <div class="fixes">
+      <p class="note" id="fixHint"></p>
+      <div class="row">
+        <button id="markMode" aria-pressed="false">Mark</button>
+        <button id="fixDown" disabled>An octave lower</button>
+        <button id="fixUp" disabled>An octave higher</button>
+        <button id="fixPitch" disabled>It's the pitch I tap</button>
+        <button id="fixSilent" disabled>Nothing sounds here</button>
+        <button id="fixSound" disabled>Something sounds here</button>
+        <button id="fixUndo" disabled>Undo the last fix</button>
+      </div>
+      <p class="note" id="fixList"></p>
+      <div class="row">
+        <button id="fixLearn" disabled>Learn from these fixes</button>
+        <label><input type="checkbox" id="useProfile"> Trace with what it learned (<span id="profileName">none yet</span>)</label>
+        <button id="profileSave">Save the settings</button>
+        <button id="profileForget">Forget them</button>
+      </div>
+      <ul class="note" id="fixLessons"></ul>
+    </div>
     <p class="note" id="legend"></p>
   </section>
 

@@ -49,6 +49,7 @@ for (const [id, text] of [["saveCsv", "Save as CSV…"], ["saveJson", "Save as J
 
 // The session: the curve the host kept with its project, and a recording still in the plug-in's memory.
 shell.on("traceSession", async (p) => {
+  if (typeof p.curve === "string" && p.curve) { try { const s = JSON.parse(p.curve); if (s.profile) page.setProfile(s.profile); } catch { /* */ } }
   if (p.takeSeconds > 0) {
     const got = nextTake();
     shell.send("traceSendTake");
@@ -57,7 +58,7 @@ shell.on("traceSession", async (p) => {
     return;
   }
   if (typeof p.curve === "string" && p.curve) {
-    try { const s = JSON.parse(p.curve); if (s.curve) page.showCurve(s.curve, s.name || "kept take"); } catch { /* not a curve: leave the page empty */ }
+    try { const s = JSON.parse(p.curve); if (s.profile) page.setProfile(s.profile); if (s.curve) page.showCurve(s.curve, s.name || "kept take"); } catch { /* not a curve: leave the page empty */ }
   }
 });
 shell.send("traceHello");

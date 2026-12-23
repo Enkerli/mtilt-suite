@@ -8,11 +8,19 @@
  *   trace voices <file.wav> --voices 2…6 [--fmin Hz] [--fmax Hz] [--out <base>] [--frames]
  *                            every voice of an ensemble, lowest first, and its chords with
  *                            their voicings (docs/TRACE.md); --frames: the older frame-by-frame way
+ *   trace train [folder…] [--bench] [--noisy] [--preset sax] [--middle-c C3] [--name "…"] [--out p.json]
+ *                            learn a profile from material whose answer is known: folders of single
+ *                            notes named by pitch (VCSL, VSCO), the benchmark's lines, the noisier ones
+ *   trace learn <file.wav> --hints fixes.json [--profile p.json] [--out p.json]
+ *                            learn from corrections to a trace (hints.js), into a profile
  *   trace bench              the synthetic benchmark (tools/compare.mjs)
  *   trace demo <folder>      renders the benchmark's lines as WAVs, with their true curves
  *
  * With no format flags it writes all four beside the input (<base>.trace.csv,
  * .trace.json, .trace.mid, .trace.svg) and prints a short description.
+ *
+ * --profile p.json traces with a learned profile; --hints fixes.json with corrections
+ * ([{ t0, t1, midi | octave | silent | sound }], hints.js).
  *
  * The MIDI file is MPE: a member channel per note, bending ±48 semitones, the
  * form Vane, Clair and Menagerie play (any MPE synth does). --one-channel
@@ -28,6 +36,8 @@ import { toNotes } from "./notes.js";
 import { trackPoly } from "./poly.js";
 import { trackEnsemble } from "./ensemble.js";
 import { chordsOf, chordLine, chordsCsv } from "./chords.js";
+import { trainProfile, learnFromCorrections, newProfile, namedNoteMidi } from "./learn.js";
+import { readdirSync, statSync } from "node:fs";
 import { scenes, render, choir, ensemble, noisyScenes } from "./bench.js";
 
 const NAMES = ["C", "C♯", "D", "E♭", "E", "F", "F♯", "G", "A♭", "A", "B♭", "B"];
@@ -63,6 +73,35 @@ if (args[0] === "bench") {
   writeFileSync(`${base}.chords.csv`, chordsCsv(chords));
   if (chords.length) { console.log("  chords (each voice's pitch, cents from equal temperament; a simple ratio above the root where it's within 12 cents):"); for (const c of chords) console.log("    " + chordLine(c)); }
   console.log(`  wrote ${base}.voices.csv, ${base}.voices.mid (${flag("--one-channel") ? "a channel per voice, lowest first" : "MPE, a channel per note"}) and ${base}.chords.csv`);
+} else if (args[0] === "train") {
+  const preset = opt("--preset", "any"), middleC = opt("--middle-c", "C4");
+  const folders = args.slice(1).filter((a, i, all) => !a.startsWith("--") && !["--preset", "--middle-c", "--name", "--out", "--rounds"].includes(all[i - 1]));
+  const ex = [];
+  for (const dir of folders) for (const f of readdirSync(dir).filter((n) => /\.wav$/i.test(n)).sort()) {
+    const midi = namedNoteMidi(f, middleC); if (midi === null) continue;
+    const w = readWav(new Uint8Array(readFileSync(join(dir, f))));
+    ex.push({ name: f, x: mixDown(w.channels), sampleRate: w.sampleRate, midi });
+  }
+  if (flag("--bench")) for (const s of scenes()) { const r = render(s.ph, s.timbre, s.opts); ex.push({ name: s.id, x: r.x, sampleRate: r.sampleRate, truth: r.truth, preset: s.preset }); }
+  if (flag("--noisy")) for (const s of noisyScenes()) ex.push({ name: s.id, x: s.x, sampleRate: s.sampleRate, truth: s.truth, preset: s.preset });
+  if (!ex.length) { console.error("trace train: nothing to learn from (give folders of named notes, or --bench / --noisy)"); process.exit(1); }
+  console.log(`learning from ${ex.length} example${ex.length === 1 ? "" : "s"}…`);
+  const { profile, before, after } = trainProfile(ex, { profile: newProfile(opt("--name", "My source"), preset), rounds: Number(opt("--rounds", 2)), onStep: (t) => console.log("  " + t) });
+  const out = opt("--out", "trace-profile.json");
+  writeFileSync(out, JSON.stringify(profile, null, 2) + "\n");
+  console.log(`  score ${before.toFixed(3)} → ${after.toFixed(3)}; wrote ${out} (use it with --profile ${out})`);
+} else if (args[0] === "learn") {
+  const file = args[1];
+  const { sampleRate, channels } = readWav(new Uint8Array(readFileSync(file)));
+  const x = mixDown(channels);
+  const profile = opt("--profile") ? JSON.parse(readFileSync(opt("--profile"), "utf8")) : newProfile(basename(file), opt("--preset", "any"));
+  const hints = JSON.parse(readFileSync(opt("--hints"), "utf8"));
+  const before = track(x, sampleRate, { profile });
+  const { profile: next, lessons } = learnFromCorrections(profile, before, hints);
+  const out = opt("--out", opt("--profile", "trace-profile.json"));
+  writeFileSync(out, JSON.stringify(next, null, 2) + "\n");
+  for (const l of lessons) console.log("  " + l);
+  console.log(lessons.length ? `  wrote ${out}` : "  nothing to learn from these corrections (the trace already agreed)");
 } else if (args[0] === "demo") {
   const folder = args[1] ?? "trace-demo";
   mkdirSync(folder, { recursive: true });
@@ -93,6 +132,8 @@ if (args[0] === "bench") {
   const preset = opt("--preset", "any");
   if (!PRESETS[preset]) { console.error(`unknown preset ${preset}: ${Object.keys(PRESETS).join(", ")}`); process.exit(1); }
   const o = { preset };
+  if (opt("--profile")) { o.profile = JSON.parse(readFileSync(opt("--profile"), "utf8")); if (!args.includes("--preset")) delete o.preset; }
+  if (opt("--hints")) o.hints = JSON.parse(readFileSync(opt("--hints"), "utf8"));
   if (opt("--fmin")) o.fMin = Number(opt("--fmin"));
   if (opt("--fmax")) o.fMax = Number(opt("--fmax"));
   const { sampleRate, channels } = readWav(new Uint8Array(readFileSync(file)));

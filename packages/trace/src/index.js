@@ -10,5 +10,7 @@ export { trackPoly, POLY_DEFAULTS } from "./poly.js";
 export { trackEnsemble, ENSEMBLE_DEFAULTS } from "./ensemble.js";
 export { chordsOf, nameChord, nearestRatio, chordLine, chordsCsv, CHORD_TYPES } from "./chords.js";
 export { salienceGrid } from "./salience.js";
+export { applyHints, resolveHints } from "./hints.js";
+export { trainProfile, learnFromCorrections, newProfile, namedNoteMidi, exampleScore, TRAIN_GRID } from "./learn.js";
 export { readWav, writeWav, mixDown } from "./wav.js";
 export { hzToMidi, midiToHz, cents } from "./dsp.js";

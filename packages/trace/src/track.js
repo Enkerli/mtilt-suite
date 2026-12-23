@@ -28,6 +28,7 @@
 import { yinAnalyser, parabola, db as toDb, hzToMidi } from "./dsp.js";
 import { viterbi } from "./viterbi.js";
 import { salienceGrid } from "./salience.js";
+import { applyHints, resolveHints } from "./hints.js";
 
 /** Ranges for common sources (Hz). "any" covers a five-string bass to a whistle. */
 export const PRESETS = {
@@ -55,6 +56,10 @@ export const DEFAULTS = {
   salienceSharpness: 4, // salience raised to this power before it is shared out
   salienceVeto: 4,   // and to this power when it reweights YIN's candidates
 };
+
+/** The settings a profile (learn.js) may carry. */
+export const PROFILE_KEYS = ["fMin", "fMax", "salience", "salienceSharpness", "salienceVeto", "betaA", "betaB", "refineHarmonics", "minRunProb", "minRunMs", "rangeDb", "floorDb", "maxGlide"];
+const pick = (o, keys) => Object.fromEntries(keys.filter((k) => typeof o[k] === "number").map((k) => [k, o[k]]));
 
 export function thresholdPrior(a, b) {
   const w = new Float64Array(100);
@@ -159,7 +164,12 @@ export function refinePeriod(x, c, T, sampleRate, periods = 4, maxW = Infinity, 
  * @param {object} [opts] DEFAULTS, plus fMin and fMax (Hz) or a preset name
  */
 export function track(x, sampleRate, opts = {}) {
-  const o = { ...DEFAULTS, ...PRESETS[opts.preset ?? "any"], ...opts };
+  if (opts.hints?.some((h) => h.octave)) {
+    const plain = track(x, sampleRate, { ...opts, hints: opts.hints.filter((h) => !h.octave) });
+    return track(x, sampleRate, { ...opts, hints: resolveHints(opts.hints, plain) });
+  }
+  const prof = opts.profile ?? {};
+  const o = { ...DEFAULTS, ...PRESETS[opts.preset ?? prof.preset ?? "any"], ...pick(prof, PROFILE_KEYS), ...opts };
   const hop = Math.max(1, Math.round((o.hopMs / 1000) * sampleRate));
   const tauMin = Math.max(2, Math.floor(sampleRate / o.fMax));
   const tauMax = Math.ceil(sampleRate / o.fMin);
@@ -214,6 +224,8 @@ export function track(x, sampleRate, opts = {}) {
     total = Math.min(total, 1);
     unvoicedObs[k] = (1 - total) / bins;
   }
+  // corrections (learn.js): where the musicker said what the line does, the evidence is bent to it
+  if (o.hints?.length) applyHints(o.hints, { obs, unvoicedObs, frames, bins, hop, sampleRate, fMin: o.fMin, binCents: o.binCents, level, gate });
   const J = Math.max(1, Math.round((o.maxGlide * (hop / sampleRate) * 1200) / o.binCents));
   const path = viterbi(obs, unvoicedObs, frames, bins, J, o.stayVoiced);
 
