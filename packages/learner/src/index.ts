@@ -73,3 +73,10 @@ export {
   emptyBandProfile, trainBandProfile, readBandProfile, wrapBandProfile, isBandProfileItem, profileCounts, BAND_PROFILE_FORMAT, BAND_PROFILE_V,
   type TrainOptions, type TrainResult,
 } from "./bandprofile.js";
+export {
+  patternFromNotes, notesFromPattern, analyzePattern, describePattern, weightAt, snapPitch, alignLines,
+  morphDrums, morphLines, morphChords, morphPattern, morphSteps, patternMap,
+  arrangementFromNotes, morphArrangement, accentMasks, PART_CHANNELS,
+  mutatePattern, crossPatterns, nextPatterns, starWeight as patternStarWeight, patternDistance, archetypes, rngOf, sourceRoute, inheritRoute,
+  type Pattern, type PEvent, type PSource, type PartKind, type PatternAnalysis, type Arrangement,
+} from "./patternmorph.js";

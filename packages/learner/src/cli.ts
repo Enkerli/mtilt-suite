@@ -11,6 +11,18 @@
  *   inspect  <model.json> [--cells N]
  *   gloriarp <model.json> -o style-model.json [--chord "C7"] [--id name]
  *            a GloriArp style model, for MIDIcurator or `msuite accompany`
+ *   morph    <a.mid> <b.mid> -o out-folder [--part drums|bass|lead|keys|band]
+ *            [--steps 5] [--channel N]   a morph from a to b, side by side
+ *            (band: every channel as its part, drums 10, bass 2, keys 3, lead 1)
+ *   evolve   <a.mid> <b.mid> … -o out-folder [--stars a.mid=5,b.mid=2]
+ *            [--part …] [--size 6] [--seed N]   the next generation
+ *   map      <a.mid> <b.mid> <c.mid> <d.mid> --x 0..1 --y 0..1 -o out.mid [--part …]
+ *            four patterns at the corners of a square, blended
+ *   corners  <files-or-dirs…> --part drums|bass|lead|keys [--k 4]
+ *            the archetypes in a corpus: the patterns a map can start from
+ *
+ * Licence for morph/evolve/map inputs: --licence CC0-1.0 --source "name" --evidence "…";
+ * without them a pattern is private, and anything made from it stays private.
  *
  * A model file is what `learn` writes or what the plugin saves (a suite
  * library item holding the model); either works everywhere.
@@ -21,7 +33,7 @@
  *   { "default": "B♭7", "files": { "clav-03.mid": "E♭9", "turn.mid": "Cm7 | F7" } }
  */
 
-import { readFileSync, writeFileSync, readdirSync, statSync, existsSync } from "node:fs";
+import { readFileSync, writeFileSync, readdirSync, statSync, existsSync, mkdirSync } from "node:fs";
 import { basename, dirname, join, relative } from "node:path";
 import { clipFromSmf } from "./ingest.js";
 import { Learner, serializeModel } from "./model.js";
@@ -33,6 +45,11 @@ import { generate } from "./generate.js";
 import { takeToSmf } from "./smf.js";
 import { describeModel } from "./describe.js";
 import { MODES, type Clip, type Meter, type Mode } from "./types.js";
+import { createSMF, readSmfNotes } from "@enkerli/midi";
+import {
+  analyzePattern, archetypes, arrangementFromNotes, describePattern, morphArrangement, morphSteps, nextPatterns, notesFromPattern,
+  patternFromNotes, patternMap, PART_CHANNELS, type Arrangement, type PartKind, type Pattern,
+} from "./patternmorph.js";
 
 const USAGE = readFileSync(new URL(import.meta.url), "utf8").split("*/")[0]!
   .split("\n").slice(2).map((l) => l.replace(/^ \* ?/, "")).join("\n").trim();
@@ -164,6 +181,92 @@ function cmdGloriarp(a: Args): void {
   console.log(`next: msuite accompany --source ${out} --progression "Dm7 | G7 | Cmaj7 | A7" --pass 0`);
 }
 
+// ── Patterns: morph, evolve, map, corners ───────────────────────────────────
+
+const PARTS: Array<PartKind | "band"> = ["drums", "bass", "lead", "keys", "band"];
+function partOf(a: Args): PartKind | "band" {
+  const p = (str(a, "part") ?? "lead") as PartKind | "band";
+  if (!PARTS.includes(p)) throw new Error(`--part is one of ${PARTS.join(", ")}`);
+  return p;
+}
+function sourcesOf(a: Args, file: string) {
+  const licence = str(a, "licence"), evidence = str(a, "evidence");
+  return [{ name: str(a, "source") ?? basename(file), ...(licence ? { licence } : {}), ...(evidence ? { evidence } : {}) }];
+}
+function readPattern(file: string, a: Args, part: PartKind): Pattern {
+  const { ticksPerBeat, notes } = readSmfNotes(readFileSync(file));
+  const ch = num(a, "channel");
+  // readSmfNotes counts channels from 1, as --channel does
+  const ns = notes.filter((n) => ch === undefined || n.channel === ch).map((n) => ({ pitch: n.pitch, start: n.startTick, dur: Math.max(1, n.durationTicks), vel: n.velocity ?? 96, channel: n.channel - 1 }));
+  return patternFromNotes(ns, { tpq: ticksPerBeat, kind: part, name: basename(file).replace(/\.midi?$/i, ""), sources: sourcesOf(a, file) });
+}
+function readArrangement(file: string, a: Args): Arrangement {
+  const { ticksPerBeat, notes } = readSmfNotes(readFileSync(file));
+  return arrangementFromNotes(notes.map((n) => ({ pitch: n.pitch, start: n.startTick, dur: Math.max(1, n.durationTicks), vel: n.velocity ?? 96, channel: n.channel - 1 })), { tpq: ticksPerBeat, name: basename(file).replace(/\.midi?$/i, ""), sources: sourcesOf(a, file) });
+}
+function writePattern(file: string, parts: Pattern[], text: string): void {
+  const notes = parts.flatMap((p) => notesFromPattern(p, { tpq: 480, channel: PART_CHANNELS[p.kind] - 1 })).map((n) => ({ pitch: n.pitch, startTick: n.start, durationTicks: n.dur, velocity: n.vel, channel: n.channel ?? 0 }));
+  writeFileSync(file, createSMF(notes, { ticksPerBeat: 480, bpm: 100, textEvents: [{ tick: 0, text }] }));
+}
+function routeLine(parts: Pattern[]): string {
+  return parts.every((p) => p.route === "open") ? "open (CC0: every source is public domain or CC0 with evidence)" : "private (stays yours)";
+}
+
+function cmdMorph(a: Args): void {
+  const [fa, fb] = a._; if (!fa || !fb) throw new Error("morph: two MIDI files, a and b");
+  const out = str(a, "o") ?? "morph"; mkdirSync(out, { recursive: true });
+  const part = partOf(a), steps = num(a, "steps") ?? 5;
+  if (part === "band") {
+    const A = readArrangement(fa, a), B = readArrangement(fb, a);
+    for (let i = 0; i < steps; i++) {
+      const t = steps === 1 ? 0.5 : i / (steps - 1), m = morphArrangement(A, B, t);
+      const f = join(out, `band-${String(Math.round(t * 100)).padStart(3, "0")}.mid`);
+      writePattern(f, m.parts, `morph ${A.name} -> ${B.name} ${Math.round(t * 100)}%`);
+      console.log(`${f}  ${m.parts.map((p) => `${p.kind}: ${describePattern(analyzePattern(p))}`).join(" | ")}`);
+    }
+    console.log(`route: ${routeLine([...A.parts, ...B.parts])}`);
+    return;
+  }
+  const A = readPattern(fa, a, part), B = readPattern(fb, a, part);
+  for (const s of morphSteps(A, B, steps)) {
+    const f = join(out, `${part}-${String(Math.round(s.t * 100)).padStart(3, "0")}.mid`);
+    writePattern(f, [s.pattern], s.pattern.name ?? "morph");
+    console.log(`${f}  ${describePattern(s.analysis)}`);
+  }
+  console.log(`route: ${routeLine([A, B])}`);
+}
+
+function cmdEvolve(a: Args): void {
+  if (a._.length < 1) throw new Error("evolve: one or more MIDI files");
+  const part = partOf(a); if (part === "band") throw new Error("evolve: one part at a time for now (--part drums|bass|lead|keys)");
+  const stars = new Map((str(a, "stars") ?? "").split(",").filter(Boolean).map((x) => { const [f, s] = x.split("="); return [basename(f!), Number(s)] as const; }));
+  const rated = a._.map((f) => ({ pattern: readPattern(f, a, part), ...(stars.has(basename(f)) ? { stars: stars.get(basename(f))! } : {}) }));
+  const out = str(a, "o") ?? "generation"; mkdirSync(out, { recursive: true });
+  const gen = nextPatterns(rated, { size: num(a, "size") ?? 6, seed: num(a, "seed") ?? Date.now() % 100000 });
+  gen.forEach((p, i) => {
+    const f = join(out, `${part}-${i + 1}-${p.lineage?.op ?? "kept"}.mid`);
+    writePattern(f, [p], p.name ?? "child");
+    console.log(`${f}  ${describePattern(analyzePattern(p))}`);
+  });
+  console.log(`route: ${routeLine(gen)}`);
+}
+
+function cmdMap(a: Args): void {
+  if (a._.length !== 4) throw new Error("map: four MIDI files, the corners (top left, top right, bottom left, bottom right)");
+  const part = partOf(a); if (part === "band") throw new Error("map: one part (--part drums|bass|lead|keys)");
+  const c = a._.map((f) => readPattern(f, a, part)) as [Pattern, Pattern, Pattern, Pattern];
+  const m = patternMap(c, num(a, "x") ?? 0.5, num(a, "y") ?? 0.5), f = str(a, "o") ?? "map.mid";
+  writePattern(f, [m], m.name ?? "map");
+  console.log(`${f}  ${describePattern(analyzePattern(m))}\nroute: ${routeLine([m])}`);
+}
+
+function cmdCorners(a: Args): void {
+  const part = partOf(a); if (part === "band") throw new Error("corners: one part (--part drums|bass|lead|keys)");
+  const files = midiFiles(a._);
+  const arch = archetypes(files.map((f) => readPattern(f, a, part)), num(a, "k") ?? 4);
+  for (const x of arch) console.log(`${x.pattern.name}  (${x.members} alike)  ${describePattern(analyzePattern(x.pattern))}`);
+}
+
 function main(argv: string[]): void {
   const [cmd, ...rest] = argv;
   const a = parseArgs(rest);
@@ -172,6 +275,10 @@ function main(argv: string[]): void {
     case "generate": return cmdGenerate(a);
     case "inspect": return cmdInspect(a);
     case "gloriarp": return cmdGloriarp(a);
+    case "morph": return cmdMorph(a);
+    case "evolve": return cmdEvolve(a);
+    case "map": return cmdMap(a);
+    case "corners": return cmdCorners(a);
     default: console.log(USAGE);
   }
 }
