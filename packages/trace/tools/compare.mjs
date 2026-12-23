@@ -11,7 +11,7 @@ import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import { scenes, render, score, addNoise, addRoom } from "../src/bench.js";
+import { scenes, render, score, addNoise, addRoom, noisyScenes } from "../src/bench.js";
 import { track, PRESETS } from "../src/track.js";
 import { writeWav } from "../src/wav.js";
 
@@ -61,6 +61,15 @@ for (const sc of scenes()) {
   }
 }
 
+// The noisier scenes (drums under a line, a second voice joining, hiss): Trace with salience (the default)
+// and with YIN alone, against the line it was given.
+const noisy = [];
+if (!args.includes("--no-noisy")) for (const s of noisyScenes()) {
+  if (only && !only.includes(s.id)) continue;
+  noisy.push({ scene: s.id, label: s.label, trace: score(track(s.x, s.sampleRate, { preset: s.preset }), s.truth), yin: score(track(s.x, s.sampleRate, { preset: s.preset, salience: 0 }), s.truth) });
+  process.stderr.write(`${s.id} done\n`);
+}
+
 const pct = (v) => (v == null ? "–" : (100 * v).toFixed(1));
 const c = (v) => (v == null || Number.isNaN(v) ? "–" : v.toFixed(1));
 const cell = (s) => (s ? `${pct(s.rpa50)} · ${pct(s.rpa10)} · ${c(s.medianCents)}` : "–");
@@ -68,4 +77,8 @@ console.log("| Scene | Condition | Trace | librosa pYIN | Fieldwork YIN | Trace 
 console.log("|---|---|---|---|---|---|");
 for (const r of rows) console.log(`| ${r.scene} | ${r.condition} | ${cell(r.trace)} | ${cell(r.pyin)} | ${cell(r.fieldwork)} | ${pct(r.trace.recall)} / ${pct(r.trace.falseAlarm)} |`);
 console.log("\nEach cell: share of voiced frames within 50 cents · within 10 cents · median error in cents.");
+if (noisy.length) {
+  console.log("\n| Noisier scene | Trace | Trace, YIN alone | Trace voicing (recall / false alarm) |\n|---|---|---|---|");
+  for (const r of noisy) console.log(`| ${r.label} | ${cell(r.trace)} | ${cell(r.yin)} | ${pct(r.trace.recall)} / ${pct(r.trace.falseAlarm)} |`);
+}
 if (args.includes("--json")) writeFileSync(args[args.indexOf("--json") + 1], JSON.stringify(rows, null, 1));

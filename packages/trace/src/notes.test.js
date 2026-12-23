@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: CC0-1.0
 import { describe, it, expect } from "vitest";
-import { scenes, render } from "./bench.js";
+import { scenes, render, noisyScenes, score } from "./bench.js";
 import { track } from "./track.js";
 import { toNotes, notesPitchAt } from "./notes.js";
 import { toMpe } from "./export.js";
@@ -52,4 +52,16 @@ describe("keeping a take", () => {
     expect(item.payload.take.lanes.map((l) => l.kind)).toEqual(["notes", "audio"]);
     expect(String.fromCharCode(...plan.files[0].data.subarray(0, 4))).toBe("MThd");
   });
+});
+
+describe("noisier material", () => {
+  const sc = Object.fromEntries(noisyScenes().map((s) => [s.id, s]));
+  const run = (id, o = {}) => score(track(sc[id].x, sc[id].sampleRate, { preset: sc[id].preset, ...o }), sc[id].truth);
+  it("stays on a sax line with drums as loud as it", () => { const r = run("sax+drums"); expect(r.rpa50).toBeGreaterThan(0.85); expect(r.octave).toBeLessThan(0.08); }, 60000);
+  it("stays on the lead when a second voice joins (salience; YIN alone follows their shared low pitch)", () => {
+    const r = run("voice+second"), yin = run("voice+second", { salience: 0 });
+    expect(r.rpa50).toBeGreaterThan(0.78);
+    expect(yin.rpa50).toBeLessThan(r.rpa50 - 0.15);
+  }, 60000);
+  it("hiss 15 dB under a voice changes almost nothing", () => { expect(run("voice+noise").rpa10).toBeGreaterThan(0.98); }, 60000);
 });
