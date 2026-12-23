@@ -179,6 +179,19 @@ ${dot(790, 316, 92, RAISED, ACCENT.expr, 30)}
 ${dot(788, 708, 30, INK)}
   </g>`),
 
+  // Menagerie (working name) — many engines behind one voice: one line that is a sine, then a saw, then a
+  // square, ending in the accent. Draft A of three (2026-12-23); B and C are in tools/icon-drafts/.
+  menagerie: tile(`
+  <path d="M 160 512 C 205 362 250 362 295 512 C 340 662 385 662 430 512 L 530 382 L 530 642 L 600 552 L 600 382 L 700 382 L 700 642 L 790 642 L 790 512" fill="none" stroke="${INK}" stroke-width="26" stroke-linecap="round" stroke-linejoin="round"/>
+${dot(858, 512, 56, ACCENT.vel)}`),
+
+  // Trace (working name) — not snapped: the steps a quantizer would draw, faint, and the line as it was
+  // really played weaving through them, the pen at its tip in the bend accent. Alex picked C of three (2026-12-23).
+  trace: tile(`
+  <path d="M 176 668 L 336 668 L 336 572 L 512 572 L 512 428 L 688 428 L 688 380 L 848 380" fill="none" stroke="#cfc7b8" stroke-width="18" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M 176 700 C 260 700 280 640 336 620 C 392 600 440 600 480 560 C 520 520 540 440 600 420 C 640 406 652 446 680 446 C 708 446 716 362 744 362 C 772 362 780 420 808 420 C 830 420 838 392 848 390" fill="none" stroke="${INK}" stroke-width="30" stroke-linecap="round" stroke-linejoin="round"/>
+${dot(848, 390, 40, ACCENT.bend, INK, 16)}`),
+
   // Style gallery — the palette itself.
   "style-gallery": tile(`
   <g stroke="${INK}" stroke-width="14">
@@ -192,6 +205,31 @@ ${dot(788, 708, 30, INK)}
 const here = dirname(fileURLToPath(import.meta.url));
 const outDir = join(here, "..", "icons");
 mkdirSync(outDir, { recursive: true });
+// Drafts waiting on a pick, written to tools/icon-drafts/ (not icons/), so nothing ships them.
+const drafts = {
+  // B — a menagerie: four tiles, four kinds of sound (sine, saw, square, a struck decay), one in the accent.
+  "menagerie-b": tile(`
+  <g stroke="${INK}" stroke-width="14">
+    <rect x="232" y="232" width="264" height="264" rx="56" fill="${RAISED}"/>
+    <rect x="528" y="232" width="264" height="264" rx="56" fill="${RAISED}"/>
+    <rect x="232" y="528" width="264" height="264" rx="56" fill="${RAISED}"/>
+    <rect x="528" y="528" width="264" height="264" rx="56" fill="${ACCENT.vel}"/>
+  </g>
+  <path d="M 272 364 C 302 284 332 284 364 364 C 396 444 426 444 456 364" fill="none" stroke="${INK}" stroke-width="20" stroke-linecap="round"/>
+  <path d="M 568 424 L 660 304 L 660 424 L 752 304" fill="none" stroke="${INK}" stroke-width="20" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M 272 720 L 272 600 L 364 600 L 364 720 L 456 720 L 456 600" fill="none" stroke="${INK}" stroke-width="20" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M 568 660 C 590 580 606 580 622 660 C 638 720 650 720 662 660 C 674 620 684 620 694 660 C 704 690 714 690 724 660 L 752 660" fill="none" stroke="${RAISED}" stroke-width="20" stroke-linecap="round"/>`),
+  // C — a morph: a saw (one engine) bends into a sine (another), with the accent where the morph stands.
+  "menagerie-c": tile(`
+  <path d="M 176 420 L 266 300 L 266 420 L 356 300 L 356 420" fill="none" stroke="${INK}" stroke-width="24" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M 356 420 C 480 420 500 640 668 640" fill="none" stroke="${INK}" stroke-width="18" stroke-linecap="round" stroke-dasharray="2 40"/>
+  <path d="M 668 640 C 700 560 728 560 758 640 C 788 720 816 720 848 640" fill="none" stroke="${INK}" stroke-width="24" stroke-linecap="round"/>
+${dot(512, 530, 60, ACCENT.vel)}`),
+};
+const draftDir = join(here, "icon-drafts");
+mkdirSync(draftDir, { recursive: true });
+for (const [name, svg] of Object.entries(drafts)) writeFileSync(join(draftDir, `${name}.svg`), svg);
+
 for (const [name, svg] of Object.entries(icons)) {
   writeFileSync(join(outDir, `${name}.svg`), svg);
   console.log(`icons/${name}.svg`);

@@ -1,0 +1,139 @@
+# Menagerie: sounds and patterns that are modelled, morph and evolve
+
+December 23, 2026 · branch `menagerie/first-slice` · package `packages/menagerie`, page `apps/menagerie`, patterns in `packages/learner/src/patternmorph.ts` · "Menagerie" is a working name
+
+## In short
+
+Alex asked (Dec 23): build up the suite's synthesis engines, let a multi-engine synth model sound into its own presets from open and private sources, let those presets morph and evolve, and do the same for patterns: basslines, drum grooves, ensemble arrangements and lead melodies. This is the first slice that ties it together from parts the suite already had (Fieldwork's listening and catalogues, Clair, the learner, the band).
+
+- **Sixteen engines, one voice contract.** Fourteen new ones (subtractive, FM, additive, wavetable, wavesequence, vector, phase distortion, wavefolding, formant, Karplus-Strong, modal, waveguide wind, PCM, granular) plus Clair and a Fieldwork study. Each is data (its settings, their ranges and the words for their two ends, presets, a lesson) plus a voice.
+- **Model a sound into presets.** Give it a recording, a set of recordings (one per note, as a sample library has them), notes from Fieldwork's catalogues, a Fieldwork study or another preset. Every engine gets a look; the closest four get longer to settle. Each result is a preset that says how close it came and where it still differs.
+- **Open stays open, private stays private.** A preset carries its sources. It is open (CC0) only when every source is CC0 or public domain with evidence; anything else is private and local. A child of an open and a private preset is private. The same rule holds for patterns.
+- **Morph.** Within an engine, every setting glides (as the ear hears it). Across engines, the second engine first learns to sound like the first preset (a bridge); the morph crossfades into that look-alike, then glides to the second preset. A plucked string becomes a bowed glass without a jump.
+- **Evolve.** Breed with your ears: rate a family from one to five stars and ask for the next generation (settings pass on group by group; parents on different engines meet through a bridge). Or let a held sound drift around its preset while you play, and keep where it wandered.
+- **Patterns.** Drum grooves thicken or thin by strength (after Grids); lines align note to note and glide, with ornaments leaving or arriving by their weight in the bar; keys move voice by voice; whole band takes morph part by part and give the band its bar-plan accents. Mutations a musicker would make, crossover, a next generation from stars, a four-corner pattern map, and archetypes found in a corpus.
+
+## The engines
+
+| Engine | What it is | Notable settings |
+|---|---|---|
+| Subtractive | two band-limited oscillators, sub, noise, a resonant filter with its own sweep | cutoff, resonance, sweep, key follow, drive |
+| FM | four sine operators, eight algorithms, a fall per modulator | ratios, depths, falls, brightness that stays, feedback |
+| Additive | 48 partials drawn by slope, odd against even, one resonance, stretch | upper partials fade first, shimmer |
+| Wavetable | sixteen single-cycle waves made here, band-limited per octave | wave, sweep, velocity to wave, wobble, chorus |
+| Wavesequence | steps through a list of waves as a note holds | first wave, step, steps, rate, glide, loop |
+| Vector | four waves at the corners of a square, a point that travels | path, orbit, the mod wheel and pressure move it |
+| Phase distortion | a cosine read unevenly (CZ-style), resonant waves | bend, bend on strike, second line |
+| Wavefolding | a sine folded back on itself, a low-pass gate after it | fold, symmetry, fold on strike, modulator |
+| Formant | a buzz through three resonances that move between vowels | vowel, mouth size, breath |
+| Karplus-Strong | a plucked string | brightness, ring, pick position, stiffness, body |
+| Modal | an object heard as its resonances: eight materials | material, strike position, mallet, upper modes fade, held rubbing |
+| Waveguide wind | a tube driven by a reed or an air jet (a light cousin of WindCore) | breath, stiffness, opening, bore brightness |
+| PCM | recordings played at the note's pitch, zones by note and velocity | start, loop, filter |
+| Granular | grains from anywhere in a recording | where, travel, scatter, size, density |
+| Clair | the suite's electric piano, its seventeen controls | (as in Vane) |
+| Fieldwork study | a sound learned from a recording | Fieldwork's six controls |
+
+Every engine plays from `@enkerli/menagerie` in Node and in an AudioWorklet. The C++ side (Vane, a plugin) is the next step; see below.
+
+### Engines worth adding next
+
+Beyond Alex's list, these would each open a family of sounds the matcher can't reach yet:
+
+- **Modal from the recording itself** (resynthesis): read a recording's own inharmonic peaks and decays into the modal engine's modes. The marimba test below shows why: the modal engine's fixed material tables kept it far from real bars.
+- **Bowed string** (a waveguide with a friction bow): the sustained strings the open libraries have plenty of.
+- **Membrane and plate meshes** (2D waveguides): drums and gongs that the modal tables only approximate.
+- **Hybrid attack and body** (the D-50's way): a short PCM attack (Vane's transient library, VSCO attacks) on a synthetic sustain. Probably the quickest win for realism.
+- **Spectral morphing** (a phase vocoder or a sinusoidal model per frame): morph two recordings directly, not only presets.
+- **Scanned synthesis** (Verplank, Mathews, Shaw): a slowly moving string shape read as a wavetable; evolution built into the engine.
+- **Pulsar and FOF trains** (Roads; Rodet's CHANT): rhythm to pitch in one control, and a richer singing voice than the formant engine.
+- **Waveshaping with Chebyshev polynomials**: exact control of which harmonics appear as the input grows.
+- **Ring and cross-modulation, sync**: classic metallic and tearing sounds.
+- **Feedback and chaotic oscillators** (coupled, Lorenz-driven): textures that evolve on their own.
+- **A neural layer** (DDSP-style, as Fieldwork already plans): a small model trained on the exported note features, predicting the additive engine's readable settings.
+
+## Modelling a sound
+
+`match.js` listens with the note known (24 harmonics found near where they should be, the noise between them, the level), sums each note up per part (attack, early, body, end), and compares colour per part, how the colour moves from part to part, the level over time, the noise and the stretch. Following the movement of the spectrum, not only the loudness curve, is what Alex asked a match to do after the first patch fit.
+
+The search is an evolution strategy: the engine's presets and a spread of random settings first, then breeding around the best, the steps widening while it improves. `concordance` checks first whether the measure ranks settings in the right order for an engine (the lesson of Vane's first patch fit): on the first check, subtractive 0.95, Karplus-Strong 0.90, FM 0.74.
+
+### First try on open recordings
+
+Four notes of VSCO 2 CE's marimba (CC0, gathered by Fieldwork with its licence evidence), every engine, 120 tries for the closest:
+
+| Engine | Distance | Furthest on |
+|---|---|---|
+| Additive | 9.9 | noise |
+| Wavetable | 10.4 | loudness over time |
+| Vector | 11.1 | loudness over time |
+| (glimpsed) Clair 14.7, wavesequence 15.6, FM 18.2, modal 19.6, Karplus-Strong 21.1 | | |
+
+About 3 sounds alike; about 10 is the same family. The presets came out open (CC0, with the samples' evidence carried). The modal engine, the obvious one for a marimba, stayed far because its fixed tables don't hold a real bar's modes; reading the modes from the recording is the first engine listed above.
+
+## Morphing and evolving
+
+- `morph.js`: `morphParams`, `blend` (several presets, as a vector synth blends corners), `bridgeFor`, `planMorph`, `stateAt`, `morphSeries`, and `MorphPlayer` for live use. Loudness trims glide too, so a morph doesn't jump in level.
+- `evolve.js`: `mutate`, `crossover` (group by group), `nextGeneration` (stars weighed as Fieldwork's: 1★ ≈ 0.19, 3★ = 1, 5★ ≈ 2.15), `Drift` (an Ornstein-Uhlenbeck walk around the preset).
+- Every preset has a lineage (matched, bridged, morphed, bred, mutated, drifted), so a family of sounds can be traced back to the recordings that started it.
+
+## Patterns
+
+`packages/learner/src/patternmorph.ts`, with `msuite-learner morph | evolve | map | corners`:
+
+| Part | Morph |
+|---|---|
+| Drums | strengths per kit piece and step blended; as many hits kept as the blended density, strongest first; push and pull glide |
+| Bass, lead | an edit alignment on onset and pitch; paired notes glide and land on the pitches both lines use; notes only one line has leave (weak first) or arrive (strong first) |
+| Keys | chords aligned by onset, voices moved by rank |
+| Band | each part at its own amount; `accentMasks` gives the band's kick, snare, bass and keys masks for a bar plan |
+
+Side by side, each step comes with its analysis (density, syncopation, moves and leaps, range, push off the grid). On the band's Funk and New Orleans takes, the bass went from 53% syncopated with 29% leaps, through 64% and no leaps at the middle, to 28% and 29% at the far end.
+
+Open and private as for sounds: give `--licence CC0-1.0 --source … --evidence …` for public-domain or CC0 material (PDMX scores, the band's own CC0 takes); without them a pattern is private.
+
+## Playing it live
+
+Alex asked (Dec 23, later): make Menagerie a flexible synth patch player with all the expressive potential (MPE, MTS-ESP, breath, smooth legato), its patches optimized for performance. Branch `menagerie/expressive`.
+
+- **One player for every engine** ([`src/player.js`](../packages/menagerie/src/player.js), [`cpp/MenageriePlayer.hpp`](../packages/menagerie/cpp/MenageriePlayer.hpp), checked against each other on every engine by `player.test.js`). The page's worklet, the plugin and the app all play through it; the morph plays both sides through it.
+  - **MPE.** Each note on channels 2 to 16 bends, presses and slides (CC74) on its own; channel 1 moves them all. The lower zone by default; an MPE Configuration Message sets the zones, RPN 0 the bend ranges (48 on note channels, 2 on channel 1, both settable). A plain keyboard on channel 1 plays as before. Poly aftertouch counts as pressure.
+  - **Tuning.** An MTS-ESP master's tuning comes first in the plugin and the app, note by note and channel by channel (ODDSound's client, `plugins/menagerie-dpf/mts-esp/`); MIDI Tuning Standard messages from the host work too. Without a master: a tuning chosen on the page (five temperaments, 19, 24 and 31 equal steps, Bohlen-Pierce) or any Scala `.scl` file, one degree a key from middle C. Held notes follow a change of tuning. Keys a tuning leaves out stay silent.
+  - **Breath.** From CC2 (14 bits with CC34, as Flue sends it), CC11 or channel pressure. Once a breath controller has spoken, breath sets each note's loudness (*Breath sets the loudness*) and opens its sound as pressure does (*Breath opens the sound*). Until then a keyboard plays as usual, so no patch is silent without a breath controller.
+  - **Legato and glide.** Poly, mono (each key strikes) and legato (overlapping keys slur under one envelope, one breath). A note stack goes back to a held note. Glide between overlapping notes, or on every note.
+  - **Smoothness.** Bend, pressure, the slide and breath settle over about 4 ms and are applied every 64 samples; each note's loudness ramps across each step, so nothing steps audibly. A released note keeps its last expression while it rings, so an MPE channel can be reused.
+  - **The pedal** (CC64), per channel or for a whole zone; *reset all controllers* and *all notes off*.
+- **Patches that know how they play** ([`src/play.js`](../packages/menagerie/src/play.js)). A preset's *play* settings (voices, mode, glide, what pressure, the slide, the wheel and breath do) travel with it; the controller's (MPE, bend ranges, where breath comes from) stay when the preset changes. Every engine and the presets that play differently have defaults: the clarinet and flute legato on breath with a short glide, the basses and leads legato with a glide, bells and plucks with more voices and breath only swelling them. The page's *How it plays* section changes them; the plugin keeps them with the host's project.
+- **Cheaper to play.** Additive keeps what it works out from its settings and pitch until they change and turns each partial as a phasor (about four times cheaper); the wavetable reader keeps its mip level (vector, wavetable and wavesequence two to three times cheaper). Both stay within the page's samples. `packages/menagerie/cpp/test/cost.cpp` measures every preset; the voice counts follow it. On this cloud machine one voice of the dearest preset (additive *Hollow wood*) takes 0.7% of a core, most take 0.1% to 0.4%.
+- **In hosts.** The CLAP declares the MIDI-MPE dialect (Bitwig sends a note per channel). On the Mac the Audio Unit says it plays MPE (`plugins/menagerie-dpf/apple/clap-wrapper-mpe.cmake`), which Logic Pro and MainStage need before they send it.
+- **Vane** already played Menagerie's engines through its own MPE, tuning, breath and legato; it gains the cheaper engines when it builds against this.
+
+What needs ears: how breath feels as loudness (the curve is breath to the power 1.5), the default glide times, whether 4 ms smoothing is too slow for fast MPE vibrato, and which presets want different voice counts or modes.
+
+## Trying it
+
+From the repository's top folder:
+
+```sh
+node packages/menagerie/src/cli.js engines
+node packages/menagerie/src/cli.js render fm --preset Bell --out ~/Desktop/bell.wav
+node packages/menagerie/src/cli.js match ~/Desktop/a-note.wav --demo ~/Desktop/matches.wav
+node packages/menagerie/src/cli.js match --fieldwork marimba --limit 4 --demo ~/Desktop/marimba.wav
+node packages/menagerie/src/cli.js morph a.preset.json b.preset.json --demo ~/Desktop/morph.wav
+node packages/menagerie/src/cli.js evolve a.preset.json b.preset.json --stars a.preset.json=5 --demo ~/Desktop/gen.wav
+node packages/menagerie/src/cli.js drift a.preset.json --seconds 16 --out ~/Desktop/drift.wav
+node packages/menagerie/src/cli.js sampler path/to/folder --licence CC0-1.0 --source "VSCO 2 CE" --evidence "LICENSE read"
+npm run build-packages && node packages/learner/dist/cli.js morph a.mid b.mid --part band -o ~/Desktop/morph
+```
+
+Presets go to `~/Music/MTILT/Menagerie/presets/open` or `…/private`. The page: `python3 tools/serve.py`, then `http://localhost:8000/apps/menagerie/` in Brave.
+
+## Not done yet
+
+- **Native: done in this branch, not yet played.** `packages/menagerie/cpp` is a header-only C++ port, checked sample for sample against the JS. On it: the Menagerie plugin and app (`plugins/menagerie-dpf`: CLAP, VST3, AU, standalone; Mac Apple Silicon, Linux, Windows, iPad, all built on CI), a Cardenza app (`firmware/cardenza-menagerie`, fifteen engines with drift), a separate FM-1 firmware (mvane-yard's `menagerie/fm1` branch: seven engines in C, Karplus-Strong down to 25 Hz there), and a Vane sound source (Vane's `menagerie/first-slice`: fourteen engines with a preset, a morph toward a second preset, drift and a level; its panel is on Vane's page here). Nobody has played any of them in a host or on a device yet.
+- **The page in a real browser.** Its worklet and worker run in a stand-in in Node; it hasn't been opened in Brave yet.
+- **The expressive player on the boards.** The Cardenza app and the FM-1 firmware still play plain MIDI through the simpler host; the player's sixteen voices per engine are more than their memory allows as it stands.
+- **The matcher's reach.** Fits are "same family" on real recordings, not "sounds alike". Next: modes and peaks read from the recording, hybrid attacks, a guesser trained on each engine's renders to start the search (as on Vane's `local-model/from-research`), and fits across more notes and loudnesses at once.
+- **Patterns from the open corpus.** The pattern side reads MIDI files with licence flags; reading Fieldwork's `symbolic.jsonl` and PDMX lines directly, and morphing with the score-lines model's own sense of a line, come next.
+- **Cross-engine breeding on the page** mutates instead of bridging, to keep the page quick; the command line bridges.
+- **The icon.** A working icon (a line that is a sine, then a saw, then a square, with a violet dot) is in use; two other drafts wait in `packages/ui/tools/icon-drafts/`.
