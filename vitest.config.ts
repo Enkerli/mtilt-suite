@@ -21,6 +21,8 @@ export default defineConfig({
       "plugins/gloriarp-dpf/page/**/*.test.ts",
       // The Take Player plugin's page: its side of the shell's messages.
       "plugins/takeplayer-dpf/page/**/*.test.mjs",
+      // Fieldwork's page: its side of the shell's messages.
+      "plugins/fieldwork-dpf/page/**/*.test.mjs",
     ],
     exclude: [
       "**/node_modules/**",
