@@ -415,7 +415,7 @@ import { withShapeModel, fillInCheck } from "./articulate.js";
 export function listenToItem(item) {
   if (!item.path || !existsSync(item.path)) return [];
   let { samples, sampleRate } = readAudio(item.path);
-  const meta = { id: item.id, title: item.title, licence: item.licence, route: item.route, ratings: item.ratings, weight: weightOf(item), ...item.about };
+  const meta = { id: item.id, title: item.title, licence: item.licence, route: item.route, ratings: item.ratings, weight: weightOf(item), ...item.about, ...(item.source?.name ? { sourceName: item.source.name } : {}), ...(item.source?.credit ? { credit: item.source.credit } : {}) };
   if (item.about?.singleCycle) {
     // one cycle of a wave: repeat it for a second and a half, a held note at the cycle's own pitch
     meta.note = hzToMidi(sampleRate / samples.length);

@@ -303,6 +303,8 @@ export function learnStudy(sources, { name = "Study" } = {}) {
     },
     controls: { brightness: 0, breath: 0, attack: 0, release: 0, vibrato: 0, stretch: 0 },
     learnedFrom: sources.map((s) => ({ id: s.meta.id ?? null, title: s.meta.title ?? null, licence: s.meta.licence ?? null, route: s.meta.route ?? null })),
+    // who made the recordings: CC0 asks nothing, but saying so is what a good source deserves
+    credits: [...new Set(sources.map((s) => [s.meta.sourceName, s.meta.credit].filter(Boolean).join(": ")).filter(Boolean))],
   };
   return study;
 }
