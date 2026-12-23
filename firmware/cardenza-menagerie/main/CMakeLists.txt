@@ -5,7 +5,7 @@ get_filename_component(suite "${CMAKE_CURRENT_LIST_DIR}/../../.." ABSOLUTE)
 
 idf_component_register(SRCS "main.cpp"
                        INCLUDE_DIRS "." "${suite}/packages/menagerie/cpp" "${suite}/packages/clair/cpp"
-                       )
+                       LDFRAGMENTS "linker.lf")
 
 # The ESP32-S3's FPU is single precision: the engines run in float (MENAGERIE_REAL), Clair too (CLAIR_REAL), their
 # constants too. Wavetables of 1024 samples a cycle (half the page's), and a 1 s made-here sample, for PSRAM's sake.
@@ -19,5 +19,5 @@ if(NOT CARDENZA_HAL_WEB)
     # As Clair's firmware: -ffast-math avoids GCC 13.2 (xtensa)'s internal error on Clair.hpp at -O2/-O3.
     target_compile_options(${COMPONENT_LIB} PRIVATE -fsingle-precision-constant -ffast-math)
 endif()
-# Unlike Clair's firmware, the engines run from flash (through the cache), not IRAM: fourteen engines and Clair would
-# not fit there. If the screen's DSP figure says a block is too slow, an engine can move to IRAM by itself.
+# As Clair's firmware, the engines run from IRAM (linker.lf: all of main), not from flash through the 16 KB
+# instruction cache that both cores share: about 10% faster.

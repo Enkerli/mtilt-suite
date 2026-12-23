@@ -30,6 +30,7 @@
 
 #include <driver/i2s_std.h>
 #include <esp_app_desc.h>
+#include <esp_heap_caps.h>
 #include <esp_log.h>
 #include <esp_timer.h>
 #include <freertos/FreeRTOS.h>
@@ -418,7 +419,9 @@ constexpr uint16_t kFaint = Rgb(48, 40, 66);
 constexpr uint16_t kAccent = Rgb(156, 120, 255);   // the icon's violet
 constexpr uint16_t kWarm = Rgb(255, 196, 92);
 
-alignas(4) uint16_t g_frame[Display::WIDTH * Display::HEIGHT];
+// The frame in PSRAM (PresentChanged copies it into the HAL's own buffers): its 64 KB of internal RAM go to the engines'
+// code instead, which runs from IRAM (linker.lf).
+uint16_t* g_frame = nullptr;
 
 void Fill(int x, int y, int w, int h, uint16_t c)
 {
@@ -536,6 +539,8 @@ extern "C" void app_main()
     if (!USB::Init(usb)) ESP_LOGW(kTag, "USB not started (no USB MIDI)");
 
     const esp_app_desc_t* app = esp_app_get_description();
+    g_frame = static_cast<uint16_t*>(heap_caps_aligned_alloc(4, Display::WIDTH * Display::HEIGHT * 2, MALLOC_CAP_SPIRAM));
+    if (g_frame == nullptr) g_frame = static_cast<uint16_t*>(heap_caps_malloc(Display::WIDTH * Display::HEIGHT * 2, MALLOC_CAP_8BIT));
 
     // The engines, and what they build once (the wavetables, the made-here sample), here, before any sound.
     mg::useBorrowed();
@@ -544,6 +549,7 @@ extern "C" void app_main()
     const int64_t prepStart = esp_timer_get_time();
     mg::prepare();
     ESP_LOGI(kTag, "tables built in %d ms", static_cast<int>((esp_timer_get_time() - prepStart) / 1000));
+
 
     State state;
     Load(state);
