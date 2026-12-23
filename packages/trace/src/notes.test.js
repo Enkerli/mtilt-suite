@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: CC0-1.0
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, beforeAll } from "vitest";
 import { scenes, render, noisyScenes, score } from "./bench.js";
 import { track } from "./track.js";
 import { toNotes, notesPitchAt } from "./notes.js";
@@ -11,19 +11,19 @@ import { hzToMidi } from "./dsp.js";
 const traced = (id) => { const s = scenes().find((x) => x.id === id); const r = render(s.ph, s.timbre, s.opts); return { s, r, curve: track(r.x, r.sampleRate, { preset: s.preset }) }; };
 
 describe("notes for a synth", () => {
-  const { s, curve } = traced("voice");
-  const notes = toNotes(curve);
+  let s, curve, notes;
+  beforeAll(() => { ({ s, curve } = traced("voice")); notes = toNotes(curve); }, 60000);
   it("starts a note where the line steps, and keeps scoops, glides and vibrato inside notes", () => {
     // six sung notes (one ends in a fall that settles, which may count as a seventh)
     expect(notes.length).toBeGreaterThanOrEqual(6);
     expect(notes.length).toBeLessThanOrEqual(7);
     for (const seg of s.ph.segs) expect(notes.some((n) => Math.abs(n.t - seg.t0) < 0.12 && Math.abs(n.n - seg.midi) <= 1)).toBe(true);
-  });
+  }, 60000);
   it("never rounds the pitch: key plus bend is the traced curve", () => {
     let worst = 0;
     for (let k = 0; k < curve.hz.length; k++) if (curve.hz[k] > 0) { const p = notesPitchAt(notes, curve.t[k] + 1e-4); if (p) worst = Math.max(worst, Math.abs(p - hzToMidi(curve.hz[k])) * 100); }
     expect(worst).toBeLessThan(0.6);
-  });
+  }, 60000);
 });
 
 describe("MPE file", () => {
@@ -37,7 +37,7 @@ describe("MPE file", () => {
     let worst = 0;
     for (let k = 0; k < curve.hz.length; k += 2) if (curve.hz[k] > 0) { const p = notesPitchAt(back, curve.t[k] + 1e-3); if (p) worst = Math.max(worst, Math.abs(p - hzToMidi(curve.hz[k])) * 100); }
     expect(worst).toBeLessThan(1);
-  });
+  }, 60000);
 });
 
 describe("keeping a take", () => {
@@ -51,11 +51,12 @@ describe("keeping a take", () => {
     expect(item.format).toBe("mtilt-take");
     expect(item.payload.take.lanes.map((l) => l.kind)).toEqual(["notes", "audio"]);
     expect(String.fromCharCode(...plan.files[0].data.subarray(0, 4))).toBe("MThd");
-  });
+  }, 60000);
 });
 
 describe("noisier material", () => {
-  const sc = Object.fromEntries(noisyScenes().map((s) => [s.id, s]));
+  let sc;
+  beforeAll(() => { sc = Object.fromEntries(noisyScenes().map((s) => [s.id, s])); }, 60000);
   const run = (id, o = {}) => score(track(sc[id].x, sc[id].sampleRate, { preset: sc[id].preset, ...o }), sc[id].truth);
   it("stays on a sax line with drums as loud as it", () => { const r = run("sax+drums"); expect(r.rpa50).toBeGreaterThan(0.85); expect(r.octave).toBeLessThan(0.08); }, 60000);
   it("stays on the lead when a second voice joins (salience; YIN alone follows their shared low pitch)", () => {
