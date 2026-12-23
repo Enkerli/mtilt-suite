@@ -11,8 +11,9 @@
  *   fieldwork list [open|private]             what's gathered, and why anything isn't open
  *   fieldwork rate <id> <overall|sound|playing|fit|labels> <1-5>
  *   fieldwork study <audio…> [--name … --note 60 --velocity 100 --out x.study.json --demo x.wav]
- *   fieldwork learn <id|title words…> [--name … --library]   a study from catalogue entries (--library: also into the suite library)
- *   fieldwork play <x.study.json> [--out demo.wav --brightness 0.5 --breath -0.3 …]
+ *   fieldwork learn <id|title words…> [--name … --library --no-model --check]   a study from catalogue entries
+ *       (--library: also into the suite library; --no-model: no shape model; --check: test the shape model on hidden notes)
+ *   fieldwork play <x.study.json> [--out demo.wav --zones --brightness 0.5 --breath -0.3 …]   (--zones: colour from the study's zones, not its shape model)
  *   fieldwork export <open|private>           training sets and a data card
  *
  * --root <folder> (default ~/Music/MTILT/Fieldwork) for all of them.
@@ -26,6 +27,7 @@ import { renderStudy, articulationDemo, CONTROLS } from "./voice.js";
 import { studyText, toClair, explainStudy } from "./words.js";
 import { writeWav } from "./wav.js";
 import { closeness } from "./compare.js";
+import { withShapeModel } from "./articulate.js";
 
 const args = process.argv.slice(2);
 const flags = {};
@@ -104,6 +106,7 @@ async function main() {
     });
     const study = learnStudy(sources.map((s) => s.src), { name: flags.name ?? basename(files[0]).replace(/\.[^.]+$/, "") });
     study.clair = toClair(study); study.words = explainStudy(study);
+    if (!flags["no-model"]) { try { withShapeModel(study, sources.map((s) => s.src)); } catch (e) { say(`(No shape model: ${e.message})`); } }
     const first = sources[0];
     const notes = first.src.notes.filter((n) => n.pitch !== null).map((n) => ({ t: n.t0, end: n.t1, n: n.pitch, vel: first.src.meta.velocity ?? 100 }));
     if (notes.length) study.check = closeness(first.samples, renderStudy(study, notes, { sampleRate: first.sampleRate, tail: 0.5 }), first.sampleRate);
@@ -119,10 +122,13 @@ async function main() {
     const items = findItems([sub, ...rest].filter(Boolean));
     if (!items.length) throw new Error("no catalogue entries match");
     const library = flags.library ? (flags.library === true ? N.defaultLibrary() : resolve(tilde(flags.library))) : null;
-    const { study, file, item } = N.learnAndSave(items, { root, name: flags.name, library });
+    const { study, file, item } = N.learnAndSave(items, { root, name: flags.name, library, shape: !flags["no-model"], check: Boolean(flags.check) });
     say(studyText(study));
     if (study.check) say(`Listening check: ${study.check.score}/100 (colour off by ${study.check.colour} dB, envelope by ${study.check.envelope} dB).`);
     say(`Learned from ${items.length} entr${items.length === 1 ? "y" : "ies"} (${study.route} route). Study: ${file}`);
+    if (study.shape) say(`Shape model: ${study.shape.trainedOn.parameters} numbers, learned from ${study.shape.trainedOn.frames} moments of ${study.shape.trainedOn.notes} notes (error ${Math.round(Math.sqrt(study.shape.loss.last) * 10) / 10} dB).`);
+    const fi = study.shape?.fillIn;
+    if (fi?.rows.length) say(`On notes it never heard, the shape model's colour was ${fi.model} dB off on average; blending the study's nearest notes was ${fi.study} dB off.`);
     if (item) say(`In the suite library as ${item.title} (${library}).`);
     return;
   }
@@ -132,7 +138,7 @@ async function main() {
     for (const k of Object.keys(CONTROLS)) if (flags[k] !== undefined) controls[k] = Number(flags[k]);
     const sr = Number(flags.rate ?? 44100);
     const out = resolve(tilde(flags.out ?? sub.replace(/\.study\.json$|\.json$/, "") + ".demo.wav"));
-    writeFileSync(out, writeWav(renderStudy(study, articulationDemo(study), { sampleRate: sr, controls }), sr));
+    writeFileSync(out, writeWav(renderStudy(study, articulationDemo(study), { sampleRate: sr, controls, useShape: !flags.zones }), sr));
     say(`Played ${study.name}'s articulations (attacks soft to loud, legato, staccato, swell, vibrato) into ${out}`);
     return;
   }
@@ -142,7 +148,7 @@ async function main() {
     say(`Exported the ${sub} set: ${r.notes} notes for the synth model, ${r.symbolic} MIDI files, scores and takes for the lines model, from ${r.entries} entries (${r.leftOut} left out). In ${r.out}, with DATACARD.md.`);
     return;
   }
-  say(readFileSync(new URL(import.meta.url), "utf8").split("\n").filter((l) => l.startsWith(" *")).slice(1, 17).map((l) => l.slice(3)).join("\n"));
+  say(readFileSync(new URL(import.meta.url), "utf8").split("\n").filter((l) => l.startsWith(" *")).slice(1, 19).map((l) => l.slice(3)).join("\n"));
 }
 
 main().catch((e) => { console.error(`fieldwork: ${e.message}`); process.exit(1); });

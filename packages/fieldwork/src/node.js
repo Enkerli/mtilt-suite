@@ -295,6 +295,7 @@ import { studyFromProbe, noteFeatures, wrapStudy } from "./learn.js";
 import { explainStudy, toClair } from "./words.js";
 import { renderStudy } from "./voice.js";
 import { closeness } from "./compare.js";
+import { withShapeModel, fillInCheck } from "./articulate.js";
 
 /** Listen to one catalogue entry (audio or probe): [{ analysis, notes, meta }]. */
 export function listenToItem(item) {
@@ -312,7 +313,7 @@ export function listenToItem(item) {
  * Learn a study from catalogue entries, save it (and its Clair sketch and its words) under studies/,
  * and say how close it came. Open only when every entry passes the open check.
  */
-export function learnAndSave(items, { root = defaultRoot(), name, library = null } = {}) {
+export function learnAndSave(items, { root = defaultRoot(), name, library = null, shape = true, check = false } = {}) {
   const sources = items.flatMap((x) => listenToItem(x));
   const study = learnStudy(sources, { name: name ?? items[0]?.title ?? "Study" });
   const open = items.every((x) => openCheck(x).ok);
@@ -321,6 +322,11 @@ export function learnAndSave(items, { root = defaultRoot(), name, library = null
   study.localOnly = !open;
   study.clair = toClair(study);
   study.words = explainStudy(study);
+  // the shape model, which fills in the colour between the notes heard
+  if (shape) {
+    try { withShapeModel(study, sources); } catch (e) { study.shapeSkipped = e.message; }
+    if (study.shape && check) study.shape.fillIn = fillInCheck(sources);
+  }
   // listening check: the first plain source's notes, played through the study, against the same stretch of sound
   const first = sources.find((s) => !s.meta.articulation || s.meta.articulation === "note") ?? sources[0];
   if (first) {

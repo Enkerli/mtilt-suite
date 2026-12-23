@@ -9,6 +9,7 @@ import { probePlan } from "../../packages/fieldwork/src/probe-plan.js";
 import { studyFromProbe } from "../../packages/fieldwork/src/learn.js";
 import { writeWav } from "../../packages/fieldwork/src/wav.js";
 import { BANDS } from "../../packages/fieldwork/src/analyze.js";
+import { withShapeModel, predictShape, zoneShape, fillInCheck } from "../../packages/fieldwork/src/articulate.js";
 
 const $ = (id) => document.getElementById(id);
 const status = (t) => { $("status").textContent = t; };
@@ -91,7 +92,17 @@ function finishLearning(name) {
   if (notes.length) study.check = closeness(firstSource.samples, renderStudy(study, notes, { sampleRate: firstSource.sampleRate, tail: 0.5 }), firstSource.sampleRate);
   voice?.port.postMessage({ study });
   show();
-  status(`Learned ${study.name} from ${study.heard.notes} note${study.heard.notes === 1 ? "" : "s"}.`);
+  status(`Learned ${study.name} from ${study.heard.notes} note${study.heard.notes === 1 ? "" : "s"}. Teaching the shape model…`);
+  // the shape model takes a second or two: let the page draw first
+  setTimeout(() => {
+    try {
+      withShapeModel(study, sources);
+      if (study.zones.length >= 3) study.shape.fillIn = fillInCheck(sources, { epochs: 20 });
+      voice?.port.postMessage({ study });
+      show();
+      status(`Learned ${study.name} from ${study.heard.notes} note${study.heard.notes === 1 ? "" : "s"}, with a shape model.`);
+    } catch (e) { status(`Learned ${study.name}; no shape model (${e.message}).`); }
+  }, 50);
 }
 const sourceNotes = (s) => s.notes.filter((n) => n.pitch !== null).map((n) => ({ t: n.t0, end: n.t1, n: n.pitch, vel: s.meta.velocity ?? 100 }));
 
@@ -127,7 +138,7 @@ function show() {
     p.querySelector(".try").textContent = `Try it: ${x.tryIt}`;
     w.append(p);
   }
-  draw();
+  explore();
   stars("rateClose", "fit"); stars("rateSound", "sound");
   const allOpen = study.route === "open";
   $("route").textContent = allOpen ? "open" : "private";
@@ -137,13 +148,42 @@ function show() {
   $("saveProbe").hidden = !probeWav;
 }
 
+const noteName = (n) => ["C", "C♯", "D", "E♭", "E", "F", "F♯", "G", "A♭", "A", "B♭", "B"][Math.round(n) % 12] + (Math.floor(Math.round(n) / 12) - 1);
+
+/** Set up the explorer for this study and draw. Without a shape model, the drawing is the study's most-heard zone. */
+function explore() {
+  const box = $("explore");
+  box.hidden = !study.shape;
+  if (study.shape) {
+    const n = $("exNote");
+    n.min = String(study.range.low - 12); n.max = String(study.range.high + 12);
+    if (!n.dataset.set) { n.value = String(representativeZone(study).note); n.dataset.set = "1"; }
+    const fi = study.shape.fillIn;
+    $("fillIn").textContent = fi?.rows.length ? `Tested on notes it never heard: the shape model's colour was ${fi.model} dB off on average, the study's blend ${fi.study} dB off.` : "";
+  }
+  draw();
+}
+for (const id of ["exNote", "exVel", "exTime"]) $(id).addEventListener("input", () => draw());
+$("useShape").addEventListener("change", async (e) => { await audio(); voice.port.postMessage({ useShape: e.target.checked }); });
+
 function draw() {
   const cv = $("harmonics"), g = cv.getContext("2d"), W = cv.width, H = cv.height;
   g.clearRect(0, 0, W, H);
-  const z = representativeZone(study), fg = getComputedStyle(document.body).color;
+  const fg = getComputedStyle(document.body).color;
+  let z = representativeZone(study), title = `harmonics at ${noteName(z.note)} (dB)`;
+  if (study.shape) {
+    const pitch = Number($("exNote").value), vel = Number($("exVel").value), t = Number($("exTime").value);
+    $("exNoteName").textContent = noteName(pitch); $("exVelVal").textContent = String(vel); $("exTimeVal").textContent = `${t.toFixed(2)} s`;
+    const p = predictShape(study.shape, { pitch, velocity: vel, t, loudness: 0 });
+    const top = Math.max(...p.harm);
+    const blend = zoneShape(study, pitch), btop = Math.max(...blend);
+    // both drawn with their strongest harmonic at the same height: only the shape is compared
+    z = { harm: Array.from(p.harm, (v) => v - top), attackDelta: Array.from(blend, (v, k) => v - btop - (p.harm[k] - top)), noise: Array.from(p.noise, (v) => v - top), noiseAttack: new Array(BANDS.length).fill(-120) };
+    title = `${noteName(pitch)}, velocity ${vel}, ${t.toFixed(2)} s in: the shape model (filled), the study's blend (outline)`;
+  }
   const top = 6, floor = -66, y = (d) => H - 18 - ((Math.max(floor, Math.min(top, d)) - floor) / (top - floor)) * (H - 30);
   const n = 40, bw = (W * 0.72) / n;
-  g.font = "11px system-ui"; g.fillStyle = fg; g.fillText(`harmonics at ${z.note} (dB)`, 4, 12);
+  g.font = "11px system-ui"; g.fillStyle = fg; g.fillText(title, 4, 12);
   for (let k = 0; k < n; k++) {
     const v = z.harm[k];
     if (v > -110) { g.fillStyle = "#b4532a"; g.fillRect(4 + k * bw, y(v), bw - 2, H - 18 - y(v)); }

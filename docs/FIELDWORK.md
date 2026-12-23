@@ -8,7 +8,7 @@ Fieldwork is the suite piece that gathers material for the two local models and 
 
 - **Two routes, kept apart from the start.** The *open* route takes only what is in the public domain or dedicated to it (CC0), names its source, records why its licence is believed, and says enough about itself to be useful. The *private* route takes everything else: your takes and their ratings, your plugins' sound, anything with an unclear or copyleft licence. The open check runs again at every export.
 - **What it gathers.** Takes from `~/Music/MTILT/Takes` (with the Take Player's ratings and tags), patches and clips from the suite library, folders you bring (a sidecar JSON says the licence), Wikimedia Commons files marked public domain or CC0, and probes: a set of notes played to a synth (Clair offline, or any synth on the Mac from the page through WebMIDI and an audio input) with each note's sound kept beside its MIDI.
-- **What it learns.** A study: each harmonic's level, the noise under them, the envelope, how much brighter the sound gets as it gets louder, how the colour fades, the attack's own colour and noise, vibrato, scoop, glide, inharmonicity. Zones per note heard, so a low note can differ from a high one.
+- **What it learns.** A study, with a small neural network inside it that fills in the colour between the notes heard: each harmonic's level, the noise under them, the envelope, how much brighter the sound gets as it gets louder, how the colour fades, the attack's own colour and noise, vibrato, scoop, glide, inharmonicity. Zones per note heard, so a low note can differ from a high one.
 - **What a study plays.** Attack (soft to loud), legato glide without a new attack, release and staccato, swell on breath or expression, vibrato on the mod wheel. Six controls move it from what was learned: brightness, breath, attack, release, vibrato, stretch.
 - **What it teaches.** Every study comes with sentences that pair what was heard with a sound design lesson and a way to try it on any synth, and with a coarse Clair patch, so the sound also plays in every piece that speaks Clair.
 - **What the models get.** `exports/<route>/synth-notes.jsonl` (per note: pitch, velocity, articulation, and 100 frames a second of harmonics and noise), `symbolic.jsonl` (MIDI, scores and takes for the lines model), and a `DATACARD.md`.
@@ -18,6 +18,23 @@ Fieldwork is the suite piece that gathers material for the two local models and 
 Commercial tools that "learn an instrument" mostly train a neural network to produce audio. That works, and it hides everything a musicker could learn from it. MTILT's stance (experience first, explanation on request, nothing graded) asks for something else: a sound described in terms a musicker can see and change, played back by a voice that uses those same terms.
 
 Harmonics plus noise is that description. It is what analysis-synthesis has used since Risset's trumpet studies in the 1960s and Serra's spectral modelling, and it is also what DDSP (Engel and others, 2020) has a neural network predict instead of raw audio. So the study is the explainable first layer, and the exported note features are the training set for a neural second layer that would predict the same readable numbers (a small model conditioned on pitch, velocity, articulation and expression), played by the same voice. Whatever it learns could still be drawn as bars, bands and envelopes.
+
+## The shape model: filling in between the notes heard
+
+A study keeps one harmonic shape per note it heard and blends the two nearest for a note in between. The shape model (`articulate.js`, `net.js`) is a small neural network, 3,848 numbers in a 5 → 40 → 40 → 48 layout, that learns the colour from every moment of every note at once. Its five inputs are where a note is: its pitch, its velocity, how long it has sounded, how far under its peak it has fallen, and whether it was slurred into. Its 48 outputs are the level of each of the 40 harmonics and the 8 noise bands. It trains in a second or two in Node or the page, with no library and no GPU, and the voice asks it for the colour every 64 samples. The envelope stays the study's, explicit and editable; the network only decides the colour. `useShape = false` (the page's checkbox, `play --zones`) plays the study's zones instead.
+
+The fair test (`fillInCheck`) hides every note at one pitch, learns from the rest, and compares both answers for the hidden notes, on the harmonics within 50 dB of the strongest, with the overall level lined up so only the shape counts. On Clair's four probed sounds (default probe, C2 to C6):
+
+| Clair sound | Shape model | Study's blend of nearest notes |
+|---|---|---|
+| Pocket Wire | 0.9 dB off | 1.8 dB off |
+| Clearwater | 1.8 dB | 2.4 dB |
+| Ice Lantern | 2.3 dB | 4.0 dB |
+| Air Choir | 2.5 dB | 3.1 dB |
+
+With notes every tritone (C2 to C6), the gap widened: 1.4 against 7.2 dB for Clearwater, 1.6 against 5.5 for Ice Lantern, 2.1 against 3.0 for Air Choir, because the network also follows how a struck note's colour changes as it fades, which a zone's single shape can't. On the notes it did hear, the zones still fit a little closer: the listening check drops by 2 to 6 points with the shape model on (Pocket Wire 93 → 87, Ice Lantern 81 → 78, Air Choir 77 → 75, Clearwater 70 → 68). Both stay in the study, so either can be played.
+
+`fieldwork learn … --check` runs the fair test and stores its result with the shape model (`shape.fillIn`); the page runs it after learning and shows it under "Between the notes it heard", where note, velocity and time sliders draw the network's colour beside the study's blend.
 
 ## The open route's rules
 
@@ -77,6 +94,7 @@ The page: `python3 tools/serve.py`, then `http://localhost:8000/apps/fieldwork/`
 | `catalogue.js` | Entries, the two routes, ratings, merging, the data card |
 | `probe-plan.js`, `probe.js` | The probe plan; playing it through Clair offline |
 | `learn.js` | Studies from probes; note features for a synth model; a study as a suite library item |
+| `net.js`, `articulate.js` | A small network written out in full; the shape model, its fair test against the study's blend |
 | `node.js`, `cli.js` | Gathering from folders, takes, the library and Commons; learning, exporting; the `fieldwork` command |
 
 A study saved into the suite library is a `patch` item of format `fieldwork-study`, app `fieldwork` (LIBRARY_SPEC §4), CC0 when every source is open and `NOASSERTION` with `localOnly` otherwise.
@@ -88,7 +106,7 @@ The noise bands are measured from the spectrum bins left after the harmonics are
 ## Not done yet
 
 - **Real public-domain recordings.** The Commons gatherer is written and its parsing is tested, but this first run couldn't reach Commons, so no recording outside Clair has been learned yet. On the Mac it runs as written.
-- **A neural articulation model.** The training set is exported; the model isn't trained. Next: a small network from (pitch, velocity, articulation, expression, time in note) to harmonics and noise, checked against the study it replaces.
+- **More from the shape model.** It learns from one study's sources at a time. Next: train it on a whole exported set (`synth-notes.jsonl`) with the synth or instrument as an input, so one network holds several sounds and can move between them.
 - **Native builds.** The voice is plain code with no allocation while it plays, ready to port to C++ as Clair was, for a DPF plugin and a standalone app.
 - **Attack transients.** A hammer or a pluck is noise bands plus an attack colour here; a short sampled residual would be closer.
 - **Takes as MIDI-to-sound pairs.** Takes with both `take.mid` and a `main` audio lane are gathered; pairing their notes with their sound for the private synth model is next.

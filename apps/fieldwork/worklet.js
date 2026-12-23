@@ -13,6 +13,7 @@ class FieldworkVoice extends AudioWorkletProcessor {
       if (m.midi) this.synth.midi(m.midi);
       if (m.control) this.synth.setControl(m.control[0], m.control[1]);
       if (m.legato !== undefined) this.synth.legato = m.legato;
+      if (m.useShape !== undefined) this.synth.useShape = m.useShape;
       if (m.schedule) { for (const ev of m.schedule) this.queue.push({ at: currentTime + 0.05 + ev.t, midi: ev.midi }); this.queue.sort((a, b) => a.at - b.at); }
       if (m.stop) { this.queue = []; this.synth.allOff(true); }
     };
