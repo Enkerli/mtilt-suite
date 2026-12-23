@@ -254,7 +254,8 @@ struct Zone {
     double sampleRate = 44100, root = 60, loopStart = -1, loopEnd = -1;
     int lo = 0, hi = 127, velLo = 0, velHi = 127;
 };
-struct Assets { std::vector<Zone> zones; };
+/** What an engine plays from: recordings (PCM, granular), or a fieldwork::Study for the study engine (MenagerieBorrowed.hpp). */
+struct Assets { std::vector<Zone> zones; const void* study = nullptr; };
 
 inline const Zone& fallbackSample() {
     static Zone z = [] {

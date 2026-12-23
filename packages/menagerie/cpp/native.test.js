@@ -59,3 +59,12 @@ describe.skipIf(!cxx)("Menagerie.hpp", () => {
     });
   }
 });
+
+describe.skipIf(!cxx)("MenagerieBorrowed.hpp", () => {
+  it("plays Clair and a Fieldwork study from their own headers", () => {
+    const dir = mkdtempSync(join(tmpdir(), "menagerie-borrowed-")), bin = join(dir, "borrowed");
+    execFileSync(cxx, ["-std=c++17", "-O2", "-I", join(here, "../../../plugins/consort-dpf/core"), join(here, "test/borrowed.cpp"), "-o", bin]);
+    const out = execFileSync(bin, [join(here, "../../fieldwork/examples/clair-air-choir.study.json")], { encoding: "utf8" });
+    for (const id of ["clair", "study"]) expect(Number(out.match(new RegExp(`${id} rms ([0-9.]+)`))?.[1])).toBeGreaterThan(0.005);
+  });
+});
