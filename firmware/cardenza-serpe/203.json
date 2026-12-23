@@ -1,0 +1,26 @@
+{
+  "format": 1,
+  "name": "Serpe",
+  "code": null,
+  "author": "Alex",
+  "summary": "Four lanes of rhythm, typed in Serpe's notation on the keys: Euclid, Barlow, cross-rhythms, drums",
+  "tags": [
+    "groovebox",
+    "rhythm",
+    "drums"
+  ],
+  "devices": [
+    "cardenza"
+  ],
+  "source": "https://github.com/Enkerli/mtilt-suite",
+  "license": "GPL-3.0-only",
+  "publish_source": false,
+  "publish": {
+    "channel": "stable",
+    "bins": {
+      "cardenza": "build/serpe.bin"
+    },
+    "notes_file": "CHANGELOG.md",
+    "description_file": "docs/description.md"
+  }
+}
