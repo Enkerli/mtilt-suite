@@ -89,7 +89,8 @@ inline VoiceLeading minimalVoiceLeading(const int* aIn, int aLen, const int* bIn
       for (int k = 0; k < n; k++) seen |= out[k] == pc;
       if (!seen) out[n++] = pc;
     }
-    std::sort(out, out + n);
+    for (int i = 1; i < n; i++)  // insertion sort: n <= 12 (std::sort here trips GCC 13's -Warray-bounds)
+      for (int k = i; k > 0 && out[k - 1] > out[k]; k--) std::swap(out[k - 1], out[k]);
     return n;
   };
   int a[12], b[12];
