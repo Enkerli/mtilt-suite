@@ -1,0 +1,95 @@
+# Fieldwork
+
+December 23, 2026 · branch `fieldwork/first-gather` · package `packages/fieldwork`, page `apps/fieldwork`
+
+## In short
+
+Fieldwork is the suite piece that gathers material for the two local models and learns sounds from audio. It keeps everything it gathers in one of two catalogues, and it turns recordings into **sound studies**: playable, editable patches that say in plain words what they heard.
+
+- **Two routes, kept apart from the start.** The *open* route takes only what is in the public domain or dedicated to it (CC0), names its source, records why its licence is believed, and says enough about itself to be useful. The *private* route takes everything else: your takes and their ratings, your plugins' sound, anything with an unclear or copyleft licence. The open check runs again at every export.
+- **What it gathers.** Takes from `~/Music/MTILT/Takes` (with the Take Player's ratings and tags), patches and clips from the suite library, folders you bring (a sidecar JSON says the licence), Wikimedia Commons files marked public domain or CC0, and probes: a set of notes played to a synth (Clair offline, or any synth on the Mac from the page through WebMIDI and an audio input) with each note's sound kept beside its MIDI.
+- **What it learns.** A study: each harmonic's level, the noise under them, the envelope, how much brighter the sound gets as it gets louder, how the colour fades, the attack's own colour and noise, vibrato, scoop, glide, inharmonicity. Zones per note heard, so a low note can differ from a high one.
+- **What a study plays.** Attack (soft to loud), legato glide without a new attack, release and staccato, swell on breath or expression, vibrato on the mod wheel. Six controls move it from what was learned: brightness, breath, attack, release, vibrato, stretch.
+- **What it teaches.** Every study comes with sentences that pair what was heard with a sound design lesson and a way to try it on any synth, and with a coarse Clair patch, so the sound also plays in every piece that speaks Clair.
+- **What the models get.** `exports/<route>/synth-notes.jsonl` (per note: pitch, velocity, articulation, and 100 frames a second of harmonics and noise), `symbolic.jsonl` (MIDI, scores and takes for the lines model), and a `DATACARD.md`.
+
+## Why studies, and not a black box
+
+Commercial tools that "learn an instrument" mostly train a neural network to produce audio. That works, and it hides everything a musicker could learn from it. MTILT's stance (experience first, explanation on request, nothing graded) asks for something else: a sound described in terms a musicker can see and change, played back by a voice that uses those same terms.
+
+Harmonics plus noise is that description. It is what analysis-synthesis has used since Risset's trumpet studies in the 1960s and Serra's spectral modelling, and it is also what DDSP (Engel and others, 2020) has a neural network predict instead of raw audio. So the study is the explainable first layer, and the exported note features are the training set for a neural second layer that would predict the same readable numbers (a small model conditioned on pitch, velocity, articulation and expression), played by the same voice. Whatever it learns could still be drawn as bars, bands and envelopes.
+
+## The open route's rules
+
+An entry may teach the open model only when all of these hold (`openCheck` in `catalogue.js`):
+
+1. It was gathered on the open route and isn't marked local only.
+2. Its licence is `CC0-1.0`, `PDM-1.0` (Public Domain Mark) or `public-domain`. CC BY, CC BY-SA, GPL and unknown licences go private.
+3. It names a source, and a page or a note shows why the licence is believed.
+4. It says something about itself: an instrument, a note, a piece, a patch, a synth or a description.
+5. A take also needs its musicker's explicit `consent.open: true`. Takes are private by default.
+
+When an open copy and a private copy of the same file meet, the entry becomes private: a private finding never loosens, and an open finding never opens a private one. The data card lists every open-route entry it left out and why.
+
+Clair is CC0, so what it plays may travel the open route. A synth whose licence says nothing about its output stays private, even if you made the patch.
+
+## Ratings
+
+Ratings are on one thing each: `overall`, `sound`, `playing`, `fit` and `labels`. A sound rated 5 for its sound and 2 for its labels still teaches sound well. When a model learns, an entry counts about 0.2× at one star, 1× at three and 2.2× at five (`weightOf`). The Take Player's star rating comes in as `overall`. On the page, "How close does it sound?" rates the study's fit and "How much do you like the sound?" its sound.
+
+## What it learned on the first run
+
+Fieldwork probed four of Clair's sounds offline (C2 to C6 at three velocities, staccato, a slurred line, a swell) and learned a study from each. The listening check renders the same notes through the study and compares the two sounds (0 to 100, colour and level differences in dB):
+
+| Clair sound | Heard as | Listening check |
+|---|---|---|
+| Pocket Wire | struck | 93 |
+| Ice Lantern | struck | 81 |
+| Air Choir | sustained, odd harmonics 24 dB over the even ones | 77 |
+| Clearwater | struck, upper harmonics fading faster | 70 |
+
+The colour comes out within a dB or less on all four; the level over time is what is still off (Clair's own delay network and tremolo aren't part of a study). Two of the studies are in `packages/fieldwork/examples/` and open from the page's "Try a sample study".
+
+## Trying it
+
+From the repository's top folder:
+
+```sh
+node packages/fieldwork/src/cli.js probe clair
+node packages/fieldwork/src/cli.js learn "air choir"
+node packages/fieldwork/src/cli.js play ~/Music/MTILT/Fieldwork/studies/open/clair-air-choir-probe.study.json --out ~/Desktop/air-choir.wav
+node packages/fieldwork/src/cli.js study path/to/a-sample.wav --demo ~/Desktop/sample-demo.wav
+node packages/fieldwork/src/cli.js gather takes
+node packages/fieldwork/src/cli.js export private
+```
+
+The page: `python3 tools/serve.py`, then `http://localhost:8000/apps/fieldwork/` in Brave (WebMIDI and the audio worklet need Chromium).
+
+## Files
+
+| File | What |
+|---|---|
+| `analyze.js` | Listening: level, YIN pitch, 40 harmonics and eight noise bands every 5 ms; finding notes, legato moves and new attacks |
+| `study.js` | A study from listened recordings: zones, envelope, brightness against loudness, vibrato, scoop, glide, inharmonicity |
+| `voice.js` | The voice that plays a study (harmonics plus noise, every articulation), offline or in an AudioWorklet; the articulation demo |
+| `words.js` | A study in words (sound design lessons) and as a Clair patch |
+| `compare.js` | The listening check |
+| `catalogue.js` | Entries, the two routes, ratings, merging, the data card |
+| `probe-plan.js`, `probe.js` | The probe plan; playing it through Clair offline |
+| `learn.js` | Studies from probes; note features for a synth model; a study as a suite library item |
+| `node.js`, `cli.js` | Gathering from folders, takes, the library and Commons; learning, exporting; the `fieldwork` command |
+
+A study saved into the suite library is a `patch` item of format `fieldwork-study`, app `fieldwork` (LIBRARY_SPEC §4), CC0 when every source is open and `NOASSERTION` with `localOnly` otherwise.
+
+## A note on the noise level
+
+The noise bands are measured from the spectrum bins left after the harmonics are taken out. With the page's Hann window and its scaling (a sine of amplitude A peaks at A), white noise of variance σ² gives each bin a mean square of 6σ²/N, so a band's RMS is √(Σ bin² / 3), scaled up for the bins the harmonics took. The voice measures each of its band filters on white noise once, so a band asked for −30 dB gives −30 dB.
+
+## Not done yet
+
+- **Real public-domain recordings.** The Commons gatherer is written and its parsing is tested, but this first run couldn't reach Commons, so no recording outside Clair has been learned yet. On the Mac it runs as written.
+- **A neural articulation model.** The training set is exported; the model isn't trained. Next: a small network from (pitch, velocity, articulation, expression, time in note) to harmonics and noise, checked against the study it replaces.
+- **Native builds.** The voice is plain code with no allocation while it plays, ready to port to C++ as Clair was, for a DPF plugin and a standalone app.
+- **Attack transients.** A hammer or a pluck is noise bands plus an attack colour here; a short sampled residual would be closer.
+- **Takes as MIDI-to-sound pairs.** Takes with both `take.mid` and a `main` audio lane are gathered; pairing their notes with their sound for the private synth model is next.
+- **Polyphonic sources.** A study listens for one note at a time; chords and pads confuse it.

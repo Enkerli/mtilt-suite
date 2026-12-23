@@ -39,7 +39,7 @@ directory, `apps/rnd-companion`, is the RND Companion plugin's UI and is not
 on Pages. The slugs above are checked against `scripts/sync-apps.mjs`'s
 `MANIFEST` by `npm run check-inventory`.
 
-## Packages (23, `@enkerli/*`, TypeScript/JS)
+## Packages (25, `@enkerli/*`, TypeScript/JS)
 
 | Package | One line (from its manifest) |
 |---|---|
@@ -50,6 +50,8 @@ on Pages. The slugs above are checked against `scripts/sync-apps.mjs`'s
 | upi | Serpe's UPI rhythm engine: notation, generators, transforms, analysis |
 | proggen | ProgGenie's progression engine: Markov/trigram generation, curation, voicing |
 | accompaniment | GloriArp's engine: curated phrases reharmonized across a progression, seeded |
+| clair | Clair EP, a sample-free FM electric piano (CC0) in an AudioWorklet and in C++, with the suite's way into it (notes to events, live and offline) |
+| fieldwork | Fieldwork: gathers material for an open model (public domain and CC0 only, with provenance) and a private one (takes, ratings, plugin sound), and learns playable, explainable sound studies with their articulations from audio (`apps/fieldwork`, `fieldwork` command; FIELDWORK.md) |
 | learner | Learns a pattern bar by bar in one of four modes (comping, bass, melody, drums) and plays new takes over any chords, or replays the bars just heard over new chords through GloriArp's engine (the Learner plugin, `plugins/learner-dpf`) |
 | arrange | One line in, an ensemble out: a melody voiced for a section (sax soli first), whole-phrase search, traced ([ARRANGE.md](ARRANGE.md)) |
 | consort-engine | Consort's one engine API: a JSON request in, versions and diagnostics out; the same seeded code in the page, Node and QuickJS (the DPF plugin). Stage E0 wraps `arrange` unchanged and adds the first validator check |
