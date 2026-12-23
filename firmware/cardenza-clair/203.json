@@ -1,7 +1,7 @@
 {
   "format": 1,
   "name": "Clair",
-  "code": null,
+  "code": "V9XBQ6",
   "author": "Alex",
   "summary": "CC0 FM electric piano: six patches, MPE over USB, an isomorphic key grid",
   "tags": [
@@ -11,6 +11,8 @@
   "devices": [
     "cardenza"
   ],
+  "source": "https://github.com/Enkerli/mtilt-suite",
+  "license": "CC0-1.0",
   "publish_source": false,
   "publish": {
     "channel": "stable",
@@ -27,7 +29,5 @@
       "docs/screens/5-octave-sustain.png"
     ],
     "cover": "docs/cover.png"
-  },
-  "license": "CC0-1.0",
-  "source": "https://github.com/Enkerli/mtilt-suite"
+  }
 }

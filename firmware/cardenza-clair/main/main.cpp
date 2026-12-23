@@ -68,7 +68,9 @@ struct Event
 };
 
 QueueHandle_t g_events = nullptr;
-clair::Synth g_synth;  // static: its voices and tuning table stay out of the task's stack
+// The synth, made in app_main (a function's static there): its constructor computes in floating point, which a
+// global's constructor would do before app_main, where the ESP32-S3's FPU is not ready (a coprocessor exception).
+clair::Synth* g_synth = nullptr;
 static_assert(kBlock == clair::Synth::kBlock, "blocks of the synth's own size");
 
 // The voices are rendered on both cores: the audio task (core 1) takes the even ones and mixes, this worker
@@ -82,18 +84,18 @@ void VoiceTask(void*)
     for (;;)
     {
         ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
-        g_synth.renderVoices(1, 2, g_otherLeft, g_otherRight);
+        g_synth->renderVoices(1, 2, g_otherLeft, g_otherRight);
         xTaskNotifyGive(g_audioTask);
     }
 }
 
 void RenderBlock(float* left, float* right)
 {
-    g_synth.beginBlock();
+    g_synth->beginBlock();
     xTaskNotifyGive(g_voiceTask);
-    g_synth.renderVoices(0, 2, left, right);
+    g_synth->renderVoices(0, 2, left, right);
     ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
-    g_synth.endBlock(left, right, g_otherLeft, g_otherRight);
+    g_synth->endBlock(left, right, g_otherLeft, g_otherRight);
 }
 
 // What the screen shows of the audio task, written there, read here.
@@ -124,7 +126,7 @@ void Handle(const uint8_t* data, int size)
     if (size <= 0) return;
     if (data[0] == kPanic)
     {
-        g_synth.panic();
+        g_synth->panic();
         for (auto& n : g_sounding) n.store(0, std::memory_order_relaxed);
         return;
     }
@@ -132,7 +134,7 @@ void Handle(const uint8_t* data, int size)
     if (op == 0xC)  // program change: one of the six sounds
     {
         const int patch = data[1] % clair::kSoundCount;
-        g_synth.setPatch(clair::bank(patch));
+        g_synth->setPatch(clair::bank(patch));
         g_patch.store(patch, std::memory_order_relaxed);
         return;
     }
@@ -145,7 +147,7 @@ void Handle(const uint8_t* data, int size)
     }
     if (op == 0xB && size >= 3 && (data[1] == 120 || data[1] == 123))
         for (auto& n : g_sounding) n.store(0, std::memory_order_relaxed);
-    g_synth.midi(data, size);
+    g_synth->midi(data, size);
 }
 
 void AudioTask(void*)
@@ -174,7 +176,7 @@ void AudioTask(void*)
         load += (permille - load) * 0.02f;
         g_loadPermille.store(static_cast<int>(load), std::memory_order_relaxed);
         if (permille > g_peakLoadPermille.load(std::memory_order_relaxed)) g_peakLoadPermille.store(permille, std::memory_order_relaxed);
-        g_voices.store(g_synth.liveCount(), std::memory_order_relaxed);
+        g_voices.store(g_synth->liveCount(), std::memory_order_relaxed);
 
         std::size_t written = 0;
         i2s_channel_write(tx, pcm, sizeof(pcm), &written, portMAX_DELAY);
@@ -416,8 +418,10 @@ extern "C" void app_main()
     Load(state);
 
     g_events = xQueueCreate(64, sizeof(Event));
-    g_synth.setSampleRate(kRate, kPolyphony);
-    g_synth.setPatch(clair::bank(state.patch));
+    static clair::Synth synth;
+    g_synth = &synth;
+    g_synth->setSampleRate(kRate, kPolyphony);
+    g_synth->setPatch(clair::bank(state.patch));
     g_patch.store(state.patch);
 
     bool audio = report.audio;

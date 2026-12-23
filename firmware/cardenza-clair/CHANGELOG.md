@@ -2,7 +2,9 @@
 
 `203cli publish` takes a version's release notes from its `## <version>` entry here.
 
-## 0.1.0
+## 0.1.1
+
+The first published version (0.1.0 did not start in the community's emulator).
 
 - Clair's six patches on the Cardenza's speaker: Clearwater, Velvet Current, Ice Lantern, Pocket Wire, Air Choir, Orbit Glass.
 - The keys as an isomorphic grid (a semitone to the right, a fourth up a row; z is C3), with octave shift, sustain and four velocities.
