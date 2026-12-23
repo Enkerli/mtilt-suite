@@ -171,3 +171,19 @@ export function dataCard(items, { route, name = route === "open" ? "Fieldwork op
   }
   return lines.join("\n") + "\n";
 }
+
+/** What a sample's file name usually says: a note name (C4, Fs3, Bb2), a dynamic (pp … ff), an instrument word. */
+export function guessAbout(file) {
+  const name = String(file).split(/[\\/]/).pop().replace(/\.[^.]+$/, "");
+  const about = {};
+  const m = name.match(/(?:^|[^A-Za-z])([A-Ga-g])(#|s|b)?(-?\d)(?![0-9])/);
+  if (m) {
+    const pc = { c: 0, d: 2, e: 4, f: 5, g: 7, a: 9, b: 11 }[m[1].toLowerCase()];
+    const acc = m[2] === "#" || m[2] === "s" ? 1 : m[2] === "b" ? -1 : 0;
+    about.note = 12 * (Number(m[3]) + 1) + pc + acc;
+  }
+  const d = name.match(/(?:^|[^a-z])(ppp|pp|p|mp|mf|f|ff|fff)(?:[^a-z]|$)/i);
+  if (d) about.dynamic = d[1].toLowerCase();
+  return about;
+}
+

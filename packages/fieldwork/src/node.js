@@ -21,7 +21,8 @@ import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync, copyFileSync, mkdtempSync, rmSync } from "node:fs";
 import { homedir, platform, tmpdir } from "node:os";
 import { basename, dirname, extname, join, relative, resolve } from "node:path";
-import { makeItem, mergeItems, normaliseLicence, parseCatalogue, routeFor, serializeCatalogue } from "./catalogue.js";
+import { makeItem, mergeItems, normaliseLicence, parseCatalogue, routeFor, serializeCatalogue, guessAbout } from "./catalogue.js";
+export { guessAbout };
 import { mixDown, readWav, writeWav } from "./wav.js";
 import { probePlan, renderClairOffline, clairBank } from "./probe.js";
 
@@ -178,9 +179,11 @@ export function gatherFolder(dir, { root = defaultRoot(), defaults = {} } = {}) 
   const folderMeta = readJson(join(dir, "fieldwork.json")) ?? {};
   for (const file of walk(dir, 6)) {
     const ext = extname(file).toLowerCase();
-    const kind = AUDIO.has(ext) ? "audio" : MIDI.has(ext) ? "midi" : SCORE.has(ext) ? "score" : null;
+    if (file.endsWith(".plan.json")) continue;
+    const planFile = file.replace(/\.[^.]+$/, ".plan.json");
+    const kind = AUDIO.has(ext) ? (existsSync(planFile) ? "probe" : "audio") : MIDI.has(ext) ? "midi" : SCORE.has(ext) ? "score" : null;
     if (!kind) continue;
-    const side = readJson(file + ".json") ?? readJson(file.replace(/\.[^.]+$/, ".json")) ?? {};
+    const side = readJson(file + ".json") ?? (kind === "probe" ? null : readJson(file.replace(/\.[^.]+$/, ".json"))) ?? {};
     const meta = { ...defaults, ...folderMeta, ...side, source: { ...(defaults.source ?? {}), ...(folderMeta.source ?? {}), ...(side.source ?? {}) }, about: { ...(defaults.about ?? {}), ...(folderMeta.about ?? {}), ...guessAbout(file), ...(side.about ?? {}) } };
     const bytes = readFileSync(file), hash = sha256(bytes);
     const fields = { kind, title: side.title ?? basename(file), path: file, sha256: hash, bytes: bytes.length, mediaType: media[ext] ?? null, licence: meta.licence, source: meta.source, about: meta.about, tags: meta.tags ?? [], ratings: meta.ratings ?? [], gathered: { by: "fieldwork gather folder" } };
@@ -192,27 +195,18 @@ export function gatherFolder(dir, { root = defaultRoot(), defaults = {} } = {}) 
       if (!existsSync(dest)) copyFileSync(file, dest);
       path = dest;
     }
+    if (kind === "probe") {
+      // the plan travels with the recording, under the same name
+      const dest = path.replace(/\.[^.]+$/, ".plan.json");
+      if (dest !== planFile && !existsSync(dest)) copyFileSync(planFile, dest);
+      fields.about.plan = basename(dest);
+    }
     const item = makeItem({ ...fields, path, route });
     if (reasons.length) item.about.privateBecause = reasons;
     if (route === "open") item.about.originalPath = file;
     items.push(item);
   }
   return items;
-}
-
-/** What a sample's file name usually says: a note name (C4, Fs3, Bb2), a dynamic (pp … ff), an instrument word. */
-export function guessAbout(file) {
-  const name = basename(file).replace(/\.[^.]+$/, "");
-  const about = {};
-  const m = name.match(/(?:^|[^A-Za-z])([A-Ga-g])(#|s|b)?(-?\d)(?![0-9])/);
-  if (m) {
-    const pc = { c: 0, d: 2, e: 4, f: 5, g: 7, a: 9, b: 11 }[m[1].toLowerCase()];
-    const acc = m[2] === "#" || m[2] === "s" ? 1 : m[2] === "b" ? -1 : 0;
-    about.note = 12 * (Number(m[3]) + 1) + pc + acc;
-  }
-  const d = name.match(/(?:^|[^a-z])(ppp|pp|p|mp|mf|f|ff|fff)(?:[^a-z]|$)/i);
-  if (d) about.dynamic = d[1].toLowerCase();
-  return about;
 }
 
 // ── Wikimedia Commons: files whose page says public domain or CC0 ─────────────
@@ -297,7 +291,7 @@ export { resolve, join };
 
 import { openCheck, weightOf, dataCard } from "./catalogue.js";
 import { listen, learnStudy, STUDY_FORMAT, STUDY_V } from "./study.js";
-import { studyFromProbe, noteFeatures } from "./learn.js";
+import { studyFromProbe, noteFeatures, wrapStudy } from "./learn.js";
 import { explainStudy, toClair } from "./words.js";
 import { renderStudy } from "./voice.js";
 import { closeness } from "./compare.js";
@@ -318,7 +312,7 @@ export function listenToItem(item) {
  * Learn a study from catalogue entries, save it (and its Clair sketch and its words) under studies/,
  * and say how close it came. Open only when every entry passes the open check.
  */
-export function learnAndSave(items, { root = defaultRoot(), name } = {}) {
+export function learnAndSave(items, { root = defaultRoot(), name, library = null } = {}) {
   const sources = items.flatMap((x) => listenToItem(x));
   const study = learnStudy(sources, { name: name ?? items[0]?.title ?? "Study" });
   const open = items.every((x) => openCheck(x).ok);
@@ -337,7 +331,15 @@ export function learnAndSave(items, { root = defaultRoot(), name } = {}) {
   mkdirSync(dir, { recursive: true });
   const file = join(dir, `${study.name.replace(/[^\w\- ]+/g, "").trim().replace(/\s+/g, "-").toLowerCase() || "study"}.study.json`);
   writeFileSync(file, JSON.stringify(study, null, 1));
-  return { study, file };
+  let item = null;
+  if (library) {
+    // into the suite library, so the pieces that read it can find the study
+    item = wrapStudy(study);
+    const dir = existsSync(join(library, "items")) || !existsSync(library) ? join(library, "items") : library;
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, `fieldwork-study-${item.id}.json`), JSON.stringify(item, null, 1));
+  }
+  return { study, file, item };
 }
 
 /**

@@ -14,7 +14,7 @@
 import { BANDS, HARMONICS } from "./analyze.js";
 import { hzToMidi } from "./dsp.js";
 import { learnStudy, listen } from "./study.js";
-import { slicePassages } from "./probe.js";
+import { slicePassages } from "./probe-plan.js";
 
 /** @param {Float32Array} samples @param {number} sampleRate @param {{ passages: object[] }} plan @param {object} meta */
 export function studyFromProbe(samples, sampleRate, plan, meta = {}) {
@@ -59,4 +59,26 @@ export function noteFeatures(source, { item = null, hz = 100 } = {}) {
     });
   }
   return out;
+}
+
+/**
+ * A study as a suite library item (LIBRARY_SPEC §2): kind `patch`, format `fieldwork-study`, the
+ * study itself as the payload, its sources in the provenance. A study from the private route stays
+ * NOASSERTION and localOnly, as Learner's models do.
+ */
+export function wrapStudy(study, { id = globalThis.crypto?.randomUUID?.() ?? `study-${Date.now()}`, savedAt = new Date().toISOString() } = {}) {
+  const open = study.route === "open";
+  return {
+    envelope: "enkerli-library-item", envelopeVersion: 1, id,
+    kind: "patch", format: "fieldwork-study", formatVersion: study.formatVersion ?? 1,
+    title: study.name, creator: "fieldwork", app: "fieldwork", savedAt,
+    provenance: {
+      generator: { app: "fieldwork", version: "0.1" },
+      sources: (study.learnedFrom ?? []).map((s) => ({ name: s.title ?? s.id ?? "recording", licenseClaim: s.licence ?? "NOASSERTION", licenseStatus: open ? "verified" : "unverified", ...(s.id ? { licenseEvidence: `Fieldwork catalogue entry ${s.id}` } : {}) })),
+      license: open ? "CC0-1.0" : "NOASSERTION",
+    },
+    facets: { sound: study.kind, low: study.range.low, high: study.range.high, notes: study.heard.notes, route: study.route ?? "private", ...(study.check ? { check: study.check.score } : {}), ...(open ? {} : { localOnly: true }) },
+    tags: ["fieldwork", "study", study.route ?? "private"],
+    payload: study,
+  };
 }

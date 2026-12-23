@@ -15,43 +15,8 @@
  */
 import { Clair, bank } from "@enkerli/clair/clair.mjs";
 import { clairEvents } from "@enkerli/clair";
-
-/**
- * A probe plan: notes on the suite's shape, with a label for each passage.
- * @param {{ low?: number, high?: number, step?: number, velocities?: number[], held?: number, gap?: number, legato?: boolean, swell?: boolean }} [opts]
- */
-export function probePlan({ low = 36, high = 84, step = 12, velocities = [40, 80, 120], held = 1.2, gap = 0.6, legato = true, swell = true } = {}) {
-  const notes = [], passages = [];
-  let t = 0.2;
-  for (let n = low; n <= high; n += step) {
-    for (const vel of velocities) {
-      notes.push({ t, end: t + held, n, vel });
-      passages.push({ label: `note ${n} at velocity ${vel}`, kind: "note", n, vel, t0: t, t1: t + held + gap });
-      t += held + gap;
-    }
-  }
-  // short notes: staccato
-  const mid = Math.round((low + high) / 2 / 12) * 12;
-  const s0 = t;
-  for (let i = 0; i < 4; i++) { notes.push({ t, end: t + 0.12, n: mid + [0, 4, 7, 12][i], vel: 96 }); t += 0.3; }
-  passages.push({ label: "staccato", kind: "staccato", t0: s0, t1: t + gap });
-  t += gap;
-  if (legato) {
-    const l0 = t;
-    const line = [mid, mid + 2, mid + 4, mid + 7, mid + 4, mid];
-    line.forEach((n, i) => { notes.push({ t, end: t + 0.5 + (i < line.length - 1 ? 0.08 : 0), n, vel: 90 }); t += 0.5; });
-    passages.push({ label: "legato line", kind: "legato", t0: l0, t1: t + gap });
-    t += 0.4 + gap;
-  }
-  if (swell) {
-    const press = [];
-    for (let i = 0; i <= 20; i++) press.push({ t: i * 0.15, v: 0.15 + 0.85 * Math.sin((Math.PI * i) / 20) });
-    notes.push({ t, end: t + 3, n: mid, vel: 90, press });
-    passages.push({ label: "swell", kind: "swell", n: mid, t0: t, t1: t + 3 + gap });
-    t += 3 + gap;
-  }
-  return { notes, passages, seconds: t + 1 };
-}
+import { probePlan, slicePassages } from "./probe-plan.js";
+export { probePlan, slicePassages };
 
 /**
  * Clair played offline, the way its worklet plays it: events at their frames, blocks of 128.
@@ -77,11 +42,6 @@ export function renderClairOffline(notes, { patch = bank.Clearwater, sampleRate 
     }
   }
   return mono;
-}
-
-/** Cut a probe recording into its passages: [{ passage, samples }]. */
-export function slicePassages(samples, sampleRate, passages) {
-  return passages.map((p) => ({ passage: p, samples: samples.slice(Math.round(p.t0 * sampleRate), Math.min(samples.length, Math.round(p.t1 * sampleRate))) }));
 }
 
 export const clairSounds = () => Object.keys(bank);

@@ -171,3 +171,18 @@ describe("gathering helpers", () => {
     expect(routeFor({ kind: "audio", title: e.title, licence: e.licence, source: e.source, about: e.about }).route).toBe("open");
   });
 });
+
+describe("a study in the suite library", async () => {
+  const { wrapStudy } = await import("./learn.js");
+  const { validateEnvelope } = await import("@enkerli/library");
+  it("is a valid library item, private unless every source is open", () => {
+    const study = learnStudy([listen(tone(), SR, { id: "t", title: "tone", licence: "CC0-1.0", route: "open" })], { name: "Tone" });
+    study.route = "private";
+    const item = wrapStudy(study, { id: "11111111-2222-3333-4444-555555555555" });
+    const v = validateEnvelope(item);
+    expect(v.errors).toEqual([]);
+    expect(v.ok).toBe(true);
+    expect(item.facets.localOnly).toBe(true);
+    expect(item.provenance.license).toBe("NOASSERTION");
+  });
+});

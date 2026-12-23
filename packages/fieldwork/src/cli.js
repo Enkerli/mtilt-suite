@@ -11,7 +11,7 @@
  *   fieldwork list [open|private]             what's gathered, and why anything isn't open
  *   fieldwork rate <id> <overall|sound|playing|fit|labels> <1-5>
  *   fieldwork study <audio…> [--name … --note 60 --velocity 100 --out x.study.json --demo x.wav]
- *   fieldwork learn <id|title words…> [--name …]   a study from catalogue entries
+ *   fieldwork learn <id|title words…> [--name … --library]   a study from catalogue entries (--library: also into the suite library)
  *   fieldwork play <x.study.json> [--out demo.wav --brightness 0.5 --breath -0.3 …]
  *   fieldwork export <open|private>           training sets and a data card
  *
@@ -118,10 +118,12 @@ async function main() {
   if (cmd === "learn") {
     const items = findItems([sub, ...rest].filter(Boolean));
     if (!items.length) throw new Error("no catalogue entries match");
-    const { study, file } = N.learnAndSave(items, { root, name: flags.name });
+    const library = flags.library ? (flags.library === true ? N.defaultLibrary() : resolve(tilde(flags.library))) : null;
+    const { study, file, item } = N.learnAndSave(items, { root, name: flags.name, library });
     say(studyText(study));
     if (study.check) say(`Listening check: ${study.check.score}/100 (colour off by ${study.check.colour} dB, envelope by ${study.check.envelope} dB).`);
     say(`Learned from ${items.length} entr${items.length === 1 ? "y" : "ies"} (${study.route} route). Study: ${file}`);
+    if (item) say(`In the suite library as ${item.title} (${library}).`);
     return;
   }
   if (cmd === "play") {

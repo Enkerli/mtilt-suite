@@ -9,4 +9,4 @@ export * from "./words.js";
 export * from "./compare.js";
 export * from "./catalogue.js";
 export * from "./learn.js";
-export { probePlan, slicePassages } from "./probe.js";
+export { probePlan, slicePassages } from "./probe-plan.js";
