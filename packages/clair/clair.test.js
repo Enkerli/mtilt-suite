@@ -117,6 +117,11 @@ describe("renderClair", () => {
       expect(rms(buf.getChannelData(0), 0, RATE)).toBeGreaterThan(0.005);
       expect(Array.from(buf.getChannelData(0))).toEqual(Array.from(want.L));
       expect(Array.from(buf.getChannelData(1))).toEqual(Array.from(want.R));
+      // And clair.js, the classic script the Take Player loads, renders the same (its imports are gone there).
+      const classic = readFileSync(new URL("./clair.js", import.meta.url), "utf8");
+      const EnkerliClair = new Function(`${classic}; return EnkerliClair`)();
+      const again = await EnkerliClair.renderClair(notes, { sampleRate: RATE, length: 1 });
+      expect(Array.from(again.getChannelData(0))).toEqual(Array.from(want.L));
     } finally { delete globalThis.OfflineAudioContext; }
   });
 });

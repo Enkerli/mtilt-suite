@@ -416,7 +416,7 @@ async function playClair(ac, notes, { patch = bank.Clearwater, when, breath, des
 const yieldNow = () => new Promise((resolve) => setTimeout(resolve, 0))
 /** Render one group of events through Clair, adding into L and R. */
 async function renderGroup(events, p, rate, L, R) {
-  const synth = new Clair(rate, 32); synth.p = patchOf(p, synth.p)
+  const synth = new Clair(rate, 32); synth.p = patch(p, synth.p)
   const n = L.length, q = events.map((e) => ({ ...e, frame: Math.round(e.time * rate) })).sort((a, b) => a.frame - b.frame)
   const l = new Float32Array(128), r = new Float32Array(128)
   let k = 0

@@ -8,7 +8,7 @@
 // [{t, v}] from 0 to 1, pan (-1..1) and level (1 = as played). Each note gets an MPE member channel
 // of its own while it sounds, so its bend, pressure and slide stay its own; with more than 15
 // overlapping notes, the next ones go to another group (another Clair), as Clair's Consort adapter did.
-import { createClair, bank, Clair, patch as patchOf } from './clair.mjs'
+import { createClair, bank, Clair, patch } from './clair.mjs'   // plain names: build.mjs drops this line for clair.js, where they're in scope
 export { createClair, bank } from './clair.mjs'
 
 const RANGE = 48   // Clair's member channels bend ±48 semitones until an RPN says otherwise
@@ -95,7 +95,7 @@ export async function playClair(ac, notes, { patch = bank.Clearwater, when, brea
 const yieldNow = () => new Promise((resolve) => setTimeout(resolve, 0))
 /** Render one group of events through Clair, adding into L and R. */
 async function renderGroup(events, p, rate, L, R) {
-  const synth = new Clair(rate, 32); synth.p = patchOf(p, synth.p)
+  const synth = new Clair(rate, 32); synth.p = patch(p, synth.p)
   const n = L.length, q = events.map((e) => ({ ...e, frame: Math.round(e.time * rate) })).sort((a, b) => a.frame - b.frame)
   const l = new Float32Array(128), r = new Float32Array(128)
   let k = 0
