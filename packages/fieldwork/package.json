@@ -1,0 +1,20 @@
+{
+  "name": "@enkerli/fieldwork",
+  "version": "0.1.0",
+  "description": "Fieldwork: gathers material for the suite's two local models (an open one, learned only from public-domain and CC0 material with its provenance, and a private one, learned from your takes and your plugins' sound), and learns playable, explainable sound studies from audio: a synth patch with its articulations",
+  "license": "CC0-1.0",
+  "type": "module",
+  "bin": {
+    "fieldwork": "src/cli.js"
+  },
+  "exports": {
+    ".": "./src/index.js",
+    "./node": "./src/node.js"
+  },
+  "scripts": {
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@enkerli/clair": "*"
+  }
+}

@@ -1460,6 +1460,76 @@ function noteSeen(){ const m=state.meters; let changed=[];
 const REED_SAYS={
   MiniSax:'MiniSax: Vane\'s first reed and bore model. Breath blows the reed directly: dynamics, subtone and rearticulation come from the model, with no VCA routing needed.',
   WindCore:'WindCore (the default reed): a reed, cone and mouth model with character controls. Breath blows the reed directly, with no VCA routing needed.'};
+// Clair (Vane Source/Synth/ClairPack.h): the suite's Clair EP (packages/clair) as a sound source, in every plugin
+// build. Its seventeen numbers, with the kit's ranges; the defaults are Clearwater, the kit's first sound. Keys
+// match the plugin's panel keys (ClairBody ... ClairTrim). This browser version has no Clair: the plugin's own
+// model list (reedModels) is what offers it.
+const CLAIR_CTL={
+  ClairBody:['Body','thin','round','How much of the round body tone (the 2:1 pair) sounds under the tine.'],
+  ClairBell:['Bell','soft','bell-like','How bright the tine is: how deep its phase modulation goes.'],
+  ClairRatio:['Tine ratio','low','high','Where the tine’s partial sits above the note. Whole numbers stay in tune; between them it turns metallic.'],
+  ClairStretch:['Stretch','true','stretched','Detunes the tine and the struck partial a little, as real tines are: from pure toward bell-like.'],
+  ClairStrike:['Strike','soft','hard','The short struck partial at the start of a note.'],
+  ClairDecay:['Decay','short','long','How long the body rings while the key is down.'],
+  ClairRing:['Ring','brief','long','How long the tine’s brightness lasts after the strike.'],
+  ClairSustain:['Sustain','fades','holds','How much tone stays while the key is held, once the decay has passed.'],
+  ClairRelease:['Release','damped','free','How long a note takes to stop after the key comes up.'],
+  ClairSpace:['Space','dry','roomy','Clair’s own small room. Vane’s Room comes after it.'],
+  ClairShimmer:['Shimmer','still','chorused','A slow chorus inside Clair’s room.'],
+  ClairTremolo:['Tremolo','none','deep','Stereo tremolo, as an electric piano’s amp gives.'],
+  ClairVelocity:['Velocity response','even','touchy','How much key velocity changes loudness and brightness.'],
+  ClairSlide:['Slide response','none','full','How much slide (CC74) opens the tone.'],
+  ClairPress:['Pressure response','none','full','How much pressure brightens a held note and keeps it sounding.'],
+  ClairBreath:['Breath response','none','full','How much a breath controller swells and sustains the sound. It acts once a breath controller has sent breath; until then Clair plays from the keys alone.'],
+  ClairTrim:['Level','quiet','loud','Clair’s own level, before Vane’s Output.'],
+};
+{ const pct=v=>Math.round(v*100)+'%', secs=v=>(v<1?v.toFixed(2):v.toFixed(1))+' s';
+  Object.assign(state.patch,{ ClairBody:0.49,ClairBell:0.61,ClairRatio:14,ClairStretch:0.18,ClairStrike:0.52,ClairDecay:3.1,ClairRing:0.55,
+    ClairRelease:0.34,ClairShimmer:0.32,ClairSpace:0.19,ClairTremolo:0.08,ClairSustain:0.06,ClairSlide:0.8,ClairPress:0.7,ClairBreath:0.5,
+    ClairVelocity:0.75,ClairTrim:1 });
+  Object.assign(RANGE,{ ClairBody:[0,1,.01],ClairBell:[0,1,.01],ClairRatio:[1,18,.01],ClairStretch:[0,1,.01],ClairStrike:[0,1,.01],
+    ClairDecay:[0.25,9,.01],ClairRing:[0.06,3,.01],ClairRelease:[0.04,2,.01],ClairShimmer:[0,1,.01],ClairSpace:[0,1,.01],ClairTremolo:[0,1,.01],
+    ClairSustain:[0,1,.01],ClairSlide:[0,1,.01],ClairPress:[0,1,.01],ClairBreath:[0,1,.01],ClairVelocity:[0,1,.01],ClairTrim:[0.2,1.5,.01] });
+  Object.assign(LOGK,{ ClairDecay:true, ClairRing:true, ClairRelease:true });
+  Object.assign(FMT,{ ClairBody:pct,ClairBell:pct,ClairStretch:pct,ClairStrike:pct,ClairShimmer:pct,ClairSpace:pct,ClairTremolo:pct,ClairSustain:pct,
+    ClairSlide:pct,ClairPress:pct,ClairBreath:pct,ClairVelocity:pct,ClairTrim:pct, ClairDecay:secs,ClairRing:secs,ClairRelease:secs,
+    ClairRatio:v=>(Math.abs(v-Math.round(v))<0.005?String(Math.round(v)):v.toFixed(2))+' : 1' });
+  REED_SAYS.Clair='Clair: the suite’s electric piano, sample-free. Keys strike it at their velocity; pressure, slide and a breath controller shape a held note. It keeps Vane’s tunings, mono legato (it slurs), unison and chords.'; }
+// Menagerie (Vane Source/Synth/MenageriePack.h): the suite's other synth engines (packages/menagerie) as one sound
+// source, in every plugin build: an engine, one of its presets, a morph toward a second preset of the same engine,
+// drift (a slow wander around where the sound is set) and a level. Keys match the plugin's panel keys
+// (MenagerieEngine ... MenagerieLevel); the engines and their presets are the plugin's, in its order
+// (packages/menagerie/cpp). This browser version has no Menagerie: the plugin's own model list offers it.
+const MENAGERIE=[
+  {id:'subtractive',name:'Subtractive',presets:['Round bass','Soft brass','Hollow lead']},
+  {id:'fm',name:'FM',presets:['Struck tine','Bell','FM bass','Reedy pad']},
+  {id:'additive',name:'Additive',presets:['Hollow wood','Glass bowl','Choir ah']},
+  {id:'wavetable',name:'Wavetable',presets:['Opening vowel','Glass sweep']},
+  {id:'wavesequence',name:'Wavesequence',presets:['Shifting organ','Glass rhythm']},
+  {id:'vector',name:'Vector',presets:['Journey pad','Breathing reed']},
+  {id:'phasedist',name:'Phase distortion',presets:['CZ-ish brass','Resonant pluck']},
+  {id:'wavefold',name:'Wavefolding',presets:['Bongo ping','Rubber lead']},
+  {id:'formant',name:'Formant',presets:['Choir oo','Talking bass']},
+  {id:'karplus',name:'Karplus-Strong',presets:['Nylon','Steel','Koto-ish','Muted bass']},
+  {id:'modal',name:'Modal',presets:['Marimba','Church bell','Tom','Bowed glass']},
+  {id:'waveguide',name:'Waveguide wind',presets:['Clarinet','Flute']},
+  {id:'pcm',name:'PCM',presets:['As recorded','Looped and soft']},
+  {id:'granular',name:'Granular',presets:['Frozen moment','Cloud']}];
+const MENAGERIE_CTL={
+  MenagerieMorph:['Morph','first preset','second preset','How far the sound has moved from its preset toward the second one. Nothing moves until a second preset is chosen.'],
+  MenagerieDrift:['Drift','still','wandering','Lets the sound wander around where it is set, and keep coming back. Choices like an algorithm or a material stay put.'],
+  MenagerieDriftRate:['Drift rate','slow','quick','How fast the drift moves, and how soon it comes back.'],
+  MenagerieLevel:['Level','quieter','louder','Menagerie’s own level on top of each preset’s, before Vane’s Output.'],
+};
+{ const pct=v=>Math.round(v*100)+'%';
+  Object.assign(state.patch,{ MenagerieEngine:1, MenageriePreset:1, MenagerieMorphTo:0, MenagerieMorph:0, MenagerieDrift:0,
+    MenagerieDriftRate:0.3, MenagerieLevel:0 });
+  Object.assign(RANGE,{ MenagerieMorph:[0,1,.01], MenagerieDrift:[0,1,.01], MenagerieDriftRate:[0.02,3,.01], MenagerieLevel:[-24,12,.5] });
+  Object.assign(LOGK,{ MenagerieDriftRate:true });
+  Object.assign(FMT,{ MenagerieMorph:pct, MenagerieDrift:pct, MenagerieDriftRate:v=>v.toFixed(2)+' /s',
+    MenagerieLevel:v=>(v>0?'+':'')+v.toFixed(1)+' dB' });
+  REED_SAYS.Menagerie='Menagerie: the suite’s fourteen synth engines, from subtractive and FM to plucked strings and struck objects. Choose an engine and a preset, morph toward a second preset, or let it drift. It keeps Vane’s tunings, mono legato (it slurs), unison and chords; pressure and slide shape a held note.'; }
+const menagerieEngine=()=>MENAGERIE[Math.max(0,Math.min(MENAGERIE.length-1,Math.round(state.patch.MenagerieEngine||0)))];
 // A build with extra reed models (Vane Source/Synth/ReedModelPack.h) can run a script before this page's own
 // (its panel.js) that sets window.VANE_EXTRA: {patch, fmt, range, intKeys, says} for its models' controls,
 // plus window.VANE_MODEL_INFO, VANE_CHOICE and VANE_CTL (read where Play and Design are drawn).
@@ -3029,6 +3099,17 @@ const MODEL_INFO=Object.assign({
     groups:[{label:'Reed and bore',keys:['WgEmbouchure','WgReedStiff','WgReedAperture','WgBoreDamping','WgBellBright','WgConical','WgBreathNoise','WgGrowl']}] },
   WindCore:{ range:[30,99], main:['WindMouth','WindAir','WindBite','WindResponse'],
     groups:WIND.groups.map(g=>({label:g.label,hint:g.hint,keys:WIND.controls.filter(c=>c.group===g.id).map(c=>c.key)})) },
+  Clair:{ range:[21,108], main:['ClairBell','ClairBody','ClairStrike','ClairDecay'],
+    groups:[{label:'Tone',keys:['ClairBody','ClairBell','ClairRatio','ClairStretch','ClairStrike']},
+            {label:'Time',keys:['ClairDecay','ClairRing','ClairSustain','ClairRelease']},
+            {label:'Clair’s room',hint:'before Vane’s Room',keys:['ClairSpace','ClairShimmer','ClairTremolo']},
+            {label:'Touch',hint:'how keys, pressure, slide and breath play it',keys:['ClairVelocity','ClairSlide','ClairPress','ClairBreath']},
+            {label:'Level',keys:['ClairTrim']}] },
+  Menagerie:{ range:null, main:['MenagerieMorph','MenagerieDrift','MenagerieDriftRate','MenagerieLevel'],
+    groups:[{label:'Sound',keys:['MenagerieEngine','MenageriePreset']},
+            {label:'Morph',hint:'toward a second preset of the same engine',keys:['MenagerieMorphTo','MenagerieMorph']},
+            {label:'Drift',hint:'a slow wander that keeps coming home',keys:['MenagerieDrift','MenagerieDriftRate']},
+            {label:'Level',keys:['MenagerieLevel']}] },
 }, window.VANE_MODEL_INFO||{});
 const WAVETABLE_KEYS=['Morph','PW','Fold','Inharm','Sync','Noise'];
 const modelName=()=>state.reedModels[reedModel()]||'WindCore';
@@ -3073,6 +3154,12 @@ const CHOICE={ Mode:['Filter mode',['Low-pass','Band-pass','High-pass']], NoiseT
   VowelMode:['Vowel filter mode',['Vowel','Wah']], SbMode:['Keyboard breath',['Off','Auto','Always']], UniVox:['Unison',['1','2','3','4','6']], UniMode:['Unison mode',['Detune','Chord']],
   GlideMode:['Portamento mode',['Time','Rate']], GlideCurve:['Portamento curve',['Lin','Exp','RC','Béz']], TrTrigger:['Sample trigger',['Always','Non-legato']],
   TrFilt:['Through the filter',['Off','On']], VoiceTongue:['Voice tongue',['Off','On']], VoicePitch:['Voice pitch',['Off','Notes','Follow']], VoiceMidiOut:['Voice MIDI out',['Off','On']] };
+Object.assign(CTL, CLAIR_CTL);   // Clair's controls (defined with its ranges, in the first script)
+Object.assign(CTL, MENAGERIE_CTL);   // Menagerie's (also in the first script)
+// Menagerie's choices: its engines, and the presets of the engine chosen now (read each time they are drawn).
+Object.assign(CHOICE,{ MenagerieEngine:['Engine',MENAGERIE.map(e=>e.name)],
+  MenageriePreset:{0:'Preset',get 1(){ return menagerieEngine().presets; }},
+  MenagerieMorphTo:{0:'Morph to',get 1(){ return ['None',...menagerieEngine().presets]; }} });
 // A build may add its own choices, control text and models before this script runs:
 // window.VANE_CHOICE {key:[label,[names]]}, window.VANE_CTL {key:{label,lo,hi,says}}, window.VANE_MODEL_INFO (above).
 Object.assign(CHOICE, window.VANE_CHOICE||{});
@@ -3138,7 +3225,10 @@ function vctl(key,color='--vn-breath'){ const i=ctlInfo(key);
 function vchoice(key,opts){ const c=CHOICE[key]; const names=opts||c[1]; const cur=Math.round(state.patch[key]||0);
   return `<div class="dchoice" data-ck="${key}"><button class="lbl vc-lbl" style="border:0;background:none;padding:0;min-height:32px;cursor:pointer;font:inherit;font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.08em;color:var(--vn-text)" data-on-click="vInfo(a[0])" data-click-0="${key}">${escH(c[0])}</button>
     <div class="vseg">${names.map((n,i)=>`<button class="${cur===i?'active':''}" data-on-click="vChoose(a[0],JSON.parse(a[1]))" data-click-0="${key}" data-click-1="${i}">${escH(n)}</button>`).join('')}</div></div>`; }
-function vChoose(key,i){ setChoice(key,i); }   // a deliberate choice may change what is drawn (setChoice re-renders)
+function vChoose(key,i){ setChoice(key,i);   // a deliberate choice may change what is drawn (setChoice re-renders)
+  if(key==='MenagerieEngine'){ const n=menagerieEngine().presets.length;   // a preset the new engine lacks: its last, and no morph target
+    if(Math.round(state.patch.MenageriePreset||0)>=n) setChoice('MenageriePreset',n-1);
+    if(Math.round(state.patch.MenagerieMorphTo||0)>n) setChoice('MenagerieMorphTo',0); } }
 function offLine(what){ return `<p class="dline">${what} is off; turn it on to see its controls.</p>`; }
 function group(label,body,hint){ return `<div class="dgroup"><span class="eyebrow">${escH(label)}</span>${body}</div>`; }
 

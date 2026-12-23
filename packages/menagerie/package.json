@@ -1,0 +1,20 @@
+{
+  "name": "@enkerli/menagerie",
+  "version": "0.1.0",
+  "description": "Menagerie (working name): a multi-engine synth whose presets are modelled from open and private recordings, and that morph and evolve. Sixteen engines behind one voice contract, a matcher that fits each engine to a sound, a morph that crosses engines, and breeding with your ratings",
+  "license": "CC0-1.0",
+  "type": "module",
+  "bin": {
+    "menagerie": "src/cli.js"
+  },
+  "exports": {
+    ".": "./src/index.js"
+  },
+  "scripts": {
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@enkerli/clair": "*",
+    "@enkerli/fieldwork": "*"
+  }
+}
