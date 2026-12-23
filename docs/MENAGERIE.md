@@ -71,6 +71,28 @@ Four notes of VSCO 2 CE's marimba (CC0, gathered by Fieldwork with its licence e
 
 About 3 sounds alike; about 10 is the same family. The presets came out open (CC0, with the samples' evidence carried). The modal engine, the obvious one for a marimba, stayed far because its fixed tables don't hold a real bar's modes; reading the modes from the recording is the first engine listed above.
 
+### More open recordings (the test corpus)
+
+`tools/corpus-match.mjs` runs the matcher on the CC0 notes of the suite's test corpus
+(`packages/fieldwork/sources/test-corpus.json`): four notes across each instrument's range, from Fieldwork's
+catalogue, every engine, 160 tries for the closest four (2026-12-23):
+
+| Recordings | Closest engines (distance, furthest on) |
+|---|---|
+| Tenor saxophone, non-vibrato (VCSL) | formant 6.8 (colour), vector 7.7 (noise), subtractive 7.9 (colour) |
+| Trumpet, sustained (VSCO 2 CE) | subtractive 8.0, formant 8.8, wavetable 9.4 (all noise) |
+| Flute, sustained (VSCO 2 CE) | subtractive 8.7, Clair 9.3, wavetable 9.4 (all noise) |
+| Solo violin, arco with vibrato (VSCO 2 CE) | formant 10.5, subtractive 11.2, phase distortion 12.0 (all noise) |
+| Electric bass, flatwounds (Swagbass) | phase distortion 12.3 (colour), vector 13.6 (colour), modal 14.0 (noise) |
+| Electric bass, roundwounds (Growlybass) | Karplus-Strong 12.6 (noise), subtractive 15.4 (noise), wavesequence 15.7 (colour) |
+
+Every preset came out open (CC0, the samples' evidence carried). Winds and brass reach "same family or closer"
+(6.8 to 9.4), the sax nearly "sounds alike". Where they are furthest is mostly the noise: breath, bow and
+string noise that the engines don't model on their own; a hybrid attack (a recorded onset on a synthetic
+body) is the likely fix. The basses stay further off (12 to 16): the waveguide engine is a wind, Karplus-Strong
+has no pickup or the bright, slightly sharp attack of a real string, and nothing models flatwounds' dull
+decay. Their notes are an octave below their file names, which Fieldwork's fetch moves by ear.
+
 ## Morphing and evolving
 
 - `morph.js`: `morphParams`, `blend` (several presets, as a vector synth blends corners), `bridgeFor`, `planMorph`, `stateAt`, `morphSeries`, and `MorphPlayer` for live use. Loudness trims glide too, so a morph doesn't jump in level.
