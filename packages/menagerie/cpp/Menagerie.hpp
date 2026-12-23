@@ -1017,6 +1017,12 @@ public:
             fFree[i] = q.curve != Curve::Int && std::strcmp(q.group, "response") != 0;
         }
     }
+    /** How far and how fast it wanders, changed while it walks (the walk carries on from where it is). */
+    void setWidth(real width) { fWidth = width; }
+    void setRate(real rate) { fRate = rate; }
+    /** Where it is now, in setting `i`'s 0–1 place, and where it started. */
+    real unitAt(int i) const { return fU[i]; }
+    real homeAt(int i) const { return fHome[i]; }
     /** Advance by `seconds` and write the settings for now. */
     void step(real seconds, real* out) {
         const EngineInfo& e = kEngines[fEngine];
