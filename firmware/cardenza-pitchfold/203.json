@@ -1,0 +1,33 @@
+{
+  "format": 1,
+  "name": "PitchFold",
+  "author": "Alex",
+  "summary": "Every note folded onto a scale, a mode or a chord: from the keys or USB MIDI, to the speaker and out",
+  "tags": [
+    "tool",
+    "midi",
+    "scales"
+  ],
+  "devices": [
+    "cardenza"
+  ],
+  "source": "https://github.com/Enkerli/mtilt-suite",
+  "license": "CC0-1.0",
+  "publish_source": false,
+  "publish": {
+    "channel": "stable",
+    "bins": {
+      "cardenza": "build/pitchfold.bin"
+    },
+    "notes_file": "CHANGELOG.md",
+    "description_file": "docs/description.md",
+    "images": [
+      "docs/screens/1-ionian.png",
+      "docs/screens/2-pentatonic.png",
+      "docs/screens/3-phrygian-dominant.png",
+      "docs/screens/4-spread.png",
+      "docs/screens/5-bypass.png"
+    ],
+    "cover": "docs/cover.png"
+  }
+}
