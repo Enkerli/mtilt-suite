@@ -3,12 +3,14 @@
  * Words and numbers about a traced line: its vibrato, its range, its
  * glides. Descriptions only: nothing here changes the curve.
  */
-import { hzToMidi, median } from "./dsp.js";
+import { hzToMidi } from "./dsp.js";
 
 /**
  * The vibrato in the longest voiced stretch (or in frames [from, to)): the
- * curve minus a slow trend (a 250 ms moving median), then the strongest
- * period between 3 and 10 Hz by autocorrelation. Returns { rate (Hz),
+ * curve minus a slow trend (a half-second moving mean), then the strongest
+ * period between 3 and 10 Hz by autocorrelation; the depth is measured
+ * against a moving mean exactly one vibrato period long, which removes the
+ * vibrato from the trend and nothing else. Returns { rate (Hz),
  * depth (cents, peak), regularity (0..1) } or null when none is clear.
  */
 export function vibrato(curve, from = -1, to = -1) {
@@ -22,8 +24,16 @@ export function vibrato(curve, from = -1, to = -1) {
   const fps = curve.sampleRate / curve.hop;
   if ((to - from) / fps < 0.6) return null;
   const m = Array.from(curve.hz.subarray(from, to), (f) => hzToMidi(f) * 100);
-  const half = Math.round(0.125 * fps), dev = new Float64Array(m.length);
-  for (let i = 0; i < m.length; i++) dev[i] = m[i] - median(m.slice(Math.max(0, i - half), i + half + 1));
+  const detrend = (len) => {
+    const out = new Float64Array(m.length), h = len / 2;
+    for (let i = 0; i < m.length; i++) {
+      const a = Math.max(0, Math.round(i - h)), b = Math.min(m.length, Math.round(i + h) + 1);
+      let s = 0; for (let j = a; j < b; j++) s += m[j];
+      out[i] = m[i] - s / (b - a);
+    }
+    return out;
+  };
+  const dev = detrend(0.5 * fps);
   const lagMin = Math.floor(fps / 10), lagMax = Math.ceil(fps / 3);
   let e0 = 0;
   for (const v of dev) e0 += v * v;
@@ -36,7 +46,10 @@ export function vibrato(curve, from = -1, to = -1) {
     if (r > bestR) { bestR = r; best = lag; }
   }
   if (bestR < 0.3) return null;
-  const rms = Math.sqrt(e0 / dev.length);
+  const exact = detrend(best), edge = Math.ceil(best / 2);
+  let e = 0, cnt = 0;
+  for (let i = edge; i < exact.length - edge; i++) { e += exact[i] * exact[i]; cnt++; }
+  const rms = Math.sqrt(e / Math.max(1, cnt));
   return { rate: fps / best, depth: rms * Math.SQRT2, regularity: bestR };
 }
 

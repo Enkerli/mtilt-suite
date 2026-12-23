@@ -49,7 +49,7 @@ export const DEFAULTS = {
   refinePeriods: 3,  // the refinement window, in periods of the note itself
   refineHarmonics: 6, // low-pass the refinement to about this many harmonics (0: keep all)
   minRunMs: 20,      // voiced stretches shorter than this are dropped
-  minRunProb: 0.05,  // and so are stretches whose median voicing probability is under this (noise)
+  minRunProb: 0.1,   // and so are stretches whose median voicing probability is under this (noise)
 };
 
 export function thresholdPrior(a, b) {
@@ -126,21 +126,26 @@ export function refinePeriod(x, c, T, sampleRate, periods = 4, maxW = Infinity, 
   const from = a - margin, to = a + W + t0 + span + 1 + margin;
   const seg = harmonics ? zeroPhaseLowpass(x, from, to, (harmonics + 0.5) * (sampleRate / T), sampleRate) : null;
   const at = seg ? (i) => seg[i - from] : (i) => (i >= 0 && i < x.length ? x[i] : 0);
-  const vals = new Float64Array(2 * span + 1);
   let e1 = 0;
   for (let i = 0; i < W; i++) { const p = at(a + i); e1 += p * p; }
   if (e1 <= 0) return T;
-  for (let k = -span; k <= span; k++) {
-    const tau = t0 + k;
+  const nd = (tau) => {
     let d = 0, e2 = 0;
     for (let i = 0; i < W; i++) { const p = at(a + i), q = at(a + i + tau); d += (p - q) * (p - q); e2 += q * q; }
-    vals[k + span] = d / (e1 + e2);
-  }
-  let best = 1;
-  for (let k = 1; k < vals.length - 1; k++) if (vals[k] < vals[best]) best = k;
-  if (vals[best] > vals[best - 1] || vals[best] > vals[best + 1]) return T;
-  const v = parabola(vals[best - 1], vals[best], vals[best + 1]);
-  return t0 + best - span + v.offset;
+    return d / (e1 + e2);
+  };
+  // coarse to fine: long periods are searched every few lags first, so the cost stays small
+  const step = Math.max(1, Math.round(T / 120));
+  let best = 0, bestV = Infinity;
+  for (let k = -span; k <= span; k += step) { const v = nd(t0 + k); if (v < bestV) { bestV = v; best = k; } }
+  const lo = Math.max(-span, best - step), hi = Math.min(span, best + step);
+  const vals = new Map();
+  for (let k = lo - 1; k <= hi + 1; k++) vals.set(k, k === best ? bestV : nd(t0 + k));
+  for (let k = lo; k <= hi; k++) if (vals.get(k) < vals.get(best)) best = k;
+  const a0 = vals.get(best - 1), b0 = vals.get(best), c0 = vals.get(best + 1);
+  if (best <= -span || best >= span || b0 > a0 || b0 > c0) return T;
+  const v = parabola(a0, b0, c0);
+  return t0 + best + v.offset;
 }
 
 /**
