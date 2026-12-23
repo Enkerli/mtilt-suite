@@ -1,0 +1,33 @@
+{
+  "format": 1,
+  "name": "Cushion",
+  "author": "Alex",
+  "summary": "A small room for any sound: a USB sound card that puts what a computer plays in a reverb",
+  "tags": [
+    "tool",
+    "effect",
+    "reverb"
+  ],
+  "devices": [
+    "cardenza"
+  ],
+  "source": "https://github.com/Enkerli/mtilt-suite",
+  "license": "Unlicense",
+  "publish_source": false,
+  "publish": {
+    "channel": "stable",
+    "bins": {
+      "cardenza": "build/cushion.bin"
+    },
+    "notes_file": "CHANGELOG.md",
+    "description_file": "docs/description.md",
+    "images": [
+      "docs/screens/1-rehearsal-room.png",
+      "docs/screens/2-softened-chapel.png",
+      "docs/screens/3-size.png",
+      "docs/screens/4-felt-lined.png",
+      "docs/screens/5-bypass.png"
+    ],
+    "cover": "docs/cover.png"
+  }
+}
