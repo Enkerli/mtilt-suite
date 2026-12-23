@@ -185,6 +185,13 @@ ${dot(788, 708, 30, INK)}
   <path d="M 160 512 C 205 362 250 362 295 512 C 340 662 385 662 430 512 L 530 382 L 530 642 L 600 552 L 600 382 L 700 382 L 700 642 L 790 642 L 790 512" fill="none" stroke="${INK}" stroke-width="26" stroke-linecap="round" stroke-linejoin="round"/>
 ${dot(858, 512, 56, ACCENT.vel)}`),
 
+  // Trace (working name) — not snapped: the steps a quantizer would draw, faint, and the line as it was
+  // really played weaving through them, the pen at its tip in the bend accent. Alex picked C of three (2026-12-23).
+  trace: tile(`
+  <path d="M 176 668 L 336 668 L 336 572 L 512 572 L 512 428 L 688 428 L 688 380 L 848 380" fill="none" stroke="#cfc7b8" stroke-width="18" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M 176 700 C 260 700 280 640 336 620 C 392 600 440 600 480 560 C 520 520 540 440 600 420 C 640 406 652 446 680 446 C 708 446 716 362 744 362 C 772 362 780 420 808 420 C 830 420 838 392 848 390" fill="none" stroke="${INK}" stroke-width="30" stroke-linecap="round" stroke-linejoin="round"/>
+${dot(848, 390, 40, ACCENT.bend, INK, 16)}`),
+
   // Style gallery — the palette itself.
   "style-gallery": tile(`
   <g stroke="${INK}" stroke-width="14">

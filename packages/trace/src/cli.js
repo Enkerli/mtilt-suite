@@ -67,6 +67,6 @@ if (args[0] === "bench") {
   console.log(`${basename(file)}: ${(x.length / sampleRate).toFixed(1)} s traced in ${((Date.now() - t0) / 1000).toFixed(1)} s`);
   if (rg) console.log(`  ${rs.length} phrase${rs.length === 1 ? "" : "s"}, from ${name(rg.low)} to ${name(rg.high)}, centred on ${name(rg.middle)}`);
   else console.log("  nothing pitched found (try another --preset, or --fmin/--fmax)");
-  if (vib) console.log(`  vibrato in the longest phrase: ${vib.rate.toFixed(1)} Hz, about ±${vib.depth.toFixed(0)} cents`);
+  if (vib) console.log(`  clearest vibrato: ${vib.rate.toFixed(1)} Hz, about ±${vib.depth.toFixed(0)} cents`);
   for (const w of wrote) console.log(`  wrote ${w}`);
 }
