@@ -198,7 +198,7 @@ export class StudySynth {
           + (struck && z.harmDecay ? sampleHarm(z.harmDecay, kk, true) * Math.max(0, v.t - attack) : 0));
       }
       hdb += tilt * Math.log2(k);
-      v.target[k - 1] = hdb > -100 ? dbToLin(hdb + gainDb) * Math.SQRT2 : 0;  // a sine of RMS r has amplitude r√2
+      v.target[k - 1] = hdb > -100 ? dbToLin(hdb + gainDb) : 0;  // harmonic levels are amplitudes already
       // rotation for this block
       const w = (2 * Math.PI * fk) / sr; v.c = v.c || new Float64Array(MAXH); v.s = v.s || new Float64Array(MAXH);
       v.c[k - 1] = Math.cos(w); v.s[k - 1] = Math.sin(w);
@@ -232,7 +232,7 @@ export class StudySynth {
     for (let b = 0; b < BANDS.length; b++) v.bandAmp[b] = v.bandTarget[b];
     v.t += dt;
     v.level = gainDb;
-    if ((v.released && (gainDb < -90 || v.relT > release * 12)) || (struck && gainDb < -95)) v.active = false;
+    if ((v.released && (gainDb < -90 || v.relT > release * 12)) || (struck && v.t > attack && gainDb < -95)) v.active = false;
   }
 }
 
@@ -240,20 +240,25 @@ export class StudySynth {
 function sampleHarm(arr, kz, delta = false) {
   if (!arr) return 0;
   const n = arr.length;
-  if (kz <= 1) return arr[0] ?? 0;
+  if (delta) {
+    // a change per harmonic (attack shape, fade rate): plain interpolation, held past the end
+    const x = Math.max(1, Math.min(n, kz)), i = Math.floor(x) - 1, f = x - Math.floor(x);
+    return (arr[i] ?? 0) + ((arr[Math.min(n - 1, i + 1)] ?? 0) - (arr[i] ?? 0)) * f;
+  }
+  if (kz <= 1) return arr[0] ?? -120;
   // the last harmonic that holds a value
   let last = n; while (last > 1 && !(arr[last - 1] > -110)) last--;
-  if (kz >= last) return delta ? (arr[last - 1] ?? 0) : (arr[last - 1] ?? -120) - 12 * Math.log2(kz / last);
+  if (kz >= last) return (arr[last - 1] ?? -120) - 12 * Math.log2(kz / last);
   const i = Math.floor(kz) - 1, f = kz - Math.floor(kz);
   const a = arr[i], b = arr[i + 1];
-  if (!(a > -110)) return b ?? -120;
-  if (!(b > -110)) return a;
+  if (!(a > -110)) return f > 0.5 ? b : -120;
+  if (!(b > -110)) return f < 0.5 ? a : -120;
   return a + (b - a) * f;
 }
 
 /**
  * Render notes through a study, offline. Notes are the suite's shape (as Clair takes them):
- * { t, end, n, vel, bend: [{t, v}] semitones, press: [{t, v}] expression 0..1 }.
+ * { t, end, n, vel, bend: [{t, v}] semitones, press: [{t, v}] expression 0..1, legato: true to slur into it }.
  * @returns {Float32Array}
  */
 export function renderStudy(study, notes, { sampleRate = 44100, controls = {}, legato = false, tail = 1.5, gain = 1, expression } = {}) {
@@ -262,7 +267,7 @@ export function renderStudy(study, notes, { sampleRate = 44100, controls = {}, l
   for (const [k, val] of Object.entries(controls)) synth.setControl(k, val);
   const events = [];
   for (const n of notes) {
-    events.push({ t: n.t, on: true, n: n.n, vel: n.vel ?? 100 });
+    events.push({ t: n.t, on: true, n: n.n, vel: n.vel ?? 100, legato: n.legato ?? legato, press: Boolean(n.press?.length) });
     events.push({ t: n.end, on: false, n: n.n });
     for (const p of n.press ?? []) events.push({ t: n.t + p.t, expr: p.v });
     for (const p of n.bend ?? []) events.push({ t: n.t + p.t, bend: p.v });
@@ -276,7 +281,7 @@ export function renderStudy(study, notes, { sampleRate = 44100, controls = {}, l
     const tEnd = (at + BLOCK) / sampleRate;
     while (k < events.length && events[k].t < tEnd) {
       const e = events[k++];
-      if (e.on === true) synth.noteOn(e.n, e.vel);
+      if (e.on === true) { synth.legato = e.legato; if (!e.press && !expression) synth.expression = 1; synth.noteOn(e.n, e.vel); }
       else if (e.on === false) synth.noteOff(e.n);
       else if (e.expr !== undefined) synth.expression = e.expr;
       else if (e.bend !== undefined) synth.bend = e.bend;
@@ -284,4 +289,26 @@ export function renderStudy(study, notes, { sampleRate = 44100, controls = {}, l
     synth.render(out, at, Math.min(out.length, at + BLOCK));
   }
   return out;
+}
+
+/**
+ * A short phrase that shows every articulation a study learned: three attacks from soft to loud,
+ * a slurred line, staccato, a swell, and a long note for the vibrato. Notes in the suite's shape.
+ */
+export function articulationDemo(study) {
+  const mid = Math.round((study.range.low + study.range.high) / 2);
+  const notes = [];
+  let t = 0.1;
+  const struck = study.kind === "struck";
+  for (const vel of [40, 80, 120]) { notes.push({ t, end: t + 0.7, n: mid, vel, part: "attack" }); t += 0.9; }
+  t += 0.2;
+  for (const [i, d] of [0, 2, 4, 5, 7, 5, 4, 2, 0].entries()) { notes.push({ t, end: t + 0.36, n: mid + d, vel: 90, legato: !struck && i > 0, part: "legato" }); t += 0.3; }
+  t += 0.6;
+  for (const d of [0, 4, 7, 12, 7, 4, 0]) { notes.push({ t, end: t + 0.09, n: mid + d, vel: 100, part: "staccato" }); t += 0.18; }
+  t += 0.5;
+  const press = [];
+  for (let i = 0; i <= 24; i++) press.push({ t: i * 0.125, v: 0.12 + 0.88 * Math.sin((Math.PI * i) / 24) });
+  notes.push({ t, end: t + 3, n: mid, vel: 90, press, part: "swell" }); t += 3.4;
+  notes.push({ t, end: t + 2.5, n: mid + 7, vel: 100, part: "long" });
+  return notes;
 }

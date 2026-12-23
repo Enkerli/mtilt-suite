@@ -44,7 +44,7 @@ export function listen(samples, sampleRate, meta = {}) {
     notes = findNotes(analysis);
   }
   analysis.inharmonicity = B;
-  return { analysis, notes, meta };
+  return { analysis, notes, meta, samples, sampleRate };
 }
 
 /** B in f_k = k·f1·√(1 + B·k²), from the measured peaks (0 for a sound whose harmonics line up). */
@@ -234,6 +234,7 @@ export function learnStudy(sources, { name = "Study" } = {}) {
     for (let i = 0; i < notes.length; i++) {
       const m = measureNote(src.analysis, notes[i]);
       m.velocity = velocityOf(src.meta);
+      m.articulation = src.meta.articulation ?? null;
       m.weight = weightOf(src.meta);
       measured.push(m);
       if (notes[i].legatoIn && i > 0) { const g = glideOf(src.analysis, notes[i - 1], notes[i]); if (g !== null) glides.push(g); }
@@ -246,13 +247,17 @@ export function learnStudy(sources, { name = "Study" } = {}) {
   // Zones: one per semitone heard, from its notes.
   const byKey = new Map();
   for (const m of measured) { const k = Math.round(m.pitch); if (!byKey.has(k)) byKey.set(k, []); byKey.get(k).push(m); }
-  const zones = [...byKey.entries()].sort((a, b) => a[0] - b[0]).map(([key, ms]) => {
+  const zones = [...byKey.entries()].sort((a, b) => a[0] - b[0]).map(([key, all]) => {
+    // A zone's sound comes from its plain notes: started fresh, long enough, not a swell or a staccato.
+    // Slurred, short and swelled notes teach glide, release and brightness instead.
+    const plain = all.filter((m) => !m.legatoIn && m.seconds >= 0.25 && m.articulation !== "swell" && m.articulation !== "staccato");
+    const ms = plain.length ? plain : all;
     const env = (f) => median(ms.map((m) => m.envelope[f]));
     const decays = ms.map((m) => m.harmDecay).filter(Boolean);
     return {
       note: key,
       pitch: median(ms.map((m) => m.pitch)),
-      notes: ms.length,
+      notes: plain.length,
       velocity: median(ms.map((m) => m.velocity)),
       levelDb: median(ms.map((m) => m.peakDb)),
       kind: ms.filter((m) => m.kind === "struck").length * 2 > ms.length ? "struck" : "sustained",
@@ -273,7 +278,8 @@ export function learnStudy(sources, { name = "Study" } = {}) {
   const lv = fitLine(vels, peaks);
   const atk = fitLine(vels, measured.map((m) => Math.log(m.envelope.attack)));
   const B = median(sources.map((s) => s.analysis.inharmonicity ?? 0));
-  const struckShare = measured.filter((m) => m.kind === "struck").length / measured.length;
+  const judged = measured.filter((m) => !m.legatoIn && m.seconds >= 0.4 && m.articulation !== "swell");
+  const struckShare = (judged.length ? judged : measured).filter((m) => m.kind === "struck").length / (judged.length || measured.length);
   const study = {
     format: STUDY_FORMAT, formatVersion: STUDY_V, name,
     kind: struckShare > 0.5 ? "struck" : "sustained",
@@ -317,4 +323,12 @@ export function zonesFor(study, n) {
   let i = 0; while (z[i + 1].pitch < n) i++;
   const w = (n - z[i].pitch) / (z[i + 1].pitch - z[i].pitch);
   return [[z[i], 1 - w], [z[i + 1], w]];
+}
+
+/** The zone that speaks for the study: the one heard most often, the middlemost among equals. */
+export function representativeZone(study) {
+  const z = study.zones, mid = (z.length - 1) / 2;
+  let best = 0;
+  for (let i = 1; i < z.length; i++) if (z[i].notes > z[best].notes || (z[i].notes === z[best].notes && Math.abs(i - mid) < Math.abs(best - mid))) best = i;
+  return z[best];
 }

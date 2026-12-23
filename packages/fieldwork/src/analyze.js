@@ -143,6 +143,14 @@ export function findNotes(analysis, { minSeconds = 0.06, splitCents = 60, reatta
       }
     }
     if (j - s >= minFrames) notes.push(makeNote(frames, s, j, legatoIn, hopSeconds));
+    // A short first piece at a different pitch is the attack's own sound (a hammer, a tongue, a scoop),
+    // not a note: it joins the note it leads into.
+    const first = notes.findIndex((n) => n.start === i);
+    if (first >= 0 && first + 1 < notes.length && notes[first].t1 - notes[first].t0 < 0.12 && notes[first + 1].legatoIn) {
+      const merged = makeNote(frames, i, notes[first + 1].end, false, hopSeconds);
+      merged.pitch = notes[first + 1].pitch;
+      notes.splice(first, 2, merged);
+    }
     i = j;
   }
   return notes;
