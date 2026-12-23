@@ -413,6 +413,8 @@ struct Additive : BaseVoice {
     // What render() works out from the settings and the pitch, kept until either changes (the player calls render
     // every 64 samples; working these out costs as much as the partials themselves).
     real lvC[N] = {}, incC[N] = {}, k60C[N] = {}, keyF0 = -1, keyBright = -1; int topC = 0; unsigned fSet = 0, keySet = ~0u;
+    // the phasors render() turns, kept here rather than on the stack (a board's audio task has little of it)
+    real sn[N] = {}, cs[N] = {}, rc[N] = {}, rs[N] = {}, step[N] = {};
     explicit Additive(real rate) : BaseVoice(rate, P::attack, P::velocity) {}
     void setParams(const real* q) override { BaseVoice::setParams(q); ++fSet; }
     void strike() override { for (int k = 0; k < N; k++) fade[k] = 1; for (int k = 0; k < N; k++) ph[k] = rng.next(); }
@@ -451,7 +453,6 @@ struct Additive : BaseVoice {
         for (int k = 0; k < top; k++) drift[k] += (rng.noise() * 0.5 - drift[k]) * 0.05;
         // Each partial as a rotating phasor: its sine and cosine from its phase once per call, then turned by its
         // step each sample (the page calls Math.sin each sample; the two agree to about 1e-12).
-        real sn[N], cs[N], rc[N], rs[N], step[N];
         for (int k = 0; k < top; k++) {
             step[k] = incC[k] * (1 + p[P::shimmer] * 0.0015 * drift[k]);
             sn[k] = std::sin(kTau * ph[k]); cs[k] = std::cos(kTau * ph[k]);
