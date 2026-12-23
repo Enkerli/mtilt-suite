@@ -1,0 +1,8 @@
+SPDX-License-Identifier: CC0-1.0
+
+To the extent possible under law, all rights in the original Menagerie code, its engines
+(packages/menagerie, mtilt-suite) and this firmware have been waived under CC0 1.0 Universal:
+https://creativecommons.org/publicdomain/zero/1.0/
+
+The engines it borrows keep their own terms: Clair (packages/clair, CC0) and Fieldwork studies
+(packages/fieldwork, CC0). CardenzaHAL is 203 Systems' and is used as a component, not copied.

@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Menagerie · MTILT Suite</title>
+<link rel="icon" type="image/svg+xml" href="../../packages/ui/icons/menagerie.svg">
+<link rel="stylesheet" href="../../packages/ui/tokens/tokens.css">
+<style>
+  :root { color-scheme: light dark; }
+  body { font-family: var(--es-font-sans, system-ui, sans-serif); margin: 0; line-height: 1.45; background: Canvas; color: CanvasText; }
+  header, main { max-width: 66rem; margin: 0 auto; padding: 1rem 1.25rem; }
+  header p { margin: .25rem 0 0; max-width: 48rem; }
+  h1 { margin: 0; font-size: 1.6rem; }
+  h2 { font-size: 1.15rem; margin: 0 0 .5rem; }
+  h3 { font-size: 1rem; margin: .75rem 0 .25rem; text-transform: capitalize; }
+  section { border: 1px solid color-mix(in srgb, CanvasText 20%, transparent); border-radius: .75rem; padding: 1rem; margin: 0 0 1rem; }
+  .row { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin: .5rem 0; }
+  button, select, input[type=text], input[type=number] { font: inherit; min-height: 2.25rem; padding: .25rem .75rem; border-radius: .5rem; border: 1px solid color-mix(in srgb, CanvasText 35%, transparent); background: Field; color: FieldText; }
+  button { cursor: pointer; background: ButtonFace; color: ButtonText; }
+  button.primary { background: #b4532a; color: #fff; border-color: #b4532a; }
+  button:focus-visible, select:focus-visible, input:focus-visible { outline: 3px solid #2a6db4; outline-offset: 2px; }
+  .controls { display: grid; grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr)); gap: .5rem 1rem; }
+  .controls label { display: grid; gap: .1rem; font-size: .9rem; }
+  .controls small { opacity: .75; }
+  .keys { display: flex; gap: 2px; flex-wrap: wrap; }
+  .keys button { min-width: 2.2rem; min-height: 4rem; padding: 0; border-radius: .3rem; }
+  .keys button.black { background: #333; color: #eee; min-height: 3rem; }
+  .keys button.down { background: #b4532a; color: #fff; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: .75rem; }
+  .card { border: 1px solid color-mix(in srgb, CanvasText 20%, transparent); border-radius: .6rem; padding: .6rem; }
+  .card p { margin: .2rem 0; font-size: .9rem; }
+  .stars button { min-width: 2.1rem; padding: 0; }
+  .stars button[aria-pressed=true] { background: #b4532a; color: #fff; }
+  .note { font-size: .9rem; opacity: .8; }
+  .route-open { color: #2b7a3d; } .route-private { color: #8a4b12; }
+  progress { width: 100%; }
+  .sr { position: absolute; left: -9999px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Menagerie</h1>
+  <p>Sixteen ways of making a sound, one keyboard. Model a recording into presets on every engine, morph from any sound to any other (even across engines), breed the ones you like, or let a held sound wander. Working name.</p>
+  <p class="note">Keys: <kbd>A</kbd> to <kbd>K</kbd> play, <kbd>W E T Y U</kbd> the black keys, <kbd>Z</kbd> and <kbd>X</kbd> move an octave. A MIDI keyboard works too (Brave or another Chromium browser); its mod wheel moves a morph.</p>
+</header>
+<main>
+  <section aria-labelledby="h-play">
+    <h2 id="h-play">Play</h2>
+    <div class="row">
+      <button id="start" class="primary">Start sound</button>
+      <label>Engine <select id="engine"></select></label>
+      <label>Preset <select id="preset"></select></label>
+      <button id="phrase">Play a phrase</button>
+      <button id="panic">Stop all</button>
+    </div>
+    <div class="row">
+      <label><input type="checkbox" id="drift"> Let it wander</label>
+      <label>How far <input type="range" id="driftWidth" min="0.01" max="0.3" step="0.01" value="0.08"></label>
+      <label>How fast <input type="range" id="driftRate" min="0.05" max="2" step="0.05" value="0.3"></label>
+      <button id="keepDrift">Keep where it wandered</button>
+    </div>
+    <div class="keys" id="keys" role="group" aria-label="On-screen keyboard"></div>
+    <p class="note" id="about"></p>
+    <p class="note" id="midiStatus"></p>
+  </section>
+
+  <section aria-labelledby="h-settings">
+    <h2 id="h-settings">Settings</h2>
+    <div id="settings"></div>
+    <div class="row">
+      <button id="save">Save preset</button>
+      <label>Open a preset <input type="file" id="open" accept=".json"></label>
+    </div>
+  </section>
+
+  <section aria-labelledby="h-morph">
+    <h2 id="h-morph">Morph</h2>
+    <p class="note">Keep two sounds, then move between them. Across engines, the second engine first learns to sound like the first (a few seconds), so the change has no seam.</p>
+    <div class="row">
+      <button id="keepA">Keep this as A</button> <span id="nameA" class="note">A: none yet</span>
+      <button id="keepB">Keep this as B</button> <span id="nameB" class="note">B: none yet</span>
+      <button id="buildMorph" class="primary">Build the morph</button>
+    </div>
+    <div class="row">
+      <label for="morphT">A to B</label>
+      <input type="range" id="morphT" min="0" max="1" step="0.01" value="0" style="flex:1" disabled>
+      <output id="morphOut">0%</output>
+      <button id="holdChord" disabled>Hold a chord</button>
+      <button id="morphToPlay" disabled>Play this point as a preset</button>
+    </div>
+    <p class="note" id="morphStatus" aria-live="polite"></p>
+  </section>
+
+  <section aria-labelledby="h-breed">
+    <h2 id="h-breed">Breed</h2>
+    <p class="note">Start a family from the sound you're playing, rate each one (one to five stars), and ask for the next generation. The ones you like most stay; the rest are their children.</p>
+    <div class="row">
+      <button id="family" class="primary">Start a family from this sound</button>
+      <button id="addToFamily">Add this sound to the family</button>
+      <button id="nextGen" disabled>Next generation</button>
+    </div>
+    <div class="cards" id="cards"></div>
+  </section>
+
+  <section aria-labelledby="h-model">
+    <h2 id="h-model">Model a recording</h2>
+    <p class="note">One note, held, works best. Every engine is tried; the closest four get longer to settle. What you load stays private unless you say it is public domain or CC0 and why.</p>
+    <div class="row">
+      <input type="file" id="audio" accept="audio/*">
+      <label>Note (MIDI number, empty to guess) <input type="number" id="note" min="0" max="127" style="width:6rem"></label>
+      <label>Effort <select id="budget"><option value="60">quick</option><option value="140" selected>good</option><option value="300">thorough</option></select></label>
+    </div>
+    <div class="row">
+      <label><input type="checkbox" id="isOpen"> This recording is public domain or CC0</label>
+      <label>Source <input type="text" id="srcName" placeholder="e.g. VSCO 2 CE"></label>
+      <label>Why I believe it <input type="text" id="srcEvidence" placeholder="e.g. its LICENSE says CC0 1.0"></label>
+      <button id="match" class="primary">Model it</button>
+    </div>
+    <progress id="matchProgress" max="1" value="0" hidden></progress>
+    <p class="note" id="matchStatus" aria-live="polite"></p>
+    <div class="cards" id="matches"></div>
+  </section>
+</main>
+<script type="module" src="./page.js"></script>
+</body>
+</html>

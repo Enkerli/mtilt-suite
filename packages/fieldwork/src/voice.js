@@ -243,7 +243,7 @@ export class StudySynth {
     for (let b = 0; b < BANDS.length; b++) v.bandAmp[b] = v.bandTarget[b];
     v.t += dt;
     v.level = gainDb;
-    if ((v.released && (gainDb < -90 || v.relT > release * 12)) || (struck && v.t > attack && gainDb < -95)) v.active = false;
+    if ((v.released && (gainDb < -90 || v.relT > release * 12)) || (struck && v.t - dt > attack && gainDb < -95)) v.active = false;
   }
 }
 
