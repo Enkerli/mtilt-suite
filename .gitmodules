@@ -7,6 +7,8 @@
 [submodule "firmware/cardenza-clair/components/CardenzaHAL"]
 	path = firmware/cardenza-clair/components/CardenzaHAL
 	url = https://github.com/203-Systems/CardenzaHAL
+[submodule "firmware/cardenza-cushion/components/CardenzaHAL"]
+	path = firmware/cardenza-cushion/components/CardenzaHAL
 [submodule "firmware/cardenza-consort/components/CardenzaHAL"]
 	path = firmware/cardenza-consort/components/CardenzaHAL
 	url = https://github.com/203-Systems/CardenzaHAL
