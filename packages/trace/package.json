@@ -1,0 +1,16 @@
+{
+  "name": "@enkerli/trace",
+  "version": "0.1.0",
+  "description": "Trace (working name): unquantized pitch curves from recordings. A monophonic tracker that keeps every scoop, glide, vibrato and drift in cents, never snapped to a scale; polyphonic voice splitting comes next",
+  "license": "CC0-1.0",
+  "type": "module",
+  "bin": {
+    "trace": "src/cli.js"
+  },
+  "exports": {
+    ".": "./src/index.js"
+  },
+  "scripts": {
+    "test": "vitest run"
+  }
+}
