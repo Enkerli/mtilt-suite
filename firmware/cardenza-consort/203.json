@@ -1,0 +1,34 @@
+{
+  "format": 1,
+  "name": "Consort",
+  "code": null,
+  "author": "Alex",
+  "summary": "Play a line over chords; it is arranged for a sax soli, a quartet or a choir",
+  "tags": [
+    "instrument",
+    "arranger",
+    "harmony"
+  ],
+  "devices": [
+    "cardenza"
+  ],
+  "source": "https://github.com/Enkerli/mtilt-suite",
+  "license": "GPL-3.0-only",
+  "publish_source": false,
+  "publish": {
+    "channel": "stable",
+    "bins": {
+      "cardenza": "build/consort.bin"
+    },
+    "notes_file": "CHANGELOG.md",
+    "description_file": "docs/description.md",
+    "images": [
+      "docs/screens/1-play.png",
+      "docs/screens/2-take.png",
+      "docs/screens/3-soli.png",
+      "docs/screens/4-quartet.png",
+      "docs/screens/5-choir-kept.png"
+    ],
+    "cover": "docs/cover.png"
+  }
+}
