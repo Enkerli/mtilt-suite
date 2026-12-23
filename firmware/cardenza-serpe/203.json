@@ -21,6 +21,14 @@
       "cardenza": "build/serpe.bin"
     },
     "notes_file": "CHANGELOG.md",
-    "description_file": "docs/description.md"
+    "description_file": "docs/description.md",
+    "images": [
+      "docs/screens/1-lanes.png",
+      "docs/screens/2-typing.png",
+      "docs/screens/3-progressive.png",
+      "docs/screens/4-step-lock.png",
+      "docs/screens/5-barlow.png"
+    ],
+    "cover": "docs/cover.png"
   }
 }
