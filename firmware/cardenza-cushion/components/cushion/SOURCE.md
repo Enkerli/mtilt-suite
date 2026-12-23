@@ -10,7 +10,8 @@ From Vane (https://github.com/Enkerli/Vane, public domain under the Unlicense: `
 Why CushionReverb.h changed: on the ESP32-S3, Vane's header with 16 lines and 48 reflections a side cost about
 10 ms for a 2.9 ms block. Its float unit takes about 5 cycles to hand on a result, and the compiler does not
 reorder around it, so most of the time went to waiting. The changed copy runs the same sums, in other orders and
-side by side. With 16 lines, the tail takes about 1.4 ms on one core and the reflections about 1.8 ms on the other.
+side by side, the reflections a block at a time. With 16 lines, on the Cardenza, the tail takes half of core 1
+(about 1.4 ms a block); everything else, the reflections, the USB and the speaker included, about 38% of core 0.
 
 `tests/cushion_vs_vane.cpp` runs both on a computer:
 

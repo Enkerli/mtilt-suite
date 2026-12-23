@@ -39,9 +39,13 @@
 //     rotations (rcS, rsS), the denormal guard added once, to the transform's first input, which puts it on every
 //     output. The output sums run in two halves.
 //   - MOTION's angles use a short series for sin and cos (fastSin: off by under 4e-7 in -pi..pi), not the library's.
-//   - The early reflections are read grouped by output side, group and source side (Early::off, gn, runs), four
-//     sums side by side, from a pre-delay of exactly the size it needs (Ring: a power of two would double it, too
-//     big for the internal RAM where the reflections' many reads are quick).
+//   - The early reflections are read grouped by output side, group and source side (Early::off, gn, runs), and
+//     summed a block at a time (tapSums): a tap moves one sample a sample, so its share of the whole block is one
+//     run of plain reads along the pre-delay, added in Vane's order (left source's taps, then the right's). The
+//     groups' filters then run sample by sample, as before. The pre-delay is exactly the size it needs (Ring: a
+//     power of two would double it, too big for the internal RAM where the reflections' many reads are quick).
+//   - The losses (coefs) take their exponentials from a short series (fastExp: within 1e-6), a shelf's square root
+//     from half its decibels, and one reciprocal a shelf: the same filters, a third of the cost.
 //   - Per sample, what only changes now and then is computed when it changes: the tail's level (an exp and a square
 //     root, now in the 16-sample control step, where its decay time moves), the input's share in a network (a
 //     cosine, only while a ROOM change hands it over), MIX's two square roots (only while MIX glides; the glide
@@ -53,6 +57,8 @@
 //     (up to 1.5 s of two networks' work, more than a core has); here the old room fades out in 30 ms, its lines are
 //     cleared a few a block, and the new room starts in them. The old tail is cut short instead of ringing out.
 //   - processWet() is gone (the plugin's IR mode uses it; this copy has none).
+//   - kLines and kTaps, the most a design may ask for, are 32 and 64 (Vane: 64 and 128): the state stays small.
+//   - Design::coarseRamp: the losses recomputed every 32 samples while DECAY or SIZE move, each run at its ramp's mean.
 //   - CUSHION_PROF_AT and CUSHION_PROF_ADD, empty unless defined before this header: hooks for a cycle-counting bench.
 #include <algorithm>
 #include <array>
@@ -119,9 +125,9 @@ inline void setAirDecay (Params& p, float seconds)
 // (docs/DESIGN.md has the tables). Set before prepare().
 struct Design
 {
-    int lines = 64;                                 // the network's size: 16, 32 or 64 lines
+    int lines = 64;                                 // the network's size: 16, 32 or 64 lines (Cardenza: 32 at most)
     float lineMinMs = 20.0f, lineMaxMs = 65.0f;     // their lengths at SIZE 0.5 (x 0.6 .. 1.5 over SIZE)
-    int erTaps = 96;                                // the early reflections on each side (8 .. 128)
+    int erTaps = 96;                                // the early reflections on each side (8 .. 128; Cardenza: 64 at most)
     float erEndMs = 90.0f;                          // the last of them at SIZE 1 (25 + (end - 25) x scale)
     float erToLate = 0.0f, directToLate = 1.0f;     // what feeds the tail: the early reflections, the input
     float lateLevel = 3.2f, earlyLevel = 0.5f;      // the tail's and the reflections' levels at their knobs' full
@@ -133,6 +139,11 @@ struct Design
     bool quickRoom = false;
     float quickRoomMs = 30.0f;
     int clearLines = 4;
+    // (Cardenza) while DECAY's times or SIZE's lengths move, the losses are recomputed every 32 samples (Vane: 16)
+    // and reached over 32; in each 16-sample run the filters hold the ramp's mean, then land on its end. Half the
+    // recomputing, and no coefficient written back every sample: a moving knob costs a core about a third more,
+    // not twice as much. Off: Vane's per-sample ramps (tests/cushion_vs_vane.cpp compares both)
+    bool coarseRamp = false;
 };
 
 namespace detail
@@ -324,6 +335,19 @@ inline float fastSin (float x)
 }
 inline float fastCos (float x) { return fastSin (x + 1.57079633f); }
 
+// (Cardenza) e^x for the losses' recomputation (coefs): 2^n x 2^f, n the nearest whole number, f in -1/2..1/2 by
+// its series to f^7 (off by under 1e-6, relative: t rounds). The library's expf: ~150 cycles on the ESP32-S3; this: ~40
+inline float fastExp (float x)
+{
+    const float t = std::clamp (x, -80.0f, 80.0f) * 1.44269504f;                    // log2(e)
+    const int n = (int) (t + (t >= 0 ? 0.5f : -0.5f));
+    const float f = (t - (float) n) * 0.693147181f;                                   // ln 2
+    const float p = 1.0f + f * (1.0f + f * (0.5f + f * (1.66666667e-1f + f * (4.16666667e-2f + f * (8.33333333e-3f
+                    + f * (1.38888889e-3f + f * 1.98412698e-4f))))));
+    union { uint32_t u; float v; } scale { (uint32_t) (n + 127) << 23 };
+    return p * scale.v;
+}
+
 // a one-pole glide's coefficient: a time constant in seconds, for a step taken every `every` samples
 inline float glide (float seconds, float fs, int every = 1)
 {
@@ -432,10 +456,16 @@ private:
 class Reverb
 {
 public:
-    static constexpr int kLines = 64, kTaps = 128, kGroups = 3;   // (the most; the design says how many run)
+    static constexpr int kLines = 32, kTaps = 64, kGroups = 3;    // (the most; the design says how many run. Cardenza: 32
+                                                                   // and 64, not 64 and 128: its state stays in internal RAM)
 
     void setDesign (const Design& d) { design = d; }
     const Design& getDesign() const { return design; }
+    // (Cardenza) where the buffers landed (the firmware reports whether they are in internal RAM or PSRAM)
+    const void* preBuffer (int side) const { return pre[side].buf.data(); }
+    const void* linesBuffer() const { return net[0].lines.buf.data(); }
+    // (Cardenza) the last lateBlock's tail, side 0 or 1 (to keep a copy: see end)
+    const float* tail (int side) const { return side == 0 ? tailL : tailR; }
 
     void prepare (double sampleRate)
     {
@@ -646,6 +676,11 @@ public:
     // the tail: the 16-sample control step, then each network running (two while a ROOM change hands over)
     void lateBlock (int n)
     {
+        // (Cardenza) a network that has rung out is cleared again, a few lines a block: here, on the tail's core,
+        // which has nothing else to do for it (Vane clears them in update(), on the block's)
+        for (auto& nt : net)
+            if (! nt.on && nt.cleared < nLines)
+                for (int i = 0; i < design.clearLines && nt.cleared < nLines; ++i) nt.lines.clear (nt.cleared++);
         // (Cardenza) in runs of up to 16 samples that end on a control step: control() acts only on one, so within
         // a run every line can be read and filtered on its own (its filters in registers), then mixed sample by
         // sample. The same arithmetic in the same order as Vane's sample-by-sample loop.
@@ -675,26 +710,38 @@ public:
     // the reflections, as begin chose them, sample by sample
     void earlyBlock (int n)
     {
+        // (Cardenza) the taps' sums for the whole block first, a tap at a time along the pre-delay (every tap moves
+        // one sample a sample: a run of plain reads, no index to work out), for each set the block uses; then the
+        // groups' filters sample by sample, as before
+        bool used[2] = { false, false };
+        for (int i = 0; i < n; ++i) { used[bSet[i]] = true; if (bFade[i]) used[1 - bSet[i]] = true; }
+        CUSHION_PROF_AT (et);
+        for (int k = 0; k < 2; ++k)
+            if (used[k]) tapSums (es[k], gs[k], n);
+        CUSHION_PROF_AT (eg);
+        CUSHION_PROF_ADD (3, eg - et);
         for (int i = 0; i < n; ++i)
         {
             erGain += kGain * (erGainT - erGain);
             apG += kGain * (apGT - apG);
             for (int g = 0; g < kGroups; ++g) lpA[g] += kGain * (lpAT[g] - lpA[g]);
             float er[2] = { 0, 0 };
-            early (es[bSet[i]], bOld[i], er, bw[i]);
-            if (bFade[i]) early (es[1 - bSet[i]], bNew[i], er, bw[i]);
+            early (es[bSet[i]], bOld[i], er, gs[bSet[i]], i);
+            if (bFade[i]) early (es[1 - bSet[i]], bNew[i], er, gs[1 - bSet[i]], i);
             reflL[i] = erGain * er[0];
             reflR[i] = erGain * er[1];
         }
     }
 
     // the wet (WIDTH and TONE), then MIX and OUTPUT
-    void end (const float* inL, const float* inR, float* outL, float* outR, int n)
+    // (Cardenza) tL, tR: the tail from elsewhere (a copy, while lateBlock already runs the next block's), else its own
+    void end (const float* inL, const float* inR, float* outL, float* outR, int n, const float* tL = nullptr, const float* tR = nullptr)
     {
+        if (tL == nullptr) { tL = tailL; tR = tailR; }
         for (int i = 0; i < n; ++i)
         {
             const float xL = inL[i], xR = inR ? inR[i] : inL[i];
-            float wL = reflL[i] + tailL[i], wR = reflR[i] + tailR[i];
+            float wL = reflL[i] + tL[i], wR = reflR[i] + tR[i];
             colour.process (wL, wR);
             if (mixNow != mixTarget)
             {
@@ -765,6 +812,7 @@ private:
         int rampLeft = 0;
         int fadeLeft = 0, fadeLen = 1;       // ringing out: its output fading
         int cleared = kLines;                // after it stops: how many lines are cleared again
+        bool coefsDue = false;               // (Cardenza) the losses wait for their step (Design::coarseRamp)
     };
     // one set of early reflections and the pre-delay with them
     struct Early
@@ -930,10 +978,7 @@ private:
     // (setParams touches no buffer: a host may call it before prepare)
     void update()
     {
-        // a network that has rung out is cleared again, a few lines a block
-        for (auto& n : net)
-            if (! n.on && n.cleared < nLines)
-                for (int i = 0; i < design.clearLines && n.cleared < nLines; ++i) n.lines.clear (n.cleared++);
+        // (a network that has rung out is cleared again in lateBlock: Cardenza, on the tail's core)
 
         // (Cardenza) ROOM in one network: fade the old room out, clear it, start the new one in its place
         if (design.quickRoom && p.seed != net[cur].seed)
@@ -1019,7 +1064,8 @@ private:
                     for (int k = 0; k < nLines; ++k) far = std::max (far, std::fabs (n.lenTarget[k] - n.lenNow[k]));
                     if (far < 0.01f) { for (int k = 0; k < nLines; ++k) n.lenNow[k] = n.lenTarget[k]; n.gliding = false; }
                 }
-                if (decayMoving || wasGliding || tNowChanged) coefs (n, true);
+                if (decayMoving || wasGliding || tNowChanged) n.coefsDue = true;
+                if (n.coefsDue && (! design.coarseRamp || (tick & 31) == 0)) { coefs (n, true); n.coefsDue = false; }
                 turn (n, true);
             }
             if (tNow[1] != lateTOf) { lateTOf = tNow[1]; lateTNow = design.lateLevel / std::sqrt (std::max (0.2f, std::exp (tNow[1]))); }
@@ -1028,45 +1074,49 @@ private:
         ++tick;
     }
 
-    // w: the pre-delay's write index after this sample went in (both sides share it)
-    void early (Early& e, float weight, float* er, int w)
+    // (Cardenza) each group's sum of taps, for n samples from the block's first (bw[0]: the pre-delay's write
+    // index after it went in), into out[c][g]: in Vane's order (a group's taps from the left source, then the right)
+    void tapSums (const Early& e, float (*out)[kGroups][kMaxBlock], int n)
     {
-        const int size = pre[0].size, top = w - 1;
+        const int size = pre[0].size, top = bw[0] - 1;
         const float* src[2] = { pre[0].buf.data(), pre[1].buf.data() };
-        const auto at = [size] (int i) { return i + ((i >> 31) & size); };
         for (int c = 0; c < 2; ++c)
-        {
-            const int* off = e.off[c];
-            const float* gn = e.gn[c];
-            float gsum[kGroups];
-            CUSHION_PROF_AT (et);
             for (int g = 0; g < kGroups; ++g)
             {
-                float s0 = 0, s1 = 0, s2 = 0, s3 = 0;                            // (four sums side by side)
+                float* acc = out[c][g];
+                std::fill (acc, acc + n, 0.0f);
                 for (int sd = 0; sd < 2; ++sd)
                 {
                     const float* b = src[sd];
-                    int t = e.runs[c][g][sd][0];
-                    const int stop = e.runs[c][g][sd][1];
-                    for (; t + 4 <= stop; t += 4)
+                    for (int t = e.runs[c][g][sd][0], stop = e.runs[c][g][sd][1]; t < stop; ++t)
                     {
-                        const float x0 = b[at (top - off[t])], x1 = b[at (top - off[t + 1])];
-                        const float x2 = b[at (top - off[t + 2])], x3 = b[at (top - off[t + 3])];
-                        s0 += gn[t] * x0; s1 += gn[t + 1] * x1; s2 += gn[t + 2] * x2; s3 += gn[t + 3] * x3;
+                        const float gain = e.gn[c][t];
+                        int p = top - e.off[c][t];
+                        p += (p >> 31) & size;
+                        for (int i = 0; i < n;)
+                        {
+                            const int run = std::min (n - i, size - p);
+                            const float* x = b + p;
+                            float* a = acc + i;
+                            for (int k = 0; k < run; ++k) a[k] += gain * x[k];
+                            i += run;
+                            p = 0;
+                        }
                     }
-                    for (; t < stop; ++t) s0 += gn[t] * b[at (top - off[t])];
                 }
-                gsum[g] = (s0 + s1) + (s2 + s3);
             }
-            CUSHION_PROF_AT (eg);
-            CUSHION_PROF_ADD (3, eg - et);
+    }
+
+    // one sample of a set's reflections, from its groups' sums (tapSums)
+    void early (Early& e, float weight, float* er, float (*sums)[kGroups][kMaxBlock], int i)
+    {
+        for (int c = 0; c < 2; ++c)
             for (int g = 0; g < kGroups; ++g)
             {
-                e.lp[c][g] += lpA[g] * (gsum[g] - e.lp[c][g]);
+                e.lp[c][g] += lpA[g] * (sums[c][g][i] - e.lp[c][g]);
                 e.ap[c][g].g = apG;
                 er[c] += weight * e.ap[c][g].process (e.lp[c][g]);
             }
-        }
     }
 
     // (Cardenza) read every line, take what one pass loses, turn and mix, feed back with the input: len samples
@@ -1079,7 +1129,17 @@ private:
         float* base = n.lines.buf.data();
         const bool glides = n.gliding;
         const int ramp = std::min (n.rampLeft, m);
-        if (glides) { if (ramp > 0) readPairs<true, true> (n, m, ramp); else readPairs<true, false> (n, m, 0); }
+        if (ramp > 0 && design.coarseRamp)
+        {
+            // (Cardenza) the run at the ramp's mean over it, then the ramp's end (Design::coarseRamp)
+            float mean = 0;
+            for (int j = 0; j < m; ++j) mean += (float) std::min (j + 1, ramp);
+            mean /= (float) m;
+            moveLosses (n, mean);
+            if (glides) readPairs<true, false> (n, m, 0); else readPairs<false, false> (n, m, 0);
+            moveLosses (n, (float) ramp - mean);
+        }
+        else if (glides) { if (ramp > 0) readPairs<true, true> (n, m, ramp); else readPairs<true, false> (n, m, 0); }
         else        { if (ramp > 0) readPairs<false, true> (n, m, ramp); else readPairs<false, false> (n, m, 0); }
         n.rampLeft -= ramp;
 
@@ -1136,6 +1196,22 @@ private:
 
     // (Cardenza) a run's reads and filters while no length glides and no loss ramps (nearly always): each line's
     // read point fixed, and four lines side by side, so one line's filters work while another's wait
+    // (Cardenza) the losses moved by `steps` of their ramp at once
+    void moveLosses (Net& n, float steps)
+    {
+        for (int k = 0; k < nLines; ++k)
+        {
+            const float* st = n.step[k];
+            for (int i = 0; i < 3; ++i)
+            {
+                n.att[k][i].b0 += steps * st[3 * i];
+                n.att[k][i].b1 += steps * st[3 * i + 1];
+                n.att[k][i].a1 += steps * st[3 * i + 2];
+            }
+            n.gMid[k] += steps * st[9];
+        }
+    }
+
     template <bool Glide, bool Ramp>
     void readPairs (Net& n, int m, int ramp)
     {
@@ -1210,41 +1286,68 @@ private:
     // its frequency should, whichever lines it lives in (no mode outlasting the rest: no ringing). From the
     // decay times as they now stand (gliding) and the lengths as they now stand (gliding).
     // ramp: reach them over the next 16 samples, a little each sample (the next 16-sample step takes over then)
+    int rampLength() const { return design.coarseRamp ? 32 : 16; }
+
     void coefs (Net& n, bool ramp)
     {
+        // (Cardenza) the same shelves and gains as Vane's, computed with fewer exps, square roots and divisions:
+        // a shelf's sqrt(g) is the exp of half its dB, the three magnitudes at the mids share one square root, each
+        // shelf divides once, the decay times' reciprocals are taken once a call; and fastExp
         CUSHION_PROF_ADD (2, 1);
-        const float tLow = std::exp (tNow[0]), tMid = std::exp (tNow[1]), tHigh = std::exp (tNow[2]), tAir = std::exp (tNow[3]);
         constexpr float kDbToLn = 0.1151292546f;                                 // ln(10) / 20
-        detail::FirstOrder a[3];
+        const float perSample = -60.0f / fs;                                     // a pass's dB: length x this / T60
+        const float cLow = perSample / std::exp (tNow[0]), cMid = perSample / std::exp (tNow[1]);
+        const float cHigh = perSample / std::exp (tNow[2]), cAir = perSample / std::exp (tNow[3]);
+        const float c = midC, s = midS;
+        const float perStep = 1.0f / (float) rampLength();
         for (int k = 0; k < nLines; ++k)
         {
-            const float d = n.lenNow[k] / fs;                                    // seconds a pass
-            const float dbLow = -60.0f * d / tLow, dbMid = -60.0f * d / tMid;
-            const float dbHigh = -60.0f * d / tHigh, dbAir = -60.0f * d / tAir;
-            a[0].lowShelfK (std::exp ((dbLow - dbMid) * kDbToLn), kLowK);
-            a[1].highShelfK (std::exp ((dbHigh - dbMid) * kDbToLn), kHighK);
-            a[2].highShelfK (std::exp ((dbAir - dbHigh) * kDbToLn), kAirK);
+            const float len = n.lenNow[k];                                       // samples a pass
+            const float dbLow = len * cLow, dbMid = len * cMid, dbHigh = len * cHigh, dbAir = len * cAir;
+            float b0[3], b1[3], a1[3];
+            {   // low shelf, gain exp((dbLow - dbMid) k): a = its square root
+                const float a = detail::fastExp (0.5f * (dbLow - dbMid) * kDbToLn), b = 1.0f / a, K = kLowK;
+                const float inv = 1.0f / (1 + b * K);
+                b0[0] = (1 + a * K) * inv; b1[0] = (a * K - 1) * inv; a1[0] = (b * K - 1) * inv;
+            }
+            {   // high shelf
+                const float a = detail::fastExp (0.5f * (dbHigh - dbMid) * kDbToLn), b = 1.0f / a, K = kHighK;
+                const float inv = 1.0f / (b + K);
+                b0[1] = (a + K) * inv; b1[1] = (K - a) * inv; a1[1] = (K - b) * inv;
+            }
+            {   // air shelf
+                const float a = detail::fastExp (0.5f * (dbAir - dbHigh) * kDbToLn), b = 1.0f / a, K = kAirK;
+                const float inv = 1.0f / (b + K);
+                b0[2] = (a + K) * inv; b1[2] = (K - a) * inv; a1[2] = (K - b) * inv;
+            }
             // first-order shelves are gentle: the 2 kHz one still takes a little at 707 Hz (the mids' centre),
             // and DECAY came out ~8% short. The mid gain makes up for what the shelves take there, exactly
-            const float atMid = a[0].magnitudeAt (midC, midS) * a[1].magnitudeAt (midC, midS) * a[2].magnitudeAt (midC, midS);
-            const float g = std::min (0.9999f, std::exp (dbMid * kDbToLn) / atMid);
+            float num = 1, den = 1;
+            for (int i = 0; i < 3; ++i)
+            {
+                const float nr = b0[i] + b1[i] * c, ni = -b1[i] * s, dr = 1 + a1[i] * c, di = -a1[i] * s;
+                num *= nr * nr + ni * ni;
+                den *= dr * dr + di * di;
+            }
+            const float atMid = std::sqrt (num / den);
+            const float g = std::min (0.9999f, detail::fastExp (dbMid * kDbToLn) / atMid);
             auto& at = n.att[k];
             if (! ramp)
             {
-                for (int i = 0; i < 3; ++i) { at[i].b0 = a[i].b0; at[i].b1 = a[i].b1; at[i].a1 = a[i].a1; }
+                for (int i = 0; i < 3; ++i) { at[i].b0 = b0[i]; at[i].b1 = b1[i]; at[i].a1 = a1[i]; }
                 n.gMid[k] = g;
                 continue;
             }
             float* st = n.step[k];
             for (int i = 0; i < 3; ++i)
             {
-                st[3 * i] = (a[i].b0 - at[i].b0) * (1.0f / 16.0f);
-                st[3 * i + 1] = (a[i].b1 - at[i].b1) * (1.0f / 16.0f);
-                st[3 * i + 2] = (a[i].a1 - at[i].a1) * (1.0f / 16.0f);
+                st[3 * i] = (b0[i] - at[i].b0) * perStep;
+                st[3 * i + 1] = (b1[i] - at[i].b1) * perStep;
+                st[3 * i + 2] = (a1[i] - at[i].a1) * perStep;
             }
-            st[9] = (g - n.gMid[k]) * (1.0f / 16.0f);
+            st[9] = (g - n.gMid[k]) * perStep;
         }
-        n.rampLeft = ramp ? 16 : 0;
+        n.rampLeft = ramp ? rampLength() : 0;
     }
 
     // MOTION: the angles (each a rotation: the mixing stays lossless); advance: every 16 samples
@@ -1293,6 +1396,7 @@ private:
     // (Cardenza) a block between its parts: what feeds the tail, the tail, the reflections, and per sample the
     // pre-delay's write index and which reflections play (begin's choice) at what weight
     float runO[kLines * 16] {};             // (Cardenza) a run's lines, read and filtered
+    float gs[2][2][kGroups][kMaxBlock] {};  // (Cardenza) each set's groups' sums of taps, a block of them (tapSums)
     float uL[kMaxBlock] {}, uR[kMaxBlock] {}, tailL[kMaxBlock] {}, tailR[kMaxBlock] {}, reflL[kMaxBlock] {}, reflR[kMaxBlock] {};
     float bOld[kMaxBlock] {}, bNew[kMaxBlock] {};
     int bw[kMaxBlock] {};

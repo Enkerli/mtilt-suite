@@ -123,6 +123,31 @@ int main()
                         ok ? "PASS" : "FAIL");
             failures += !ok;
         }
+    // 1b. the Cardenza's coarse ramps (Design::coarseRamp: the losses every 32 samples, a run at its ramp's mean)
+    //     against Vane's per-sample ramps: close, not the same (within 1e-3 of the peak)
+    {
+        static vane_cushion::Reverb v;
+        static cushion::Reverb c;
+        v = vane_cushion::Reverb();
+        c = cushion::Reverb();
+        vane_cushion::Design dv; dv.lines = 16; dv.erTaps = 48;
+        cushion::Design dc; dc.lines = 16; dc.erTaps = 48; dc.coarseRamp = true;
+        v.setDesign(dv); v.prepare(44100);
+        c.setDesign(dc); c.prepare(44100);
+        vane_cushion::Params pv; cushion::Params pc;
+        const auto a = run(v, pv, 5, true), b = run(c, pc, 5, true);
+        double worst = 0, peak = 0, err = 0, sig = 0;
+        for (size_t i = 0; i < a.size(); ++i)
+        {
+            const double d = (double) a[i] - b[i];
+            worst = std::max(worst, std::fabs(d)); peak = std::max(peak, (double) std::fabs(a[i]));
+            err += d * d; sig += (double) a[i] * a[i];
+        }
+        const bool ok = worst < 1e-3 * peak && std::isfinite(worst);
+        std::printf("coarse ramps, 16 lines, knobs moving: largest difference %.2e (peak %.3f), difference %.0f dB under the sound: %s\n",
+                    worst, peak, 10.0 * std::log10(sig / std::max(err, 1e-30)), ok ? "PASS" : "FAIL");
+        failures += !ok;
+    }
     // 1c. the Cardenza's quick ROOM (one network): as Vane's until the change at 0.7 s; the new room playing the
     //     next burst (1.0 to 1.5 s) as loud as Vane's, within 3 dB
     {
@@ -159,6 +184,5 @@ int main()
     print("Cardenza, 32 lines, 32 taps", measure<cushion::Reverb, cushion::Params, cushion::Design>(32, 32));
     print("Cardenza, 16 lines, 48 taps", measure<cushion::Reverb, cushion::Params, cushion::Design>(16, 48));
     print("Cardenza, 16 lines, 64 taps", measure<cushion::Reverb, cushion::Params, cushion::Design>(16, 64));
-    print("Cardenza, 16 lines, 96 taps", measure<cushion::Reverb, cushion::Params, cushion::Design>(16, 96));
     return failures ? 1 : 0;
 }
