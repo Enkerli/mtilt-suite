@@ -229,7 +229,7 @@ void AudioTask(void*)
             g_sound->host.render(mono, 0, kBlock);
             if (g_driftOn)
             {
-                float p[mg::kMaxParams];
+                mg::real p[mg::kMaxParams];
                 g_drift.step(kBlock / static_cast<float>(kRate), p);
                 g_sound->host.setParams(p);
             }

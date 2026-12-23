@@ -9,10 +9,13 @@ idf_component_register(SRCS "main.cpp"
 
 # The ESP32-S3's FPU is single precision: the engines run in float (MENAGERIE_REAL), Clair too (CLAIR_REAL), their
 # constants too. Wavetables of 1024 samples a cycle (half the page's), and a 1 s made-here sample, for PSRAM's sake.
-target_compile_definitions(${COMPONENT_LIB} PRIVATE MENAGERIE_REAL=float MENAGERIE_TABLE_SIZE=1024
+target_compile_definitions(${COMPONENT_LIB} PRIVATE MENAGERIE_TABLE_SIZE=1024
                            MENAGERIE_FALLBACK_SECONDS=1 CLAIR_REAL=float CLAIR_CONTROL_FRAMES=16)
 target_compile_options(${COMPONENT_LIB} PRIVATE -O3)
 if(NOT CARDENZA_HAL_WEB)
+    # Float on the device only: the headers mix their real with double literals, which -fsingle-precision-constant
+    # makes float here. The browser's build (clang, no such flag) keeps the headers' default, double: the page's own.
+    target_compile_definitions(${COMPONENT_LIB} PRIVATE MENAGERIE_REAL=float)
     # As Clair's firmware: -ffast-math avoids GCC 13.2 (xtensa)'s internal error on Clair.hpp at -O2/-O3.
     target_compile_options(${COMPONENT_LIB} PRIVATE -fsingle-precision-constant -ffast-math)
 endif()
