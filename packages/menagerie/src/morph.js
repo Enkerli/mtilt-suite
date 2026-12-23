@@ -88,15 +88,22 @@ export function morphSeries(plan, steps = 5) {
  * The page moves t with a slider, the mod wheel or breath.
  */
 export class MorphPlayer {
-  constructor(plan, sampleRate, { voices = 6 } = {}) {
-    this.sr = sampleRate; this.plan = plan; this.voices = voices; this.hosts = new Map(); this.t = 0; this.scratch = new Float32Array(128);
+  /** make(engine, sampleRate): what plays each engine (a Host by default; the page's player passes a Player). */
+  constructor(plan, sampleRate, { voices = 6, make = null } = {}) {
+    this.sr = sampleRate; this.plan = plan; this.voices = voices; this.make = make; this.hosts = new Map(); this.t = 0; this.scratch = new Float32Array(128);
+    if (make) for (const s of [plan.a, plan.b]) this.host(s.engine, s.assets);
     this.setT(0);
   }
   host(engineId, assets) {
     let h = this.hosts.get(engineId);
-    if (!h) { h = new Host(getEngine(engineId), this.sr, { voices: this.voices }); if (assets) h.setAssets(assets); this.hosts.set(engineId, h); }
+    if (!h) {
+      h = this.make ? this.make(getEngine(engineId), this.sr) : new Host(getEngine(engineId), this.sr, { voices: this.voices });
+      if (assets) h.setAssets(assets); this.hosts.set(engineId, h);
+    }
     return h;
   }
+  /** MIDI bytes to every engine's player (the caller keeps the mod wheel for the morph's place, if it likes). */
+  midi(bytes) { for (const h of this.hosts.values()) h.midi(bytes); }
   setT(t) {
     this.t = t; this.state = stateAt(this.plan, t);
     for (const s of this.state) this.host(s.engine, s.assets).setParams(s.params);

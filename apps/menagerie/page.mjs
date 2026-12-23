@@ -9,11 +9,17 @@ import { makePreset, inherit } from "../../packages/menagerie/src/preset.js";
 import { describe } from "../../packages/menagerie/src/words.js";
 import { mutate, nextGeneration } from "../../packages/menagerie/src/evolve.js";
 import { stateAt } from "../../packages/menagerie/src/morph.js";
+import { playFor, normalizePlay, normalizeRig } from "../../packages/menagerie/src/play.js";
+import { TUNINGS, builtinTuning, scalaTuning } from "../../packages/menagerie/src/tunings.js";
 
 const $ = (id) => document.getElementById(id);
 let ac = null, port = null, worker = null, chosenAudio = null;
 let current = makePreset({ engine: "fm", params: getEngine("fm").presets.Bell, name: "FM: Bell" });
 let A = null, B = null, plan = null, family = [], octave = 0;
+// the controller's settings (kept in the browser; in the plugin, with the host's project) and the tuning
+let rig = normalizeRig(stored("menagerie.rig")), tuning = { id: "edo12", name: TUNINGS[0].name, pitches: null }, followMts = true;
+function stored(key) { try { return JSON.parse(localStorage.getItem(key) ?? "null") ?? {}; } catch { return {}; } }
+function store(key, v) { try { localStorage.setItem(key, JSON.stringify(v)); } catch { /* the plugin's page keeps nothing here */ } }
 
 // ── Where the sound, the slow work and files come from ────────────────────────
 const browser = {
@@ -42,9 +48,11 @@ function start() {
   starting ??= (async () => {
     port = await env.connect((m) => {
       if (m.t !== undefined) { $("morphT").value = m.t; showT(); }
-      if (m.params) load(makePreset({ engine: current.engine, params: m.params, name: `${current.name.replace(/ \(wandered\)$/, "")} (wandered)`, ...inherit([current]), assets: current.assets, lineage: { op: "drifted", parents: [current.id] } }));
+      if (m.params) load(makePreset({ engine: current.engine, params: m.params, name: `${current.name.replace(/ \(wandered\)$/, "")} (wandered)`, ...inherit([current]), assets: current.assets, play: current.play, lineage: { op: "drifted", parents: [current.id] } }));
     });
     $("start").textContent = "Sound on"; $("start").disabled = true;
+    post({ rig });
+    post({ tuning: { name: tuning.pitches ? tuning.name : "", pitches: tuning.pitches, followMts } });
     send();
     if (env.midi) connectMidi();
   })();
@@ -66,9 +74,9 @@ function fillPresets() {
   $("preset").innerHTML = `<option value="">(defaults)</option>` + Object.keys(e.presets).map((k) => `<option>${k}</option>`).join("");
 }
 function load(preset) {
-  current = preset; plan = null;
+  current = { ...preset, play: playFor(preset) }; plan = null;
   $("engine").value = preset.engine; fillPresets();
-  drawSettings(); words(); send();
+  drawSettings(); words(); showPlay(current.play); send();
 }
 $("engine").onchange = () => { const e = getEngine($("engine").value); load(makePreset({ engine: e.id, params: {}, name: `${e.name}: defaults` })); };
 $("preset").onchange = () => { const e = getEngine($("engine").value), k = $("preset").value; load(makePreset({ engine: e.id, params: e.presets[k] ?? {}, name: `${e.name}: ${k || "defaults"}` })); };
@@ -107,6 +115,62 @@ function drawSettings() {
   box.onchange = () => words();
 }
 const fmt = (v) => (Math.abs(v) >= 100 ? v.toFixed(0) : Math.abs(v) >= 1 ? v.toFixed(2) : v.toFixed(3));
+
+// ── How it plays: the patch's play settings, the controller's, the tuning ────
+const PLAY_RANGES = ["pressTone", "timbreTone", "modWheel", "breathLevel", "breathTone"];
+const cap = (k) => `p${k[0].toUpperCase()}${k.slice(1)}`;
+function showPlay(p) {
+  $("pMode").value = p.mode; $("pVoices").value = p.voices; $("pGlide").value = p.glide; $("pGlideAlways").checked = p.glideAlways;
+  for (const k of PLAY_RANGES) $(cap(k)).value = p[k];
+  playWords(p);
+}
+function playWords(p) {
+  $("pVoicesOut").textContent = p.mode === "poly" ? `${p.voices} at once` : "one at a time";
+  $("pGlideOut").textContent = p.glide > 0 ? `${Math.round(p.glide * 1000)} ms` : "none";
+  $("pVoices").disabled = p.mode !== "poly";
+  $("pVoices").setAttribute("aria-valuetext", $("pVoicesOut").textContent);
+  $("pGlide").setAttribute("aria-valuetext", $("pGlideOut").textContent);
+}
+function readPlay() {
+  const p = { mode: $("pMode").value, voices: Number($("pVoices").value), glide: Number($("pGlide").value), glideAlways: $("pGlideAlways").checked };
+  for (const k of PLAY_RANGES) p[k] = Number($(cap(k)).value);
+  return normalizePlay(p);
+}
+$("playControls").oninput = $("playControls").onchange = () => {
+  current = { ...current, play: readPlay() }; playWords(current.play);
+  post({ play: current.play });
+};
+function showRig() { $("rMpe").checked = rig.mpe; $("rBend").value = rig.bend; $("rMemberBend").value = rig.memberBend; $("rBreath").value = rig.breath; $("rMemberBend").disabled = !rig.mpe; }
+for (const id of ["rMpe", "rBend", "rMemberBend", "rBreath"]) $(id).onchange = () => {
+  rig = normalizeRig({ mpe: $("rMpe").checked, bend: Number($("rBend").value), memberBend: Number($("rMemberBend").value), breath: $("rBreath").value });
+  showRig(); store("menagerie.rig", rig); post({ rig });
+};
+function fillTunings() {
+  $("tuning").innerHTML = TUNINGS.map((t) => `<option value="${t.id}">${t.name}</option>`).join("") + (tuning.id === "scala" ? `<option value="scala">${escapeHtml(tuning.name)}</option>` : "");
+  $("tuning").value = tuning.id;
+}
+const escapeHtml = (x) => String(x).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+function sendTuning() { post({ tuning: { name: tuning.pitches ? tuning.name : "", pitches: tuning.pitches, followMts } }); tuningWords(); }
+let mtsState = null;
+function tuningWords() {
+  const st = mtsState;
+  $("mtsRow").hidden = !st?.mtsAvailable;
+  $("tuningStatus").textContent = st?.mts && followMts
+    ? `Playing the MTS-ESP master's tuning${st.mtsName ? `: ${st.mtsName}` : ""}. Untick to play the one chosen here.`
+    : `Playing ${tuning.pitches ? tuning.name : "twelve equal steps"}.${st?.mtsAvailable ? " No MTS-ESP master is running." : ""}`;
+}
+$("tuning").onchange = () => {
+  if ($("tuning").value === "scala") return;
+  tuning = { id: $("tuning").value, ...builtinTuning($("tuning").value) };
+  fillTunings(); sendTuning();
+};
+const openScala = async (f) => {
+  try { tuning = { id: "scala", ...scalaTuning(await f.text()) }; fillTunings(); sendTuning(); }
+  catch (e) { $("tuningStatus").textContent = `That file didn't read as a Scala tuning: ${e.message}`; }
+};
+$("scala").onchange = () => { const f = $("scala").files[0]; if (f) openScala(f); };
+$("scala").onclick = (e) => { if (env.pickFile) { e.preventDefault(); env.pickFile("*.scl", openScala); } };
+$("followMts").onchange = () => { followMts = $("followMts").checked; sendTuning(); };
 
 // ── Keys, computer keyboard and MIDI ────────────────────────────────────────
 const KEYMAP = { a: 0, w: 1, s: 2, e: 3, d: 4, f: 5, t: 6, g: 7, y: 8, h: 9, u: 10, j: 11, k: 12 };
@@ -264,8 +328,19 @@ $("match").onclick = async () => {
 export function startPage(what = {}) {
   env = { ...browser, ...what };
   fillEngines(); drawSettings(); drawKeys(); words();
+  current = { ...current, play: playFor(current) }; showPlay(current.play); showRig(); fillTunings(); tuningWords();
   return {
     load: (preset) => load(makePreset(preset)),
+    /** The controller's settings and the tuning the session kept (the sound already plays them). */
+    rig(r) { rig = normalizeRig(r); showRig(); },
+    tuning(t) {
+      if (!t) return;
+      followMts = t.followMts !== false; $("followMts").checked = followMts;
+      if (t.pitches) { const known = TUNINGS.find((x) => x.name === t.name); tuning = { id: known ? known.id : "scala", name: t.name || "Tuning", pitches: t.pitches }; }
+      fillTunings(); tuningWords();
+    },
+    /** Which tuning plays (the plugin's menagerieTuningState). */
+    tuningState(st) { mtsState = st; tuningWords(); },
     drift(opts) {
       $("drift").checked = Boolean(opts);
       if (opts) { $("driftWidth").value = opts.width; $("driftRate").value = opts.rate; }

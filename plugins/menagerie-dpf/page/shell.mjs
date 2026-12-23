@@ -64,6 +64,9 @@ export function workletMessages(m) {
   } else if (m.t !== undefined) out.push(["menagerieT", { t: m.t }]);
   if (m.midi) out.push(["menagerieMidi", { bytes: Array.from(m.midi) }]);
   if (m.schedule) out.push(["menagerieSchedule", { events: m.schedule.map((e) => ({ t: e.t, bytes: Array.from(e.midi) })) }]);
+  if (m.play && !m.preset) out.push(["menageriePlay", { play: m.play }]);
+  if (m.rig) out.push(["menagerieRig", { rig: m.rig }]);
+  if (m.tuning !== undefined) out.push(["menagerieTuning", { name: m.tuning?.name ?? "", pitches: m.tuning?.pitches ?? null, followMts: m.tuning?.followMts !== false }]);
   if (m.report) out.push(["menagerieReport", null]);
   if (m.stop) out.push(["menagerieStop", null]);
   return out;

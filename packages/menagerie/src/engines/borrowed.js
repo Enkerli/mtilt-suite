@@ -84,7 +84,9 @@ class StudyVoice {
     this.s.midi([0x90, this.n, Math.max(1, Math.round(vel * 127))]);
   }
   noteOff() { if (this.n >= 0 && this.s.study) this.s.midi([0x80, this.n, 0]); this.on = false; }
-  setExpr(name, v) { if (name === "press") this.s.midi([0xb0, 2, Math.round(v * 127)]); else if (name === "mod") this.s.midi([0xb0, 1, Math.round(v * 127)]); }
+  // pressure swells the study from 0.7 of its loudness to all of it (MenagerieBorrowed.hpp the same): at rest, the
+  // expressive player says "no pressure", which must not silence it
+  setExpr(name, v) { if (name === "press") this.s.midi([0xb0, 2, Math.round((0.7 + 0.3 * v) * 127)]); else if (name === "mod") this.s.midi([0xb0, 1, Math.round(v * 127)]); }
   get active() { return this.on || this.s.voices.some((v) => v.active); }
   render(out, from, to) { if (this.s.study) this.s.render(out, from, to); }
 }

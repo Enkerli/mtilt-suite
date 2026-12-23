@@ -10,6 +10,11 @@
 #include "DistrhoPlugin.hpp"
 #include "DistrhoPluginUtils.hpp"
 
+// Follow an MTS-ESP master's tuning (mts-esp/README.md): the client is compiled in at the end of this file.
+#ifndef MENAGERIE_NO_MTS
+#define MENAGERIE_MTS 1
+#endif
+
 #include "../../../consort-dpf/plugins/Consort/ConsortPage.hpp"
 #include "MenagerieShared.hpp"
 
@@ -52,7 +57,8 @@ protected:
     {
         return "Sixteen synth engines behind one voice: subtractive, FM, additive, wavetable, wavesequence, vector, phase "
                "distortion, wavefolding, formant, Karplus-Strong, modal, waveguide, PCM, granular, Clair and Fieldwork studies. "
-               "Models a recording into presets on each, morphs presets across engines, breeds them and lets them drift.";
+               "Models a recording into presets on each, morphs presets across engines, breeds them and lets them drift. "
+               "Plays them with MPE, breath, legato and glide, in any tuning an MTS-ESP master sets.";
     }
     const char* getMaker() const override { return "Enkerli"; }
     const char* getHomePage() const override { return "https://github.com/Enkerli/mtilt-suite"; }
@@ -236,3 +242,7 @@ Plugin* createPlugin()
 }
 
 END_NAMESPACE_DISTRHO
+
+#ifdef MENAGERIE_MTS
+#include "../../mts-esp/libMTSClient.cpp"
+#endif

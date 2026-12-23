@@ -30,6 +30,34 @@ describe("Menagerie's page in the plugin", () => {
     expect(p.payload.drift).toEqual({ width: 0.2, rate: 0.5 });
     expect(document.getElementById("engine").value).toBe("karplus");
   });
+  it("brings back the session's play settings, controller and tuning, and sends them with the sound", async () => {
+    sent.length = 0;
+    const preset = { format: "menagerie-preset", name: "Kept", engine: "waveguide", params: {}, level: 0, id: "kept2" };
+    const pitches = Array.from({ length: 128 }, (_, k) => k + 0.25);
+    window.__ENKERLI__.receive("menagerieSession", { preset: JSON.stringify(preset), session: { play: { mode: "mono", voices: 1, glide: 0.1 }, rig: { mpe: false, bend: 7, breath: "cc11" }, tuning: { name: "Mine", pitches, followMts: false }, t: 0 } });
+    await new Promise((r) => setTimeout(r, 10));
+    expect(document.getElementById("pMode").value).toBe("mono");
+    expect(document.getElementById("rBend").value).toBe("7");
+    expect(document.getElementById("followMts").checked).toBe(false);
+    const p = wire().find((m) => m.id === "menageriePreset");
+    expect(p.payload.preset.play).toMatchObject({ mode: "mono", glide: 0.1 });
+    window.__ENKERLI__.receive("menagerieTuningState", { mtsAvailable: true, mts: true, mtsName: "Rast", followMts: false, name: "Mine" });
+    expect(document.getElementById("mtsRow").hidden).toBe(false);
+    expect(document.getElementById("tuningStatus").textContent).toMatch(/Mine/);
+    // back to the karplus session for the tests that follow
+    window.__ENKERLI__.receive("menagerieSession", { preset: JSON.stringify({ format: "menagerie-preset", name: "Kept", engine: "karplus", params: { t60: 2 }, level: -3, id: "kept1" }), session: { t: 0 } });
+  });
+  it("sends the patch's play settings, the controller's and a tuning when they change", () => {
+    sent.length = 0;
+    const mode = document.getElementById("pMode"); mode.value = "legato";
+    mode.dispatchEvent(new Event("change", { bubbles: true }));
+    expect(wire().at(-1)).toMatchObject({ id: "menageriePlay", payload: { play: { mode: "legato" } } });
+    const mpe = document.getElementById("rMpe"); mpe.checked = !mpe.checked; mpe.onchange();
+    expect(wire().at(-1).id).toBe("menagerieRig");
+    const t = document.getElementById("tuning"); t.value = "just"; t.onchange();
+    const m = wire().at(-1);
+    expect(m.id).toBe("menagerieTuning"); expect(m.payload.pitches).toHaveLength(128); expect(m.payload.name).toMatch(/Just/);
+  });
   it("sends a setting as new settings, not a new engine", () => {
     sent.length = 0;
     const slider = document.querySelector("#settings input[type=range]");

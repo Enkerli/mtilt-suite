@@ -14,6 +14,10 @@ describe("Menagerie's page and its shell", () => {
     expect(workletMessages({ schedule: [{ t: 0.5, midi: [0x80, 60, 0] }] })[0][1].events[0]).toEqual({ t: 0.5, bytes: [0x80, 60, 0] });
     expect(workletMessages({ report: true })).toEqual([["menagerieReport", null]]);
     expect(workletMessages({ stop: true })).toEqual([["menagerieStop", null]]);
+    expect(workletMessages({ play: { mode: "legato" } })).toEqual([["menageriePlay", { play: { mode: "legato" } }]]);
+    expect(workletMessages({ rig: { mpe: false } })).toEqual([["menagerieRig", { rig: { mpe: false } }]]);
+    expect(workletMessages({ tuning: null })).toEqual([["menagerieTuning", { name: "", pitches: null, followMts: true }]]);
+    expect(workletMessages({ tuning: { name: "J", pitches: [1], followMts: false } })[0][1]).toEqual({ name: "J", pitches: [1], followMts: false });
   });
   it("sends recordings as base64 and brings them back", () => {
     const data = new Float32Array([0, 0.5, -1, 0.25]);
