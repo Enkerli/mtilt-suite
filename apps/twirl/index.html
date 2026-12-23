@@ -8292,7 +8292,7 @@ async function keepTake() {
     if (IN_HOST && window.__twirlKeep) {
       // In the plugin, the take goes straight into Music/MTILT/Takes and the suite library (a web view can't download).
       const r = await keepInPlugin(folderName, id, keepItem({ id, folder: KEEP_FOLDER_MARK, take, notes }), own);
-      if (r.ok && !r.error) toast(`Kept take ${entry.n} · ${fmtTime(secs)}, in ${r.path}`);
+      if (r.ok && !r.error) toast(`Kept take ${entry.n} · ${fmtTime(secs)}, in ${r.path}`, true);   // shown, as a Save dialog would be
       else if (r.ok) toast(`Kept take ${entry.n} in ${r.path}, but ${r.error}`, true);
       else toast(`Take ${entry.n} is in Takes here, but couldn't be saved as files: ${r.error}`, true);
       if (r.ok) t.path = r.path;

@@ -2003,6 +2003,7 @@ describe.skipIf(!browser)("Twirl · inside the plugin (twirl-dpf)", () => {
     expect(JSON.stringify(r.item)).toContain("@@TWIRL_FOLDER@@");                   // the plugin puts the real folder there
     expect(r.path).toBe(`~/Music/MTILT/Takes/Twirl/${r.folder}`);
     expect(r.clicked).toBe(0);                                                      // no download: a web view would drop it
+    expect(await page.textContent("#toast").catch(() => "")).toContain("Kept take 1");   // said on the sheet, not only behind the dot
     expect(errors).toEqual([]);
     await context.close();
   });
