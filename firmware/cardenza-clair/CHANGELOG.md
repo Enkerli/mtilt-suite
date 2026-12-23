@@ -1,0 +1,10 @@
+# Changelog
+
+`203cli publish` takes a version's release notes from its `## <version>` entry here.
+
+## 0.1.0
+
+- Clair's six patches on the Cardenza's speaker: Clearwater, Velvet Current, Ice Lantern, Pocket Wire, Air Choir, Orbit Glass.
+- The keys as an isomorphic grid (a semitone to the right, a fourth up a row; z is C3), with octave shift, sustain and four velocities.
+- USB MIDI in, MPE included; program change 0–5 picks the patch.
+- Ten voices on both cores; the patch, octave and velocity kept on the SD card.

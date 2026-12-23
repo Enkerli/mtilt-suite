@@ -1,0 +1,32 @@
+{
+  "format": 1,
+  "name": "Clair",
+  "code": null,
+  "author": "Alex",
+  "summary": "CC0 FM electric piano: six patches, MPE over USB, an isomorphic key grid",
+  "tags": [
+    "instrument",
+    "synth"
+  ],
+  "devices": [
+    "cardenza"
+  ],
+  "publish_source": false,
+  "publish": {
+    "channel": "stable",
+    "bins": {
+      "cardenza": "build/clair.bin"
+    },
+    "notes_file": "CHANGELOG.md",
+    "description_file": "docs/description.md",
+    "images": [
+      "docs/screens/1-home.png",
+      "docs/screens/2-chord.png",
+      "docs/screens/3-ice-lantern.png",
+      "docs/screens/4-air-choir.png",
+      "docs/screens/5-octave-sustain.png"
+    ]
+  },
+  "license": "CC0-1.0",
+  "source": "https://github.com/Enkerli/mtilt-suite"
+}
