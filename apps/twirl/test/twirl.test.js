@@ -1977,6 +1977,36 @@ describe.skipIf(!browser)("Twirl · inside the plugin (twirl-dpf)", () => {
     await context.close();
   });
 
+  it("Keep hands the take to the plugin, which writes it into Music/MTILT/Takes and the library (no download)", async () => {
+    // The plugin (twirl-dpf's TwirlKeep.hpp) says it can with __twirlKeep, and answers with twirlKept.
+    const init = `(${dpf})(); window.__twirlFiles = {}; window.__twirlKeep = 1;
+      const toHost = window.setState;
+      window.setState = (k, v) => { toHost(k, v); if (k === "keep") setTimeout(() => twirlKept({ ok: true, path: "~/Music/MTILT/Takes/Twirl/" + v.split("\\n")[0], item: "x.json" }), 20); };`;
+    const { page, context, errors } = await openTwirl(browser, { initScript: init });
+    await page.evaluate(() => { setHostSync(false); store.set("twirl:keepReach", "everything"); });
+    await page.waitForFunction(() => nowBeat() > 9.5, null, { timeout: 20_000 });
+    const r = await page.evaluate(async () => {
+      let clicked = 0; const click = HTMLAnchorElement.prototype.click; HTMLAnchorElement.prototype.click = function () { clicked++; };
+      const t = await keepTake();
+      HTMLAnchorElement.prototype.click = click;
+      const m = window.__host.find((x) => x.key === "keep");
+      if (!t || !m) return { t: !!t, m: !!m };
+      const lines = m.value.split("\n");
+      return { path: t.path, folder: lines[0], id: lines[1], item: JSON.parse(lines[2]), files: lines.slice(3).map((l) => l.split(" ").slice(0, -1).join(" ")), clicked,
+        json: JSON.parse(atob(lines.slice(3).find((l) => l.startsWith("take.json ")).split(" ").pop())) };
+    });
+    expect(r.folder).toMatch(/^\d{4}-\d\d-\d\d \d\d-\d\d-\d\d Take 1$/);
+    expect(r.files).toEqual(expect.arrayContaining(["take.json", "take.mid", "flow.json"]));
+    expect(r.json.format).toBe("mtilt-take");
+    expect(r.item.envelope).toBe("enkerli-library-item");
+    expect(r.item.id).toBe(r.id);
+    expect(JSON.stringify(r.item)).toContain("@@TWIRL_FOLDER@@");                   // the plugin puts the real folder there
+    expect(r.path).toBe(`~/Music/MTILT/Takes/Twirl/${r.folder}`);
+    expect(r.clicked).toBe(0);                                                      // no download: a web view would drop it
+    expect(errors).toEqual([]);
+    await context.close();
+  });
+
   it("keeps scenes, My toys and its look in the plugin's shared files, not the web view's storage", async () => {
     // A scene, as one instance saved it (scenes/Scene 1.json), and a setting.
     const a = await openPlugin();
