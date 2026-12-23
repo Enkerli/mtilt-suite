@@ -1,0 +1,6 @@
+# The room's loops (inlined into audio.cpp from CushionReverb.h) run from IRAM: the flash cache would be shared
+# with the lines' PSRAM traffic.
+[mapping:cushion_audio]
+archive: libmain.a
+entries:
+    audio (noflash_text)

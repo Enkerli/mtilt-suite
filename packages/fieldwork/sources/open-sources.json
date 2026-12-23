@@ -1,0 +1,125 @@
+{
+  "format": "fieldwork-sources",
+  "version": 1,
+  "about": "Places to fetch open material from. Each entry says where the licence was read and what it says; the catalogue copies that into every item as evidence. Only add a source after reading its licence file yourself. Note names are checked by ear when fetching: VSCO 2 CE and VCSL mostly name middle C as C3, but VSCO's solo violin names it C4, so each folder is checked on its own.",
+  "sources": [
+    {
+      "id": "vsco2ce",
+      "name": "VS Chamber Orchestra: Community Edition (Versilian Studios)",
+      "url": "https://github.com/sgossner/VSCO-2-CE",
+      "git": "https://github.com/sgossner/VSCO-2-CE",
+      "licence": "CC0-1.0",
+      "evidence": "LICENSE in the repository is the CC0 1.0 Universal text (read 2026-12-23).",
+      "courtesy": "The Readme asks (as a request, not a licence term) that the samples not be sold directly as they are, that improvements stay open, and that Versilian Studios / Sam Gossner and Ivy Audio / Simon Dalzell be credited with a link to the VSCO: CE page.",
+      "credit": "Recorded by Sam Gossner and Simon Dalzell; sample cutting by Elan Hickler (Soundemote).",
+      "instrumentAt": 1,
+      "include": [
+        "Brass/",
+        "Woodwinds/",
+        "Strings/",
+        "Keys/",
+        "Percussion/"
+      ],
+      "suggested": [
+        "Woodwinds/Flute/susNV",
+        "Woodwinds/Clarinet/susLong",
+        "Woodwinds/Oboe/Sus",
+        "Brass/Trumpet/sus",
+        "Strings/Solo Violin/Arco Vib"
+      ]
+    },
+    {
+      "id": "vcsl",
+      "name": "Versilian Community Sample Library",
+      "url": "https://github.com/sgossner/VCSL",
+      "git": "https://github.com/sgossner/VCSL",
+      "licence": "CC0-1.0",
+      "evidence": "LICENSE in the repository is the CC0 1.0 Universal legal code; the README says \"This collection is under a Creative Commons 0 license\" (read 2026-12-23).",
+      "credit": "Versilian Studios LLC.",
+      "instrumentAt": 2,
+      "include": [
+        "Aerophones/",
+        "Chordophones/",
+        "Electrophones/",
+        "Idiophones/",
+        "Membranophones/"
+      ],
+      "suggested": [
+        "Aerophones/Reed Aerophones/Tenor Saxophone/Non-Vibrato",
+        "Aerophones/Edge-blown Aerophones/Baroque Alto Recorder/Sustain",
+        "Aerophones/Free Aerophones/Harmonica-Hohner-Super64/Sustains/Normal"
+      ]
+    },
+    {
+      "id": "akwf",
+      "name": "Adventure Kid Waveforms (AKWF), single cycles",
+      "url": "https://github.com/KristofferKarlAxelEkstrand/AKWF-FREE",
+      "git": "https://github.com/KristofferKarlAxelEkstrand/AKWF-FREE",
+      "licence": "CC0-1.0",
+      "evidence": "LICENSE.md in the repository is the CC0 1.0 Universal text (read 2026-12-23). Only the AKWF folder is taken: the AKWF--… folders are named after other synths and their makers, and the README says nothing about where they came from.",
+      "credit": "Kristoffer Ekstrand (Adventure Kid).",
+      "instrumentAt": 1,
+      "instrumentPrefix": "AKWF_",
+      "include": [
+        "AKWF/"
+      ],
+      "singleCycle": {
+        "length": 600,
+        "sampleRate": 44100
+      },
+      "suggested": [
+        "AKWF/AKWF_flute",
+        "AKWF/AKWF_oboe",
+        "AKWF/AKWF_cello",
+        "AKWF/AKWF_aguitar",
+        "AKWF/AKWF_epiano"
+      ]
+    }
+  ],
+  "elsewhere": [
+    {
+      "name": "Wikimedia Commons",
+      "how": "fieldwork gather commons <Category> (from a Mac: the cloud is refused)",
+      "licences": "per file; only pages marked public domain or CC0 are kept"
+    },
+    {
+      "name": "Freesound",
+      "how": "the Freesound site, filtered to Creative Commons 0; needs a free account and an API key, so only on Alex's word",
+      "licences": "per sound"
+    },
+    {
+      "name": "Musopen",
+      "how": "musopen.org recordings marked Public Domain; download by hand, then fieldwork gather folder with --licence public-domain",
+      "licences": "per recording; some are CC BY or other, which stay private"
+    },
+    {
+      "name": "IMSLP",
+      "how": "scores and recordings marked Public Domain on their page; by hand, then gather folder",
+      "licences": "per file; IMSLP's own PD marks follow Canadian terms"
+    },
+    {
+      "name": "PDMX",
+      "how": "tools/scores in the suite already keeps only the public-domain scores",
+      "licences": "per score"
+    },
+    {
+      "name": "Internet Archive",
+      "how": "a search with licenseurl set to the CC0 or Public Domain Mark address, then gather folder",
+      "licences": "per item, as the uploader stated"
+    }
+  ],
+  "notOpen": [
+    {
+      "name": "NSynth",
+      "why": "CC BY 4.0: credit is a licence term, so it stays private"
+    },
+    {
+      "name": "University of Iowa Musical Instrument Samples",
+      "why": "freely available, but no public-domain or CC0 statement"
+    },
+    {
+      "name": "AKWF--… folders",
+      "why": "named after other synths; their origin isn't stated"
+    }
+  ]
+}
