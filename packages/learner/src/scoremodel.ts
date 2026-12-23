@@ -456,7 +456,13 @@ export function playScoreLines(m: ScoreModel, opts: ScoreLineOptions): ScoreLine
     let pitch = tones.length
       ? (part === "bass" || events.length ? tones.reduce((a, b) => (Math.abs(b - near) < Math.abs(a - near) ? b : a)) : tones[Math.floor(r() * tones.length)]!)
       : center;
-    if (morph && !events.length) pitch = (towardB(start) < 0.5 ? morph.a[0]! : morph.b[0]!).pitch;
+    if (morph && !events.length) {
+      // The take's first note, moved by octaves into this part's range: a high take answered as bass would
+      // otherwise start the line outside it, where no interval is allowed (seen on CC0 scores: pitches past 127).
+      pitch = (towardB(start) < 0.5 ? morph.a[0]! : morph.b[0]!).pitch;
+      while (pitch > high) pitch -= 12;
+      while (pitch < low) pitch += 12;
+    }
     if (events.length && pitch === events[events.length - 1]!.pitch && tones.length > 1) pitch = tones.find((q) => q !== pitch)!;
     let on = start;
     let h: Float64Array = new Float64Array(m.hidden);
