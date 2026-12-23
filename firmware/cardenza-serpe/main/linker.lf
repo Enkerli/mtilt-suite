@@ -1,0 +1,5 @@
+# The drum voices and the sequencer (main.cpp, with DrumSynth.hpp inlined) run from IRAM: no flash cache misses in the audio loop.
+[mapping:serpe_main]
+archive: libmain.a
+entries:
+    * (noflash)
