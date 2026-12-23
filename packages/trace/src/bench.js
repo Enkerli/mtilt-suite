@@ -398,3 +398,46 @@ export function ensemble({ kind = "quartet", sampleRate = 48000, seed = 41, drum
   const chords = spec.chords.map((c, i) => { const o = { t0: t, t1: t + spec.durs[i], name: c.name, midis: c.m }; t += spec.durs[i]; return o; });
   return { x: y, sampleRate, truths, chords, parts };
 }
+
+/**
+ * A score's lines sung or played with a known pitch curve per voice (lines from src/scores.js, lowest first):
+ * real part-writing (crossings, octave doublings, unisons, suspensions, rests) where `ensemble()` has
+ * progressions written for the test. kind "voices" sings each line on its own vowel; "sax" plays them as
+ * reeds; "pluck" plucks them (an accompaniment under a sung line). A note that follows the last without a gap glides into it (legato); a repeated pitch is sung
+ * again. `tempo` stretches time (2 = half as fast). Returns { x, sampleRate, truths, parts }.
+ */
+export function fromScore(ls, { kind = "voices", sampleRate = 48000, seed = 61, tempo = 1, drumsLevel = 0, room = 0 } = {}) {
+  const parts = ls.length;
+  const vowels = [VOWELS.o, VOWELS.a, VOWELS.u, VOWELS.a, VOWELS.i, VOWELS.o];
+  let total = 0;
+  for (const l of ls) for (const n of l.notes) total = Math.max(total, n.t1 * tempo);
+  total += 0.4;
+  const len = Math.ceil(total * sampleRate), x = new Float32Array(len), truths = [];
+  for (let v = 0; v < parts; v++) {
+    const notes = [];
+    let end = 0;
+    for (const n of ls[v].notes) {
+      const t0 = n.t0 * tempo, t1 = n.t1 * tempo, gap = t0 - end, prev = notes.at(-1);
+      if (kind === "pluck") { notes.push({ midi: n.midi, dur: Math.max(0.06, t1 - Math.max(t0, end)), rest: Math.max(0, gap), decay: 1.2 }); end = Math.max(end, t1); continue; }
+      const legato = !!prev && gap < 0.005 && prev.midi !== n.midi;
+      notes.push({
+        midi: n.midi, dur: Math.max(0.06, t1 - Math.max(t0, end)), rest: Math.max(0, gap), legato,
+        glide: legato ? Math.min(0.08, 0.25 * (t1 - t0)) : 0, scoop: legato ? 0 : -30 - 8 * (v % 3),
+        vib: { rate: 4.8 + 0.3 * v, depth: kind === "sax" ? 10 + 3 * v : 15 + 5 * v, delay: 0.25 },
+      });
+      end = Math.max(end, t1);
+    }
+    const pluck = kind === "pluck";
+    const ph = phrase(notes, pluck ? { drift: 1, seed: seed + v, attack: 0.004, release: 0.08 } : { drift: 4, seed: seed + v });
+    const timbre = pluck ? TIMBRES.bass({ pluck: 0.12 }) : kind === "sax" ? TIMBRES.sax() : TIMBRES.voice(() => vowels[v % vowels.length]);
+    const r = render(ph, timbre, pluck ? { sampleRate, B: 0.0001, harmonicDecay: 4, seed: seed + 10 * v } : { sampleRate, breath: kind === "sax" ? -32 : -40, seed: seed + 10 * v });
+    for (let i = 0; i < Math.min(len, r.x.length); i++) x[i] += r.x[i] * (v === 0 ? 0.9 : 0.72);
+    truths.push(r.truth);
+  }
+  let peak = 0; for (const s of x) peak = Math.max(peak, Math.abs(s));
+  for (let i = 0; i < len; i++) x[i] *= 0.5 / (peak || 1);
+  let y = x;
+  if (drumsLevel > 0) y = mix(y, drums(total, { sampleRate, bpm: 96 }), drumsLevel);
+  if (room > 0) y = addRoom(y, sampleRate, { wet: room });
+  return { x: y, sampleRate, truths, parts };
+}
