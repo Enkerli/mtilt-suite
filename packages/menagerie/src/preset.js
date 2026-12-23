@@ -17,6 +17,7 @@
  * and how (matched, morphed, bred, mutated, drifted), so a family of sounds
  * can be traced back to the recordings that started it.
  */
+import { normalizePlay } from "./play.js";
 import { fill, renderNotes } from "./engine.js";
 import { getEngine } from "./engines/index.js";
 
@@ -42,6 +43,8 @@ export function makePreset(x) {
     sources, lineage: x.lineage ?? { op: "made", parents: [] },
     level: x.level ?? levelFor(engine, fill(engine, x.params), x.assets),
     fit: x.fit ?? null, assets: x.assets ?? null, rating: x.rating ?? {},
+    // how it plays (play.js), when it says: voices, mode, glide, what pressure and breath do
+    ...(x.play ? { play: normalizePlay(x.play) } : {}),
     createdAt: x.createdAt ?? new Date().toISOString(),
   };
 }

@@ -42,7 +42,7 @@
 <header>
   <h1>Menagerie</h1>
   <p>Sixteen ways of making a sound, one keyboard. Model a recording into presets on every engine, morph from any sound to any other (even across engines), breed the ones you like, or let a held sound wander. Working name.</p>
-  <p class="note">Keys: <kbd>A</kbd> to <kbd>K</kbd> play, <kbd>W E T Y U</kbd> the black keys, <kbd>Z</kbd> and <kbd>X</kbd> move an octave. A MIDI keyboard works too (Brave or another Chromium browser); its mod wheel moves a morph.</p>
+  <p class="note">Keys: <kbd>A</kbd> to <kbd>K</kbd> play, <kbd>W E T Y U</kbd> the black keys, <kbd>Z</kbd> and <kbd>X</kbd> move an octave. A MIDI keyboard works too (Brave or another Chromium browser): MPE, breath (CC2), the sustain pedal and the mod wheel, which moves a morph.</p>
 </header>
 <main>
   <section aria-labelledby="h-play">
@@ -63,6 +63,46 @@
     <div class="keys" id="keys" role="group" aria-label="On-screen keyboard"></div>
     <p class="note" id="about"></p>
     <p class="note" id="midiStatus"></p>
+  </section>
+
+  <section aria-labelledby="h-perform">
+    <h2 id="h-perform">How it plays</h2>
+    <p class="note">Each preset comes with its own way of playing, kept when you save it. Your controller's settings stay when the preset changes.</p>
+    <h3>This sound</h3>
+    <div class="controls" id="playControls">
+      <label>Mode <select id="pMode">
+        <option value="poly">Poly: every key its own note</option>
+        <option value="mono">Mono: one note, each key strikes</option>
+        <option value="legato">Legato: one note, overlapping keys slur</option>
+      </select></label>
+      <label>Voices <input type="range" id="pVoices" min="1" max="16" step="1"><small id="pVoicesOut"></small></label>
+      <label>Glide <input type="range" id="pGlide" min="0" max="0.5" step="0.005"><small id="pGlideOut"></small></label>
+      <label><span><input type="checkbox" id="pGlideAlways"> Glide on every note, not only when keys overlap</span></label>
+      <label>Pressure opens the sound <input type="range" id="pPressTone" min="0" max="1" step="0.01"><small>not at all · fully</small></label>
+      <label>Slide (CC74) moves it <input type="range" id="pTimbreTone" min="0" max="1" step="0.01"><small>not at all · fully</small></label>
+      <label>Mod wheel moves it <input type="range" id="pModWheel" min="0" max="1" step="0.01"><small>not at all · fully</small></label>
+      <label>Breath sets the loudness <input type="range" id="pBreathLevel" min="0" max="1" step="0.01"><small>not at all · no breath, no sound</small></label>
+      <label>Breath opens the sound <input type="range" id="pBreathTone" min="0" max="1" step="0.01"><small>not at all · fully</small></label>
+    </div>
+    <h3>Your controller</h3>
+    <div class="controls">
+      <label><span><input type="checkbox" id="rMpe"> MPE: a note on each of channels 2 to 16</span></label>
+      <label>Bend range, in semitones <input type="number" id="rBend" min="0" max="96" step="1"></label>
+      <label>MPE notes' bend range <input type="number" id="rMemberBend" min="0" max="96" step="1"></label>
+      <label>Breath comes from <select id="rBreath">
+        <option value="cc2">CC2, breath (with CC34 for fine steps, as Flue sends it)</option>
+        <option value="cc11">CC11, expression</option>
+        <option value="pressure">Channel pressure</option>
+        <option value="off">No breath controller</option>
+      </select></label>
+    </div>
+    <h3>Tuning</h3>
+    <div class="row">
+      <label>Tuning <select id="tuning"></select></label>
+      <label>Open a Scala file <input type="file" id="scala" accept=".scl"></label>
+      <label id="mtsRow" hidden><input type="checkbox" id="followMts" checked> Follow an MTS-ESP master when one is running</label>
+    </div>
+    <p class="note" id="tuningStatus" aria-live="polite"></p>
   </section>
 
   <section aria-labelledby="h-settings">

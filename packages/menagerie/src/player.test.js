@@ -10,6 +10,7 @@ import { fill } from "./engine.js";
 import { Player, renderPlayed, CONTROL } from "./player.js";
 import { normalizePlay, normalizeRig, playFor, playForTable, MODES, BREATH_FROM } from "./play.js";
 import { MorphPlayer } from "./morph.js";
+import { TUNINGS, builtinTuning, parseScala, scalaTuning, scaleTable } from "./tunings.js";
 
 const RATE = 44100;
 const rms = (x, a = 0, b = x.length) => { let s = 0; for (let i = a; i < b; i++) s += x[i] * x[i]; return Math.sqrt(s / Math.max(1, b - a)); };
@@ -129,6 +130,25 @@ describe("the player", () => {
     m.setT(0.25); m.midi([0x91, 60, 100]);
     const out = new Float32Array(4096); m.render(out, 0, out.length);
     expect(rms(out)).toBeGreaterThan(0.01);
+  });
+});
+
+describe("tunings", () => {
+  it("keep middle C where it is and spread other scales one degree a key", () => {
+    expect(builtinTuning("edo12").pitches).toBeNull();
+    const just = builtinTuning("just").pitches;
+    expect(just[60]).toBe(60); expect(just[64]).toBeCloseTo(63.8631, 4); expect(just[72]).toBe(72); expect(just[48]).toBe(48);
+    const e19 = builtinTuning("edo19").pitches;
+    expect(e19[79]).toBeCloseTo(72, 9); expect(e19[61]).toBeCloseTo(60 + 12 / 19, 9);
+    expect(TUNINGS.every((t) => !t.degrees || scaleTable(t).length === 128)).toBe(true);
+  });
+  it("read a Scala file: comments, cents, ratios and the period", () => {
+    const scl = "! meantone.scl\n!\nA small scale\n 3\n!\n 386.3137\n 3/2\n 2\n";
+    const s = parseScala(scl);
+    expect(s.name).toBe("A small scale"); expect(s.degrees.length).toBe(3); expect(s.degrees[2]).toBeCloseTo(701.955, 3); expect(s.period).toBeCloseTo(1200, 9);
+    const t = scalaTuning(scl).pitches;
+    expect(t[63]).toBeCloseTo(72, 9); expect(t[61]).toBeCloseTo(63.863137, 6);
+    expect(() => parseScala("hello")).toThrow(); expect(() => parseScala("x\n3\n100.0\n")).toThrow();
   });
 });
 

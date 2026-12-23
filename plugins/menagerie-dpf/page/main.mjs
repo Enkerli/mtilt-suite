@@ -17,6 +17,7 @@ shell.on("fileOpened", (p) => {
 
 let hear = () => {};
 shell.on("menagerieT", (p) => hear({ t: p.t }));
+shell.on("menagerieTuningState", (p) => page.tuningState(p));
 shell.on("menagerieWandered", (p) => hear({ params: p.params }));
 
 const page = startPage({
@@ -50,7 +51,10 @@ if (saveButton) saveButton.textContent = "Save preset…";
 shell.on("menagerieSession", (p) => {
   const session = p.session || {};
   page.drift(session.drift || null);
-  if (typeof p.preset === "string" && p.preset) { try { page.load(unwirePreset(JSON.parse(p.preset))); } catch { /* not a preset: leave the page as it is */ } }
+  if (session.rig) page.rig(session.rig);
+  if (session.tuning) page.tuning(session.tuning);
+  // the session's play settings are the preset's from now on (the page sends them with it)
+  if (typeof p.preset === "string" && p.preset) { try { page.load({ ...unwirePreset(JSON.parse(p.preset)), ...(session.play ? { play: session.play } : {}) }); } catch { /* not a preset: leave the page as it is */ } }
   if (session.plan) page.morph({ ...session.plan, a: unwirePreset(session.plan.a), b: unwirePreset(session.plan.b), ...(session.plan.bridge ? { bridge: unwirePreset(session.plan.bridge) } : {}) }, session.t ?? 0);
   else page.start();
 });
