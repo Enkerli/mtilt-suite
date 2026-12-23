@@ -4,3 +4,6 @@
 [submodule "plugins/enkerli-dpf"]
 	path = plugins/enkerli-dpf
 	url = https://github.com/Enkerli/enkerli-dpf
+[submodule "firmware/cardenza-clair/components/CardenzaHAL"]
+	path = firmware/cardenza-clair/components/CardenzaHAL
+	url = https://github.com/203-Systems/CardenzaHAL
