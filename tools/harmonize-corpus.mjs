@@ -27,7 +27,7 @@
  * folder of MIDI files with CORPUS_MIDI (the Mutopia set: node tools/test-corpus.mjs fetch mutopia-cc0).
  * HARMONIZE_OUT=build/harmonized keeps the WAV and MIDI files; docs/STRESS_TESTS.md has the results.
  */
-import { readFileSync, writeFileSync, mkdirSync, existsSync, statSync } from "node:fs";
+import { readFileSync, writeFileSync, mkdirSync, existsSync, statSync, rmSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -220,14 +220,16 @@ export function windcorePlayer({ out = join(root, "build/windcore-play") } = {})
   } catch { return null; }
 }
 
-/** Every part through WindCore, then mixed: { mix, sampleRate, stems } (Float32Arrays). `dir` keeps the note files and stems. */
-export function renderParts(parts, { player, secondsPerQuarter, dir }) {
+/** Every part through WindCore, then mixed: { mix, sampleRate, stems } (Float32Arrays). `dir` keeps the note files, and the stems' WAVs with keepStems. */
+export function renderParts(parts, { player, secondsPerQuarter, dir, keepStems = false }) {
   mkdirSync(dir, { recursive: true });
   const stems = parts.map((part, place) => {
     const txt = join(dir, `${place}-${part.id}.txt`), wav = join(dir, `${place}-${part.id}.wav`);
     writeFileSync(txt, windcoreNotes(part, { secondsPerQuarter, place, parts: parts.length }));
     execFileSync(player, [txt, wav], { stdio: "pipe" });
-    return readWav(readFileSync(wav)).channels[0];
+    const x = readWav(readFileSync(wav)).channels[0];
+    if (!keepStems) rmSync(wav);
+    return x;
   });
   const n = Math.max(...stems.map((x) => x.length)), mix = new Float32Array(n);
   for (const x of stems) for (let i = 0; i < x.length; i++) mix[i] += x[i];
