@@ -158,10 +158,77 @@ chord names hold three times out of four or better. Tallis is harder than Bach b
 sit within a few notes of each other and cross, and the voices are kept in register order. Five voices from
 real writing are where the sax section was: about half. Score in hand, these are the cases to work on.
 
+### Real instruments, and a judge trained on open scores
+
+`src/sampled.js` plays score lines on real recorded instruments, VCSL's CC0 notes: a Steinway B, a tenor
+saxophone and a saxello. Each recorded note is traced alone first (the mono tracker is within a cent or two
+on such notes), so its own pitch curve, vibrato and drift included, is the truth; a score's note is played
+from the nearest recorded note, resampled by the small ratio between them, and its truth is that note's curve
+times the same ratio. The sound is a real reed's and a real piano's strings, inharmonicity and all.
+
+`tools/poly-eval.mjs` scores the ensemble tracker on 20 pieces of material, each voice against its truth:
+the corpus's five CC0 scores (four SATB, Gibbons's five parts) sung by the synthetic choir, on the Steinway
+and on the saxophones; rich piano chords, four and five notes; a five-part sax soli; and the benchmark's
+quartet and sax section. `--record` keeps the scores in `packages/trace/eval/poly-scores.json` and adds a line
+to `eval/history.jsonl`; `poly-eval.test.js` fails if the quick items (material in the repository) drop more
+than 5 points below what was recorded.
+
+What it showed: the lines found hold the right pitches 70 to 96% of the time, but voices were handed the
+wrong ones, mostly a reed's leftover harmonics (three and five times a lower voice's pitch) above the real
+top voice. Rules that set those aside also set aside a choir's real twelfths, so each candidate is now judged
+by a small network (`src/candmodel.js`, 30 numbers per pitch per moment, one hidden layer) trained by
+`tools/train-cands.mjs` on 111 other CC0 Mutopia pieces, each sung, played on the Steinway and on the saxes
+(about a million examples; the evaluation's pieces left out). Held-out accuracy 85%.
+
+| Over the 20 pieces | Within 50 cents | Within 10 cents | Weakest voice | Chord names | Voicings |
+|---|---|---|---|---|---|
+| Rules only | 58% | 45% | 45% | 57% | 30% |
+| With the trained judge | 63% | 49% | 48% | 69% | 34% |
+
+Where it helped most: chorales on real saxophones (O Haupt 43 to 70% within 50, Tallis 46 to 73, chord names
+52–58 to 88%), the chorales on the Steinway (58–66 to 71–73), BWV 269 sung (85 to 92, every chord named).
+Where it lost: held block chords, the five-note piano chords (42 to 31) and the five-part sax soli (18 to
+15), which the training music, all moving counterpoint, didn't have. The same instruments' timbres are in
+training and evaluation (different music), so the numbers say more about part-writing than about new
+instruments.
+
+Run it: `node tools/test-corpus.mjs fetch mutopia-cc0`, VCSL from Fieldwork's fetch (or `VCSL_DIR`), then
+`node packages/trace/tools/poly-eval.mjs` (about 8 minutes), `train-cands.mjs collect --pieces 120` and
+`train-cands.mjs train` to train again.
+
+### Training rounds
+
+One command runs a whole round, on any machine with Node and git (no GPU, no cloud service):
+
+```sh
+node packages/trace/tools/train-round.mjs --pieces 40 --jobs 4 --commit
+```
+
+It fetches what it needs if it isn't there (the Mutopia CC0 scores; VCSL's CC0 notes, as a sparse clone of
+only the folders used, into `build/vcsl`), plays `--pieces` more CC0 pieces not played before, five ways each
+(sung, Steinway, saxophones, and the piece's own chords held on the Steinway and the saxes), `--jobs` at a time,
+trains a new judge on everything gathered so far (`build/trace-cands/`, kept between rounds), scores it on the
+20 evaluation pieces and keeps it only if it does better: the mean of within 50 cents, within 10, chord names
+and voicings rises, and within 50 cents doesn't fall. A kept judge replaces `src/models/cands.js` and the
+recorded scores; `--commit` commits them on the branch checked out, `--push` pushes too. Every round, kept or
+not, is a line in `build/trace-rounds/rounds.jsonl` and a `report.md` in its own folder. Exit code 0 kept, 3
+not better, 1 failed. A round of 40 pieces takes about half an hour on four cores; the folder grows by about
+5 MB per 40 pieces.
+
+On a machine kept for it, from cron: a checkout outside a folder macOS protects (such as Documents), on a branch
+of its own (`git switch -C trace/rounds origin/trace/real-poly`, then `git push -u origin trace/rounds` once), with
+git able to push for `--push`:
+
+```sh
+# every Sunday at 3:00; cron doesn't know where node is, so its full path is written in
+( crontab -l 2>/dev/null; echo "0 3 * * 0 cd $HOME/mtilt-suite && $(command -v node) packages/trace/tools/train-round.mjs --pieces 40 --jobs 4 --commit --push >> build/trace-rounds/cron.log 2>&1" ) | crontab -
+```
+
 ### What it hasn't heard yet
 
 No recording of a real solo voice or vocal ensemble with a known pitch curve: none that is public domain or
-CC0 was found (Dagstuhl ChoirSet and VocalSet are CC BY). The test corpus lists public-domain recordings to
+CC0 was found (Dagstuhl ChoirSet and VocalSet are CC BY, and their host, Zenodo, can't be reached from the
+cloud setup). The test corpus lists public-domain recordings to
 listen to and trace without a known answer, fetched on a Mac (`node tools/test-corpus.mjs fetch --mac`): the
 U.S. Navy Band Sea Chanters singing *Eternal Father* a cappella (a modern, clean choir), the Peerless and
 Columbia quartets (1914, 1905), the Six Brown Brothers' saxophone sextet (1914), the U.S. Army Chorus, and an
