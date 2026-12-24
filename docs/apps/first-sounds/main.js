@@ -307,7 +307,8 @@ function pointerEnd(e) {
       const mid = d.loop.pts[Math.floor(d.loop.pts.length / 2)];
       caption(t("loopMoved", { band: t("b_" + band(mid.y + d.loop.dy)) }), true);
       sheet.done.add(3); save(); renderCoach();
-    } else if (!d.held || !d.moved) {
+    } else if (!d.held) {
+      // a quick tap on a loop quiets it or wakes it; a hold that didn't move only picks it
       d.loop.muted = !d.loop.muted;
       caption(d.loop.muted ? t("loopQuiet") : t("loopAwake"), true);
       sheet.done.add(3); save(); renderCoach();
