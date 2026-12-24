@@ -11,7 +11,7 @@ static int gChecks = 0, gFailures = 0;
 
 int main()
 {
-    using takeplayer::HeardNotes;
+    using practise::HeardNotes;
     {
         HeardNotes h;
         CHECK(h.drainJson().empty(), "nothing heard yet");

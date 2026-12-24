@@ -24,6 +24,12 @@ describe("lines from a score", () => {
     const med = (l) => l.notes.map((n) => n.midi).sort((a, b) => a - b)[l.notes.length >> 1];
     for (let i = 1; i < 4; i++) expect(med(ls[i])).toBeGreaterThan(med(ls[i - 1]));
   });
+  it("reads the first time and key signatures", () => {
+    const morley = readScoreMidi(corpus("morley-o-mistress-mine.mid"));
+    expect(morley.meter).toEqual({ num: 3, den: 4, quarters: 3 });
+    expect(morley.key).toEqual({ sharps: 1, minor: false });
+    expect(readScoreMidi(corpus("bach-o-haupt-voll-blut.mid")).key).toEqual({ sharps: -1, minor: true });
+  });
   it("five parts: Gibbons, The Silver Swan", () => {
     expect(lines(readScoreMidi(corpus("gibbons-the-silver-swan.mid"))).length).toBe(5);
   });

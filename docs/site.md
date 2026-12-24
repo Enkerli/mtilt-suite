@@ -17,8 +17,10 @@ description: Free tools for playing with music, most of them public domain: brea
 
 <!-- nav -->
 brand: MTILT
+link: First sounds -> apps/first-sounds/
 link: Tools -> #wind
 link: Download -> #download
+link: Cardenza -> cardenza.html
 link: Start here -> doc.html?p=suite-guide
 link: The story -> doc.html?p=the-story
 link: Where they run -> doc.html?p=platforms
@@ -28,9 +30,11 @@ link: GitHub -> https://github.com/Enkerli/mtilt-suite
 <!-- hero -->
 eyebrow: MTILT · Music Tech: Inclusive Learning & Teaching
 heading: Play **with** music using free, open tools. Explore breath, gesture, rhythms, chords, tunings, and expressive sounds
-cta: [Read the story →](doc.html?p=the-story) primary
+cta: [New here? Make your first sounds →](apps/first-sounds/) primary
+cta: [Read the story](doc.html?p=the-story)
 cta: [Browse the tools](#wind)
 cta: [Where each tool runs](doc.html?p=platforms)
+cta: [Apps for the Cardenza](cardenza.html)
 
 Playing *with* music is a unique experience. It’s about trying things, listening in new ways, noticing what you can’t really describe.
 MTILT starts from what you hear and do, and explains after. It doesn’t take staff notation as the shape of music, or the piano keyboard as the shape of pitch.
@@ -90,7 +94,7 @@ Short recordings made with these tools: the notes and the breath that were playe
 <!-- thread rhythm -->
 Rhythm and grooves
 Patterns you can type or tap in, and grooves that learn from what you play.
-flow: **Serpe** types or hears rhythms in UPI (the notation the FM-1’s arpeggiator reads) → **GloriArp** learns a groove from your playing and plays it over new chords, drums on channel 10
+flow: **Serpe** types or hears rhythms in UPI (the notation the FM-1’s arpeggiator reads) → **GloriArp** learns a groove from your playing and plays it over new chords, drums on channel 10 → **Practise** plays along with you, or trades phrases with you over a chart
 
 <!-- card serpe link=apps/serpe/ runs=web,mac,ipad,linux,windows,module,cli -->
 Serpe
@@ -99,6 +103,10 @@ Explore rhythmic patterns and morph them: type them in UPI, or tap them in and l
 <!-- card gloriarp link=https://github.com/Enkerli/mtilt-suite/blob/main/docs/GLORIARP.md kind=plugin runs=mac,ipad,linux,module,cli -->
 GloriArp
 Learns a pattern from what you play (comping, bass, melody or drums) and plays new takes of it over any chords. Or replays the bars just heard, or a saved style. Tap to play memorized chords from pads; a chord on the chord channel switches the groove at once.
+
+<!-- card practise link=apps/practise/ docs=practise runs=web,mac,ipad,linux,windows -->
+Practise
+A practice partner. Play a line, a bass line, comping or a groove along with it, or trade phrases with a partner that answers what you play, from a starter, a chart you write, one of your takes or a MIDI file. Nothing is scored: what you play is kept as you played it, and the line can follow you.
 
 <!-- thread chords -->
 Chords to a section
@@ -133,6 +141,10 @@ Put the modules you want on one page and wire them: a progression into GloriArp 
 <!-- card library link=doc.html?p=library-guide kind=page docs=https://github.com/Enkerli/mtilt-suite/blob/main/docs/LIBRARY_SPEC.md runs=mac,ipad,linux,windows,cli -->
 The shared library
 One folder every piece reads and writes: takes, progressions, styles, your choices. Shared between the apps on an iPad, mirrored between devices through iCloud Drive, movable to another drive. Nothing is ever written over; edits and the trash are notes kept beside each item.
+
+<!-- card cardenza link=cardenza.html kind=page runs=cardenza -->
+Apps for the Cardenza
+Eleven pieces of the suite on 203 Systems’ pocket synth, with its keys, screen and speaker: Clair, Menagerie, Vane, Cushion, GloriArp, Serpe, ProgGenie, Consort, PitchFold, Exquisite Fingerings and the Take Player. Each shares its sound or its logic with the piece on your computer; install them over USB, or try them in the browser first.
 
 <!-- download id=download base=https://mtilt.ca/downloads/ -->
 Download and install
@@ -245,6 +257,10 @@ Four public-domain tunes arranged for saxes, a barbershop quartet and a choir, a
 Chords for a Melody
 A melody in, chords suggested under it in versions, contemporary (colour, Lydian) or functional, each chord with its reasons; the one you pick goes to the arranger.
 
+<!-- doclink practise page=practise -->
+Practise: a Practice Partner
+Play along with a line, or trade phrases with a partner that answers what you play: how it plays, why nothing is scored, and what isn't done yet.
+
 <!-- docgroup -->
 Plans, people and tests
 
@@ -271,6 +287,61 @@ The research before the plan: small learners, one per musical dimension, taught 
 <!-- doclink architecture page=architecture -->
 Architecture
 The code: data model, theory modules, the three runtimes.
+
+<!-- cardenza base=https://stage.203.io/ profile=u/pke9ngqd guide=https://cardenza.203.io/ -->
+<!-- THE CARDENZA PAGE (docs/cardenza.html). The intro and groups are here, in
+     English and French (keys ending in _fr). Each `port` block is one card:
+     its name, summary, description, version, licence, community code and
+     screens come from docs/cardenza/<id>/ (copied from the firmware's own 203
+     store listing by tools/sync-cardenza.mjs), its French text from
+     docs/cardenza/<id>/description.fr.md. Attributes: icon= (assets/icons/),
+     suite= (the piece on this site), branch= (when its firmware isn't on main yet; none now).
+     {n} is the number of ports. This note sits inside the block so the doclink above keeps only its own lines. -->
+
+title: MTILT on the Cardenza
+title_fr: MTILT sur le Cardenza
+eyebrow: MTILT · On the Cardenza
+eyebrow_fr: MTILT · Sur le Cardenza
+heading: Suite pieces you can carry: **{n} apps** for 203 Systems’ Cardenza
+heading_fr: Des pièces de la suite à emporter : **{n} applications** pour le Cardenza de 203 Systems
+lede: The Cardenza is a pocket synth with a keyboard, a screen and a speaker. These apps put pieces of the MTILT suite on it, each one sharing its sound or its logic with the piece on your computer. All of them are published in the 203 community, where you install them over USB from the 203 Launcher or try them first in the browser.
+lede_fr: Le Cardenza est un synthé de poche avec un clavier, un écran et un haut-parleur. Ces applications y mettent des pièces de la suite MTILT, chacune partageant son son ou sa logique avec la pièce sur votre ordinateur. Elles sont toutes publiées dans la communauté 203, où vous les installez par USB depuis le 203 Launcher ou les essayez d’abord dans le navigateur.
+cta: All {n} on 203 ↗
+cta_fr: Les {n} sur 203 ↗
+guide: What is the Cardenza? ↗
+guide_fr: Qu’est-ce que le Cardenza? ↗
+back: ← Back to the tools
+back_fr: ← Retour aux outils
+note: **Installing.** Each card’s first button opens the app’s page in the 203 community. There, **Install over USB** puts it on a Cardenza connected to the computer, and **Play in the simulator** runs it in the browser with no device. The 203 site may ask you to sign in to install. Version, licence and community code are those of the published listing; the code finds the app by name in the 203 Launcher’s store.
+note_fr: **Pour installer.** Le premier bouton de chaque carte ouvre la page de l’application dans la communauté 203. De là, **Install over USB** l’installe sur un Cardenza branché à l’ordinateur, et **Play in the simulator** la fait tourner dans le navigateur, sans appareil. Le site de 203 peut vous demander de vous connecter pour installer. La version, la licence et le code communautaire sont ceux de la fiche publiée; le code retrouve l’application dans la boutique du 203 Launcher.
+not: Not made or endorsed by 203 Systems. Cardenza is theirs.
+not_fr: Ni fait ni approuvé par 203 Systems. Cardenza leur appartient.
+
+<!-- cgroup sounds -->
+en: Sounds to play | Synths and a room, from the suite’s own engines.
+fr: Des sons à jouer | Des synthés et une salle, tirés des moteurs mêmes de la suite.
+
+<!-- port clair -->
+<!-- port menagerie icon=menagerie -->
+<!-- port vane icon=vane suite=apps/vane/ -->
+<!-- port cushion icon=cushion suite=index.html#wind -->
+
+<!-- cgroup patterns -->
+en: Rhythm, chords and parts | Patterns that learn, grow and harmonize, with every note out over USB MIDI.
+fr: Rythmes, accords et parties | Des motifs qui apprennent, grandissent et harmonisent, chaque note sortant en MIDI USB.
+
+<!-- port gloriarp icon=gloriarp suite=index.html#rhythm -->
+<!-- port serpe icon=serpe suite=apps/serpe/ -->
+<!-- port proggenie icon=proggenie suite=apps/proggenie/ -->
+<!-- port consort icon=arranger suite=apps/arranger/ -->
+<!-- port pitchfold icon=pitchfold suite=apps/pitchfold/ -->
+<!-- port exquisite icon=exquisite-fingerings suite=apps/exquisite/ -->
+
+<!-- cgroup takes -->
+en: Takes | What you kept with the suite, played back on the device.
+fr: Prises | Ce que vous avez gardé avec la suite, rejoué sur l’appareil.
+
+<!-- port takeplayer icon=takeplayer suite=excerpts/lab.html -->
 
 <!-- note -->
 **Where things run.** Cards marked “Open app” are live builds served from this site, built from source in the [mtilt-suite repo](https://github.com/Enkerli/mtilt-suite) on every change; most plugins show the same page. The MIDI ones need Chrome or Edge, and most don’t work in a browser on iPad (Twirl does). Each card says where else a piece runs; [Where each tool runs](doc.html?p=platforms) has the whole table. Nothing here has an account or a server: everything works offline once installed.
@@ -646,7 +717,30 @@ tools say so with a "No Web MIDI" label rather than failing silently.*
 
 ## Door 1 · "I want to hear something now"
 
-Open **ProgGenie**: <https://enkerli.github.io/mtilt-suite/apps/proggenie/>
+If you've never played anything, start with
+[**First sounds**](apps/first-sounds/). It takes a minute, works with a finger,
+a mouse or a keyboard, in English or French, and every sound you make fits
+with the others. You touch, you draw a line that keeps going round, you
+hear how the way you move picks the sound, and you keep what you made as a
+sound file. Then it opens the doors below.
+
+Then, to make the sound with your hands, open [**Twirl**](apps/twirl/).
+
+Draw anything on the sheet. You hear it as you draw it, and when you
+let go it keeps going round as a **loop**. Higher on
+the sheet is higher in pitch; the direction you move picks the sound
+(right plucks, up rings a bell, down drums); a fast scribble is a shaker.
+It works with a finger or a pencil on an iPad, too.
+
+![Twirl: lines drawn on a lined sheet, a rose from the Toybox, each loop with its playhead and coloured note shapes](assets/guide/twirl.png)
+
+Things to try: drag a loop somewhere else and hear it change; hold one to
+see its settings (speed, rhythm, chords, how it moves); open the
+**Toybox** for ready-made shapes (wind chimes, roses, a drum beat); at the
+**More** level, **Mutate** gives a loop a child, a close variation that
+answers it, and **Life** lets a loop bloom, swell, fade, or come and go. With a keyboard, **H** lists every key. The [Twirl guide](doc.html?p=twirl-guide) has the rest.
+
+Or, to listen first, open [**ProgGenie**](apps/proggenie/).
 
 Press **Play**. That's it — you're hearing a **chord progression**: a
 sequence of chords (groups of notes played together), the harmonic
@@ -654,7 +748,7 @@ skeleton that most songs hang on. ProgGenie makes new ones by walking
 through statistics gathered from thousands of jazz lead sheets — not by
 copying any tune, but by learning which chord tends to follow which.
 
-![ProgGenie: generator controls on top, the progression laid out as tappable chord cells below](assets/guide/proggenie.png)
+![ProgGenie playing: the generator's controls on top, and the now-playing card with the chord you hear, its notes lit on a grid, and the one coming next](assets/guide/proggenie.png)
 
 Things to try, in any order:
 
@@ -672,23 +766,6 @@ Things to try, in any order:
 If you'd rather hear a **groove** — a bassline or a comping pattern with
 rhythm to it — walk through Door 6 to the Workspace and add its
 **GloriArp** module, or see MIDIcurator's groove panel (Door 4).
-
-Or, if you'd rather make the sound with your hands, open **Twirl**:
-<https://enkerli.github.io/mtilt-suite/apps/twirl/>
-
-Draw anything on the sheet. You hear it as you draw it, and when you
-let go it keeps going round as a **loop**. Higher on
-the sheet is higher in pitch; the direction you move picks the sound
-(right plucks, up rings a bell, down drums); a fast scribble is a shaker.
-It works with a finger or a pencil on an iPad, too.
-
-![Twirl: wind chimes, a dropped line, a shaker and a three-petalled rose on a lined sheet, each with its playhead and coloured note shapes](assets/guide/twirl.png)
-
-Things to try: drag a loop somewhere else and hear it change; hold one to
-see its settings (speed, rhythm, chords, how it moves); open the
-**Toybox** for ready-made shapes (wind chimes, roses, a drum beat); at the
-**More** level, **Mutate** gives a loop a child, a close variation that
-answers it, and **Life** lets a loop bloom, swell, fade, or come and go. With a keyboard, **H** lists every key. The [Twirl guide](doc.html?p=twirl-guide) has the rest.
 
 ---
 
@@ -1554,6 +1631,9 @@ The plugin runs a **validation ladder** on every change (from the plugin repo):
 
 <!-- page harmonize src=HARMONIZE.md -->
 (This page's body is docs/HARMONIZE.md, read by build-site: edit that file, not this block.)
+
+<!-- page practise src=PRACTICE.md -->
+(This page's body is docs/PRACTICE.md, read by build-site: edit that file, not this block.)
 
 <!-- page small-local-model src=SMALL_LOCAL_MODEL.md -->
 (This page's body is docs/SMALL_LOCAL_MODEL.md, read by build-site: edit that file, not this block.)

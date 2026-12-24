@@ -15,3 +15,5 @@ ProgGenie turns the Cardenza into a chord-progression generator: it walks real-w
 
 ## Get started
 Press space to play the loop and ok for a new progression. Move with , and / and press z to n to try other chords.
+
+**USB audio.** The Cardenza is an audio device on your computer: record it straight into your DAW, and play the computer through its speaker.

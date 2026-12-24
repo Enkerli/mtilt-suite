@@ -1,0 +1,44 @@
+# The Take Player's Cardenza firmware (firmware/cardenza-takeplayer): built in ESP-IDF 5.3.5's container, as Clair's
+# firmware's own workflow does (firmware/cardenza-clair/.github/workflows/firmware.yml, which runs only from a
+# repository's root). Builds only: publishing to the 203 community is a step taken by hand (203cli publish).
+name: cardenza-takeplayer
+on:
+  push:
+    paths: [ "firmware/cardenza-takeplayer/**", "plugins/takeplayer-dpf/core/**", "plugins/consort-dpf/core/Json.hpp",
+             "packages/clair/cpp/**", "firmware/shared/**",
+             "firmware/cardenza-clair/components/CardenzaHAL", ".github/workflows/cardenza-takeplayer.yml" ]
+  pull_request:
+    paths: [ "firmware/cardenza-takeplayer/**", "plugins/takeplayer-dpf/core/**", "plugins/consort-dpf/core/Json.hpp",
+             "packages/clair/cpp/**", "firmware/shared/**",
+             "firmware/cardenza-clair/components/CardenzaHAL", ".github/workflows/cardenza-takeplayer.yml" ]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  firmware:
+    runs-on: ubuntu-latest
+    container: espressif/idf:v5.3.5
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262   # v4
+        with:
+          persist-credentials: false
+      - name: CardenzaHAL (Clair's submodule, shared)
+        shell: bash
+        run: |
+          git config --global --add safe.directory '*'    # the container's user does not own the checkout
+          git submodule update --init --recursive firmware/cardenza-clair/components/CardenzaHAL
+      - name: Build
+        shell: bash
+        working-directory: firmware/cardenza-takeplayer
+        run: |
+          . "$IDF_PATH/export.sh" > /dev/null
+          idf.py set-target esp32s3
+          idf.py build
+          idf.py size | tail -20
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02   # v4
+        with:
+          name: cardenza-takeplayer
+          path: |
+            firmware/cardenza-takeplayer/build/takeplayer.bin
+            firmware/cardenza-takeplayer/build/takeplayer.elf

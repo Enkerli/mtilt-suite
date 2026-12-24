@@ -23,6 +23,12 @@ voices rendered on both cores. Everything is CC0 (`LICENSE`), the 5 × 7 font (`
 At most four keys sound at once (the key matrix reads four held keys); USB MIDI plays all ten voices. With an SD
 card, the patch, octave and velocity are kept in `/sdcard/Apps/clair/Settings/app.cfg`.
 
+## USB audio
+
+The Cardenza is an audio device on the computer (CardenzaHAL's USB Audio 2.0, stereo 16-bit at 44.1 kHz). The
+computer records what the firmware plays, and only that; what the computer plays comes out of the speaker with it, at
+the computer's volume (`firmware/shared/UsbAudio.hpp`, called on every block).
+
 ## Build
 
 From this folder (`firmware/cardenza-clair` in mtilt-suite; the HAL is the submodule `components/CardenzaHAL`):

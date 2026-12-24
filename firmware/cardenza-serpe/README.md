@@ -42,6 +42,12 @@ a number by Barlow's indispensability, rotation) apply after that, as Serpe's pa
 USB MIDI: every hit goes out on channel 10 as its GM drum note; notes in play the kit (any channel). With an SD
 card, the lanes, drums, mutes, tempo and clock are kept in `/sdcard/Apps/serpe/Settings/app.cfg`.
 
+## USB audio
+
+The Cardenza is an audio device on the computer (CardenzaHAL's USB Audio 2.0, stereo 16-bit at 44.1 kHz). The
+computer records what the firmware plays, and only that; what the computer plays comes out of the speaker with it, at
+the computer's volume (`firmware/shared/UsbAudio.hpp`, called on every block).
+
 ## Build
 
 From this folder (`firmware/cardenza-serpe` in mtilt-suite; the HAL is the submodule `components/CardenzaHAL`):

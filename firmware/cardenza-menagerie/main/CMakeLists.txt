@@ -9,7 +9,7 @@ else()
     set(menagerie_srcs "main.cpp" "fastmath.c")
 endif()
 idf_component_register(SRCS ${menagerie_srcs}
-                       INCLUDE_DIRS "." "${suite}/packages/menagerie/cpp" "${suite}/packages/clair/cpp"
+                       INCLUDE_DIRS "." "${CMAKE_CURRENT_LIST_DIR}/../../shared" "${suite}/packages/menagerie/cpp" "${suite}/packages/clair/cpp"
                        LDFRAGMENTS "linker.lf")
 
 # The ESP32-S3's FPU is single precision: the engines run in float (MENAGERIE_REAL), Clair too (CLAIR_REAL), their

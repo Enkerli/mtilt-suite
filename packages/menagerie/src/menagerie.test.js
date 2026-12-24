@@ -5,7 +5,8 @@ import { ENGINES, SYNTH_ENGINES, engineById } from "./engines/index.js";
 import { fill, fromUnit, renderNote, toUnit, toUnits, fromUnits, Host } from "./engine.js";
 import { getEngine } from "./engines/index.js";
 import { concordance, fitEngine, scorePreset, targetsFromPreset } from "./match.js";
-import { inherit, makePreset, wrapPreset } from "./preset.js";
+import { inherit, makePreset, wrapPreset, unwrapPreset } from "./preset.js";
+import { validateEnvelope, isPresetItem, starWeight as libraryStarWeight } from "@enkerli/library";
 import { blend, morphParams, planMorph, stateAt } from "./morph.js";
 import { Drift, crossover, mutate, nextGeneration, starWeight } from "./evolve.js";
 import { standouts } from "./words.js";
@@ -55,6 +56,20 @@ describe("presets", () => {
     const child = crossover(open, priv, { rng: new Rng(3) });
     expect(child.route).toBe("private");
     expect(wrapPreset(open).provenance.license).toBe("CC0-1.0");
+    // A preset item the library accepts, filed as a preset (LIBRARY_SPEC §13), private stays private.
+    const item = wrapPreset(priv);
+    expect(validateEnvelope(item)).toEqual({ ok: true, errors: [] });
+    expect(item.kind).toBe("preset");
+    expect(isPresetItem(item)).toBe(true);
+    expect(item.facets).toMatchObject({ piece: "menagerie", presetId: priv.id, made: "saved", route: "private", localOnly: true });
+    // extra tags and facets (a bred family's), and items written as patches still read
+    const kin = wrapPreset(priv, { tags: ["bass"], facets: { family: "f1" } });
+    expect(kin.tags).toContain("bass"); expect(kin.facets).toMatchObject({ family: "f1", piece: "menagerie", localOnly: true });
+    expect(validateEnvelope(kin).ok).toBe(true);
+    expect(unwrapPreset(kin).id).toBe(priv.id);
+    expect(unwrapPreset({ ...kin, kind: "patch" }).id).toBe(priv.id);
+    expect(unwrapPreset(priv).id).toBe(priv.id);
+    expect(unwrapPreset({ ...kin, kind: "clip" })).toBe(null);
     expect(typeof open.level).toBe("number");
   });
   it("says what stands out", () => {
@@ -81,6 +96,7 @@ describe("morph and evolve", () => {
   });
   it("breeding favours the liked and keeps engines whole", () => {
     expect(starWeight(5)).toBeGreaterThan(starWeight(3)); expect(starWeight(3)).toBeCloseTo(1, 6);
+    for (const s of [undefined, 1, 2, 3, 4, 5]) expect(starWeight(s)).toBeCloseTo(libraryStarWeight(s), 9);   // one weighting across the suite
     const pa = makePreset({ engine: "fm", params: a, name: "a" }), pb = makePreset({ engine: "fm", params: b, name: "b" });
     const gen = nextGeneration([{ preset: pa, stars: 5 }, { preset: pb, stars: 1 }], { size: 6, keep: 1, seed: 9 });
     expect(gen[0].id).toBe(pa.id); expect(gen.length).toBe(6);

@@ -43,9 +43,9 @@ not exist. *Notes* says anything unusual.
 | **Twirl** | ✓ `apps/twirl` (also on iPad) | ✓ | ✓ | ✓ | – | – | – | DPF |
 | **DrawnQurve** | ✓ `apps/drawnqurve` | ✓ | ✓ | ✓ | ✓ | – | – | No headless path yet |
 | **Take Player** | ✓ `excerpts/lab.html` | ✓ | ✓ | ✓ | – | – | `mtilt-library` for the library around it; `tools/player-kit` makes excerpt pages | DPF. An instrument (`aumu`), so its sound reaches the host |
-| **Fieldwork** (sound studies, open and private models) | ✓ `apps/fieldwork` (Chrome, Edge, Brave for probes) | ✓ | ✓ | ✓ | ✓ (CI only) | – | `fieldwork` (`packages/fieldwork/src/cli.js`): gather, study, learn, play, export | DPF. An instrument (`aumu`): the study it learned plays into the host. Branch `fieldwork/first-gather` |
 | **Excerpts** | ✓ `excerpts/` | – | – | – | – | – | `tools/player-kit` | Pages, one per excerpt |
 | **Serpe** (rhythm) | ✓ `apps/serpe` | ✓ | ✓ | ✓ | ✓ | Pattern (UPI), Pattern Transforms, Pattern Player, Rhythm Analysis | `msuite upi`, `msuite pattern` | |
+| **Practise** (a practice partner) | ✓ `apps/practise` (Web MIDI in Brave, Chrome, Edge) | ✓ | ✓ | ✓ | ✓ (CLAP, VST3, app) | – | – | DPF, CC0. Began inside the Take Player (2026-12-24). An instrument (`aumu`) that hears MIDI; its sound is the page's own for now |
 | **GloriArp** (grooves) | – (the plugin's page) | ✓ | ✓ | ✓ | – | GloriArp | `msuite accompany`, `msuite style`, `msuite drums` | DPF |
 | **ProgGenie** (Progression Studio) | ✓ `apps/proggenie` | ✓ | ✓ | ✓ | ✓ | Progression | `msuite generate`, `msuite smf` | |
 | **Consort** (arranging) | ✓ `apps/arranger` | ✓ | ✓ | ✓ | – | – | `msuite arrange`, `melody`, `counter`, `chords` | DPF |

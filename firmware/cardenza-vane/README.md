@@ -58,6 +58,12 @@ from the keys at its first message and gives it back after two silent seconds); 
 1, 48 on the others, as MPE's member channels); CC 120 and 123, all off. With an SD card the sound, its controls, the
 octave and the breath level are kept in `/sdcard/Apps/vane/Settings/app.cfg`.
 
+## USB audio
+
+The Cardenza is an audio device on the computer (CardenzaHAL's USB Audio 2.0, stereo 16-bit at 44.1 kHz). The
+computer records what the firmware plays, and only that; what the computer plays comes out of the speaker with it, at
+the computer's volume (`firmware/shared/UsbAudio.hpp`, called on every block).
+
 ## Build
 
 From this folder (`firmware/cardenza-vane` in mtilt-suite; the HAL is the submodule `components/CardenzaHAL`):

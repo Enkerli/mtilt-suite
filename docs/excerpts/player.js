@@ -44,7 +44,7 @@
           p.i += l;
           if (typ === 0x2f) { p.i = end; break; }
         } else if (st === 0xf0 || st === 0xf7) {
-          p.i += vlq(end);
+          const skip = vlq(end); p.i += skip;   // (vlq moves p.i: read the length before adding it)
         } else {
           const type = st >> 4, ch = st & 15, a = d.getUint8(p.i++), b = type === 0xc || type === 0xd ? 0 : d.getUint8(p.i++);
           track.events.push({ tick, bytes: type === 0xc || type === 0xd ? [st, a] : [st, a, b] });

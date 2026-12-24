@@ -1,0 +1,6 @@
+# The audio task (audio.cpp, Clair's synth inlined into it) runs from IRAM: no flash cache misses in the audio loop.
+# The fingerings and the screen (main.cpp) stay in flash.
+[mapping:exquisite_audio]
+archive: libmain.a
+entries:
+    audio (noflash)
