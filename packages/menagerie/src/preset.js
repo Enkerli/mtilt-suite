@@ -77,22 +77,33 @@ export function inherit(parents) {
   return { sources: route === "private" ? sources.map((s) => ({ ...s, route: s.route })) : sources, route };
 }
 
-/** A preset as a suite library item (LIBRARY_SPEC: a `patch` item, format menagerie-preset, app menagerie). */
+/**
+ * A preset as a suite library item (LIBRARY_SPEC §13: a `preset` item, format
+ * menagerie-preset, app menagerie). Items written before 2026-12-24 say
+ * `patch`; @enkerli/library's isPresetItem still reads them as presets.
+ */
 export function wrapPreset(preset, { savedAt = new Date().toISOString() } = {}) {
   const open = preset.route === "open";
+  const voices = preset.play?.voices;
   return {
     envelope: "enkerli-library-item", envelopeVersion: 1, id: preset.id,
-    kind: "patch", format: PRESET_FORMAT, formatVersion: PRESET_V,
+    kind: "preset", format: PRESET_FORMAT, formatVersion: PRESET_V,
     title: preset.name, creator: "menagerie", app: "menagerie", savedAt,
     provenance: {
       generator: { app: "menagerie", version: "0.1" },
       sources: preset.sources.map((s) => ({ name: s.name, licenseClaim: s.licence ?? "NOASSERTION", licenseStatus: s.route === "open" ? "verified" : "unverified", ...(s.evidence ? { licenseEvidence: s.evidence } : {}) })),
       license: open ? "CC0-1.0" : "NOASSERTION",
     },
-    facets: { engine: preset.engine, made: preset.lineage?.op ?? "made", route: preset.route, ...(preset.fit ? { fit: Math.round(preset.fit.distance * 10) / 10 } : {}), ...(open ? {} : { localOnly: true }) },
+    facets: { piece: "menagerie", presetId: preset.id, engine: preset.engine, made: madeFacet(preset.lineage?.op), route: preset.route,
+      ...(voices ? { voices: voices > 1 ? "poly" : "mono" } : {}), ...(preset.fit ? { fit: Math.round(preset.fit.distance * 10) / 10 } : {}), ...(open ? {} : { localOnly: true }) },
     tags: ["menagerie", preset.engine, preset.route],
     payload: preset,
   };
+}
+
+/** The library's word for how a preset came to be (MADE in @enkerli/library): Menagerie's "made" is "saved". */
+function madeFacet(op) {
+  return !op || op === "made" ? "saved" : op;
 }
 
 export const isPreset = (x) => x && x.format === PRESET_FORMAT && typeof x.engine === "string" && x.params;
