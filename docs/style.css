@@ -39,6 +39,12 @@ code { font-family: var(--mono); font-size: .88em; background: var(--sunken); bo
 .brand:hover { text-decoration: none; }
 .topnav { margin-left: auto; display: flex; gap: 18px; font-size: 14px; flex-wrap: wrap; }
 .topnav a { color: var(--ink2); }
+/* On a phone the links don't fit the 56px bar: let it grow to two or three rows rather than
+   clip the first links behind the page (seen at 390px wide, 2026-12-24). */
+@media (max-width: 760px) {
+  .topbar .wrap { height: auto; min-height: 56px; flex-wrap: wrap; padding-top: 8px; padding-bottom: 8px; row-gap: 2px; }
+  .topnav { margin-left: 0; gap: 2px 14px; }
+}
 /* Touch targets: bare text links measure ~15-22px tall — pad the tap box on
    coarse pointers (the visual line stays where it is). */
 @media (pointer: coarse) {
