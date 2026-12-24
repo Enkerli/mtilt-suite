@@ -1,11 +1,13 @@
 /**
- * The page inside the Flue plugin (Enkerli/Flue: this page in an enkerli-juce WebView).
+ * The page inside the Flue plugin. Flue runs the router (mvane's core/wind.c, the C port of router.ts, same tests)
+ * on the host's MIDI, sample-accurately, on its audio thread, and this page is its panel. Two shells carry it:
  *
- * There the plugin's audio thread runs the router (mvane's core/wind.c, the C port of router.ts, same tests) on the
- * host's MIDI, sample-accurately, and this page is its panel:
+ *   - the DPF Flue (plugins/flue-dpf, since 2026-12): the suite's wire, window.__ENKERLI__, as every DPF piece
+ *     (post("enkerli " + JSON {id, payload}) out, receive(id, payload) in);
+ *   - the JUCE Flue it replaces (Enkerli/Flue, an enkerli-juce WebView): window.__JUCE__.backend.
  *
  *   page → plugin   uiReady, setConfig (the whole RouterConfig, also the plugin's saved state), reset, panic,
- *                   resetFlubs, enkerliSaveFile (captures, through the native save dialog)
+ *                   resetFlubs, enkerliSaveFile (captures, through the native save dialog), log
  *   plugin → page   config (saved state, or null: none yet), tick (about 30 a second: what came in, what the
  *                   router made of it frame by frame, and its counters)
  *
@@ -17,7 +19,27 @@ interface Backend {
   addEventListener(id: string, cb: (data: unknown) => void): unknown;
 }
 
-const backend = (globalThis as unknown as { __JUCE__?: { backend?: Backend } }).__JUCE__?.backend;
+interface EnkerliBridge {
+  post?(s: string): void;
+  receive?(id: string, payload: unknown): void;
+}
+
+/** The suite's DPF wire, as a Backend: one receive() for the shell to call, handing each message to its listeners. */
+function enkerliBackend(bridge: EnkerliBridge): Backend {
+  const listeners = new Map<string, ((data: unknown) => void)[]>();
+  bridge.receive = (id, payload) => { for (const cb of listeners.get(id) ?? []) cb(payload); };
+  return {
+    emitEvent(id, payload) { bridge.post?.("enkerli " + JSON.stringify({ id, payload })); },
+    addEventListener(id, cb) {
+      if (!listeners.has(id)) listeners.set(id, []);
+      listeners.get(id)!.push(cb);
+      return cb;
+    },
+  };
+}
+
+const g = globalThis as unknown as { __ENKERLI__?: EnkerliBridge; __JUCE__?: { backend?: Backend } };
+const backend: Backend | undefined = g.__ENKERLI__?.post ? enkerliBackend(g.__ENKERLI__) : g.__JUCE__?.backend;
 
 export const inPlugin = !!backend;
 
