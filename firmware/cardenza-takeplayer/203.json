@@ -1,6 +1,7 @@
 {
   "format": 1,
   "name": "Take Player",
+  "code": "T9YZDB",
   "author": "Alex",
   "summary": "The takes on the SD card: MIDI on Clair and over USB, recordings streamed, stars written back",
   "tags": [
