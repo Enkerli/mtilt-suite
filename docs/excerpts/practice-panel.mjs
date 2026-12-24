@@ -1,8 +1,7 @@
 // Practise with a partner, on the page (the pure part is practice.mjs; why it looks the way it does is
 // docs/PRACTICE.md). It is the suite piece Practise (since 2026-12-24; it began inside the Take Player): its
-// plugin and app (plugins/practise-dpf/page/main.mjs: notes coming in from the host or the app's MIDI inputs),
-// its browser page (apps/practise: Web MIDI where the browser has it), and the excerpts lab page (lab.html, the
-// take that's open in the player). The computer keyboard plays too.
+// plugin and app (plugins/practise-dpf/page/main.mjs: notes coming in from the host or the app's MIDI inputs)
+// and its browser page (apps/practise: Web MIDI where the browser has it). The computer keyboard plays too.
 //
 // Two ways to play:
 //   Along with the line   the line loops; after each pass what was played sits beside it on the grid
