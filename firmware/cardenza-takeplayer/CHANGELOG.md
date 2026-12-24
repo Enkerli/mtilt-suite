@@ -1,0 +1,12 @@
+# Changelog
+
+`203cli publish` takes a version's release notes from its `## <version>` entry here.
+
+## 0.1.0
+
+- The takes on the SD card (`MTILT/Takes`, `Takes`), newest first, with their stars, and three sample takes built in for when there is no card.
+- A take's MIDI plays on Clair and goes out over USB MIDI; its recordings stream from the card. `h` picks what is heard: each recording, or Clair.
+- The screen draws the take's notes part by part, its breath and markers, and where it is.
+- Seek 5 s (or 1 s), loop, next and previous take.
+- Rate a take 1 to 5 stars: it is written to the take's own `curation.json`.
+- Lend the card to a computer as a USB disk, to copy takes on and off.
