@@ -106,7 +106,7 @@ describe("words", () => {
 });
 
 describe("the page", () => {
-  const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  const html = readFileSync(new URL("../index.html", import.meta.url), "utf8") + readFileSync(new URL("../main.js", import.meta.url), "utf8");
   it("uses only words that exist", () => {
     for (const [, k] of html.matchAll(/data-w="(\w+)"/g)) expect(WORDS.en[k], k).toBeTypeOf("string");
     for (const [, k] of html.matchAll(/\bt\("(\w+)"\)?[,)]/g)) expect(WORDS.en[k], k).toBeTypeOf("string");
