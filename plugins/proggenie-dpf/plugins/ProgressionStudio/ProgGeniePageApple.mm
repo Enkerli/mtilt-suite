@@ -130,6 +130,30 @@ static UIViewController* proggenieHostController(UIView* view)
 
 START_NAMESPACE_DISTRHO
 
+// The two runtime facts ConsortPageApple.hpp declares (ConsortPageApple.mm defines them for Consort, which isn't
+// built in here): the memory the page's "runtime" shows, and whether this is the app, where the page shows its
+// own Play button.
+double consortMemoryMB()
+{
+    task_vm_info_data_t info {};
+    mach_msg_type_number_t count = TASK_VM_INFO_COUNT;
+    if (task_info(mach_task_self(), TASK_VM_INFO, reinterpret_cast<task_info_t>(&info), &count) == KERN_SUCCESS)
+        return static_cast<double>(info.phys_footprint) / (1024.0 * 1024.0);
+    return -1.0;
+}
+
+bool consortIsStandaloneApp()
+{
+#if TARGET_OS_IPHONE && defined(PROGGENIE_APP_BUNDLE_ID)
+    return [NSBundle.mainBundle.bundleIdentifier isEqualToString:@PROGGENIE_APP_BUNDLE_ID];
+#elif defined(PROGGENIE_APP_BUNDLE_ID)
+    // The Mac app (clap-wrapper's standalone) is the plugin's bundle id plus ".standalone".
+    return [NSBundle.mainBundle.bundleIdentifier isEqualToString:@PROGGENIE_APP_BUNDLE_ID ".standalone"];
+#else
+    return false;
+#endif
+}
+
 struct ConsortPage::Impl {
     Listener& listener;
     WKWebView* web = nil;

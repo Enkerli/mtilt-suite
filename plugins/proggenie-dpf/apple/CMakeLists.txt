@@ -92,7 +92,8 @@ target_compile_definitions(proggenie-impl PRIVATE PROGGENIE_APPLE=1 DISTRHO_PLUG
 # the entry from enkerli_dpf_entry_source is the one exported.
 enkerli_dpf_glue(proggenie-impl proggenie "${DPF}")
 set_source_files_properties(ProgGenieJuceAUv3.mm PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
-set_source_files_properties("${PROGGENIE_SRC}/ProgGeniePageApple.mm" PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
+set_source_files_properties("${PROGGENIE_SRC}/ProgGeniePageApple.mm" PROPERTIES COMPILE_OPTIONS "-fobjc-arc"
+    COMPILE_DEFINITIONS "PROGGENIE_APP_BUNDLE_ID=\"${PROGGENIE_BUNDLE_ID}\"")   # the apps' (consortIsStandaloneApp)
 target_link_libraries(proggenie-impl PUBLIC clap clap-wrapper-extensions
     "-framework Foundation" "-framework WebKit" "-framework UniformTypeIdentifiers")
 if(CMAKE_SYSTEM_NAME STREQUAL "iOS")
