@@ -17,3 +17,5 @@ Serpe fait du Cardenza un explorateur de rythmes : tapez un motif comme E(3,8) o
 
 ## Pour commencer
 Appuyez sur espace pour jouer. Appuyez de 1 à 4 pour choisir une piste, puis sur une lettre pour essayer un rythme, ou sur ok pour taper le vôtre.
+
+**Audio USB.** Le Cardenza devient une interface audio pour l’ordinateur : enregistrez ce qu’il joue directement dans votre logiciel, et faites jouer l’ordinateur par son haut-parleur.

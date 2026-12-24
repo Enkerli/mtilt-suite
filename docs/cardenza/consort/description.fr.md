@@ -17,3 +17,5 @@ Consort fait du Cardenza un arrangeur de poche : jouez un air sur quelques accor
 
 ## Pour commencer
 Tenez z et jouez a s d sur la rangée du dessus, puis x, c... Quand vous arrêtez, appuyez sur ok, puis sur 1, 2 ou 3.
+
+**Audio USB.** Le Cardenza devient une interface audio pour l’ordinateur : enregistrez ce qu’il joue directement dans votre logiciel, et faites jouer l’ordinateur par son haut-parleur.

@@ -17,3 +17,5 @@ ProgGenie fait du Cardenza un générateur de progressions d’accords : il parc
 
 ## Pour commencer
 Appuyez sur espace pour lancer la boucle et sur ok pour une nouvelle progression. Déplacez-vous avec , et / et appuyez de z à n pour essayer d’autres accords.
+
+**Audio USB.** Le Cardenza devient une interface audio pour l’ordinateur : enregistrez ce qu’il joue directement dans votre logiciel, et faites jouer l’ordinateur par son haut-parleur.

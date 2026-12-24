@@ -17,3 +17,5 @@ Vane fait du Cardenza un instrument à vent : un modèle physique d’anche, de 
 
 ## Pour commencer
 Appuyez sur z pour le do 3 et jouez les touches-lettres : un demi-ton vers la droite, une quarte une rangée plus haut. Choisissez un son de 1 à 6 et un souffle de 7 à 0; tenez tab pour enfler. Appuyez sur ctrl, puis sur une lettre, pour changer le modèle; ctrl à nouveau pour jouer.
+
+**Audio USB.** Le Cardenza devient une interface audio pour l’ordinateur : enregistrez ce qu’il joue directement dans votre logiciel, et faites jouer l’ordinateur par son haut-parleur.

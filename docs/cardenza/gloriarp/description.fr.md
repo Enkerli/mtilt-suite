@@ -16,3 +16,5 @@ GloriArp apprend votre façon de jouer. Choisissez une partie (accompagnement, b
 
 ## Pour commencer
 Appuyez sur espace et jouez sur la rangée z (l’accord) et la rangée a (sa gamme). Après quelques mesures, appuyez sur ok pour l’entendre jouer votre partie; 4 pour une nouvelle prise, tab pour taper une autre progression.
+
+**Audio USB.** Le Cardenza devient une interface audio pour l’ordinateur : enregistrez ce qu’il joue directement dans votre logiciel, et faites jouer l’ordinateur par son haut-parleur.

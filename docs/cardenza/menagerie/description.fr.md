@@ -16,3 +16,5 @@ Menagerie fait du Cardenza quinze synthés en un : soustractive, FM, additive, t
 
 ## Pour commencer
 Appuyez sur z pour le do 3, puis montez les rangées; 1 et 2 changent de moteur, 3 et 4 de préréglage, 5 le laisse dériver.
+
+**Audio USB.** Le Cardenza devient une interface audio pour l’ordinateur : enregistrez ce qu’il joue directement dans votre logiciel, et faites jouer l’ordinateur par son haut-parleur.

@@ -11,3 +11,5 @@ Ouvrez une prise, et son MIDI joue sur Clair, le piano électrique du Cardenza, 
 **Prêter la carte.** Appuyez sur d, et la carte apparaît sur votre ordinateur comme un disque USB, pour y copier des prises ou en retirer. Appuyez sur esc pour la reprendre.
 
 Les prises vont dans MTILT/Takes sur la carte, dans des dossiers par pièce, comme la suite les enregistre; les dossiers qui contiennent un fichier MIDI et des enregistrements WAV fonctionnent aussi. Les enregistrements peuvent être des WAV 16 ou 24 bits ou à virgule flottante, mono ou stéréo.
+
+**Audio USB.** Le Cardenza devient une interface audio pour l’ordinateur : enregistrez ce qu’il joue directement dans votre logiciel, et faites jouer l’ordinateur par son haut-parleur.
