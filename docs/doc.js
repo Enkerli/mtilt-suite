@@ -16,6 +16,7 @@ var PAGES = {
   "history":         "ProgGenie — History & Roadmap",
   "big-bets":        "Arranging, Tuning and a Warm Room",
   "platforms":       "Where Each Tool Runs",
+  "licences":        "Licences",
   "library-guide":   "The Shared Library",
   "roadmap":         "Roadmap, Wishlist and Backlog",
   "personas":        "Who It's For: Six Personas",
