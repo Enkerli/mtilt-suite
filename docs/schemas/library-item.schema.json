@@ -45,7 +45,9 @@
         "pattern",
         "control-map",
         "style-model",
-        "choice-log"
+        "choice-log",
+        "settings",
+        "study"
       ]
     },
     "format": {
@@ -84,6 +86,11 @@
         "twirl",
         "takeplayer",
         "fieldwork",
+        "menagerie",
+        "cushion",
+        "trace",
+        "flue",
+        "clair",
         "external"
       ]
     },

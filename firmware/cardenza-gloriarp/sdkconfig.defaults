@@ -1,0 +1,14 @@
+# This firmware's own defaults, after the HAL's board defaults (CMakeLists.txt lists both; these win
+# where they differ). The board's: 16 MB flash in QIO at 120 MHz, 2 MB PSRAM, a 1000 Hz tick, FAT for the card.
+
+# The partition table: a copy of the HAL's board/partitions.csv (the 203 Launcher's regions kept, the
+# firmware in ota_0 from 0x170000). Under the Launcher it is never used: it only sizes the image.
+CONFIG_PARTITION_TABLE_CUSTOM=y
+CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions.csv"
+
+# The engines' delay lines (Karplus-Strong, waveguide) are read every sample: allocations up to 32 KB stay in
+# internal RAM. The wavetables (about 700 KB at 1024 samples a cycle) and the made-here sample go to PSRAM.
+CONFIG_SPIRAM_MALLOC_ALWAYSINTERNAL=32768
+
+# Learning and making takes run in app_main's task (the learner's containers, its voicing search): room for them.
+CONFIG_ESP_MAIN_TASK_STACK_SIZE=16384

@@ -84,6 +84,10 @@ naming a sender/target in the protocol.
 - **external** — the reserved sender id for anything outside the suite (a
   CLI-originated message, a DAW, a Shortcut).
 
+Since 2026-12-24 the list also names the pieces that write the library
+without speaking the protocol yet (**menagerie**, **cushion**, **trace**,
+**flue**, **clair**): an item's `app` comes from the same list.
+
 Two tools are not on this list because they don't send or receive
 protocol messages: **Workspace** (the hub the messages travel through) and
 **Twirl** (a gesture toy: draw a stroke, hear it, and it keeps looping on
@@ -169,6 +173,24 @@ Authority: [LIBRARY_SPEC.md](LIBRARY_SPEC.md).
   field.
 - **Facet** — an orthogonal axis for finding items (kind × app × key × mood
   × status…), as opposed to a folder path.
+- **Preset** — a saved sound: everything an instrument or effect needs to
+  sound that way. The one word for it in every piece (not "patch", not
+  "program"); a library item of kind `preset` that carries the piece's own
+  file ([LIBRARY_SPEC.md](LIBRARY_SPEC.md) §13).
+- **Settings** — how a piece behaves apart from its sound: ProgGenie's
+  generator settings, an RND seed, Flue's breath shaping, a hand
+  measurement. Kind `settings`.
+- **Patch** — connections between parts, as on a modular (Workspace
+  wiring). Never a sound.
+- **Study** — Fieldwork's description of a recorded sound, which engines
+  play from. Kind `study`.
+- **Set** — an ordered group of presets to step through while playing
+  ("Duo gig, 2 of 3"). Not "bank".
+- **Rating** — 1 to 5 stars, the same scale in every piece, written as a
+  change record. Not a choice: choosing among options is a choice record.
+- **Favourite** — close at hand, not best: the reserved tag `favourite`.
+- **Tag** — a musicker's own word for an item, in any language; a tag the
+  lexicon knows says what it means ([LEXICON.md](LEXICON.md)).
 - **Style model** — the library kind (`style-model`) for what a learner
   keeps of a way of playing: statistics, never the clips it heard. Learner's
   own **model** (format `enkerli.learner`) and a **GloriArp style** (format

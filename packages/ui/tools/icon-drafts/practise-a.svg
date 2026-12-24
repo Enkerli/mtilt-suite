@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <rect x="16" y="16" width="992" height="992" rx="208" fill="#f5f2eb"/>
+  <rect x="16" y="16" width="992" height="992" rx="208" fill="none" stroke="#ddd6ca" stroke-width="12"/>
+
+  <polyline points="200,400 296,336 392,392 488,300" fill="none" stroke="#2d2b27" stroke-width="24" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="200" cy="400" r="40" fill="#fcfbf7" stroke="#2d2b27" stroke-width="14"/>
+  <circle cx="296" cy="336" r="40" fill="#fcfbf7" stroke="#2d2b27" stroke-width="14"/>
+  <circle cx="392" cy="392" r="40" fill="#fcfbf7" stroke="#2d2b27" stroke-width="14"/>
+  <circle cx="488" cy="300" r="40" fill="#fcfbf7" stroke="#2d2b27" stroke-width="14"/>
+  <path d="M 556 300 C 760 300 784 520 600 560" fill="none" stroke="#2d2b27" stroke-width="18" stroke-linecap="round"/>
+  <polygon points="616,520 560,566 624,602" fill="#2d2b27"/>
+  <polyline points="536,652 632,716 728,644 824,700" fill="none" stroke="#a35bbf" stroke-width="24" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="536" cy="652" r="40" fill="#a35bbf" stroke="#2d2b27" stroke-width="14"/>
+  <circle cx="632" cy="716" r="40" fill="#a35bbf" stroke="#2d2b27" stroke-width="14"/>
+  <circle cx="728" cy="644" r="40" fill="#a35bbf" stroke="#2d2b27" stroke-width="14"/>
+  <circle cx="824" cy="700" r="40" fill="#a35bbf" stroke="#2d2b27" stroke-width="14"/>
+</svg>

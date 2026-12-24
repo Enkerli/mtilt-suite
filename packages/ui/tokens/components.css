@@ -1124,3 +1124,69 @@ select.es-control option { background: var(--es-bg-raised); color: var(--es-fg);
   .es-transport-btn { min-width: var(--es-touch-target); min-height: var(--es-touch-target); }
 }
 .es-transport-pos { min-width: 8.5em; color: var(--es-fg-2); }
+
+/* ── PresetBrowser (2026-12-24, LIBRARY_SPEC §13) — the one way to choose a sound.
+   Finding as the library browser does, choosing by playing as Vane does.
+   createPresetBrowser(el, { presets, … }) in components/preset-browser.js.
+   Only tokens here: a piece keeps its look by setting the --es-* it overrides. */
+.pb { display: flex; flex-direction: column; gap: 8px; min-height: 0; color: var(--es-fg); font-size: var(--es-text-sm); }
+.pb-vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.pb-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.pb-title { font-weight: 600; font-size: var(--es-text-md); }
+.pb-count, .pb-n { font-family: var(--es-font-mono); font-variant-numeric: tabular-nums; color: var(--es-fg-muted); font-size: var(--es-text-xs); }
+.pb-search { position: relative; flex: 1 1 12rem; min-width: 0; }
+.pb-q, .pb-sort, .pb-tagin, .pb-newset-name {
+  font: inherit; color: var(--es-fg); background: var(--es-bg-sunken); border: 1px solid var(--es-border-strong);
+  border-radius: var(--es-radius-sm); min-height: var(--es-ctl-h); padding: 4px 10px; }
+.pb-q { width: 100%; box-sizing: border-box; }
+.pb-ac { position: absolute; z-index: 5; left: 0; right: 0; top: calc(100% + 4px); margin: 0; padding: 4px; list-style: none;
+  background: var(--es-bg-raised); border: 1px solid var(--es-border-strong); border-radius: var(--es-radius-sm); box-shadow: var(--es-shadow); }
+.pb-ac li { display: flex; gap: 8px; align-items: baseline; padding: 6px 8px; border-radius: 6px; cursor: pointer; }
+.pb-ac li.active, .pb-ac li:hover { background: var(--es-bg-sunken); }
+.pb-ac .pb-k { color: var(--es-fg-muted); font-size: var(--es-text-xs); flex: 1; }
+.pb-btn, .pb-set, .pb-val, .pb-qp, .pb-r {
+  font: inherit; color: var(--es-fg); background: var(--es-bg-raised); border: 1px solid var(--es-border-strong);
+  border-radius: 999px; min-height: var(--es-ctl-h); padding: 2px 12px; cursor: pointer; }
+.pb-btn.quiet { border-color: transparent; background: transparent; }
+.pb-set[aria-pressed="true"], .pb-val[aria-pressed="true"] { background: var(--es-accent); color: var(--es-accent-fg); border-color: var(--es-accent); }
+.pb-set[aria-pressed="true"] .pb-n, .pb-val[aria-pressed="true"] .pb-n { color: inherit; }
+.pb-val:disabled { color: var(--es-fg-faint); cursor: default; }
+.pb-sets, .pb-chips, .pb-qrow, .pb-vals, .pb-rate, .pb-inset, .pb-words, .pb-newset { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.pb-glabel { font-size: 10px; letter-spacing: 0.13em; text-transform: uppercase; font-weight: 600; color: var(--es-fg-muted); margin-right: 4px; }
+.pb-filters > summary { cursor: pointer; font-weight: 600; padding: 4px 2px; }
+.pb-rail { display: grid; gap: 10px; padding: 8px 2px; }
+.pb-chip { display: inline-flex; align-items: center; gap: 4px; padding: 2px 4px 2px 10px; border-radius: 999px; background: var(--es-bg-sunken); border: 1px solid var(--es-border); }
+.pb-chip .pb-k { color: var(--es-fg-muted); }
+.pb-chip button { font: inherit; border: 0; background: transparent; color: var(--es-fg); cursor: pointer; min-width: 24px; min-height: 24px; border-radius: 999px; }
+.pb-qp[aria-current="true"] { border-color: var(--es-accent); }
+.pb-list { list-style: none; margin: 0; padding: 4px; overflow: auto; flex: 1 1 auto; min-height: 8rem;
+  border: 1px solid var(--es-border); border-radius: var(--es-radius-sm); background: var(--es-bg); }
+.pb-row { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; padding: 8px 10px; border-radius: var(--es-radius-sm); border: 1px solid transparent; cursor: pointer; }
+.pb-row:hover { background: var(--es-bg-raised); }
+.pb-row.active { border-color: var(--es-border-strong); background: var(--es-bg-raised); }
+.pb-list:focus-visible .pb-row.active { outline: var(--es-focus-ring); outline-offset: -2px; }
+.pb-row.cur { border-color: var(--es-accent); }
+.pb-name { font-weight: 500; font-size: var(--es-text-md); overflow-wrap: anywhere; }
+.pb-name mark { background: color-mix(in srgb, var(--es-dim-bend) 32%, transparent); color: inherit; border-radius: 3px; }
+.pb-fav, .pb-stars, .pb-r.on, .pb-star.on { color: var(--es-dim-bend); }
+.pb-fav { margin-right: 4px; }
+.pb-stars { grid-row: 1; grid-column: 2; letter-spacing: 1px; font-size: 12px; }
+.pb-stars .off { color: var(--es-border-strong); }
+.pb-facts { grid-column: 1 / -1; color: var(--es-fg-muted); font-size: var(--es-text-xs); }
+.pb-tags { grid-column: 1 / -1; display: flex; gap: 4px; flex-wrap: wrap; }
+.pb-tag { display: inline-flex; align-items: center; gap: 2px; font-size: var(--es-text-xs); padding: 0 8px; border-radius: 999px; background: var(--es-bg-sunken); color: var(--es-fg-2); }
+.pb-tag button { border: 0; background: transparent; color: inherit; cursor: pointer; min-width: 24px; min-height: 24px; }
+.pb-edited { font-size: var(--es-text-xs); color: var(--es-danger); font-weight: 600; }
+.pb-empty { padding: 16px; color: var(--es-fg-muted); }
+.pb-now { border-top: 1px solid var(--es-border); padding-top: 8px; display: grid; gap: 6px; }
+.pb-now-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.pb-now-name { font-weight: 600; font-size: var(--es-text-md); }
+.pb-now-facts, .pb-hint { margin: 0; color: var(--es-fg-muted); }
+.pb-r { min-width: var(--es-ctl-h); padding: 0; color: var(--es-border-strong); }
+.pb-terms { margin: 0; display: grid; gap: 4px; }
+.pb-terms dt { font-weight: 600; display: inline; }
+.pb-terms dd { display: inline; margin: 0 0 0 6px; color: var(--es-fg-2); }
+.pb-comparing .pb-now-name::after { content: " (hearing the one before)"; color: var(--es-fg-muted); font-weight: 400; }
+.pb :is(button, input, select, summary):focus-visible { outline: var(--es-focus-ring); outline-offset: var(--es-focus-offset); }
+.pb-list:focus-visible { outline: var(--es-focus-ring); outline-offset: var(--es-focus-offset); }
+@media (pointer: coarse) { .pb-btn, .pb-set, .pb-val, .pb-qp, .pb-r, .pb-q { min-height: var(--es-touch-target); } }

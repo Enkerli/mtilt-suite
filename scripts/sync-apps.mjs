@@ -60,10 +60,19 @@ const MANIFEST = [
   // dependencies). In-repo only for now; a plugin/standalone twin is on its
   // roadmap (apps/twirl/ROADMAP.md).
   { slug: "twirl",            title: "Twirl",                kind: "static-file", file: join(ROOT, "apps", "twirl", "index.html") },
+  // First sounds: the suite's first run for the doodler (docs/personas.md), the
+  // site's "New here?" door. A static page with its own module (core.js) and
+  // media (silent, captioned clips of the tools it leads to); no build step.
+  // Its tests and the clip-making tool stay in the repo.
+  { slug: "first-sounds",     title: "First sounds",         kind: "static-dir",  dir: join(ROOT, "apps", "first-sounds"), skip: ["test", "tools", "package.json"] },
   // Breath Router: between a breath controller and a synth (examples/breath-router; Flue's panel is this page).
   // build.mjs writes one self-contained index.html; it is rebuilt here so the site never serves a stale copy.
   { slug: "breath-router",    title: "Breath Router",        kind: "built-file",  script: join(ROOT, "examples", "breath-router", "build.mjs"),
     file: join(ROOT, "examples", "breath-router", "index.html") },
+  // Practise: the practice partner (docs/PRACTICE.md), the same page its plugin embeds (plugins/practise-dpf).
+  // build.mjs writes one self-contained dist/index.html (the panel, the player's styles and MIDI reader, Web MIDI).
+  { slug: "practise",         title: "Practise",             kind: "built-file",  script: join(ROOT, "apps", "practise", "build.mjs"),
+    file: join(ROOT, "apps", "practise", "dist", "index.html") },
 ];
 
 // Per-machine source overrides for the external apps.
@@ -101,11 +110,13 @@ function build(app) {
       mkdirSync(dest, { recursive: true });
       cpSync(join(src, app.dist), dest, { recursive: true });
       break;
-    case "static-dir":
+    case "static-dir": { // copy the folder as it is, leaving out what only the repo needs
       rmSync(dest, { recursive: true, force: true });
       mkdirSync(dest, { recursive: true });
-      cpSync(src, dest, { recursive: true });
+      const skip = (app.skip ?? []).map((s) => join(src, s));
+      cpSync(src, dest, { recursive: true, filter: (p) => !skip.some((s) => p === s || p.startsWith(s + "/")) });
       break;
+    }
     case "built-file": // run its build script, then copy the one file it writes
       run("node", [app.script], ROOT);
     // falls through

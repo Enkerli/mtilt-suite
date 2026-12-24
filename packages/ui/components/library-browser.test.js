@@ -63,6 +63,20 @@ describe("createLibraryBrowser — structure & scaling", () => {
     expect(row.querySelector(".row-tag").textContent).toBe("bright");
     expect(row.querySelectorAll(".row-stars span:not(.off)").length).toBe(3);
   });
+
+  it("draws ratings on the suite's one scale, 1 to 5 stars", () => {
+    createLibraryBrowser(host, { items: dense(), facets: FACETS, facetMin: 12 });
+    const stars = host.querySelector('.lib-row[data-id="i7"] .row-stars');
+    expect(stars.querySelectorAll("span").length).toBe(5);
+    expect(stars.getAttribute("aria-label")).toBe("3 of 5 stars");
+    const ratingRows = [...host.querySelectorAll('[data-facet^="rating:"]')].map((b) => b.getAttribute("data-facet"));
+    expect(ratingRows).toEqual(["rating:5", "rating:4", "rating:3", "rating:2", "rating:1"]);
+  });
+
+  it("keeps a piece's own shorter scale when it asks for one", () => {
+    createLibraryBrowser(host, { items: dense(), facets: FACETS, facetMin: 12, ratingMax: 3 });
+    expect(host.querySelector('.lib-row[data-id="i7"] .row-stars').querySelectorAll("span").length).toBe(3);
+  });
 });
 
 describe("faceting & search", () => {

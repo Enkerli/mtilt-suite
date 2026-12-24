@@ -1,0 +1,26 @@
+{
+  "about": "The silent, captioned clips on First sounds' 'Where to next' cards. Each is a few screenshots of the live tool on mtilt.ca, cross-faded, with one caption per picture in English and French. To refresh: take new screenshots (1280×800) in the same order, then run make-clips.mjs with the folder that holds them. Taken 2026-12-24.",
+  "seconds": 2.6,
+  "fade": 0.5,
+  "clips": {
+    "twirl": [
+      { "frame": "twirl-1.png", "en": "A fresh Twirl sheet starts with three loops already playing.", "fr": "Une feuille Twirl neuve commence avec trois boucles qui jouent déjà." },
+      { "frame": "twirl-2.png", "en": "Draw a line: you hear it as you draw, and it keeps going round.", "fr": "Tracez une ligne : vous l'entendez en la traçant, et elle continue de tourner." },
+      { "frame": "twirl-3.png", "en": "Another line, another sound. The loops drift as they play.", "fr": "Une autre ligne, un autre son. Les boucles dérivent en jouant." },
+      { "frame": "twirl-4.png", "en": "The Toybox has ready-made shapes: spirals, stars, roses, a beat.", "fr": "Le coffre à jouets offre des formes toutes faites : spirales, étoiles, rosaces, un rythme." },
+      { "frame": "twirl-5.png", "en": "A rose joins in, in the same key as everything else.", "fr": "Une rosace se joint aux autres, dans la même tonalité." },
+      { "frame": "twirl-6.png", "en": "Left alone, the sheet keeps playing and changing.", "fr": "Laissée à elle-même, la feuille continue de jouer et de changer." }
+    ],
+    "proggenie": [
+      { "frame": "proggenie-1.png", "en": "ProgGenie opens with a chord progression ready to play.", "fr": "ProgGenie s'ouvre sur une suite d'accords prête à jouer." },
+      { "frame": "proggenie-2.png", "en": "Press Play. The card shows the chord you hear now and the one coming next.", "fr": "Appuyez sur Jouer. La carte montre l'accord que vous entendez et celui qui suit." },
+      { "frame": "proggenie-3.png", "en": "The grid lights up the notes of each chord as it goes by.", "fr": "La grille allume les notes de chaque accord à son passage." },
+      { "frame": "proggenie-4.png", "en": "New take: a different walk through the chords, from the same settings.", "fr": "Nouvelle prise : un autre parcours dans les accords, avec les mêmes réglages." }
+    ],
+    "serpe": [
+      { "frame": "serpe-1.png", "en": "Serpe plays a rhythm as a circle of steps. The pointer goes round.", "fr": "Serpe joue un rythme comme un cercle de pas. L'aiguille fait le tour." },
+      { "frame": "serpe-2.png", "en": "Tap a step to turn it on or off, and hear the pattern change.", "fr": "Touchez un pas pour l'activer ou le désactiver, et entendez le motif changer." },
+      { "frame": "serpe-3.png", "en": "Or pick a rhythm heard around the world, like this one in three hits.", "fr": "Ou choisissez un rythme qu'on entend partout dans le monde, comme celui-ci, en trois coups." }
+    ]
+  }
+}

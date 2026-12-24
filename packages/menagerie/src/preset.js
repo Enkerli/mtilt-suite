@@ -78,12 +78,14 @@ export function inherit(parents) {
 }
 
 /**
- * A preset as a suite library item (LIBRARY_SPEC: a `preset` item, format menagerie-preset, app menagerie).
- * Items written before Dec 24 said `kind: "patch"`; unwrapPreset reads both.
- * extra: { tags, facets, family } added to the item's own (a bred family's members share a `family` facet).
+ * A preset as a suite library item (LIBRARY_SPEC §13: a `preset` item, format
+ * menagerie-preset, app menagerie). Items written before 2026-12-24 say
+ * `patch`; @enkerli/library's isPresetItem and unwrapPreset here still read them as presets.
+ * extra: { tags, facets } added to the item's own (a bred family's members share a `family` facet).
  */
 export function wrapPreset(preset, { savedAt = new Date().toISOString(), tags = [], facets = {} } = {}) {
   const open = preset.route === "open";
+  const voices = preset.play?.voices;
   return {
     envelope: "enkerli-library-item", envelopeVersion: 1, id: preset.id,
     kind: "preset", format: PRESET_FORMAT, formatVersion: PRESET_V,
@@ -93,10 +95,16 @@ export function wrapPreset(preset, { savedAt = new Date().toISOString(), tags = 
       sources: preset.sources.map((s) => ({ name: s.name, licenseClaim: s.licence ?? "NOASSERTION", licenseStatus: s.route === "open" ? "verified" : "unverified", ...(s.evidence ? { licenseEvidence: s.evidence } : {}) })),
       license: open ? "CC0-1.0" : "NOASSERTION",
     },
-    facets: { engine: preset.engine, made: preset.lineage?.op ?? "made", route: preset.route, ...(preset.fit ? { fit: Math.round(preset.fit.distance * 10) / 10 } : {}), ...(open ? {} : { localOnly: true }), ...facets },
+    facets: { piece: "menagerie", presetId: preset.id, engine: preset.engine, made: madeFacet(preset.lineage?.op), route: preset.route,
+      ...(voices ? { voices: voices > 1 ? "poly" : "mono" } : {}), ...(preset.fit ? { fit: Math.round(preset.fit.distance * 10) / 10 } : {}), ...(open ? {} : { localOnly: true }), ...facets },
     tags: [...new Set(["menagerie", preset.engine, preset.route, ...tags])],
     payload: preset,
   };
+}
+
+/** The library's word for how a preset came to be (MADE in @enkerli/library): Menagerie's "made" is "saved". */
+function madeFacet(op) {
+  return !op || op === "made" ? "saved" : op;
 }
 
 /** The preset inside a library item (either kind) or a preset file as it is; null when it is neither. */

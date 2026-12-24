@@ -5,6 +5,7 @@
  * Reads docs/site.md (the one place all site copy lives) and writes:
  *   - docs/index.html            (the frontpage: hero, app cards, docs, note)
  *   - docs/content/<slug>.md      (each documentation page body)
+ *   - docs/cardenza.html          (the Cardenza ports, from docs/cardenza/; see cardenzaHtml)
  *
  * The HTML *structure* lives here in the template; the *words* live in
  * site.md. Edit prose there, run `npm run build-site`, commit docs/.
@@ -12,7 +13,8 @@
  * site.md is a sequence of blocks, each introduced by an HTML-comment marker
  * `<!-- kind [id] [key=value …] -->`. Everything until the next marker is that
  * block's body (plain Markdown). Markers: meta, nav, hero, apps, card, docs,
- * doclink, download, note, footer, page.
+ * doclink, download, note, footer, page, and cardenza, cgroup, port for the
+ * Cardenza page (docs/cardenza.html, see cardenzaHtml below).
  *
  * The Download section's links come from docs/downloads.json when it exists: a
  * copy of https://mtilt.ca/downloads/latest.json, which enkerli-juce's
@@ -34,7 +36,8 @@ const SRC = join(HERE, "site.md");
 // docgroup: a heading over the doclinks that follow it (start here, pieces in depth, plans…), so the
 // documentation reads as a few short shelves instead of one long grid. Doclinks before any docgroup
 // render as before, ungrouped.
-const KINDS = "meta|nav|hero|thread|card|sides|side|docs|docgroup|doclink|download|note|footer|page";
+// cardenza / cgroup / port: the Cardenza page (docs/cardenza.html), one card per published port.
+const KINDS = "meta|nav|hero|thread|card|sides|side|docs|docgroup|doclink|download|note|footer|page|cardenza|cgroup|port";
 const MARKER = new RegExp(`^<!--\\s+(${KINDS})\\b([^>]*?)-->\\s*$`);
 
 // ── Parse site.md into a flat list of blocks ──
@@ -345,8 +348,200 @@ ${g.links.map((d) => `    <a class="doc" href="doc.html?p=${d.page}"><b>${esc(d.
 </html>
 `;
 
+// ── The Cardenza page: docs/cardenza.html ──
+// One card per `port` block, in its `cgroup`. What a card says comes from the port's store listing,
+// copied into docs/cardenza/<id>/ by tools/sync-cardenza.mjs (203.json, version.txt, description.md,
+// cover.png, screens/), and its French from docs/cardenza/<id>/description.fr.md (summary: line, ---,
+// then the same Markdown shape). Both languages are in the page; cardenza.js shows one (English
+// without script), so the page needs no inline script and no second file to keep in step.
+const CARDENZA_DIR = "cardenza";
+const LICENCES = { "CC0-1.0": "CC0 (public domain)", "Unlicense": "Unlicense (public domain)", "GPL-3.0-only": "GPL-3.0" };
+const LICENCES_FR = { "CC0-1.0": "CC0 (domaine public)", "Unlicense": "Unlicense (domaine public)", "GPL-3.0-only": "GPL-3.0" };
+const SAFE_ID = /^[a-z0-9][a-z0-9-]*$/;
+
+// A store description's Markdown → HTML: paragraphs, "- " lists, "## " headings (one level down, h4).
+function miniMarkdown(md) {
+  const out = [];
+  let list = null, para = [];
+  const flushPara = () => { if (para.length) out.push(`<p>${inline(para.join(" "))}</p>`); para = []; };
+  const flushList = () => { if (list) out.push(`<ul>${list.map((li) => `<li>${inline(li)}</li>`).join("")}</ul>`); list = null; };
+  for (const raw of md.split("\n")) {
+    const line = raw.trim();
+    if (!line) { flushPara(); flushList(); continue; }
+    if (line.startsWith("## ")) { flushPara(); flushList(); out.push(`<h4>${inline(line.slice(3))}</h4>`); continue; }
+    if (line.startsWith("- ")) { flushPara(); (list ??= []).push(line.slice(2)); continue; }
+    flushList(); para.push(line);
+  }
+  flushPara(); flushList();
+  return out.join("\n");
+}
+// The part before the first heading (the store's opening paragraph or two), and the rest.
+function splitIntro(md) {
+  const i = md.search(/^## /m);
+  const intro = (i === -1 ? md : md.slice(0, i)).trim();
+  const rest = i === -1 ? "" : md.slice(i).trim();
+  // Take Player's listing has no headings: its first paragraph is the intro, the others the rest.
+  if (!rest) { const parts = intro.split(/\n\s*\n/); return { intro: parts[0], rest: parts.slice(1).join("\n\n") }; }
+  return { intro, rest };
+}
+function readFr(dir) {
+  const file = join(dir, "description.fr.md");
+  if (!existsSync(file)) return null;
+  const text = readFileSync(file, "utf8");
+  const m = text.match(/^summary:\s*(.+)\n---\n([\s\S]*)$/);
+  if (!m) throw new Error(`${file}: starts with "summary: …", then a line "---", then the description`);
+  return { summary: m[1].trim(), body: m[2].trim() };
+}
+// "3-ice-lantern.png" → "ice lantern"
+const screenLabel = (f) => f.replace(/^.*\//, "").replace(/\.png$/, "").replace(/^\d+-/, "").replace(/-/g, " ");
+
+function readPort(b) {
+  const id = b.attrs.id;
+  if (!SAFE_ID.test(id ?? "")) throw new Error(`port ${id}: an id of lowercase letters, digits and dashes`);
+  const rel = `${CARDENZA_DIR}/${id}`;
+  const dir = join(HERE, rel);
+  for (const f of ["203.json", "version.txt", "description.md", "cover.png"]) {
+    if (!existsSync(join(dir, f))) throw new Error(`port ${id}: no docs/${rel}/${f} (run npm run sync-cardenza)`);
+  }
+  const listing = JSON.parse(readFileSync(join(dir, "203.json"), "utf8"));
+  if (!/^[A-Z0-9]{6}$/.test(listing.code ?? "")) throw new Error(`port ${id}: 203.json has no six-character community code`);
+  const images = (listing.publish?.images ?? []).map((p) => p.replace(/^docs\//, ""));
+  for (const img of images) if (!existsSync(join(dir, img))) throw new Error(`port ${id}: 203.json shows ${img}, missing from docs/${rel}/`);
+  const fr = readFr(dir);
+  if (!fr) throw new Error(`port ${id}: no docs/${rel}/description.fr.md (the French text)`);
+  if (b.attrs.icon && !has(`assets/icons/${b.attrs.icon}.svg`)) throw new Error(`port ${id}: no assets/icons/${b.attrs.icon}.svg`);
+  return {
+    id, rel, name: listing.name, code: listing.code, summary: listing.summary, licence: listing.license,
+    version: readFileSync(join(dir, "version.txt"), "utf8").trim(),
+    en: splitIntro(readFileSync(join(dir, "description.md"), "utf8")), fr: { summary: fr.summary, ...splitIntro(fr.body) },
+    images, icon: b.attrs.icon, suite: b.attrs.suite, branch: b.attrs.branch,
+  };
+}
+
+// Two spans, one per language; cardenza.js shows the one in use.
+const both = (en, fr, tag = "span") => `<${tag} class="l-en">${en}</${tag}><${tag} class="l-fr" lang="fr">${fr}</${tag}>`;
+
+function cardenzaHtml() {
+  const head = first("cardenza");
+  if (!head) return null;
+  const k = parseKeyed(head.text);
+  const key = (name) => { if (!k[name]) throw new Error(`cardenza block: no ${name}:`); return k[name].join(" "); };
+  const groups = [];
+  for (const b of blocks) {
+    if (b.kind === "cgroup") {
+      const g = parseKeyed(b.text);
+      const [en, enSub = ""] = (g.en?.[0] ?? "").split("|").map((s) => s.trim());
+      const [fr, frSub = ""] = (g.fr?.[0] ?? "").split("|").map((s) => s.trim());
+      groups.push({ id: b.attrs.id, en, enSub, fr, frSub, ports: [] });
+    } else if (b.kind === "port") {
+      if (!groups.length) throw new Error(`port ${b.attrs.id} comes before any cgroup`);
+      groups[groups.length - 1].ports.push(readPort(b));
+    }
+  }
+  const ports = groups.flatMap((g) => g.ports);
+  const n = String(ports.length);
+  const fill = (s) => s.replaceAll("{n}", n);
+  const base = head.attrs.base;
+  if (!/^https:\/\/[a-z0-9.-]+\/$/.test(base ?? "")) throw new Error("cardenza block: base=https://host/ (the 203 community)");
+  const profile = `${base}${head.attrs.profile ?? ""}`;
+  const REPO = "https://github.com/Enkerli/mtilt-suite/tree/";
+
+  const portHtml = (p) => {
+    const shots = ["cover.png", ...p.images];
+    const thumbs = shots.map((s, i) => {
+      const label = i === 0 ? "cover" : screenLabel(s);
+      const labelFr = i === 0 ? "couverture" : screenLabel(s);
+      const altEn = `${p.name}: ${label}${i ? ` (screen ${i} of ${shots.length - 1})` : ""}`;
+      const altFr = `${p.name} : ${labelFr}${i ? ` (écran ${i} sur ${shots.length - 1})` : ""}`;
+      return `<a class="thumb" href="${p.rel}/${s}" aria-current="${i === 0}" data-alt-en="${esc(altEn)}" data-alt-fr="${esc(altFr)}"><img src="${p.rel}/${s}" alt="${esc(altEn)}" loading="lazy"></a>`;
+    }).join("");
+    const icon = p.icon ? `<img src="assets/icons/${p.icon}.svg" alt="">` : `<span class="side-dot" aria-hidden="true"></span>`;
+    const code = p.branch ? `${REPO}${p.branch}/firmware/cardenza-${p.id}` : `${REPO}main/firmware/cardenza-${p.id}`;
+    const suite = p.suite ? `<a class="chip" href="${p.suite}">${both("In the suite", "Dans la suite")}</a>` : "";
+    return `    <article class="card port" id="${p.id}">
+      <div class="shot port-shot"><img class="ok" src="${p.rel}/cover.png" alt="${esc(`${p.name}: cover`)}" data-alt-en="${esc(`${p.name}: cover`)}" data-alt-fr="${esc(`${p.name} : couverture`)}"></div>
+      <div class="thumbs" role="group" aria-label="${esc(p.name)}">${thumbs}</div>
+      <div class="card-body">
+        <div class="card-head">${icon}<h3>${esc(p.name)}</h3></div>
+        ${both(inline(p.summary), inline(p.fr.summary), "p")}
+        <div class="port-intro">${both(miniMarkdown(p.en.intro), miniMarkdown(p.fr.intro), "div")}</div>
+${p.en.rest ? `        <details class="port-more"><summary>${both("What it does, and how to start", "Ce qu’il fait, et pour commencer")}</summary>${both(miniMarkdown(p.en.rest), miniMarkdown(p.fr.rest), "div")}</details>\n` : ""}        <p class="runs">${both(`<span>Version</span> ${esc(p.version)} · ${esc(LICENCES[p.licence] ?? p.licence)} · <span>code</span> <code>${p.code}</code>`, `<span>Version</span> ${esc(p.version)} · ${esc(LICENCES_FR[p.licence] ?? p.licence)} · <span>code</span> <code>${p.code}</code>`)}</p>
+        <div class="card-links"><a class="chip open" href="${base}${p.code}">${both("Install or try it ↗", "Installer ou essayer ↗")}</a>${suite}<a class="chip" href="${code}">Code</a></div>
+      </div>
+    </article>`;
+  };
+  const navLinks = nav.links.map((l) => ({ ...l, href: l.href.startsWith("#") ? `index.html${l.href}` : l.href }));
+  return `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${esc(key("title"))}</title>
+<meta name="description" content="${esc(fill(key("lede")))}">
+<link rel="stylesheet" href="style.css">
+<link rel="icon" href="favicon.ico" sizes="32x32">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<script src="cardenza.js" defer></script>
+<!-- GENERATED FROM site.md and docs/cardenza/ — do not edit this file directly.
+     Edit docs/site.md (or run npm run sync-cardenza), then npm run build-site. -->
+</head>
+<body class="cardenza-page" data-title-en="${esc(key("title"))}" data-title-fr="${esc(key("title_fr"))}">
+
+<div class="topbar"><div class="wrap">
+  <a class="brand" href="index.html">${esc(nav.brand).replace(/ /g, "&nbsp;")}</a>
+  <nav class="topnav">
+${navLinks.map((l) => `    <a href="${l.href}"${l.href === "cardenza.html" ? ' aria-current="page"' : ""}>${esc(l.label)}</a>`).join("\n")}
+    <button class="lang-btn" id="langBtn" type="button" hidden><span class="l-en" lang="fr">Français</span><span class="l-fr" lang="en">English</span></button>
+  </nav>
+</div></div>
+
+<header class="hero"><div class="wrap">
+  <p class="eyebrow">${both(esc(key("eyebrow")), esc(key("eyebrow_fr")))}</p>
+  <h1>${both(inline(fill(key("heading"))), inline(fill(key("heading_fr"))))}</h1>
+  <p class="lede">${both(inline(fill(key("lede"))), inline(fill(key("lede_fr"))))}</p>
+  <div class="cta">
+    <a class="btn primary" href="${profile}">${both(esc(fill(key("cta"))), esc(fill(key("cta_fr")))) }</a>
+    <a class="btn" href="${head.attrs.guide}">${both(esc(key("guide")), esc(key("guide_fr")))}</a>
+    <a class="btn" href="index.html#wind">${both(esc(key("back")), esc(key("back_fr")))}</a>
+  </div>
+</div></header>
+
+<main>
+
+<nav class="threads-nav wrap" aria-label="Groups">
+${groups.map((g) => `  <a href="#${g.id}">${both(esc(g.en), esc(g.fr))}</a>`).join("\n")}
+</nav>
+
+${groups.map((g) => `<section class="thread" id="${g.id}"><div class="wrap">
+  <h2>${both(esc(g.en), esc(g.fr))}</h2>
+  <p class="sub">${both(inline(g.enSub), inline(g.frSub))}</p>
+  <div class="apps ports">
+
+${g.ports.map(portHtml).join("\n\n")}
+
+  </div>
+</div></section>`).join("\n\n")}
+
+<section><div class="wrap">
+  <p class="note">${both(inline(key("note")), inline(key("note_fr")))}</p>
+</div></section>
+
+</main>
+
+<footer><div class="wrap">
+  ${inline(footer)} · ${both(esc(key("not")), esc(key("not_fr")))}
+</div></footer>
+
+</body>
+</html>
+`;
+}
+const cardenzaPage = cardenzaHtml();
+
 writeFileSync(join(HERE, "index.html"), html);
 console.log("✓ docs/index.html");
+if (cardenzaPage) { writeFileSync(join(HERE, "cardenza.html"), cardenzaPage); console.log("✓ docs/cardenza.html"); }
 for (const p of pages) {
   writeFileSync(join(HERE, "content", `${p.slug}.md`), p.body.trim() + "\n");
   console.log(`✓ docs/content/${p.slug}.md`);

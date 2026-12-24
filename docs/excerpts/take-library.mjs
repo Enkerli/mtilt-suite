@@ -99,6 +99,7 @@ export function folderNameOf(path) {
 const PIECES = {
   twirl: "Twirl", drawnqurve: "DrawnQurve", "rnd-companion": "RND Companion", vane: "Vane", gloriarp: "GloriArp",
   consort: "Consort", cushion: "Cushion", imported: "Imported", serpe: "Serpe", proggenie: "ProgGenie", midicurator: "MIDIcurator", pitchfold: "PitchFold",
+  practise: "Practise", practice: "Practise",
 };
 export const pieceName = (id) => PIECES[id] || str(id);
 
