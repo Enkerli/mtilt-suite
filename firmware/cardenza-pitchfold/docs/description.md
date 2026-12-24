@@ -16,3 +16,5 @@ PitchFold folds every note onto a set of pitch classes: a scale, a mode, a chord
 
 ## Get started
 Play z to m: one octave from C, black keys above. Pick a family with 1 to 8 and press it again for its next mode; press q to ] to put a note in the set or take it out. Space plays the set up and down.
+
+**USB audio.** The Cardenza is an audio device on your computer: record it straight into your DAW, and play the computer through its speaker.

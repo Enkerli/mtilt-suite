@@ -52,6 +52,12 @@ USB MIDI in is folded the same way; all notes off (CC 120, 123) is a panic; anyt
 out. With an SD card the set, its root, the snap, the voices, the octave and the sound are kept in the app's
 settings file.
 
+## USB audio
+
+The Cardenza is an audio device on the computer (CardenzaHAL's USB Audio 2.0, stereo 16-bit at 44.1 kHz). The
+computer records what the firmware plays, and only that; what the computer plays comes out of the speaker with it, at
+the computer's volume (`firmware/shared/UsbAudio.hpp`, called on every block).
+
 ## Build
 
 From this folder (`firmware/cardenza-pitchfold` in mtilt-suite; the HAL is the submodule `components/CardenzaHAL`):

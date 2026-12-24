@@ -53,6 +53,7 @@
 #include "Clair.hpp"
 #include "PitchFold.hpp"
 #include "font5x7.h"
+#include "UsbAudio.hpp"
 
 namespace {
 
@@ -244,6 +245,7 @@ void AudioTask(void*)
         g_loadPermille.store(static_cast<int>(load), std::memory_order_relaxed);
         if (permille > g_peakLoadPermille.load(std::memory_order_relaxed)) g_peakLoadPermille.store(permille, std::memory_order_relaxed);
 
+        cardenza::UsbAudioExchange(pcm, sizeof(pcm) / (2 * sizeof(int16_t)));   // the computer records it, and plays along
         std::size_t written = 0;
         i2s_channel_write(tx, pcm, sizeof(pcm), &written, portMAX_DELAY);
     }
@@ -718,10 +720,10 @@ extern "C" void app_main()
     if (!report.system) return;
     USB::Config usb;
     usb.product = "PitchFold";
-    usb.audio = false;
+    usb.audio = true;           // the computer records the Cardenza, and can play through its speaker
     usb.keyboard = false;
     usb.consumer = false;
-    if (!USB::Init(usb)) ESP_LOGW(kTag, "USB not started (no USB MIDI)");
+    if (!USB::Init(usb)) ESP_LOGW(kTag, "USB not started (no USB MIDI or audio)");
 
     const esp_app_desc_t* app = esp_app_get_description();
 
