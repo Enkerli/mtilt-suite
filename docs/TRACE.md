@@ -196,6 +196,33 @@ Run it: `node tools/test-corpus.mjs fetch mutopia-cc0`, VCSL from Fieldwork's fe
 `node packages/trace/tools/poly-eval.mjs` (about 8 minutes), `train-cands.mjs collect --pieces 120` and
 `train-cands.mjs train` to train again.
 
+### Training rounds
+
+One command runs a whole round, on any machine with Node and git (no GPU, no cloud service):
+
+```sh
+node packages/trace/tools/train-round.mjs --pieces 40 --jobs 4 --commit
+```
+
+It fetches what it needs if it isn't there (the Mutopia CC0 scores; VCSL's CC0 notes, as a sparse clone of
+only the folders used, into `build/vcsl`), plays `--pieces` more CC0 pieces not played before, five ways each
+(sung, Steinway, saxophones, and the piece's own chords held on the Steinway and the saxes), `--jobs` at a time,
+trains a new judge on everything gathered so far (`build/trace-cands/`, kept between rounds), scores it on the
+20 evaluation pieces and keeps it only if it does better: the mean of within 50 cents, within 10, chord names
+and voicings rises, and within 50 cents doesn't fall. A kept judge replaces `src/models/cands.js` and the
+recorded scores; `--commit` commits them on the branch checked out, `--push` pushes too. Every round, kept or
+not, is a line in `build/trace-rounds/rounds.jsonl` and a `report.md` in its own folder. Exit code 0 kept, 3
+not better, 1 failed. A round of 40 pieces takes about half an hour on four cores; the folder grows by about
+5 MB per 40 pieces.
+
+On a machine kept for it, from cron (a checkout outside a folder macOS protects, such as Documents, and git
+able to push for `--push`):
+
+```sh
+# every Sunday at 3:00; cron doesn't know where node is, so its full path is written in
+( crontab -l 2>/dev/null; echo "0 3 * * 0 cd $HOME/mtilt-suite && $(command -v node) packages/trace/tools/train-round.mjs --pieces 40 --jobs 4 --commit --push >> build/trace-rounds/cron.log 2>&1" ) | crontab -
+```
+
 ### What it hasn't heard yet
 
 No recording of a real solo voice or vocal ensemble with a known pitch curve: none that is public domain or
