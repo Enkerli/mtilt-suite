@@ -92,7 +92,7 @@ Short recordings made with these tools: the notes and the breath that were playe
 <!-- thread rhythm -->
 Rhythm and grooves
 Patterns you can type or tap in, and grooves that learn from what you play.
-flow: **Serpe** types or hears rhythms in UPI (the notation the FM-1’s arpeggiator reads) → **GloriArp** learns a groove from your playing and plays it over new chords, drums on channel 10
+flow: **Serpe** types or hears rhythms in UPI (the notation the FM-1’s arpeggiator reads) → **GloriArp** learns a groove from your playing and plays it over new chords, drums on channel 10 → **Practise** plays along with you, or trades phrases with you over a chart
 
 <!-- card serpe link=apps/serpe/ runs=web,mac,ipad,linux,windows,module,cli -->
 Serpe
@@ -101,6 +101,10 @@ Explore rhythmic patterns and morph them: type them in UPI, or tap them in and l
 <!-- card gloriarp link=https://github.com/Enkerli/mtilt-suite/blob/main/docs/GLORIARP.md kind=plugin runs=mac,ipad,linux,module,cli -->
 GloriArp
 Learns a pattern from what you play (comping, bass, melody or drums) and plays new takes of it over any chords. Or replays the bars just heard, or a saved style. Tap to play memorized chords from pads; a chord on the chord channel switches the groove at once.
+
+<!-- card practise link=apps/practise/ docs=practise runs=web,mac,ipad,linux,windows -->
+Practise
+A practice partner. Play a line, a bass line, comping or a groove along with it, or trade phrases with a partner that answers what you play, from a starter, a chart you write, one of your takes or a MIDI file. Nothing is scored: what you play is kept as you played it, and the line can follow you.
 
 <!-- thread chords -->
 Chords to a section
@@ -242,6 +246,10 @@ Four public-domain tunes arranged for saxes, a barbershop quartet and a choir, a
 <!-- doclink harmonize page=harmonize -->
 Chords for a Melody
 A melody in, chords suggested under it in versions, contemporary (colour, Lydian) or functional, each chord with its reasons; the one you pick goes to the arranger.
+
+<!-- doclink practise page=practise -->
+Practise: a Practice Partner
+Play along with a line, or trade phrases with a partner that answers what you play: how it plays, why nothing is scored, and what isn't done yet.
 
 <!-- docgroup -->
 Plans, people and tests
@@ -1555,6 +1563,9 @@ The plugin runs a **validation ladder** on every change (from the plugin repo):
 
 <!-- page harmonize src=HARMONIZE.md -->
 (This page's body is docs/HARMONIZE.md, read by build-site: edit that file, not this block.)
+
+<!-- page practise src=PRACTICE.md -->
+(This page's body is docs/PRACTICE.md, read by build-site: edit that file, not this block.)
 
 <!-- page small-local-model src=SMALL_LOCAL_MODEL.md -->
 (This page's body is docs/SMALL_LOCAL_MODEL.md, read by build-site: edit that file, not this block.)

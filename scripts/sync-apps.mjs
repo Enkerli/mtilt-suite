@@ -69,6 +69,10 @@ const MANIFEST = [
   // build.mjs writes one self-contained index.html; it is rebuilt here so the site never serves a stale copy.
   { slug: "breath-router",    title: "Breath Router",        kind: "built-file",  script: join(ROOT, "examples", "breath-router", "build.mjs"),
     file: join(ROOT, "examples", "breath-router", "index.html") },
+  // Practise: the practice partner (docs/PRACTICE.md), the same page its plugin embeds (plugins/practise-dpf).
+  // build.mjs writes one self-contained dist/index.html (the panel, the player's styles and MIDI reader, Web MIDI).
+  { slug: "practise",         title: "Practise",             kind: "built-file",  script: join(ROOT, "apps", "practise", "build.mjs"),
+    file: join(ROOT, "apps", "practise", "dist", "index.html") },
 ];
 
 // Per-machine source overrides for the external apps.

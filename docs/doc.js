@@ -23,6 +23,7 @@ var PAGES = {
   "mtilt-model":     "The MTILT Model: a Plan",
   "arranging-examples": "Arrangements from Lead Sheets",
   "harmonize":       "Chords for a Melody",
+  "practise":        "Practise: a Practice Partner",
   "small-local-model": "A Small Local Model for the Suite",
   "twirl-guide":     "Twirl — Guide",
   "twirl-guide-fr":  "Twirl — Guide (français)"
