@@ -131,7 +131,7 @@ const toCard = (b) => ({
 });
 // Where a piece runs (a card's runs=web,mac,ipad,… attribute), in words: one line under its blurb, so the
 // cross-platform picture is on the front page and not only in PLATFORMS.md. Keep the two in step.
-const RUNS = { web: "browser", mac: "Mac", ipad: "iPad", linux: "Linux", windows: "Windows", module: "Workspace module", cli: "command line", fm1: "FM-1" };
+const RUNS = { web: "browser", mac: "Mac", ipad: "iPad", linux: "Linux", windows: "Windows", module: "Workspace module", cli: "command line", fm1: "FM-1", cardenza: "Cardenza" };
 
 // Threads, each with the cards that follow it (up to the next thread or the side quests).
 const threads = [];
