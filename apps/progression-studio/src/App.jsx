@@ -220,7 +220,7 @@ function LeadsheetEdit({ progression, activeIndex, onEdit, suggest, onRate, rati
 
 // Module singleton: detected once, same UI runs in browser and plugin.
 const bridge = createBridge();
-const IN_PLUGIN = bridge.kind === "juce";
+const IN_PLUGIN = bridge.inPlugin;   // the JUCE plugin or the DPF one
 import {
   adjustTransition,
   exportCuration,
