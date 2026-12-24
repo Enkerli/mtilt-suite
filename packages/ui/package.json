@@ -39,6 +39,11 @@
       "types": "./prefs.d.ts",
       "default": "./prefs.js"
     },
+    "./preset-browser": {
+      "types": "./components/preset-browser.d.ts",
+      "default": "./components/preset-browser.js"
+    },
+    "./preset-browser-model": "./components/preset-browser-model.js",
     "./range-slider": "./components/range-slider.js",
     "./rhythm-views": "./components/rhythm-views.js",
     "./section": "./components/section.js",
