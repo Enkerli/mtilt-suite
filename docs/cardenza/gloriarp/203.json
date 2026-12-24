@@ -1,0 +1,33 @@
+{
+  "format": 1,
+  "name": "GloriArp",
+  "code": "85U2PQ",
+  "author": "Alex",
+  "summary": "Teach it a part by playing along; it plays your groove back over any chords",
+  "tags": [
+    "instrument",
+    "sequencer"
+  ],
+  "devices": [
+    "cardenza"
+  ],
+  "source": "https://github.com/Enkerli/mtilt-suite",
+  "license": "CC0-1.0",
+  "publish_source": false,
+  "publish": {
+    "channel": "stable",
+    "bins": {
+      "cardenza": "build/gloriarp.bin"
+    },
+    "notes_file": "CHANGELOG.md",
+    "description_file": "docs/description.md",
+    "images": [
+      "docs/screens/1-listen.png",
+      "docs/screens/2-bass.png",
+      "docs/screens/3-type.png",
+      "docs/screens/4-play.png",
+      "docs/screens/5-take.png"
+    ],
+    "cover": "docs/cover.png"
+  }
+}
