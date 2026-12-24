@@ -529,7 +529,7 @@ inline bool readTake(const std::string& folder, const std::vector<std::string>& 
             s.piece = out.piece;
             s.name = l.text("name");
             if (s.name.empty()) s.name = s.role.empty() ? std::string("Sound") : s.role;
-            s.start = std::max(0.0, l.number("start", 0));
+            s.start = std::max<double>(0, l.number("start", 0));
             return s;
         };
         if (main) out.sounds.push_back(sound(*main));
@@ -597,7 +597,7 @@ inline bool readTake(const std::string& folder, const std::vector<std::string>& 
             s.piece = piece;
             s.name = l.text("name");
             if (s.name.empty()) s.name = (pieceName(piece).empty() ? std::string("Another piece") : pieceName(piece)) + " (" + (s.role.empty() ? std::string("sound") : s.role) + ")";
-            s.start = std::max(0.0, l.number("start", 0));
+            s.start = std::max<double>(0, l.number("start", 0));
             found.push_back(s);
         }
         auto rank = [](const std::string& r) { return r == "wet" ? 0 : r == "input" ? 2 : 1; };
