@@ -1,6 +1,7 @@
 {
   "format": 1,
   "name": "Exquisite Fingerings",
+  "code": "C295VB",
   "author": "Alex",
   "summary": "A chord on the Exquis hex grid and a way to finger it, best first; the keys play the same layout",
   "tags": [
