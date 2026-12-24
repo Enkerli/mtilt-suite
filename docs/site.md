@@ -142,6 +142,10 @@ Put the modules you want on one page and wire them: a progression into GloriArp 
 The shared library
 One folder every piece reads and writes: takes, progressions, styles, your choices. Shared between the apps on an iPad, mirrored between devices through iCloud Drive, movable to another drive. Nothing is ever written over; edits and the trash are notes kept beside each item.
 
+<!-- card cardenza link=cardenza.html kind=page runs=cardenza -->
+Apps for the Cardenza
+Eleven pieces of the suite on 203 Systems’ pocket synth, with its keys, screen and speaker: Clair, Menagerie, Vane, Cushion, GloriArp, Serpe, ProgGenie, Consort, PitchFold, Exquisite Fingerings and the Take Player. Each shares its sound or its logic with the piece on your computer; install them over USB, or try them in the browser first.
+
 <!-- download id=download base=https://mtilt.ca/downloads/ -->
 Download and install
 The plug-ins and their small standalone apps, as installers: AU on a Mac, VST3 and CLAP everywhere, LV2 on Linux. Take the whole suite in one go, or one piece at a time. Nothing asks for an account.
