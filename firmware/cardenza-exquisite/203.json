@@ -1,0 +1,32 @@
+{
+  "format": 1,
+  "name": "Exquisite Fingerings",
+  "author": "Alex",
+  "summary": "A chord on the Exquis hex grid and a way to finger it, best first; the keys play the same layout",
+  "tags": [
+    "instrument",
+    "tool"
+  ],
+  "devices": [
+    "cardenza"
+  ],
+  "source": "https://github.com/Enkerli/mtilt-suite",
+  "license": "CC0-1.0",
+  "publish_source": false,
+  "publish": {
+    "channel": "stable",
+    "bins": {
+      "cardenza": "build/exquisite.bin"
+    },
+    "notes_file": "CHANGELOG.md",
+    "description_file": "docs/description.md",
+    "images": [
+      "docs/screens/1-chord.png",
+      "docs/screens/5-follow.png",
+      "docs/screens/3-notes.png",
+      "docs/screens/4-left-degrees.png",
+      "docs/screens/2-type.png"
+    ],
+    "cover": "docs/cover.png"
+  }
+}
