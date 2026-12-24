@@ -12,3 +12,4 @@ export * from "./play.js";
 export * from "./player.js";
 export * from "./tunings.js";
 export * from "./sounds.js";
+export * from "./takes.js";
