@@ -1,7 +1,8 @@
-// Practise with a partner: the Take Player's practice space, on the page (the pure part is practice.mjs; why it
-// looks the way it does is docs/PRACTICE.md). The same panel runs in the Take Player plugin and app
-// (plugins/takeplayer-dpf/page/main.mjs: notes coming in from the host or the app's MIDI inputs) and in the
-// excerpts lab page in a browser (lab.html: Web MIDI where the browser has it). The computer keyboard plays too.
+// Practise with a partner, on the page (the pure part is practice.mjs; why it looks the way it does is
+// docs/PRACTICE.md). It is the suite piece Practise (since 2026-12-24; it began inside the Take Player): its
+// plugin and app (plugins/practise-dpf/page/main.mjs: notes coming in from the host or the app's MIDI inputs),
+// its browser page (apps/practise: Web MIDI where the browser has it), and the excerpts lab page (lab.html, the
+// take that's open in the player). The computer keyboard plays too.
 //
 // Two ways to play:
 //   Along with the line   the line loops; after each pass what was played sits beside it on the grid
@@ -72,13 +73,14 @@ function addStyles() {
 }
 
 /**
- * Mounts the panel in `root`. getTake(): the take that is open, as player.js holds it ({ title, midi }), or
- * null. keepTake(bytes, { title, parts }): keeps the practice as a take (the plugin: in the library; otherwise
+ * Mounts the panel in `root`. getTake(): the take to start from, as player.js holds it ({ title, midi }), or
+ * null; takeLabel names it in the Start from list. keepTake(bytes, { title, parts }): keeps the practice as a take (the plugin: in the library; otherwise
  * a download). saveFile(blob, name) and openFile(patterns) → { name, bytes }: the shell's dialogs, where there
- * is a shell. Returns { heard(events), state() }: heard takes notes and breath (CC2) coming in from outside
- * ([{ ms, status, d1, d2 }], ms on the page's performance clock).
+ * is a shell. Returns { heard(events), useTake(), state() }: heard takes notes and breath (CC2) coming in from
+ * outside ([{ ms, status, d1, d2 }], ms on the page's performance clock); useTake starts from getTake()'s take
+ * (after the page chose one).
  */
-export function mountPractice(root, { getTake = () => null, keepTake = null, saveFile = null, openFile = null, models = null, band = null, store = globalThis.localStorage } = {}) {
+export function mountPractice(root, { getTake = () => null, takeLabel = "The take that's open", keepTake = null, saveFile = null, openFile = null, models = null, band = null, store = globalThis.localStorage } = {}) {
   addStyles();
   const read = (k, d) => { try { return JSON.parse(store?.getItem(k) || "null") ?? d; } catch { return d; } };
   const write = (k, v) => { try { store?.setItem(k, JSON.stringify(v)); } catch {} };
@@ -135,7 +137,7 @@ export function mountPractice(root, { getTake = () => null, keepTake = null, sav
   $.feelOut = el("span", { class: "lab-hint", id: id("feel-out"), role: "status" });
   $.feelFile = el("input", { type: "file", accept: ".json,application/json", hidden: true });
 
-  const sources = [["take", "The take that's open"], ...STARTERS.map((s) => [s.id, s.title]), ["written", "The call I wrote (below)"]];
+  const sources = [["take", takeLabel], ...STARTERS.map((s) => [s.id, s.title]), ["written", "The call I wrote (below)"]];
   const panel = el("section", { class: "pr lab", "aria-labelledby": id("h") },
     el("h2", { id: id("h"), text: "Practise" }),
     el("p", { class: "lab-hint", text: "Play along with a line, or exchange phrases with a partner that answers what you play. Nothing is scored: the differences are there to listen to, and you can keep anything you play." }),
@@ -234,7 +236,7 @@ export function mountPractice(root, { getTake = () => null, keepTake = null, sav
       const t = getTake(), midi = t?.midi;
       if (!midi?.notes?.length) {
         setLine(starterLine("melody"));
-        $.say.textContent = "The take that's open has no notes to practise with, so here is a short melody instead.";
+        $.say.textContent = t ? `${t.title || "That take"} has no notes to practise with, so here is a short melody instead.` : "No take is open yet, so here is a short melody instead.";
         return;
       }
       const lane = globalThis.EnkerliChords?.chordLane?.(midi);
@@ -1354,5 +1356,7 @@ export function mountPractice(root, { getTake = () => null, keepTake = null, sav
     state: () => ({ line, settings: { ...settings }, running, rounds: session.length, call, reply, firstReply, lastTake, lastCc, heard, exchanges: exchanges.length, feel, lastRound, relay: relayShown, vocab, models: scoreModels.length }),
     /** Looks again for score-line models (after the library changed). */
     lookForModels,
+    /** Starts from the take getTake() gives now (after the page chose one), as choosing it in Start from does. */
+    useTake() { settings.source = "take"; $.source.value = "take"; keep(); end(); loadLine(); },
   };
 }
