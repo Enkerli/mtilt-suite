@@ -24,6 +24,10 @@ export const KINDS = [
   "progression", "curation-profile", "patch", "clip", "preset",
   "wavetable", "controller-profile", "qurve", "derived-table", "collection",
   "phrase", "pattern", "control-map", "style-model", "choice-log",
+  // 2026-12-24 (docs/LIBRARY_SPEC.md §13): how a piece behaves apart from its
+  // sound (generator settings, a seed, breath shaping), and Fieldwork's
+  // description of a recorded sound. "patch" stays for connections only.
+  "settings", "study",
 ] as const;
 export type Kind = (typeof KINDS)[number];
 
@@ -42,7 +46,10 @@ export const APPS = [
   "proggenie", "midicurator", "serpe", "vane", "drawnqurve",
   "pitchfold", "exquisite-fingerings", "pickpcs", "chord-dictionary",
   "drums", "rnd-companion", "learner", "consort", "gloriarp", "workspace",
-  "twirl", "takeplayer", "fieldwork", "external",
+  "twirl", "takeplayer", "fieldwork",
+  // 2026-12-24: the December pieces, and the ones whose presets join the library.
+  "menagerie", "cushion", "trace", "flue", "clair",
+  "external",
 ] as const;
 export type AppId = (typeof APPS)[number];
 
