@@ -28,13 +28,13 @@ that adds or removes a deliverable. Vocabulary lives in
 Twirl is a plugin too, in its own repo on DPF (`twirl-dpf`: LV2, CLAP, VST3,
 AUv2 and an iPad AUv3 since 2026-12-05; [apps/twirl/ROADMAP.md](../apps/twirl/ROADMAP.md)).
 
-## Webapps (14, on Pages: `…/mtilt-suite/apps/<slug>/`)
+## Webapps (15, on Pages: `…/mtilt-suite/apps/<slug>/`)
 
 workspace · proggenie · midicurator · serpe · pitchfold · vane ·
 drawnqurve · pickpcs · chord-dictionary · exquisite · style-gallery ·
-twirl · arranger · breath-router
+twirl · arranger · breath-router · first-sounds
 — see GLOSSARY.md for what each one is (breath-router is
-`examples/breath-router`, the page Flue's panel is made from). Five of them (serpe, pitchfold,
+`examples/breath-router`, the page Flue's panel is made from; first-sounds is `apps/first-sounds`, the first run for the doodler that the site's "New here?" door opens). Five of them (serpe, pitchfold,
 vane, drawnqurve, workspace) are the same code their plugins embed, and
 proggenie and midicurator are embedded whole by theirs. A thirteenth app
 directory, `apps/rnd-companion`, is the RND Companion plugin's UI and is not
