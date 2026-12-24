@@ -4,7 +4,7 @@
 get_filename_component(clair_cpp "${CMAKE_CURRENT_LIST_DIR}/../../../packages/clair/cpp" ABSOLUTE)
 get_filename_component(takes_cpp "${CMAKE_CURRENT_LIST_DIR}/../../../plugins/takeplayer-dpf/core" ABSOLUTE)
 
-idf_component_register(SRCS "main.cpp" "audio.cpp" INCLUDE_DIRS "." "${clair_cpp}" "${takes_cpp}"
+idf_component_register(SRCS "main.cpp" "audio.cpp" INCLUDE_DIRS "." "${CMAKE_CURRENT_LIST_DIR}/../../shared" "${clair_cpp}" "${takes_cpp}"
                        EMBED_FILES "builtin_takes.bin" LDFRAGMENTS "linker.lf")
 
 # Clair as its firmware builds it: in float, slow terms every 16 frames (both files see the same definitions).
