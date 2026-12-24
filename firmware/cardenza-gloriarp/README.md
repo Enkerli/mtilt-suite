@@ -70,6 +70,12 @@ Measured with two parts playing and the backing: DSP 49% on average, worst block
 Not in this version (the plugin has them): drums, a chord channel, chords detected from what is played (here a bar
 is always learned over the progression's chords), MIDI files, and keeping models.
 
+## USB audio
+
+The Cardenza is an audio device on the computer (CardenzaHAL's USB Audio 2.0, stereo 16-bit at 44.1 kHz). The
+computer records what the firmware plays, and only that; what the computer plays comes out of the speaker with it, at
+the computer's volume (`firmware/shared/UsbAudio.hpp`, called on every block).
+
 ## Build
 
 On CI: `.github/workflows/cardenza-gloriarp.yml` builds `build/gloriarp.bin` on every push that touches it (in

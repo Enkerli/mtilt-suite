@@ -5,7 +5,7 @@ get_filename_component(clair_cpp "${CMAKE_CURRENT_LIST_DIR}/../../../packages/cl
 get_filename_component(learner_cpp "${CMAKE_CURRENT_LIST_DIR}/../../../packages/learner/cpp" ABSOLUTE)
 get_filename_component(fingerings_cpp "${CMAKE_CURRENT_LIST_DIR}/../../../apps/exquisite-fingerings/cpp" ABSOLUTE)
 
-idf_component_register(SRCS "main.cpp" "audio.cpp" INCLUDE_DIRS "." "${clair_cpp}" "${learner_cpp}" "${fingerings_cpp}"
+idf_component_register(SRCS "main.cpp" "audio.cpp" INCLUDE_DIRS "." "${CMAKE_CURRENT_LIST_DIR}/../../shared" "${clair_cpp}" "${learner_cpp}" "${fingerings_cpp}"
                        LDFRAGMENTS "linker.lf")
 
 # Clair as its firmware builds it: in float, slow terms every 16 frames (both files see the same definitions).

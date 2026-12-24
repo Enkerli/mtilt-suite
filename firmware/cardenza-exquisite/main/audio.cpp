@@ -17,6 +17,7 @@
 #include "usb/usb.h"
 
 #include "Clair.hpp"
+#include "UsbAudio.hpp"
 
 namespace exquisite::audio {
 namespace {
@@ -151,6 +152,7 @@ void AudioTask(void*)
         if (permille > g_peakPermille.load(std::memory_order_relaxed)) g_peakPermille.store(permille, std::memory_order_relaxed);
         g_voices.store(g_synth->liveCount(), std::memory_order_relaxed);
 
+        cardenza::UsbAudioExchange(pcm, sizeof(pcm) / (2 * sizeof(int16_t)));   // the computer records it, and plays along
         std::size_t written = 0;
         i2s_channel_write(tx, pcm, sizeof(pcm), &written, portMAX_DELAY);
     }

@@ -5,11 +5,11 @@ name: cardenza-takeplayer
 on:
   push:
     paths: [ "firmware/cardenza-takeplayer/**", "plugins/takeplayer-dpf/core/**", "plugins/consort-dpf/core/Json.hpp",
-             "packages/clair/cpp/**",
+             "packages/clair/cpp/**", "firmware/shared/**",
              "firmware/cardenza-clair/components/CardenzaHAL", ".github/workflows/cardenza-takeplayer.yml" ]
   pull_request:
     paths: [ "firmware/cardenza-takeplayer/**", "plugins/takeplayer-dpf/core/**", "plugins/consort-dpf/core/Json.hpp",
-             "packages/clair/cpp/**",
+             "packages/clair/cpp/**", "firmware/shared/**",
              "firmware/cardenza-clair/components/CardenzaHAL", ".github/workflows/cardenza-takeplayer.yml" ]
   workflow_dispatch:
 permissions:

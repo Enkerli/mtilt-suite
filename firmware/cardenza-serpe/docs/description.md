@@ -15,3 +15,5 @@ Serpe turns the Cardenza into a rhythm explorer: type a pattern like E(3,8) or t
 
 ## Get started
 Press space to play. Press 1 to 4 to pick a lane, then a letter key to try a rhythm, or ok to type your own.
+
+**USB audio.** The Cardenza is an audio device on your computer: record it straight into your DAW, and play the computer through its speaker.

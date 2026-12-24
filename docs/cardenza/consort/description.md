@@ -15,3 +15,5 @@ Consort turns the Cardenza into a pocket arranger: play a tune over a few chords
 
 ## Get started
 Hold z and play a s d on the row above, then x, c... When you stop, press ok, then 1, 2 or 3.
+
+**USB audio.** The Cardenza is an audio device on your computer: record it straight into your DAW, and play the computer through its speaker.

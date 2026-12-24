@@ -9,3 +9,5 @@ Open a take and its MIDI plays on Clair, the Cardenza's electric piano, and goes
 **Lending the card.** Press d and the card shows up on your computer as a USB disk, to copy takes on or off. Press esc to take it back.
 
 Takes go in MTILT/Takes on the card, in folders by piece, as the suite saves them; folders with a MIDI file and WAV recordings work too. Recordings can be 16 or 24-bit or float WAVs, mono or stereo.
+
+**USB audio.** The Cardenza is an audio device on your computer: record what it plays, or play the computer through it.

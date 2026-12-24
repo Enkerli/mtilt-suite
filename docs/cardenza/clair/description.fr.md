@@ -16,3 +16,5 @@ Clair fait du Cardenza un piano électrique FM lumineux à jouer partout : six s
 
 ## Pour commencer
 Appuyez sur z pour le do 3, puis montez les rangées; les touches 1 à 6 changent de son. Le tutoriel explique chaque touche.
+
+**Audio USB.** Le Cardenza devient une interface audio pour l’ordinateur : enregistrez ce qu’il joue directement dans votre logiciel, et faites jouer l’ordinateur par son haut-parleur.

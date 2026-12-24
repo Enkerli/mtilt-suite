@@ -57,6 +57,12 @@ Clair. Clair's sound and the loop are remembered.
 Not in this version (the page has them): tags and titles from the device, the mixer (one recording heard at a
 time), markers to jump to, zipped takes, the Vane presets in a take's `state`.
 
+## USB audio
+
+The Cardenza is an audio device on the computer (CardenzaHAL's USB Audio 2.0, stereo 16-bit at 44.1 kHz). The
+computer records what the firmware plays, and only that; what the computer plays comes out of the speaker with it, at
+the computer's volume (`firmware/shared/UsbAudio.hpp`, called on every block).
+
 ## Build
 
 On CI: `.github/workflows/cardenza-takeplayer.yml` builds `build/takeplayer.bin` on every push that touches it (in

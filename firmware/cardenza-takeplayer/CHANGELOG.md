@@ -2,6 +2,10 @@
 
 `203cli publish` takes a version's release notes from its `## <version>` entry here.
 
+## 0.1.1
+
+- USB audio: the Cardenza shows up on the computer as an audio device. Record what it plays straight into a DAW, and play the computer's sound through its speaker.
+
 ## 0.1.0
 
 - The takes on the SD card (`MTILT/Takes`, `Takes`), newest first, with their stars, and three sample takes built in for when there is no card.

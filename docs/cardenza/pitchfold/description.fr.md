@@ -18,3 +18,5 @@ PitchFold replie chaque note sur un ensemble de classes de hauteurs : une gamme,
 
 ## Pour commencer
 Jouez de z à m : une octave à partir de do, les touches noires au-dessus. Choisissez une famille de 1 à 8 et appuyez de nouveau pour son mode suivant; appuyez de q à ] pour ajouter une note à l’ensemble ou l’en retirer. Espace joue l’ensemble en montant et en descendant.
+
+**Audio USB.** Le Cardenza devient une interface audio pour l’ordinateur : enregistrez ce qu’il joue directement dans votre logiciel, et faites jouer l’ordinateur par son haut-parleur.

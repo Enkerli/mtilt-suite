@@ -18,3 +18,5 @@ Exquisite Fingerings montre un accord sur la grille hexagonale de l’Exquis et 
 Appuyez sur tab, tapez un accord et appuyez sur ok. 1 et 2 parcourent les doigtés, 3 change de main, espace fait entendre celui qui s’affiche. Tenez un accord sur les rangées z, a et q (z est le do de l’octave) et, avec le suivi activé, il devient l’accord affiché. 5 change les étiquettes.
 
 Ni fait ni approuvé par Intuitive Instruments; Exquis leur appartient.
+
+**Audio USB.** Le Cardenza devient une interface audio pour l’ordinateur : enregistrez ce qu’il joue directement dans votre logiciel, et faites jouer l’ordinateur par son haut-parleur.

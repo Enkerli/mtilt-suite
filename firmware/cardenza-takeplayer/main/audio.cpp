@@ -30,6 +30,7 @@
 #include "usb/usb.h"
 
 #include "Clair.hpp"
+#include "UsbAudio.hpp"
 
 namespace takeplayer::audio {
 namespace {
@@ -461,6 +462,7 @@ void AudioTask(void*)
         g_playingOut.store(g_playing, std::memory_order_relaxed);
         g_waitingOut.store(g_playing && g_priming, std::memory_order_relaxed);
 
+        cardenza::UsbAudioExchange(pcm, sizeof(pcm) / (2 * sizeof(int16_t)));   // the computer records it, and plays along
         std::size_t written = 0;
         i2s_channel_write(tx, pcm, sizeof(pcm), &written, portMAX_DELAY);
     }

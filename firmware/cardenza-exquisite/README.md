@@ -54,6 +54,12 @@ The q, a and z rows' lights show the chord: its root brighter, its tones dimmer.
 Not in this version (the app has them): handprints (learning from your own fingerings), the chromatic layout,
 MIDI capture to and from an Exquis' own lights.
 
+## USB audio
+
+The Cardenza is an audio device on the computer (CardenzaHAL's USB Audio 2.0, stereo 16-bit at 44.1 kHz). The
+computer records what the firmware plays, and only that; what the computer plays comes out of the speaker with it, at
+the computer's volume (`firmware/shared/UsbAudio.hpp`, called on every block).
+
 ## Build
 
 On CI: `.github/workflows/cardenza-exquisite.yml` builds `build/exquisite.bin` on every push that touches it (in

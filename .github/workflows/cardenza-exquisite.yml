@@ -5,11 +5,11 @@ name: cardenza-exquisite
 on:
   push:
     paths: [ "firmware/cardenza-exquisite/**", "packages/learner/cpp/**", "apps/exquisite-fingerings/cpp/**",
-             "packages/clair/cpp/**",
+             "packages/clair/cpp/**", "firmware/shared/**",
              "firmware/cardenza-clair/components/CardenzaHAL", ".github/workflows/cardenza-exquisite.yml" ]
   pull_request:
     paths: [ "firmware/cardenza-exquisite/**", "packages/learner/cpp/**", "apps/exquisite-fingerings/cpp/**",
-             "packages/clair/cpp/**",
+             "packages/clair/cpp/**", "firmware/shared/**",
              "firmware/cardenza-clair/components/CardenzaHAL", ".github/workflows/cardenza-exquisite.yml" ]
   workflow_dispatch:
 permissions:
