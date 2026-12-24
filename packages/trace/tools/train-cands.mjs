@@ -58,7 +58,9 @@ function collect(args) {
     if (ls.length < 3 || ls.length > 5) continue;
     let end = 0; for (const l of ls) for (const n of l.notes) end = Math.max(end, n.t1);
     if (end < 14) continue;
-    const from = Math.floor(rand() * Math.max(0, end - 13));
+    // each piece's own choices come from its own seed, so parallel parts walk the same list and split it
+    const pr = rng(Number(opt("seed", 1)) * 7919 + fi);
+    const from = Math.floor(pr() * Math.max(0, end - 13));
     const ex = excerpt(ls, from, 12);
     if (ex.some((l) => l.notes.length < 3)) continue;
     taken++;
@@ -73,7 +75,7 @@ function collect(args) {
       let e, voices = ex.length;
       if (kind.startsWith("chords-")) {
         if (held.length < 4) continue;
-        const cl = chordLines(held, 1.2 + 0.4 * rand(), 0.05);
+        const cl = chordLines(held, 1.2 + 0.4 * pr(), 0.05);
         e = kind === "chords-piano" ? playSampled(cl, [set("piano")], { seed: fi }) : playSampled(cl, SAX[ex.length].map(set), { seed: fi });
       } else e = kind === "sung" ? fromScore(ex, { seed: 61 + fi }) : kind === "piano" ? playSampled(ex, [set("piano")], { seed: fi }) : playSampled(ex, SAX[ex.length].map(set), { seed: fi });
       const col = [];

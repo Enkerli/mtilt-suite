@@ -97,7 +97,11 @@ async function main() {
   if (kept) {
     log("better: keeping it");
     copyFileSync(join(dir, "cands.js"), join(here, "../src/models/cands.js"));
-    run(node, [join(here, "poly-eval.mjs"), "--record", "--note", `training round ${round}: ${added} new recordings`], { env: { ...process.env, VCSL_DIR: vcsl } });
+    // the scores just measured become the recorded ones (no second run)
+    const ev = JSON.parse(readFileSync(join(dir, "eval.json"), "utf8"));
+    let head = ""; try { head = run("git", ["rev-parse", "--short", "HEAD"]).trim(); } catch {}
+    writeFileSync(join(here, "../eval/poly-scores.json"), JSON.stringify({ commit: head, date: new Date().toISOString().slice(0, 10), summary: ev.summary, results: ev.results }, null, 1) + "\n");
+    appendFileSync(join(here, "../eval/history.jsonl"), JSON.stringify({ commit: head, date: new Date().toISOString(), note: `training round ${round}: ${added} new recordings`, ...ev.summary }) + "\n");
     if (has("commit") || has("push")) {
       run("git", ["add", "packages/trace/src/models/cands.js", "packages/trace/eval/poly-scores.json", "packages/trace/eval/history.jsonl"]);
       run("git", ["commit", "-q", "-m", `Trace: training round ${round}\n\n${line(cur)}\n→ ${line(cand)}`]);
