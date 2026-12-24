@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Preset browser · MTILT Suite</title>
+<link rel="stylesheet" href="../tokens/tokens.css">
+<link rel="stylesheet" href="../tokens/components.css">
+<style>
+  body { margin: 0; font-family: var(--es-font-sans); background: var(--es-bg); color: var(--es-fg); }
+  main { max-width: 46rem; margin: 0 auto; padding: 20px 16px 40px; display: grid; gap: 12px; }
+  h1 { font-size: var(--es-text-lg); margin: 0; }
+  p { margin: 0; color: var(--es-fg-2); line-height: 1.45; }
+  #browser { height: min(78vh, 46rem); }
+  .log { font-family: var(--es-font-mono); font-size: var(--es-text-xs); color: var(--es-fg-muted); min-height: 1.4em; }
+  kbd { font-family: var(--es-font-mono); border: 1px solid var(--es-border-strong); border-radius: 4px; padding: 0 4px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Choosing a preset by playing</h1>
+  <p>Twelve sample presets from five pieces, as the suite library will hold them. Click the list, then move with
+    <kbd>↑</kbd> <kbd>↓</kbd>: each preset plays as you reach it. <kbd>Enter</kbd> keeps it, holding <kbd>B</kbd>
+    plays the one you had before, and typing goes to the search box. Under the list, rate the preset playing, mark it a favourite,
+    add words, and read what its words mean. <kbd>[</kbd> and <kbd>]</kbd> step through the list or the set, as a pedal would.</p>
+  <p class="log" aria-live="polite"></p>
+  <div id="browser"></div>
+</main>
+<script type="module">
+import { createPresetBrowser } from "../components/preset-browser.js";
+import { fold } from "../components/preset-browser-model.js";
+
+// Sample presets, as @enkerli/library presetView makes them. The sound here is a stand-in: a small
+// Web Audio voice per preset, so moving through the list is heard.
+const P = (id, title, piece, facets, extra = {}) => ({ id, presetId: id, title, piece, tags: [], rating: 0, favourite: false,
+  facets: { piece, ...facets }, savedAt: extra.savedAt ?? "2026-12-20T10:00:00Z", ...extra });
+const presets = [
+  P("p1", "Breathy alto", "vane", { engine: "windcore", playedBy: "breath", voices: "mono", tuning: "12-TET", controller: "diosynth", role: "lead" }, { tags: ["breathy", "warm"], rating: 4, favourite: true, voice: { type: "sawtooth", cut: 1400, a: 0.06, r: 0.3 } }),
+  P("p2", "Reed growl", "vane", { engine: "frankensax", playedBy: "breath", voices: "mono", tuning: "12-TET", role: "lead" }, { tags: ["rough", "gritty"], rating: 5, voice: { type: "square", cut: 2200, a: 0.03, r: 0.2 } }),
+  P("p3", "Glass bells", "menagerie", { engine: "fm", playedBy: "touch", voices: "poly", route: "open", made: "matched", role: "keys" }, { tags: ["bright", "glassy"], rating: 3, voice: { type: "sine", cut: 9000, a: 0.002, r: 1.2, fm: 3.5 } }),
+  P("p4", "Été doux", "clair", { engine: "clair", playedBy: "keys", voices: "poly", role: "keys" }, { tags: ["warm", "round"], favourite: true, voice: { type: "triangle", cut: 3000, a: 0.005, r: 0.9 } }),
+  P("p5", "Low drone", "menagerie", { engine: "additive", playedBy: "touch", voices: "poly", route: "private", made: "bred", role: "pad" }, { tags: ["dark", "deep"], voice: { type: "sawtooth", cut: 500, a: 0.4, r: 1.5, oct: -1 } }),
+  P("p6", "Wooden flute", "vane", { engine: "windcore", playedBy: "breath", voices: "mono", tuning: "Just 5-limit", role: "lead" }, { tags: ["airy", "woody"], rating: 4, voice: { type: "sine", cut: 4000, a: 0.08, r: 0.25, noise: 0.08 } }),
+  P("p7", "Tape choir", "menagerie", { engine: "wavetable", playedBy: "touch", voices: "poly", route: "open", made: "morphed", role: "pad" }, { tags: ["warm", "airy"], rating: 2, voice: { type: "sawtooth", cut: 1800, a: 0.35, r: 1.2, detune: 9 } }),
+  P("p8", "Small room", "cushion", { engine: "cushion-room", playedBy: "audio", role: "effect" }, { tags: ["dry"], voice: { type: "triangle", cut: 2500, a: 0.01, r: 0.4 } }),
+  P("p9", "Pluck bass", "vane", { engine: "wavetable", playedBy: "keys", voices: "mono", tuning: "12-TET", role: "bass" }, { tags: ["punchy"], rating: 3, voice: { type: "sawtooth", cut: 900, a: 0.003, r: 0.25, oct: -1 } }),
+  P("p10", "Voice formant", "vane", { engine: "windcore", playedBy: "voice", voices: "mono", role: "lead" }, { tags: ["vocal"], voice: { type: "sawtooth", cut: 1100, a: 0.05, r: 0.3 } }),
+  P("p11", "Bright brass", "menagerie", { engine: "subtractive", playedBy: "breath", voices: "mono", route: "open", made: "matched", role: "lead" }, { tags: ["bright", "brassy"], rating: 4, voice: { type: "sawtooth", cut: 3500, a: 0.04, r: 0.2 } }),
+  P("p12", "Hall glow", "cushion", { engine: "cushion-room", playedBy: "audio", role: "effect" }, { tags: ["lush", "warm"], rating: 5, voice: { type: "triangle", cut: 2000, a: 0.02, r: 2.0 } }),
+];
+
+// A few lexicon terms (packages/learner lexicon.ts, our own glosses), so words say what they mean.
+const TERMS = {
+  warm: { label: "warm", fr: "chaud", gloss: "Full in the low middle, soft on top; easy to scale, hard to define." },
+  bright: { label: "bright", fr: "brillant", gloss: "Energy up high; heard differently with instrument and register." },
+  dark: { label: "dark", fr: "obscur", gloss: "Energy down low, little up top." },
+  deep: { label: "deep", fr: "profond", gloss: "Low and full." },
+  breathy: { label: "breathy", fr: "soufflé", gloss: "Breath heard with the pitch." },
+  airy: { label: "airy", fr: "aérien", gloss: "Air around or in the sound." },
+  woody: { label: "woody", fr: "boisé", gloss: "Warm and hollow, like a wooden body." },
+  rough: { label: "rough", fr: "rugueux", gloss: "Uneven, grainy; the other end of smooth." },
+  round: { label: "round", fr: "rond", gloss: "No sharp edges, full in the middle." },
+};
+const describeTerm = (w) => TERMS[fold(w)] ?? null;
+
+let ctx = null, held = [];
+function play(p, how) {
+  if (how === "enter") return;   // already playing
+  ctx ??= new AudioContext();
+  if (ctx.state === "suspended") ctx.resume();
+  for (const h of held) { try { h.g.gain.cancelScheduledValues(ctx.currentTime); h.g.gain.setTargetAtTime(0, ctx.currentTime, 0.03); h.o.stop(ctx.currentTime + 0.2); } catch {} }
+  held = [];
+  const v = p.voice ?? { type: "sine", cut: 2000, a: 0.01, r: 0.3 };
+  const t = ctx.currentTime, root = 261.63 * 2 ** (v.oct ?? 0);
+  const notes = p.facets.voices === "poly" ? [0, 4, 7] : [0];
+  const out = ctx.createBiquadFilter(); out.type = "lowpass"; out.frequency.value = v.cut; out.connect(ctx.destination);
+  for (const n of notes) {
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = v.type; o.frequency.value = root * 2 ** (n / 12); o.detune.value = v.detune ?? 0;
+    if (v.fm) { const m = ctx.createOscillator(), mg = ctx.createGain(); m.frequency.value = o.frequency.value * v.fm; mg.gain.value = o.frequency.value * 2; m.connect(mg).connect(o.frequency); m.start(t); m.stop(t + 1.8 + v.r); }
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.18 / notes.length, t + v.a);
+    g.gain.setTargetAtTime(0, t + 0.6, v.r / 3);
+    o.connect(g).connect(out); o.start(t); o.stop(t + 1.8 + v.r);
+    held.push({ o, g });
+  }
+}
+
+const log = document.querySelector(".log");
+const say = (s) => { log.textContent = s; };
+const sets = [{ id: "s1", title: "Duo gig", members: ["p2", "p6", "p11"] }];
+const pb = createPresetBrowser(document.getElementById("browser"), {
+  presets, current: "p1", sets, recent: ["p6", "p3"], describeTerm, suggestWords: Object.keys(TERMS),
+  onChoose: (p, { how }) => { play(p, how); say(`${how}: ${p.title}`); },
+  onDone: (p) => say(`kept ${p.title}`),
+  onRate: (p, n) => say(`rating of ${p.title}: ${n} (a change record in the library)`),
+  onFavourite: (p, on) => say(`${p.title} ${on ? "is" : "is no longer"} a favourite (the tag "favourite")`),
+  onTags: (p, c) => say(`words for ${p.title}: +${c.add.join(", ") || "nothing"} −${c.remove.join(", ") || "nothing"}`),
+  onNewSet: (title, ids) => { sets.push({ id: "s" + (sets.length + 1), title, members: ids }); pb.setSets(sets, sets.at(-1).id); say(`new set: ${title}`); },
+  onSetMembers: (set, ids) => say(`${set.title}: ${ids.length} presets`),
+});
+// [ and ] step, as a footswitch or a program change would.
+addEventListener("keydown", (e) => {
+  if (e.target.closest("input, select, textarea")) return;
+  if (e.key === "]") { e.preventDefault(); pb.step(1); }
+  if (e.key === "[") { e.preventDefault(); pb.step(-1); }
+});
+</script>
+</body>
+</html>
