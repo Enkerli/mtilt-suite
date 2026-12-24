@@ -788,3 +788,6 @@ export * from "./folder.js";
 
 // ── Change records (changes.ts): edits, trash and removal without rewriting items ──
 export * from "./changes.js";
+
+// ── Presets (presets.ts): sounds as library items, their facets, sets, versions ──
+export * from "./presets.js";
