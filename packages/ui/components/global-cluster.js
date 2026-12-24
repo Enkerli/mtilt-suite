@@ -19,6 +19,7 @@
 import {
   PREF_CHOICES, getPrefs, setPrefs, resetPrefs, resolvedColorScheme, onPrefsChange,
 } from "../prefs.js";
+import { mountFirstRun } from "./first-run.js";
 
 /** What the panel calls each option and choice (plain words, no jargon). */
 const PREF_LABELS = {
@@ -281,6 +282,9 @@ export function createGlobalCluster(host, opts = {}) {
   root.setAttribute("role", "group");
   root.setAttribute("aria-label", "Global controls");
   host.appendChild(root);
+  // The suite's one first moment: on the site, until First sounds has been
+  // opened or the link closed (first-run.js says where it never shows).
+  mountFirstRun(host);
 
   let popover = null;
   const closePopover = () => { popover?.remove(); popover = null; };

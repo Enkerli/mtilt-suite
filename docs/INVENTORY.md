@@ -22,18 +22,19 @@ that adds or removes a deliverable. Vocabulary lives in
 | GloriArp (formerly Learner, renamed 2026-12-12) | `aumi GlAr` | CLAP·VST3·AUv2 (macOS, through clap-wrapper, not yet built on a Mac); LV2·VST3·CLAP·JACK on Linux (`plugins/gloriarp-dpf`, on DPF) | Learns a pattern from MIDI in and plays takes over typed or incoming chords; or replays the bars just heard, or a GloriArp style, over new chords |
 | Take Player (2026-12-14) | `aumu TkPl` | CLAP·VST3·AUv2 and an app (macOS) and an AUv3 with an app (iPadOS), through clap-wrapper, compiled by CI only; LV2·VST3·CLAP·JACK on Linux (`plugins/takeplayer-dpf`, on DPF) | Finds every take in the suite library and the takes folders, plays it with its lanes, rates and tags it, shares it as a .zip or one HTML file. Plays its sound and notes into the host, on the host's clock |
 | Trace (2026-12-23) | `aufx Trce` | CLAP·VST3·AUv2 and an app (macOS) and an AUv3 with an app (iPadOS), through clap-wrapper, compiled by CI only; LV2·VST3·CLAP·JACK on Linux (`plugins/trace-dpf`, on DPF) | Records what passes through it on request and shows its pitch curve, unquantized; saves CSV, JSON, MIDI with bends or SVG |
+| Flue (on DPF since 2026-12-24) | `aumi Flue` | CLAP·VST3·AUv2 and an app (macOS) and an AUv3 with an app (iPadOS), through clap-wrapper; LV2·VST3·CLAP·JACK on Linux (`plugins/flue-dpf`, on DPF; CI `flue-dpf.yml`). Took over the JUCE build's identity (Enkerli/Flue) | A breath controller's MIDI cleaned up before the synth: smoothed 14-bit breath, dropped duplicates, key delay for flubs, reshaped bite or lip bend; the Breath Router page as its panel |
 | RND Companion | `aumi Rndc` | AUv3·AU·VST3·CLAP·LV2·Standalone (its repo's CMake; not yet in `suite-build`) | Capture, send and curate patch seeds on a Cymaforma RND Synth, over SysEx |
 
 Twirl is a plugin too, in its own repo on DPF (`twirl-dpf`: LV2, CLAP, VST3,
 AUv2 and an iPad AUv3 since 2026-12-05; [apps/twirl/ROADMAP.md](../apps/twirl/ROADMAP.md)).
 
-## Webapps (14, on Pages: `…/mtilt-suite/apps/<slug>/`)
+## Webapps (15, on Pages: `…/mtilt-suite/apps/<slug>/`)
 
 workspace · proggenie · midicurator · serpe · pitchfold · vane ·
 drawnqurve · pickpcs · chord-dictionary · exquisite · style-gallery ·
-twirl · arranger · breath-router
+twirl · arranger · breath-router · first-sounds
 — see GLOSSARY.md for what each one is (breath-router is
-`examples/breath-router`, the page Flue's panel is made from). Five of them (serpe, pitchfold,
+`examples/breath-router`, the page Flue's panel is made from; first-sounds is `apps/first-sounds`, the first run for the doodler that the site's "New here?" door opens). Five of them (serpe, pitchfold,
 vane, drawnqurve, workspace) are the same code their plugins embed, and
 proggenie and midicurator are embedded whole by theirs. A thirteenth app
 directory, `apps/rnd-companion`, is the RND Companion plugin's UI and is not

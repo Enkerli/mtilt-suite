@@ -29,7 +29,30 @@ tools say so with a "No Web MIDI" label rather than failing silently.*
 
 ## Door 1 · "I want to hear something now"
 
-Open **ProgGenie**: <https://enkerli.github.io/mtilt-suite/apps/proggenie/>
+If you've never played anything, start with
+[**First sounds**](apps/first-sounds/). It takes a minute, works with a finger,
+a mouse or a keyboard, in English or French, and every sound you make fits
+with the others. You touch, you draw a line that keeps going round, you
+hear how the way you move picks the sound, and you keep what you made as a
+sound file. Then it opens the doors below.
+
+Then, to make the sound with your hands, open [**Twirl**](apps/twirl/).
+
+Draw anything on the sheet. You hear it as you draw it, and when you
+let go it keeps going round as a **loop**. Higher on
+the sheet is higher in pitch; the direction you move picks the sound
+(right plucks, up rings a bell, down drums); a fast scribble is a shaker.
+It works with a finger or a pencil on an iPad, too.
+
+![Twirl: lines drawn on a lined sheet, a rose from the Toybox, each loop with its playhead and coloured note shapes](assets/guide/twirl.png)
+
+Things to try: drag a loop somewhere else and hear it change; hold one to
+see its settings (speed, rhythm, chords, how it moves); open the
+**Toybox** for ready-made shapes (wind chimes, roses, a drum beat); at the
+**More** level, **Mutate** gives a loop a child, a close variation that
+answers it, and **Life** lets a loop bloom, swell, fade, or come and go. With a keyboard, **H** lists every key. The [Twirl guide](doc.html?p=twirl-guide) has the rest.
+
+Or, to listen first, open [**ProgGenie**](apps/proggenie/).
 
 Press **Play**. That's it — you're hearing a **chord progression**: a
 sequence of chords (groups of notes played together), the harmonic
@@ -37,7 +60,7 @@ skeleton that most songs hang on. ProgGenie makes new ones by walking
 through statistics gathered from thousands of jazz lead sheets — not by
 copying any tune, but by learning which chord tends to follow which.
 
-![ProgGenie: generator controls on top, the progression laid out as tappable chord cells below](assets/guide/proggenie.png)
+![ProgGenie playing: the generator's controls on top, and the now-playing card with the chord you hear, its notes lit on a grid, and the one coming next](assets/guide/proggenie.png)
 
 Things to try, in any order:
 
@@ -55,23 +78,6 @@ Things to try, in any order:
 If you'd rather hear a **groove** — a bassline or a comping pattern with
 rhythm to it — walk through Door 6 to the Workspace and add its
 **GloriArp** module, or see MIDIcurator's groove panel (Door 4).
-
-Or, if you'd rather make the sound with your hands, open **Twirl**:
-<https://enkerli.github.io/mtilt-suite/apps/twirl/>
-
-Draw anything on the sheet. You hear it as you draw it, and when you
-let go it keeps going round as a **loop**. Higher on
-the sheet is higher in pitch; the direction you move picks the sound
-(right plucks, up rings a bell, down drums); a fast scribble is a shaker.
-It works with a finger or a pencil on an iPad, too.
-
-![Twirl: wind chimes, a dropped line, a shaker and a three-petalled rose on a lined sheet, each with its playhead and coloured note shapes](assets/guide/twirl.png)
-
-Things to try: drag a loop somewhere else and hear it change; hold one to
-see its settings (speed, rhythm, chords, how it moves); open the
-**Toybox** for ready-made shapes (wind chimes, roses, a drum beat); at the
-**More** level, **Mutate** gives a loop a child, a close variation that
-answers it, and **Life** lets a loop bloom, swell, fade, or come and go. With a keyboard, **H** lists every key. The [Twirl guide](doc.html?p=twirl-guide) has the rest.
 
 ---
 

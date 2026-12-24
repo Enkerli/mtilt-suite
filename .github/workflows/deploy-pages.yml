@@ -27,6 +27,10 @@ on:
       - 'packages/**'
       - 'scripts/sync-apps.mjs'
       - 'tools/csp.mjs'
+      - 'tools/sync-cardenza.mjs'
+      - 'firmware/cardenza-*/203.json'
+      - 'firmware/cardenza-*/version.txt'
+      - 'firmware/cardenza-*/docs/**'
       - 'package.json'
       - 'package-lock.json'
       - '.github/workflows/deploy-pages.yml'
@@ -95,6 +99,10 @@ jobs:
               echo "no installers list on mtilt.ca or in enkerli-juce's publishes yet; the Download section shows its pending text"
             fi
           fi
+      # The Cardenza page shows each port as its 203 store listing does: copy the
+      # listings (203.json, description, cover, screens) from firmware/ first.
+      - name: Copy the Cardenza ports' listings into docs/cardenza
+        run: node tools/sync-cardenza.mjs
       - name: Build site from docs/site.md
         run: node docs/build-site.mjs
       # Last, so it covers every page the steps above wrote. Every Enkerli site
