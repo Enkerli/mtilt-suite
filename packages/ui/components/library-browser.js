@@ -69,6 +69,9 @@ export function createLibraryBrowser(host, options = {}) {
   const opts = { ...options };
   const keys = { name: "name", favorite: "favorite", rating: "rating", date: "modified", ...(opts.keys || {}) };
   const facetMin = opts.facetMin ?? 12;
+  // One rating across the suite: 1 to 5 stars (LIBRARY_SPEC §11 and §13). A
+  // piece whose own numbers stop lower still reads right on this scale.
+  const ratingMax = opts.ratingMax ?? 5;
   const facets = opts.facets || [];
   const title = opts.title || "Library";
   const relTime = opts.formatDate || defaultRelTime;
@@ -232,8 +235,9 @@ export function createLibraryBrowser(host, options = {}) {
       groups.push(group(f.label, f.defaultOpen !== false, rows));
     }
     if (ratingFacet) {
-      const rows = [3, 2, 1].map((m) => facetRowHtml({ active: state.minRating === m,
-        label: m === 3 ? "★★★" : "★".repeat(m) + " & up", count: ratingCount(m), data: `rating:${m}` })).join("");
+      const steps = Array.from({ length: ratingMax }, (_, i) => ratingMax - i);
+      const rows = steps.map((m) => facetRowHtml({ active: state.minRating === m,
+        label: m === ratingMax ? "★".repeat(m) : "★".repeat(m) + " & up", count: ratingCount(m), data: `rating:${m}` })).join("");
       groups.push(group(ratingFacet.label || "Rating", true, rows));
     }
     facetInner.innerHTML = groups.join("");
@@ -317,7 +321,7 @@ export function createLibraryBrowser(host, options = {}) {
         (opts.rowMeta ? `<span class="row-submeta">${esc(opts.rowMeta(it) || "")}</span>` : "") +
       `</div></div>` +
       `<div class="row-right">` +
-        (rating > 0 ? `<span class="row-stars" title="${rating}/3">${[1, 2, 3].map((i) => `<span class="${i <= rating ? "" : "off"}">★</span>`).join("")}</span>` : "") +
+        (rating > 0 ? `<span class="row-stars" role="img" aria-label="${rating} of ${ratingMax} stars" title="${rating}/${ratingMax}">${Array.from({ length: ratingMax }, (_, k) => k + 1).map((i) => `<span class="${i <= rating ? "" : "off"}" aria-hidden="true">★</span>`).join("")}</span>` : "") +
         (it[keys.source] ? `<span class="src-tag">${esc(it[keys.source])}</span>` : "") +
         (dateOf(it) != null ? `<span class="row-date">${esc(relTime(dateOf(it)))}</span>` : "") +
         (actionsFor(it).length

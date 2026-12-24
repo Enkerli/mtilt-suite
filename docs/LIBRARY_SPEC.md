@@ -168,11 +168,21 @@ A library on disk is: `library-index.json` (array of envelopes with
   offered, what was kept and how the keep was shown. Format
   `enkerli-choice-log`, from `@enkerli/learner`'s `choice.ts`; the feed
   for the small local model, see SMALL_LOCAL_MODEL.md. Kept locally:
-  `NOASSERTION`, `localOnly: true`. Who writes them today is in §7)
+  `NOASSERTION`, `localOnly: true`. Who writes them today is in §7) ·
+  `settings` (2026-12-24: how a piece behaves apart from its sound:
+  generator settings, a device seed, breath shaping, a hand measurement;
+  what used to be filed as `patch`, §13) ·
+  `study` (2026-12-24: Fieldwork's description of a recorded sound, which
+  engines play from; filed as `patch` until then, §13).
+  **`patch` means connections only** (Workspace wiring), as the suite's
+  vocabulary says; a sound is a `preset` (§13)
 - `app`: `proggenie` · `midicurator` · `serpe` · `vane` · `drawnqurve` ·
   `pitchfold` · `exquisite-fingerings` · `pickpcs` · `chord-dictionary` ·
   `drums` · `rnd-companion` · `learner` · `consort` · `gloriarp` ·
-  `workspace` · `twirl` · `takeplayer` · `fieldwork` · `external`
+  `workspace` · `twirl` · `takeplayer` · `fieldwork` · `menagerie` ·
+  `cushion` · `trace` · `flue` · `clair` · `external` (the last five since
+  2026-12-24, when their presets joined the library, §13; Menagerie's items
+  were refused by `validateEnvelope` before then)
   (`fieldwork` is Fieldwork, which saves sound studies as `patch` items of format `fieldwork-study`, 2026-12-23, see FIELDWORK.md; `takeplayer` is the Take Player, which writes the words said while curating, 2026-12-21; `drums` is the synthesised kit, not a windowed app; `rnd-companion` is the
   Cymaforma RND hardware companion, which saves captured seeds as `patch`
   items; `learner` is the Learner plugin, which saves `style-model` items,
@@ -1234,3 +1244,92 @@ carry no bundle id to tell the suite's bundles from others). Nobody has run
 against bundles and folders made by the tests (`packages/library/native/test-manage.cpp`),
 on Linux.
 
+
+## 13. Presets, and how the library is described and browsed (2026-12-24, draft v1)
+
+*The information architecture behind this section, with the reasons and the
+stages, is the Claude Doc "MTILT Suite library: information architecture"
+(2026-12-24), written after Alex's comment on the suite review: one library
+for everything a musicker makes, keeps or chooses, presets and settings
+included, with the same facets, incremental search, tags and links to
+terminology in every piece.*
+
+**A preset is a library item.** A preset is a saved sound: everything an
+instrument or effect needs to sound that way. Every piece's preset becomes
+one item of kind `preset`, with the piece's own file carried verbatim
+(§2: wrap, never rewrite):
+
+- a file that is text (Vane's `.vanepreset` XML, Cushion's `.cushionpreset`)
+  as `payload: { text, mediaType? }`;
+- a JSON preset (`menagerie-preset`) as the payload itself.
+
+`wrapPresetItem`, `presetPayload`, `isPresetItem` in `@enkerli/library`
+(`packages/library/src/presets.ts`). Menagerie writes `preset` items since
+2026-12-24 (`wrapPreset`); its earlier `patch` items still read as presets
+(`LEGACY_PRESET_FORMATS`).
+
+**Three layers describe an item**, each written by someone else, so nothing
+a piece writes overwrites what a musicker said:
+
+| Layer | Who writes it | Where |
+|---|---|---|
+| Record | the piece, once | the envelope |
+| Facts | the piece, from what the preset is | `facets`, on the lists below |
+| Words and judgements | the musicker, from any piece, any time | change records (§11): tags, rating, the favourite tag, a new title |
+
+**Facets of a preset** (`PRESET_FACETS`): `piece`, `presetId` (stable across
+versions), `playedBy` (`breath` · `touch` · `keys` · `voice` · `audio`),
+`voices` (`mono` · `poly`), `engine`, `role` (`bass` · `lead` · `pad` ·
+`keys` · `texture` · `percussion` · `effect`), `controller` (a manifold
+slug), `tuning`, `route` (`open` · `private`, never loosened), `made`
+(`saved` · `kept` · `matched` · `morphed` · `bridged` · `bred` · `mutated` ·
+`drifted` · `sampled` · `learned` · `imported` · `factory`), `fit`,
+`factory`. A piece fills the ones it knows. `route: private` always means
+`localOnly: true` and licence `NOASSERTION`.
+
+**Versions.** The library never replaces a file, so saving a preset again
+writes a new item with the same `presetId` and the earlier item in
+`provenance.derivedFrom` (role `earlier-version`). `latestVersions` shows
+the newest of each and carries over a rating, tags or favourite given to an
+earlier version that the newest doesn't have.
+
+**One rating, one favourite.** Ratings are 1 to 5 stars everywhere (0 takes
+one away), written as change records; the library browser draws five stars
+since 2026-12-24. `starWeight` is the suite's one weighting when a piece
+learns or breeds from ratings (about 0.2 at one star, 1 at three, 2.2 at
+five; Menagerie's and Fieldwork's). A **favourite** means "close at hand",
+not "best": it is the reserved tag `favourite` (`FAVOURITE_TAG`), added or
+taken away by a change record, so it syncs and every browser can filter by
+it. Choosing among options (keep or pass, picks) stays a `choice-log`.
+
+**Sets.** A set is an ordered group of presets to step through while
+playing: a `collection` item of format `mtilt-preset-set`, payload
+`{ members: [{ id: presetId }, …] }`, facets `{ presets, set: true }`
+(`wrapPresetSet`, `presetSetMembers`).
+
+**Tags and terminology.** Tags are the musicker's own words, in any
+language, compared folded (`foldTag`). A browser looks each tag up in the
+lexicon (`@enkerli/learner` `findTerm`, 164 terms with French labels) and
+shows what a known word means; a word the lexicon doesn't know stays the
+musicker's own. Nothing is renamed to fit the lexicon.
+
+**Browsing.** `packages/ui/components/preset-browser.js`
+(`createPresetBrowser`): incremental search over titles, tags, facet values
+and the lexicon's labels in both languages, suggestions that become filter
+chips, facets with counts, sets, favourites and recent presets, and choosing
+by playing (the arrows play each preset as they reach it; Enter keeps it;
+holding B plays the one before; `step()` for a key, a pedal or a program
+change). It writes nothing: callbacks (`onChoose`, `onRate`, `onFavourite`,
+`onTags`, `onSetMembers`, `onNewSet`) let each piece write change records
+and load the preset its own way. Its filtering rules are
+`preset-browser-model.js`, with no DOM. A page to try it:
+`packages/ui/examples/preset-browser.html`.
+
+**Not done yet** (the stages in the IA document). No piece lists presets
+from the folder yet: Vane and Cushion still keep theirs in their own folders,
+and Vane's Sounds sheet is its own; Menagerie's page doesn't use the
+browser yet (its own task). ProgGenie, RND Companion and Exquisite
+Fingerings still write `patch` for settings, and Fieldwork for studies.
+The lexicon lookup lives in `@enkerli/learner`, which a page can't load
+without a bundler, so `describeTerm` is the piece's to pass. Nobody has
+chosen a preset with this browser in a host or on an iPad.
