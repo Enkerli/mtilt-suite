@@ -60,7 +60,7 @@ plugin's own build files on 2026-12-13. Manufacturer is `Enke` throughout.
 | **Suite Workspace** | `apps/workspace`; plugin [workspace-plugin](https://github.com/Enkerli/workspace-plugin) | JUCE | `aumi Wksp` | Steady | `workspace-plugin:CMakeLists.txt#PLUGIN_CODE  Wksp` |
 | **DrawnQurve** | [DrawnQurve](https://github.com/Enkerli/DrawnQurve) | JUCE | `aumi Dqau` | Steady. Its framework waits on a decision (LANDSCAPE §9.2) | `DrawnQurve:CMakeLists.txt#Dqau` |
 | **RND Companion** | [rnd-companion](https://github.com/Enkerli/rnd-companion) | JUCE | `aumi Rndc`; the probe `aumi Rsxp` | Steady | `rnd-companion:CMakeLists.txt#Rndc` |
-| **Flue** | [Flue](https://github.com/Enkerli/Flue) | JUCE | `aumi Flue` | Steady; first in line for DPF once `enkerli-dpf` exists | `Flue:CMakeLists.txt#PLUGIN_CODE  Flue` |
+| **Flue** | [Flue](https://github.com/Enkerli/Flue); on DPF in `plugins/flue-dpf` (branch `flue/dpf`, not merged) | JUCE; DPF in progress | `aumi Flue` | Steady. Moving to DPF (12-24, Alex asked "start converting JUCE to DPF, one-by-one"): built and tested on Linux, the JUCE identity and saved projects kept; not yet played in a host. The installers still take the JUCE build | `Flue:CMakeLists.txt#PLUGIN_CODE  Flue` |
 | **Vane** | [Vane](https://github.com/Enkerli/Vane) | JUCE | `aumu VAne`; Vane FX `aufx VAfx` | Active, maintenance by choice. Factory presets built 12-06; not all heard | `vane:CMakeLists.txt#"VAne"` |
 | **Cushion** | inside Vane | JUCE | `aufx Cush` | Built; not yet heard | `vane:Cushion/Plugin/Plugin.cmake#Cush` |
 | **mvane yard** | [mvane-yard](https://github.com/Enkerli/mvane-yard) | C firmware | none (FM-1 firmware) | Active; docs at 0.21. Built only by CI | not rechecked |
