@@ -5,7 +5,7 @@ import { ENGINES, SYNTH_ENGINES, engineById } from "./engines/index.js";
 import { fill, fromUnit, renderNote, toUnit, toUnits, fromUnits, Host } from "./engine.js";
 import { getEngine } from "./engines/index.js";
 import { concordance, fitEngine, scorePreset, targetsFromPreset } from "./match.js";
-import { inherit, makePreset, wrapPreset } from "./preset.js";
+import { inherit, makePreset, wrapPreset, unwrapPreset } from "./preset.js";
 import { blend, morphParams, planMorph, stateAt } from "./morph.js";
 import { Drift, crossover, mutate, nextGeneration, starWeight } from "./evolve.js";
 import { standouts } from "./words.js";
@@ -55,6 +55,14 @@ describe("presets", () => {
     const child = crossover(open, priv, { rng: new Rng(3) });
     expect(child.route).toBe("private");
     expect(wrapPreset(open).provenance.license).toBe("CC0-1.0");
+    // a preset is a preset in the library (a patch is a connection); items written as patches still read
+    const item = wrapPreset(priv, { tags: ["bass"], facets: { family: "f1" } });
+    expect(item.kind).toBe("preset");
+    expect(item.tags).toContain("bass"); expect(item.facets).toMatchObject({ family: "f1", localOnly: true });
+    expect(unwrapPreset(item).id).toBe(priv.id);
+    expect(unwrapPreset({ ...item, kind: "patch" }).id).toBe(priv.id);
+    expect(unwrapPreset(priv).id).toBe(priv.id);
+    expect(unwrapPreset({ ...item, kind: "clip" })).toBe(null);
     expect(typeof open.level).toBe("number");
   });
   it("says what stands out", () => {

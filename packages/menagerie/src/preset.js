@@ -77,22 +77,33 @@ export function inherit(parents) {
   return { sources: route === "private" ? sources.map((s) => ({ ...s, route: s.route })) : sources, route };
 }
 
-/** A preset as a suite library item (LIBRARY_SPEC: a `patch` item, format menagerie-preset, app menagerie). */
-export function wrapPreset(preset, { savedAt = new Date().toISOString() } = {}) {
+/**
+ * A preset as a suite library item (LIBRARY_SPEC: a `preset` item, format menagerie-preset, app menagerie).
+ * Items written before Dec 24 said `kind: "patch"`; unwrapPreset reads both.
+ * extra: { tags, facets, family } added to the item's own (a bred family's members share a `family` facet).
+ */
+export function wrapPreset(preset, { savedAt = new Date().toISOString(), tags = [], facets = {} } = {}) {
   const open = preset.route === "open";
   return {
     envelope: "enkerli-library-item", envelopeVersion: 1, id: preset.id,
-    kind: "patch", format: PRESET_FORMAT, formatVersion: PRESET_V,
+    kind: "preset", format: PRESET_FORMAT, formatVersion: PRESET_V,
     title: preset.name, creator: "menagerie", app: "menagerie", savedAt,
     provenance: {
       generator: { app: "menagerie", version: "0.1" },
       sources: preset.sources.map((s) => ({ name: s.name, licenseClaim: s.licence ?? "NOASSERTION", licenseStatus: s.route === "open" ? "verified" : "unverified", ...(s.evidence ? { licenseEvidence: s.evidence } : {}) })),
       license: open ? "CC0-1.0" : "NOASSERTION",
     },
-    facets: { engine: preset.engine, made: preset.lineage?.op ?? "made", route: preset.route, ...(preset.fit ? { fit: Math.round(preset.fit.distance * 10) / 10 } : {}), ...(open ? {} : { localOnly: true }) },
-    tags: ["menagerie", preset.engine, preset.route],
+    facets: { engine: preset.engine, made: preset.lineage?.op ?? "made", route: preset.route, ...(preset.fit ? { fit: Math.round(preset.fit.distance * 10) / 10 } : {}), ...(open ? {} : { localOnly: true }), ...facets },
+    tags: [...new Set(["menagerie", preset.engine, preset.route, ...tags])],
     payload: preset,
   };
+}
+
+/** The preset inside a library item (either kind) or a preset file as it is; null when it is neither. */
+export function unwrapPreset(x) {
+  if (!x || typeof x !== "object") return null;
+  if (x.envelope === "enkerli-library-item") return x.format === PRESET_FORMAT && (x.kind === "preset" || x.kind === "patch") && isPreset(x.payload) ? x.payload : null;
+  return isPreset(x) ? x : null;
 }
 
 export const isPreset = (x) => x && x.format === PRESET_FORMAT && typeof x.engine === "string" && x.params;
