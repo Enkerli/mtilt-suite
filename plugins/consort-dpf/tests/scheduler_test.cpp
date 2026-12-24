@@ -468,6 +468,44 @@ static void testDirections()
     }
 }
 
+static void testHostRounding()
+{
+    std::puts("a host's position a hair off at block edges: each note struck once");
+    // 120 bpm, 48 kHz, 512-frame blocks: every 8 beats a beat falls on a block's edge. A host whose position
+    // rounds (DPF's CLAP passes it as bar, beat and tick) says a hair behind or ahead of where the last block ended.
+    for (const double wobble : { -1e-9, 1e-9 })
+    {
+        ClipScheduler s; s.setClip(fourNotes());
+        EventBlock* block = new EventBlock();
+        std::vector<Out> ev;
+        const double sr = 48000.0, bpm = 120.0, perFrame = bpm / 60.0 / sr;
+        long frame = 0;
+        for (int b = 0; b < 1500; ++b)   // 768000 frames: 32 beats
+        {
+            Transport t; t.valid = true; t.playing = true; t.bpm = bpm;
+            t.ppq = frame * perFrame + (b % 2 ? wobble : -wobble);
+            block->clear();
+            s.process(t, sr, 512, *block);
+            block->sort();
+            for (uint32_t i = 0; i < block->size(); ++i)
+                ev.push_back({ frame + (long) (*block)[i].frame, (*block)[i].data[0], (*block)[i].data[1], (*block)[i].data[2] });
+            frame += 512;
+        }
+        delete block;
+        // Beats 1 to 31 (the first and last blocks have no neighbour on one side): one on near each beat.
+        int bad = 0;
+        for (int beat = 1; beat < 32; ++beat)
+        {
+            int near = 0;
+            for (const Out& e : ev)
+                if (isOn(e) && std::labs(e.frame - (long) (beat * 24000)) <= 2) ++near;
+            if (near != 1) { ++bad; std::printf("    beat %d struck %d times (wobble %g)\n", beat, near, wobble); }
+        }
+        CHECK(bad == 0, "every beat struck once (wobble %g), %d not", wobble, bad);
+        CHECK(checkBalance(ev, "host rounding") <= 1, "notes left sounding");
+    }
+}
+
 int main()
 {
     testTiming();
@@ -481,6 +519,7 @@ int main()
     testGroups();
     testSlides();
     testDirections();
+    testHostRounding();
     CHECK(gAllocsWhileCounting.load() == 0, "process() allocated or freed %ld times", gAllocsWhileCounting.load());
     std::printf("%d checks, %d failures\n", gChecks, gFailures);
     return gFailures ? 1 : 0;
