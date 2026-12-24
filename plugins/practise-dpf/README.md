@@ -53,8 +53,8 @@ Dedicated to the public domain ([CC0 1.0](LICENSE)), like the rest of the MTILT 
 
 Identity, which never changes once a project has saved it: CLAP `com.enkerli.practise`, AU `aumu` `Prct` `Enke`
 (an instrument, as the Take Player: a track that hears MIDI and has an output), bundle id `com.enkerli.practise`.
-The icon is `packages/ui/icons/practise.svg` (made by `packages/ui/tools/make-icons.mjs`; the working icon is
-draft A, *trading phrases*, of three in `packages/ui/tools/icon-drafts/`), rounded with clear corners in
+The icon is `packages/ui/icons/practise.svg` (made by `packages/ui/tools/make-icons.mjs`; Alex picked C, *round
+and round*, of three drafts on 2026-12-24; A and B stay in `packages/ui/tools/icon-drafts/`), rounded with clear corners in
 `Resources/icon.png` (the Mac app) and full-bleed in the iPad's asset catalogue, both written by
 `python3 packages/ui/tools/plugin-icons.py packages/ui/icons/practise.svg plugins/practise-dpf practise`.
 
