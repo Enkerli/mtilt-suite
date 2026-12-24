@@ -27,6 +27,8 @@ export default defineConfig({
       "plugins/fieldwork-dpf/page/**/*.test.mjs",
       // Trace's page: its side of the shell's messages.
       "plugins/trace-dpf/page/**/*.test.mjs",
+      // Flue's page (the Breath Router's) in a DOM, on the DPF shell's wire.
+      "plugins/flue-dpf/page/**/*.test.mjs",
       // Menagerie's page: its side of the shell's messages, and the page itself in a DOM.
       "plugins/menagerie-dpf/page/**/*.test.mjs",
     ],
