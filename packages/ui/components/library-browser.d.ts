@@ -25,6 +25,8 @@ export interface LibraryBrowserOptions<T = any> {
   facets?: LibraryFacet<T>[];
   title?: string;
   facetMin?: number;
+  /** Stars in the rating scale: 5, the suite's one rating (LIBRARY_SPEC §13). */
+  ratingMax?: number;
   compact?: boolean;
   favorites?: boolean;
   frontDoors?: boolean;
