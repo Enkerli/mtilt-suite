@@ -1,0 +1,184 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: CC0-1.0 -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>First sounds · MTILT</title>
+<meta name="description" content="Make something that sounds good in a minute: touch, draw, listen, keep it. No instrument, no music words, no wrong notes. Then on to Twirl, ProgGenie and Serpe.">
+<link rel="icon" href="../../favicon.ico" sizes="32x32">
+<link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../fonts/fonts.css">
+<script>
+/* The suite's display choices (packages/ui/prefs.js, "enkerli.prefs.v1"),
+   read before the first paint so the page never flashes the wrong scheme or
+   moves when someone asked for stillness. Read only: the Display and play
+   panel in the other tools is where they are set. */
+(function () {
+  var d = document.documentElement, p = {};
+  try { p = JSON.parse(localStorage.getItem("enkerli.prefs.v1") || "{}") || {}; } catch (e) {}
+  var legacy = null; try { legacy = localStorage.getItem("enkerli.theme"); } catch (e) {}
+  var scheme = (legacy === "light" || legacy === "dark") ? legacy : p.colorScheme;
+  if (scheme === "light" || scheme === "dark") d.dataset.theme = scheme;
+  if (p.textSize === "large" || p.textSize === "larger") d.dataset.esTextSize = p.textSize;
+  if (p.motion === "reduced" || p.motion === "still") d.dataset.esMotion = p.motion;
+  else if (matchMedia("(prefers-reduced-motion: reduce)").matches) d.dataset.esMotion = "reduced";
+})();
+</script>
+<style>
+/* Paper and ink, as on the MTILT site (docs/style.css), with the suite's
+   colour-scheme choice honoured ([data-theme]) on top of the device's. */
+:root {
+  --bg: #f4efe6; --raised: #fbf8f1; --sunken: #ece5d8; --ink: #2a2620;
+  --ink2: #4a443a; --muted: #6b665b; --border: #ddd4c4; --border-strong: #c8bda8;
+  --accent: #9c4423; --accent-fg: #fbf8f1; --focus: #1f5fa8;
+  --sans: "Inter Tight", system-ui, sans-serif; --body: "Inter", system-ui, sans-serif;
+  --radius: 14px; --scale: 1;
+  /* the five sounds: each has a colour AND a shape, never colour alone */
+  --v-pluck: #1f6ea3; --v-bell: #8a5e0b; --v-blip: #6a3fa8; --v-drum: #a63a22; --v-shaker: #2d7a4b;
+  --row: #e6dece; --row-strong: #d6cab4;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #1c1916; --raised: #262019; --sunken: #14110e; --ink: #efe7d8;
+    --ink2: #cabfac; --muted: #a59a87; --border: #3a3226; --border-strong: #4c4234;
+    --accent: #e08a5b; --accent-fg: #1c1916; --focus: #7fb2f0;
+    --v-pluck: #6cb6ec; --v-bell: #e3b55a; --v-blip: #b79af0; --v-drum: #f0856b; --v-shaker: #6fd39a;
+    --row: #2b251e; --row-strong: #3a3226;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #1c1916; --raised: #262019; --sunken: #14110e; --ink: #efe7d8;
+  --ink2: #cabfac; --muted: #a59a87; --border: #3a3226; --border-strong: #4c4234;
+  --accent: #e08a5b; --accent-fg: #1c1916; --focus: #7fb2f0;
+  --v-pluck: #6cb6ec; --v-bell: #e3b55a; --v-blip: #b79af0; --v-drum: #f0856b; --v-shaker: #6fd39a;
+  --row: #2b251e; --row-strong: #3a3226;
+}
+:root[data-es-text-size="large"] { --scale: 1.15; }
+:root[data-es-text-size="larger"] { --scale: 1.3; }
+
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--ink); }
+body { font-family: var(--body); font-size: calc(17px * var(--scale)); line-height: 1.5; -webkit-font-smoothing: antialiased; }
+a { color: var(--accent); }
+button { font: inherit; }
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.skip { position: absolute; left: 8px; top: -60px; z-index: 20; background: var(--raised); padding: 8px 12px; border-radius: 8px; }
+.skip:focus { top: 8px; }
+
+/* Top bar */
+header.bar { display: flex; align-items: center; gap: 12px; padding: 10px 16px; border-bottom: 1px solid var(--border); flex-wrap: wrap; }
+.brand { font-family: var(--sans); font-weight: 700; color: var(--ink); text-decoration: none; }
+.bar h1 { font-family: var(--sans); font-size: calc(18px * var(--scale)); margin: 0; font-weight: 600; }
+.bar .grow { flex: 1; }
+.pill { display: inline-flex; align-items: center; gap: 7px; min-height: 44px; padding: 8px 14px; border-radius: 999px; border: 1px solid var(--border-strong); background: var(--raised); color: var(--ink); cursor: pointer; text-decoration: none; font-family: var(--sans); font-weight: 600; }
+.pill:hover { border-color: var(--accent); }
+.pill.primary { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
+.pill[disabled] { opacity: .55; cursor: default; }
+.sound .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--muted); }
+.sound[aria-pressed="true"] .dot { background: var(--v-shaker); }
+
+/* The sheet and the coach beside (wide) or under (narrow) it */
+main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, 360px); gap: 16px; padding: 16px; max-width: 1280px; margin: 0 auto; }
+@media (max-width: 820px) { main { grid-template-columns: 1fr; padding: 10px; } }
+.stage-wrap { position: relative; }
+#stage { position: relative; height: min(68vh, 640px); min-height: 320px; border-radius: var(--radius); background: var(--raised); border: 1px solid var(--border); overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; cursor: crosshair; }
+#stage:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
+#stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.edge { position: absolute; left: 12px; font-size: calc(13px * var(--scale)); color: var(--muted); pointer-events: none; }
+.edge.top { top: 8px; } .edge.bottom { bottom: 8px; }
+#invite { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; font-family: var(--sans); font-weight: 600; font-size: calc(26px * var(--scale)); color: var(--ink2); text-align: center; padding: 20px; }
+#invite[hidden] { display: none; }
+#caption { margin: 10px 2px 0; min-height: 1.6em; color: var(--ink2); font-size: calc(16px * var(--scale)); }
+#caption b { color: var(--ink); }
+
+.coach { background: var(--raised); border: 1px solid var(--border); border-radius: var(--radius); padding: 18px; align-self: start; }
+.steps { display: flex; gap: 8px; list-style: none; margin: 0 0 12px; padding: 0; flex-wrap: wrap; }
+.steps button { width: 36px; height: 36px; border-radius: 50%; border: 2px solid var(--border-strong); background: var(--bg); color: var(--ink2); cursor: pointer; font-weight: 600; }
+.steps button[aria-current="step"] { border-color: var(--accent); background: var(--accent); color: var(--accent-fg); }
+.steps button.done:not([aria-current="step"]) { border-color: var(--accent); color: var(--accent); }
+.coach h2 { font-family: var(--sans); font-size: calc(24px * var(--scale)); line-height: 1.2; margin: 0 0 8px; }
+.coach p { margin: 0 0 10px; color: var(--ink2); }
+.coach .keys { font-size: calc(14px * var(--scale)); color: var(--muted); }
+.coach .row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+.found { list-style: none; padding: 0; margin: 8px 0; display: grid; gap: 6px; }
+.found li { display: flex; align-items: center; gap: 10px; padding: 6px 10px; border-radius: 10px; background: var(--sunken); color: var(--muted); }
+.found li.yes { color: var(--ink); background: var(--bg); outline: 2px solid var(--border-strong); }
+.found .shape { width: 22px; text-align: center; font-size: 18px; }
+.kept { margin-top: 10px; display: grid; gap: 8px; }
+.kept audio { width: 100%; }
+.privacy { font-size: calc(13px * var(--scale)); color: var(--muted); margin-top: 14px; }
+
+/* Where next */
+#doors { max-width: 1280px; margin: 8px auto 40px; padding: 0 16px; }
+#doors h2 { font-family: var(--sans); font-size: calc(26px * var(--scale)); margin: 18px 0 6px; }
+#doors > p { color: var(--ink2); max-width: 65ch; }
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; margin-top: 14px; }
+.card { background: var(--raised); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; display: flex; flex-direction: column; }
+.card video, .card img.poster { width: 100%; aspect-ratio: 16 / 10; object-fit: cover; background: var(--sunken); display: block; }
+.card .body { padding: 14px 16px 16px; display: grid; gap: 8px; flex: 1; align-content: start; }
+.card h3 { font-family: var(--sans); margin: 0; font-size: calc(20px * var(--scale)); display: flex; align-items: center; gap: 8px; }
+.card h3 img { width: 28px; height: 28px; }
+.card p { margin: 0; color: var(--ink2); }
+.card .pill { justify-self: start; margin-top: 4px; }
+.note { font-size: calc(13px * var(--scale)); color: var(--muted); }
+footer { max-width: 1280px; margin: 0 auto 30px; padding: 0 16px; color: var(--muted); font-size: calc(14px * var(--scale)); display: flex; gap: 16px; flex-wrap: wrap; }
+
+/* Motion: reduced keeps what tells you where the sound is; still keeps nothing moving on its own. */
+:root[data-es-motion] * { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-es-motion]) #invite span { animation: breathe 2.6s ease-in-out infinite; }
+}
+@keyframes breathe { 50% { opacity: .55; } }
+</style>
+</head>
+<body>
+<a class="skip" href="#doors" data-w="skipToDoors">Skip to the tools</a>
+
+<header class="bar">
+  <a class="brand" href="../../index.html" data-w-title="home">MTILT</a>
+  <h1 data-w="title">First sounds</h1>
+  <span class="grow"></span>
+  <button class="pill sound" id="soundBtn" type="button" aria-pressed="false"><span class="dot" aria-hidden="true"></span><span id="soundLabel">Sound off</span></button>
+  <button class="pill" id="langBtn" type="button" lang="fr">Français</button>
+</header>
+
+<main>
+  <div class="stage-wrap">
+    <div id="stage" tabindex="0" role="application" aria-roledescription="drawing sheet" aria-describedby="stageHelp">
+      <canvas id="sheet" aria-hidden="true"></canvas>
+      <span class="edge top" aria-hidden="true">↑ <span data-w="higher">higher</span></span>
+      <span class="edge bottom" aria-hidden="true">↓ <span data-w="lower">lower</span></span>
+      <div id="invite"><span data-w="tapHere">Touch anywhere</span></div>
+    </div>
+    <p id="stageHelp" class="sr" data-w="stageHelp"></p>
+    <p id="caption" aria-hidden="true"></p>
+    <p id="live" class="sr" aria-live="polite"></p>
+  </div>
+
+  <aside class="coach" aria-labelledby="coachTitle">
+    <ol class="steps" id="steps" aria-label="Steps"></ol>
+    <p class="note" id="stepOf"></p>
+    <h2 id="coachTitle" tabindex="-1"></h2>
+    <div id="coachBody"></div>
+    <div class="row" id="coachRow"></div>
+    <p class="privacy" data-w="privacy"></p>
+  </aside>
+</main>
+
+<section id="doors" aria-labelledby="doorsTitle" tabindex="-1">
+  <h2 id="doorsTitle" data-w="s6Title">Where to next</h2>
+  <p data-w="s6Text"></p>
+  <p class="note" id="motionNote" hidden data-w="reducedNote"></p>
+  <div class="cards" id="cards"></div>
+</section>
+
+<footer>
+  <a href="../../doc.html?p=suite-guide" data-w="guide">Read the guide to every tool</a>
+  <a href="../../index.html" data-w="home">Back to the MTILT site</a>
+</footer>
+
+<script type="module" src="main.js"></script>
+</body>
+</html>
