@@ -279,7 +279,7 @@ The code: data model, theory modules, the three runtimes.
      screens come from docs/cardenza/<id>/ (copied from the firmware's own 203
      store listing by tools/sync-cardenza.mjs), its French text from
      docs/cardenza/<id>/description.fr.md. Attributes: icon= (assets/icons/),
-     suite= (the piece on this site), branch= (when its firmware isn't on main yet).
+     suite= (the piece on this site), branch= (when its firmware isn't on main yet; none now).
      {n} is the number of ports. This note sits inside the block so the doclink above keeps only its own lines. -->
 
 title: MTILT on the Cardenza
@@ -314,18 +314,18 @@ fr: Des sons à jouer | Des synthés et une salle, tirés des moteurs mêmes de 
 en: Rhythm, chords and parts | Patterns that learn, grow and harmonize, with every note out over USB MIDI.
 fr: Rythmes, accords et parties | Des motifs qui apprennent, grandissent et harmonisent, chaque note sortant en MIDI USB.
 
-<!-- port gloriarp icon=gloriarp suite=index.html#rhythm branch=cardenza/gloriarp -->
+<!-- port gloriarp icon=gloriarp suite=index.html#rhythm -->
 <!-- port serpe icon=serpe suite=apps/serpe/ -->
 <!-- port proggenie icon=proggenie suite=apps/proggenie/ -->
 <!-- port consort icon=arranger suite=apps/arranger/ -->
-<!-- port pitchfold icon=pitchfold suite=apps/pitchfold/ branch=cardenza/pitchfold -->
-<!-- port exquisite icon=exquisite-fingerings suite=apps/exquisite/ branch=cardenza/exquisite -->
+<!-- port pitchfold icon=pitchfold suite=apps/pitchfold/ -->
+<!-- port exquisite icon=exquisite-fingerings suite=apps/exquisite/ -->
 
 <!-- cgroup takes -->
 en: Takes | What you kept with the suite, played back on the device.
 fr: Prises | Ce que vous avez gardé avec la suite, rejoué sur l’appareil.
 
-<!-- port takeplayer icon=takeplayer suite=excerpts/lab.html branch=cardenza/takeplayer -->
+<!-- port takeplayer icon=takeplayer suite=excerpts/lab.html -->
 
 <!-- note -->
 **Where things run.** Cards marked “Open app” are live builds served from this site, built from source in the [mtilt-suite repo](https://github.com/Enkerli/mtilt-suite) on every change; most plugins show the same page. The MIDI ones need Chrome or Edge, and most don’t work in a browser on iPad (Twirl does). Each card says where else a piece runs; [Where each tool runs](doc.html?p=platforms) has the whole table. Nothing here has an account or a server: everything works offline once installed.
