@@ -4,9 +4,8 @@
 
 ## 0.1.0
 
-Not published yet.
-
 - Fifteen of Menagerie's engines and their presets: subtractive, FM, additive, wavetable, wavesequence, vector, phase distortion, wavefolding, formant, Karplus-Strong, modal, waveguide, PCM, granular and Clair.
 - Drift: a held sound wanders around its settings.
 - The keys as an isomorphic grid (a semitone to the right, a fourth up a row; z is C3), with octave shift, sustain and four velocities.
 - USB MIDI in; CC0 picks the engine, program change the preset.
+- Both cores play: six voices for most engines, fewer for the heaviest (wavetable, wavesequence and wavefolding five, Clair four, vector three, additive and granular two).

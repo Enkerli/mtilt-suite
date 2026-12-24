@@ -217,6 +217,58 @@ int main(int argc, char** argv) {
         CHECK(again->loadPreset("{\"engine\":\"nope\"}").find("\"ok\":false") != std::string::npos, "an unknown engine is refused");
     }
 
+    std::puts("each preset comes with how it plays, and the page can change it");
+    {
+        auto core = std::make_unique<Core>(48000);
+        TestShell shell;
+        send(*core, shell, "menageriePreset", "{\"preset\":" + presetOf("waveguide", "Clarinet") + "}");
+        const std::string loaded = shell.last("menagerieLoaded");
+        CHECK(loaded.find("\"mode\":\"legato\"") != std::string::npos && loaded.find("\"breathLevel\":1") != std::string::npos, "the clarinet plays legato, on breath: %s", loaded.c_str());
+        send(*core, shell, "menageriePlay", "{\"play\":{\"mode\":\"poly\",\"voices\":3,\"glide\":0.1}}");
+        CHECK(core->sessionText().find("\"voices\":3") != std::string::npos, "the session keeps the page's play settings: %s", core->sessionText().c_str());
+        send(*core, shell, "menageriePreset", "{\"preset\":" + presetOf("fm", "Bell") + "}");
+        CHECK(shell.last("menagerieLoaded").find("\"voices\":16") != std::string::npos, "a bell comes with sixteen voices");
+    }
+
+    std::puts("MPE notes on their own channels, breath and the pedal");
+    {
+        auto core = std::make_unique<Core>(48000);
+        TestShell shell;
+        send(*core, shell, "menageriePreset", "{\"preset\":" + presetOf("subtractive", "Soft brass") + "}");
+        CHECK(peakOf(*core, 30, { { 0x91, 60, 100 }, { 0x92, 64, 100 }, { 0xe1, 0, 0x50 }, { 0xd2, 90, 0 } }) > 0.01f, "two notes on member channels sound");
+        peakOf(*core, 10, { { 0xb0, 2, 0 } });
+        CHECK(peakOf(*core, 20) < 1e-3f, "breath at nothing takes this breath-led patch down");
+        CHECK(peakOf(*core, 20, { { 0xb0, 2, 120 } }) > 0.01f, "and blowing brings it back");
+        peakOf(*core, 4, { { 0xb0, 64, 127 }, { 0x81, 60, 0 }, { 0x82, 64, 0 } });
+        CHECK(peakOf(*core, 20) > 0.01f, "the pedal holds them");
+        peakOf(*core, 400, { { 0xb0, 64, 0 } });
+        CHECK(peakOf(*core, 4) < 1e-3f, "and lets them go");
+        send(*core, shell, "menagerieRig", "{\"rig\":{\"mpe\":false,\"bend\":12,\"breath\":\"off\"}}");
+        CHECK(core->sessionText().find("\"breath\":\"off\"") != std::string::npos, "the session keeps the controller's settings");
+    }
+
+    std::puts("a tuning from the page, kept with the session");
+    {
+        auto core = std::make_unique<Core>(48000);
+        TestShell shell;
+        send(*core, shell, "menageriePreset", "{\"preset\":" + presetOf("subtractive") + "}");
+        std::string pitches = "[";
+        for (int k = 0; k < 128; ++k) pitches += (k ? "," : "") + (k == 61 ? std::string("null") : std::to_string(k + 0.5));
+        pitches += "]";
+        send(*core, shell, "menagerieTuning", "{\"name\":\"Quarter up\",\"pitches\":" + pitches + "}");
+        CHECK(shell.last("menagerieTuningState").find("Quarter up") != std::string::npos, "the page hears which tuning plays: %s", shell.last("menagerieTuningState").c_str());
+        CHECK(peakOf(*core, 20, { { 0x90, 61, 100 } }) < 1e-4f, "a key the tuning leaves out stays silent");
+        CHECK(peakOf(*core, 20, { { 0x90, 60, 100 } }) > 0.01f, "the others play");
+        auto again = std::make_unique<Core>(48000);
+        again->restoreSession(core->sessionText());
+        CHECK(again->sessionText() == core->sessionText(), "the tuning comes back with the session");
+        const uint8_t sysex[8] = { 0xf0, 0x7e, 0x7f, 0x08, 0x02, 0x00, 0x00, 0xf7 };
+        const menagerieplug::HostMidi m { 0, sysex, 8 };
+        float L[64], R[64];
+        core->render(L, R, 64, &m, 1);
+        CHECK(std::isfinite(L[0]), "a tuning message from the host is taken without harm");
+    }
+
     std::puts("the page's thread and the audio thread at once");
     {
         auto core = std::make_unique<Core>(48000);

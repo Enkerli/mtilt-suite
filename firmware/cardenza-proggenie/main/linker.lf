@@ -1,0 +1,6 @@
+# Clair's synth (inlined into main.cpp) runs from IRAM: no flash cache misses in the audio loop. The generator and its
+# tables are components/proggen, which stays in flash.
+[mapping:proggenie_main]
+archive: libmain.a
+entries:
+    * (noflash)

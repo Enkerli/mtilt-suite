@@ -7,6 +7,17 @@
 [submodule "firmware/cardenza-clair/components/CardenzaHAL"]
 	path = firmware/cardenza-clair/components/CardenzaHAL
 	url = https://github.com/203-Systems/CardenzaHAL
+[submodule "firmware/cardenza-vane/components/CardenzaHAL"]
+	path = firmware/cardenza-vane/components/CardenzaHAL
+[submodule "firmware/cardenza-serpe/components/CardenzaHAL"]
+	path = firmware/cardenza-serpe/components/CardenzaHAL
+[submodule "firmware/cardenza-proggenie/components/CardenzaHAL"]
+	path = firmware/cardenza-proggenie/components/CardenzaHAL
+[submodule "firmware/cardenza-cushion/components/CardenzaHAL"]
+	path = firmware/cardenza-cushion/components/CardenzaHAL
+[submodule "firmware/cardenza-consort/components/CardenzaHAL"]
+	path = firmware/cardenza-consort/components/CardenzaHAL
+	url = https://github.com/203-Systems/CardenzaHAL
 [submodule "firmware/cardenza-pitchfold/components/CardenzaHAL"]
 	path = firmware/cardenza-pitchfold/components/CardenzaHAL
 	url = https://github.com/203-Systems/CardenzaHAL

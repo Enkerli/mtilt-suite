@@ -1,6 +1,7 @@
 // Trace inside the plugin and the app (plugins/trace-dpf). The page is the browser's (apps/trace/page.mjs);
 // this file gives it the shell: files through the shell's dialogs, the host's track recorded by the plug-in
-// (core/TraceCore.hpp), and the last curve kept with the host's project, shown again when the page opens.
+// (core/TraceCore.hpp), the last curve kept with the host's project, shown again when the page opens, and
+// "Keep as a take", which puts the line (MPE MIDI, the recording, the curve) in the suite's takes.
 import { startPage } from "../../../apps/trace/page.mjs";
 import { createShell, b64ToBytes, bytesToB64, takeCollector } from "./shell.mjs";
 
@@ -35,6 +36,10 @@ const page = startPage({
     stop() { const got = nextTake(); shell.send("traceListen", { on: false }); return got; },
   },
   remember(state) { shell.send("traceRemember", { state: JSON.stringify(state) }); },
+  // Into the suite's takes folder and library, where the Take Player finds it (TakeMessages.hpp).
+  keepTake: ({ piece, folder, files, itemText }) => shell.ask("enkerliTakeImport",
+    { piece, folder, files: files.map((f) => ({ name: f.name, b64: bytesToB64(f.data) })), item: itemText },
+    "enkerliTakeImported", (p) => p.folder === folder),
 });
 
 // Downloads are save dialogs here.
@@ -44,6 +49,7 @@ for (const [id, text] of [["saveCsv", "Save as CSV…"], ["saveJson", "Save as J
 
 // The session: the curve the host kept with its project, and a recording still in the plug-in's memory.
 shell.on("traceSession", async (p) => {
+  if (typeof p.curve === "string" && p.curve) { try { const s = JSON.parse(p.curve); if (s.profile) page.setProfile(s.profile); } catch { /* */ } }
   if (p.takeSeconds > 0) {
     const got = nextTake();
     shell.send("traceSendTake");
@@ -52,7 +58,7 @@ shell.on("traceSession", async (p) => {
     return;
   }
   if (typeof p.curve === "string" && p.curve) {
-    try { const s = JSON.parse(p.curve); if (s.curve) page.showCurve(s.curve, s.name || "kept take"); } catch { /* not a curve: leave the page empty */ }
+    try { const s = JSON.parse(p.curve); if (s.profile) page.setProfile(s.profile); if (s.curve) page.showCurve(s.curve, s.name || "kept take"); } catch { /* not a curve: leave the page empty */ }
   }
 });
 shell.send("traceHello");

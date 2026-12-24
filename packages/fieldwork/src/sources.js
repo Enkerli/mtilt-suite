@@ -39,7 +39,7 @@ function describeParts(source, relPath) {
   const parts = relPath.split("/");
   const file = parts.pop();
   const at = source.instrumentAt ?? 1;
-  let instrument = parts[at] ?? null;
+  let instrument = parts[at] ?? source.instrument ?? null; // a library of one instrument names it once, in the registry
   if (instrument && source.instrumentPrefix && instrument.startsWith(source.instrumentPrefix)) instrument = instrument.slice(source.instrumentPrefix.length);
   const below = parts.slice(at + 1).filter((p) => !/^(sustains|releases)$/i.test(p) || parts.length === at + 2);
   const style = below.length ? below.join(" / ") : null;

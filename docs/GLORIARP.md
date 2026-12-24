@@ -212,6 +212,89 @@ hats or ride on eighths, and how far off the grid and how varied in loudness.
 *Offer three* shows three grooves side by side; the pick is recorded with all
 three and their numbers, as a rhythm choice.
 
+### The pocket
+
+The drum model's own timing is real but small: it learned the drummers' average, so its offsets shrink toward the grid
+(about 6 ms on average at 120 BPM), and the beats sound square. Two rows put timing and accents back on purpose, on top
+of what the model played (packages/learner/src/pocket.ts). Alex asked for a pocket that varies, "perhaps in some parts
+more than others", and for swing that "can apply in different ways which fit findings from the extensive literature".
+
+**Where the hits sit** (the pocket row):
+
+- **Pushing to laid back:** how far the leaning parts sit off the rest, up to about a third of a sixteenth (37 ms at
+  120 BPM, under the 50 ms Butterfield gives for participatory discrepancies), without the tempo moving.
+- **Who leans:** the backbeat alone (snare and toms behind or ahead of the kick and cymbals); the ride and hats ahead
+  with the backbeat behind (Prögler measured the ride usually ahead of the bass, by roughly 30 to 70 ms); or the whole
+  kit, which leans against GloriArp's line and anything else on the grid.
+- **Over the phrase:** all through, growing toward the end of each phrase, or easing toward it. A phrase is as many bars
+  as the fills come every. This one is our design, not a finding.
+- **Drift:** each part of the kit (kick; snare and toms; hats and cymbals) wanders in and out of its place bar by bar,
+  on its own slow walk. Keil writes that the beat's "matrix is not stable"; Prögler's players moved in and out of phase
+  with the bass, and one took about a bar to settle.
+- **Loose:** each hit a little off by chance, the same way for the same take. The 2022 swing study found random timing
+  didn't add swing, so this is for looseness, not swing.
+
+**How it swings** (the swing row):
+
+- **Swing:** the long-short ratio, from straight to 3 to 1, with 2 to 1 (the triplet shuffle) halfway. The page names
+  the ratio: septuplet (4 to 3) and quintuplet (3 to 2) swing, after Ethan Hein's primer, triplet, dotted.
+- **On the eighths or sixteenths:** jazz and older styles swing eighths, funk and hip-hop sixteenths (Hein). Swinging
+  eighths spreads the sixteenths inside each eighth in proportion.
+- **Across the kit:** the whole kit at one ratio, as a sequencer's swing does; or the ride swinging hardest, with the
+  kick, snare and toms late on downbeats and meeting the ride on its off-beats. Friberg and Sundström found drummers'
+  ratios above 2 to 1 at medium tempos and soloists' below, the soloists late on downbeats and together with the drummer
+  on off-beats; Nelias and colleagues (2022) found that delaying only the downbeats made solos swing more. Moving that
+  between-players finding inside one kit is our adaptation.
+- **Follows the tempo:** lighter swing as the tempo rises and a little wider below 120 BPM (the direction from Friberg
+  and Sundström, Hein and Soundbrenner; the curve is ours).
+- **Accents:** swing is loudness too. Swung off-beats louder, the downbeats between them softer, and the snare on 2 and 4
+  firmer (Hein; jazzadvice on accenting upbeats; Soundbrenner on the hi-hat's lift on 2 and 4).
+
+Under the rows, the page says the ratio set and what the beats measure. The measures for laid back, pushing, swung,
+straight, tight and loose read where the hits are played. Swung and straight now read the ratio itself, at the level it
+swings. Laid back and pushing read the snare against the kick and hats on the steps that don't swing, so swing no longer
+reads as a lean, plus the kick and cymbals against the beat, so late downbeats and a whole kit behind the line count.
+
+Sources: Keil, "Participatory Discrepancies and the Power of Music", Cultural Anthropology 2:3 (1987); Prögler,
+"Searching for Swing: Participatory Discrepancies in the Jazz Rhythm Section", Ethnomusicology 39:1 (1995), with his own
+summary at progler.blogspot.com; Butterfield, "The Power of Anacrusis", Music Theory Online 12:4 (2006); Friberg and
+Sundström, "Swing Ratios and Ensemble Timing in Jazz Performance", Music Perception 19:3 (2002), and KTH's summary page;
+Nelias and colleagues, "Downbeat delays are a key component of swing in jazz", Communications
+Physics (2022), as the Max Planck Institute's swing page summarizes it; Ethan Hein, "Swing primer" (2021); jazzadvice.com
+on swing; Soundbrenner on jazz swing.
+
+### When nothing comes out of the Mac app
+
+In GloriArp.app no host keeps time, so its own clock does, and that clock runs on the app's audio stream: with no
+stream, nothing is processed and nothing reaches GloriArp Virtual Out or any port, even with the clock on. The page now
+says so after two seconds. Choose an audio output device in the app's settings (any one; it plays silent). Play must
+be on as well for the take to go out.
+
+When the clock runs and Play is on, the page now says where notes stop, from the engine's own counts: no take in the
+engine, Tap to play on with no slot chosen (so it plays rests), events the app couldn't pass on, or nothing going out
+lately. Otherwise it says how many notes have gone to the app's MIDI out; if GloriArp Virtual Out still shows none, the
+notes are lost in the app's MIDI port. Run from Terminal, the app also writes a line to its log when this changes:
+
+```
+/Applications/GloriArp.app/Contents/MacOS/GloriArp 2>&1 | grep --line-buffered "GloriArp:"
+```
+
+### Drum maps and octave copies
+
+Drum kits disagree on which note is which drum. The beats come out in General MIDI unless you pick another **Drum
+map** (packages/learner/src/drummap.ts):
+
+- **General MIDI:** kick 36, snare 38, closed hat 42, open hat 46, toms 45, 47 and 50, crash 49, ride 51. Most drum
+  plug-ins and GM kits follow it.
+- **Pads in order from 36:** one drum per note, 36 to 44, for pad racks and samplers with no fixed roles.
+- **Suite kit, one drum per pitch class:** the suite's drum synth layout; every drum on its own pitch class.
+- **Your own notes:** nine note numbers, kick to ride.
+
+**Copies** send every hit again an octave or two down or up, for samplers mapped from another C than expected. In a
+General MIDI kit a copy can land on another drum (an octave above the kick is a tom), so copies suit pad racks and
+the suite kit best. Note names differ by maker (36 is C1 where middle C is C3, C2 where it is C4); the maps use
+numbers. What you hear is what a kept take or saved MIDI file holds.
+
 ## Its part in the harmony side of the suite
 
 The harmony side, roughly: **ProgGenie** writes and edits progressions;

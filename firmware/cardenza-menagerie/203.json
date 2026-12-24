@@ -1,8 +1,9 @@
 {
   "format": 1,
   "name": "Menagerie",
+  "code": "7TZTAK",
   "author": "Alex",
-  "summary": "Fifteen synth engines behind one voice, with drift: FM, additive, wavetable, physical models and more",
+  "summary": "Fifteen synth engines in one, with drift: FM, additive, wavetable, physical models and more",
   "tags": [
     "instrument",
     "synth"
@@ -19,6 +20,14 @@
       "cardenza": "build/menagerie.bin"
     },
     "notes_file": "CHANGELOG.md",
-    "description_file": "docs/description.md"
+    "description_file": "docs/description.md",
+    "images": [
+      "docs/screens/1-subtractive.png",
+      "docs/screens/2-fm.png",
+      "docs/screens/3-wavetable.png",
+      "docs/screens/4-clair.png",
+      "docs/screens/5-karplus-drift.png"
+    ],
+    "cover": "docs/cover.png"
   }
 }

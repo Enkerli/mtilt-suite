@@ -104,6 +104,27 @@ First read (Dec 21): 1,255 songs kept, 2,174 lines (1,255 sung melodies, 919
 basses); 185 songs left out for other meters or too few notes, 22 for a
 composer who died after 1950.
 
+## The Mutopia Project's CC0 pieces
+
+`mutopia.py` adds the [Mutopia Project](https://github.com/MutopiaProject/MutopiaProject)'s pieces whose own
+LilyPond header says CC0-1.0, by composers who died by 1950 (Mutopia's `catalog/composers.scm`): 915 pieces,
+mostly Baroque to Romantic instrumental music, as 1,073 MIDI files and 1,487 lines (959 melodies, 528 basses).
+Pieces under CC BY or CC BY-SA are left out, since credit or share-alike is a licence term. They are on the open
+route, so `train.py open=1` trains on them with PDMX and the Lieder.
+
+The MIDI files are kept in the test corpus (2 MB), so the Mac needs no LilyPond:
+
+```
+cd /Users/alex/Documents/Coding/mtilt-suite
+node tools/test-corpus.mjs fetch mutopia-cc0
+build/lines-venv/bin/python tools/scores/mutopia.py lines build/mutopia
+build/lines-venv/bin/python tools/scores/train.py open=1 name="Scores, open (PDMX, Lieder, Mutopia)"
+```
+
+To render them again from Mutopia's sources (Linux; LilyPond's PyPI package has no Apple Silicon build):
+`python tools/scores/mutopia.py harvest <clone>` with `LILYPOND` set. It reads every file of a piece first
+and leaves out any that calls Scheme reaching outside the score, since LilyPond 2.25 has no safe mode.
+
 ## A fairer test: composers it never heard
 
 The held-out lines `train.py` reports on are whole scores held out at random,

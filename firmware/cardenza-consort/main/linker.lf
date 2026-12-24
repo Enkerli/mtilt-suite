@@ -1,0 +1,5 @@
+# Clair's synth (inlined into main.cpp; the arranger stays in flash, in mvane-core) runs from IRAM: no flash cache misses in the audio loop.
+[mapping:consort_main]
+archive: libmain.a
+entries:
+    * (noflash)

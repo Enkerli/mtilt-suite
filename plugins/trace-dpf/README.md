@@ -40,8 +40,8 @@ recording. The guide to the piece, with how it listens and how well it does, is 
 
 Identity, which never changes once a project has saved it: CLAP `com.enkerli.trace`, AU `aufx` `Trce` `Enke`,
 bundle id `com.enkerli.trace`. The icon is `packages/ui/icons/trace.svg` (made by
-`packages/ui/tools/make-icons.mjs`; Alex picked C, *not snapped*, of three drafts), full-bleed in
-`Resources/icon.png` and the iPad's asset catalogue.
+`packages/ui/tools/make-icons.mjs`; Alex picked C, *not snapped*, of three drafts), rounded with clear corners in
+`Resources/icon.png` (the Mac app, like Consort's) and full-bleed in the iPad's asset catalogue.
 
 ## Building
 

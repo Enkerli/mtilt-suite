@@ -18,6 +18,7 @@
  */
 import { analyzeDrums, drumStep, stepVec, type DrumModel, type DrumResult } from "./drummodel.js";
 import type { LineReading } from "./scoremodel.js";
+import { playedOff } from "./pocket.js";
 
 /** Terms musickers use for grooves, offered beside the suite's words (words.ts); any other word is welcome. */
 export const GROOVE_TERMS: readonly string[] = [
@@ -78,7 +79,7 @@ export function readGrooveInModel(m: DrumModel, r: DrumResult, barsPerPass: numb
     n++;
     const here = at.get(t) ?? [];
     const on = new Array<number>(nv).fill(0), vel = on.slice(), off = on.slice();
-    for (const x of here) { on[x.voice] = 1; vel[x.voice] = feel * x.vel + (1 - feel) * 0.7; off[x.voice] = feel * x.off; }
+    for (const x of here) { on[x.voice] = 1; vel[x.voice] = feel * x.vel + (1 - feel) * 0.7; off[x.voice] = playedOff(x, feel); }
     let b = 0;
     for (let v = 0; v < nv; v++) {
       const p = clamp(1 / (1 + Math.exp(-out.hit[v]!)), 1e-6, 1 - 1e-6);
@@ -90,7 +91,7 @@ export function readGrooveInModel(m: DrumModel, r: DrumResult, barsPerPass: numb
   }
   const mean = (xs: number[]) => xs.reduce((a, c) => a + c, 0) / Math.max(1, xs.length);
   const sd = (xs: number[]) => { const m0 = mean(xs); return Math.sqrt(mean(xs.map((x) => (x - m0) ** 2))); };
-  const heard = r.hits.map((x) => ({ ...x, off: feel * x.off, vel: feel * x.vel + (1 - feel) * 0.7 }));
+  const heard = r.hits.map((x) => ({ ...x, off: playedOff(x, feel), vel: feel * x.vel + (1 - feel) * 0.7 }));
   const offOf = (vs: number[]) => mean(heard.filter((x) => vs.includes(x.voice)).map((x) => x.off));
   const onBeat = heard.filter((x) => x.step % 4 === 0).map((x) => x.vel), offBeat = heard.filter((x) => x.step % 4 !== 0).map((x) => x.vel);
   const a = analyzeDrums(r, s.voices);

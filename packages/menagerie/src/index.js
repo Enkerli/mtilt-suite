@@ -8,3 +8,6 @@ export * from "./preset.js";
 export * from "./morph.js";
 export * from "./evolve.js";
 export * from "./words.js";
+export * from "./play.js";
+export * from "./player.js";
+export * from "./tunings.js";

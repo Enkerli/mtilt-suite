@@ -1,0 +1,34 @@
+{
+  "format": 1,
+  "name": "ProgGenie",
+  "code": "SM46K6",
+  "author": "Alex",
+  "summary": "Chord progressions from real-world harmony statistics, voice-led and looping",
+  "tags": [
+    "harmony",
+    "generator",
+    "instrument"
+  ],
+  "devices": [
+    "cardenza"
+  ],
+  "source": "https://github.com/Enkerli/mtilt-suite",
+  "license": "CC0-1.0",
+  "publish_source": false,
+  "publish": {
+    "channel": "stable",
+    "bins": {
+      "cardenza": "build/proggenie.bin"
+    },
+    "notes_file": "CHANGELOG.md",
+    "description_file": "docs/description.md",
+    "images": [
+      "docs/screens/1-progression.png",
+      "docs/screens/2-next-chords.png",
+      "docs/screens/3-roman-minor.png",
+      "docs/screens/4-varied-bold.png",
+      "docs/screens/5-playing.png"
+    ],
+    "cover": "docs/cover.png"
+  }
+}

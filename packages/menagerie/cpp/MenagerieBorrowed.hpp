@@ -28,7 +28,8 @@ namespace borrowed {
 /** Clair, one note at a time (a voice of the host), with its seventeen controls in clair.ts's order. */
 struct ClairVoice : Voice {
     ::clair::Synth s; float l[128] = {}, r[128] = {}; int n = -1; bool on = false;
-    explicit ClairVoice(real sr) { s.setSampleRate(sr, 3); }
+    // Clair's channel 1 bends ±2 until told otherwise; ±48 lets a voice follow any glide (borrowed.js).
+    explicit ClairVoice(real sr) { s.setSampleRate(sr, 3); send(0xb0, 101, 0); send(0xb0, 100, 0); send(0xb0, 6, 48); send(0xb0, 38, 0); send(0xb0, 101, 127); send(0xb0, 100, 127); }
     void setParams(const real* p) override { ::clair::Patch q; for (int i = 0; i < ::clair::Patch::kCount; i++) q.begin()[i] = p[i]; s.setPatch(q); }
     void noteOn(real note, real vel, bool legato) override {
         if (n >= 0 && !legato) send(0x80, n, 64);
@@ -39,7 +40,7 @@ struct ClairVoice : Voice {
     void setExpr(int which, real v) override {
         if (which == kPress) send(0xd0, int(jsRound(v * 127)), 0);
         else if (which == kMod) send(0xb0, 74, int(jsRound(64 + v * 63)));
-        else { const int b = int(jsRound(8192 + (v / 2) * 8191)); send(0xe0, b & 127, (b >> 7) & 127); }
+        else { const int b = std::max(0, std::min(16383, int(jsRound(8192 + (v / 48) * 8192)))); send(0xe0, b & 127, (b >> 7) & 127); }
     }
     bool active() const override { return on || s.anyLive(); }
     bool isOn() const override { return on; }
@@ -72,7 +73,9 @@ struct StudyVoice : Voice {
         s->noteOn(n, std::max(1, int(jsRound(vel * 127))));
     }
     void noteOff() override { if (n >= 0 && has) s->noteOff(n); on = false; }
-    void setExpr(int which, real v) override { if (which == kPress) s->expression = v; else if (which == kMod) s->mod = v; else s->bend = v; }
+    /** Pressure swells a study from 0.7 of its loudness to all of it (borrowed.js does the same), so a player that
+     *  always says how hard the key is pressed, at rest none, still hears it. */
+    void setExpr(int which, real v) override { if (which == kPress) s->expression = 0.7 + 0.3 * v; else if (which == kMod) s->mod = v; else s->bend = v; }
     bool active() const override { return on; }   // a study's tail is short; the host keeps rendering while the note is held
     bool isOn() const override { return on; }
     void render(float* out, int from, int to) override { if (has) s->render(out, from, to); }

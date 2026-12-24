@@ -112,7 +112,7 @@ export function pitchesIn(magIn, binHz, o, grid) {
  * cands[k] = [{ hz, salience }] sorted low to high. Returns per frame an array
  * of V hz values (0 where a voice is not found).
  */
-function assign(cands, V, jumpCents) {
+export function assign(cands, V, jumpCents, { beam = 400 } = {}) {
   // states: V-tuples of candidate indices, strictly increasing, or -1 (missing) for a voice
   const statesOf = (n) => {
     const out = [];
@@ -145,6 +145,7 @@ function assign(cands, V, jumpCents) {
       const st = S[k][j], own = score(k, st);
       let best = -Infinity, arg = 0;
       for (let i = 0; i < S[k - 1].length; i++) {
+        if (prev[i] === -Infinity) continue;
         const ps = S[k - 1][i];
         let c = prev[i];
         for (let v = 0; v < V; v++) c -= move(ps[v] < 0 ? 0 : cands[k - 1][ps[v]].hz, st[v] < 0 ? 0 : cands[k][st[v]].hz);
@@ -152,6 +153,8 @@ function assign(cands, V, jumpCents) {
       }
       cur[j] = best + own; bk[j] = arg;
     }
+    // a beam: only the best few hundred states carry on (five voices among seven pitches are thousands)
+    if (cur.length > beam) { const cut = Float64Array.from(cur).sort()[cur.length - beam]; for (let j = 0; j < cur.length; j++) if (cur[j] < cut) cur[j] = -Infinity; }
     back.push(bk); prev = Array.from(cur);
   }
   let j = 0; for (let i = 1; i < prev.length; i++) if (prev[i] > prev[j]) j = i;

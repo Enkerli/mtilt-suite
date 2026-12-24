@@ -7,8 +7,10 @@ namespace menagerie {
 
 enum class Curve { Lin, Exp, Int };
 struct ParamInfo { const char* id; const char* label; double min, max, def; Curve curve; const char* group; const char* lo; const char* hi; bool glides; /** For whole-step settings with names: the names joined by |. */ const char* choices; };
-struct PresetInfo { const char* name; const double* values; /** The loudness trim, dB (preset.js levelFor: middle C at -20 dB RMS; 0 for a study, which needs its study). */ double level; };
-struct EngineInfo { const char* id; const char* name; const char* family; const char* summary; const char* lesson; const ParamInfo* params; int paramCount; const PresetInfo* presets; int presetCount; bool needsSamples; bool needsStudy; };
+/** How a preset plays (play.js: its engine's defaults and its own). mode: 0 poly, 1 mono, 2 legato. */
+struct PlayInfo { int voices; int mode; double glide; bool glideAlways; double pressTone, timbreTone, modWheel, breathLevel, breathTone; };
+struct PresetInfo { const char* name; const double* values; /** The loudness trim, dB (preset.js levelFor: middle C at -20 dB RMS; 0 for a study, which needs its study). */ double level; PlayInfo play; };
+struct EngineInfo { const char* id; const char* name; const char* family; const char* summary; const char* lesson; const ParamInfo* params; int paramCount; const PresetInfo* presets; int presetCount; bool needsSamples; bool needsStudy; /** How its own sounds play when a preset says nothing (play.js PLAY_BY_ENGINE). */ PlayInfo play; };
 
 namespace subtractive {
 enum P { shape, width, detune, osc2, sub, noise, cutoff, resonance, envAmount, fdecay, keytrack, drive, attack, decay, sustain, release, velocity, kCount };
@@ -35,9 +37,9 @@ inline constexpr double kPreset0[] = { 0.0, 0.5, -12.0, 0.5, 0.6, 0.02, 260.0, 0
 inline constexpr double kPreset1[] = { 0.0, 0.5, 0.08, 0.7, 0.2, 0.02, 500.0, 0.1, 2.2, 0.5, 0.5, 0.1, 0.06, 0.6, 0.85, 0.25, 0.6 };
 inline constexpr double kPreset2[] = { 1.0, 0.32, 12.0, 0.25, 0.2, 0.02, 2400.0, 0.45, 0.8, 0.3, 0.5, 0.1, 0.01, 0.6, 0.9, 0.2, 0.6 };
 inline constexpr PresetInfo kPresets[] = {
-    { "Round bass", kPreset0, -4.51 },
-    { "Soft brass", kPreset1, -6.81 },
-    { "Hollow lead", kPreset2, -13.34 },
+    { "Round bass", kPreset0, -4.51, { 12, 2, 0.04, false, 1.0, 1.0, 1.0, 0.6, 0.7 } },
+    { "Soft brass", kPreset1, -6.81, { 12, 0, 0.0, false, 1.0, 1.0, 1.0, 1.0, 0.9 } },
+    { "Hollow lead", kPreset2, -13.34, { 12, 2, 0.08, false, 1.0, 1.0, 1.0, 1.0, 0.9 } },
 };
 } // namespace subtractive
 
@@ -69,10 +71,10 @@ inline constexpr double kPreset1[] = { 0.0, 1.0, 3.5, 1.41, 1.0, 0.55, 0.3, 0.0,
 inline constexpr double kPreset2[] = { 0.0, 0.5, 1.0, 1.0, 3.0, 0.5, 0.25, 0.1, 0.25, 0.15, 0.3, 0.2, 0.3, 0.6, 0.001, 0.6, 0.5, 0.08, 0.6 };
 inline constexpr double kPreset3[] = { 2.0, 1.0, 2.0, 1.0, 3.0, 0.3, 0.25, 0.2, 2.0, 3.0, 2.0, 0.7, 0.0, 0.6, 0.3, 1.0, 0.9, 0.8, 0.6 };
 inline constexpr PresetInfo kPresets[] = {
-    { "Struck tine", kPreset0, -1.97 },
-    { "Bell", kPreset1, -9.37 },
-    { "FM bass", kPreset2, -6.25 },
-    { "Reedy pad", kPreset3, -9.94 },
+    { "Struck tine", kPreset0, -1.97, { 16, 0, 0.0, false, 1.0, 1.0, 1.0, 0.2, 0.7 } },
+    { "Bell", kPreset1, -9.37, { 16, 0, 0.0, false, 1.0, 1.0, 1.0, 0.2, 0.7 } },
+    { "FM bass", kPreset2, -6.25, { 12, 2, 0.03, false, 1.0, 1.0, 1.0, 0.6, 0.7 } },
+    { "Reedy pad", kPreset3, -9.94, { 12, 0, 0.0, false, 1.0, 1.0, 1.0, 0.8, 0.7 } },
 };
 } // namespace fm
 
@@ -98,9 +100,9 @@ inline constexpr double kPreset0[] = { -9.0, 0.85, 900.0, 4.0, 0.8, 0.0, 0.4, 32
 inline constexpr double kPreset1[] = { -4.0, 0.0, 1200.0, 6.0, 0.8, 0.8, 0.6, 12.0, 0.05, 0.003, 5.0, 0.0, 1.5, 0.6 };
 inline constexpr double kPreset2[] = { -10.0, 0.0, 750.0, 18.0, 0.5, 0.0, 0.2, 32.0, 0.5, 0.25, 0.6, 0.9, 0.6, 0.6 };
 inline constexpr PresetInfo kPresets[] = {
-    { "Hollow wood", kPreset0, -7.92 },
-    { "Glass bowl", kPreset1, -3.06 },
-    { "Choir ah", kPreset2, -2.45 },
+    { "Hollow wood", kPreset0, -7.92, { 6, 0, 0.0, false, 1.0, 1.0, 1.0, 0.8, 0.7 } },
+    { "Glass bowl", kPreset1, -3.06, { 6, 0, 0.0, false, 1.0, 1.0, 1.0, 0.8, 0.7 } },
+    { "Choir ah", kPreset2, -2.45, { 6, 0, 0.0, false, 1.0, 1.0, 1.0, 1.0, 0.7 } },
 };
 } // namespace additive
 
@@ -125,8 +127,8 @@ inline constexpr ParamInfo kParams[] = {
 inline constexpr double kPreset0[] = { 6.0, 2.0, 0.8, 1.0, 0.8, 0.0, 6.0, 9000.0, 0.1, 0.02, 0.6, 0.8, 0.25, 0.6 };
 inline constexpr double kPreset1[] = { 10.0, 4.0, 2.5, 1.5, 0.3, 0.4, 9.0, 9000.0, 0.1, 0.15, 0.6, 0.9, 1.2, 0.6 };
 inline constexpr PresetInfo kPresets[] = {
-    { "Opening vowel", kPreset0, 2.37 },
-    { "Glass sweep", kPreset1, -3.03 },
+    { "Opening vowel", kPreset0, 2.37, { 10, 0, 0.0, false, 1.0, 1.0, 1.0, 0.8, 0.7 } },
+    { "Glass sweep", kPreset1, -3.03, { 10, 0, 0.0, false, 1.0, 1.0, 1.0, 0.8, 0.7 } },
 };
 } // namespace wavetable
 
@@ -151,8 +153,8 @@ inline constexpr ParamInfo kParams[] = {
 inline constexpr double kPreset0[] = { 4.0, 1.0, 4.0, 0.8, 0.9, 1.0, 0.3, 7000.0, 0.15, 0.05, 0.6, 0.9, 0.5, 0.6 };
 inline constexpr double kPreset1[] = { 14.0, -5.0, 6.0, 8.0, 0.1, 1.0, 0.3, 7000.0, 0.15, 0.002, 1.5, 0.4, 0.25, 0.6 };
 inline constexpr PresetInfo kPresets[] = {
-    { "Shifting organ", kPreset0, -6.19 },
-    { "Glass rhythm", kPreset1, -3.64 },
+    { "Shifting organ", kPreset0, -6.19, { 8, 0, 0.0, false, 1.0, 1.0, 1.0, 0.8, 0.7 } },
+    { "Glass rhythm", kPreset1, -3.64, { 8, 0, 0.0, false, 1.0, 1.0, 1.0, 0.8, 0.7 } },
 };
 } // namespace wavesequence
 
@@ -181,8 +183,8 @@ inline constexpr ParamInfo kParams[] = {
 inline constexpr double kPreset0[] = { 3.0, 7.0, 12.0, 14.0, 0.1, 0.1, 0.7, 0.6, 3.0, 0.3, 0.1, 8000.0, 0.1, 0.4, 0.6, 0.9, 1.5, 0.6 };
 inline constexpr double kPreset1[] = { 6.0, 13.0, 3.0, 15.0, 0.2, 0.5, 0.3, -0.3, 0.4, 5.0, 0.03, 8000.0, 0.1, 0.05, 0.6, 0.85, 0.25, 0.6 };
 inline constexpr PresetInfo kPresets[] = {
-    { "Journey pad", kPreset0, 1.65 },
-    { "Breathing reed", kPreset1, -1.18 },
+    { "Journey pad", kPreset0, 1.65, { 8, 0, 0.0, false, 1.0, 1.0, 1.0, 0.8, 0.7 } },
+    { "Breathing reed", kPreset1, -1.18, { 8, 2, 0.03, false, 1.0, 1.0, 1.0, 1.0, 0.9 } },
 };
 } // namespace vector
 
@@ -205,8 +207,8 @@ inline constexpr ParamInfo kParams[] = {
 inline constexpr double kPreset0[] = { 0.0, 0.2, 0.7, 0.4, 0.6, 9.0, 1.0, 0.04, 0.6, 0.8, 0.25, 0.6 };
 inline constexpr double kPreset1[] = { 3.0, 0.1, 0.9, 0.25, 0.0, 8.0, 1.0, 0.001, 0.8, 0.1, 0.15, 0.6 };
 inline constexpr PresetInfo kPresets[] = {
-    { "CZ-ish brass", kPreset0, -6.06 },
-    { "Resonant pluck", kPreset1, 0.61 },
+    { "CZ-ish brass", kPreset0, -6.06, { 12, 0, 0.0, false, 1.0, 1.0, 1.0, 1.0, 0.9 } },
+    { "Resonant pluck", kPreset1, 0.61, { 14, 0, 0.0, false, 1.0, 1.0, 1.0, 0.3, 0.7 } },
 };
 } // namespace phasedist
 
@@ -231,8 +233,8 @@ inline constexpr ParamInfo kParams[] = {
 inline constexpr double kPreset0[] = { 0.15, 0.0, 0.8, 0.08, 2.0, 0.1, 0.0, 1.0, 0.4, 0.001, 0.35, 0.0, 0.2, 0.6 };
 inline constexpr double kPreset1[] = { 0.45, 0.3, 0.3, 0.3, 1.0, 0.15, 0.0, 0.4, 0.2, 0.01, 0.6, 0.85, 0.25, 0.6 };
 inline constexpr PresetInfo kPresets[] = {
-    { "Bongo ping", kPreset0, 1.79 },
-    { "Rubber lead", kPreset1, -8.63 },
+    { "Bongo ping", kPreset0, 1.79, { 14, 0, 0.0, false, 1.0, 1.0, 1.0, 0.2, 0.7 } },
+    { "Rubber lead", kPreset1, -8.63, { 10, 2, 0.06, false, 1.0, 1.0, 1.0, 1.0, 0.7 } },
 };
 } // namespace wavefold
 
@@ -257,8 +259,8 @@ inline constexpr ParamInfo kParams[] = {
 inline constexpr double kPreset0[] = { 4.0, 0.0, 0.3, 1.1, 0.85, 0.3, 0.2, 0.35, 5.5, 0.25, 0.6, 0.9, 0.6, 0.6 };
 inline constexpr double kPreset1[] = { 1.0, -1.0, 0.15, 0.8, 0.8, 0.9, 0.1, 0.25, 5.5, 0.005, 0.5, 0.6, 0.1, 0.6 };
 inline constexpr PresetInfo kPresets[] = {
-    { "Choir oo", kPreset0, -1.92 },
-    { "Talking bass", kPreset1, -8.33 },
+    { "Choir oo", kPreset0, -1.92, { 8, 0, 0.0, false, 1.0, 1.0, 1.0, 1.0, 0.7 } },
+    { "Talking bass", kPreset1, -8.33, { 8, 2, 0.04, false, 1.0, 1.0, 1.0, 0.8, 0.7 } },
 };
 } // namespace formant
 
@@ -280,10 +282,10 @@ inline constexpr double kPreset1[] = { 0.75, 5.0, 0.1, 0.85, 0.1, 0.25, 180.0, 0
 inline constexpr double kPreset2[] = { 0.6, 3.0, 0.06, 0.9, 0.3, 0.15, 200.0, 0.15, 0.7 };
 inline constexpr double kPreset3[] = { 0.2, 0.6, 0.25, 0.3, 0.1, 0.6, 90.0, 0.05, 0.7 };
 inline constexpr PresetInfo kPresets[] = {
-    { "Nylon", kPreset0, 4.4 },
-    { "Steel", kPreset1, 1.05 },
-    { "Koto-ish", kPreset2, 5.17 },
-    { "Muted bass", kPreset3, 8.86 },
+    { "Nylon", kPreset0, 4.4, { 12, 0, 0.0, false, 1.0, 1.0, 1.0, 0.3, 0.7 } },
+    { "Steel", kPreset1, 1.05, { 12, 0, 0.0, false, 1.0, 1.0, 1.0, 0.3, 0.7 } },
+    { "Koto-ish", kPreset2, 5.17, { 12, 0, 0.0, false, 1.0, 1.0, 1.0, 0.3, 0.7 } },
+    { "Muted bass", kPreset3, 8.86, { 1, 1, 0.0, false, 1.0, 1.0, 1.0, 0.3, 0.7 } },
 };
 } // namespace karplus
 
@@ -307,10 +309,10 @@ inline constexpr double kPreset1[] = { 3.0, 1.0, -2.0, 9.0, 0.4, 0.1, 0.9, 0.05,
 inline constexpr double kPreset2[] = { 5.0, 1.0, -8.0, 0.6, 0.6, 0.3, 0.5, 0.4, 0.0, 0.3, 0.7 };
 inline constexpr double kPreset3[] = { 6.0, 1.0, -2.0, 6.0, 0.2, 0.2, 0.1, 0.1, 0.6, 0.3, 0.7 };
 inline constexpr PresetInfo kPresets[] = {
-    { "Marimba", kPreset0, -1.39 },
-    { "Church bell", kPreset1, 3.58 },
-    { "Tom", kPreset2, -7.85 },
-    { "Bowed glass", kPreset3, 6.99 },
+    { "Marimba", kPreset0, -1.39, { 10, 0, 0.0, false, 1.0, 1.0, 1.0, 0.3, 0.7 } },
+    { "Church bell", kPreset1, 3.58, { 8, 0, 0.0, false, 1.0, 1.0, 1.0, 0.1, 0.7 } },
+    { "Tom", kPreset2, -7.85, { 10, 0, 0.0, false, 1.0, 1.0, 1.0, 0.3, 0.7 } },
+    { "Bowed glass", kPreset3, 6.99, { 6, 0, 0.0, false, 1.0, 1.0, 1.0, 1.0, 1.0 } },
 };
 } // namespace modal
 
@@ -335,8 +337,8 @@ inline constexpr ParamInfo kParams[] = {
 inline constexpr double kPreset0[] = { 0.0, 0.6, 0.4, 0.08, 0.5, 0.5, 0.4, 0.1, 5.2, 0.03, 0.6, 0.95, 0.06, 0.6 };
 inline constexpr double kPreset1[] = { 1.0, 0.75, 0.4, 0.35, 0.3, 0.45, 0.55, 0.3, 5.2, 0.06, 0.6, 0.95, 0.08, 0.6 };
 inline constexpr PresetInfo kPresets[] = {
-    { "Clarinet", kPreset0, 9.84 },
-    { "Flute", kPreset1, -8.12 },
+    { "Clarinet", kPreset0, 9.84, { 4, 2, 0.02, false, 1.0, 1.0, 1.0, 1.0, 1.0 } },
+    { "Flute", kPreset1, -8.12, { 4, 2, 0.025, false, 1.0, 1.0, 1.0, 1.0, 1.0 } },
 };
 } // namespace waveguide
 
@@ -360,8 +362,8 @@ inline constexpr ParamInfo kParams[] = {
 inline constexpr double kPreset0[] = { 0.0, 0.0, 0.0, 0.4, 0.15, 20000.0, 0.3, 0.0, 0.005, 0.6, 0.7, 0.25, 0.6 };
 inline constexpr double kPreset1[] = { 0.1, 0.0, 1.0, 0.3, 0.2, 3000.0, 0.3, 0.0, 0.2, 0.6, 0.9, 0.8, 0.6 };
 inline constexpr PresetInfo kPresets[] = {
-    { "As recorded", kPreset0, -0.8 },
-    { "Looped and soft", kPreset1, 6.6 },
+    { "As recorded", kPreset0, -0.8, { 12, 0, 0.0, false, 1.0, 1.0, 1.0, 0.8, 0.7 } },
+    { "Looped and soft", kPreset1, 6.6, { 12, 0, 0.0, false, 1.0, 1.0, 1.0, 0.8, 0.7 } },
 };
 } // namespace pcm
 
@@ -385,8 +387,8 @@ inline constexpr ParamInfo kParams[] = {
 inline constexpr double kPreset0[] = { 0.25, 0.0, 0.01, 0.12, 60.0, 5.0, 0.2, 12000.0, 0.3, 0.6, 0.9, 1.0, 0.6 };
 inline constexpr double kPreset1[] = { 0.5, 0.3, 0.3, 0.04, 120.0, 40.0, 0.2, 12000.0, 0.5, 0.6, 0.9, 2.0, 0.6 };
 inline constexpr PresetInfo kPresets[] = {
-    { "Frozen moment", kPreset0, -1.61 },
-    { "Cloud", kPreset1, 8.1 },
+    { "Frozen moment", kPreset0, -1.61, { 6, 0, 0.0, false, 1.0, 1.0, 1.0, 0.8, 0.7 } },
+    { "Cloud", kPreset1, 8.1, { 6, 0, 0.0, false, 1.0, 1.0, 1.0, 0.8, 0.7 } },
 };
 } // namespace granular
 
@@ -418,12 +420,12 @@ inline constexpr double kPreset3[] = { 0.93, 0.5, 5.0, 0.04, 0.92, 1.08, 0.19, 0
 inline constexpr double kPreset4[] = { 0.24, 0.39, 4.0, 0.25, 0.14, 3.7, 1.15, 0.62, 0.6, 0.34, 0.08, 0.39, 0.8, 0.94, 0.94, 0.75, 0.86 };
 inline constexpr double kPreset5[] = { 0.39, 0.82, 6.0, 0.91, 0.68, 2.25, 1.25, 0.52, 0.35, 0.24, 0.28, 0.12, 0.8, 0.7, 0.5, 0.75, 0.99 };
 inline constexpr PresetInfo kPresets[] = {
-    { "Clearwater", kPreset0, -3.06 },
-    { "Velvet Current", kPreset1, -3.43 },
-    { "Ice Lantern", kPreset2, -1.6 },
-    { "Pocket Wire", kPreset3, -4.09 },
-    { "Air Choir", kPreset4, -1.35 },
-    { "Orbit Glass", kPreset5, -2.19 },
+    { "Clearwater", kPreset0, -3.06, { 10, 0, 0.0, false, 1.0, 1.0, 1.0, 0.8, 0.7 } },
+    { "Velvet Current", kPreset1, -3.43, { 10, 0, 0.0, false, 1.0, 1.0, 1.0, 0.8, 0.7 } },
+    { "Ice Lantern", kPreset2, -1.6, { 10, 0, 0.0, false, 1.0, 1.0, 1.0, 0.8, 0.7 } },
+    { "Pocket Wire", kPreset3, -4.09, { 10, 0, 0.0, false, 1.0, 1.0, 1.0, 0.8, 0.7 } },
+    { "Air Choir", kPreset4, -1.35, { 10, 0, 0.0, false, 1.0, 1.0, 1.0, 0.8, 0.7 } },
+    { "Orbit Glass", kPreset5, -2.19, { 10, 0, 0.0, false, 1.0, 1.0, 1.0, 0.8, 0.7 } },
 };
 } // namespace clair
 
@@ -439,28 +441,28 @@ inline constexpr ParamInfo kParams[] = {
 };
 inline constexpr double kPreset0[] = { 0.0, 0.0, 0.0, 0.0, 0.0, 0.0 };
 inline constexpr PresetInfo kPresets[] = {
-    { "As learned", kPreset0, 0.0 },
+    { "As learned", kPreset0, 0.0, { 8, 0, 0.0, false, 1.0, 1.0, 1.0, 0.8, 0.7 } },
 };
 } // namespace study
 
 /** In the page's order. */
 inline constexpr EngineInfo kEngines[] = {
-    { "subtractive", "Subtractive", "subtractive", "Bright oscillators carved by a resonant filter with its own sweep.", "Start bright and take away: the filter decides what the ear calls the sound's colour, and its sweep decides how the note moves.", subtractive::kParams, subtractive::kCount, subtractive::kPresets, 3, false, false },
-    { "fm", "FM", "frequency modulation", "Four sine operators wobbling each other's phase; ratios choose the colour, falls choose how it settles.", "Whole-number ratios stay harmonic; odd ratios give bells and metal. The deeper a modulator, the more harmonics; let it fall to make a strike.", fm::kParams, fm::kCount, fm::kPresets, 4, false, false },
-    { "additive", "Additive", "additive", "Partials drawn by slope, odd against even, one resonance and stretch, with upper partials fading first if you like.", "Every pitched sound is a stack of partials. Their slope is brightness; odd-only is hollow (a clarinet); a resonance is a vowel; stretch is a piano's or a bell's.", additive::kParams, additive::kCount, additive::kPresets, 3, false, false },
-    { "wavetable", "Wavetable", "wavetable", "A row of sixteen single-cycle waves; the reading place sweeps across them with an envelope, velocity, a wobble or your breath.", "A wavetable is a timbre you can travel. Sweeping it is like a filter that can also change the wave's character, not only its brightness.", wavetable::kParams, wavetable::kCount, wavetable::kPresets, 2, false, false },
-    { "wavesequence", "Wavesequence", "wavesequence", "Steps through a list of waves as the note holds, gliding or cutting between them.", "Change over time is what makes a held note interesting. A sequence of waves is rhythm inside the timbre.", wavesequence::kParams, wavesequence::kCount, wavesequence::kPresets, 2, false, false },
-    { "vector", "Vector", "vector", "Four waves at the corners of a square, blended by a point that follows a path, orbits, or your hand.", "Blending sources is the oldest way to make a new one. A path through the blend gives a note a journey; an orbit keeps it alive.", vector::kParams, vector::kCount, vector::kPresets, 2, false, false },
-    { "phasedist", "Phase distortion", "phase distortion", "A cosine bent toward a saw, square or pulse by reading it unevenly; the resonant waves fake a filter peak.", "Bending how fast you read a wave is another way to add harmonics. Moving the bend over time sounds like a filter sweep, with a glassier edge.", phasedist::kParams, phasedist::kCount, phasedist::kPresets, 2, false, false },
-    { "wavefold", "Wavefolding", "waveshaping", "A sine folded back on itself to grow harmonics, then a low-pass gate that closes brightness with loudness.", "Folding adds harmonics in a different order than a saw has them, so the sound brightens with a vocal, rubbery sweep. A low-pass gate makes it fade the way struck things do: darker as it gets quieter.", wavefold::kParams, wavefold::kCount, wavefold::kPresets, 2, false, false },
-    { "formant", "Formant", "source and filter", "A buzz through three resonances that glide between vowels, with breath that keeps the vowel.", "Vowels are where the resonances sit, not which note is sung. Move the resonances and the same buzz says a different word.", formant::kParams, formant::kCount, formant::kPresets, 2, false, false },
-    { "karplus", "Karplus-Strong", "physical model", "A plucked string: noise round a loop one period long, duller each time round.", "Where you pluck shapes the colour (by the bridge is thin and bright); how much each trip loses shapes the ring; stiffness stretches the partials like piano wire.", karplus::kParams, karplus::kCount, karplus::kPresets, 4, false, false },
-    { "modal", "Modal", "physical model", "An object heard as its resonances: choose the material, where it is struck, with what, and whether it is rubbed as it holds.", "A material is a pattern of modes. Striking at the centre silences the even ones; a soft mallet wakes only the low ones; rubbing keeps them all singing.", modal::kParams, modal::kCount, modal::kPresets, 4, false, false },
-    { "waveguide", "Waveguide wind", "physical model", "A tube kept singing by a reed or an air jet; breath, stiffness and the bore's brightness shape it as a player would.", "A reed on a cylinder speaks in odd harmonics (a clarinet); a jet across an open tube speaks in all of them (a flute). Blowing harder brightens both, and too hard makes them squeak.", waveguide::kParams, waveguide::kCount, waveguide::kPresets, 2, false, false },
-    { "pcm", "PCM", "sample playback", "A recording played back at the note's pitch, looped or not, through a filter and an envelope.", "A sample holds a real instrument's attack better than any model. Looping the middle and shaping the end makes a short recording hold as long as you like.", pcm::kParams, pcm::kCount, pcm::kPresets, 2, true, false },
-    { "granular", "Granular", "granular", "Tiny overlapping grains from anywhere in a recording: freeze a moment, smear it, or scatter it into a cloud.", "Grains separate a sound's time from its pitch. Hold the place still and a moment of a recording becomes a held note; scatter it and it becomes a texture.", granular::kParams, granular::kCount, granular::kPresets, 2, true, false },
-    { "clair", "Clair", "frequency modulation", "The suite's electric piano: a body pair, a tine pair and a struck partial, with a small room.", "An electric piano is two things at once: a warm body and a bright tine that fades faster. Balance them and you choose between a Rhodes-like bark and a glassy bell.", clair::kParams, clair::kCount, clair::kPresets, 6, false, false },
-    { "study", "Fieldwork study", "additive (learned)", "A sound Fieldwork learned from a recording: its harmonics, noise, envelope and articulations, with six controls.", "A study is a recording turned into a description you can play and change. It is the bridge between what was heard and every other engine here.", study::kParams, study::kCount, study::kPresets, 1, false, true },
+    { "subtractive", "Subtractive", "subtractive", "Bright oscillators carved by a resonant filter with its own sweep.", "Start bright and take away: the filter decides what the ear calls the sound's colour, and its sweep decides how the note moves.", subtractive::kParams, subtractive::kCount, subtractive::kPresets, 3, false, false, { 12, 0, 0.0, false, 1.0, 1.0, 1.0, 0.8, 0.7 } },
+    { "fm", "FM", "frequency modulation", "Four sine operators wobbling each other's phase; ratios choose the colour, falls choose how it settles.", "Whole-number ratios stay harmonic; odd ratios give bells and metal. The deeper a modulator, the more harmonics; let it fall to make a strike.", fm::kParams, fm::kCount, fm::kPresets, 4, false, false, { 12, 0, 0.0, false, 1.0, 1.0, 1.0, 0.8, 0.7 } },
+    { "additive", "Additive", "additive", "Partials drawn by slope, odd against even, one resonance and stretch, with upper partials fading first if you like.", "Every pitched sound is a stack of partials. Their slope is brightness; odd-only is hollow (a clarinet); a resonance is a vowel; stretch is a piano's or a bell's.", additive::kParams, additive::kCount, additive::kPresets, 3, false, false, { 6, 0, 0.0, false, 1.0, 1.0, 1.0, 0.8, 0.7 } },
+    { "wavetable", "Wavetable", "wavetable", "A row of sixteen single-cycle waves; the reading place sweeps across them with an envelope, velocity, a wobble or your breath.", "A wavetable is a timbre you can travel. Sweeping it is like a filter that can also change the wave's character, not only its brightness.", wavetable::kParams, wavetable::kCount, wavetable::kPresets, 2, false, false, { 10, 0, 0.0, false, 1.0, 1.0, 1.0, 0.8, 0.7 } },
+    { "wavesequence", "Wavesequence", "wavesequence", "Steps through a list of waves as the note holds, gliding or cutting between them.", "Change over time is what makes a held note interesting. A sequence of waves is rhythm inside the timbre.", wavesequence::kParams, wavesequence::kCount, wavesequence::kPresets, 2, false, false, { 8, 0, 0.0, false, 1.0, 1.0, 1.0, 0.8, 0.7 } },
+    { "vector", "Vector", "vector", "Four waves at the corners of a square, blended by a point that follows a path, orbits, or your hand.", "Blending sources is the oldest way to make a new one. A path through the blend gives a note a journey; an orbit keeps it alive.", vector::kParams, vector::kCount, vector::kPresets, 2, false, false, { 8, 0, 0.0, false, 1.0, 1.0, 1.0, 0.8, 0.7 } },
+    { "phasedist", "Phase distortion", "phase distortion", "A cosine bent toward a saw, square or pulse by reading it unevenly; the resonant waves fake a filter peak.", "Bending how fast you read a wave is another way to add harmonics. Moving the bend over time sounds like a filter sweep, with a glassier edge.", phasedist::kParams, phasedist::kCount, phasedist::kPresets, 2, false, false, { 12, 0, 0.0, false, 1.0, 1.0, 1.0, 0.8, 0.7 } },
+    { "wavefold", "Wavefolding", "waveshaping", "A sine folded back on itself to grow harmonics, then a low-pass gate that closes brightness with loudness.", "Folding adds harmonics in a different order than a saw has them, so the sound brightens with a vocal, rubbery sweep. A low-pass gate makes it fade the way struck things do: darker as it gets quieter.", wavefold::kParams, wavefold::kCount, wavefold::kPresets, 2, false, false, { 10, 0, 0.0, false, 1.0, 1.0, 1.0, 0.8, 0.7 } },
+    { "formant", "Formant", "source and filter", "A buzz through three resonances that glide between vowels, with breath that keeps the vowel.", "Vowels are where the resonances sit, not which note is sung. Move the resonances and the same buzz says a different word.", formant::kParams, formant::kCount, formant::kPresets, 2, false, false, { 8, 0, 0.0, false, 1.0, 1.0, 1.0, 0.8, 0.7 } },
+    { "karplus", "Karplus-Strong", "physical model", "A plucked string: noise round a loop one period long, duller each time round.", "Where you pluck shapes the colour (by the bridge is thin and bright); how much each trip loses shapes the ring; stiffness stretches the partials like piano wire.", karplus::kParams, karplus::kCount, karplus::kPresets, 4, false, false, { 12, 0, 0.0, false, 1.0, 1.0, 1.0, 0.3, 0.7 } },
+    { "modal", "Modal", "physical model", "An object heard as its resonances: choose the material, where it is struck, with what, and whether it is rubbed as it holds.", "A material is a pattern of modes. Striking at the centre silences the even ones; a soft mallet wakes only the low ones; rubbing keeps them all singing.", modal::kParams, modal::kCount, modal::kPresets, 4, false, false, { 10, 0, 0.0, false, 1.0, 1.0, 1.0, 0.3, 0.7 } },
+    { "waveguide", "Waveguide wind", "physical model", "A tube kept singing by a reed or an air jet; breath, stiffness and the bore's brightness shape it as a player would.", "A reed on a cylinder speaks in odd harmonics (a clarinet); a jet across an open tube speaks in all of them (a flute). Blowing harder brightens both, and too hard makes them squeak.", waveguide::kParams, waveguide::kCount, waveguide::kPresets, 2, false, false, { 4, 0, 0.0, false, 1.0, 1.0, 1.0, 1.0, 1.0 } },
+    { "pcm", "PCM", "sample playback", "A recording played back at the note's pitch, looped or not, through a filter and an envelope.", "A sample holds a real instrument's attack better than any model. Looping the middle and shaping the end makes a short recording hold as long as you like.", pcm::kParams, pcm::kCount, pcm::kPresets, 2, true, false, { 12, 0, 0.0, false, 1.0, 1.0, 1.0, 0.8, 0.7 } },
+    { "granular", "Granular", "granular", "Tiny overlapping grains from anywhere in a recording: freeze a moment, smear it, or scatter it into a cloud.", "Grains separate a sound's time from its pitch. Hold the place still and a moment of a recording becomes a held note; scatter it and it becomes a texture.", granular::kParams, granular::kCount, granular::kPresets, 2, true, false, { 6, 0, 0.0, false, 1.0, 1.0, 1.0, 0.8, 0.7 } },
+    { "clair", "Clair", "frequency modulation", "The suite's electric piano: a body pair, a tine pair and a struck partial, with a small room.", "An electric piano is two things at once: a warm body and a bright tine that fades faster. Balance them and you choose between a Rhodes-like bark and a glassy bell.", clair::kParams, clair::kCount, clair::kPresets, 6, false, false, { 10, 0, 0.0, false, 1.0, 1.0, 1.0, 0.8, 0.7 } },
+    { "study", "Fieldwork study", "additive (learned)", "A sound Fieldwork learned from a recording: its harmonics, noise, envelope and articulations, with six controls.", "A study is a recording turned into a description you can play and change. It is the bridge between what was heard and every other engine here.", study::kParams, study::kCount, study::kPresets, 1, false, true, { 8, 0, 0.0, false, 1.0, 1.0, 1.0, 0.8, 0.7 } },
 };
 inline constexpr int kEngineCount = 16;
 

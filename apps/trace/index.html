@@ -81,6 +81,7 @@
       <button id="playSound">Play the recording</button>
       <button id="playTrace">Play the trace</button>
       <button id="playBoth">Play both</button>
+      <label>The trace sounds as <select id="voice"><option value="tone">a plain tone</option><option>Clearwater</option><option>Velvet Current</option><option>Ice Lantern</option><option>Pocket Wire</option><option>Air Choir</option><option>Orbit Glass</option></select></label>
       <button id="stop">Stop</button>
       <span class="note">Drag to scroll, wheel or pinch to zoom, or</span>
       <button id="zoomIn" aria-label="Zoom in">+</button>
@@ -91,6 +92,26 @@
       <canvas id="curve" tabindex="0" aria-label="The traced pitch over time. Arrow keys move, plus and minus zoom."></canvas>
     </div>
     <p id="readout" aria-live="off"></p>
+    <div class="fixes">
+      <p class="note" id="fixHint"></p>
+      <div class="row">
+        <button id="markMode" aria-pressed="false">Mark</button>
+        <button id="fixDown" disabled>An octave lower</button>
+        <button id="fixUp" disabled>An octave higher</button>
+        <button id="fixPitch" disabled>It's the pitch I tap</button>
+        <button id="fixSilent" disabled>Nothing sounds here</button>
+        <button id="fixSound" disabled>Something sounds here</button>
+        <button id="fixUndo" disabled>Undo the last fix</button>
+      </div>
+      <p class="note" id="fixList"></p>
+      <div class="row">
+        <button id="fixLearn" disabled>Learn from these fixes</button>
+        <label><input type="checkbox" id="useProfile"> Trace with what it learned (<span id="profileName">none yet</span>)</label>
+        <button id="profileSave">Save the settings</button>
+        <button id="profileForget">Forget them</button>
+      </div>
+      <ul class="note" id="fixLessons"></ul>
+    </div>
     <p class="note" id="legend"></p>
   </section>
 
@@ -105,10 +126,11 @@
       <button id="saveCsv">Save as CSV</button>
       <button id="saveJson">Save as JSON</button>
       <button id="saveMidi">Save as MIDI</button>
+      <button id="keepTake" hidden>Keep as a take</button>
       <button id="saveSvg">Save the drawing (SVG)</button>
-      <label>MIDI bend range <select id="bend"><option>2</option><option>12</option><option selected>24</option><option>48</option></select> semitones</label>
+      <label>MIDI as <select id="bend"><option value="mpe" selected>MPE (Vane, Clair, Menagerie, any MPE synth)</option><option value="2">one channel, bend ±2</option><option value="12">one channel, bend ±12</option><option value="24">one channel, bend ±24</option><option value="48">one channel, bend ±48</option></select></label>
     </div>
-    <p class="note">CSV and JSON keep the curve as it is (time, hertz, fractional MIDI note). The MIDI file plays it back: a note per phrase and a pitch bend every few milliseconds, with the bend range set at its start; set your synth's bend range to match.</p>
+    <p class="note">CSV and JSON keep the curve as it is (time, hertz, fractional MIDI note). The MIDI file plays it back with every cent: MPE gives each note its own channel and bend (±48 semitones), so it plays as traced on Vane, Clair, Menagerie or any MPE synth; a new note starts where the line steps or re-attacks, and glides, scoops and vibrato stay bends. The one-channel form is for synths without MPE: set the synth's bend range to match.</p>
   </section>
 </main>
 <script type="module" src="app.js"></script>

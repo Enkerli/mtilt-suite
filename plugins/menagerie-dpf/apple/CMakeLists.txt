@@ -63,6 +63,9 @@ else()
     # which would loop every message back into itself (Consort.app's script).
     execute_process(COMMAND "${CMAKE_COMMAND}" -DCW_SOURCE=${clap-wrapper_SOURCE_DIR}
         -P "${SUITE_ROOT}/plugins/consort-dpf/apple/clap-wrapper-no-feedback.cmake")
+    # The Audio Unit says it plays MPE, so Logic and MainStage send a note per channel (this folder's script).
+    execute_process(COMMAND "${CMAKE_COMMAND}" -DCW_SOURCE=${clap-wrapper_SOURCE_DIR}
+        -P "${MENAGERIE_ROOT}/apple/clap-wrapper-mpe.cmake")
 endif()
 
 # ── The page, built in ───────────────────────────────────────────────────────

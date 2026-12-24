@@ -27,6 +27,8 @@
 
 import { yinAnalyser, parabola, db as toDb, hzToMidi } from "./dsp.js";
 import { viterbi } from "./viterbi.js";
+import { salienceGrid } from "./salience.js";
+import { applyHints, resolveHints } from "./hints.js";
 
 /** Ranges for common sources (Hz). "any" covers a five-string bass to a whistle. */
 export const PRESETS = {
@@ -50,7 +52,14 @@ export const DEFAULTS = {
   refineHarmonics: 6, // low-pass the refinement to about this many harmonics (0: keep all)
   minRunMs: 20,      // voiced stretches shorter than this are dropped
   minRunProb: 0.1,   // and so are stretches whose median voicing probability is under this (noise)
+  salience: 0.5,     // share of the pitch evidence taken from harmonic salience (salience.js), 0 to 1 (0: YIN alone)
+  salienceSharpness: 4, // salience raised to this power before it is shared out
+  salienceVeto: 4,   // and to this power when it reweights YIN's candidates
 };
+
+/** The settings a profile (learn.js) may carry. */
+export const PROFILE_KEYS = ["fMin", "fMax", "salience", "salienceSharpness", "salienceVeto", "betaA", "betaB", "refineHarmonics", "minRunProb", "minRunMs", "rangeDb", "floorDb", "maxGlide"];
+const pick = (o, keys) => Object.fromEntries(keys.filter((k) => typeof o[k] === "number").map((k) => [k, o[k]]));
 
 export function thresholdPrior(a, b) {
   const w = new Float64Array(100);
@@ -155,7 +164,12 @@ export function refinePeriod(x, c, T, sampleRate, periods = 4, maxW = Infinity, 
  * @param {object} [opts] DEFAULTS, plus fMin and fMax (Hz) or a preset name
  */
 export function track(x, sampleRate, opts = {}) {
-  const o = { ...DEFAULTS, ...PRESETS[opts.preset ?? "any"], ...opts };
+  if (opts.hints?.some((h) => h.octave)) {
+    const plain = track(x, sampleRate, { ...opts, hints: opts.hints.filter((h) => !h.octave) });
+    return track(x, sampleRate, { ...opts, hints: resolveHints(opts.hints, plain) });
+  }
+  const prof = opts.profile ?? {};
+  const o = { ...DEFAULTS, ...PRESETS[opts.preset ?? prof.preset ?? "any"], ...pick(prof, PROFILE_KEYS), ...opts };
   const hop = Math.max(1, Math.round((o.hopMs / 1000) * sampleRate));
   const tauMin = Math.max(2, Math.floor(sampleRate / o.fMax));
   const tauMax = Math.ceil(sampleRate / o.fMin);
@@ -185,6 +199,7 @@ export function track(x, sampleRate, opts = {}) {
   const binOf = (hz) => Math.round((1200 * Math.log2(hz / o.fMin)) / o.binCents);
   const obs = new Float32Array(frames * bins);
   const unvoicedObs = new Float32Array(frames);
+  const sal = o.salience > 0 ? salienceGrid(x, sampleRate, { fMin: o.fMin, fMax: o.fMax, hop, binCents: o.binCents, bins, frames }).grid : null;
   for (let k = 0; k < frames; k++) {
     let total = 0;
     if (level[k] >= gate) {
@@ -192,10 +207,25 @@ export function track(x, sampleRate, opts = {}) {
         const b = binOf(cand.hz);
         if (b >= 0 && b < bins) { obs[k * bins + b] += cand.p; total += cand.p; }
       }
+      // salience: YIN's candidates reweighted by how much of the spectrum each explains (a common
+      // subharmonic of two voices, or a drum's thump, explains little), then part of the evidence
+      // spread as the spectrum says; the voiced total stays YIN's
+      if (sal && total > 0) {
+        const row = k * bins, a = o.salience, t1 = Math.min(total, 1);
+        let wsum = 0;
+        for (let b = 0; b < bins; b++) if (obs[row + b] > 0) { obs[row + b] *= 0.02 + sal[row + b] ** o.salienceVeto; wsum += obs[row + b]; }
+        let sum = 0;
+        for (let b = 0; b < bins; b++) sum += sal[row + b] ** o.salienceSharpness;
+        // what the veto took away goes to the salience's share, so the voiced total is unchanged
+        const share = sum > 0 ? a * Math.min(wsum, t1) + (t1 - Math.min(wsum, t1)) : 0, keep = sum > 0 ? 1 - a : t1 / Math.max(wsum, 1e-12);
+        for (let b = 0; b < bins; b++) obs[row + b] = keep * obs[row + b] + (sum > 0 ? (share * sal[row + b] ** o.salienceSharpness) / sum : 0);
+      }
     }
     total = Math.min(total, 1);
     unvoicedObs[k] = (1 - total) / bins;
   }
+  // corrections (learn.js): where the musicker said what the line does, the evidence is bent to it
+  if (o.hints?.length) applyHints(o.hints, { obs, unvoicedObs, frames, bins, hop, sampleRate, fMin: o.fMin, binCents: o.binCents, level, gate });
   const J = Math.max(1, Math.round((o.maxGlide * (hop / sampleRate) * 1200) / o.binCents));
   const path = viterbi(obs, unvoicedObs, frames, bins, J, o.stayVoiced);
 
@@ -210,8 +240,8 @@ export function track(x, sampleRate, opts = {}) {
       const d = Math.abs(1200 * Math.log2(cand.hz / centre));
       if (d < bestD) { bestD = d; best = cand; }
     }
-    if (!best || bestD > 2 * o.binCents) continue;
-    let tau = best.tau;
+    // no candidate there (the salience chose the bin): start from the bin itself
+    let tau = best && bestD <= 2 * o.binCents ? best.tau : sampleRate / centre;
     if (o.refine) tau = refinePeriod(x, k * hop, tau, sampleRate, o.refinePeriods, 2 * W, o.refineHarmonics);
     hz[k] = sampleRate / tau;
     prob[k] = Math.min(1, voicedP[k]);

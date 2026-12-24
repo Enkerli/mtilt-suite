@@ -1,0 +1,14 @@
+# Changelog
+
+`203cli publish` takes a version's release notes from its `## <version>` entry here.
+
+## 0.1.0
+
+The first version.
+
+- Four lanes of rhythm, each written in UPI, Serpe's notation, typed on the Cardenza's own keys with a live preview.
+- Euclidean, Barlow and Wolrab, polygons, additive groups, binary, hex, onset lists, Morse, names, combinations,
+  accents, and progressive patterns that change each time round.
+- Cycle lock (one shared cycle: true cross-rhythms) or step lock (polymeter); 1 to 8 beats a cycle; tap tempo.
+- A pattern to try on every letter key; onsets by Barlow's indispensability and rotation on the arrows.
+- The suite's synthesised drum kit, ten sounds; every hit out over USB MIDI (channel 10), drum notes in play the kit.

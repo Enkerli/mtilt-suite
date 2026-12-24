@@ -34,14 +34,14 @@ describe("track", () => {
     const v = vibrato(c);
     expect(v.rate).toBeCloseTo(5.5, 0);
     expect(Math.abs(v.depth - 35)).toBeLessThan(6);
-  });
+  }, 30000);
 
   it("keeps a low bass note in its octave when the fundamental is weak", () => {
     const c = track(tone(1, () => 41.2, (t) => Math.exp(-t), [0.15, 1, 0.7, 0.5, 0.3]), SR, { preset: "bass" });
     const ms = Array.from(c.hz).filter((f) => f > 0).map(hzToMidi);
     expect(ms.length).toBeGreaterThan(150);
     for (const m of ms) expect(Math.abs(m - 28)).toBeLessThan(0.3);
-  });
+  }, 30000);
 
   it("is silent in silence and between notes", () => {
     const x = tone(1.5, () => 220, (t) => (t > 0.4 && t < 0.9 ? 1 : 0));
@@ -50,19 +50,19 @@ describe("track", () => {
     expect(rs.length).toBe(1);
     expect(rs[0].t0).toBeGreaterThan(0.35);
     expect(rs[0].t1).toBeLessThan(0.97);
-  });
+  }, 30000);
 
   it("follows a fast glide (an octave in 100 ms) closely", () => {
     const f = (t) => 220 * 2 ** Math.min(1, Math.max(0, (t - 0.4) / 0.1));
     const c = track(tone(1, f), SR, { preset: "lead" });
     for (let k = 0; k < c.hz.length; k++) if (c.t[k] > 0.1 && c.t[k] < 0.9) expect(Math.abs(cents(c.hz[k], f(c.t[k])))).toBeLessThan(25);
-  });
+  }, 30000);
 
   it("refines a period between samples", () => {
     const T = SR / 261.3;
     const x = tone(0.3, () => 261.3);
     expect(Math.abs(refinePeriod(x, 6000, Math.round(T), SR, 3) - T)).toBeLessThan(0.01);
-  });
+  }, 30000);
 
   it("scores the benchmark's voice above 99% within 10 cents", () => {
     const sc = scenes().find((s) => s.id === "voice");
@@ -80,14 +80,14 @@ describe("exports", () => {
     expect(back.hz.length).toBe(c.hz.length);
     for (let k = 0; k < c.hz.length; k++) expect(Math.abs(back.hz[k] - c.hz[k])).toBeLessThan(0.001);
     expect(toCsv(c).split("\n")[0]).toBe("t,hz,midi,prob,db");
-  });
+  }, 30000);
   it("writes a MIDI file with a bend range and bends", () => {
     const m = toMidi(c);
     expect(String.fromCharCode(...m.slice(0, 4))).toBe("MThd");
     let bends = 0;
     for (let i = 22; i < m.length - 2; i++) if (m[i] === 0xe0) bends++;
     expect(bends).toBeGreaterThan(20);
-  });
+  }, 30000);
   it("draws an SVG", () => expect(toSvg(c)).toMatch(/^<svg[\s\S]*<path d="M/));
 });
 

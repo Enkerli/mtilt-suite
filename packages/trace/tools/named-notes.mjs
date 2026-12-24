@@ -6,6 +6,10 @@
  * (an octave or note error shows here), and any vibrato found.
  *
  *   node packages/trace/tools/named-notes.mjs <folder> [--preset sax] [--middle-c C3] [--pyin]
+ *                                             [--any-case] [--only <text>]
+ *
+ * --any-case reads lower-case names too ("db2_f_rr1.wav", the Karoryfer basses' way: d♭2);
+ * --only keeps the files whose names contain <text> (one layer or round robin, say "_f_rr1").
  */
 import { readdirSync, readFileSync, writeFileSync, mkdtempSync } from "node:fs";
 import { join, dirname } from "node:path";
@@ -23,15 +27,18 @@ const folder = args[0];
 const preset = args.includes("--preset") ? args[args.indexOf("--preset") + 1] : "any";
 const middleC = args.includes("--middle-c") ? args[args.indexOf("--middle-c") + 1] : "C4";
 const usePyin = args.includes("--pyin");
+const anyCase = args.includes("--any-case");
+const only = args.includes("--only") ? args[args.indexOf("--only") + 1] : "";
 const shift = 4 - Number(middleC.slice(1)); // names with middle C = C3 are an octave low
 const NOTE = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
 const tmp = mkdtempSync(join(tmpdir(), "trace-named-"));
 
 const rows = [];
-for (const name of readdirSync(folder).filter((f) => /\.wav$/i.test(f)).sort()) {
-  const m = name.match(/(?:^|[_\s-])([A-G])(#|b)?(-?\d)(?=[_\s.-])/);
+const NAMED = anyCase ? /(?:^|[_\s-])([A-Ga-g])(#|b)?(-?\d)(?=[_\s.-])/ : /(?:^|[_\s-])([A-G])(#|b)?(-?\d)(?=[_\s.-])/;
+for (const name of readdirSync(folder).filter((f) => /\.wav$/i.test(f) && f.includes(only)).sort()) {
+  const m = name.match(NAMED);
   if (!m) continue;
-  const named = 12 * (Number(m[3]) + shift + 1) + NOTE[m[1]] + (m[2] === "#" ? 1 : m[2] === "b" ? -1 : 0);
+  const named = 12 * (Number(m[3]) + shift + 1) + NOTE[m[1].toUpperCase()] + (m[2] === "#" ? 1 : m[2] === "b" ? -1 : 0);
   const { sampleRate, channels } = readWav(new Uint8Array(readFileSync(join(folder, name))));
   const x = mixDown(channels);
   const c = track(x, sampleRate, { preset });

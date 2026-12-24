@@ -71,6 +71,28 @@ Four notes of VSCO 2 CE's marimba (CC0, gathered by Fieldwork with its licence e
 
 About 3 sounds alike; about 10 is the same family. The presets came out open (CC0, with the samples' evidence carried). The modal engine, the obvious one for a marimba, stayed far because its fixed tables don't hold a real bar's modes; reading the modes from the recording is the first engine listed above.
 
+### More open recordings (the test corpus)
+
+`tools/corpus-match.mjs` runs the matcher on the CC0 notes of the suite's test corpus
+(`packages/fieldwork/sources/test-corpus.json`): four notes across each instrument's range, from Fieldwork's
+catalogue, every engine, 160 tries for the closest four (2026-12-23):
+
+| Recordings | Closest engines (distance, furthest on) |
+|---|---|
+| Tenor saxophone, non-vibrato (VCSL) | formant 6.8 (colour), vector 7.7 (noise), subtractive 7.9 (colour) |
+| Trumpet, sustained (VSCO 2 CE) | subtractive 8.0, formant 8.8, wavetable 9.4 (all noise) |
+| Flute, sustained (VSCO 2 CE) | subtractive 8.7, Clair 9.3, wavetable 9.4 (all noise) |
+| Solo violin, arco with vibrato (VSCO 2 CE) | formant 10.5, subtractive 11.2, phase distortion 12.0 (all noise) |
+| Electric bass, flatwounds (Swagbass) | phase distortion 12.3 (colour), vector 13.6 (colour), modal 14.0 (noise) |
+| Electric bass, roundwounds (Growlybass) | Karplus-Strong 12.6 (noise), subtractive 15.4 (noise), wavesequence 15.7 (colour) |
+
+Every preset came out open (CC0, the samples' evidence carried). Winds and brass reach "same family or closer"
+(6.8 to 9.4), the sax nearly "sounds alike". Where they are furthest is mostly the noise: breath, bow and
+string noise that the engines don't model on their own; a hybrid attack (a recorded onset on a synthetic
+body) is the likely fix. The basses stay further off (12 to 16): the waveguide engine is a wind, Karplus-Strong
+has no pickup or the bright, slightly sharp attack of a real string, and nothing models flatwounds' dull
+decay. Their notes are an octave below their file names, which Fieldwork's fetch moves by ear.
+
 ## Morphing and evolving
 
 - `morph.js`: `morphParams`, `blend` (several presets, as a vector synth blends corners), `bridgeFor`, `planMorph`, `stateAt`, `morphSeries`, and `MorphPlayer` for live use. Loudness trims glide too, so a morph doesn't jump in level.
@@ -91,6 +113,24 @@ About 3 sounds alike; about 10 is the same family. The presets came out open (CC
 Side by side, each step comes with its analysis (density, syncopation, moves and leaps, range, push off the grid). On the band's Funk and New Orleans takes, the bass went from 53% syncopated with 29% leaps, through 64% and no leaps at the middle, to 28% and 29% at the far end.
 
 Open and private as for sounds: give `--licence CC0-1.0 --source … --evidence …` for public-domain or CC0 material (PDMX scores, the band's own CC0 takes); without them a pattern is private.
+
+## Playing it live
+
+Alex asked (Dec 23, later): make Menagerie a flexible synth patch player with all the expressive potential (MPE, MTS-ESP, breath, smooth legato), its patches optimized for performance. Branch `menagerie/expressive`.
+
+- **One player for every engine** ([`src/player.js`](../packages/menagerie/src/player.js), [`cpp/MenageriePlayer.hpp`](../packages/menagerie/cpp/MenageriePlayer.hpp), checked against each other on every engine by `player.test.js`). The page's worklet, the plugin and the app all play through it; the morph plays both sides through it.
+  - **MPE.** Each note on channels 2 to 16 bends, presses and slides (CC74) on its own; channel 1 moves them all. The lower zone by default; an MPE Configuration Message sets the zones, RPN 0 the bend ranges (48 on note channels, 2 on channel 1, both settable). A plain keyboard on channel 1 plays as before. Poly aftertouch counts as pressure.
+  - **Tuning.** An MTS-ESP master's tuning comes first in the plugin and the app, note by note and channel by channel (ODDSound's client, `plugins/menagerie-dpf/mts-esp/`); MIDI Tuning Standard messages from the host work too. Without a master: a tuning chosen on the page (five temperaments, 19, 24 and 31 equal steps, Bohlen-Pierce) or any Scala `.scl` file, one degree a key from middle C. Held notes follow a change of tuning. Keys a tuning leaves out stay silent.
+  - **Breath.** From CC2 (14 bits with CC34, as Flue sends it), CC11 or channel pressure. Once a breath controller has spoken, breath sets each note's loudness (*Breath sets the loudness*) and opens its sound as pressure does (*Breath opens the sound*). Until then a keyboard plays as usual, so no patch is silent without a breath controller.
+  - **Legato and glide.** Poly, mono (each key strikes) and legato (overlapping keys slur under one envelope, one breath). A note stack goes back to a held note. Glide between overlapping notes, or on every note.
+  - **Smoothness.** Bend, pressure, the slide and breath settle over about 4 ms and are applied every 64 samples; each note's loudness ramps across each step, so nothing steps audibly. A released note keeps its last expression while it rings, so an MPE channel can be reused.
+  - **The pedal** (CC64), per channel or for a whole zone; *reset all controllers* and *all notes off*.
+- **Patches that know how they play** ([`src/play.js`](../packages/menagerie/src/play.js)). A preset's *play* settings (voices, mode, glide, what pressure, the slide, the wheel and breath do) travel with it; the controller's (MPE, bend ranges, where breath comes from) stay when the preset changes. Every engine and the presets that play differently have defaults: the clarinet and flute legato on breath with a short glide, the basses and leads legato with a glide, bells and plucks with more voices and breath only swelling them. The page's *How it plays* section changes them; the plugin keeps them with the host's project.
+- **Cheaper to play.** Additive keeps what it works out from its settings and pitch until they change and turns each partial as a phasor (about four times cheaper); the wavetable reader keeps its mip level (vector, wavetable and wavesequence two to three times cheaper). Both stay within the page's samples. `packages/menagerie/cpp/test/cost.cpp` measures every preset; the voice counts follow it. On this cloud machine one voice of the dearest preset (additive *Hollow wood*) takes 0.7% of a core, most take 0.1% to 0.4%.
+- **In hosts.** The CLAP declares the MIDI-MPE dialect (Bitwig sends a note per channel). On the Mac the Audio Unit says it plays MPE (`plugins/menagerie-dpf/apple/clap-wrapper-mpe.cmake`), which Logic Pro and MainStage need before they send it.
+- **Vane** already played Menagerie's engines through its own MPE, tuning, breath and legato; it gains the cheaper engines when it builds against this.
+
+What needs ears: how breath feels as loudness (the curve is breath to the power 1.5), the default glide times, whether 4 ms smoothing is too slow for fast MPE vibrato, and which presets want different voice counts or modes.
 
 ## Trying it
 
@@ -114,7 +154,8 @@ Presets go to `~/Music/MTILT/Menagerie/presets/open` or `…/private`. The page:
 
 - **Native: done in this branch, not yet played.** `packages/menagerie/cpp` is a header-only C++ port, checked sample for sample against the JS. On it: the Menagerie plugin and app (`plugins/menagerie-dpf`: CLAP, VST3, AU, standalone; Mac Apple Silicon, Linux, Windows, iPad, all built on CI), a Cardenza app (`firmware/cardenza-menagerie`, fifteen engines with drift), a separate FM-1 firmware (mvane-yard's `menagerie/fm1` branch: seven engines in C, Karplus-Strong down to 25 Hz there), and a Vane sound source (Vane's `menagerie/first-slice`: fourteen engines with a preset, a morph toward a second preset, drift and a level; its panel is on Vane's page here). Nobody has played any of them in a host or on a device yet.
 - **The page in a real browser.** Its worklet and worker run in a stand-in in Node; it hasn't been opened in Brave yet.
+- **The expressive player on the boards.** The Cardenza app and the FM-1 firmware still play plain MIDI through the simpler host; the player's sixteen voices per engine are more than their memory allows as it stands.
 - **The matcher's reach.** Fits are "same family" on real recordings, not "sounds alike". Next: modes and peaks read from the recording, hybrid attacks, a guesser trained on each engine's renders to start the search (as on Vane's `local-model/from-research`), and fits across more notes and loudnesses at once.
 - **Patterns from the open corpus.** The pattern side reads MIDI files with licence flags; reading Fieldwork's `symbolic.jsonl` and PDMX lines directly, and morphing with the score-lines model's own sense of a line, come next.
 - **Cross-engine breeding on the page** mutates instead of bridging, to keep the page quick; the command line bridges.
-- **The icon.** A working icon (a line that is a sine, then a saw, then a square, with a violet dot) is in use; two other drafts wait in `packages/ui/tools/icon-drafts/`.
+- **The icon.** Four tiles, four kinds of sound (sine, saw, square, a struck decay), one in violet: Alex picked it on 2026-12-23 of three drafts; the other two stay in `packages/ui/tools/icon-drafts/`.

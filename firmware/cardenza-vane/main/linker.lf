@@ -1,0 +1,6 @@
+# WindCore's step (inlined into audio.cpp) runs from IRAM: about twice as fast as from flash on the ESP32-S3.
+# Its text only: the tables (rodata) stay in flash, where they cost no internal RAM.
+[mapping:vane_audio]
+archive: libmain.a
+entries:
+    audio (noflash_text)

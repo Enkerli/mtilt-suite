@@ -39,6 +39,10 @@
   .roll { display:block; width:100%; height:72px; background:var(--es-bg-sunken); border:1px solid var(--es-border); border-radius:4px; }
   .roll rect.n { fill:var(--es-accent); }
   .roll line.bar { stroke:var(--es-border); stroke-width:1; }
+  #bookList .bookEntry { border:1px solid var(--es-border); border-radius:6px; padding:6px 8px; margin:6px 0; }
+  #bookList .bookEntry p { margin:4px 0; }
+  #bookList button { margin:2px 4px 2px 0; }
+  #bookList .bookDefs { margin:4px 0; padding-left:18px; }
   #offers, .offersGrid { display:grid; grid-template-columns:repeat(auto-fit, minmax(190px, 1fr)); gap:8px; margin-top:6px; }
   .offer { border:1px solid var(--es-border); border-radius:var(--es-radius-sm); padding:6px; display:flex; flex-direction:column; gap:4px; }
   .offer.on { border-color:var(--es-accent); }
@@ -69,6 +73,7 @@
   <!-- The suite's shared playback control (@enkerli/ui/transport): under a host, the host's
        clock and where the take is; in the apps, GloriArp's own clock with Play and Pause and its tempo. -->
   <div class="row" id="transport"></div>
+  <div class="row muted" id="clockNote" role="status" aria-live="polite"></div>
   <div class="row">
     <label>Learn from channel <select id="patternCh"></select></label>
     <label>Chord channel <select id="chordCh"></select></label>
@@ -130,6 +135,27 @@
       <label title="A fill on the last bar of every so many bars">Fill every <select id="fillEvery"><option value="0">never</option><option value="2">2 bars</option><option value="4">4 bars</option><option value="8">8 bars</option></select></label>
       <label title="How much of the drummers' timing and loudness to keep: left on the grid at one loudness, right as they played">Grid <input type="range" id="feel" min="0" max="1" step="0.05" /> Feel</label>
     </div>
+    <div class="row" id="drumMapRow" role="group" aria-label="Which notes the drums go out on">
+      <label title="Which MIDI note each drum goes out on, so the beats reach your kit">Drum map <select id="drumMap"></select></label>
+      <label id="drumMapNotesLabel" title="Nine note numbers: kick, snare, closed hat, open hat, low tom, mid tom, high tom, crash, ride">Notes <input type="text" id="drumMapNotes" size="26" spellcheck="false" autocomplete="off" placeholder="36 38 42 46 45 47 50 49 51" /></label>
+      <label title="Each hit again in other octaves, for kits mapped from another C than expected. In a General MIDI kit, a copy can land on another drum.">Copies <select id="drumCopies"></select></label>
+      <span class="muted" id="drumMapNote"></span>
+    </div>
+    <div class="row" id="pocketRow" role="group" aria-label="Where the hits sit around the grid">
+      <label title="The snare and toms ahead of or behind the kick and hats, up to about a third of a sixteenth, without the tempo moving">Pushing <input type="range" id="pocketLay" min="-1" max="1" step="0.05" aria-label="Pocket: pushing to laid back" /> Laid back</label>
+      <label title="Which parts lean when it's laid back or pushing">Who leans <select id="pocketLean"></select></label>
+      <label title="How the lean moves over each phrase (as many bars as the fills come every)">Over the phrase <select id="pocketShape"></select></label>
+      <label title="Each part of the kit wanders in and out of its place, bar by bar, as players do (Keil, Prögler)">Drift <input type="range" id="pocketDrift" min="0" max="1" step="0.05" /></label>
+      <label title="Each hit a little off by chance">Loose <input type="range" id="pocketLoose" min="0" max="1" step="0.05" /></label>
+    </div>
+    <div class="row" id="swingRow" role="group" aria-label="How the beats swing">
+      <label title="The long-short ratio, from straight to 3 to 1: the triplet shuffle (2 to 1) halfway">Swing <input type="range" id="pocketSwing" min="0" max="1" step="0.05" /></label>
+      <label title="Eighths swing in jazz and older styles, sixteenths in funk and hip-hop">On the <select id="pocketLevel"><option value="16">sixteenths</option><option value="8">eighths</option></select></label>
+      <label title="How swing spreads across the kit">Across the kit <select id="pocketKind"></select></label>
+      <label title="Lighter swing as the tempo rises, wider below 120 BPM"><input type="checkbox" id="pocketTempo" /> Follows the tempo</label>
+      <label title="Swing is loudness too: swung off-beats louder, the downbeats between softer, the backbeat firmer">Accents <input type="range" id="pocketAccent" min="0" max="1" step="0.05" /></label>
+      <p class="note" id="pocketNote" aria-live="polite"></p>
+    </div>
     <div class="row" id="holdRow" role="group" aria-label="Hold a piece of the kit to a pattern">
       <label title="One piece of the kit plays a pattern you choose (Serpe's, or typed); the model plays the rest around it">Hold <select id="holdVoice"><option value="">nothing</option></select></label>
       <label title="The held piece's pattern in UPI, a sixteenth a step: 1000100010001000, or E(3,8)">Pattern <input type="text" id="holdUpi" size="18" spellcheck="false" autocomplete="off" /></label>
@@ -161,6 +187,7 @@
         <label title="Plays many grooves and keeps the one at this place along the word: to the left the least so, to the right all in"><input type="checkbox" id="grooveSteerOn" /> Steer</label>
         <span class="muted">less</span> <input type="range" id="grooveSteer" min="0" max="1" step="0.05" aria-label="Along the word" /> <span class="muted">all in</span>
       </div>
+      <div class="row"><span class="muted">Taste:</span> <span id="tasteGrooves"></span></div>
       <p class="muted" id="grooveWordNote"></p>
     </div>
     <div id="grooveView"></div>
@@ -216,11 +243,17 @@
         <label title="Plays many lines and keeps the one at this place along the word: to the left the least so, to the right all in"><input type="checkbox" id="wordSteerOn" /> Steer</label>
         <span class="muted">less</span> <input type="range" id="wordSteer" min="0" max="1" step="0.05" aria-label="Along the word" /> <span class="muted">all in</span>
       </div>
+      <div class="row"><span class="muted">Taste:</span> <span id="tasteLines"></span></div>
       <p class="muted" id="wordNote"></p>
     </div>
     <div id="lineAnalysis"></div>
     <div id="offers"></div>
   </div>
+  <details id="bookBox">
+    <summary>Word book</summary>
+    <p class="muted">Each word's range is yours: what you said of lines and grooves, where, and which words order them alike.</p>
+    <div id="bookList"></div>
+  </details>
   <div class="row" id="styleRow">
     <label>Style <select id="style"></select></label>
     <span class="muted" id="styleNote"></span>

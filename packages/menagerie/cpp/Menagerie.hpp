@@ -410,7 +410,13 @@ struct Additive : BaseVoice {
     using P = additive::P;
     static constexpr int N = 48;
     real ph[N] = {}, fade[N] = {}, drift[N] = {}; Rng rng{ 11 };
+    // What render() works out from the settings and the pitch, kept until either changes (the player calls render
+    // every 64 samples; working these out costs as much as the partials themselves).
+    real lvC[N] = {}, incC[N] = {}, k60C[N] = {}, keyF0 = -1, keyBright = -1; int topC = 0; unsigned fSet = 0, keySet = ~0u;
+    // the phasors render() turns, kept here rather than on the stack (a board's audio task has little of it)
+    real sn[N] = {}, cs[N] = {}, rc[N] = {}, rs[N] = {}, step[N] = {};
     explicit Additive(real rate) : BaseVoice(rate, P::attack, P::velocity) {}
+    void setParams(const real* q) override { BaseVoice::setParams(q); ++fSet; }
     void strike() override { for (int k = 0; k < N; k++) fade[k] = 1; for (int k = 0; k < N; k++) ph[k] = rng.next(); }
     static void levels(const real* p, real f0, real* out) {
         for (int k = 1; k <= N; k++) {
@@ -428,38 +434,50 @@ struct Additive : BaseVoice {
     }
     void render(float* out, int from, int to) override {
         const real f0 = midiToHz(pitch());
-        real lv[N]; levels(p, f0, lv);
-        const real B = 0.0012 * p[P::stretch] * p[P::stretch];
         const real bright = 1 + press * 0.5 + mod * 0.3;
-        real inc[N] = {}, k60[N] = {};
-        int top = 0;
-        for (int k = 1; k <= N; k++) {
-            const real f = k * f0 * std::sqrt(1 + B * k * k);
-            if (f > sr * 0.45 || lv[k - 1] < 1e-5) break;
-            top = k; inc[k - 1] = f / sr;
-            const real t60 = std::max(0.03, p[P::decay] / (1 + p[P::upperFade] * 6 * std::log2(real(k))));
-            k60[k - 1] = k == 1 || p[P::upperFade] == 0 ? 1 : std::exp(-6.9 / (t60 * sr));
-            lv[k - 1] *= std::pow(bright, std::log2(real(k)));
+        if (f0 != keyF0 || bright != keyBright || fSet != keySet) {
+            keyF0 = f0; keyBright = bright; keySet = fSet;
+            real lv[N]; levels(p, f0, lv);
+            const real B = 0.0012 * p[P::stretch] * p[P::stretch];
+            topC = 0;
+            for (int k = 1; k <= N; k++) {
+                const real f = k * f0 * std::sqrt(1 + B * k * k);
+                if (f > sr * 0.45 || lv[k - 1] < 1e-5) break;
+                topC = k; incC[k - 1] = f / sr;
+                const real t60 = std::max(0.03, p[P::decay] / (1 + p[P::upperFade] * 6 * std::log2(real(k))));
+                k60C[k - 1] = k == 1 || p[P::upperFade] == 0 ? 1 : std::exp(-6.9 / (t60 * sr));
+                lvC[k - 1] = lv[k - 1] * std::pow(bright, std::log2(real(k)));
+            }
         }
+        const int top = topC;
         for (int k = 0; k < top; k++) drift[k] += (rng.noise() * 0.5 - drift[k]) * 0.05;
+        // Each partial as a rotating phasor: its sine and cosine from its phase once per call, then turned by its
+        // step each sample (the page calls Math.sin each sample; the two agree to about 1e-12).
+        for (int k = 0; k < top; k++) {
+            step[k] = incC[k] * (1 + p[P::shimmer] * 0.0015 * drift[k]);
+            sn[k] = std::sin(kTau * ph[k]); cs[k] = std::cos(kTau * ph[k]);
+            rc[k] = std::cos(kTau * step[k]); rs[k] = std::sin(kTau * step[k]);
+        }
         const real g = gain * 0.5;
         for (int i = from; i < to; i++) {
             real x = 0;
             for (int k = 0; k < top; k++) {
-                x += std::sin(kTau * ph[k]) * lv[k] * fade[k];
-                fade[k] *= k60[k];
-                ph[k] += inc[k] * (1 + p[P::shimmer] * 0.0015 * drift[k]); if (ph[k] >= 1) ph[k] -= 1;
+                x += sn[k] * lvC[k] * fade[k];
+                fade[k] *= k60C[k];
+                const real s2 = sn[k] * rc[k] + cs[k] * rs[k];
+                cs[k] = cs[k] * rc[k] - sn[k] * rs[k]; sn[k] = s2;
+                ph[k] += step[k]; if (ph[k] >= 1) ph[k] -= 1;
             }
             out[i] += x * env.next() * g;
         }
     }
 };
-
-/** Reads the built-in tables at a fractional position (wavetable.js TableReader). */
 struct TableReader {
-    real ph = 0;
+    real ph = 0, lastInc = -1; int lastL = 0;   // the mip level for the last step (mipFor costs several pow calls)
     real next(real inc, real pos) {
-        const auto& t = builtinTables(); const int L = mipFor(inc);
+        const auto& t = builtinTables();
+        if (inc != lastInc) { lastInc = inc; lastL = mipFor(inc); }
+        const int L = lastL;
         const int i = int(clampd(std::floor(pos), 0, real(t.size() - 1))); const real f = pos - i;
         real y = readTable(t[size_t(i)], L, ph);
         if (f > 1e-4 && size_t(i + 1) < t.size()) y += (readTable(t[size_t(i + 1)], L, ph) - y) * f;
@@ -958,35 +976,52 @@ public:
     const real* params() const { return fParams; }
     void setAssets(const Assets* a) { for (int i = 0; i < fCount; i++) if (fSlots[i].v) fSlots[i].v->setAssets(a); }
 
-    void noteOn(int note, real vel = 0.8) {
-        removeHeld(note); if (fHeld < 128) { fHeldNotes[fHeld] = note; fHeldVels[fHeld] = vel; fHeld++; }
-        if (fLegato) { Slot& s = fSlots[0]; if (!s.v) return; const bool slur = s.v->isOn(); s.v->noteOn(note, vel, slur); s.note = note; return; }
+    /** Whether channel ch (0-15) is an MPE member channel (engine.js Host.isMember). */
+    bool isMember(int ch) const { return fMembers > 0 && ch >= 1 && ch <= fMembers; }
+    void noteOn(int note, real vel = 0.8, int ch = 0) {
+        removeHeld(note, ch, true); if (fHeld < 128) { fHeldNotes[fHeld] = note; fHeldVels[fHeld] = vel; fHeldChans[fHeld] = ch; fHeld++; }
+        const bool member = isMember(ch);
+        if (fLegato) {
+            Slot& s = fSlots[0]; if (!s.v) return; const bool slur = s.v->isOn();
+            if (member) { s.v->setExpr(kBend, fChan[0].bend + fChan[ch].bend); s.v->setExpr(kPress, fChan[ch].press); }
+            s.v->noteOn(note, vel, slur); s.note = note; s.ch = ch; return;
+        }
         Slot* s = nullptr;
         for (int i = 0; i < fCount; i++) if (!fSlots[i].v->active()) { s = &fSlots[i]; break; }
         if (!s) { s = &fSlots[0]; for (int i = 1; i < fCount; i++) if (fSlots[i].age < s->age) s = &fSlots[i]; }
-        s->v->noteOn(note, vel, false); s->note = note; s->age = ++fClock;
+        if (member) { s->v->setExpr(kBend, fChan[0].bend + fChan[ch].bend); s->v->setExpr(kPress, fChan[ch].press); }
+        s->v->noteOn(note, vel, false); s->note = note; s->ch = ch; s->age = ++fClock;
     }
-    void noteOff(int note) {
-        removeHeld(note);
+    void noteOff(int note, int ch = 0) {
+        const bool mpe = fMembers > 0;
+        removeHeld(note, ch, mpe);
         if (fLegato) {
             Slot& s = fSlots[0]; if (s.note != note) return;
-            if (fHeld) { const int back = fHeldNotes[fHeld - 1]; s.v->noteOn(back, fHeldVels[fHeld - 1], true); s.note = back; } else s.v->noteOff();
+            if (fHeld) { const int back = fHeldNotes[fHeld - 1]; s.v->noteOn(back, fHeldVels[fHeld - 1], true); s.note = back; s.ch = fHeldChans[fHeld - 1]; } else s.v->noteOff();
             return;
         }
-        for (int i = 0; i < fCount; i++) if (fSlots[i].note == note && fSlots[i].v->isOn()) fSlots[i].v->noteOff();
+        for (int i = 0; i < fCount; i++) if (fSlots[i].note == note && fSlots[i].v->isOn() && (!mpe || fSlots[i].ch == ch)) fSlots[i].v->noteOff();
     }
     void setExpr(int which, real v) { for (int i = 0; i < fCount; i++) fSlots[i].v->setExpr(which, v); }
     void allOff() { fHeld = 0; for (int i = 0; i < fCount; i++) if (fSlots[i].v && fSlots[i].v->isOn()) fSlots[i].v->noteOff(); }
-    /** MIDI bytes as engine.js reads them: notes, CC1 mod, CC2/CC11/channel pressure as press, bend ±2, all notes off. */
+    /**
+     * MIDI bytes as engine.js reads them: notes, CC1 mod, CC2/CC11/channel pressure as press, pitch
+     * bend (each channel's range, 2 unless an RPN sets it), RPN 0, MPE's RPN 6, all notes off.
+     */
     void midi(const uint8_t* d, int size) {
         if (size < 1) return;
-        const int kind = d[0] & 0xf0, a = size > 1 ? d[1] : 0, b = size > 2 ? d[2] : 0;
-        if (kind == 0x90 && b > 0) noteOn(a, b / 127.0);
-        else if (kind == 0x80 || kind == 0x90) noteOff(a);
+        const int kind = d[0] & 0xf0, ch = d[0] & 15, a = size > 1 ? d[1] : 0, b = size > 2 ? d[2] : 0;
+        Chan& c = fChan[ch];
+        if (kind == 0x90 && b > 0) noteOn(a, b / 127.0, ch);
+        else if (kind == 0x80 || kind == 0x90) noteOff(a, ch);
         else if (kind == 0xb0 && a == 1) setExpr(kMod, b / 127.0);
-        else if (kind == 0xb0 && (a == 2 || a == 11)) setExpr(kPress, b / 127.0);
-        else if (kind == 0xd0) setExpr(kPress, a / 127.0);
-        else if (kind == 0xe0) setExpr(kBend, (((b << 7) | a) - 8192) / 8192.0 * 2);
+        else if (kind == 0xb0 && (a == 2 || a == 11)) { c.press = b / 127.0; sendExpr(kPress, ch); }
+        else if (kind == 0xd0) { c.press = a / 127.0; sendExpr(kPress, ch); }
+        else if (kind == 0xe0) { c.bend = (((b << 7) | a) - 8192) / 8192.0 * c.range; sendExpr(kBend, ch); }
+        else if (kind == 0xb0 && a == 101) c.rpnHi = b;
+        else if (kind == 0xb0 && a == 100) c.rpnLo = b;
+        else if (kind == 0xb0 && a == 6) { c.msb = b; dataEntry(ch, b, 0); }
+        else if (kind == 0xb0 && a == 38) dataEntry(ch, c.msb, b);
         else if (kind == 0xb0 && (a == 123 || a == 120)) allOff();
     }
     /** Adds into out[from, to). */
@@ -996,9 +1031,32 @@ public:
     bool anySound() const { for (int i = 0; i < fCount; i++) if (fSlots[i].v && (fSlots[i].v->active() || fSlots[i].v->isOn())) return true; return false; }
 
 private:
-    struct Slot { Voice* v = nullptr; int note = -1; long age = 0; };
+    struct Slot { Voice* v = nullptr; int note = -1, ch = 0; long age = 0; };
+    struct Chan { real range = 2, bend = 0, press = 0; int rpnHi = 127, rpnLo = 127, msb = 0; };
     void clearVoices() { for (auto& s : fSlots) { delete s.v; s.v = nullptr; } fCount = 0; }
-    void removeHeld(int note) { int w = 0; for (int r = 0; r < fHeld; r++) if (fHeldNotes[r] != note) { fHeldNotes[w] = fHeldNotes[r]; fHeldVels[w] = fHeldVels[r]; w++; } fHeld = w; }
+    void removeHeld(int note, int ch, bool byChannel) {
+        int w = 0;
+        for (int r = 0; r < fHeld; r++) if (!(fHeldNotes[r] == note && (!byChannel || fHeldChans[r] == ch))) { fHeldNotes[w] = fHeldNotes[r]; fHeldVels[w] = fHeldVels[r]; fHeldChans[w] = fHeldChans[r]; w++; }
+        fHeld = w;
+    }
+    void sendExpr(int which, int ch) {
+        if (fMembers > 0 && ch == 0) {
+            if (which != kBend) { for (int i = 0; i < fCount; i++) if (!isMember(fSlots[i].ch)) fSlots[i].v->setExpr(which, fChan[0].press); return; }
+            for (int i = 0; i < fCount; i++) fSlots[i].v->setExpr(kBend, fChan[0].bend + (isMember(fSlots[i].ch) ? fChan[fSlots[i].ch].bend : 0));
+        } else if (isMember(ch)) {
+            for (int i = 0; i < fCount; i++) if (fSlots[i].ch == ch) fSlots[i].v->setExpr(which, which == kBend ? fChan[0].bend + fChan[ch].bend : fChan[ch].press);
+        } else setExpr(which, which == kBend ? fChan[ch].bend : fChan[ch].press);
+    }
+    void dataEntry(int ch, int msb, int lsb) {
+        Chan& c = fChan[ch];
+        if (c.rpnHi != 0) return;
+        if (c.rpnLo == 0) c.range = msb + lsb / 100.0;
+        else if (c.rpnLo == 6 && ch == 0) {
+            fMembers = std::min(15, msb);
+            for (int k = 1; k < 16; k++) fChan[k].range = isMember(k) ? 48 : 2;
+        }
+    }
+    Chan fChan[16]; int fMembers = 0; int fHeldChans[128] = {};
     Slot fSlots[kMaxVoices]; int fCount = 0, fEngine = 0; real fSr = 44100; bool fLegato = false; long fClock = 0;
     real fParams[kMaxParams] = {}; int fHeldNotes[128] = {}; real fHeldVels[128] = {}; int fHeld = 0;
 };
@@ -1045,7 +1103,10 @@ struct MorphPlan {
     real levelA = 0, levelBridge = 0, levelB = 0;   // loudness trims, dB
 };
 
-class MorphPlayer {
+/** Two presets played together and crossfaded. H plays each engine: Host here, Player (MenageriePlayer.hpp) for the
+ *  expressive plugin (MorphPlayerOf<Player>). */
+template <typename H>
+class MorphPlayerOf {
 public:
     /** Off the audio thread. */
     void setPlan(const MorphPlan& plan, real sampleRate, int voices = 6) {
@@ -1079,6 +1140,10 @@ public:
     void noteOff(int n) { fA.noteOff(n); fB.noteOff(n); }
     void setExpr(int k, real v) { fA.setExpr(k, v); fB.setExpr(k, v); }
     void allOff() { fA.allOff(); fB.allOff(); }
+    /** MIDI to both sides (H's own reading of it). */
+    void midi(const uint8_t* d, int size) { fA.midi(d, size); fB.midi(d, size); }
+    H& first() { return fA; }
+    H& second() { return fB; }
     void render(float* out, int from, int to) {
         for (int at = from; at < to; at += kMaxBlock) {
             const int n = std::min(kMaxBlock, to - at);
@@ -1088,12 +1153,13 @@ public:
         }
     }
 private:
-    void mix(Host& h, real g, float* out, int from, int n) {
+    void mix(H& h, real g, float* out, int from, int n) {
         std::fill(fScratch.begin(), fScratch.begin() + n, 0.0f);
         h.render(fScratch.data(), 0, n);   // a silent side keeps running, so its notes sound when the morph reaches it
         if (g > 0) for (int i = 0; i < n; i++) out[from + i] += fScratch[size_t(i)] * g;
     }
-    MorphPlan fPlan; Host fA, fB; real fT = 0, fGainA = 1, fGainB = 0; std::vector<float> fScratch;
+    MorphPlan fPlan; H fA, fB; real fT = 0, fGainA = 1, fGainB = 0; std::vector<float> fScratch;
 };
+using MorphPlayer = MorphPlayerOf<Host>;
 
 } // namespace menagerie
