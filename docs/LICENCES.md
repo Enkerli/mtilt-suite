@@ -182,13 +182,13 @@ terms don't allow it or haven't been checked:
 
 - **Frankensax**, a build of Vane with a private model pack, and the
   **Silverwood** research behind it, which uses calibration tables that were
-  never published for reuse. A Frankensax build given to someone else would
+  never published as such. A Frankensax build given to someone else would
   also raise the JUCE question above.
 - **The score-lines model** trained on Alex's Mac with folk tunes from the
   Nottingham Music Database (no licence stated) and O'Neill's Music of Ireland
   (GPL transcriptions). An open version would leave both out.
 - **Sources with conditions**: anything under CC BY or CC BY-SA (NSynth,
-  Dagstuhl ChoirSet, VocalSet, the rest of Mutopia), under non-commercial terms
+  Dagstuhl ChoirSet, VocalSet, Mutopia's pieces under those licences), under non-commercial terms
   (the Choral Singing Dataset, MedleyDB, Jingju a cappella), or with no public
   domain statement (the University of Iowa samples). Fieldwork can keep any of
   these on the private route, where they stay on your computer.
