@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Trace · MTILT Suite</title>
+<link rel="stylesheet" href="tokens.css">
+<link rel="icon" type="image/svg+xml" href="trace.svg">
+<style>
+  :root { color-scheme: light dark; --accent: #c39529; --ink-accent: #8a6614; }
+  body { font-family: var(--es-font-sans, system-ui, sans-serif); margin: 0; line-height: 1.45; background: Canvas; color: CanvasText; }
+  header, main { max-width: 72rem; margin: 0 auto; padding: 1rem 1.25rem; }
+  header p { margin: .25rem 0 0; max-width: 48rem; }
+  h1 { margin: 0; font-size: 1.6rem; }
+  h2 { font-size: 1.15rem; margin: 0 0 .5rem; }
+  section { border: 1px solid color-mix(in srgb, CanvasText 20%, transparent); border-radius: .75rem; padding: 1rem; margin: 0 0 1rem; }
+  .row { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin: .5rem 0; }
+  button, select, input[type=number] { font: inherit; min-height: 2.25rem; padding: .25rem .75rem; border-radius: .5rem; border: 1px solid color-mix(in srgb, CanvasText 35%, transparent); background: Field; color: FieldText; }
+  input[type=number] { width: 6rem; }
+  button { cursor: pointer; background: ButtonFace; color: ButtonText; }
+  button.primary { background: var(--ink-accent); color: #fff; border-color: var(--ink-accent); }
+  button[aria-pressed=true] { background: var(--ink-accent); color: #fff; }
+  button:disabled { opacity: .5; cursor: default; }
+  button:focus-visible, select:focus-visible, input:focus-visible, canvas:focus-visible { outline: 3px solid #2a6db4; outline-offset: 2px; }
+  #drop { border: 2px dashed color-mix(in srgb, CanvasText 35%, transparent); border-radius: .75rem; padding: 1rem; text-align: center; }
+  #drop.over { background: color-mix(in srgb, var(--accent) 14%, transparent); }
+  label { display: inline-flex; gap: .35rem; align-items: center; }
+  #view { position: relative; }
+  canvas#curve { width: 100%; height: 420px; display: block; border-radius: .5rem; background: color-mix(in srgb, CanvasText 4%, transparent); touch-action: none; cursor: crosshair; }
+  #readout { font-variant-numeric: tabular-nums; min-height: 1.5em; }
+  .note { font-size: .9rem; opacity: .8; }
+  .words p { margin: .3rem 0; }
+  #status { font-weight: 600; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Trace</h1>
+  <p>Bring a recording of one melodic line: a voice, a bass, a sax, a synth lead. Trace draws its pitch as it really moves, every scoop, glide, vibrato and drift, to a fraction of a cent. Nothing is snapped to a scale: the faint lines are semitones, for reference only.</p>
+</header>
+<main>
+  <section aria-labelledby="h-bring">
+    <h2 id="h-bring">1. Bring a recording</h2>
+    <div id="drop">
+      <p>Drop an audio file here (WAV, AIFF, MP3, M4A, FLAC…), or</p>
+      <div class="row" style="justify-content:center">
+        <input id="files" type="file" accept="audio/*" aria-label="Choose an audio file">
+        <button id="chooseSound" class="primary" hidden>Choose a recording…</button>
+        <span id="captureBox" hidden>
+          <button id="capture" aria-pressed="false">Listen to the track</button>
+          <span class="note" id="captureNote">Records what reaches this plug-in, until you press again.</span>
+        </span>
+      </div>
+      <div class="row" style="justify-content:center">
+        <label>Or try a test line, whose true pitch is known:
+          <select id="demo"><option value="">choose…</option></select>
+        </label>
+      </div>
+    </div>
+    <div class="row">
+      <label>What is it?
+        <select id="preset">
+          <option value="any">Anything (28 to 2100 Hz)</option>
+          <option value="voice">A voice (60 to 1400 Hz)</option>
+          <option value="bass">A bass (28 to 600 Hz)</option>
+          <option value="sax">A saxophone or wind (50 to 1300 Hz)</option>
+          <option value="lead">A synth lead (40 to 2600 Hz)</option>
+        </select>
+      </label>
+      <label>From <input id="fmin" type="number" min="20" max="4000" step="1"> Hz</label>
+      <label>to <input id="fmax" type="number" min="40" max="5000" step="1"> Hz</label>
+      <button id="retrace" disabled>Trace again</button>
+    </div>
+    <p id="status" role="status" aria-live="polite"></p>
+  </section>
+
+  <section aria-labelledby="h-line" id="lineSection" hidden>
+    <h2 id="h-line">2. The line</h2>
+    <div class="row">
+      <button id="playSound">Play the recording</button>
+      <button id="playTrace">Play the trace</button>
+      <button id="playBoth">Play both</button>
+      <label>The trace sounds as <select id="voice"><option value="tone">a plain tone</option><option>Clearwater</option><option>Velvet Current</option><option>Ice Lantern</option><option>Pocket Wire</option><option>Air Choir</option><option>Orbit Glass</option></select></label>
+      <button id="stop">Stop</button>
+      <span class="note">Drag to scroll, wheel or pinch to zoom, or</span>
+      <button id="zoomIn" aria-label="Zoom in">+</button>
+      <button id="zoomOut" aria-label="Zoom out">−</button>
+      <button id="zoomAll">Whole take</button>
+    </div>
+    <div id="view">
+      <canvas id="curve" tabindex="0" aria-label="The traced pitch over time. Arrow keys move, plus and minus zoom."></canvas>
+    </div>
+    <p id="readout" aria-live="off"></p>
+    <div class="fixes">
+      <p class="note" id="fixHint"></p>
+      <div class="row">
+        <button id="markMode" aria-pressed="false">Mark</button>
+        <button id="fixDown" disabled>An octave lower</button>
+        <button id="fixUp" disabled>An octave higher</button>
+        <button id="fixPitch" disabled>It's the pitch I tap</button>
+        <button id="fixSilent" disabled>Nothing sounds here</button>
+        <button id="fixSound" disabled>Something sounds here</button>
+        <button id="fixUndo" disabled>Undo the last fix</button>
+      </div>
+      <p class="note" id="fixList"></p>
+      <div class="row">
+        <button id="fixLearn" disabled>Learn from these fixes</button>
+        <label><input type="checkbox" id="useProfile"> Trace with what it learned (<span id="profileName">none yet</span>)</label>
+        <button id="profileSave">Save the settings</button>
+        <button id="profileForget">Forget them</button>
+      </div>
+      <ul class="note" id="fixLessons"></ul>
+    </div>
+    <p class="note" id="legend"></p>
+  </section>
+
+  <section aria-labelledby="h-heard" id="heardSection" hidden>
+    <h2 id="h-heard">3. What it heard</h2>
+    <div class="words" id="words"></div>
+  </section>
+
+  <section aria-labelledby="h-out" id="outSection" hidden>
+    <h2 id="h-out">4. Take it elsewhere</h2>
+    <div class="row">
+      <button id="saveCsv">Save as CSV</button>
+      <button id="saveJson">Save as JSON</button>
+      <button id="saveMidi">Save as MIDI</button>
+      <button id="keepTake" hidden>Keep as a take</button>
+      <button id="saveSvg">Save the drawing (SVG)</button>
+      <label>MIDI as <select id="bend"><option value="mpe" selected>MPE (Vane, Clair, Menagerie, any MPE synth)</option><option value="2">one channel, bend ±2</option><option value="12">one channel, bend ±12</option><option value="24">one channel, bend ±24</option><option value="48">one channel, bend ±48</option></select></label>
+    </div>
+    <p class="note">CSV and JSON keep the curve as it is (time, hertz, fractional MIDI note). The MIDI file plays it back with every cent: MPE gives each note its own channel and bend (±48 semitones), so it plays as traced on Vane, Clair, Menagerie or any MPE synth; a new note starts where the line steps or re-attacks, and glides, scoops and vibrato stay bends. The one-channel form is for synths without MPE: set the synth's bend range to match.</p>
+  </section>
+</main>
+<script type="module" src="app.js"></script>
+</body>
+</html>
