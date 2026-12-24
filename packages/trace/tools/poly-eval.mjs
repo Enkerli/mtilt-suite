@@ -125,11 +125,12 @@ function main() {
   const s = summary(results);
   console.log(`\nsummary over ${s.items}: within 50 ${pct(s.in50)}%, within 10 ${pct(s.in10)}%, weakest voice ${pct(s.weakest)}%, chord names ${pct(s.names)}%, voicings ${pct(s.voicings)}%`);
   if (args.includes("--record")) {
+    // `--record history` only adds the line to history.jsonl (for runs of something other than the defaults)
     mkdirSync(evalDir, { recursive: true });
     let commit = "";
     try { commit = execSync("git rev-parse --short HEAD", { cwd: root }).toString().trim(); } catch {}
     const note = opt("note", "");
-    writeFileSync(join(evalDir, "poly-scores.json"), JSON.stringify({ commit, date: new Date().toISOString().slice(0, 10), summary: s, results: results.map(({ id, result }) => ({ id, ...result })) }, null, 1) + "\n");
+    if (opt("record", "") !== "history") writeFileSync(join(evalDir, "poly-scores.json"), JSON.stringify({ commit, date: new Date().toISOString().slice(0, 10), summary: s, results: results.map(({ id, result }) => ({ id, ...result })) }, null, 1) + "\n");
     appendFileSync(join(evalDir, "history.jsonl"), JSON.stringify({ commit, date: new Date().toISOString(), note, ...s }) + "\n");
   }
 }

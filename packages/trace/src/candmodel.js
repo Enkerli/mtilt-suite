@@ -9,7 +9,7 @@
  * with the others taken out, whether it sits at a whole multiple of another pitch and how strong that one
  * is, how steady its line is, where it sits in the chord, how its first harmonics stand), and a small network
  * trained on CC0 scores played by real recorded instruments and the synthetic choir says how likely it is a
- * voice (tools/train-cands.mjs). The voices are then chosen through those likelihoods.
+ * voice (tools/train-cands.mjs, weights in models/cands.js). The voices are then chosen through those likelihoods.
  */
 import { salienceRow, cancel, peakNear } from "./ensemble.js";
 
@@ -88,6 +88,4 @@ export function predict(net, f) {
   return 1 / (1 + Math.exp(-z));
 }
 
-/** The trained judge, if one is in the repository (models/cands.json); else null. */
-export let CAND_MODEL = null;
-export function setCandModel(m) { CAND_MODEL = m; }
+export { default as CAND_MODEL } from "./models/cands.js";

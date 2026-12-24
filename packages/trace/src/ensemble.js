@@ -46,6 +46,8 @@ export const ENSEMBLE_DEFAULTS = {
   extraLines: 2,       // lines looked for beyond the voices asked for (leftover harmonics), before voices are chosen
   ghostCents: 30,      // a line this close to a whole multiple of a stronger one at the same moment…
   ghostWeight: 0.25,   // …counts for this much when voices are chosen (a leftover harmonic, or a real doubling)
+  model: true,         // judge candidates with the trained model (src/candmodel.js); false for the rules alone
+  missingCost: 1.5,    // with the model: what leaving a voice unfound costs, against a candidate's log-likelihood
   fate: false,         // a line that moves exactly with a lower one, a whole multiple of it, is its harmonic
   fateWindow: 12,      // frames each side over which the two are compared
   fateVibCents: 5,     // the lower line must move at least this much (spread, cents) for the test to say anything
@@ -255,6 +257,7 @@ export function trackEnsemble(x, sampleRate, opts = {}) {
   }
   // a learned judge of each pitch (src/candmodel.js): trained on CC0 scores played by real instruments, it
   // says how likely a line's pitch at a moment is a voice rather than a leftover harmonic or a stray
+  if (o.model === true) o.model = CAND_MODEL ?? false;
   const judge = o.model || o.collect;
   const looSal = judge ? looSalience(lines, mags, binHz, firstTop, frames, o) : null;
   const cands = Array.from({ length: frames }, (_, k) => {
@@ -271,7 +274,7 @@ export function trackEnsemble(x, sampleRate, opts = {}) {
       return { hz: c.hz, salience: c.salience * w };
     }).sort((a, b) => a.hz - b.hz);
   });
-  const paths = assign(cands, o.voices, o.jumpCents ?? 250, { missing: o.missingCost ?? 6, leapCap: o.leapCap ?? Infinity });
+  const paths = assign(cands, o.voices, o.jumpCents ?? 250, { missing: o.model ? o.missingCost : 6, leapCap: o.leapCap ?? Infinity });
   const out = Array.from({ length: o.voices }, () => new Float32Array(frames));
   for (let k = 0; k < frames; k++) {
     const row = paths[k];

@@ -11,7 +11,7 @@
  * 12-second stretch of each sung by the synthetic choir, on VCSL's Steinway and on its saxophones; runs the
  * ensemble tracker and writes, for every line's pitch at every other frame, its description and whether a
  * voice really sounds there (within 50 cents) to build/trace-cands/. train: a network with one hidden layer,
- * weighted so voices and strays count alike, a tenth of the stretches held out; writes src/models/cands.json.
+ * weighted so voices and strays count alike, a tenth of the pieces held out; writes src/models/cands.js.
  */
 import { readFileSync, writeFileSync, readdirSync, mkdirSync, existsSync, appendFileSync } from "node:fs";
 import { join, dirname } from "node:path";
@@ -129,8 +129,8 @@ function train(args) {
   }
   const round = (a) => a.map((x) => +x.toFixed(5));
   const out = { features: F, hidden: H, trainedOn: `${pieces.length - test.size} CC0 Mutopia pieces × sung, Steinway, saxophones`, date: new Date().toISOString().slice(0, 10), mu: round(net.mu), sd: round(net.sd), w1: round(net.w1), b1: round(net.b1), w2: round(net.w2), b2: +net.b2.toFixed(5) };
-  writeFileSync(join(here, "../src/models/cands.json"), JSON.stringify(out) + "\n");
-  console.log("wrote src/models/cands.json");
+  writeFileSync(join(here, "../src/models/cands.js"), `// SPDX-License-Identifier: CC0-1.0\n// The ensemble tracker's candidate judge, written by tools/train-cands.mjs. Trained only on CC0 material.\nexport default ${JSON.stringify(out)};\n`);
+  console.log("wrote src/models/cands.js");
 }
 
 const [cmd, ...rest] = process.argv.slice(2);
