@@ -158,10 +158,49 @@ chord names hold three times out of four or better. Tallis is harder than Bach b
 sit within a few notes of each other and cross, and the voices are kept in register order. Five voices from
 real writing are where the sax section was: about half. Score in hand, these are the cases to work on.
 
+### Real instruments, and a judge trained on open scores
+
+`src/sampled.js` plays score lines on real recorded instruments, VCSL's CC0 notes: a Steinway B, a tenor
+saxophone and a saxello. Each recorded note is traced alone first (the mono tracker is within a cent or two
+on such notes), so its own pitch curve, vibrato and drift included, is the truth; a score's note is played
+from the nearest recorded note, resampled by the small ratio between them, and its truth is that note's curve
+times the same ratio. The sound is a real reed's and a real piano's strings, inharmonicity and all.
+
+`tools/poly-eval.mjs` scores the ensemble tracker on 20 pieces of material, each voice against its truth:
+the corpus's five CC0 scores (four SATB, Gibbons's five parts) sung by the synthetic choir, on the Steinway
+and on the saxophones; rich piano chords, four and five notes; a five-part sax soli; and the benchmark's
+quartet and sax section. `--record` keeps the scores in `packages/trace/eval/poly-scores.json` and adds a line
+to `eval/history.jsonl`; `poly-eval.test.js` fails if the quick items (material in the repository) drop more
+than 5 points below what was recorded.
+
+What it showed: the lines found hold the right pitches 70 to 96% of the time, but voices were handed the
+wrong ones, mostly a reed's leftover harmonics (three and five times a lower voice's pitch) above the real
+top voice. Rules that set those aside also set aside a choir's real twelfths, so each candidate is now judged
+by a small network (`src/candmodel.js`, 30 numbers per pitch per moment, one hidden layer) trained by
+`tools/train-cands.mjs` on 111 other CC0 Mutopia pieces, each sung, played on the Steinway and on the saxes
+(about a million examples; the evaluation's pieces left out). Held-out accuracy 85%.
+
+| Over the 20 pieces | Within 50 cents | Within 10 cents | Weakest voice | Chord names | Voicings |
+|---|---|---|---|---|---|
+| Rules only | 58% | 45% | 45% | 57% | 30% |
+| With the trained judge | 63% | 49% | 48% | 69% | 34% |
+
+Where it helped most: chorales on real saxophones (O Haupt 43 to 70% within 50, Tallis 46 to 73, chord names
+52–58 to 88%), the chorales on the Steinway (58–66 to 71–73), BWV 269 sung (85 to 92, every chord named).
+Where it lost: held block chords, the five-note piano chords (42 to 31) and the five-part sax soli (18 to
+15), which the training music, all moving counterpoint, didn't have. The same instruments' timbres are in
+training and evaluation (different music), so the numbers say more about part-writing than about new
+instruments.
+
+Run it: `node tools/test-corpus.mjs fetch mutopia-cc0`, VCSL from Fieldwork's fetch (or `VCSL_DIR`), then
+`node packages/trace/tools/poly-eval.mjs` (about 8 minutes), `train-cands.mjs collect --pieces 120` and
+`train-cands.mjs train` to train again.
+
 ### What it hasn't heard yet
 
 No recording of a real solo voice or vocal ensemble with a known pitch curve: none that is public domain or
-CC0 was found (Dagstuhl ChoirSet and VocalSet are CC BY). The test corpus lists public-domain recordings to
+CC0 was found (Dagstuhl ChoirSet and VocalSet are CC BY, and their host, Zenodo, can't be reached from the
+cloud setup). The test corpus lists public-domain recordings to
 listen to and trace without a known answer, fetched on a Mac (`node tools/test-corpus.mjs fetch --mac`): the
 U.S. Navy Band Sea Chanters singing *Eternal Father* a cappella (a modern, clean choir), the Peerless and
 Columbia quartets (1914, 1905), the Six Brown Brothers' saxophone sextet (1914), the U.S. Army Chorus, and an
