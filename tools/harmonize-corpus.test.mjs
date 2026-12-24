@@ -12,6 +12,7 @@ import { fileURLToPath } from "node:url";
 import { tmpdir } from "node:os";
 import * as H from "./harmonize-corpus.mjs";
 import { writeWav } from "../packages/trace/src/wav.js";
+import { readScoreMidi } from "../packages/trace/src/scores.js";
 import { createSMF } from "../packages/midi/src/index.ts";
 
 const here = (p) => fileURLToPath(new URL(p, import.meta.url));
@@ -54,6 +55,17 @@ describe("a single line, harmonized and arranged", () => {
     for (const n of f.melody) { expect(n.pitch).toBeGreaterThanOrEqual(lead.range[0]); expect(n.pitch).toBeLessThanOrEqual(lead.range[1]); }
     const wide = [...line.melody, { ...line.melody[0], pitch: 98 }];
     expect(H.fitToLead(wide, sax).folded).toBeGreaterThan(0);
+  });
+  it("writes the arrangement as a MIDI file a DAW opens as a section: a track a part, the meter, the chords, breath", () => {
+    const [v] = H.harmonizeLine({ ...line, quarters: 3, key: { tonic: "F", mode: "major" } }, { table, count: 1 });
+    const a = H.arrangeLine({ ...line, quarters: 3 }, v.suggestion, fixtures["sax-soli"]);
+    const bytes = H.arrangementSmf(a.version.parts, v.suggestion, { secondsPerQuarter: 0.6, quarters: 3, title: "made here" });
+    const back = readScoreMidi(bytes);
+    expect(back.length).toBe(5);
+    expect(back.map((t) => t.name)).toEqual(a.version.parts.map((p) => p.name));
+    expect(back.meter).toEqual({ num: 3, den: 4, quarters: 3 });
+    expect(new TextDecoder().decode(bytes)).toContain(v.suggestion.chords[0].symbol);
+    expect(bytes.some((x, i) => (x & 0xf0) === 0xb0 && bytes[i + 1] === 2)).toBe(true);
   });
   it("writes a part as WindCore's note file: controls, then notes in seconds", () => {
     const txt = H.windcoreNotes({ id: "a", name: "Alto", notes: line.melody }, { secondsPerQuarter: 0.5, place: 0, parts: 5 });
@@ -113,7 +125,7 @@ describe.skipIf(!dir)("the corpus", () => {
         if (a.status !== "ok" || !out) continue;
         const base = join(out, f.replace(/\.mid$/, ""));
         mkdirSync(base, { recursive: true });
-        writeFileSync(join(base, `${name}.mid`), H.arrangementSmf(a.version.parts, sug, { secondsPerQuarter: line.secondsPerQuarter, title: f }));
+        writeFileSync(join(base, `${name}.mid`), H.arrangementSmf(a.version.parts, sug, { secondsPerQuarter: line.secondsPerQuarter, quarters: line.quarters, title: f.replace(/\.mid$/, "") }));
         if (player) {
           const r = H.renderParts(a.version.parts, { player, secondsPerQuarter: line.secondsPerQuarter, dir: join(base, name) });
           writeFileSync(join(base, `${name}.wav`), writeWav(r.mix, r.sampleRate));

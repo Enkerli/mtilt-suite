@@ -21,7 +21,7 @@
  *   windcoreNotes   one part as the WindCore player's note file
  *   renderParts     every part through the player, mixed (needs the compiled player)
  *   traceParts      the ensemble tracker on the mix, voice by voice against the parts
- *   arrangementSmf  the arrangement as a MIDI file: one channel a part, chords as markers, CC2 breath
+ *   arrangementSmf  the arrangement as a MIDI file: a track a part, chords as markers, CC2 breath
  *
  * The test (tools/harmonize-corpus.test.mjs) runs it: on the corpus's CC0 scores by default, or on a
  * folder of MIDI files with CORPUS_MIDI (the Mutopia set: node tools/test-corpus.mjs fetch mutopia-cc0).
@@ -39,7 +39,7 @@ import { nameChord } from "../packages/trace/src/chords.js";
 import { midiToHz } from "../packages/trace/src/dsp.js";
 import { chordVersions } from "../packages/harmonize/src/index.ts";
 import { generate, validateVersion } from "../packages/consort-engine/src/index.ts";
-import { createSMF } from "../packages/midi/src/index.ts";
+import { createMultiTrackSMF } from "../packages/midi/src/index.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, "..");
@@ -252,19 +252,22 @@ export function traceParts(mix, sampleRate, parts, secondsPerQuarter) {
   return voices.map((v, i) => { const s = score(v, truthOf(low[i], secondsPerQuarter)); return { name: low[i].name, in50: s.rpa50, in10: s.rpa10, median: s.medianCents }; });
 }
 
-/** The arrangement as a MIDI file: a channel a part, the chords as markers, CC2 breath before each note (Vane reads it). */
-export function arrangementSmf(parts, suggestion, { secondsPerQuarter, title = "" } = {}) {
-  const notes = [], controllers = [];
-  parts.forEach((p, ch) => {
-    const ns = [...p.notes].sort((a, b) => a.startTick - b.startTick);
+/**
+ * The arrangement as a format-1 MIDI file: a named track a part (its own channel), the chords as markers, the
+ * meter, and CC2 breath before each note, so Vane or Frankensax plays it as a section.
+ */
+export function arrangementSmf(parts, suggestion, { secondsPerQuarter, quarters = 4, title = "" } = {}) {
+  const tracks = parts.map((p, ch) => {
+    const ns = [...p.notes].sort((a, b) => a.startTick - b.startTick), controllers = [];
     ns.forEach((n, i) => {
-      notes.push({ pitch: n.pitch, startTick: n.startTick, durationTicks: n.durationTicks, velocity: n.velocity ?? 90, channel: ch });
       controllers.push({ tick: n.startTick, controller: 2, value: Math.min(127, Math.round(40 + 0.6 * (n.velocity ?? 90))), channel: ch });
       // breath stops only where the part rests
       const end = n.startTick + n.durationTicks;
       if (!ns[i + 1] || ns[i + 1].startTick > end) controllers.push({ tick: end, controller: 2, value: 0, channel: ch });
     });
+    return { name: p.name, notes: ns.map((n) => ({ pitch: n.pitch, startTick: n.startTick, durationTicks: n.durationTicks, velocity: n.velocity ?? 90, channel: ch })), controllers };
   });
-  const markers = suggestion.chords.map((c) => ({ tick: c.start, text: c.symbol }));
-  return createSMF(notes, { bpm: Math.round(60 / secondsPerQuarter), ticksPerBeat: TPB, trackName: title, markers, controllers });
+  const meter = Number.isInteger(quarters) ? { beats: quarters, beatType: 4 } : { beats: Math.round(quarters * 2), beatType: 8 };
+  const markers = [...(title ? [{ tick: 0, text: title }] : []), ...suggestion.chords.map((c) => ({ tick: c.start, text: c.symbol }))];
+  return createMultiTrackSMF(tracks, { bpm: Math.round(60 / secondsPerQuarter), ticksPerBeat: TPB, markers, timeSignature: meter });
 }
