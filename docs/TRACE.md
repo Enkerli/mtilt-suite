@@ -215,8 +215,9 @@ not, is a line in `build/trace-rounds/rounds.jsonl` and a `report.md` in its own
 not better, 1 failed. A round of 40 pieces takes about half an hour on four cores; the folder grows by about
 5 MB per 40 pieces.
 
-On a machine kept for it, from cron (a checkout outside a folder macOS protects, such as Documents, and git
-able to push for `--push`):
+On a machine kept for it, from cron: a checkout outside a folder macOS protects (such as Documents), on a branch
+of its own (`git switch -C trace/rounds origin/trace/real-poly`, then `git push -u origin trace/rounds` once), with
+git able to push for `--push`:
 
 ```sh
 # every Sunday at 3:00; cron doesn't know where node is, so its full path is written in
