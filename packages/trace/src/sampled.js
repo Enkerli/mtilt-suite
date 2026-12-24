@@ -11,7 +11,7 @@
  * note's real nuance, not a synthesiser's.
  *
  * Node only (reads folders). The sample sets themselves are not in the repository: `loadSampleSet` reads them
- * from a VCSL checkout (`node packages/fieldwork/src/cli.js fetch vcsl`, or the folder named by VCSL_DIR).
+ * from a VCSL checkout: the folder named by VCSL_DIR, build/vcsl (which tools/train-round.mjs fetches), or Fieldwork's.
  */
 import { readFileSync, readdirSync, statSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -143,7 +143,8 @@ export function playSampled(ls, sets, { sampleRate = SR, levels, gap = 0.012, se
 /** The default VCSL folder: VCSL_DIR, else a checkout beside this one that Fieldwork's fetch made. */
 export function findVcsl() {
   if (process.env.VCSL_DIR) return process.env.VCSL_DIR;
-  for (const d of ["/home/claude/sgossner/vcsl", join(process.env.HOME ?? "", "sgossner/vcsl"), join(process.env.HOME ?? "", "Music/MTILT/Fieldwork/vcsl")]) if (existsSync(join(d, "Chordophones"))) return d;
+  const repoCopy = new URL("../../../build/vcsl", import.meta.url).pathname;
+  for (const d of [repoCopy, "/home/claude/sgossner/vcsl", join(process.env.HOME ?? "", "sgossner/vcsl"), join(process.env.HOME ?? "", "Music/MTILT/Fieldwork/vcsl")]) if (existsSync(join(d, "Chordophones"))) return d;
   return null;
 }
 

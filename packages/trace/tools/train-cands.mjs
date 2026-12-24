@@ -3,12 +3,14 @@
 /**
  * Trains the ensemble tracker's candidate judge (src/candmodel.js) on CC0 material with a known answer.
  *
- *   node packages/trace/tools/train-cands.mjs collect [--pieces 60] [--seed 1] [--part 0/1]
- *   node packages/trace/tools/train-cands.mjs train [--hidden 16] [--epochs 30]
+ *   node packages/trace/tools/train-cands.mjs collect [--pieces 60] [--seed 1] [--part 0/1] [--skip-existing]
+ *                                                    [--kinds sung,piano,saxes,chords-piano,chords-saxes]
+ *   node packages/trace/tools/train-cands.mjs train [--hidden 16] [--epochs 30] [--out file.js]
  *
  * collect: takes pieces from the Mutopia Project's CC0 scores (`node tools/test-corpus.mjs fetch mutopia-cc0`),
  * those with three to five lines, leaving out every piece the evaluation (tools/poly-eval.mjs) uses; plays a
- * 12-second stretch of each sung by the synthetic choir, on VCSL's Steinway and on its saxophones; runs the
+ * 12-second stretch of each sung by the synthetic choir, on VCSL's Steinway and on its saxophones, and its own
+ * chords held one after another on both (block chords); runs the
  * ensemble tracker and writes, for every line's pitch at every other frame, its description and whether a
  * voice really sounds there (within 50 cents) to build/trace-cands/. train: a network with one hidden layer,
  * weighted so voices and strays count alike, a tenth of the pieces held out; writes src/models/cands.js.
@@ -16,7 +18,7 @@
 import { readFileSync, writeFileSync, readdirSync, mkdirSync, existsSync, appendFileSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import { readScoreMidi, lines, excerpt } from "../src/scores.js";
+import { readScoreMidi, lines, excerpt, scoreChords } from "../src/scores.js";
 import { fromScore } from "../src/bench.js";
 import { trackEnsemble } from "../src/ensemble.js";
 import { FEATURES, predict } from "../src/candmodel.js";
@@ -27,6 +29,11 @@ const root = join(here, "../../..");
 const outDir = join(root, "build/trace-cands");
 const EVAL = [/Tallis/i, /O_?Haupt|haupt/i, /BWV.?269|bwv269/i, /BWV.?347|bwv347/i, /SilverSwan|silver/i];
 const SAX = { 3: ["tenorNV", "tenor", "saxello"], 4: ["tenorNV", "tenor", "saxello", "saxello"], 5: ["tenorNV", "tenor", "tenor", "saxello", "saxello"] };
+
+/** Chords held one after another, as score lines (voice i = the i-th lowest note). */
+function chordLines(chords, dur, gap) {
+  return chords[0].map((_, v) => ({ name: `voice ${v + 1}`, notes: chords.map((c, i) => ({ t0: i * dur, t1: (i + 1) * dur - gap, midi: c[v] })) }));
+}
 
 function rng(seed) { let s = seed >>> 0; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); }
 
@@ -40,6 +47,8 @@ function collect(args) {
   // shuffle, then keep pieces with 3 to 5 lines
   for (let i = files.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [files[i], files[j]] = [files[j], files[i]]; }
   const want = Number(opt("pieces", 60)), vcsl = findVcsl(), S = {};
+  const kinds = opt("kinds", "sung,piano,saxes,chords-piano,chords-saxes").split(",");
+  const skipExisting = args.includes("--skip-existing");
   const set = (n) => (S[n] ??= loadSampleSet(n, { vcsl, cacheDir: join(root, "build/trace-samples") }));
   mkdirSync(outDir, { recursive: true });
   let taken = 0;
@@ -54,11 +63,21 @@ function collect(args) {
     if (ex.some((l) => l.notes.length < 3)) continue;
     taken++;
     if (taken % parts !== part) continue;
-    for (const kind of ["sung", "piano", "saxes"]) {
+    // the piece's own chords, held one after another (where every voice sounds): block chords, which moving
+    // counterpoint alone never shows the judge
+    const held = scoreChords(ex).filter((c) => c.midis.length === ex.length && c.t1 - c.t0 > 0.2).slice(0, 8).map((c) => c.midis);
+    for (const kind of kinds) {
       if (kind !== "sung" && !vcsl) continue;
-      const e = kind === "sung" ? fromScore(ex, { seed: 61 + fi }) : kind === "piano" ? playSampled(ex, [set("piano")], { seed: fi }) : playSampled(ex, SAX[ex.length].map(set), { seed: fi });
+      const name = `${files[fi].replace(/\.mid$/, "")}.${kind}`;
+      if (skipExisting && existsSync(join(outDir, `${name}.f32`))) continue;
+      let e, voices = ex.length;
+      if (kind.startsWith("chords-")) {
+        if (held.length < 4) continue;
+        const cl = chordLines(held, 1.2 + 0.4 * rand(), 0.05);
+        e = kind === "chords-piano" ? playSampled(cl, [set("piano")], { seed: fi }) : playSampled(cl, SAX[ex.length].map(set), { seed: fi });
+      } else e = kind === "sung" ? fromScore(ex, { seed: 61 + fi }) : kind === "piano" ? playSampled(ex, [set("piano")], { seed: fi }) : playSampled(ex, SAX[ex.length].map(set), { seed: fi });
       const col = [];
-      const r = trackEnsemble(e.x, e.sampleRate, { voices: ex.length, collect: col });
+      const r = trackEnsemble(e.x, e.sampleRate, { voices, collect: col, model: false });
       const hop = r.voices[0].t[1];
       const rows = [];
       for (const c of col) {
@@ -67,7 +86,6 @@ function collect(args) {
         const real = tr.some((x) => Math.abs(1200 * Math.log2(c.hz / x)) < 50) ? 1 : 0;
         rows.push(...c.f, real);
       }
-      const name = `${files[fi].replace(/\.mid$/, "")}.${kind}`;
       writeFileSync(join(outDir, `${name}.f32`), Buffer.from(Float32Array.from(rows).buffer));
       console.log(`${taken} ${name}: ${rows.length / (FEATURES + 1)} rows`);
     }
@@ -81,11 +99,11 @@ function train(args) {
   const rand = rng(7);
   const Xtr = [], Ytr = [], Xte = [], Yte = [], F = FEATURES;
   // hold out whole pieces (all three renderings of a piece together)
-  const pieces = [...new Set(files.map((f) => f.replace(/\.(sung|piano|saxes)\.f32$/, "")))];
+  const pieces = [...new Set(files.map((f) => f.replace(/\.[a-z-]+\.f32$/, "")))];
   const test = new Set(pieces.filter(() => rand() < 0.1));
   for (const f of files) {
     const b = readFileSync(join(outDir, f)), a = new Float32Array(b.buffer, b.byteOffset, b.byteLength / 4);
-    const into = test.has(f.replace(/\.(sung|piano|saxes)\.f32$/, "")) ? [Xte, Yte] : [Xtr, Ytr];
+    const into = test.has(f.replace(/\.[a-z-]+\.f32$/, "")) ? [Xte, Yte] : [Xtr, Ytr];
     for (let i = 0; i + F < a.length; i += F + 1) { into[0].push(a.slice(i, i + F)); into[1].push(a[i + F]); }
   }
   const N = Xtr.length, mu = new Float64Array(F), sd = new Float64Array(F);
@@ -129,8 +147,9 @@ function train(args) {
   }
   const round = (a) => a.map((x) => +x.toFixed(5));
   const out = { features: F, hidden: H, trainedOn: `${pieces.length - test.size} CC0 Mutopia pieces × sung, Steinway, saxophones`, date: new Date().toISOString().slice(0, 10), mu: round(net.mu), sd: round(net.sd), w1: round(net.w1), b1: round(net.b1), w2: round(net.w2), b2: +net.b2.toFixed(5) };
-  writeFileSync(join(here, "../src/models/cands.js"), `// SPDX-License-Identifier: CC0-1.0\n// The ensemble tracker's candidate judge, written by tools/train-cands.mjs. Trained only on CC0 material.\nexport default ${JSON.stringify(out)};\n`);
-  console.log("wrote src/models/cands.js");
+  const outFile = opt("out", join(here, "../src/models/cands.js"));
+  writeFileSync(outFile, `// SPDX-License-Identifier: CC0-1.0\n// The ensemble tracker's candidate judge, written by tools/train-cands.mjs. Trained only on CC0 material.\nexport default ${JSON.stringify(out)};\n`);
+  console.log(`wrote ${outFile}`);
 }
 
 const [cmd, ...rest] = process.argv.slice(2);

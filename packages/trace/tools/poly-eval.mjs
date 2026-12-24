@@ -4,7 +4,8 @@
  * Polyphonic evaluation: one score for the ensemble tracker over everything with a known answer, so that each
  * change shows whether it helped and where.
  *
- *   node packages/trace/tools/poly-eval.mjs [--quick] [--only name,…] [--record] [--md] [--seconds 12]
+ *   node packages/trace/tools/poly-eval.mjs [--quick] [--only name,…] [--record [history]] [--note text] [--md]
+ *                                           [--seconds 12] [--model judge.js] [--json out.json] [--opts '{…}']
  *
  * The material, each with every voice's true pitch curve:
  *   - CC0 scores from the test corpus (four SATB chorales and anthems, Gibbons's five-part Silver Swan), sung
@@ -22,8 +23,8 @@
  * adds a line to eval/history.jsonl (commit, date, summary); `--quick` runs the subset the tests guard.
  */
 import { readFileSync, writeFileSync, appendFileSync, mkdirSync } from "node:fs";
-import { join, dirname } from "node:path";
-import { fileURLToPath } from "node:url";
+import { join, dirname, resolve } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { execSync } from "node:child_process";
 import { readScoreMidi, lines, excerpt, scoreChords } from "../src/scores.js";
 import { fromScore, ensemble, score } from "../src/bench.js";
@@ -103,12 +104,14 @@ export function summary(results) {
   return { items: r.length, in50: +mean(vmean("in50")).toFixed(3), in10: +mean(vmean("in10")).toFixed(3), weakest: +mean((res) => Math.min(...res.voices.map((v) => v.in50))).toFixed(3), names: +mean((x) => x.names).toFixed(3), voicings: +mean((x) => x.voicings).toFixed(3) };
 }
 
-function main() {
+async function main() {
   const args = process.argv.slice(2);
   const opt = (n, d) => (args.includes(`--${n}`) ? args[args.indexOf(`--${n}`) + 1] : d);
   const only = opt("only", "")?.split(",").filter(Boolean);
   const md = args.includes("--md");
   OPTS = JSON.parse(opt("opts", "{}"));
+  // --model file.js: try a judge other than the one in the repository (a training round's candidate)
+  if (opt("model", "")) OPTS.model = (await import(pathToFileURL(resolve(opt("model", ""))).href)).default;
   const pct = (v) => (100 * v).toFixed(0);
   let list = items({ seconds: Number(opt("seconds", 12)), quick: args.includes("--quick") });
   if (only.length) list = list.filter((x) => only.some((o) => x.id.includes(o)));
@@ -124,6 +127,7 @@ function main() {
   }
   const s = summary(results);
   console.log(`\nsummary over ${s.items}: within 50 ${pct(s.in50)}%, within 10 ${pct(s.in10)}%, weakest voice ${pct(s.weakest)}%, chord names ${pct(s.names)}%, voicings ${pct(s.voicings)}%`);
+  if (opt("json", "")) writeFileSync(opt("json", ""), JSON.stringify({ summary: s, results: results.map(({ id, result }) => ({ id, ...result })) }, null, 1) + "\n");
   if (args.includes("--record")) {
     // `--record history` only adds the line to history.jsonl (for runs of something other than the defaults)
     mkdirSync(evalDir, { recursive: true });
