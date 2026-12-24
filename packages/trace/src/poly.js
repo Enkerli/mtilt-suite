@@ -112,7 +112,7 @@ export function pitchesIn(magIn, binHz, o, grid) {
  * cands[k] = [{ hz, salience }] sorted low to high. Returns per frame an array
  * of V hz values (0 where a voice is not found).
  */
-export function assign(cands, V, jumpCents, { beam = 400, missing: missCost = 6 } = {}) {
+export function assign(cands, V, jumpCents, { beam = 400, missing: missCost = 6, leapCap = Infinity } = {}) {
   // states: V-tuples of candidate indices, strictly increasing, or -1 (missing) for a voice
   const statesOf = (n) => {
     const out = [];
@@ -135,7 +135,7 @@ export function assign(cands, V, jumpCents, { beam = 400, missing: missCost = 6 
     if (!a && !b) return 0;
     if (!a || !b) return 2.5;
     const c = Math.abs(1200 * Math.log2(b / a));
-    return (c / jumpCents) ** 2;
+    return Math.min(leapCap, (c / jumpCents) ** 2);
   };
   let prev = S[0].map((st) => score(0, st));
   const back = [];

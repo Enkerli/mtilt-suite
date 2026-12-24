@@ -15,6 +15,8 @@
  *   - the benchmark's close-harmony quartet and sax section (synthesised).
  * Items that need VCSL are skipped where it isn't found (VCSL_DIR, or Fieldwork's checkout).
  *
+ * `--opts '{"loo":true}'` passes options to the ensemble tracker, to try one before making it the default.
+ *
  * Per item: each voice within 50 and 10 cents (share of its sounding frames), the chords' names and full
  * voicings (share of time). The summary is the mean over items. `--record` writes eval/poly-scores.json and
  * adds a line to eval/history.jsonl (commit, date, summary); `--quick` runs the subset the tests guard.
@@ -51,8 +53,9 @@ export function chordLines(chords, dur = 1.6, gap = 0.08) {
 
 const SAX_PARTS = { 4: ["tenorNV", "tenor", "saxello", "saxello"], 5: ["tenorNV", "tenor", "tenor", "saxello", "saxello"] };
 
+let OPTS = {};
 function scoreItem(e, ls, voices) {
-  const { voices: got } = trackEnsemble(e.x, e.sampleRate, { voices });
+  const { voices: got } = trackEnsemble(e.x, e.sampleRate, { ...OPTS, voices });
   const per = got.map((v, i) => score(v, e.truths[i]));
   const chords = chordAgreement(chordsOf(got), scoreChords(ls));
   return { voices: per.map((s) => ({ in50: +s.rpa50.toFixed(3), in10: +s.rpa10.toFixed(3) })), names: +chords.names.toFixed(3), voicings: +chords.voicings.toFixed(3) };
@@ -105,6 +108,7 @@ function main() {
   const opt = (n, d) => (args.includes(`--${n}`) ? args[args.indexOf(`--${n}`) + 1] : d);
   const only = opt("only", "")?.split(",").filter(Boolean);
   const md = args.includes("--md");
+  OPTS = JSON.parse(opt("opts", "{}"));
   const pct = (v) => (100 * v).toFixed(0);
   let list = items({ seconds: Number(opt("seconds", 12)), quick: args.includes("--quick") });
   if (only.length) list = list.filter((x) => only.some((o) => x.id.includes(o)));

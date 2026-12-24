@@ -27,6 +27,7 @@
  */
 import { fft, hzToMidi } from "./dsp.js";
 import { assign } from "./poly.js";
+import { candFeatures, looSalience, predict, CAND_MODEL } from "./candmodel.js";
 
 export const ENSEMBLE_DEFAULTS = {
   voices: 4,
@@ -76,7 +77,7 @@ export function spectraOf(x, sampleRate, { hopMs, windowMs }) {
 }
 
 /** The strongest bin near hz (±tol): { at, mag, hz (between bins, by a parabola on the log) }. */
-function peakNear(mag, binHz, hz, tol) {
+export function peakNear(mag, binHz, hz, tol) {
   const lo = Math.max(1, Math.floor((hz * (1 - tol)) / binHz)), hi = Math.min(mag.length - 2, Math.ceil((hz * (1 + tol)) / binHz));
   if (hi < lo) return null;
   let b = lo;
@@ -87,7 +88,7 @@ function peakNear(mag, binHz, hz, tol) {
 }
 
 /** Salience of every grid pitch in one (whitened) spectrum. */
-function salienceRow(mag, binHz, grid, o, out) {
+export function salienceRow(mag, binHz, grid, o, out) {
   // whitening: what stands above a running mean a third of an octave wide (at least ±250 Hz, so a
   // low voice's widely spaced harmonics aren't taken for the floor)
   const n = mag.length, pre = new Float64Array(n + 1), Y = new Float32Array(n);
@@ -101,7 +102,10 @@ function salienceRow(mag, binHz, grid, o, out) {
     const f0 = grid[g];
     let s = 0;
     for (let h = 1; h <= o.maxHarmonics && h * f0 <= o.maxHz; h++) {
-      const lo = Math.max(1, Math.floor((h * f0 * 0.988) / binHz)), hi = Math.min(n - 1, Math.ceil((h * f0 * 1.012) / binHz));
+      // a stiff string's partials run sharp of whole multiples (f_h = h·f0·√(1 + B·h²)): with `inharm` (largest B
+      // expected) the window reaches up that far
+      const up = o.inharm ? Math.sqrt(1 + o.inharm * h * h) : 1;
+      const lo = Math.max(1, Math.floor((h * f0 * 0.988) / binHz)), hi = Math.min(n - 1, Math.ceil((h * f0 * 1.012 * up) / binHz));
       let m = 0; for (let b = lo; b <= hi; b++) if (Y[b] > m) m = Y[b];
       s += (m * (f0 + 27)) / (h * f0 + 320);
     }
@@ -142,9 +146,12 @@ function bestLine(S, frames, G, o, gridCents, forbid) {
 }
 
 /** Take a line's harmonics out of a spectrum, each down to what its neighbours say is its own. */
-function cancel(mag, binHz, f0, o) {
+export function cancel(mag, binHz, f0, o) {
   const H = Math.min(o.maxHarmonics * 2, Math.floor(o.maxHz / f0)), amps = [];
-  for (let h = 1; h <= H; h++) amps.push(peakNear(mag, binHz, h * f0, 0.015));
+  for (let h = 1; h <= H; h++) {
+    const up = o.inharm ? Math.sqrt(1 + o.inharm * h * h) : 1;
+    amps.push(peakNear(mag, binHz, h * f0 * (1 + up) / 2, 0.015 + (up - 1) / 2));
+  }
   for (let h = 1; h <= H; h++) {
     const p = amps[h - 1]; if (!p) continue;
     const nb = [amps[h - 2], amps[h]].filter(Boolean).map((q) => q.mag);
@@ -246,16 +253,25 @@ export function trackEnsemble(x, sampleRate, opts = {}) {
       }
     }
   }
+  // a learned judge of each pitch (src/candmodel.js): trained on CC0 scores played by real instruments, it
+  // says how likely a line's pitch at a moment is a voice rather than a leftover harmonic or a stray
+  const judge = o.model || o.collect;
+  const looSal = judge ? looSalience(lines, mags, binHz, firstTop, frames, o) : null;
   const cands = Array.from({ length: frames }, (_, k) => {
     const idx = lines.map((L, i) => i).filter((i) => lines[i].hz[k] > 0);
     const here = idx.map((i) => ({ i, hz: lines[i].hz[k], salience: lines[i].sal[k] }));
+    if (judge) {
+      const fs = here.map((c) => candFeatures(k, c, here, lines, looSal, mags[k], binHz, level[k] - peak, frames));
+      if (o.collect) here.forEach((c, j) => o.collect.push({ k, hz: c.hz, f: fs[j] }));
+      if (o.model) return here.map((c, j) => ({ hz: c.hz, salience: Math.max(1e-4, predict(o.model, fs[j])) })).sort((a, b) => a.hz - b.hz);
+    }
     return here.map((c) => {
       let w = ghost(c, here) ? o.ghostWeight : 1;
       if (o.fate && here.some((d) => d.hz < c.hz && follows(c.i, d.i, k))) { w = Math.min(w, o.fateWeight); if (o.debug) (o.debug.fated ??= new Set()).add(c.i * 1e6 + k); }
       return { hz: c.hz, salience: c.salience * w };
     }).sort((a, b) => a.hz - b.hz);
   });
-  const paths = assign(cands, o.voices, o.jumpCents ?? 250, { missing: o.missingCost ?? 6 });
+  const paths = assign(cands, o.voices, o.jumpCents ?? 250, { missing: o.missingCost ?? 6, leapCap: o.leapCap ?? Infinity });
   const out = Array.from({ length: o.voices }, () => new Float32Array(frames));
   for (let k = 0; k < frames; k++) {
     const row = paths[k];
