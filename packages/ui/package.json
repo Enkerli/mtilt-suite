@@ -9,6 +9,7 @@
       "types": "./confirm.d.ts",
       "default": "./confirm.js"
     },
+    "./first-run": "./components/first-run.js",
     "./fonts.css": "./fonts.css",
     "./global-cluster": "./components/global-cluster.js",
     "./icons/*": "./icons/*",
