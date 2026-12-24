@@ -1,0 +1,31 @@
+{
+  "format": 1,
+  "name": "Take Player",
+  "author": "Alex",
+  "summary": "The takes on the SD card: MIDI on Clair and over USB, recordings streamed, stars written back",
+  "tags": [
+    "player",
+    "tool"
+  ],
+  "devices": [
+    "cardenza"
+  ],
+  "source": "https://github.com/Enkerli/mtilt-suite",
+  "license": "CC0-1.0",
+  "publish_source": false,
+  "publish": {
+    "channel": "stable",
+    "bins": {
+      "cardenza": "build/takeplayer.bin"
+    },
+    "notes_file": "CHANGELOG.md",
+    "description_file": "docs/description.md",
+    "images": [
+      "docs/screens/3-twirl.png",
+      "docs/screens/1-list.png",
+      "docs/screens/2-horns.png",
+      "docs/screens/4-built-in.png"
+    ],
+    "cover": "docs/cover.png"
+  }
+}
