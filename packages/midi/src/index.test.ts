@@ -113,4 +113,15 @@ describe("createMultiTrackSMF (format 1, a lane per part)", () => {
     expect(has(createMultiTrackSMF([{ name: "Lead", notes }]), [0xff, 0x58])).toBe(false);
     expect(readSmfNotes(createMultiTrackSMF([{ name: "Lead", notes }], { timeSignature: { beats: 3, beatType: 4 } })).notes).toHaveLength(1);
   });
+  it("puts a track's control changes between the note-off and the next note-on at the same tick (breath before the note)", () => {
+    const notes = [{ pitch: 60, startTick: 0, durationTicks: 480, channel: 2 }, { pitch: 62, startTick: 480, durationTicks: 480, channel: 2 }];
+    const controllers = [{ tick: 480, controller: 2, value: 90, channel: 2 }];
+    const b = createMultiTrackSMF([{ name: "Tenor", notes, controllers }]);
+    const at = (seq: number[]) => b.findIndex((_, i) => seq.every((x, k) => b[i + k] === x));
+    const off = at([0x82, 60, 0]), cc = at([0xb2, 2, 90]), on = at([0x92, 62]);
+    expect(off).toBeGreaterThan(0);
+    expect(cc).toBeGreaterThan(off);
+    expect(on).toBeGreaterThan(cc);
+    expect(readSmfNotes(b).notes).toHaveLength(2);
+  });
 });

@@ -161,6 +161,8 @@ export interface SmfTrack {
   /** Track name (meta 0x03): what a DAW shows on the lane. */
   name: string;
   notes: MidiNote[];
+  /** Control changes on this track (e.g. CC2 breath for a wind model); at equal ticks after note-offs, before note-ons. */
+  controllers?: MidiController[];
 }
 
 /** One MTrk chunk from absolute-tick events (sorted by tick, then order). */
@@ -206,6 +208,9 @@ export function createMultiTrackSMF(
       const ch = (n.channel ?? 0) & 0x0f;
       ev.push({ tick: n.startTick, order: 4, data: [0x90 | ch, n.pitch & 0x7f, (n.velocity ?? 96) & 0x7f] });
       ev.push({ tick: n.startTick + n.durationTicks, order: 3, data: [0x80 | ch, n.pitch & 0x7f, 0] });
+    }
+    for (const c of tr.controllers ?? []) {
+      ev.push({ tick: c.tick, order: 3.5, data: [0xb0 | ((c.channel ?? 0) & 0x0f), c.controller & 0x7f, c.value & 0x7f] });
     }
     chunks.push(trackChunk(ev));
   }
