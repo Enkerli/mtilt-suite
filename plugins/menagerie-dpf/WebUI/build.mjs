@@ -48,6 +48,9 @@ cut(/<script type="module" src="\.\/page\.js"><\/script>\s*/, "page.js script");
 cut(/<link rel="icon"[^>]*>\s*/, "icon link");
 if (!html.includes('<link rel="stylesheet" href="../../packages/ui/tokens/tokens.css">')) throw new Error("no tokens.css link");
 html = html.replace('<link rel="stylesheet" href="../../packages/ui/tokens/tokens.css">', () => `<style>\n${tokens}\n</style>`);
+// the bar's icon, inline (no files beside the page here)
+const icon = readFileSync(join(monorepo, "packages/ui/icons/menagerie.svg"));
+html = html.replaceAll('src="../../packages/ui/icons/menagerie.svg"', () => `src="data:image/svg+xml;base64,${icon.toString("base64")}"`);
 html = html.replace("<head>", () => "<head>" + prelude);
 html = html.replace("</body>", () => `<script>${app}</script>\n</body>`);
 if (/<script[^>]*type="module"/.test(html)) throw new Error("module script in the page");

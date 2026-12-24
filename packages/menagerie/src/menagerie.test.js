@@ -5,7 +5,7 @@ import { ENGINES, SYNTH_ENGINES, engineById } from "./engines/index.js";
 import { fill, fromUnit, renderNote, toUnit, toUnits, fromUnits, Host } from "./engine.js";
 import { getEngine } from "./engines/index.js";
 import { concordance, fitEngine, scorePreset, targetsFromPreset } from "./match.js";
-import { inherit, makePreset, wrapPreset } from "./preset.js";
+import { inherit, makePreset, wrapPreset, unwrapPreset } from "./preset.js";
 import { validateEnvelope, isPresetItem, starWeight as libraryStarWeight } from "@enkerli/library";
 import { blend, morphParams, planMorph, stateAt } from "./morph.js";
 import { Drift, crossover, mutate, nextGeneration, starWeight } from "./evolve.js";
@@ -62,6 +62,14 @@ describe("presets", () => {
     expect(item.kind).toBe("preset");
     expect(isPresetItem(item)).toBe(true);
     expect(item.facets).toMatchObject({ piece: "menagerie", presetId: priv.id, made: "saved", route: "private", localOnly: true });
+    // extra tags and facets (a bred family's), and items written as patches still read
+    const kin = wrapPreset(priv, { tags: ["bass"], facets: { family: "f1" } });
+    expect(kin.tags).toContain("bass"); expect(kin.facets).toMatchObject({ family: "f1", piece: "menagerie", localOnly: true });
+    expect(validateEnvelope(kin).ok).toBe(true);
+    expect(unwrapPreset(kin).id).toBe(priv.id);
+    expect(unwrapPreset({ ...kin, kind: "patch" }).id).toBe(priv.id);
+    expect(unwrapPreset(priv).id).toBe(priv.id);
+    expect(unwrapPreset({ ...kin, kind: "clip" })).toBe(null);
     expect(typeof open.level).toBe("number");
   });
   it("says what stands out", () => {

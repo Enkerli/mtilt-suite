@@ -7,67 +7,157 @@
 <link rel="icon" type="image/svg+xml" href="../../packages/ui/icons/menagerie.svg">
 <link rel="stylesheet" href="../../packages/ui/tokens/tokens.css">
 <style>
-  :root { color-scheme: light dark; }
-  body { font-family: var(--es-font-sans, system-ui, sans-serif); margin: 0; line-height: 1.45; background: Canvas; color: CanvasText; }
-  header, main { max-width: 66rem; margin: 0 auto; padding: 1rem 1.25rem; }
-  header p { margin: .25rem 0 0; max-width: 48rem; }
-  h1 { margin: 0; font-size: 1.6rem; }
-  h2 { font-size: 1.15rem; margin: 0 0 .5rem; }
-  h3 { font-size: 1rem; margin: .75rem 0 .25rem; text-transform: capitalize; }
-  section { border: 1px solid color-mix(in srgb, CanvasText 20%, transparent); border-radius: .75rem; padding: 1rem; margin: 0 0 1rem; }
+  :root { color-scheme: light dark; --mg-accent: var(--es-accent, #7a4cff); --mg-accent-fg: var(--es-accent-fg, #fff); --mg-line: var(--es-border, color-mix(in srgb, CanvasText 22%, transparent)); --mg-raised: var(--es-bg-raised, color-mix(in srgb, CanvasText 5%, Canvas)); --mg-muted: var(--es-fg-muted, color-mix(in srgb, CanvasText 70%, transparent)); }
+  * { box-sizing: border-box; }
+  body { font-family: var(--es-font-sans, system-ui, sans-serif); margin: 0; line-height: 1.45; background: var(--es-bg, Canvas); color: var(--es-fg, CanvasText); }
+  .wrap { max-width: 64rem; margin: 0 auto; padding: 0 1rem; }
+  button, select, input[type=text], input[type=number] { font: inherit; min-height: 2.5rem; padding: .25rem .8rem; border-radius: var(--es-radius-md, .5rem); border: 1px solid var(--mg-line); background: var(--mg-raised); color: inherit; }
+  button { cursor: pointer; }
+  button:disabled { opacity: .45; cursor: default; }
+  button.primary { background: var(--mg-accent); color: var(--mg-accent-fg); border-color: var(--mg-accent); font-weight: 600; }
+  button:focus-visible, select:focus-visible, input:focus-visible, [role=tab]:focus-visible { outline: 3px solid var(--es-focus-ring, var(--mg-accent)); outline-offset: 2px; }
   .row { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin: .5rem 0; }
-  button, select, input[type=text], input[type=number] { font: inherit; min-height: 2.25rem; padding: .25rem .75rem; border-radius: .5rem; border: 1px solid color-mix(in srgb, CanvasText 35%, transparent); background: Field; color: FieldText; }
-  button { cursor: pointer; background: ButtonFace; color: ButtonText; }
-  button.primary { background: #b4532a; color: #fff; border-color: #b4532a; }
-  button:focus-visible, select:focus-visible, input:focus-visible { outline: 3px solid #2a6db4; outline-offset: 2px; }
+  .note { font-size: .9rem; color: var(--mg-muted); margin: .25rem 0; }
+  .sr { position: absolute; left: -9999px; }
+
+  /* the bar: which sound, and the way out */
+  .bar { border-bottom: 1px solid var(--mg-line); }
+  .bar .wrap { display: flex; flex-wrap: wrap; gap: .5rem 1rem; align-items: center; padding-block: .5rem; }
+  .brand { font-weight: 700; font-size: 1.05rem; display: flex; align-items: center; gap: .4rem; }
+  .brand img { width: 1.4rem; height: 1.4rem; }
+  .bar .spacer { flex: 1; }
+  #sound { max-width: 22rem; }
+
+  /* the stage: one sound, its name, a few controls, the keys */
+  .stage { padding-block: 1.25rem .75rem; }
+  .name { display: grid; grid-template-columns: auto 1fr auto; gap: .75rem; align-items: center; }
+  .name button { min-width: 2.75rem; font-size: 1.2rem; }
+  h1 { font-size: clamp(1.6rem, 4vw, 2.4rem); line-height: 1.1; margin: 0; overflow-wrap: anywhere; }
+  .unsaved { display: inline-block; width: .6rem; height: .6rem; border-radius: 50%; background: var(--mg-accent); margin-left: .4rem; vertical-align: middle; }
+  .unsaved[hidden] { display: none; }
+  .meta { margin: .3rem 0 0; color: var(--mg-muted); }
+  .route-open { color: #2b7a3d; } .route-private { color: #a0581a; }
+  @media (prefers-color-scheme: dark) { .route-open { color: #7fcf8f; } .route-private { color: #e3a05e; } }
+  .macros { display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: .75rem 1.25rem; margin: 1rem 0; }
+  .macro { display: grid; gap: .2rem; background: var(--mg-raised); border: 1px solid var(--mg-line); border-radius: var(--es-radius-lg, .75rem); padding: .6rem .8rem; }
+  .macro b { font-size: 1rem; }
+  .macro input { width: 100%; min-height: 2.25rem; accent-color: var(--mg-accent); }
+  .ends { display: flex; justify-content: space-between; gap: .5rem; font-size: .85rem; color: var(--mg-muted); }
+  .morphStrip { display: grid; grid-template-columns: auto 1fr auto; gap: .5rem; align-items: center; background: var(--mg-raised); border: 1px solid var(--mg-accent); border-radius: var(--es-radius-lg, .75rem); padding: .6rem .8rem; margin: .5rem 0; }
+  .morphStrip[hidden] { display: none; }
+  .morphStrip input { width: 100%; accent-color: var(--mg-accent); }
+  .keys { display: flex; gap: 2px; flex-wrap: wrap; margin: .75rem 0 .25rem; }
+  .keys button { min-width: 2.2rem; min-height: 4.5rem; padding: 0; border-radius: .3rem; background: #fdfdfb; color: #222; border-color: #999; }
+  .keys button.black { background: #2b2b2b; color: #eee; min-height: 3.2rem; }
+  .keys button.down { background: var(--mg-accent); color: var(--mg-accent-fg); }
+  .take { border-top: 1px dashed var(--mg-line); padding-top: .5rem; }
+  .drop { border: 2px dashed var(--mg-line); border-radius: var(--es-radius-lg, .75rem); padding: .6rem .8rem; text-align: center; color: var(--mg-muted); }
+  body.dragging .drop { border-color: var(--mg-accent); color: inherit; }
+
+  /* one step away: the rest */
+  .tabs { display: flex; flex-wrap: wrap; gap: .25rem; border-bottom: 1px solid var(--mg-line); margin-top: .5rem; }
+  .tabs [role=tab] { border: 0; border-bottom: 3px solid transparent; border-radius: 0; background: none; padding-inline: .7rem; }
+  .tabs [role=tab][aria-selected=true] { border-bottom-color: var(--mg-accent); font-weight: 600; }
+  [role=tabpanel] { padding: 1rem 0 2rem; }
+  h2 { font-size: 1.15rem; margin: 0 0 .5rem; }
+  h3 { font-size: 1rem; margin: 1rem 0 .25rem; text-transform: capitalize; }
   .controls { display: grid; grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr)); gap: .5rem 1rem; }
   .controls label { display: grid; gap: .1rem; font-size: .9rem; }
-  .controls small { opacity: .75; }
-  .keys { display: flex; gap: 2px; flex-wrap: wrap; }
-  .keys button { min-width: 2.2rem; min-height: 4rem; padding: 0; border-radius: .3rem; }
-  .keys button.black { background: #333; color: #eee; min-height: 3rem; }
-  .keys button.down { background: #b4532a; color: #fff; }
+  .controls small { color: var(--mg-muted); }
   .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: .75rem; }
-  .card { border: 1px solid color-mix(in srgb, CanvasText 20%, transparent); border-radius: .6rem; padding: .6rem; }
+  .card { border: 1px solid var(--mg-line); border-radius: .6rem; padding: .6rem; background: var(--mg-raised); }
   .card p { margin: .2rem 0; font-size: .9rem; }
   .stars button { min-width: 2.1rem; padding: 0; }
-  .stars button[aria-pressed=true] { background: #b4532a; color: #fff; }
-  .note { font-size: .9rem; opacity: .8; }
-  .route-open { color: #2b7a3d; } .route-private { color: #8a4b12; }
+  .stars button[aria-pressed=true] { background: var(--mg-accent); color: var(--mg-accent-fg); }
   progress { width: 100%; }
-  .sr { position: absolute; left: -9999px; }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
 </style>
 </head>
 <body>
-<header>
-  <h1>Menagerie</h1>
-  <p>Sixteen ways of making a sound, one keyboard. Model a recording into presets on every engine, morph from any sound to any other (even across engines), breed the ones you like, or let a held sound wander. Working name.</p>
-  <p class="note">Keys: <kbd>A</kbd> to <kbd>K</kbd> play, <kbd>W E T Y U</kbd> the black keys, <kbd>Z</kbd> and <kbd>X</kbd> move an octave. A MIDI keyboard works too (Brave or another Chromium browser): MPE, breath (CC2), the sustain pedal and the mod wheel, which moves a morph.</p>
-</header>
-<main>
-  <section aria-labelledby="h-play">
-    <h2 id="h-play">Play</h2>
+<div class="bar">
+  <div class="wrap">
+    <span class="brand"><img src="../../packages/ui/icons/menagerie.svg" alt="">Menagerie</span>
+    <label>Sound <select id="sound"></select></label>
+    <span class="spacer"></span>
+    <button id="start">Start sound</button>
+    <button id="panic">Stop all</button>
+  </div>
+</div>
+
+<main class="wrap">
+  <section class="stage" aria-label="The sound you're playing">
+    <div class="name">
+      <button id="prev" aria-label="Previous sound">‹</button>
+      <div>
+        <h1><span id="soundName">Menagerie</span><span class="unsaved" id="unsaved" title="Changed since you chose it" hidden></span></h1>
+        <p class="meta" id="soundMeta"></p>
+      </div>
+      <button id="next" aria-label="Next sound">›</button>
+    </div>
     <div class="row">
-      <button id="start" class="primary">Start sound</button>
-      <label>Engine <select id="engine"></select></label>
-      <label>Preset <select id="preset"></select></label>
+      <button id="keep" class="primary">Keep</button>
+      <button id="undo" disabled title="Ctrl Z">Undo</button>
+      <button id="redo" disabled title="Ctrl Shift Z">Redo</button>
+      <button id="morphTo">Morph to…</button>
+      <button id="breedFrom">Breed from this</button>
       <button id="phrase">Play a phrase</button>
-      <button id="panic">Stop all</button>
+      <span class="note" id="keptStatus" aria-live="polite"></span>
     </div>
-    <div class="row">
-      <label><input type="checkbox" id="drift"> Let it wander</label>
-      <label>How far <input type="range" id="driftWidth" min="0.01" max="0.3" step="0.01" value="0.08"></label>
-      <label>How fast <input type="range" id="driftRate" min="0.05" max="2" step="0.05" value="0.3"></label>
-      <button id="keepDrift">Keep where it wandered</button>
+
+    <div class="macros" id="macros" role="group" aria-label="Main controls"></div>
+
+    <div class="morphStrip" id="morphStrip" hidden>
+      <span id="nameA">A</span>
+      <label class="sr" for="morphT">Between the two sounds</label>
+      <input type="range" id="morphT" min="0" max="1" step="0.01" value="0" disabled>
+      <span id="nameB">B</span>
+      <div class="row" style="grid-column: 1 / -1; margin: 0">
+        <output id="morphOut">0%</output>
+        <button id="morphToPlay" disabled>Make this point the sound</button>
+        <button id="holdChord" disabled>Hold a chord</button>
+        <button id="stopMorph">Stop morphing</button>
+      </div>
     </div>
+
     <div class="keys" id="keys" role="group" aria-label="On-screen keyboard"></div>
-    <p class="note" id="about"></p>
-    <p class="note" id="midiStatus"></p>
+    <p class="note">Keys <kbd>A</kbd> to <kbd>K</kbd> play, <kbd>W E T Y U</kbd> the black keys, <kbd>Z</kbd> and <kbd>X</kbd> move an octave. A MIDI keyboard works too: MPE, breath (CC2), the sustain pedal and the mod wheel, which moves a morph. <span id="midiStatus"></span></p>
+
+    <div class="take row" role="group" aria-label="Hear it with a recorded take">
+      <label>Hear it with <select id="take"></select></label>
+      <button id="takePlay">Play the take</button>
+      <label>or open a MIDI take <input type="file" id="takeFile" accept=".mid,.midi"></label>
+      <span class="note" id="takeStatus" aria-live="polite"></span>
+    </div>
+    <p class="drop" id="drop">Drop a recording anywhere on the page to make a sound from it.</p>
   </section>
 
-  <section aria-labelledby="h-perform">
-    <h2 id="h-perform">How it plays</h2>
-    <p class="note">Each preset comes with its own way of playing, kept when you save it. Your controller's settings stay when the preset changes.</p>
+  <div class="tabs" role="tablist" aria-label="More">
+    <button role="tab" id="tab-settings" aria-controls="panel-settings" aria-selected="true">All settings</button>
+    <button role="tab" id="tab-perform" aria-controls="panel-perform" aria-selected="false" tabindex="-1">How it plays</button>
+    <button role="tab" id="tab-morph" aria-controls="panel-morph" aria-selected="false" tabindex="-1">Morph</button>
+    <button role="tab" id="tab-breed" aria-controls="panel-breed" aria-selected="false" tabindex="-1">Breed</button>
+    <button role="tab" id="tab-model" aria-controls="panel-model" aria-selected="false" tabindex="-1">From a recording</button>
+  </div>
+
+  <section role="tabpanel" id="panel-settings" aria-labelledby="tab-settings">
+    <p class="note" id="about"></p>
+    <div id="settings"></div>
+    <h3>Let it wander</h3>
+    <div class="row">
+      <label><input type="checkbox" id="drift"> Let it wander while it plays</label>
+      <label>How far <input type="range" id="driftWidth" min="0.01" max="0.3" step="0.01" value="0.08"></label>
+      <label>How fast <input type="range" id="driftRate" min="0.05" max="2" step="0.05" value="0.3"></label>
+      <button id="keepDrift">Take where it wandered</button>
+    </div>
+    <h3>As a file</h3>
+    <div class="row">
+      <button id="save">Save as a file</button>
+      <label>Open a sound file <input type="file" id="open" accept=".json"></label>
+    </div>
+  </section>
+
+  <section role="tabpanel" id="panel-perform" aria-labelledby="tab-perform" hidden>
+    <p class="note">Each sound comes with its own way of playing, kept with it. Your controller's settings stay when the sound changes.</p>
     <h3>This sound</h3>
     <div class="controls" id="playControls">
       <label>Mode <select id="pMode">
@@ -105,47 +195,31 @@
     <p class="note" id="tuningStatus" aria-live="polite"></p>
   </section>
 
-  <section aria-labelledby="h-settings">
-    <h2 id="h-settings">Settings</h2>
-    <div id="settings"></div>
+  <section role="tabpanel" id="panel-morph" aria-labelledby="tab-morph" hidden>
+    <p class="note">Morph moves from the sound you're playing to another. Across engines, the second engine first learns to sound like the first (a few seconds), so the move has no seam. The slider sits on the stage; the mod wheel moves it too.</p>
     <div class="row">
-      <button id="save">Save preset</button>
-      <label>Open a preset <input type="file" id="open" accept=".json"></label>
-    </div>
-  </section>
-
-  <section aria-labelledby="h-morph">
-    <h2 id="h-morph">Morph</h2>
-    <p class="note">Keep two sounds, then move between them. Across engines, the second engine first learns to sound like the first (a few seconds), so the change has no seam.</p>
-    <div class="row">
-      <button id="keepA">Keep this as A</button> <span id="nameA" class="note">A: none yet</span>
-      <button id="keepB">Keep this as B</button> <span id="nameB" class="note">B: none yet</span>
-      <button id="buildMorph" class="primary">Build the morph</button>
-    </div>
-    <div class="row">
-      <label for="morphT">A to B</label>
-      <input type="range" id="morphT" min="0" max="1" step="0.01" value="0" style="flex:1" disabled>
-      <output id="morphOut">0%</output>
-      <button id="holdChord" disabled>Hold a chord</button>
-      <button id="morphToPlay" disabled>Play this point as a preset</button>
+      <span>From <b id="morphFrom">this sound</b></span>
+      <label>to <select id="morphTarget"></select></label>
+      <button id="buildMorph" class="primary">Morph</button>
     </div>
     <p class="note" id="morphStatus" aria-live="polite"></p>
   </section>
 
-  <section aria-labelledby="h-breed">
-    <h2 id="h-breed">Breed</h2>
-    <p class="note">Start a family from the sound you're playing, rate each one (one to five stars), and ask for the next generation. The ones you like most stay; the rest are their children.</p>
+  <section role="tabpanel" id="panel-breed" aria-labelledby="tab-breed" hidden>
+    <p class="note">A family starts from the sound you're playing. Rate each one (one to five stars) and ask for the next generation: the ones you like most stay, the rest are their children. Keep the family puts every member in your library together.</p>
     <div class="row">
       <button id="family" class="primary">Start a family from this sound</button>
       <button id="addToFamily">Add this sound to the family</button>
+      <label>Breed with <select id="breedWith"></select></label>
       <button id="nextGen" disabled>Next generation</button>
+      <button id="keepFamily" disabled>Keep the family</button>
     </div>
+    <p class="note" id="familyStatus" aria-live="polite"></p>
     <div class="cards" id="cards"></div>
   </section>
 
-  <section aria-labelledby="h-model">
-    <h2 id="h-model">Model a recording</h2>
-    <p class="note">One note, held, works best. Every engine is tried; the closest four get longer to settle. What you load stays private unless you say it is public domain or CC0 and why.</p>
+  <section role="tabpanel" id="panel-model" aria-labelledby="tab-model" hidden>
+    <p class="note">One note, held, works best. Every engine is tried; the closest four get longer to settle. What you bring stays private unless you say it is public domain or CC0 and why.</p>
     <div class="row">
       <input type="file" id="audio" accept="audio/*">
       <label>Note (MIDI number, empty to guess) <input type="number" id="note" min="0" max="127" style="width:6rem"></label>
@@ -155,7 +229,7 @@
       <label><input type="checkbox" id="isOpen"> This recording is public domain or CC0</label>
       <label>Source <input type="text" id="srcName" placeholder="e.g. VSCO 2 CE"></label>
       <label>Why I believe it <input type="text" id="srcEvidence" placeholder="e.g. its LICENSE says CC0 1.0"></label>
-      <button id="match" class="primary">Model it</button>
+      <button id="match" class="primary">Make sounds from it</button>
     </div>
     <progress id="matchProgress" max="1" value="0" hidden></progress>
     <p class="note" id="matchStatus" aria-live="polite"></p>

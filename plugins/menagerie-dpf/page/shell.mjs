@@ -14,6 +14,17 @@ export function bytesToB64(u8) {
   return btoa(s);
 }
 
+/**
+ * The library's file name for an item (LIBRARY_SPEC: the title's plain letters, then the start of the id), as
+ * SuiteLibrary.hpp accepts it: letters, digits, dots, dashes and underscores, ending in .json.
+ */
+export function libraryFileName(title, id, fallback = "sound") {
+  const slug = String(title).normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/ß/g, "ss").replace(/[Øø]/g, "o").replace(/[Œœ]/g, "oe")
+    .toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60) || fallback;
+  const tail = String(id).replace(/[^A-Za-z0-9]/g, "").slice(0, 8);
+  return `${slug}-${tail}.json`;
+}
+
 /** bridge: window.__ENKERLI__ ({ post(string) }); receive is set here. */
 export function createShell(bridge, { timeoutMs = 20000 } = {}) {
   const waiting = [], listeners = new Map();
