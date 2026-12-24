@@ -39,7 +39,6 @@ import { nameChord } from "../packages/trace/src/chords.js";
 import { midiToHz } from "../packages/trace/src/dsp.js";
 import { chordVersions } from "../packages/harmonize/src/index.ts";
 import { generate, validateVersion } from "../packages/consort-engine/src/index.ts";
-import { createMultiTrackSMF } from "../packages/midi/src/index.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, "..");
@@ -269,5 +268,40 @@ export function arrangementSmf(parts, suggestion, { secondsPerQuarter, quarters 
   });
   const meter = Number.isInteger(quarters) ? { beats: quarters, beatType: 4 } : { beats: Math.round(quarters * 2), beatType: 8 };
   const markers = [...(title ? [{ tick: 0, text: title }] : []), ...suggestion.chords.map((c) => ({ tick: c.start, text: c.symbol }))];
-  return createMultiTrackSMF(tracks, { bpm: Math.round(60 / secondsPerQuarter), ticksPerBeat: TPB, markers, timeSignature: meter });
+  return format1(tracks, { bpm: Math.round(60 / secondsPerQuarter), markers, meter });
+}
+
+/**
+ * A format-1 SMF: a conductor track (tempo, meter, markers), then a named track each with its notes and control
+ * changes. At one tick: note-offs, then control changes, then note-ons (breath before the note it fuels).
+ * (packages/midi's createMultiTrackSMF writes no control changes; kept here so the plugin pages built from it don't change.)
+ */
+export function format1(tracks, { bpm = 120, markers = [], meter = null } = {}) {
+  const vlq = (v) => { const out = [v & 0x7f]; while ((v >>= 7)) out.unshift((v & 0x7f) | 0x80); return out; };
+  const text = (type, str) => { const b = [...new TextEncoder().encode(str)]; return [0xff, type, ...vlq(b.length), ...b]; };
+  const chunk = (events) => {
+    events.sort((a, b) => a.tick - b.tick || a.order - b.order);
+    const data = []; let t = 0;
+    for (const e of events) { data.push(...vlq(Math.max(0, Math.round(e.tick) - t)), ...e.data); t = Math.max(t, Math.round(e.tick)); }
+    data.push(0, 0xff, 0x2f, 0);
+    const n = data.length;
+    return [0x4d, 0x54, 0x72, 0x6b, (n >>> 24) & 255, (n >> 16) & 255, (n >> 8) & 255, n & 255, ...data];
+  };
+  const us = Math.round(60000000 / bpm);
+  const conductor = [{ tick: 0, order: 0, data: [0xff, 0x51, 3, (us >> 16) & 255, (us >> 8) & 255, us & 255] }];
+  if (meter) conductor.push({ tick: 0, order: 0, data: [0xff, 0x58, 4, meter.beats, Math.log2(meter.beatType), 24, 8] });
+  for (const m of markers) conductor.push({ tick: m.tick, order: 1, data: text(0x06, m.text) });
+  const chunks = [chunk(conductor)];
+  for (const tr of tracks) {
+    const ev = [{ tick: 0, order: 0, data: text(0x03, tr.name) }];
+    for (const n of tr.notes) {
+      const ch = (n.channel ?? 0) & 15;
+      ev.push({ tick: n.startTick, order: 4, data: [0x90 | ch, n.pitch & 127, (n.velocity ?? 90) & 127] });
+      ev.push({ tick: n.startTick + n.durationTicks, order: 2, data: [0x80 | ch, n.pitch & 127, 0] });
+    }
+    for (const c of tr.controllers ?? []) ev.push({ tick: c.tick, order: 3, data: [0xb0 | ((c.channel ?? 0) & 15), c.controller & 127, c.value & 127] });
+    chunks.push(chunk(ev));
+  }
+  const count = chunks.length;
+  return new Uint8Array([0x4d, 0x54, 0x68, 0x64, 0, 0, 0, 6, 0, 1, (count >> 8) & 255, count & 255, (TPB >> 8) & 255, TPB & 255, ...chunks.flat()]);
 }
