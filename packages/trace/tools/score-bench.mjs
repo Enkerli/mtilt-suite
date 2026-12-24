@@ -72,7 +72,7 @@ function main() {
   const opt = (n, d) => (args.includes(`--${n}`) ? args[args.indexOf(`--${n}`) + 1] : d);
   const files = args.filter((a, i) => a.endsWith(".mid") && !["--seconds", "--from", "--kind", "--drums", "--room"].includes(args[i - 1]));
   const reg = JSON.parse(readFileSync(join(corpusDir, "test-corpus.json"), "utf8"));
-  const items = files.length ? files.map((f) => ({ id: basename(f), path: f })) : reg.items.filter((x) => x.kind === "score" && x.file).map((x) => ({ ...x, path: join(corpusDir, x.file) }));
+  const items = files.length ? files.map((f) => ({ id: basename(f), path: f })) : reg.items.filter((x) => x.kind === "score" && x.file?.endsWith(".mid")).map((x) => ({ ...x, path: join(corpusDir, x.file) }));
   const o = { seconds: Number(opt("seconds", 12)), from: Number(opt("from", 0)), kind: opt("kind", "voices"), drums: Number(opt("drums", 0)), room: Number(opt("room", 0)) };
   const pct = (v) => (100 * v).toFixed(0);
   const md = args.includes("--md");
