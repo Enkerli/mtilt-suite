@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <rect x="16" y="16" width="992" height="992" rx="208" fill="#f5f2eb"></rect>
+  <rect x="16" y="16" width="992" height="992" rx="208" fill="none" stroke="#ddd6ca" stroke-width="12"></rect>
+  <!-- a pocket synth seen from above: a wide screen over three rows of small keys -->
+  <rect x="170" y="250" width="684" height="524" rx="56" fill="#fcfbf7" stroke="#2d2b27" stroke-width="22"></rect>
+  <rect x="226" y="302" width="572" height="190" rx="18" fill="#2d2b27"></rect>
+  <g fill="#e08a5b"><rect x="264" y="420" width="44" height="40" rx="5"></rect><rect x="392" y="420" width="44" height="40" rx="5"></rect><rect x="520" y="420" width="44" height="40" rx="5"></rect><rect x="648" y="420" width="44" height="40" rx="5"></rect></g>
+  <g fill="#fcfbf7" opacity=".7"><rect x="264" y="336" width="200" height="22" rx="6"></rect><rect x="264" y="376" width="120" height="14" rx="5"></rect></g>
+  <g fill="#fcfbf7" stroke="#2d2b27" stroke-width="12">
+    <rect x="226" y="530" width="60" height="52" rx="10"></rect><rect x="300" y="530" width="60" height="52" rx="10"></rect><rect x="374" y="530" width="60" height="52" rx="10"></rect><rect x="448" y="530" width="60" height="52" rx="10"></rect><rect x="522" y="530" width="60" height="52" rx="10"></rect><rect x="596" y="530" width="60" height="52" rx="10"></rect><rect x="670" y="530" width="60" height="52" rx="10"></rect><rect x="744" y="530" width="54" height="52" rx="10"></rect>
+    <rect x="248" y="600" width="60" height="52" rx="10"></rect><rect x="322" y="600" width="60" height="52" rx="10"></rect><rect x="396" y="600" width="60" height="52" rx="10"></rect><rect x="470" y="600" width="60" height="52" rx="10"></rect><rect x="544" y="600" width="60" height="52" rx="10"></rect><rect x="618" y="600" width="60" height="52" rx="10"></rect><rect x="692" y="600" width="60" height="52" rx="10"></rect>
+    <rect x="270" y="670" width="60" height="52" rx="10"></rect><rect x="344" y="670" width="60" height="52" rx="10"></rect><rect x="418" y="670" width="60" height="52" rx="10"></rect><rect x="492" y="670" width="60" height="52" rx="10"></rect><rect x="566" y="670" width="60" height="52" rx="10"></rect><rect x="640" y="670" width="60" height="52" rx="10"></rect><rect x="714" y="670" width="60" height="52" rx="10"></rect>
+  </g>
+</svg>
