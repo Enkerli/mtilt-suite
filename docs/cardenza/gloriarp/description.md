@@ -14,3 +14,5 @@ GloriArp learns how you play. Pick a part (comping, bass or melody), run the clo
 
 ## Get started
 Press space and play along on the z row (the chord) and the a row (its scale). After a few bars, press ok to hear it play your part; 4 for a new take, tab to type another progression.
+
+**USB audio.** The Cardenza is an audio device on your computer: record it straight into your DAW, and play the computer through its speaker.
