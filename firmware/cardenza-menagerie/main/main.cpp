@@ -16,6 +16,8 @@
 //   esc                                       all notes off
 // USB MIDI: notes, CC1 mod, CC2/CC11 and pressure, bend; CC0 (bank select) chooses the engine by its number,
 // program change the engine's preset.
+// USB audio: the computer records what the Cardenza plays (an audio input, stereo 16-bit at 44.1 kHz), and what the
+// computer plays comes out of the speaker with it.
 //
 // Three tasks, as Clair's firmware: this one (keys, lights, screen, at 100 Hz), the audio task on core 1, which owns
 // the sound, and its partner on core 0. Every event reaches the audio task through a queue, and it reads USB MIDI
@@ -302,6 +304,7 @@ void AudioTask(void*)
     i2s_chan_handle_t tx = Audio::GetTxChannel();
     static float mono[kBlock];
     static int16_t pcm[kBlock * 2];
+    static int16_t host[kBlock * 2];   // what the computer plays over USB audio
     const int64_t blockUs = static_cast<int64_t>(kBlock * 1e6 / kRate);
     float load = 0;
     int64_t soundSum = 0;
@@ -383,6 +386,17 @@ void AudioTask(void*)
         int held = 0;
         for (const auto& n : g_sounding) held += n.load(std::memory_order_relaxed) > 0;
         g_voices.store(std::min(held, g_sound ? g_sound->voices : kPolyphony) + (held == 0 ? live : 0), std::memory_order_relaxed);
+
+        // USB audio: the computer records what the Cardenza plays (only that: what it plays to the Cardenza is
+        // not sent back), and what it plays goes to the speaker with it, at the computer's own volume.
+        USB::AudioWrite(pcm, kBlock);
+        const std::size_t got = USB::AudioRead(host, kBlock);
+        if (got > 0 && !USB::HostMuted())
+        {
+            const float hostGain = std::pow(10.0f, USB::HostVolume() / (256.0f * 20.0f));
+            for (std::size_t i = 0; i < 2 * got; ++i)
+                pcm[i] = static_cast<int16_t>(std::max(-32768.0f, std::min(32767.0f, pcm[i] + host[i] * hostGain)));
+        }
 
         std::size_t written = 0;
         i2s_channel_write(tx, pcm, sizeof(pcm), &written, portMAX_DELAY);
@@ -621,11 +635,13 @@ void Draw(const State& s, bool usb)
     const mg::EngineInfo& e = s.info();
     char buffer[64];
 
-    // The title line: the name, which engine of how many, USB MIDI.
+    // The title line: the name, which engine of how many, USB.
     Text(6, 5, "MENAGERIE", kAccent);
     std::snprintf(buffer, sizeof(buffer), "%d/%d", s.engineSlot + 1, g_engineCount);
     Text(66, 5, buffer, kDim);
-    Text(Display::WIDTH - 6 - TextWidth("USB MIDI"), 5, "USB MIDI", usb ? kAccent : kFaint);
+    // USB: MIDI when connected; AUDIO while the computer records the Cardenza or plays to it
+    const char* link = usb && (USB::AudioInputActive() || USB::AudioOutputActive()) ? "USB AUDIO" : "USB MIDI";
+    Text(Display::WIDTH - 6 - TextWidth(link), 5, link, usb ? kAccent : kFaint);
 
     // The engine, large; its family; the preset.
     Text(6, 17, e.name, kInk, 2, 19);
@@ -686,10 +702,10 @@ extern "C" void app_main()
     if (!report.system) return;
     USB::Config usb;
     usb.product = "Menagerie";
-    usb.audio = false;
+    usb.audio = true;           // the computer records the Cardenza, and can play through its speaker
     usb.keyboard = false;
     usb.consumer = false;
-    if (!USB::Init(usb)) ESP_LOGW(kTag, "USB not started (no USB MIDI)");
+    if (!USB::Init(usb)) ESP_LOGW(kTag, "USB not started (no USB MIDI or audio)");
 
     const esp_app_desc_t* app = esp_app_get_description();
     g_frame = static_cast<uint16_t*>(heap_caps_aligned_alloc(4, Display::WIDTH * Display::HEIGHT * 2, MALLOC_CAP_SPIRAM));
