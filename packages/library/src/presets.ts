@@ -41,7 +41,7 @@ export const ROLES = ["bass", "lead", "pad", "keys", "texture", "percussion", "e
 export type Role = (typeof ROLES)[number];
 
 /** How an item came to be. One list for every kind, so one facet works across the library. */
-export const MADE = ["saved", "kept", "matched", "morphed", "bred", "mutated", "drifted", "learned", "imported", "factory"] as const;
+export const MADE = ["saved", "kept", "matched", "morphed", "bridged", "bred", "mutated", "drifted", "sampled", "learned", "imported", "factory"] as const;
 export type Made = (typeof MADE)[number];
 
 /** Open: every source CC0 or public domain, with evidence. Private: anything else. Never loosened. */
