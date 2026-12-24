@@ -45,6 +45,11 @@ export const ENSEMBLE_DEFAULTS = {
   extraLines: 2,       // lines looked for beyond the voices asked for (leftover harmonics), before voices are chosen
   ghostCents: 30,      // a line this close to a whole multiple of a stronger one at the same moment…
   ghostWeight: 0.25,   // …counts for this much when voices are chosen (a leftover harmonic, or a real doubling)
+  fate: false,         // a line that moves exactly with a lower one, a whole multiple of it, is its harmonic
+  fateWindow: 12,      // frames each side over which the two are compared
+  fateVibCents: 5,     // the lower line must move at least this much (spread, cents) for the test to say anything
+  fateRatio: 0.4,      // the multiple counts as the lower line's harmonic where the two differ by under this share of its movement
+  fateWeight: 0.03,    // and then counts for this much
   floorDb: -60,
 };
 
@@ -144,7 +149,7 @@ function cancel(mag, binHz, f0, o) {
     const p = amps[h - 1]; if (!p) continue;
     const nb = [amps[h - 2], amps[h]].filter(Boolean).map((q) => q.mag);
     const env = nb.length ? nb.reduce((s, v) => s + v, 0) / nb.length : p.mag;
-    const take = Math.min(p.mag, 1.1 * env);
+    const take = Math.min(p.mag, (o.cancelFactor ?? 1.1) * env);
     // as wide as vibrato spreads a high harmonic over the window (about ±2%)
     const wide = Math.max(4, Math.ceil((0.02 * h * f0) / binHz));
     for (let b = Math.max(0, p.at - wide); b <= Math.min(mag.length - 1, p.at + wide); b++) mag[b] = Math.max(0, mag[b] - take * (mag[b] / Math.max(p.mag, 1e-12)));
@@ -205,12 +210,52 @@ export function trackEnsemble(x, sampleRate, opts = {}) {
   // register order through them (poly.js's assignment), so a line that slipped from one voice to
   // another at a chord change doesn't carry a voice with it
   if (o.linesOnly) return { lines: lines.map((L) => L.hz) };
-  const ghost = (c, all) => all.some((d) => d !== c && d.hz < c.hz && d.salience > c.salience && [2, 3, 4, 5, 6].some((h) => Math.abs(1200 * Math.log2(c.hz / (h * d.hz))) < o.ghostCents));
+  if (o.debug) o.debug.lines = lines;
+  const ghostAny = o.ghostAny ?? [];
+  const ghost = (c, all) => all.some((d) => d !== c && d.hz < c.hz && [2, 3, 4, 5, 6, 7, 8].some((h) => (h <= 6 && d.salience > c.salience) || ghostAny.includes(h) ? Math.abs(1200 * Math.log2(c.hz / (h * d.hz))) < o.ghostCents : false));
+  // common fate: each line's pitch, refined between grid steps, so its movement can be compared with others'
+  const fine = o.fate ? lines.map((L) => Float32Array.from(L.hz, (h, k) => (h > 0 ? refine(mags[k], binHz, h, [], 6) : 0))) : null;
+  const follows = (i, j, k) => {
+    // does line i move with line j (lower) around frame k, at a whole multiple of it?
+    const a = fine[i], b = fine[j];
+    const r0 = a[k] / b[k], h = Math.round(r0);
+    if (h < 2 || h > 8 || Math.abs(1200 * Math.log2(r0 / h)) > o.ghostCents) return false;
+    const d = [], m = [];
+    for (let q = Math.max(0, k - o.fateWindow); q <= Math.min(frames - 1, k + o.fateWindow); q++) {
+      if (!(a[q] > 0 && b[q] > 0) || Math.round(a[q] / b[q]) !== h) continue;
+      d.push(1200 * Math.log2(a[q] / (h * b[q]))); m.push(1200 * Math.log2(b[q]));
+    }
+    if (d.length < o.fateWindow) return false;
+    const sd = (v) => { const mu = v.reduce((s, x) => s + x, 0) / v.length; return Math.sqrt(v.reduce((s, x) => s + (x - mu) ** 2, 0) / v.length); };
+    const mv = sd(m);
+    return mv >= o.fateVibCents && sd(d) < o.fateRatio * mv;
+  };
+  // what only each line explains: its salience once every other line at that moment is taken out of the
+  // original spectrum (so the order the lines were found in doesn't decide which keeps a shared harmonic)
+  if (o.loo) {
+    const one = new Float32Array(1);
+    for (let k = 0; k < frames; k++) {
+      const idx = lines.map((L, i) => i).filter((i) => lines[i].hz[k] > 0);
+      if (idx.length < 2) continue;
+      for (const i of idx) {
+        const m = Float32Array.from(mags[k]);
+        for (const j of idx) if (j !== i) cancel(m, binHz, lines[j].hz[k], o);
+        salienceRow(m, binHz, [lines[i].hz[k]], o, one);
+        const u = one[0] / firstTop[k], a = o.looMix ?? 1;
+        lines[i].sal[k] = Math.pow(Math.max(u, 1e-6), a) * Math.pow(Math.max(lines[i].sal[k], 1e-6), 1 - a);
+      }
+    }
+  }
   const cands = Array.from({ length: frames }, (_, k) => {
-    const here = lines.filter((L) => L.hz[k] > 0).map((L) => ({ hz: L.hz[k], salience: L.sal[k] }));
-    return here.map((c) => ({ hz: c.hz, salience: ghost(c, here) ? c.salience * o.ghostWeight : c.salience })).sort((a, b) => a.hz - b.hz);
+    const idx = lines.map((L, i) => i).filter((i) => lines[i].hz[k] > 0);
+    const here = idx.map((i) => ({ i, hz: lines[i].hz[k], salience: lines[i].sal[k] }));
+    return here.map((c) => {
+      let w = ghost(c, here) ? o.ghostWeight : 1;
+      if (o.fate && here.some((d) => d.hz < c.hz && follows(c.i, d.i, k))) { w = Math.min(w, o.fateWeight); if (o.debug) (o.debug.fated ??= new Set()).add(c.i * 1e6 + k); }
+      return { hz: c.hz, salience: c.salience * w };
+    }).sort((a, b) => a.hz - b.hz);
   });
-  const paths = assign(cands, o.voices, o.jumpCents ?? 250);
+  const paths = assign(cands, o.voices, o.jumpCents ?? 250, { missing: o.missingCost ?? 6 });
   const out = Array.from({ length: o.voices }, () => new Float32Array(frames));
   for (let k = 0; k < frames; k++) {
     const row = paths[k];
