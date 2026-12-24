@@ -55,6 +55,7 @@
 #define MENAGERIE_NO_STUDY 1
 #include "MenagerieBorrowed.hpp"
 #include "font5x7.h"
+#include "UsbAudio.hpp"
 
 namespace {
 
@@ -304,7 +305,6 @@ void AudioTask(void*)
     i2s_chan_handle_t tx = Audio::GetTxChannel();
     static float mono[kBlock];
     static int16_t pcm[kBlock * 2];
-    static int16_t host[kBlock * 2];   // what the computer plays over USB audio
     const int64_t blockUs = static_cast<int64_t>(kBlock * 1e6 / kRate);
     float load = 0;
     int64_t soundSum = 0;
@@ -387,17 +387,7 @@ void AudioTask(void*)
         for (const auto& n : g_sounding) held += n.load(std::memory_order_relaxed) > 0;
         g_voices.store(std::min(held, g_sound ? g_sound->voices : kPolyphony) + (held == 0 ? live : 0), std::memory_order_relaxed);
 
-        // USB audio: the computer records what the Cardenza plays (only that: what it plays to the Cardenza is
-        // not sent back), and what it plays goes to the speaker with it, at the computer's own volume.
-        USB::AudioWrite(pcm, kBlock);
-        const std::size_t got = USB::AudioRead(host, kBlock);
-        if (got > 0 && !USB::HostMuted())
-        {
-            const float hostGain = std::pow(10.0f, USB::HostVolume() / (256.0f * 20.0f));
-            for (std::size_t i = 0; i < 2 * got; ++i)
-                pcm[i] = static_cast<int16_t>(std::max(-32768.0f, std::min(32767.0f, pcm[i] + host[i] * hostGain)));
-        }
-
+        cardenza::UsbAudioExchange(pcm, sizeof(pcm) / (2 * sizeof(int16_t)));   // the computer records it, and plays along
         std::size_t written = 0;
         i2s_channel_write(tx, pcm, sizeof(pcm), &written, portMAX_DELAY);
     }

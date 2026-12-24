@@ -4,10 +4,10 @@
 name: cardenza-gloriarp
 on:
   push:
-    paths: [ "firmware/cardenza-gloriarp/**", "packages/learner/cpp/**", "packages/clair/cpp/**",
+    paths: [ "firmware/cardenza-gloriarp/**", "packages/learner/cpp/**", "packages/clair/cpp/**", "firmware/shared/**",
              "firmware/cardenza-clair/components/CardenzaHAL", ".github/workflows/cardenza-gloriarp.yml" ]
   pull_request:
-    paths: [ "firmware/cardenza-gloriarp/**", "packages/learner/cpp/**", "packages/clair/cpp/**",
+    paths: [ "firmware/cardenza-gloriarp/**", "packages/learner/cpp/**", "packages/clair/cpp/**", "firmware/shared/**",
              "firmware/cardenza-clair/components/CardenzaHAL", ".github/workflows/cardenza-gloriarp.yml" ]
   workflow_dispatch:
 permissions:

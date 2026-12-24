@@ -4,10 +4,10 @@
 name: cardenza-menagerie
 on:
   push:
-    paths: [ "firmware/cardenza-menagerie/**", "packages/menagerie/cpp/**", "packages/clair/cpp/**",
+    paths: [ "firmware/cardenza-menagerie/**", "packages/menagerie/cpp/**", "packages/clair/cpp/**", "firmware/shared/**",
              "firmware/cardenza-clair/components/CardenzaHAL", ".github/workflows/cardenza-menagerie.yml" ]
   pull_request:
-    paths: [ "firmware/cardenza-menagerie/**", "packages/menagerie/cpp/**", "packages/clair/cpp/**",
+    paths: [ "firmware/cardenza-menagerie/**", "packages/menagerie/cpp/**", "packages/clair/cpp/**", "firmware/shared/**",
              "firmware/cardenza-clair/components/CardenzaHAL", ".github/workflows/cardenza-menagerie.yml" ]
   workflow_dispatch:
 permissions:
