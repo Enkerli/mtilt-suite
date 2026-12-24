@@ -32,6 +32,7 @@ pull request), *Alex* (Alex's own words, with the date), or *not rechecked*
 |---|---|---|
 | **The Swift AUv3 line is parked**: `enkerli-swift`, MelGen and the nine twins. Nothing is built on it; the iPad route is DPF. | 2026-12-13 | Alex; commit 72eb558 |
 | **The JUCE or DPF split per plugin is handled in its own task.** Its first step, extracting `enkerli-dpf` from Twirl, Consort and GloriArp, is under way. LANDSCAPE §9.2 is the draft it starts from. | 2026-12-13 | Alex |
+| **The JUCE pieces move to DPF, one by one.** Flue first (12-24), each on its own branch, merged on Alex's word. | 2026-12-24 | Alex, in the suite review |
 | **Learner is GloriArp** (plugin, page, ids). `@enkerli/learner` stays the engine's name. | 2026-12-12 | Alex; [SUITE_MAP](SUITE_MAP.md) §2 |
 | **The chord channel is a setting, 16 or 1**, on both ends; defaults stay on 16. | 2026-12-12 | Alex; Consort #143, Twirl #141 |
 | **Drums on channel 10** when GloriArp's output is *Auto*; Serpe and the drum-kit pieces should follow. | 2026-12-12 | Alex; SUITE_MAP §8 |
@@ -60,7 +61,7 @@ plugin's own build files on 2026-12-13. Manufacturer is `Enke` throughout.
 | **Suite Workspace** | `apps/workspace`; plugin [workspace-plugin](https://github.com/Enkerli/workspace-plugin) | JUCE | `aumi Wksp` | Steady | `workspace-plugin:CMakeLists.txt#PLUGIN_CODE  Wksp` |
 | **DrawnQurve** | [DrawnQurve](https://github.com/Enkerli/DrawnQurve) | JUCE | `aumi Dqau` | Steady. Its framework waits on a decision (LANDSCAPE §9.2) | `DrawnQurve:CMakeLists.txt#Dqau` |
 | **RND Companion** | [rnd-companion](https://github.com/Enkerli/rnd-companion) | JUCE | `aumi Rndc`; the probe `aumi Rsxp` | Steady | `rnd-companion:CMakeLists.txt#Rndc` |
-| **Flue** | [Flue](https://github.com/Enkerli/Flue) | JUCE | `aumi Flue` | Steady; first in line for DPF once `enkerli-dpf` exists | `Flue:CMakeLists.txt#PLUGIN_CODE  Flue` |
+| **Flue** | `plugins/flue-dpf` (the JUCE build was [Flue](https://github.com/Enkerli/Flue)) | DPF | `aumi Flue` | Moved to DPF 12-24 (Alex: "start converting JUCE to DPF, one-by-one", then "Merge now"): it took over the JUCE build's identity, so saved projects carry over; the installers take it from flue-dpf. Built and tested on Linux, Mac and Windows built by CI; not yet played with a controller or in a host | `plugins/flue-dpf/plugins/Flue/DistrhoPluginInfo.h#DISTRHO_PLUGIN_UNIQUE_ID Flue` |
 | **Vane** | [Vane](https://github.com/Enkerli/Vane) | JUCE | `aumu VAne`; Vane FX `aufx VAfx` | Active, maintenance by choice. Factory presets built 12-06; not all heard | `vane:CMakeLists.txt#"VAne"` |
 | **Cushion** | inside Vane | JUCE | `aufx Cush` | Built; not yet heard | `vane:Cushion/Plugin/Plugin.cmake#Cush` |
 | **mvane yard** | [mvane-yard](https://github.com/Enkerli/mvane-yard) | C firmware | none (FM-1 firmware) | Active; docs at 0.21. Built only by CI | not rechecked |
@@ -117,7 +118,7 @@ ideas from [BACKLOG.md](BACKLOG.md) as they are added.
 | A plugin census across platforms | PLAN_2026-12 | Faded; §2 of this file covers the suite's own | | |
 | Livecoding written by a small model | PLAN_2026-12 | Parked | PLAN_2027 §7.7 | |
 | Twirl as a plugin everywhere, the iPad first | PLAN_2026-12 | Built 12-05; Windows not tried | not rechecked | |
-| CI for every plugin | PLAN_2026-12, PLAN_2027 §7.3 | Built 12-12; Mac zips for all 12 pieces | code | `enkerli-juce:tools/ci-builds#Enkerli/Flue` |
+| CI for every plugin | PLAN_2026-12, PLAN_2027 §7.3 | Built 12-12; Mac zips for all 12 pieces | code | `enkerli-juce:tools/ci-builds#flue-macos` |
 | A suite installer for the Mac | 12-13 | Built; signed and notarized in CI (12-19) | code | `enkerli-juce:.github/workflows/suite-pkg.yml` |
 | A headless Vane LV2 for MODEP on a Pi 5 | PLAN_2026-12 | Parked until the DPF task decides | Alex, 12-13 | |
 | A UX redesign across the suite | PLAN_2026-12 | Open, as landmarks from playtests | not rechecked | |
