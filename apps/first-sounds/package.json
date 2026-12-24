@@ -1,0 +1,12 @@
+{
+  "name": "first-sounds",
+  "version": "0.1.0",
+  "private": true,
+  "description": "First sounds: the suite's first run for the doodler. Touch, draw, hear the way you move pick the sound, keep it, then on to Twirl, ProgGenie and Serpe. A static page with no build step.",
+  "license": "CC0-1.0",
+  "type": "module",
+  "scripts": {
+    "test": "vitest run --root ../.. apps/first-sounds",
+    "serve": "python3 -m http.server 8000"
+  }
+}
