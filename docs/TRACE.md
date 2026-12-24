@@ -216,7 +216,7 @@ not better, 1 failed. A round of 40 pieces takes about half an hour on four core
 5 MB per 40 pieces.
 
 On a machine kept for it, from cron: a checkout outside a folder macOS protects (such as Documents), on a branch
-of its own (`git switch -C trace/rounds origin/trace/real-poly`, then `git push -u origin trace/rounds` once), with
+of its own (`git switch -C trace/rounds origin/main`, then `git push -u origin trace/rounds` once), with
 git able to push for `--push`:
 
 ```sh
