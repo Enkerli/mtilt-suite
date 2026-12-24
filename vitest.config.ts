@@ -21,6 +21,8 @@ export default defineConfig({
       "plugins/gloriarp-dpf/page/**/*.test.ts",
       // The Take Player plugin's page: its side of the shell's messages.
       "plugins/takeplayer-dpf/page/**/*.test.mjs",
+      // Practise's page (the practice partner): its side of the shell's messages, the takes it starts from, the built page.
+      "plugins/practise-dpf/page/**/*.test.mjs",
       // The Take Player's C++ take reader (core/TakeFile.hpp, for the Cardenza) against the pages' readers.
       "plugins/takeplayer-dpf/tests/**/*.test.mjs",
       // Fieldwork's page: its side of the shell's messages.

@@ -1,7 +1,8 @@
 /*
- * The notes coming in, and breath (CC2), for the page's practice space (docs/excerpts/practice-panel.mjs).
+ * The notes coming in, and breath (CC2), for Practise's page (docs/excerpts/practice-panel.mjs). It came from the
+ * Take Player, where Practise began (2026-12-21), when Practise became a piece of its own (2026-12-24).
  *
- * MIDI that comes in still passes through untouched (TakePlayerPlugin::run). Beside that, each note on, note
+ * MIDI that comes in still passes through untouched (PractisePlugin::run). Beside that, each note on, note
  * off and breath controller (CC2, kept with a practice take as Motifs Exchange keeps it) is copied here, stamped with the wall clock in milliseconds (the time of its block plus its frame),
  * so the page can place it on its own clock: performance.timeOrigin + performance.now() is the same clock.
  *
@@ -9,11 +10,11 @@
  * page is closed nobody reads, the ring fills and new notes are dropped, and the page ignores anything older
  * than a moment when it opens. Nothing is allocated on the audio thread.
  *
- * The page hears them as "takePlayerHeard": [[ms, status, data1, data2], ...].
+ * The page hears them as "practiseHeard": [[ms, status, data1, data2], ...].
  */
 
-#ifndef TAKEPLAYER_HEARD_NOTES_HPP_INCLUDED
-#define TAKEPLAYER_HEARD_NOTES_HPP_INCLUDED
+#ifndef PRACTISE_HEARD_NOTES_HPP_INCLUDED
+#define PRACTISE_HEARD_NOTES_HPP_INCLUDED
 
 #include <atomic>
 #include <chrono>
@@ -21,7 +22,7 @@
 #include <cstdio>
 #include <string>
 
-namespace takeplayer {
+namespace practise {
 
 class HeardNotes
 {
@@ -76,6 +77,6 @@ private:
     std::atomic<uint32_t> fWrite { 0 }, fRead { 0 }, fDropped { 0 };
 };
 
-} // namespace takeplayer
+} // namespace practise
 
 #endif
