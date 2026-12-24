@@ -15,10 +15,11 @@ record kept to be accurate, not legal advice.*
   code: Flue, the M-VAVE FM-1 firmware (mvane yard, with its Menagerie firmware)
   and the Cardenza firmwares for Consort and Serpe.
 - **Plugins, apps and firmware also contain other people's code**, each under
-  its own licence. The eleven pieces built with JUCE contain JUCE, which is
-  offered under the AGPLv3 or JUCE's own licence (below). The seven built with
-  DPF contain DPF, which is ISC. Every installer carries a `LICENCES.txt` with
-  the notices that code asks for.
+  its own licence. The ten pieces still built with JUCE use it under the
+  AGPLv3, so each of those builds as a whole is AGPLv3 (below). The nine built
+  with DPF carry no such condition: DPF and the rest of their third-party code
+  only ask that their notices travel with them. Every installer carries a
+  `LICENCES.txt` with those notices.
 - **The open material is public domain or CC0, with evidence.** Sounds, scores
   and recordings come in only after their licence file or page has been read,
   and that record travels with them. Anything else stays private.
@@ -28,11 +29,12 @@ record kept to be accurate, not legal advice.*
 | Piece | Repository | Its own code | Built with |
 |---|---|---|---|
 | Web pages, shared packages, the site, the command line tools | [mtilt-suite](https://github.com/Enkerli/mtilt-suite) | CC0 1.0 (the Exquisite Fingerings page and `packages/rnd`: the Unlicense) | (web) |
-| Consort, GloriArp, Take Player, Fieldwork, Menagerie, Trace | [mtilt-suite](https://github.com/Enkerli/mtilt-suite) `plugins/` | CC0 1.0 | DPF |
+| Consort, GloriArp, Take Player, Practise, Fieldwork, Menagerie, Trace | [mtilt-suite](https://github.com/Enkerli/mtilt-suite) `plugins/` | CC0 1.0 | DPF |
+| Flue | [mtilt-suite](https://github.com/Enkerli/mtilt-suite) `plugins/flue-dpf` | **GPL-3.0** | DPF |
 | Clair (the FM electric piano) | [mtilt-suite](https://github.com/Enkerli/mtilt-suite) `packages/clair` | CC0 1.0 | (inside other pieces) |
 | Twirl (plugin and app) | [twirl-dpf](https://github.com/Enkerli/twirl-dpf) | CC0 1.0 | DPF |
 | Vane, Vane FX, Cushion | [Vane](https://github.com/Enkerli/Vane) | the Unlicense | JUCE |
-| Flue | [Flue](https://github.com/Enkerli/Flue) | **GPL-3.0** | JUCE |
+| Flue's earlier JUCE build | [Flue](https://github.com/Enkerli/Flue) | **GPL-3.0** | JUCE (the installers now use the DPF build) |
 | Progression Studio (ProgGenie as a plugin) | [progression-studio-plugin](https://github.com/Enkerli/progression-studio-plugin) | CC0 1.0 | JUCE |
 | Serpe | [rhythm_pattern_explorer](https://github.com/Enkerli/rhythm_pattern_explorer) | CC0 1.0 | JUCE |
 | PitchFold | [PitchFold](https://github.com/Enkerli/PitchFold) | CC0 1.0 | JUCE |
@@ -61,7 +63,8 @@ the patch panel, MTILTprep and the side quests) each state their own licence.
 - **The Cardenza Consort and Serpe firmwares** copy files from mvane yard's
   core (each firmware's `SOURCE.md` names the commit), so they are GPL-3.0-only
   too.
-- **Flue**'s core in `core/` was copied from mvane yard's core, so it carries
+- **Flue**'s core (`plugins/flue-dpf/core`, and `core/` in the older JUCE
+  Flue repository) was copied from mvane yard's core, so it carries
   the same licence. That code was written for the suite (it is the C version of
   the Breath Router page, which is CC0), so this is a consequence of where the
   copy came from rather than of anyone else's code in it.
@@ -69,30 +72,39 @@ the patch panel, MTILTprep and the side quests) each state their own licence.
 The GPL lets anyone use, change and share these pieces, as long as what they
 share stays under the GPL with its source available.
 
-## Plugins built with JUCE
+## Plugins built with JUCE, for now
 
-Vane, Vane FX, Cushion, Flue, Progression Studio, Serpe, PitchFold, MIDIcurator,
-Suite Workspace, DrawnQurve and RND Companion are built with
-[JUCE](https://juce.com) 9.0.7. Their source is the suite's (public domain, or
-GPL-3.0 for Flue), but the plugins and apps built from it contain JUCE, and
-JUCE 9 is offered under two licences:
+Vane, Vane FX, Cushion, Progression Studio, Serpe, PitchFold, MIDIcurator,
+Suite Workspace, DrawnQurve and RND Companion are still built with
+[JUCE](https://juce.com) 9.0.7. Their own code is public domain, but the
+plugins and apps built from it contain JUCE, and JUCE 9 is offered under two
+licences: the **GNU Affero General Public License version 3** (AGPLv3), or the
+**JUCE licence** ([JUCE 9 End User Licence
+Agreement](https://juce.com/legal/juce-9-licence/)).
 
-- the **GNU Affero General Public License version 3** (AGPLv3), free, which asks
-  that anyone who receives a build can get its complete source, under the same
-  licence;
-- the **JUCE licence** ([JUCE 9 End User Licence
-  Agreement](https://juce.com/legal/juce-9-licence/)), whose free Starter tier
-  covers yearly revenue up to US$20,000, counting donations and sponsorship.
-  It does not allow JUCE to be combined with code under a licence like the GPL
-  (its section 2.3), so Flue can only use the AGPLv3.
+**The suite's builds use JUCE under the AGPLv3.** It asks nothing to be
+accepted, sets no limit on revenue, and is met by what the suite already does:
+the source is public. The JUCE licence would mean accepting JUCE's agreement,
+with its free tier capped at US$20,000 of yearly revenue, donations included.
+What the AGPLv3 means for these ten builds:
 
-**Which one applies to the suite's builds:** not settled yet. Until it is, the
-installers carry both JUCE's licence statement and the AGPLv3 text, and the
-source of every JUCE-built piece is public on GitHub.
+- each build, taken as a whole, can be used, changed and shared under the
+  AGPLv3;
+- whoever passes a build on, changed or not, has to pass on its complete source
+  under the same licence (for these builds: the piece's repository at the commit
+  the build came from, listed in the installer's `LICENCES.txt`, the build
+  files in enkerli-juce, and JUCE itself);
+- the pieces' own code stays public domain wherever it is used apart from JUCE.
 
-The suite is moving its plugins from JUCE to DPF, one at a time
+**The pieces built with DPF are unencumbered.** Consort, GloriArp, Take Player,
+Practise, Fieldwork, Menagerie, Trace, Twirl and Flue contain no JUCE. DPF is
+ISC, and the rest of their third-party code is MIT or Apache-2.0: none of it is
+copyleft, and all it asks is that its notices travel with the build. Their own
+code is public domain, except Flue's (GPL-3.0, above).
+
+The suite is moving its JUCE plugins to DPF, one at a time
 ([DPF_MIGRATION.md](https://github.com/Enkerli/mtilt-suite/blob/main/docs/DPF_MIGRATION.md)).
-Each piece that moves leaves the question behind.
+Each piece that moves leaves the AGPLv3 behind.
 
 ## Other people's code inside the builds
 
@@ -101,7 +113,7 @@ every notice and licence text. In outline:
 
 | What | Licence | In which builds |
 |---|---|---|
-| [JUCE](https://juce.com) 9.0.7 | AGPLv3 or the JUCE licence | the JUCE pieces |
+| [JUCE](https://juce.com) 9.0.7 | used under the AGPLv3 (JUCE also offers its own licence) | the JUCE pieces |
 | What JUCE bundles: zlib, HarfBuzz, SheenBidi, LunaSVG, PlutoVG, libpng, the IJG JPEG library, libwebp, FLAC, Ogg, Vorbis, Opus, the VST3 SDK, LV2, Apple's AudioUnitSDK | zlib, MIT, Apache-2.0, libpng, IJG, BSD-3-Clause, ISC (from JUCE's own list, `JUCE.spdx.json`) | the JUCE pieces |
 | [clap-juce-extensions](https://github.com/free-audio/clap-juce-extensions), with the CLAP SDK | MIT | the JUCE pieces |
 | [DPF](https://github.com/DISTRHO/DPF) and pugl | ISC | the DPF pieces |
@@ -182,8 +194,9 @@ terms don't allow it or haven't been checked:
 
 - **Frankensax**, a build of Vane with a private model pack, and the
   **Silverwood** research behind it, which uses calibration tables that were
-  never published as such. A Frankensax build given to someone else would
-  also raise the JUCE question above.
+  never published as such. Frankensax is built with JUCE, so a Frankensax
+  build given to someone else would have to come with its whole source under
+  the AGPLv3, private pack included.
 - **The score-lines model** trained on Alex's Mac with folk tunes from the
   Nottingham Music Database (no licence stated) and O'Neill's Music of Ireland
   (GPL transcriptions). An open version would leave both out.
