@@ -22,3 +22,6 @@
 [submodule "firmware/cardenza-consort/components/CardenzaHAL"]
 	path = firmware/cardenza-consort/components/CardenzaHAL
 	url = https://github.com/203-Systems/CardenzaHAL
+[submodule "firmware/cardenza-pitchfold/components/CardenzaHAL"]
+	path = firmware/cardenza-pitchfold/components/CardenzaHAL
+	url = https://github.com/203-Systems/CardenzaHAL
