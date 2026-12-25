@@ -1,0 +1,11 @@
+{
+  "about": "Melody and bass lines learned from public-domain material only. This model may be shared.",
+  "source": "OpenScore Lieder (CC0) and the Mutopia Project's CC0 pieces, by composers who died by 1950 (Mutopia also keeps living composers' own CC0 pieces)",
+  "name": "Open lines",
+  "open": true,
+  "material": ["lieder.jsonl", "mutopia.jsonl"],
+  "minutes": 40,
+  "patience": 3000,
+  "hidden": 192,
+  "seed": 1
+}

@@ -1,0 +1,11 @@
+{
+  "about": "Melody and bass lines learned from everything gathered. This model stays on Alex's own computers.",
+  "source": "PDMX (CC BY 4.0), OpenScore Lieder and Mutopia (CC0), O'Neill's (GPL transcriptions), Nottingham (no licence stated)",
+  "name": "Private lines",
+  "open": false,
+  "material": ["lines.jsonl", "lieder.jsonl", "mutopia.jsonl", "folk.jsonl"],
+  "minutes": 40,
+  "patience": 3000,
+  "hidden": 192,
+  "seed": 1
+}
