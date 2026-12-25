@@ -129,6 +129,23 @@ A melody plugin for iPad and Mac (AUv3): type a leadsheet, and Apple’s on-devi
 MIDIcurator
 Collect MIDI clips, hear their chords named, tag and search them, and make variations. Its Suite library panel brings in takes as clips and sends learned styles to GloriArp.
 
+<!-- thread listen -->
+Sounds and pitch, learned by listening
+Bring a recording: hear what was learned from it, play it as a sound, follow its pitch without snapping it to a scale. Public-domain material and your own stay on separate routes.
+flow: **Fieldwork** gathers material and learns playable sound studies → **Menagerie** models a sound into presets on sixteen engines that morph and evolve → **Trace** follows a line's pitch, unquantized, and plays it back on a suite synth
+
+<!-- card fieldwork link=apps/fieldwork/ docs=https://github.com/Enkerli/mtilt-suite/blob/main/docs/FIELDWORK.md runs=web,mac,ipad,linux,windows,cli -->
+Fieldwork
+Gathers material on two routes kept apart: an open one (public domain and CC0 only, each item with its source) and a private one (your takes, ratings and plugin sound). Turns recordings into sound studies you can play, with attack, legato, swell and vibrato, explained in plain words.
+
+<!-- card menagerie link=apps/menagerie/ docs=https://github.com/Enkerli/mtilt-suite/blob/main/docs/MENAGERIE.md runs=web,mac,ipad,linux,windows,cli,fm1 -->
+Menagerie
+Sixteen synth engines behind one set of controls, from FM and additive to Karplus-Strong and wavefolding. Play any engine, model a recording into presets, morph from one engine's preset to another's, breed presets and let them drift. Also a built-in sound source in Vane, a firmware on the FM-1 and an app on the Cardenza.
+
+<!-- card trace link=apps/trace/ docs=https://github.com/Enkerli/mtilt-suite/blob/main/docs/TRACE.md runs=web,mac,ipad,linux,windows,cli -->
+Trace
+Turns a recording of a voice, a bass, a sax or a synth lead into a continuous pitch curve, never rounded to a scale: every scoop, glide and vibrato stays. Saves it as CSV, JSON, MIDI with bends or MPE, plays it on Clair or a suite synth, and keeps it as a take.
+
 <!-- thread meet -->
 Where they meet
 One page where the pieces connect, and one library where what you keep is found again.
