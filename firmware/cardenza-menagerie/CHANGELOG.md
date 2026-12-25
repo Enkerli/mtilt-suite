@@ -2,6 +2,10 @@
 
 `203cli publish` takes a version's release notes from its `## <version>` entry here.
 
+## 0.1.3
+
+- Fixed: the screen and keys could stop answering, with the sound playing on, when a setting changed more than about ten seconds after the one before (with an SD card in, and in the web simulator). The cause is in CardenzaHAL; this version keeps clear of it.
+
 ## 0.1.2
 
 - Fixed: in the web simulator the instrument made no sound and seemed frozen (its audio task found no room to start). The audio tasks now start first; a task that cannot start is reported.

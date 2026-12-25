@@ -2,6 +2,10 @@
 
 `203cli publish` takes a version's release notes from its `## <version>` entry here.
 
+## 0.1.1
+
+- Fixed: the screen and keys could stop answering, with the sound playing on, when a setting changed more than about ten seconds after the one before (with an SD card in, and in the web simulator). The cause is in CardenzaHAL; this version keeps clear of it.
+
 ## 0.1.0
 
 The first version.
