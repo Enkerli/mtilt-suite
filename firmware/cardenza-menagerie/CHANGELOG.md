@@ -2,6 +2,10 @@
 
 `203cli publish` takes a version's release notes from its `## <version>` entry here.
 
+## 0.1.2
+
+- Fixed: in the web simulator the instrument made no sound and seemed frozen (its audio task found no room to start). The audio tasks now start first; a task that cannot start is reported.
+
 ## 0.1.1
 
 - USB audio: the Cardenza shows up on the computer as an audio device. Record what it plays straight into a DAW, and play the computer's sound through its speaker. The title line says USB AUDIO while a stream runs.
