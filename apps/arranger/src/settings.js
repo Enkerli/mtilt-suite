@@ -8,8 +8,9 @@
  * kept on the device only. The setups of earlier versions become profiles
  * (profiles.js); loadSetups stays to read them once.
  */
-import { SECTIONS, DEFAULT_PERFORM, DEFAULT_VIBRATO, ROLE_MODES, sanitizeRoles, SPICE_IDS, COLOUR_IDS, colourAmounts, spiceAmounts, tensionPlain } from "@enkerli/arrange";
+import { SECTIONS, DEFAULT_PERFORM, DEFAULT_VIBRATO, ROLES, ROLE_MODES, sanitizeRoles, SPICE_IDS, COLOUR_IDS, colourAmounts, spiceAmounts, tensionPlain } from "@enkerli/arrange";
 import { TUNINGS } from "./audio.js";
+import { sanitizeOwnRoles } from "./roles.js";
 
 /** What the Section layer can be: a section to voice the melody for, or lines written against it. */
 export const SECTION_IDS = ["sax-soli", "barbershop", "satb", "counter-below", "counter-above", "counter-two", "counter-custom"];
@@ -80,6 +81,7 @@ export const DEFAULT_SETTINGS = Object.freeze({
   leaveOut: {},           // { [sectionId]: [partId, …] }: parts left out (saxes only)
   counter: { lines: [{ position: "above" }, { position: "below" }], beam: 96 },
   roles: {},              // { [sectionId]: { [partId]: role } }: what a part does with its notes (voiced when absent)
+  ownRoles: [],           // roles opened from files (roles.js), kept whole so a session can be played anywhere
   roleScale: "key",       // the scale diatonic roles move in: "key" (the chords' major or minor) or a mode on the tonic
   // The shape controls (docs/ARRANGING_SPEC.md §2.5): tension (0.5 = as the taste has it), and space,
   // independence from the melody's motion and holds (0 = off). Sections and quartets; not counterlines.
@@ -138,6 +140,7 @@ export function sanitizeSettings(s, legacy = null) {
   const section = pick(s.section, lg.sectionId), busy = pick(s.busy, lg.busy), pad = pick(s.pad, lg.withPad);
   const tuning = pick(s.tuning, lg.tuning), language = pick(s.language, lg.hStyle);
   // "Harmony in the parts" (auto, plain, jazz) is now a spelling override; auto follows tension.
+  const ownRoles = sanitizeOwnRoles(s.ownRoles);
   const spelling = v.spelling ?? { auto: "follow", plain: "triads", jazz: "rich" }[v.plain];
   return {
     profile: typeof s.profile === "string" ? s.profile.slice(0, 80) : "",
@@ -147,7 +150,8 @@ export function sanitizeSettings(s, legacy = null) {
     pad: pad !== false,
     chordChannel: s.chordChannel === 1 ? 1 : 16,
     tuning: TUNINGS[tuning] ? tuning : d.tuning,
-    roles: sanitizeRoles(s.roles),
+    roles: sanitizeRoles(s.roles, [...ROLES, ...ownRoles.map((r) => r.id)]),
+    ownRoles,
     mutes: sanitizeMutes(s.mutes),
     shape: {
       tension: num(s.shape?.tension, 0, 1, 0.5), space: num(s.shape?.space, 0, 1, 0),
@@ -320,7 +324,7 @@ export function snapTick(tick, grid, tpb) {
 
 // ── What a change of settings did, in words (the undo buttons and the status line: UX test P1.4) ──
 const SETTING_WORDS = {
-  profile: "Profile", language: "Language", section: "Section", busy: "Busier lines", pad: "Chords under it", chordChannel: "Chord channel", tuning: "Tuning",
+  profile: "Profile", language: "Language", section: "Section", busy: "Busier lines", pad: "Chords under it", chordChannel: "Chord channel", tuning: "Tuning", ownRoles: "Your roles",
   "shape.tension": "Tension", "shape.space": "Rests", "shape.independence": "Move against the melody", "shape.holds": "Held notes",
   "shape.planing": "Planing", "voicing.smooth": "Smooth lines", "voicing.spelling": "Chord spelling", "perform.on": "Played",
   "perform.swing": "Swing", "perform.lilt": "Lilt",
@@ -332,7 +336,7 @@ const flat = (o, pre = "", out = {}) => {
   }
   return out;
 };
-const said = (v) => (v === undefined || v === false || v === "" ? "off" : v === true ? "on" : typeof v === "number" ? (Number.isInteger(v) ? String(v) : v.toFixed(2)) : Array.isArray(v) ? v.join(", ") || "none" : String(v));
+const said = (v) => (v === undefined || v === false || v === "" ? "off" : v === true ? "on" : typeof v === "number" ? (Number.isInteger(v) ? String(v) : v.toFixed(2)) : Array.isArray(v) ? v.map((x) => x?.name ?? x).join(", ") || "none" : String(v));
 const settingName = (p) => SETTING_WORDS[p]
   ?? (p.startsWith("chordColours.") ? `Colour ${p.slice(13)}` : p.startsWith("spices.") ? `Spice ${p.slice(7)}`
     : p.startsWith("mutes.") ? `Mute ${p.split(".").pop()}` : p.split(".").pop());

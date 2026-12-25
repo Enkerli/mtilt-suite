@@ -10,13 +10,14 @@
 import React, { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
-  SECTIONS, sectionStyle, leadIndex, ROLES, ROLE_WORDS, ROLE_LIBRARY, ROLE_MODES, FEELS, SPICES, CHORD_COLOURS, AMOUNT_STOPS, tensionZone, TENSION_WORDS,
+  SECTIONS, sectionStyle, leadIndex, ROLE_LIBRARY, ROLE_MODES, FEELS, SPICES, CHORD_COLOURS, AMOUNT_STOPS, tensionZone, TENSION_WORDS,
 } from "@enkerli/arrange";
 import { noteName, PART_COLORS } from "./Grid.jsx";
 import { TECHNIQUE_CHOICES, FORM_CHOICES, RHYTHM_CHOICES, SWING_PRESETS, DEFAULT_SETTINGS, LANGUAGES, SPELLINGS } from "./settings.js";
 import { AMOUNT_WORDS } from "./layers.js";
 import { LAYER_ORDER, LAYER_TITLES, listWords } from "./profile-words.js";
 import { TUNINGS } from "./audio.js";
+import { roleById, roleName } from "./roles.js";
 
 const pct = (x) => `${Math.round(x * 100)}%`;
 const amountOff = (x) => (x === 0 ? "off" : pct(x));
@@ -243,9 +244,41 @@ export function HarmonyLayer({ settings, edit, edits, notes, reach, offer, layer
 
 const SCALE_MODES = ROLE_MODES.filter((m) => m !== "major" && m !== "minor");
 
-export function SectionLayer({ settings, edit, sectionId, lines, section, partNames, partStates, onPartState, tonic, mode, layer, synthv }) {
+/** Roles as files (roles.js): open one, save any (a shipped one is a good start), take one of yours away. */
+function RoleFiles({ own, edit, openButton, onSave, lesson }) {
+  const [id, setId] = useState("walking");
+  const picked = roleById(id, own) ?? ROLE_LIBRARY[0];
+  const mine = own.some((r) => r.id === picked.id);
+  return (
+    <fieldset className="ar-fieldset ar-role-files">
+      <legend>Roles as files</legend>
+      <p className="ar-note">
+        A role is a small text file: when a part plays, for how long, and which notes. Save one, change it in any text
+        editor, then open it here.{lesson && <> New to this? <a href={lesson}>Write a role</a>, a short lesson.</>}
+      </p>
+      <div className="ar-row">
+        {openButton}
+        <label className="ar-field"><span>Role</span>
+          <select className="es-control" value={picked.id} onChange={(e) => setId(e.target.value)}>
+            {ROLE_LIBRARY.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
+            {own.length > 0 && <optgroup label="Your roles">{own.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}</optgroup>}
+          </select>
+        </label>
+        <button type="button" className="es-btn es-small" onClick={() => onSave(picked)}>Save as a file</button>
+        {mine && (
+          <button type="button" className="es-btn es-small" title="Parts playing it go back to being voiced with the melody. Undo brings it back."
+            onClick={() => edit((s) => { s.ownRoles = s.ownRoles.filter((r) => r.id !== picked.id); })}>Take it away</button>
+        )}
+      </div>
+      {picked.about && <p className="ar-note">{picked.about}</p>}
+    </fieldset>
+  );
+}
+
+export function SectionLayer({ settings, edit, sectionId, lines, section, partNames, partStates, onPartState, tonic, mode, layer, synthv, roleFiles }) {
   const texture = TEXTURES[sectionId];
   const roles = settings.roles[sectionId] ?? {};
+  const own = settings.ownRoles;
   const out = new Set(settings.leaveOut[sectionId] ?? []);
   const style = lines ? null : sectionStyle(SECTIONS[sectionId]);
   const parts = lines ? partNames.map((name) => ({ id: name, name })) : SECTIONS[sectionId];
@@ -254,12 +287,12 @@ export function SectionLayer({ settings, edit, sectionId, lines, section, partNa
     const m = { ...(s.roles[sectionId] ?? {}) };
     if (r === "voiced") delete m[p.id]; else m[p.id] = r;
     if (Object.keys(m).length) s.roles[sectionId] = m; else delete s.roles[sectionId];
-    const feel = ROLE_LIBRARY.find((x) => x.id === r)?.feel;
+    const feel = roleById(r, own)?.feel;
     if (feel) applyFeel(s, feel); // a role that names a feel brings it (the turlutte roles)
   });
   const soloing = Object.values(partStates).includes("solo");
   const heardWords = Object.entries(partStates).map(([n, st]) => `${n} ${st === "mute" ? "muted" : "soloed"}`);
-  const roleWords = parts.filter((p, i) => i !== li && roles[p.id]).map((p) => `${p.name}: ${ROLE_WORDS[roles[p.id]]}`);
+  const roleWords = parts.filter((p, i) => i !== li && roles[p.id]).map((p) => `${p.name}: ${roleName(roles[p.id], own)}`);
   const summary = [texture.label, lines && (settings.busy === "triplets" ? "triplet eighths" : settings.busy ? "eighths" : "quarters"),
     ...roleWords, ...heardWords, out.size ? `${out.size} sitting out` : ""].filter(Boolean).join(" · ");
   const ranges = settings.ranges[sectionId] ?? {};
@@ -277,6 +310,7 @@ export function SectionLayer({ settings, edit, sectionId, lines, section, partNa
               </select>
             </label>
           )}
+          {!lines && roleFiles && <RoleFiles own={own} edit={edit} {...roleFiles} />}
           {!lines && (
             <fieldset className="ar-fieldset">
               <legend>Comfortable ranges (sounding)</legend>
@@ -343,8 +377,13 @@ export function SectionLayer({ settings, edit, sectionId, lines, section, partNa
               <span className="ar-part-name">{name}</span>
               {i === li ? <span className="ar-note ar-part-role">melody</span> : lines ? <span className="ar-note ar-part-role">a line</span> : (
                 <select className="es-control ar-part-role" aria-label={`${name}'s role`} value={roles[p.id] ?? "voiced"}
-                  title={ROLE_LIBRARY.find((r) => r.id === (roles[p.id] ?? "voiced"))?.about} onChange={(e) => setRole(p, e.target.value)}>
-                  {ROLES.map((r) => <option key={r} value={r} title={ROLE_LIBRARY.find((x) => x.id === r)?.about}>{ROLE_WORDS[r]}</option>)}
+                  title={roleById(roles[p.id] ?? "voiced", own)?.about} onChange={(e) => setRole(p, e.target.value)}>
+                  {ROLE_LIBRARY.map((r) => <option key={r.id} value={r.id} title={r.about}>{r.name}</option>)}
+                  {own.length > 0 && (
+                    <optgroup label="Your roles">
+                      {own.map((r) => <option key={r.id} value={r.id} title={r.about}>{r.name}</option>)}
+                    </optgroup>
+                  )}
                 </select>
               )}
               {style === "soli" && i !== li && (

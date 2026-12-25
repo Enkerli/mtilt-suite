@@ -56,6 +56,7 @@ import {
   settingsChange,
 } from "./settings.js";
 import { LAYER_IDS, layerOf, withLayer, stable } from "./layers.js";
+import { MAX_OWN_ROLES, looksLikeRole, readRoleText, roleFileName, roleFileText, roleInHash, withOwnRole } from "./roles.js";
 import {
   BUILT_IN, mergeProfiles, applyProfile, changedLayers, profileOf, profileFile, readProfile, loadProfiles, saveProfiles,
   setupToProfile, PROFILE_EXT,
@@ -440,8 +441,9 @@ export default function App() {
     ? aVersions.map((v) => (v.stale ? v : { ...v, result: applyRoles(v.result, roleMap, {
       frames, ticksPerBeat: TPB, beatsPerBar: bars.barTicks / TPB,
       key: { tonicPc: Math.max(0, TONICS.indexOf(tonic)), mode: settings.roleScale === "key" ? mode : settings.roleScale },
+      extra: settings.ownRoles,
     }) }))
-    : aVersions), [aVersions, roleMap, frames, bars.barTicks, tonic, mode, settings.roleScale]);
+    : aVersions), [aVersions, roleMap, frames, bars.barTicks, tonic, mode, settings.roleScale, settings.ownRoles]);
   /** Then each version's own edits by chord (ChordEditor, edits.ts): heard, shown, saved and exported. */
   const shown = useMemo(() => roled.map((v) => (v.edits?.length ? { ...v, result: applyEdits(v.result, v.edits) } : v)), [roled]);
   const [editing, setEditing] = useState(null);
@@ -918,10 +920,36 @@ export default function App() {
 
   /** A line kept in the suite library (an item file, .json): its notes as the melody, its chords as the bars. */
   async function openItemFile(file) {
-    const got = readLibraryItem(await file.text(), { ticksPerBeat: TPB });
+    const text = await file.text();
+    if (looksLikeRole(text)) { takeRole(text, file.name); return; }
+    const got = readLibraryItem(text, { ticksPerBeat: TPB });
     if (!got) { say(`${file.name} isn't something Consort opens from the suite library (lines kept by GloriArp and the other pieces, ProgGenie's progressions and its taste).`); return; }
     takeLibraryItem(got, file.name);
   }
+
+  /** A role file (roles.js, docs/ROLES.md): checked, then on offer to every part, and kept with the session. */
+  function takeRole(text, from) {
+    const got = readRoleText(text);
+    if (!got.ok) { say(`${from}: ${got.message}`); return; }
+    const put = withOwnRole(settings.ownRoles, got.role);
+    if (put.full) { say(`${from}: this session already has ${MAX_OWN_ROLES} roles of yours. Take one away first (Section, More).`); return; }
+    edit((s) => { s.ownRoles = withOwnRole(s.ownRoles, got.role).list; });
+    say(`${put.replaced ? "Changed" : "Opened"}: the role ${put.role.name}. ${put.replaced ? "Parts that play it have the new version." : "Give it to a part in Section, under Your roles."}`);
+  }
+  // A role handed over by the "Write a role" lesson, in the address; taken once, so a reload doesn't take it again.
+  const takeRoleRef = useRef(null);
+  takeRoleRef.current = takeRole;
+  useEffect(() => {
+    const take = () => {
+      const text = roleInHash(window.location.hash);
+      if (text === null) return;
+      window.history.replaceState(null, "", window.location.pathname + window.location.search);
+      takeRoleRef.current(text, "The role from the lesson");
+    };
+    take();
+    window.addEventListener("hashchange", take);
+    return () => window.removeEventListener("hashchange", take);
+  }, []);
 
   /** What an item from the suite library becomes: a line is the melody, a progression the bars, a taste weighs made-up chords. */
   function takeLibraryItem(got, title) {
@@ -1414,7 +1442,7 @@ export default function App() {
   };
 
   // Each version in words and meters (§6.2, §7.1): from the arrangement as voiced, with the roles its parts play.
-  const roleWords = roleLines(section, settings.roles[sectionId]);
+  const roleWords = roleLines(section, settings.roles[sectionId], settings.ownRoles);
   const cards = useMemo(() => {
     const cs = aVersions.map((v, i) => {
       if (lines || !frames.length) return { headline: v.lean, shape: null };
@@ -1736,7 +1764,13 @@ export default function App() {
       <HarmonyLayer settings={settings} edit={edit} edits={parsed.edits ?? []} notes={parsed.notes ?? []} reach={reach} offer={offer} layer={layerProps("harmony")} />
       <SectionLayer settings={settings} edit={edit} sectionId={sectionId} lines={lines} section={section} partNames={partNames}
         partStates={partStates} onPartState={setPartState} tonic={tonic} mode={mode} layer={layerProps("section")}
-        synthv={<SynthVVoices parts={partNames} synthv={settings.synthv} edit={edit} voices={SYNTHV_VOICES} />} />
+        synthv={<SynthVVoices parts={partNames} synthv={settings.synthv} edit={edit} voices={SYNTHV_VOICES} />}
+        roleFiles={{
+          openButton: <FileButton label="Open a role…" accept=".json,application/json" patterns="*.json" small
+            onFile={async (f) => takeRole(await f.text(), f.name)} />,
+          onSave: (r) => { save(roleFileName(r), roleFileText(r), "application/json"); say(`Saved ${roleFileName(r)}. Change it in a text editor, then open it here.`); },
+          lesson: inPlugin ? null : "../write-a-role/",
+        }} />
       <TextureLayer settings={settings} edit={edit} sectionId={sectionId} lines={lines} effect={textureEffect} layer={layerProps("texture")} />
       <FeelLayer settings={settings} edit={edit} midi={inPlugin || !!midiOut} inPlugin={inPlugin} bpm={bpm} onBpm={setBpm}
         singer={melody?.some((n) => n.detune !== undefined || n.sung)} readings={readings} layer={layerProps("feel")} />
