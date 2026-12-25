@@ -701,6 +701,25 @@ extern "C" void app_main()
     g_frame = static_cast<uint16_t*>(heap_caps_aligned_alloc(4, Display::WIDTH * Display::HEIGHT * 2, MALLOC_CAP_SPIRAM));
     if (g_frame == nullptr) g_frame = static_cast<uint16_t*>(heap_caps_malloc(Display::WIDTH * Display::HEIGHT * 2, MALLOC_CAP_8BIT));
 
+    // The audio tasks first, while internal RAM is free: their stacks must be there, and the engines' many small
+    // allocations, which come next, can spill into PSRAM when it runs out (the simulator has less internal RAM
+    // than the board, and there the engines used to leave no room for the audio task's stack: no sound at all).
+    // Until MakeSound below hands them a sound, they play silence.
+    g_events = xQueueCreate(64, sizeof(Event));
+    g_retired = xQueueCreate(4, sizeof(Sound*));
+    bool audio = report.audio;
+    if (audio) audio = i2s_channel_enable(Audio::GetTxChannel()) == ESP_OK;
+    if (audio)
+    {
+        const bool partner = xTaskCreatePinnedToCore(PartnerTask, "menagerie-partner", 6144, nullptr, 10, &g_partnerTask, 0) == pdPASS;
+        if (!partner) g_partnerTask = nullptr;   // a sound then plays on one core
+        if (xTaskCreatePinnedToCore(AudioTask, "menagerie-audio", 8192, nullptr, 10, &g_audioTask, 1) != pdPASS)
+            ESP_LOGE(kTag, "no RAM for the audio task: no sound (internal RAM free: %u bytes)",
+                     static_cast<unsigned>(heap_caps_get_free_size(MALLOC_CAP_INTERNAL)));
+        if (!partner) ESP_LOGW(kTag, "no RAM for the partner task: every voice on core 1");
+    }
+    else ESP_LOGE(kTag, "no audio output: the keys and the screen go on without sound");
+
     // The engines, and what they build once (the wavetables, the made-here sample), here, before any sound.
     mg::useBorrowed();
     for (int e = 0; e < mg::kEngineCount; ++e)
@@ -712,19 +731,8 @@ extern "C" void app_main()
     State state;
     Load(state);
 
-    g_events = xQueueCreate(64, sizeof(Event));
-    g_retired = xQueueCreate(4, sizeof(Sound*));
     MakeSound(state);
     if (state.drift) Send(kDrift, 1);
-
-    bool audio = report.audio;
-    if (audio) audio = i2s_channel_enable(Audio::GetTxChannel()) == ESP_OK;
-    if (audio)
-    {
-        xTaskCreatePinnedToCore(PartnerTask, "menagerie-partner", 6144, nullptr, 10, &g_partnerTask, 0);
-        xTaskCreatePinnedToCore(AudioTask, "menagerie-audio", 8192, nullptr, 10, &g_audioTask, 1);
-    }
-    else ESP_LOGE(kTag, "no audio output: the keys and the screen go on without sound");
 
     ESP_LOGI(kTag, "%s %s ready: %s, %s, %d voices", app->project_name, app->version, state.info().name,
              state.info().presetCount ? state.info().presets[state.preset].name : "defaults", VoicesFor(state.engine()));
