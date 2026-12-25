@@ -29,6 +29,7 @@ on it is written in [site.md](site.md) and built with `npm run build-site`.*
 | [BACKLOG.md](BACKLOG.md) | Alex's ideas, not yet planned |
 | [TAKES_NEXT.md](TAKES_NEXT.md) | The take system's next phases, curation, and consent for the model |
 | [PLAN_2027.md](PLAN_2027.md) | The plan for 2027 |
+| [LOCAL_FIRST.md](LOCAL_FIRST.md) | Working locally with as little model usage as possible: what runs offline, what to convert, training, lessons |
 | [LANDSCAPE_2026-12.md](LANDSCAPE_2026-12.md) | All 40 repositories, mapped |
 | [handoff/STATE_OF_PLAY.md](handoff/STATE_OF_PLAY.md) | Branches with unmerged work, for sessions on Alex's Mac |
 
