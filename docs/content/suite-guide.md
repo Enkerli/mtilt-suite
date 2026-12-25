@@ -490,5 +490,6 @@ you, that's a bug worth reporting, not a fact of life.
 *Words this guide introduced — chord, chord progression, MIDI, MIDI
 file, DAW, plugin, standalone, bus, groove, pattern/onset, scale — live
 in the [glossary](https://github.com/Enkerli/mtilt-suite/blob/main/docs/GLOSSARY.md) with the suite's more technical
-vocabulary. Everything in the suite is Public Domain: use it, change it,
-share it, no permission needed.*
+vocabulary. The suite's own code is Public Domain: use it, change it,
+share it, no permission needed. Flue and a few firmwares are GPL-3.0, and
+[Licences](doc.html?p=licences) has the rest.*

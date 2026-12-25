@@ -1,7 +1,7 @@
 # MTILT Suite
 
-Monorepo for the MTILT Suite: a family of Public Domain tools for
-playing *with* music. It holds the shared packages, the source of every
+Monorepo for the MTILT Suite: a family of tools for playing *with* music,
+most of it public domain. It holds the shared packages, the source of every
 webapp, and the showcase site.
 
 **Use the tools:** <https://enkerli.github.io/mtilt-suite/>. Every app runs
@@ -78,7 +78,16 @@ The ones the rest stand on:
   the JUCE WebView bridge is the portable MIDI path.
 - **All site copy lives in [`docs/site.md`](docs/site.md)**; `npm run
   build-site` regenerates the pages from it.
-- Licensing: CC0-1.0 throughout this repo.
+- Licensing: this repository's own code is CC0-1.0 ([LICENSE](LICENSE)), with
+  a few exceptions, each stated where it is: `plugins/flue-dpf`,
+  `firmware/cardenza-consort` and `firmware/cardenza-serpe` (GPL-3.0-only,
+  from mvane yard's core),
+  `firmware/cardenza-vane` and `firmware/cardenza-cushion` (the Unlicense, as
+  Vane), plus the Unlicense for `apps/exquisite-fingerings` and `packages/rnd`.
+  Bundled third-party code keeps its own licence (`packages/webmidi`, the
+  fonts, `docs/vendor`), and so do the DPF and clap-wrapper code the plugins
+  are built with (permissive licences only: no JUCE here). [docs/LICENCES.md](docs/LICENCES.md) covers every licence in
+  the suite, the public-domain material it uses and what stays private.
 
 ## Develop
 

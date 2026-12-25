@@ -13,7 +13,7 @@
 
 <!-- meta -->
 title: MTILT — Music Tech: Inclusive Learning & Teaching
-description: Public Domain tools for playing with music: breath and wind controllers, gestures you draw, takes you keep after the fact, rhythm, chords to a full section, and a workspace where they meet. Webapps, plugins for macOS, iPadOS, Linux and Windows, and a firmware for a small synth.
+description: Free tools for playing with music, most of them public domain: breath and wind controllers, gestures you draw, takes you keep after the fact, rhythm, chords to a full section, and a workspace where they meet. Webapps, plugins for macOS, iPadOS, Linux and Windows, and a firmware for a small synth.
 
 <!-- nav -->
 brand: MTILT
@@ -29,7 +29,7 @@ link: GitHub -> https://github.com/Enkerli/mtilt-suite
 
 <!-- hero -->
 eyebrow: MTILT · Music Tech: Inclusive Learning & Teaching
-heading: Play **with** music using Public Domain tools. Explore breath, gesture, rhythms, chords, tunings, and expressive sounds
+heading: Play **with** music using free, open tools. Explore breath, gesture, rhythms, chords, tunings, and expressive sounds
 cta: [New here? Make your first sounds →](apps/first-sounds/) primary
 cta: [Read the story](doc.html?p=the-story)
 cta: [Browse the tools](#wind)
@@ -38,7 +38,7 @@ cta: [Apps for the Cardenza](cardenza.html)
 
 Playing *with* music is a unique experience. It’s about trying things, listening in new ways, noticing what you can’t really describe.
 MTILT starts from what you hear and do, and explains after. It doesn’t take staff notation as the shape of music, or the piano keyboard as the shape of pitch.
-The tools below work together in threads, and since all of them are in the Public Domain, you’re free to do **whatever you want** with them.
+The tools below work together in threads. Their own code is in the Public Domain, so you’re free to do **whatever you want** with it. Flue and a few firmwares are under the GPL, and the plugins also hold other people’s code under its own licences: [Licences](doc.html?p=licences) has the details.
 
 <!-- thread wind -->
 Breath and wind
@@ -231,6 +231,10 @@ A plain-language tour of the whole family — what it is and how the pieces fit 
 Where Each Tool Runs
 Browser, Mac, iPad, Linux, Windows, the Workspace, the command line: one table, piece by piece, with the gaps named.
 
+<!-- doclink licences page=licences -->
+Licences
+What each piece's licence is, the other people's code inside the plugins, and the public-domain sounds and scores the suite uses.
+
 <!-- doclink library-guide page=library-guide -->
 The Shared Library
 Takes, progressions and styles kept in one place every piece can read: where it is, what is private, how to tidy it.
@@ -360,7 +364,7 @@ fr: Prises | Ce que vous avez gardé avec la suite, rejoué sur l’appareil.
 **Where things run.** Cards marked “Open app” are live builds served from this site, built from source in the [mtilt-suite repo](https://github.com/Enkerli/mtilt-suite) on every change; most plugins show the same page. The MIDI ones need Chrome or Edge, and most don’t work in a browser on iPad (Twirl does). Each card says where else a piece runs; [Where each tool runs](doc.html?p=platforms) has the whole table. Nothing here has an account or a server: everything works offline once installed.
 
 <!-- footer -->
-MTILT · All these tools are Public Domain. ProgGenie uses transition statistics derived from the Impro-Visor imaginary-book corpus (GPL) without publishing the leadsheets. · [github.com/Enkerli/mtilt-suite](https://github.com/Enkerli/mtilt-suite)
+MTILT · The tools’ own code is Public Domain, except Flue and a few firmwares (GPL-3.0); the plugins also hold other people’s code under its own licences ([Licences](doc.html?p=licences)). ProgGenie uses transition statistics derived from the Impro-Visor imaginary-book corpus (GPL) without publishing the leadsheets. · [github.com/Enkerli/mtilt-suite](https://github.com/Enkerli/mtilt-suite)
 
 <!-- page the-story -->
 
@@ -1191,8 +1195,9 @@ you, that's a bug worth reporting, not a fact of life.
 *Words this guide introduced — chord, chord progression, MIDI, MIDI
 file, DAW, plugin, standalone, bus, groove, pattern/onset, scale — live
 in the [glossary](https://github.com/Enkerli/mtilt-suite/blob/main/docs/GLOSSARY.md) with the suite's more technical
-vocabulary. Everything in the suite is Public Domain: use it, change it,
-share it, no permission needed.*
+vocabulary. The suite's own code is Public Domain: use it, change it,
+share it, no permission needed. Flue and a few firmwares are GPL-3.0, and
+[Licences](doc.html?p=licences) has the rest.*
 
 <!-- page control-plane -->
 
@@ -1624,6 +1629,8 @@ The plugin runs a **validation ladder** on every change (from the plugin repo):
 <!-- page big-bets src=BIG_BETS.md -->
 
 <!-- page platforms src=PLATFORMS.md -->
+
+<!-- page licences src=LICENCES.md -->
 
 <!-- page library-guide src=LIBRARY_GUIDE.md -->
 
