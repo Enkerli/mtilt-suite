@@ -47,6 +47,7 @@
 #include "TakeFile.hpp"
 #include "audio.h"
 #include "font5x7.h"
+#include "CardTask.hpp"
 
 extern const uint8_t kBuiltinStart[] asm("_binary_builtin_takes_bin_start");
 extern const uint8_t kBuiltinEnd[] asm("_binary_builtin_takes_bin_end");
@@ -738,6 +739,7 @@ extern "C" void app_main()
                      static_cast<unsigned>(heap_caps_get_free_size(MALLOC_CAP_INTERNAL) / 1024),
                      static_cast<unsigned>(heap_caps_get_free_size(MALLOC_CAP_SPIRAM) / 1024));
         }
+        cardenza::KeepCardTaskAwake();   // around CardenzaHAL's card task freeze (firmware/shared/CardTask.hpp)
         pacer.Wait();
     }
 }

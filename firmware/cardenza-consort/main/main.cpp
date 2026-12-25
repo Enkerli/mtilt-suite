@@ -52,6 +52,7 @@
 #include "Consort.hpp"
 #include "font5x7.h"
 #include "UsbAudio.hpp"
+#include "CardTask.hpp"
 
 namespace {
 
@@ -757,6 +758,7 @@ extern "C" void app_main()
                      g_peakLoadPermille.load() / 10, g_peakLoadPermille.load() % 10, g_voices.load());
             g_peakLoadPermille.store(0);
         }
+        cardenza::KeepCardTaskAwake();   // around CardenzaHAL's card task freeze (firmware/shared/CardTask.hpp)
         pacer.Wait();
     }
 }

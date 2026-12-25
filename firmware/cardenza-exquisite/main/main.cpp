@@ -43,6 +43,7 @@
 #include "Learner.hpp"
 #include "audio.h"
 #include "font5x7.h"
+#include "CardTask.hpp"
 
 namespace {
 
@@ -673,6 +674,7 @@ extern "C" void app_main()
                      static_cast<unsigned>(heap_caps_get_free_size(MALLOC_CAP_INTERNAL) / 1024),
                      static_cast<unsigned>(heap_caps_get_free_size(MALLOC_CAP_SPIRAM) / 1024));
         }
+        cardenza::KeepCardTaskAwake();   // around CardenzaHAL's card task freeze (firmware/shared/CardTask.hpp)
         pacer.Wait();
     }
 }

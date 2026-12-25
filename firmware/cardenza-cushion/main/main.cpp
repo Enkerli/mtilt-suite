@@ -47,6 +47,7 @@
 #include "Cushion.hpp"
 #include "audio.h"
 #include "font5x7.h"
+#include "CardTask.hpp"
 
 namespace {
 
@@ -436,6 +437,7 @@ void UiTask(void* arg)
             sound::g_tailOverruns.store(0);
             sound::g_worstBeginUs.store(0);
         }
+        cardenza::KeepCardTaskAwake();   // around CardenzaHAL's card task freeze (firmware/shared/CardTask.hpp)
         pacer.Wait();
     }
 }
