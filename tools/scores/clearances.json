@@ -1,0 +1,34 @@
+{
+  "about": "What may teach the open model. A source or a single piece counts as cleared only when it is listed here with its licence (CC0-1.0, PDM-1.0 or public-domain), the evidence for it, who decided and when. This file is public: name a private piece here only once it may be known.",
+  "sources": {
+    "lieder": {
+      "licence": "CC0-1.0",
+      "evidence": "LICENSE.txt of github.com/OpenScore/Lieder; lieder.py keeps composers who died by 1950",
+      "by": "Alex", "on": "2026-12-24"
+    },
+    "mutopia": {
+      "licence": "CC0-1.0",
+      "evidence": "The licence line in each piece's own LilyPond header, kept piece by piece in mutopia.csv; mutopia.py leaves out every other licence",
+      "by": "Alex", "on": "2026-12-24"
+    }
+  },
+  "pieces": [],
+  "notCleared": {
+    "pdmx": {
+      "why": "The music is public domain, but the dataset is CC BY 4.0.",
+      "ways": "Find the same work in a public-domain or CC0 edition (Mutopia, OpenScore) and train on that; or clear single pieces whose own page shows CC0 or the Public Domain Mark; or decide that the open model accepts CC BY with credit."
+    },
+    "oneills": {
+      "why": "The tunes are old, but these transcriptions are GPL.",
+      "ways": "Ask the O'Neill's Project's transcribers for a CC0 dedication; or transcribe the tunes again from the printed 1903 book."
+    },
+    "nottingham": {
+      "why": "No licence is stated, and some of the tunes are recent.",
+      "ways": "Ask the collection's keepers; or find the older tunes in a public-domain book."
+    },
+    "takes": {
+      "why": "Playing is private until everyone heard in it says otherwise.",
+      "ways": "Everyone who plays in the take agrees to CC0, and the tune is their own or in the public domain. Then clear it as a single piece."
+    }
+  }
+}

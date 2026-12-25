@@ -7,6 +7,8 @@ Train the suite's two line models from recipes, on any computer, offline.
     python tools/training/kit.py train open-lines          the full run; it stops by itself
     python tools/training/kit.py runs                      every run so far, side by side
     python tools/training/kit.py sources <run> [word]      the pieces a run learned from
+    python tools/training/kit.py opening <run>             what keeps a private run from being open, and the ways out
+    python tools/training/kit.py opening <run> recipe      write the open version of its recipe
     python tools/training/kit.py pack [file.zip]           the material, to carry to another computer
     python tools/training/kit.py unpack <file.zip>         put it in place there, checked
 
@@ -31,6 +33,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 RECIPES = Path(__file__).resolve().parent / "recipes"
 DATA = Path(os.environ.get("MTILT_MATERIAL", ROOT / "build/scores"))
+sys.path.insert(0, str(ROOT / "tools/scores"))
+import clearances  # noqa: E402
 RUNS = Path(os.environ.get("MTILT_RUNS", ROOT / "build/training"))
 TRAIN = ROOT / "tools/scores/train.py"
 FIELDS = {"about": str, "source": str, "name": str, "open": bool, "material": list, "minutes": (int, float),
@@ -155,6 +159,43 @@ def sources(run: str, word: str = "") -> None:
     print(f"{sum(x['use'] == 'held out' for x in rows)} more lines were held out to test it. Add a word to search, such as a composer.")
 
 
+def opening(run: str, write: bool = False) -> None:
+    """A private model never becomes open: an open one is trained from the part of its material that is cleared."""
+    p = RUNS / run / "model.sources.jsonl"
+    if not p.is_file():
+        sys.exit(f"no source list for {run}; `runs` lists them")
+    rows = [json.loads(x) for x in p.read_text(encoding="utf-8").splitlines()]
+    cleared, blocked = clearances.reader(), clearances.load()["notCleared"]
+    by: dict[str, list[int]] = {}
+    for x in rows:
+        n = by.setdefault(x["source"], [0, 0])
+        n[0] += 1
+        n[1] += bool(cleared(x["source"], x["src"]))
+    ok = sum(n[1] for n in by.values())
+    print(f"{ok} of {len(rows)} lines are cleared for an open model ({ok / len(rows):.0%}).\n")
+    for src, (n, c) in sorted(by.items(), key=lambda v: -v[1][0]):
+        print(f"{src}: {c} of {n} lines cleared")
+        if c < n:
+            b = blocked.get(src, {"why": "Nobody has looked into it yet.", "ways": "Find its licence and what shows it, then add it to clearances.json."})
+            print(f"  why not: {b['why']}\n  ways: {b['ways']}")
+    settings = json.loads((RUNS / run / "run.json").read_text(encoding="utf-8"))
+    if not write:
+        if ok:
+            print(f"\nTo train an open version from the cleared lines:\n  python tools/training/kit.py opening {run} recipe")
+        return
+    if not ok:
+        sys.exit("\nnothing to train an open version on yet")
+    name = settings["recipe"] + "-open"
+    to = RECIPES / f"{name}.json"
+    if to.exists():
+        sys.exit(f"\n{to} is already there: train it, or rename it first")
+    r = {**settings["settings"], "open": True, "name": settings["settings"]["name"] + ", open version",
+         "about": f"The open version of {settings['recipe']}: the same settings, learning only from what clearances.json lists.",
+         "source": "The cleared part of: " + settings["settings"]["source"]}
+    to.write_text(json.dumps(r, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    print(f"\nwrote {to}\n  python tools/training/kit.py train {name}")
+
+
 def pack(to: str) -> None:
     names = sorted({m for p in RECIPES.glob("*.json") for m in read_recipe(p.stem)["material"]})
     if lost := [n for n in names if not (DATA / n).is_file()]:
@@ -196,6 +237,8 @@ def main() -> None:
         case ["runs"]: runs()
         case ["sources", run]: sources(run)
         case ["sources", run, word]: sources(run, word)
+        case ["opening", run]: opening(run)
+        case ["opening", run, "recipe"]: opening(run, True)
         case ["pack"]: pack("mtilt-training-material.zip")
         case ["pack", to]: pack(to)
         case ["unpack", file]: unpack(file)

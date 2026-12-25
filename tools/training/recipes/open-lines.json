@@ -4,7 +4,7 @@
   "name": "Open lines",
   "open": true,
   "material": ["lieder.jsonl", "mutopia.jsonl"],
-  "minutes": 40,
+  "minutes": 180,
   "patience": 3000,
   "hidden": 192,
   "seed": 1

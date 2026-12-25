@@ -4,7 +4,7 @@
   "name": "Private lines",
   "open": false,
   "material": ["lines.jsonl", "lieder.jsonl", "mutopia.jsonl", "folk.jsonl"],
-  "minutes": 40,
+  "minutes": 180,
   "patience": 3000,
   "hidden": 192,
   "seed": 1

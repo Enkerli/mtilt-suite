@@ -16,7 +16,7 @@ by a composer the model trained on.
 open=1 trains only on public-domain material (Alex, 2026-12-24): works out of
 copyright whose files are dedicated to the public domain too, which today
 means OpenScore Lieder (CC0, lieder.py) and the Mutopia Project's CC0 pieces
-(mutopia.py). PDMX is left out: its music is public domain, but the dataset is
+(mutopia.py): what clearances.json lists, with the evidence. PDMX is left out: its music is public domain, but the dataset is
 CC BY 4.0. So are the folk collections (O'Neill's transcriptions are GPL, the
 Nottingham collection states no licence). The model says which it is
 ("shareable"). Without open=1 it may learn from anything, and stays private.
@@ -68,12 +68,12 @@ import torch
 from torch import nn
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import clearances  # noqa: E402
 from install import install as install_model  # noqa: E402
 from spec import (CENTER, CORPORA, GATES, INTERVALS, IOI, MODES, N_GATE, N_IN, N_IOI, N_IV, N_IV_CTX, PARTS, TICKS,  # noqa: E402
                   cond_vec, event_vec, gate_class, ioi_class, iv_class, iv_ctx, onset_allowed, spec_json)
 
 WINDOW = 64
-OPEN_SOURCES = {"lieder", "mutopia"}  # public domain or CC0 only
 LICENCES = {"pdmx": "PDMX, CC BY 4.0 (Long et al., 2024); music by composers who died by 1950, and traditional",
             "lieder": "OpenScore Lieder, CC0 (Gotham and Jonas, 2021)",
             "mutopia": "The Mutopia Project, pieces whose own header says CC0-1.0, composers who died by 1950 (mutopia.py)",
@@ -399,6 +399,7 @@ def main() -> None:
     random.seed(seed)
     torch.manual_seed(seed)
     open_only = kv.get("open", "0") == "1"
+    cleared = clearances.reader()
     # Two passes over the file, so a large corpus never sits in memory whole:
     # first each line's size and measures, then the chosen lines, compacted.
     import zlib
@@ -419,12 +420,16 @@ def main() -> None:
             source = l.get("source")
             if not source or not l.get("src"):
                 sys.exit(f"line {i + 1} of the material doesn't say where it comes from (source, src): nothing trains without that")
-            if open_only and source not in OPEN_SOURCES:
+            clear = cleared(source, l["src"])
+            if open_only and not clear:
                 continue
             stats.append({"i": i, "src": l["src"], "part": l["part"], "n": len(l["events"]), "composer": l.get("composer", ""),
                           "corpus": l.get("corpus", "scores"), "source": source,
                           "title": l.get("title", ""), "licence": LICENCES.get(source) or l.get("licence", "not recorded"),
+                          "cleared": clear["licence"] if clear else None,
                           "density": density(l), "span": span(l)})
+    if not stats:
+        sys.exit("nothing here is cleared for the open model (clearances.json)" if open_only else "no line here is long enough to train on")
     holdout = kv.get("holdout", "")
     if holdout.startswith("composers:"):
         # Whole composers held out: none of their lines trains the model.
@@ -477,7 +482,7 @@ def main() -> None:
                     held.append(l)
     by_corpus = Counter(x["corpus"] for x in train_s)
     by_source = Counter(x["source"] for x in train_s)
-    shareable = set(by_source) <= OPEN_SOURCES
+    shareable = all(x["cleared"] for x in train_s)
     print(f"{len(train_s)} lines to train on ({', '.join(f'{k} {v}' for k, v in by_corpus.items())}), {len(held_i)} held out ({n} notes)")
     device = kv.get("device") or ("mps" if torch.backends.mps.is_available() else "cuda" if torch.cuda.is_available() else "cpu")
     net = Net(hidden).to(device)
@@ -573,7 +578,7 @@ def main() -> None:
     now = datetime.now(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
     name = kv.get("name") or f"Scores, {datetime.now().strftime('%b %d %H.%M')}"
     # Every line that taught the model or tested it, and where it came from.
-    trace = "".join(json.dumps({"use": use, **{k: x[k] for k in ("source", "src", "title", "composer", "licence", "part")}, "notes": x["n"]},
+    trace = "".join(json.dumps({"use": use, **{k: x[k] for k in ("source", "src", "title", "composer", "licence", "cleared", "part")}, "notes": x["n"]},
                                ensure_ascii=False) + "\n"
                     for use, xs in (("trained", train_s), ("held out", [x for x in stats if x["i"] in held_i]))
                     for x in sorted(xs, key=lambda x: x["i"])).encode("utf-8")

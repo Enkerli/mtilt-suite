@@ -13,30 +13,21 @@ training.
 
 ## Set up the mini PC, once
 
-It needs git, Python 3.10 or newer, about 5 GB free and, for this part only, the network.
-
-**Linux** (on Ubuntu or Debian, first `sudo apt install git python3-venv`):
+For Ubuntu Studio on a small machine. It needs about 2 GB of disk, 1 GB of free memory while training and, for this
+part only, the network. It downloads the training tools alone, not the whole suite.
 
 ```sh
-git clone --depth 1 -b training/kit https://github.com/Enkerli/mtilt-suite ~/mtilt-suite
+sudo apt install git python3-venv
+git clone --depth 1 --filter=blob:none --sparse -b training/kit https://github.com/Enkerli/mtilt-suite ~/mtilt-suite
 cd ~/mtilt-suite
+git sparse-checkout set tools/scores tools/training
 python3 -m venv ~/mtilt-venv
-~/mtilt-venv/bin/pip install numpy torch --index-url https://download.pytorch.org/whl/cpu --extra-index-url https://pypi.org/simple
 source ~/mtilt-venv/bin/activate
+pip install numpy torch --index-url https://download.pytorch.org/whl/cpu --extra-index-url https://pypi.org/simple
 ```
 
-**Windows** (PowerShell):
-
-```powershell
-git clone --depth 1 -b training/kit https://github.com/Enkerli/mtilt-suite $HOME\mtilt-suite
-cd $HOME\mtilt-suite
-py -m venv $HOME\mtilt-venv
-& $HOME\mtilt-venv\Scripts\python.exe -m pip install numpy torch
-& $HOME\mtilt-venv\Scripts\Activate.ps1
-```
-
-Once `training/kit` is merged, leave out `-b training/kit`. These lines install PyTorch for the processor. With an NVIDIA
-card, take the install line from pytorch.org instead; the kit then uses the card by itself.
+Once `training/kit` is merged, leave out `-b training/kit`. This PyTorch uses the processor, which is enough: held to
+two processor threads, the M1 did as well in 90 seconds (2.324) as with its GPU (2.323).
 
 **The material** travels as one file of about 9 MB, `mtilt-training-material.zip`. On the Mac it is in
 `/Users/alex/Documents/Coding/mtilt-suite/build/scores/`. It includes private material, so carry it on a USB key or
@@ -51,7 +42,13 @@ python tools/training/kit.py check
 
 ## Train
 
-In a new terminal, activate the environment first (the last line of the set-up).
+In a new terminal, first:
+
+```sh
+cd ~/mtilt-suite && source ~/mtilt-venv/bin/activate
+```
+
+Then:
 
 ```sh
 python tools/training/kit.py train open-lines quick
@@ -60,8 +57,14 @@ python tools/training/kit.py train private-lines
 python tools/training/kit.py runs
 ```
 
-Start with `quick`, 90 seconds. A full run stops by itself once it no longer improves, after 40 minutes at most. If a
-run on a slow computer was still improving at 40 minutes, raise `minutes` in its recipe.
+Start with `quick`, 90 seconds. A full run stops by itself once it no longer improves, or after three hours. The M1
+needed 9 to 14 minutes; the mini PC's time isn't known yet, and `runs` will show it.
+
+**On a small machine**
+- Don't train while recording or playing: both want the processor. `nice -n 19` in front of the command lets everything
+  else go first.
+- For a lighter model, set `hidden` to 96 in a copy of the recipe. In 90 seconds it reached 2.352 against 2.324, in a
+  file less than half the size.
 
 In `runs`, a lower number in the **model** column is better, and it should be well under **patterns**, which is simple
 counting. Two runs compare fairly only when their **patterns** numbers match: they were then tested on the same lines.
@@ -75,6 +78,46 @@ python tools/training/kit.py sources <run> hensel
 ```
 
 The list names what taught the model. It can't say which piece led to one note in a line the model plays.
+
+## From private to open
+
+A private model never becomes open. What it learned can't be taken back out of it, and neither can what a model learns
+from its output. So an open version is **trained again, from the part of the material that is cleared**.
+
+```sh
+python tools/training/kit.py opening <run>
+```
+
+This shows how much of the run is cleared and, for the rest, what blocks it and the ways out. For each block, choose one:
+
+1. **Replace it.** Find the same music in a public-domain or CC0 edition. This is often the quickest.
+2. **Ask.** Whoever holds the rights can dedicate it to CC0. Keep their answer.
+3. **Clear one piece.** Its own page may show CC0 or the Public Domain Mark. For a take: everyone heard in it agrees to
+   CC0, and the tune is their own or in the public domain.
+4. **Leave it out.** The private model keeps it.
+
+What you clear goes in `tools/scores/clearances.json`, a whole source or a single piece:
+
+```json
+{ "source": "takes", "src": "the name that kit.py sources shows", "licence": "CC0-1.0",
+  "evidence": "I play alone in it, and the tune is mine", "by": "Alex", "on": "2027-01-10" }
+```
+
+A missing or misspelled field stops the training. That file is public, so name a private piece there only once it may be
+known. Then:
+
+```sh
+python tools/training/kit.py opening <run> recipe
+python tools/training/kit.py train private-lines-open
+```
+
+Before sharing the result:
+
+- `kit.py sources <run>` lists only what you expect.
+- Compare it by ear with the private model, on the same chords. If too much is missing, clear more material.
+- Share `model.json` and `model.sources.jsonl` together, so anyone can check.
+
+This shows where the material came from. It isn't legal advice.
 
 ## Hear it
 
@@ -98,7 +141,7 @@ Copy a recipe in `recipes/`, give it a new file name, change **one** thing, and 
 | `hidden` | The size of its memory. Try 64, then 256, and compare the time as well as the result |
 | `seed` | The luck of the draw. Two seeds show how much of a difference is only chance |
 | `minutes`, `patience` | How long it may run, and how many steps without progress before it stops |
-| `open` | `true` keeps to public-domain sources whatever `material` says |
+| `open` | `true` learns only from cleared material, whatever `material` says |
 
 Keep `about` and `source` true: they are for whoever reads the recipe next, you included.
 
@@ -106,5 +149,5 @@ Keep `about` and `source` true: they are for whoever reads the recipe next, you 
 
 A file of lines, one JSON object per line, in the shape `tools/scores/extract.py` describes. Each needs `source` (the
 collection) and `src` (the piece); add `licence`, `title` and `composer` when known. Name the file in a recipe's
-`material`. A new source is private until it is added to `OPEN_SOURCES` in `tools/scores/train.py`, which takes public
-domain and CC0 only.
+`material`. A new source is private until `tools/scores/clearances.json` lists it. The kit can't read takes yet: they need a
+converter to this shape first.
