@@ -1,0 +1,110 @@
+// @vitest-environment happy-dom
+import { readFileSync } from "node:fs";
+import { beforeAll, describe, expect, it } from "vitest";
+import { DEGREES, readRole } from "@enkerli/arrange";
+import * as L from "./lesson.js";
+import { readRoleText, roleInHash } from "../arranger/src/roles.js";
+
+const kindsOf = (part) => readRole({ ...L.FIRST_ROLE, [part]: { kind: "?" } }).errors[0].message.replace("one of ", "").split(", ").sort();
+
+describe("the words", () => {
+  for (const part of L.PARTS) {
+    it(`${part}: the engine's kinds, each starting with something that plays`, () => {
+      expect(Object.keys(L.WORDS[part].kinds).sort()).toEqual(kindsOf(part));
+      for (const [kind, k] of Object.entries(L.WORDS[part].kinds)) {
+        const role = L.withKind(L.FIRST_ROLE, part, kind);
+        expect(readRole(role), kind).toMatchObject({ ok: true });
+        const notes = L.bassOf(role);
+        expect(notes.length, kind).toBeGreaterThan(0);
+        expect(L.sentence(role)).not.toMatch(/undefined|NaN/);
+        notes.forEach((_, i) => expect(Object.values(L.why(role, notes, i)).join(" ")).not.toMatch(/undefined|NaN/));
+        for (const [field, f] of Object.entries(k.fields)) {
+          for (const v of f.choices?.map(([x]) => x) ?? f.range?.slice(0, 2) ?? []) expect(readRole(L.withField(role, part, field, v)), `${kind}.${field} ${v}`).toMatchObject({ ok: true });
+        }
+      }
+    });
+  }
+  it("names only degrees the engine knows", () => {
+    for (const d of ["R", "2", "♭3", "3", "4", "5", "♯5", "6", "♭7", "7", "9", "8"]) expect(DEGREES).toContain(d);
+  });
+});
+
+describe("the text", () => {
+  it("reads back as it was written, for the first role, every try and every shipped role", () => {
+    const all = [L.FIRST_ROLE, ...L.STEPS.flatMap((s) => s.tries.map(([, fn]) => fn(L.FIRST_ROLE))), ...L.SHIPPED];
+    for (const r of all) expect(L.check(L.roleText(r))).toEqual({ ok: true, role: r });
+  });
+  it("every try changes what is heard", () => {
+    const first = JSON.stringify(L.bassOf(L.FIRST_ROLE));
+    for (const [label, fn] of L.STEPS.flatMap((s) => s.tries)) expect(JSON.stringify(L.bassOf(fn(L.FIRST_ROLE))), label).not.toBe(first);
+  });
+  it("finds the line of a mistake", () => {
+    const bad = L.check(L.roleText(L.withField(L.FIRST_ROLE, "duration", "fraction", 7)));
+    expect(bad.errors).toEqual([{ field: "duration.fraction", message: expect.stringMatching(/number from/), line: 6 }]);
+    expect(L.check('{ "id": ').ok).toBe(false);
+  });
+  it("arrives in Consort whole", () => {
+    const text = roleInHash(new URL(L.consortLink(L.SHIPPED[5]), "https://x.test/apps/write-a-role/").hash);
+    expect(readRoleText(text)).toEqual({ ok: true, role: L.SHIPPED[5] });
+  });
+  it("makes an id from any name", () => {
+    expect(L.idFrom("Ma basse d'été")).toBe("ma-basse-d-ete");
+    expect(L.idFrom("低音")).toBe("my-role");
+  });
+});
+
+describe("why this note", () => {
+  it("a turn, a landing and an approach", () => {
+    const fifth = { ...L.FIRST_ROLE, rhythm: { kind: "beats", every: 1 }, duration: { kind: "untilNext" }, pitch: { kind: "degrees", cycle: ["R", "5"] } };
+    expect(L.why(fifth, L.bassOf(fifth), 1).which).toMatch(/second note over C, so it is 5's turn: the 5 of C is G/);
+    const walk = { ...fifth, pitch: { kind: "walk" } }, notes = L.bassOf(walk);
+    expect(L.why(walk, notes, 2).which).toMatch(/lands on the root of F/);
+    expect(L.why(walk, notes, 1).which).toMatch(/last note before F, so it leads there/);
+  });
+});
+
+describe("the page", () => {
+  const $ = (id) => document.getElementById(id);
+  const fire = (e, type) => e.dispatchEvent(new Event(type, { bubbles: true }));
+  beforeAll(async () => {
+    const html = readFileSync(`${import.meta.dirname}/index.html`, "utf8");
+    document.body.innerHTML = html.slice(html.indexOf("<body>") + 6, html.indexOf("<script type=\"module\""));
+    localStorage.clear();
+    await import("./app.js");
+  });
+  const bass = () => document.querySelectorAll("#roll .bass").length;
+  it("opens playing the first role, and typing changes the notes", () => {
+    const n = bass();
+    expect(n).toBe(L.bassOf(L.FIRST_ROLE).length);
+    $("text").value = $("text").value.replace("E(3,8)", "E(5,8)"); fire($("text"), "input");
+    expect(bass()).toBeGreaterThan(n);
+    expect(document.querySelectorAll("#roll .before").length).toBe(n);
+    $("undo").click();
+    expect(bass()).toBe(n);
+  });
+  it("a mistake is said, keeps the last notes, and can't be saved or sent", () => {
+    const n = bass(), good = $("text").value;
+    $("text").value = good.replace("0.5", "50"); fire($("text"), "input");
+    expect($("problems").textContent).toMatch(/duration\.fraction needs a number from .*Go to line 6/);
+    expect(bass()).toBe(n);
+    expect($("save").disabled).toBe(true);
+    expect($("use").hasAttribute("href")).toBe(false);
+    $("text").value = good; fire($("text"), "input");
+    expect($("problems").textContent).toBe("");
+    expect($("use").getAttribute("href")).toMatch(/^\.\.\/arranger\/#role=/);
+  });
+  it("a menu writes the text, and a note says why", () => {
+    const kind = document.querySelector('[data-kind="pitch"]');
+    kind.value = "walk"; fire(kind, "change");
+    expect($("text").value).toContain('"kind": "walk"');
+    $("rollbox").dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
+    expect($("why").textContent).toMatch(/bar 1, beat 1.*lands on the root of C/);
+  });
+  it("goes through the steps", () => {
+    for (let i = 1; i < L.STEPS.length; i++) {
+      document.querySelector("#step .primary").click();
+      expect($("step-title").textContent).toBe(L.STEPS[i].title);
+    }
+    expect($("yours").classList.contains("lit")).toBe(true);
+  });
+});
