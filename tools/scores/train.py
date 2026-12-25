@@ -13,13 +13,18 @@ held out (every line of theirs). evaluate.py runs all N and adds them up.
 Without it, whole scores are held out at random, so a held-out piece may be
 by a composer the model trained on.
 
-open=1 trains only on material that may go into a model shared under an open
-licence: PDMX's scores (the dataset is CC BY 4.0, so a shared model credits
-it; the music kept is public domain), its traditional tunes included, and
-OpenScore Lieder's songs (CC0, from lieder.py), and the Mutopia Project's
-CC0 pieces (from mutopia.py). The
-folk collections (O'Neill's transcriptions are GPL, the Nottingham collection
-states no licence) are left out. The model says which it is ("shareable").
+open=1 trains only on public-domain material (Alex, 2026-12-24): works out of
+copyright whose files are dedicated to the public domain too, which today
+means OpenScore Lieder (CC0, lieder.py) and the Mutopia Project's CC0 pieces
+(mutopia.py). PDMX is left out: its music is public domain, but the dataset is
+CC BY 4.0. So are the folk collections (O'Neill's transcriptions are GPL, the
+Nottingham collection states no licence). The model says which it is
+("shareable"). Without open=1 it may learn from anything, and stays private.
+
+Either way every line has to say where it comes from ("source" and "src"), or
+training stops. The list of every piece that taught the model, or was held out
+to test it, is written beside it (<model>.sources.jsonl), and the model carries
+that list's fingerprint.
 
 The model (spec.py has the events): a GRU reads the notes so far; one head
 says when the next note comes, a second which interval it moves by, given the
@@ -47,13 +52,13 @@ weights learned from them, and stays on this computer (localOnly).
 from __future__ import annotations
 
 import base64
+import hashlib
 import json
 import math
 import os
 import random
 import sys
 import time
-import uuid
 from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
@@ -63,11 +68,12 @@ import torch
 from torch import nn
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from install import install as install_model  # noqa: E402
 from spec import (CENTER, CORPORA, GATES, INTERVALS, IOI, MODES, N_GATE, N_IN, N_IOI, N_IV, N_IV_CTX, PARTS, TICKS,  # noqa: E402
                   cond_vec, event_vec, gate_class, ioi_class, iv_class, iv_ctx, onset_allowed, spec_json)
 
 WINDOW = 64
-OPEN_SOURCES = {"pdmx", "lieder", "mutopia"}
+OPEN_SOURCES = {"lieder", "mutopia"}  # public domain or CC0 only
 LICENCES = {"pdmx": "PDMX, CC BY 4.0 (Long et al., 2024); music by composers who died by 1950, and traditional",
             "lieder": "OpenScore Lieder, CC0 (Gotham and Jonas, 2021)",
             "mutopia": "The Mutopia Project, pieces whose own header says CC0-1.0, composers who died by 1950 (mutopia.py)",
@@ -379,14 +385,6 @@ def b64(t: torch.Tensor) -> dict:
     return {"shape": list(a.shape), "data": base64.b64encode(a.tobytes()).decode()}
 
 
-def library_dir() -> Path:
-    if os.environ.get("ENKERLI_LIBRARY_DIR"):
-        return Path(os.environ["ENKERLI_LIBRARY_DIR"])
-    if sys.platform == "darwin":
-        return Path.home() / "Library/Application Support/MTILT/Library"
-    return Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local/share")) / "mtilt/library"
-
-
 def main() -> None:
     kv = dict(a.split("=", 1) for a in sys.argv[1:] if "=" in a)
     # One file or several, comma-separated (the scores and the folk tunes).
@@ -407,7 +405,7 @@ def main() -> None:
     def rows():
         i = 0
         for pth in paths:
-            with open(pth) as f:
+            with open(pth, encoding="utf-8") as f:
                 for row in f:
                     yield i, row
                     i += 1
@@ -418,11 +416,14 @@ def main() -> None:
             l = json.loads(row)
             if len(l["events"]) < 9:
                 continue
-            source = l.get("source", "pdmx" if l.get("corpus", "scores") == "scores" else "folk")
+            source = l.get("source")
+            if not source or not l.get("src"):
+                sys.exit(f"line {i + 1} of the material doesn't say where it comes from (source, src): nothing trains without that")
             if open_only and source not in OPEN_SOURCES:
                 continue
             stats.append({"i": i, "src": l["src"], "part": l["part"], "n": len(l["events"]), "composer": l.get("composer", ""),
                           "corpus": l.get("corpus", "scores"), "source": source,
+                          "title": l.get("title", ""), "licence": LICENCES.get(source) or l.get("licence", "not recorded"),
                           "density": density(l), "span": span(l)})
     holdout = kv.get("holdout", "")
     if holdout.startswith("composers:"):
@@ -570,12 +571,19 @@ def main() -> None:
     for x in train_s:
         composers[x["composer"]] = composers.get(x["composer"], 0) + 1
     now = datetime.now(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
-    name = kv.get("name") or f"Scores, {datetime.now().strftime('%b %-d %H.%M')}"
+    name = kv.get("name") or f"Scores, {datetime.now().strftime('%b %d %H.%M')}"
+    # Every line that taught the model or tested it, and where it came from.
+    trace = "".join(json.dumps({"use": use, **{k: x[k] for k in ("source", "src", "title", "composer", "licence", "part")}, "notes": x["n"]},
+                               ensure_ascii=False) + "\n"
+                    for use, xs in (("trained", train_s), ("held out", [x for x in stats if x["i"] in held_i]))
+                    for x in sorted(xs, key=lambda x: x["i"])).encode("utf-8")
+    traced = out.with_suffix(".sources.jsonl")
     model = {
         "format": "score-line-model", "version": 1, "name": name, "trainedAt": now,
         "spec": spec_json(), "hidden": hidden, "buckets": bk,
         "shareable": shareable,
-        "sources": {k: {"lines": v, "licence": LICENCES.get(k, "unknown")} for k, v in by_source.items()},
+        "sources": {k: {"lines": v, "licence": next(x["licence"] for x in train_s if x["source"] == k)} for k, v in by_source.items()},
+        "provenance": {"file": traced.name, "sha256": hashlib.sha256(trace).hexdigest(), "lines": len(train_s) + len(held_i)},
         "trainedOn": {"lines": len(train_s), "notes": n, "corpora": dict(by_corpus), "composers": dict(sorted(composers.items(), key=lambda x: -x[1])[:40])},
         "heldOut": {"by": holdout or "scores", "bitsPerInterval": {k: (round(v, 4) if isinstance(v, float) else v) for k, v in bits.items()},
                     "accuracy": dict(zip(("when", "interval", "length"), [round(x, 4) for x in accs])),
@@ -585,31 +593,14 @@ def main() -> None:
         "check": check,
     }
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(json.dumps(model, separators=(",", ":")))
+    out.write_text(json.dumps(model, separators=(",", ":")), encoding="utf-8")
+    traced.write_bytes(trace)
     print(f"saved the model to {out} ({out.stat().st_size // 1024} KB);"
-          + ((" it learned only from openly licensed material (credit PDMX, CC BY 4.0, when sharing it)" if "pdmx" in by_source
-                else " it learned only from openly licensed material") if shareable
-             else " it learned from " + ", ".join(k for k in by_source if k not in OPEN_SOURCES) + ", so keep it on this computer"))
+          + (" it learned only from public-domain material" if shareable
+             else " it learned from " + ", ".join(by_source) + ", so keep it on your own computers"))
+    print(f"every piece it learned from is listed in {traced}")
     if install:
-        iid = str(uuid.uuid4())
-        item = {
-            "envelope": "enkerli-library-item", "envelopeVersion": 1, "id": iid,
-            "kind": "style-model", "format": "score-line-model", "formatVersion": 1,
-            "title": name, "app": "gloriarp", "savedAt": now,
-            "provenance": {"license": ("CC-BY-4.0" if "pdmx" in by_source else "CC0-1.0") if shareable else "NOASSERTION",
-                           "generator": {"app": "gloriarp", "version": "tools/scores/train.py"},
-                           "notes": "Weights learned from: " + "; ".join(LICENCES.get(k, k) for k in by_source) + "."},
-            "facets": {"lines": len(train_s), "localOnly": not shareable, "shareable": shareable},
-            "tags": ["score-line-model", "gloriarp"] + ([] if shareable else ["local-only"]),
-            "payload": model,
-        }
-        d = library_dir() / "items"
-        d.mkdir(parents=True, exist_ok=True)
-        import re
-        slug = re.sub(r"-+", "-", "".join(ch if ch.isalnum() else "-" for ch in name.lower())).strip("-")[:60] or "scores"
-        f = d / f"{slug}-{iid.replace('-', '')[:8]}.json"
-        f.write_text(json.dumps(item, separators=(",", ":")))
-        print(f"put it in the suite library: {f}")
+        print(f"put it in the suite library: {install_model(model)}")
 
 
 if __name__ == "__main__":

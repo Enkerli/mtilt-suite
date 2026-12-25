@@ -27,6 +27,8 @@ def library_dir() -> Path:
         return Path(os.environ["ENKERLI_LIBRARY_DIR"])
     if sys.platform == "darwin":
         return Path.home() / "Library/Application Support/MTILT/Library"
+    if os.environ.get("APPDATA"):
+        return Path(os.environ["APPDATA"]) / "MTILT/Library"
     return Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local/share")) / "mtilt/library"
 
 

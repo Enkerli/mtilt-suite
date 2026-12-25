@@ -110,7 +110,8 @@ composer who died after 1950.
 LilyPond header says CC0-1.0, by composers who died by 1950 (Mutopia's `catalog/composers.scm`): 915 pieces,
 mostly Baroque to Romantic instrumental music, as 1,073 MIDI files and 1,487 lines (959 melodies, 528 basses).
 Pieces under CC BY or CC BY-SA are left out, since credit or share-alike is a licence term. They are on the open
-route, so `train.py open=1` trains on them with PDMX and the Lieder.
+route, so `train.py open=1` trains on them with the Lieder. PDMX is private since 2026-12-24: the open model takes
+public-domain and CC0 material only. The [training kit](../training/README.md) is the simplest way to train either.
 
 The MIDI files are kept in the test corpus (2 MB), so the Mac needs no LilyPond:
 
@@ -118,7 +119,7 @@ The MIDI files are kept in the test corpus (2 MB), so the Mac needs no LilyPond:
 cd /Users/alex/Documents/Coding/mtilt-suite
 node tools/test-corpus.mjs fetch mutopia-cc0
 build/lines-venv/bin/python tools/scores/mutopia.py lines build/mutopia
-build/lines-venv/bin/python tools/scores/train.py open=1 name="Scores, open (PDMX, Lieder, Mutopia)"
+build/lines-venv/bin/python tools/scores/train.py open=1 name="Scores, open (Lieder, Mutopia)"
 ```
 
 To render them again from Mutopia's sources (Linux; LilyPond's PyPI package has no Apple Silicon build):
