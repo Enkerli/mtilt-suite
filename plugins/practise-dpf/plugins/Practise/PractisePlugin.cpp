@@ -56,7 +56,7 @@ protected:
     const char* getHomePage() const override { return "https://github.com/Enkerli/mtilt-suite"; }
     // Dedicated to the public domain (CC0 1.0). DPF's LV2 export takes a URL as the licence's URI.
     const char* getLicense() const override { return "https://creativecommons.org/publicdomain/zero/1.0/"; }
-    uint32_t getVersion() const override { return d_version(0, 1, 0); }
+    uint32_t getVersion() const override { return d_version(0, 2, 0); }
 
     void initState(const uint32_t index, State& state) override
     {
