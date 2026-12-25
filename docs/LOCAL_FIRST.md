@@ -220,7 +220,9 @@ A role file, a recipe or a lesson's text is good work to do by hand.
 1. **The open model learns from public-domain material only, for now.** CC0 counts, as a dedication to the public
    domain. CC BY doesn't, so PDMX is private. So is any retraining on the Groove MIDI Dataset: the drum model that
    ships with the suite keeps its credit and stays apart from the open model.
-2. **The private model can learn from anything, and must trace its sources.**
+2. **The private model can learn from anything, and must trace its sources.** The way from private to open is to clear
+   material, piece by piece if needed, and train again. A private model is never relabelled
+   ([how](../tools/training/README.md#from-private-to-open)).
 3. **Consort is the first engine to open.**
 4. **Alex tests the lessons first,** then looks for other people once there are results.
-5. **Most training will run on a mini PC.** Neither it nor the Mac is at hand yet, so work until then is preparation.
+5. **Most training will run on a mini PC,** a small Bosgame with Ubuntu Studio. Neither it nor the Mac is at hand yet, so work until then is preparation.
