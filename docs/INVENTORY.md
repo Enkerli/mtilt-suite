@@ -31,14 +31,14 @@ that adds or removes a deliverable. Vocabulary lives in
 Twirl is a plugin too, in its own repo on DPF (`twirl-dpf`: LV2, CLAP, VST3,
 AUv2 and an iPad AUv3 since 2026-12-05; [apps/twirl/ROADMAP.md](../apps/twirl/ROADMAP.md)).
 
-## Webapps (19, on Pages: `…/mtilt-suite/apps/<slug>/`)
+## Webapps (20, on Pages: `…/mtilt-suite/apps/<slug>/`)
 
 workspace · proggenie · midicurator · serpe · pitchfold · vane ·
 drawnqurve · pickpcs · chord-dictionary · exquisite · style-gallery ·
 twirl · arranger · breath-router · first-sounds · practise · fieldwork ·
-menagerie · trace
+menagerie · trace · write-a-role
 — see GLOSSARY.md for what each one is (breath-router is
-`examples/breath-router`, the page Flue's panel is made from; first-sounds is `apps/first-sounds`, the first run for the doodler that the site's "New here?" door opens; practise is `apps/practise`, Practise in a browser, built into one file by its build.mjs, as its plugin embeds it; fieldwork, menagerie and trace are
+`examples/breath-router`, the page Flue's panel is made from; first-sounds is `apps/first-sounds`, the first run for the doodler that the site's "New here?" door opens; practise is `apps/practise`, Practise in a browser, built into one file by its build.mjs, as its plugin embeds it; write-a-role is `apps/write-a-role`, a lesson: a bass role for Consort as text, heard as it is changed; fieldwork, menagerie and trace are
 bundled by esbuild from the same page their plugins embed). Five of them (serpe, pitchfold,
 vane, drawnqurve, workspace) are the same code their plugins embed, and
 proggenie and midicurator are embedded whole by theirs. A thirteenth app

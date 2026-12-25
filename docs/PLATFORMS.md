@@ -52,6 +52,7 @@ not exist. *Notes* says anything unusual.
 | **GloriArp** (grooves) | – (the plugin's page) | ✓ | ✓ | ✓ | ✓ | GloriArp | `msuite accompany`, `msuite style`, `msuite drums` | DPF |
 | **ProgGenie** (Progression Studio) | ✓ `apps/proggenie` | ✓ | ✓ | ✓ | ✓ | Progression | `msuite generate`, `msuite smf` | |
 | **Consort** (arranging) | ✓ `apps/arranger` | ✓ | ✓ | ✓ | ✓ | – | `msuite arrange`, `melody`, `counter`, `chords` | DPF |
+| **Write a role** (a lesson for Consort) | ✓ `apps/write-a-role` | – | – | – | – | – | – | Web only |
 | **MIDIcurator** | ✓ `apps/midicurator` | ✓ | ✓ | ✓ | ✓ | – | – (its analysis runs in node, with no command) | |
 | **PitchFold** | ✓ `apps/pitchfold` | ✓ | ✓ | ✓ | ✓ | PCS Pads, Voice Split, Mono Merge | – | |
 | **Suite Workspace** | ✓ `apps/workspace` | ✓ | ✓ | ✓ | ✓ | (it is the Workspace) | `msuite bridge`, `send`, `recv`, `bind`, `describe` | |

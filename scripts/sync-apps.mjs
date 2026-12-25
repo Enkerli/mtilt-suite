@@ -84,6 +84,10 @@ const MANIFEST = [
     entries: ["page.js", "worklet.js", "work.js"] },
   { slug: "trace",            title: "Trace",                kind: "bundle", dir: join(ROOT, "apps", "trace"),
     entries: ["app.js"] },
+  // Write a role: a lesson page (docs/ROLES.md). Consort's engine and one role as text; it hands the role to Consort
+  // in the address (../arranger/#role=…). Page only, no plugin twin.
+  { slug: "write-a-role",     title: "Write a role",         kind: "bundle", dir: join(ROOT, "apps", "write-a-role"),
+    entries: ["app.js"] },
 ];
 
 // Per-machine source overrides for the external apps.

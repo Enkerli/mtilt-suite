@@ -1,0 +1,174 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: CC0-1.0 -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Write a role · MTILT</title>
+<meta name="description" content="Change a few words of text and hear a bass line change. A short lesson in writing roles for Consort, with a reason for every note.">
+<link rel="icon" type="image/svg+xml" href="../../packages/ui/icons/consort.svg">
+<script type="importmap">
+{ "imports": {
+  "@enkerli/arrange": "../../packages/arrange/dist/index.js",
+  "@enkerli/theory": "../../packages/theory/dist/index.js",
+  "@enkerli/midi": "../../packages/midi/dist/index.js",
+  "@enkerli/upi": "../../packages/upi/src/index.js"
+} }
+</script>
+<script>
+/* The suite's display choices (packages/ui/prefs.js, "enkerli.prefs.v1"),
+   read before the first paint so the page never flashes the wrong scheme or
+   moves when someone asked for stillness. Read only: the Display and play
+   panel in the other tools is where they are set. */
+(function () {
+  var d = document.documentElement, p = {};
+  try { p = JSON.parse(localStorage.getItem("enkerli.prefs.v1") || "{}") || {}; } catch (e) {}
+  var legacy = null; try { legacy = localStorage.getItem("enkerli.theme"); } catch (e) {}
+  var scheme = (legacy === "light" || legacy === "dark") ? legacy : p.colorScheme;
+  if (scheme === "light" || scheme === "dark") d.dataset.theme = scheme;
+  if (p.textSize === "large" || p.textSize === "larger") d.dataset.esTextSize = p.textSize;
+  if (p.motion === "reduced" || p.motion === "still") d.dataset.esMotion = p.motion;
+  else if (matchMedia("(prefers-reduced-motion: reduce)").matches) d.dataset.esMotion = "reduced";
+})();
+</script>
+<style>
+/* Paper and ink, as First sounds and the MTILT site. */
+:root {
+  color-scheme: light;
+  --bg: #f4efe6; --raised: #fbf8f1; --sunken: #ece5d8; --ink: #2a2620; --ink2: #4a443a; --muted: #6b665b;
+  --border: #ddd4c4; --border-strong: #8f8673; --accent: #9c4423; --accent-fg: #fbf8f1; --focus: #1f5fa8;
+  --bass: #9c4423; --melody: #1f6ea3; --other: #b9ae98; --scale: 1;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --bg: #1c1916; --raised: #262019; --sunken: #14110e; --ink: #efe7d8; --ink2: #cabfac; --muted: #a59a87;
+    --border: #3a3226; --border-strong: #857a68; --accent: #e08a5b; --accent-fg: #1c1916; --focus: #7fb2f0;
+    --bass: #e08a5b; --melody: #6cb6ec; --other: #5b5141;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #1c1916; --raised: #262019; --sunken: #14110e; --ink: #efe7d8; --ink2: #cabfac; --muted: #a59a87;
+  --border: #3a3226; --border-strong: #857a68; --accent: #e08a5b; --accent-fg: #1c1916; --focus: #7fb2f0;
+  --bass: #e08a5b; --melody: #6cb6ec; --other: #5b5141;
+}
+:root[data-es-text-size="large"] { --scale: 1.15; }
+:root[data-es-text-size="larger"] { --scale: 1.3; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: calc(16px * var(--scale))/1.5 "Inter", system-ui, sans-serif; }
+a { color: var(--accent); }
+h1, h2, h3, p { margin: 0; }
+h1 { font-size: 1.15em; }
+h2 { font-size: 1.3em; }
+h3 { font-size: 1.05em; }
+button, select, input, textarea { font: inherit; color: inherit; }
+button, select, input[type=text], .button { min-height: 44px; padding: 8px 14px; border: 1px solid var(--border-strong); border-radius: 10px; background: var(--raised); max-width: 100%; }
+button, .button { cursor: pointer; font-weight: 600; text-decoration: none; color: var(--ink); display: inline-flex; align-items: center; }
+button:disabled, .button[aria-disabled="true"] { opacity: .55; cursor: default; }
+.primary { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
+.link { min-height: 0; padding: 2px 4px; border: 0; background: none; color: var(--accent); text-decoration: underline; }
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+#step-title:focus { outline: none; }
+code { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: .92em; }
+.quiet { color: var(--muted); font-size: .9em; }
+.row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+header { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: baseline; padding: 12px 16px; border-bottom: 1px solid var(--border); }
+header a { font-weight: 700; color: var(--ink); text-decoration: none; }
+main { max-width: 1240px; margin: 0 auto; padding: 16px; display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+section { background: var(--raised); border: 1px solid var(--border); border-radius: 14px; padding: 16px; display: grid; gap: 12px; align-content: start; min-width: 0; }
+.wide { grid-column: 1 / -1; }
+@media (max-width: 820px) { main { grid-template-columns: minmax(0, 1fr); padding: 10px; } }
+#steps { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+#steps [aria-current] { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
+#step { display: grid; gap: 10px; max-width: 72ch; }
+#rollbox { overflow-x: auto; border-radius: 10px; background: var(--sunken); }
+#roll { display: block; width: 100%; min-width: 720px; }
+#roll .bar { stroke: var(--border-strong); } #roll .beat { stroke: var(--border); }
+#roll .chord { fill: var(--ink); font-size: 15px; font-weight: 600; }
+#roll .melody { fill: var(--melody); } #roll .other { fill: var(--other); }
+#roll .bass { fill: var(--bass); cursor: pointer; }
+#roll .bass.now { stroke: var(--ink); stroke-width: 1.5; }
+#roll .bass.picked { stroke: var(--focus); stroke-width: 3; }
+#roll .before { fill: none; stroke: var(--muted); stroke-dasharray: 3 2; }
+#roll .playhead { stroke: var(--ink); stroke-width: 2; }
+.key::before { content: ""; display: inline-block; width: 14px; height: 9px; border-radius: 2px; margin-right: 6px; background: var(--c); }
+.key.outline::before { background: none; border: 1.5px dashed var(--muted); }
+#why { display: grid; gap: 4px; min-height: 7.5em; align-content: start; }
+#text { width: 100%; min-height: 15em; resize: vertical; padding: 12px; border: 1px solid var(--border-strong); border-radius: 10px; background: var(--bg); font-family: ui-monospace, Menlo, Consolas, monospace; font-size: .95em; line-height: 1.6; tab-size: 2; }
+#text[aria-invalid="true"] { border: 2px solid var(--accent); }
+#problems { display: grid; gap: 4px; }
+fieldset { border: 1px solid var(--border); border-radius: 10px; margin: 0; padding: 10px 12px 12px; display: grid; gap: 8px; min-width: 0; }
+legend { font-weight: 600; padding: 0 4px; }
+fieldset select { width: 100%; }
+fieldset label { display: grid; grid-template-columns: 6.5em minmax(0, 1fr) auto; gap: 8px; align-items: center; }
+input[type=range] { width: 100%; min-height: 32px; accent-color: var(--accent); }
+#words { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); align-items: start; }
+#yours.lit { border-color: var(--accent); }
+.check { display: inline-flex; gap: 8px; align-items: center; min-height: 44px; }
+</style>
+</head>
+<body>
+<header>
+  <a href="../../">MTILT</a>
+  <h1>Write a role</h1>
+  <p class="quiet">Change a few words, hear the bass change. Nothing is scored, and nothing leaves this page unless you save it or take it to Consort.</p>
+</header>
+<main>
+  <section aria-label="The steps">
+    <ol id="steps"></ol>
+    <div id="step"></div>
+  </section>
+
+  <section aria-labelledby="h-text">
+    <h2 id="h-text">The role</h2>
+    <p class="quiet">This is the whole role, and the whole file. Type in it.</p>
+    <textarea id="text" aria-labelledby="h-text" aria-describedby="problems" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
+    <div id="problems" role="status"></div>
+    <div class="row">
+      <button id="undo" type="button">Undo</button>
+      <button id="again" type="button">Start over</button>
+    </div>
+  </section>
+
+  <section class="wide" aria-label="The music">
+    <div class="row">
+      <button id="play" type="button" class="primary">Play</button>
+      <label class="check"><input id="others" type="checkbox" checked> the other voices too</label>
+      <span id="count" class="quiet"></span>
+    </div>
+    <p id="sentence" aria-live="polite"></p>
+    <div id="rollbox" tabindex="0" role="group" aria-label="The tune as a picture. Left and right arrows go through the bass notes." aria-describedby="why">
+      <svg id="roll" aria-hidden="true"></svg>
+    </div>
+    <div class="row quiet">
+      <span class="key" style="--c: var(--bass)">the bass: your role</span>
+      <span class="key" style="--c: var(--melody)">the melody</span>
+      <span class="key" style="--c: var(--other)">the other voices</span>
+      <span class="key outline">the bass before your last change</span>
+    </div>
+    <div id="why" aria-live="polite"></div>
+  </section>
+
+  <section class="wide" aria-labelledby="h-words">
+    <h2 id="h-words">The words it can use</h2>
+    <p class="quiet">Every choice here writes the text of the role.</p>
+    <div id="words"></div>
+  </section>
+
+  <section id="yours" class="wide" aria-labelledby="h-yours">
+    <h2 id="h-yours">Yours</h2>
+    <div class="row">
+      <label class="row">Start from one of Consort's roles <select id="shipped"><option value="">choose…</option></select></label>
+      <label class="row">Name <input id="name" type="text" autocomplete="off"></label>
+    </div>
+    <div class="row">
+      <button id="save" type="button">Save the file</button>
+      <a id="use" class="button primary" href="../arranger/">Use it in Consort</a>
+      <span id="saved" class="quiet" role="status"></span>
+    </div>
+  </section>
+</main>
+<script type="module" src="./app.js"></script>
+</body>
+</html>

@@ -28,12 +28,15 @@ export const LAYERS = [
     get: (s) => ({
       section: s.section, busy: s.busy,
       roles: { ...(s.roles[s.section] ?? {}) }, roleScale: s.roleScale,
+      ownRoles: clone((s.ownRoles ?? []).filter((r) => Object.values(s.roles[s.section] ?? {}).includes(r.id))),
       leaveOut: [...(s.leaveOut[s.section] ?? [])], ranges: clone(s.ranges[s.section] ?? {}),
       lines: clone(s.counter.lines), beam: s.counter.beam, fitLead: s.voicing.fitLead,
     }),
     set: (s, v) => {
       s.section = v.section; s.busy = v.busy; s.roleScale = v.roleScale;
       if (Object.keys(v.roles).length) s.roles[v.section] = { ...v.roles }; else delete s.roles[v.section];
+      // A profile's own roles join the session's (its version of one, so it always sounds the same); none is taken away.
+      for (const r of v.ownRoles ?? []) s.ownRoles = [...(s.ownRoles ?? []).filter((x) => x.id !== r?.id), clone(r)];
       if (v.leaveOut.length) s.leaveOut[v.section] = [...v.leaveOut]; else delete s.leaveOut[v.section];
       if (Object.keys(v.ranges).length) s.ranges[v.section] = clone(v.ranges); else delete s.ranges[v.section];
       s.counter = { lines: clone(v.lines), beam: v.beam };
