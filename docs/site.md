@@ -119,7 +119,7 @@ Generate jazz chord progressions, edit them on a leadsheet, play (with) them, un
 
 <!-- card arranger link=apps/arranger/ docs=big-bets runs=web,mac,ipad,linux,cli -->
 Consort
-Chords, then a melody, then five saxes, a barbershop quartet, a choir, or lines against it. Pick the version you like at each step, and your picks teach it your taste. Reads a trad tune’s mode and harmonizes in it. Each voicing says why it sounds the way it does. Every version saves as MIDI as soon as it’s made; also a plugin and a Mac app that play it with your DAW.
+Chords, then a melody, then five saxes, a barbershop quartet, a choir, or lines against it. Pick the version you like at each step, and your picks teach it your taste. Reads a trad tune’s mode and harmonizes in it. Each voicing says why it sounds the way it does. Every version saves as MIDI as soon as it’s made; also a plugin and a Mac app that play it with your DAW. What a part does is a small text file: [write one](apps/write-a-role/).
 
 <!-- card melgen link=https://github.com/Enkerli/MelGen kind=repo -->
 MelGen
