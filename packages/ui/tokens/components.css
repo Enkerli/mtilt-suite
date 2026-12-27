@@ -374,6 +374,20 @@ select.es-control option { background: var(--es-bg-raised); color: var(--es-fg);
   .es-range-track { height: 12px; margin: 34px 24px; }
   .es-range-thumb::after { width: 32px; height: 32px; }
 }
+/* steppers: true — the label above, a value field and − + for each end, the span in words */
+.es-range-stepped .es-range-track { margin-top: 24px; margin-bottom: 24px; }
+.es-range-ends { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 16px; margin-top: 10px; }
+.es-range-end { display: inline-flex; align-items: center; gap: 8px; }
+.es-range-name { font-size: 12px; color: var(--es-fg-muted); }
+.es-range-readout { margin: 8px 0 0; font-size: 14px; color: var(--es-fg-2); font-variant-numeric: tabular-nums; }
+@media (pointer: coarse) {
+  .es-range .es-slider-valwrap { padding-left: 20px; margin-right: 0; }
+  .es-range-ends { row-gap: 14px; }
+}
+.es-range.es-disabled .es-range-band { background: var(--es-border); cursor: default; }
+.es-range.es-disabled .es-range-thumb { cursor: default; }
+.es-range.es-disabled .es-range-thumb::after { border-color: var(--es-border); box-shadow: none; }
+.es-range.es-disabled .es-range-readout, .es-range.es-disabled .es-range-name, .es-range.es-disabled .es-slider-label { color: var(--es-fg-faint); }
 
 /* ── Knob ("a slider that looks like a knob"; see components/knob.js,
    docs/DESIGN_AGENT_ANSWERS.md §3) — circular body, VERTICAL-drag
