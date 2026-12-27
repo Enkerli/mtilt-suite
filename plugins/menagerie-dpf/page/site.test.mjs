@@ -86,7 +86,7 @@ describe("Menagerie on the site", () => {
   it("plays a Fieldwork study as a study sound", async () => {
     await freshPage({ from: "fieldwork", kind: "fieldwork-study", name: "Clair, Air Choir", filename: "air-choir.study.json", mime: "application/json", text: studyText });
     expect(document.getElementById("soundName").textContent).toBe("Clair, Air Choir");
-    expect(document.getElementById("soundFamily").textContent).toBe("Fieldwork studies");
+    expect(document.getElementById("soundFamily").textContent).toBe("Experiment from Fieldwork");
     expect(document.getElementById("soundMeta").textContent).toMatch(/Fieldwork study · studied · open route/);
     expect(arrival()).toMatch(/a Fieldwork study, playing as a study sound/);
   });

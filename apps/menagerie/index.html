@@ -112,11 +112,26 @@
   .take .mg-note { flex-basis: 100%; }
   body.dragging .mg-player { outline: 3px dashed var(--es-accent); outline-offset: 4px; }
 
-  /* the sounds: the suite's preset browser, grouped by family */
+  /* the sounds: the suite's preset browser, by what each is for first */
   .mg-browser { display: grid; gap: 6px; min-width: 0; }
   .mg-browser .pb { max-height: min(36rem, 72vh); }
   .mg-browser .pb-sets, .mg-browser .pb-now { display: none; }
   .mg-browser .pb-list { min-height: 12rem; }
+  .mg-browser-head { display: flex; justify-content: flex-end; }
+  .mg-browser-head button { min-height: 44px; }
+  .mg-browser-body { display: grid; gap: 6px; min-width: 0; }
+  .mg-browser-body[hidden] { display: none; }
+  .mg-groupby { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; font-size: var(--es-text-sm, .875rem); }
+  /* the sounds folded away: the player takes the width, the panel keeps only its button */
+  @media (min-width: 900px) { .mg-rack.sounds-hidden { grid-template-columns: minmax(0, 1fr) auto; } }
+  .mg-experiments { border-top: 1px dashed var(--mg-soft); padding-top: 6px; }
+  .mg-experiments > button { min-height: 44px; width: 100%; text-align: left; }
+  .mg-experiments > button::before { content: "▸ "; }
+  .mg-experiments > button[aria-expanded=true]::before { content: "▾ "; }
+  .mg-experiments ul { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 4px; }
+  .mg-experiments li { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+  .mg-experiments li button { min-height: 44px; }
+  .mg-experiments li button[aria-current=true] { border-color: var(--es-accent); font-weight: 600; }
 
   .mg-lab { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; margin: 14px 0 0; padding: 8px 12px; border: 1px solid var(--mg-soft);
     border-left: 4px solid var(--es-accent); border-radius: var(--es-radius-md, 8px); background: var(--es-bg-raised); }
@@ -174,7 +189,7 @@
 
       <div class="mg-actions">
         <button type="button" id="phrase" class="primary">▶ Play a phrase</button>
-        <button type="button" id="keep">Save sound</button>
+        <button type="button" id="keep">Keep sound</button>
         <button type="button" id="undo" disabled title="Ctrl Z">Undo</button>
         <button type="button" id="redo" disabled title="Ctrl Shift Z">Redo</button>
       </div>
@@ -229,8 +244,25 @@
     </section>
 
     <aside class="mg-browser" aria-label="Sounds">
-      <div id="browser"></div>
-      <p class="mg-note">The arrows play each sound as they reach it; hold <kbd>B</kbd> to hear the one before.</p>
+      <div class="mg-browser-head">
+        <button type="button" id="soundsToggle" aria-expanded="true" aria-controls="soundsBody">Hide the sounds</button>
+      </div>
+      <div class="mg-browser-body" id="soundsBody">
+        <label class="mg-groupby">Group by <select id="groupBy">
+          <option value="function">What it's for</option>
+          <option value="kind">Kind</option>
+          <option value="engine">Engine</option>
+        </select></label>
+        <div id="browser"></div>
+        <div class="mg-experiments" id="experimentsBox" hidden>
+          <button type="button" id="experimentsToggle" aria-expanded="false" aria-controls="experiments">Experiments from Fieldwork <span id="experimentsN"></span></button>
+          <div id="experiments" hidden>
+            <p class="mg-note">Studies made in Fieldwork that aren't among your sounds yet. Play one; keep it to add it to your sounds, under what it's for.</p>
+            <ul id="experimentsList"></ul>
+          </div>
+        </div>
+        <p class="mg-note">The arrows play each sound as they reach it; hold <kbd>B</kbd> to hear the one before.</p>
+      </div>
     </aside>
   </div>
 

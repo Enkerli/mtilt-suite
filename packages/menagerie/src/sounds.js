@@ -2,7 +2,8 @@
 /**
  * Menagerie's sounds, the way a musicker chooses them: by what kind of sound it is and how it plays, not by engine.
  *
- * - SOUND_KINDS: the words the Sounds browser filters by (bass, lead, pad…).
+ * - FUNCTIONS: what a sound is for (bass, lead, keys, pad…), how the Sounds browser groups them first.
+ * - SOUND_KINDS: finer words (brass, bell, voice…), a second way to group and filter; FUNCTION_BY_KIND joins the two.
  * - KIND_BY_PRESET: the kind of every built-in preset.
  * - MAIN_CONTROLS: per engine, the few settings that change the sound most, shown on the stage with the engine's
  *   own words for their two ends; the rest stay one step away, in Settings.
@@ -65,7 +66,7 @@ export const playsWithBreath = (play) => (play?.breathLevel ?? 0) >= 0.75;
 
 /**
  * Every built-in preset that sounds from settings alone, as the Sounds browser lists it:
- * { id, name ("Engine: Preset"), engine, engineName, preset, kind, play, breath, made: "built in", route: "open" }.
+ * { id, name ("Engine: Preset"), engine, engineName, preset, kind, function, play, breath, made: "built in", route: "open" }.
  */
 export function builtinSounds() {
   const out = [];
@@ -74,7 +75,8 @@ export function builtinSounds() {
     for (const preset of Object.keys(e.presets)) {
       const name = `${e.name}: ${preset}`;
       const play = playFor({ engine: e.id, name });
-      out.push({ id: soundId(e.id, preset), name, engine: e.id, engineName: e.name, preset, kind: KIND_BY_PRESET[`${e.id}/${preset}`] ?? "Texture", play, breath: playsWithBreath(play), made: "built in", route: "open" });
+      const kind = KIND_BY_PRESET[`${e.id}/${preset}`] ?? "Texture";
+      out.push({ id: soundId(e.id, preset), name, engine: e.id, engineName: e.name, preset, kind, function: functionOf({ kind }), play, breath: playsWithBreath(play), made: "built in", route: "open" });
     }
   }
   return out;
@@ -83,21 +85,38 @@ export function builtinSounds() {
 /** The sound the first visit opens on: a warm electric piano that answers touch and needs no breath controller. */
 export const FIRST_SOUND = { engine: "clair", preset: "Clearwater" };
 
-// ── Families: how the Sounds browser groups them ──────────────────────────────
+// ── Functions: how the Sounds browser groups them first ──────────────────────
 
 /**
- * The families the Sounds browser shows, in order: the musicker's own kept sounds first, then Clair's sounds and
- * Fieldwork studies as families of their own (Clair is the suite's electric piano; a study is a sound learned from
- * a recording), then the kinds (keys, bass, lead…).
+ * What a sound is for, in the order the Sounds browser lists them (Alex's answer E7, 27 December 2026): a musicker
+ * looks for a bass or a pad before an engine. Clair's sounds are among the keys; the musicker's own kept sounds sit
+ * under their function, labelled as theirs. The finer kinds (brass, bell, voice…) and the engines are other views.
  */
-export const FAMILIES = ["Yours", "Clair", "Fieldwork studies", ...SOUND_KINDS];
+export const FUNCTIONS = ["Bass", "Lead", "Keys", "Pad", "Pluck", "Percussion", "Texture"];
 
-/** A sound's family: { engine, kind, kept } as the page lists sounds. A kept study stays with the studies. */
-export function familyOf(s) {
-  if (s.engine === "study") return "Fieldwork studies";
-  if (s.kept) return "Yours";
-  if (s.engine === "clair") return "Clair";
-  return SOUND_KINDS.includes(s.kind) ? s.kind : "Texture";
+/** Each kind's function. */
+export const FUNCTION_BY_KIND = {
+  Keys: "Keys", Organ: "Keys", Bass: "Bass", Lead: "Lead", Brass: "Lead", Wind: "Lead", Pad: "Pad", Voice: "Pad",
+  Pluck: "Pluck", Bell: "Percussion", Mallet: "Percussion", Texture: "Texture",
+};
+
+/** Fieldwork studies the musicker hasn't kept as one of their sounds yet: tucked away, at the end, until adopted. */
+export const EXPERIMENTS = "Experiments from Fieldwork";
+
+/** A study's function, from what Fieldwork measured: one learned from Clair's sounds is keys, as Clair is; a struck
+ *  one plucks; a sustained one leads. */
+export function studyFunction(study) {
+  const from = study?.learnedFrom ?? [];
+  if (from.length && from.every((f) => /^Clair,/.test(f.title ?? ""))) return "Keys";
+  return study?.kind === "struck" ? "Pluck" : "Lead";
+}
+
+/** A sound's function: { function?, kind?, study? } as the page lists sounds (a function it was kept with wins). */
+export function functionOf(s) {
+  if (FUNCTIONS.includes(s?.function)) return s.function;
+  if (FUNCTION_BY_KIND[s?.kind]) return FUNCTION_BY_KIND[s.kind];
+  if (s?.study) return studyFunction(s.study);
+  return "Texture";
 }
 
 /**
