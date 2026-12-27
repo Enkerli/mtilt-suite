@@ -186,6 +186,20 @@ export function nearSet(curve, pcs, cents = 10) {
   return n ? near / n : null;
 }
 
+/**
+ * The cursor's arrow-key step for the visible span (seconds): a hundredth of it, rounded to 1, 2 or 5 times a
+ * power of ten and never under 1 ms, so zooming in makes the steps finer; `big` (Shift) is ten times that.
+ * 4.3 s in view: 50 ms (Shift 0.5 s); 1 s: 10 ms (Shift 100 ms); 0.1 s: 1 ms (Shift 10 ms).
+ */
+export function cursorStep(span, big = false) {
+  const raw = Math.max(0.001, (Number(span) || 0) / 100);
+  const p = 10 ** Math.floor(Math.log10(raw)), m = raw / p;
+  const nice = (m < 1.5 ? 1 : m < 3.5 ? 2 : m < 7.5 ? 5 : 10) * p;
+  return Number((Math.max(0.001, nice) * (big ? 10 : 1)).toPrecision(6));
+}
+/** "10 ms", "0.5 s" */
+export const stepWords = (s) => (s < 1 ? `${Math.round(s * 1000)} ms` : `${+s.toFixed(2)} s`);
+
 /** "0.58–1.15 s (0.57 s)" */
 export const spanWords = (t0, t1) => `${t0.toFixed(2)}–${t1.toFixed(2)} s (${(t1 - t0).toFixed(2)} s)`;
 

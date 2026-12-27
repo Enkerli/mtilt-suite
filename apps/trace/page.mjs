@@ -16,9 +16,10 @@
  *                                enkerliTakeImport), where the Take Player finds it
  *   frame?                       a frame already mounted (tests); otherwise the page mounts its own
  *
- * The editing model (the audit of 26 December, "Trace redesign"): a cursor that owns the curve's focus, a passage
- * set by keys, fields, phrases, two taps or a drag, a correction previewed in a loop with a little context
- * (recording, before, after, at the same place), then applied to this line, with Undo that keeps the zoom.
+ * The editing model (the audit of 26 December, "Trace redesign"): a cursor that owns the curve's focus (its arrow-key
+ * steps are a hundredth of the view, so they get finer as it zooms in), a passage set by keys, fields, phrases, two
+ * taps or a drag, a correction previewed in a loop with a little context (recording, before, after, at the same
+ * place), then applied to this line, with Undo that keeps the zoom.
  */
 import { track, PRESETS } from "../../packages/trace/src/track.js";
 import { vibrato, range } from "../../packages/trace/src/describe.js";
@@ -33,12 +34,11 @@ import { scenes, render } from "../../packages/trace/src/bench.js";
 import { mountPluginFrame } from "../../packages/ui/components/plugin-frame.js";
 import { offer, receive } from "../../packages/ui/handoff.js";
 import { noteName, parsePitch, checkPassage, phrasesOf, phraseWords, cursorWords, sliceCurve, nearGrid, nearSet, spanWords, hintWords, frameAt, MIN_PASSAGE,
-  linePitchClasses, parsePitchClasses, pitchClassWords } from "./editor.mjs";
+  linePitchClasses, parsePitchClasses, pitchClassWords, cursorStep, stepWords } from "./editor.mjs";
 
 export { noteName };
 
 const CONTEXT = 0.3;           // seconds of context either side of a previewed passage
-const STEP = 0.01, BIG_STEP = 0.1; // the cursor's steps, in seconds
 const HEAR = ["sound", "trace", "both"]; // what Play sounds: the recording, the trace, or both
 
 export function startPage(env) {
@@ -441,6 +441,7 @@ export function startPage(env) {
   let geom = null;
   function draw(hoverT = null) {
     if (!curve) return;
+    showStep();
     const dpr = window.devicePixelRatio || 1, W = canvas.clientWidth, H = canvas.clientHeight;
     if (!W || !H) return;
     const g = canvas.getContext?.("2d");
@@ -563,6 +564,11 @@ export function startPage(env) {
   $("zoomSel").onclick = () => { if (sel) { const pad = Math.max(CONTEXT, (sel.t1 - sel.t0) * 0.25); setView(sel.t0 - pad, sel.t1 - sel.t0 + 2 * pad); } };
   canvas.onwheel = (e) => { e.preventDefault(); if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) pan((e.deltaX / canvas.clientWidth) * (view.t1 - view.t0)); else zoom(e.deltaY > 0 ? 1.2 : 1 / 1.2, tAt(e.clientX)); };
 
+  // the arrow keys' step follows the zoom: a hundredth of the view (Shift: a tenth), said in the curve's help
+  function showStep() {
+    const s = view.t1 - view.t0;
+    $("stepNow").textContent = `${stepWords(cursorStep(s))} (Shift: ${stepWords(cursorStep(s, true))})`;
+  }
   function moveCursor(t) {
     cursor = Math.max(0, Math.min(total(), Math.round(t * 1000) / 1000));
     const s = view.t1 - view.t0;
@@ -620,7 +626,7 @@ export function startPage(env) {
   canvas.onkeydown = (e) => {
     if (!curve) return;
     const s = view.t1 - view.t0;
-    if (e.key === "ArrowRight" || e.key === "ArrowLeft") moveCursor(cursor + (e.key === "ArrowRight" ? 1 : -1) * (e.shiftKey ? BIG_STEP : STEP));
+    if (e.key === "ArrowRight" || e.key === "ArrowLeft") moveCursor(cursor + (e.key === "ArrowRight" ? 1 : -1) * cursorStep(s, e.shiftKey));
     else if (e.key === "Home") moveCursor(0);
     else if (e.key === "End") moveCursor(total());
     else if (e.key === "PageDown") pan(s / 2);

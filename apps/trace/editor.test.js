@@ -2,7 +2,7 @@
 // Trace's editor parts without a page: pitches as typed, passages checked, phrases, the cursor's words, a cut passage.
 import { describe, it, expect } from "vitest";
 import { parsePitch, checkPassage, phrasesOf, phraseWords, cursorWords, sliceCurve, nearGrid, hintWords, MIN_PASSAGE,
-  linePitchClasses, parsePitchClasses, pitchClassWords, nearestInSet, nearSet } from "./editor.mjs";
+  linePitchClasses, parsePitchClasses, pitchClassWords, nearestInSet, nearSet, cursorStep, stepWords } from "./editor.mjs";
 
 // a small curve: 4 ms hop, A4 for 0.2 s, silence for 0.1 s, then a glide from C5 up 100 cents for 0.2 s
 function curve() {
@@ -109,5 +109,28 @@ describe("the set's pitch classes, the reference", () => {
     expect(nearSet(c, [9])).toBeCloseTo(0.5, 1);
     expect(nearSet(c, [9, 0, 1])).toBeGreaterThan(nearSet(c, [9]));
     expect(nearSet(c, [])).toBe(null);
+  });
+});
+
+describe("the cursor's step follows the zoom", () => {
+  it("is a hundredth of the view, rounded to 1, 2 or 5, Shift ten times that", () => {
+    expect(cursorStep(4.3)).toBe(0.05);
+    expect(cursorStep(4.3, true)).toBe(0.5);
+    expect(cursorStep(1.075)).toBe(0.01);
+    expect(cursorStep(1.075, true)).toBe(0.1);
+    expect(cursorStep(2.15)).toBe(0.02);
+    expect(cursorStep(30)).toBe(0.2);
+    expect(cursorStep(80)).toBe(1);
+  });
+  it("never goes under 1 ms, however far it zooms in", () => {
+    expect(cursorStep(0.05)).toBe(0.001);
+    expect(cursorStep(0.05, true)).toBe(0.01);
+    expect(cursorStep(0)).toBe(0.001);
+    expect(cursorStep(NaN)).toBe(0.001);
+  });
+  it("is said in milliseconds or seconds", () => {
+    expect(stepWords(0.01)).toBe("10 ms");
+    expect(stepWords(0.5)).toBe("500 ms");
+    expect(stepWords(2)).toBe("2 s");
   });
 });

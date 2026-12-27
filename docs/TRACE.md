@@ -349,8 +349,10 @@ plugin in the suite's frame, the same on the site, in the plug-in and in the app
   plug-in, with the host's project; *Whole line / Selection*, *Loop*, *Play*, *Stop*, the range in seconds); the curve;
   the **phrases** (number, start, end, length, span: Up and Down select one as the passage without correcting
   anything, Enter plays it); and **Correct a passage**.
-- **Choosing a passage without dragging**: the curve's cursor owns its focus. Left and Right move it 10 ms
-  (Shift: 100 ms), Home and End go to the ends, Enter reads the time, hertz and pitch out once, `[` and `]` set
+- **Choosing a passage without dragging**: the curve's cursor owns its focus. Left and Right move it by a
+  hundredth of the view, rounded to 1, 2 or 5 (Shift: a tenth), so the steps follow the zoom: 50 ms with a 4 s line
+  in view, 10 ms with 1 s, never under 1 ms; the curve's help says the step in use. + and − zoom at the cursor,
+  Home and End go to the ends, Enter reads the time, hertz and pitch out once, `[` and `]` set
   the start and end. The *Start* and *End* fields (seconds, with steppers and *from cursor* buttons) do the
   same; so do two single taps on the curve, or a drag with Shift or *Drag to mark*. The page checks that the
   start comes before the end and explains the 20 ms minimum (shorter marks are taken as stray taps).

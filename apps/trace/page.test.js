@@ -103,10 +103,27 @@ describe("correcting by keys (the audit's release test)", () => {
     expect(page.selection).toBe(null);
     expect($("span").querySelector('[data-span="whole"]').getAttribute("aria-checked")).toBe("true");
   }, 40000);
-  it("selects 0.58–1.15 s with the cursor, without touching the graph", () => {
+  it("steps the cursor by a hundredth of the view, finer as it zooms in", () => {
     const c = $("curve");
     c.focus();
     key(c, "Home");
+    const span = () => page.view.t1 - page.view.t0;
+    expect(span()).toBeGreaterThan(3.5); // the whole sax line, about 4 s: 50 ms steps
+    expect($("stepNow").textContent).toBe("50 ms (Shift: 500 ms)");
+    key(c, "ArrowRight");
+    expect(page.cursor).toBeCloseTo(0.05, 6);
+    key(c, "ArrowRight", { shiftKey: true });
+    expect(page.cursor).toBeCloseTo(0.55, 6);
+    key(c, "Home");
+    key(c, "+"); key(c, "+"); // a quarter of it, about 1 s in view: 10 ms steps
+    expect(span()).toBeGreaterThan(0.75); expect(span()).toBeLessThan(1.5);
+    expect($("stepNow").textContent).toBe("10 ms (Shift: 100 ms)");
+    expect($("curveHelp").textContent).toMatch(/a hundredth of the view, now 10 ms \(Shift: 100 ms\), finer as you zoom in/);
+  });
+  it("selects 0.58–1.15 s with the cursor, without touching the graph", () => {
+    const c = $("curve");
+    c.focus();
+    key(c, "Home"); // zoomed in as the test before left it: 10 ms steps, Shift 100 ms
     for (let i = 0; i < 5; i++) key(c, "ArrowRight", { shiftKey: true });
     for (let i = 0; i < 8; i++) key(c, "ArrowRight");
     expect(page.cursor).toBeCloseTo(0.58, 6);
