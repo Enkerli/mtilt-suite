@@ -112,6 +112,7 @@ const FRAME_CSS = `
 .mtf-msg:empty::before { content: attr(data-idle); color: var(--es-fg-muted); }
 .mtf-actions { display: flex; flex-wrap: wrap; gap: 6px; }
 .mtf .es-btn { min-height: max(var(--es-ctl-h, 32px), 32px); }
+@media (pointer: coarse) { .mtf .es-btn { min-height: 44px; min-width: 44px; } }
 .mtf .mtf-transport .es-btn, .mtf button.mtf-big { min-height: 44px; min-width: 44px; }
 .mtf :focus-visible { outline: 3px solid var(--es-accent); outline-offset: 2px; }
 .mtf .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
