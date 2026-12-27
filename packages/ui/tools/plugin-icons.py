@@ -9,7 +9,7 @@ A DPF piece's icon files from its SVG (packages/ui/icons/<name>.svg), as the sui
 
 Draws with render-icon.py (Pillow). Run it again after choosing another icon:
 
-  python3 packages/ui/tools/plugin-icons.py packages/ui/icons/practise.svg plugins/practise-dpf practise
+  python3 packages/ui/tools/plugin-icons.py packages/ui/icons/practice.svg plugins/practice-dpf practice
 """
 import json
 import os

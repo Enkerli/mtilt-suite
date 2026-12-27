@@ -29,7 +29,7 @@ export const FRAME_PIECES = Object.freeze({
   menagerie: { name: "Menagerie", kind: "Synthesizer", side: "play", icon: "menagerie" },
   trace: { name: "Trace", kind: "Pitch tracker", side: "study", icon: "trace" },
   fieldwork: { name: "Fieldwork", kind: "Sound studies", side: "study", icon: "fieldwork" },
-  practice: { name: "Practice", kind: "Practice partner", side: "study", icon: "practise" },
+  practice: { name: "Practice", kind: "Practice partner", side: "study", icon: "practice" },
 });
 
 const SIDE_WORD = { play: "Play", study: "Study" };

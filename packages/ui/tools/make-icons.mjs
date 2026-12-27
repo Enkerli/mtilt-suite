@@ -199,10 +199,10 @@ ${dot(788, 708, 30, INK)}
   <path d="M 176 700 C 260 700 280 640 336 620 C 392 600 440 600 480 560 C 520 520 540 440 600 420 C 640 406 652 446 680 446 C 708 446 716 362 744 362 C 772 362 780 420 808 420 C 830 420 838 392 848 390" fill="none" stroke="${INK}" stroke-width="30" stroke-linecap="round" stroke-linejoin="round"/>
 ${dot(848, 390, 40, ACCENT.bend, INK, 16)}`),
 
-  // Practise (working name) — round and round: one turn yours (ink), one the partner's (the accent, the reply's
+  // Practice (working name) — round and round: one turn yours (ink), one the partner's (the accent, the reply's
   // purple in the panel), each ending where the other starts. Alex picked C of three drafts (2026-12-24); A and B
   // stay in tools/icon-drafts/.
-  practise: tile(`
+  practice: tile(`
   <path d="M 268 448 C 300 300 420 224 540 232 C 660 240 744 316 764 400" fill="none" stroke="${INK}" stroke-width="32" stroke-linecap="round"/>
   <polygon points="720,384 772,452 812,376" fill="${INK}"/>
   <path d="M 756 576 C 724 724 604 800 484 792 C 364 784 280 708 260 624" fill="none" stroke="${ACCENT.slide}" stroke-width="32" stroke-linecap="round"/>
@@ -236,8 +236,8 @@ ${dot(858, 512, 56, ACCENT.vel)}`),
   <path d="M 356 420 C 480 420 500 640 668 640" fill="none" stroke="${INK}" stroke-width="18" stroke-linecap="round" stroke-dasharray="2 40"/>
   <path d="M 668 640 C 700 560 728 560 758 640 C 788 720 816 720 848 640" fill="none" stroke="${INK}" stroke-width="24" stroke-linecap="round"/>
 ${dot(512, 530, 60, ACCENT.vel)}`),
-  // Practise drafts (2026-12-24). Alex picked C (round and round), above; A and B are kept here.
-  "practise-a": tile(`
+  // Practice drafts (2026-12-24). Alex picked C (round and round), above; A and B are kept here.
+  "practice-a": tile(`
   <polyline points="200,400 296,336 392,392 488,300" fill="none" stroke="${INK}" stroke-width="24" stroke-linecap="round" stroke-linejoin="round"/>
 ${dot(200, 400, 40, RAISED)}
 ${dot(296, 336, 40, RAISED)}
@@ -252,7 +252,7 @@ ${dot(728, 644, 40, ACCENT.slide)}
 ${dot(824, 700, 40, ACCENT.slide)}`),
   // B — your own note: the line's notes, one of them left open (a ring) and a note of your own above it, the ◆
   // the panel marks your notes with, in your colour (ochre). Nothing is scored.
-  "practise-b": tile(`
+  "practice-b": tile(`
   <polyline points="208,640 352,548 496,592 640,500 784,420" fill="none" stroke="#cfc7b8" stroke-width="18" stroke-linecap="round" stroke-linejoin="round"/>
 ${dot(208, 640, 46, RAISED)}
 ${dot(352, 548, 46, RAISED)}
