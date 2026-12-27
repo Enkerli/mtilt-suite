@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Accent options · from-scratch layouts · MTILT Suite</title>
+<link rel="stylesheet" href="../../packages/ui/fonts.css">
+<link rel="stylesheet" href="../../packages/ui/tokens/tokens.css">
+<link rel="stylesheet" href="./shared/proto.css">
+<style>
+  /* SPDX-License-Identifier: CC0-1.0 */
+  /* Options for where a piece's accent shows in shared parts, for Alex to choose from (coding brief, open
+     question 1). Each option is the same page in frames, light and dark, with a control focused so the ring shows.
+     The options are drawn by shared/audit.js from the frame's address (?stripe=, ?ring=, ?band=, ?tonic=). */
+  body { margin: 0; background: var(--es-bg); color: var(--es-fg); }
+  .fs { padding: 16px 20px 40px; max-width: 1280px; }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  .opt { margin: 22px 0 0; padding-top: 14px; border-top: 1px solid var(--es-border); }
+  .opt h2 { font-size: 17px; margin: 0 0 2px; }
+  .opt p { margin: 0 0 10px; color: var(--es-fg-2); }
+  .pair { display: flex; gap: 16px; flex-wrap: wrap; }
+  .pair figure { margin: 0; display: grid; gap: 4px; }
+  .pair figcaption { font: 600 12px var(--es-font-mono); color: var(--es-fg-2); }
+  .pair iframe { width: 600px; height: 440px; border: 1.5px solid var(--es-fg-2); border-radius: 6px; background: var(--es-bg); display: block; }
+</style>
+</head>
+<body>
+<div class="fs">
+  <h1>Where a piece’s accent shows in shared parts</h1>
+  <p class="note">Each option shows Trace with a passage marked and its range slider focused, so the frame’s top stripe, the focus ring and the range band all show, in light and dark. The last option shows Menagerie’s tonic pad. Everything else is the same in every option.</p>
+  <div id="opts"></div>
+</div>
+<script type="module">
+  const TRACE = { page: "trace", click: ".tr-pill", scroll: "#tr-range", focus: "#tr-range .es-range-thumb" };
+  const OPTIONS = [
+    { id: "A", title: "A. Stripe, ring and band in ink (the default)", note: "The accent stays on the title pill’s dot, ribbons, the current row and Trace’s line.", q: { stripe: "ink", ring: "ink", band: "ink" }, at: TRACE },
+    { id: "B", title: "B. Ink, but the frame’s stripe in the piece’s accent", note: "Each piece is told apart at the top of its window.", q: { stripe: "accent", ring: "ink", band: "ink" }, at: TRACE },
+    { id: "C", title: "C. Ink, but the range band in the piece’s accent", note: "The chosen passage stands out in the piece’s colour.", q: { stripe: "ink", ring: "ink", band: "accent" }, at: TRACE },
+    { id: "D", title: "D. Today: stripe, ring and band all in the piece’s accent", note: "For comparison: how the shared code draws them now.", q: { stripe: "accent", ring: "accent", band: "accent" }, at: TRACE },
+    { id: "T1", title: "Tonic pad filled with the piece’s accent (today)", note: "Menagerie’s pads, the tonic in the accent with paper text.", q: { tonic: "accent" }, at: { page: "menagerie", scroll: "#mz-surface" } },
+    { id: "T2", title: "Tonic pad in ink: paper with a heavy ink edge", note: "The same pads with no accent: the tonic told by its thick edge and bold name.", q: { tonic: "ink" }, at: { page: "menagerie", scroll: "#mz-surface" } },
+  ];
+  const host = document.getElementById("opts");
+  for (const o of OPTIONS) {
+    const sec = document.createElement("section");
+    sec.className = "opt";
+    sec.setAttribute("aria-labelledby", `h-${o.id}`);
+    sec.innerHTML = `<h2 id="h-${o.id}"></h2><p></p><div class="pair"></div>`;
+    sec.querySelector("h2").textContent = o.title;
+    sec.querySelector("p").textContent = o.note;
+    for (const theme of ["light", "dark"]) {
+      const q = new URLSearchParams({ theme, ...o.q });
+      for (const k of ["click", "scroll", "focus"]) if (o.at[k]) q.set(k, o.at[k]);
+      const fig = document.createElement("figure");
+      const cap = document.createElement("figcaption");
+      cap.textContent = `${o.id} · ${theme}`;
+      const f = document.createElement("iframe");
+      f.title = `${o.title}, ${theme}`;
+      f.src = `./${o.at.page}/index.html?${q}`;
+      fig.append(cap, f);
+      sec.querySelector(".pair").append(fig);
+    }
+    host.append(sec);
+  }
+</script>
+</body>
+</html>

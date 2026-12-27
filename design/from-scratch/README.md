@@ -33,6 +33,10 @@ and Alex's answers to its questions. This pass rebuilds the four from those rule
   **Fieldwork's** notes are equal buttons in pitch order under a pitch line of ticks. **Practice** has two columns
   that don't share row heights. **Trace's** readout and zoom sit above the line, and Apply is its one main action.
 - The "Across the suite" sketch page is gone; it showed other pieces through prototype parts.
+- **Accent options:** `accent-options.html` shows Trace with the frame's stripe, the focus ring and the range band in ink
+  or the piece's accent (options A to D), and Menagerie's tonic pad filled or in ink, each in light and dark, for Alex
+  to choose from. The options come from `shared/audit.js` (`?stripe=`, `?ring=`, `?band=`, `?tonic=`, `?click=`,
+  `?focus=`, `?scroll=`).
 - **Phone widths:** `audit.html` shows each page in frames exactly 390 and 320 px wide, as tall as the page, each
   saying whether its page fits (a headless browser won't make its window narrower than 500 px). `?page=trace` shows
   one page, `?theme=dark` passes the theme on.
