@@ -111,7 +111,7 @@ function draw() {
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
   g.clearRect(0, 0, w, h);
   g.fillStyle = css("--es-bg-raised"); g.fillRect(0, 0, w, h);
-  g.font = `600 11px ${css("--es-font-mono")}`;
+  g.font = `500 13px ${css("--es-font-mono")}`;
   // reference
   const ref = document.querySelector("#tr-ref input:checked").value;
   if (ref !== "none") {
@@ -271,7 +271,15 @@ document.querySelectorAll("#tr-ref input").forEach((r) => (r.onchange = draw));
 
 // ── hearing it ────────────────────────────────────────────────────────────
 let ctx = null, playing = [], raf = 0;
-function stop() { for (const n of playing) { try { n.stop(); } catch { /* already stopped */ } } playing = []; cancelAnimationFrame(raf); playhead = null; draw(); }
+/** The suite's transport (packages/ui/components/transport.js): the lit segment and the word say the state. */
+function transport(on) {
+  const t = $("tr-transport");
+  t.dataset.status = on ? "playing" : "stopped";
+  $("tr-play").classList.toggle("es-active", on); $("tr-stop").classList.toggle("es-active", !on);
+  $("tr-play").setAttribute("aria-pressed", String(on));
+  $("tr-word").textContent = on ? "Playing" : "Stopped";
+}
+function stop() { for (const n of playing) { try { n.stop(); } catch { /* already stopped */ } } playing = []; cancelAnimationFrame(raf); playhead = null; transport(false); draw(); }
 function play(passageOnly = $("tr-only").checked, src = pitch) {
   if (!audio) return;
   stop();
@@ -301,6 +309,8 @@ function play(passageOnly = $("tr-only").checked, src = pitch) {
     gn.gain.setTargetAtTime(0, at + reps * dur, 0.02);
     o.start(at); o.stop(at + reps * dur + 0.2); playing.push(o);
   }
+  transport(true);
+  if (!loop) setTimeout(() => { if (playing.length) transport(false); }, (dur + 0.1) * 1000);
   const tick = () => { const e = ctx.currentTime - at; if (e > dur && !loop) { playhead = null; draw(); return; } playhead = a + (((e % dur) + dur) % dur); draw(); raf = requestAnimationFrame(tick); };
   if (!matchMedia("(prefers-reduced-motion: reduce)").matches) raf = requestAnimationFrame(tick);
   frame.say(`Hearing ${what === "both" ? "the recording and the trace" : what === "sound" ? "the recording" : "the trace"}, ${a.toFixed(2)} to ${b.toFixed(2)} s${loop ? ", looping" : ""}.`);
