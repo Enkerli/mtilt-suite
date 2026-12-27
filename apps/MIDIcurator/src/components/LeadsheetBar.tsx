@@ -1,312 +1,91 @@
-import { useCallback, useRef, useState } from 'react';
-import type { Leadsheet, LeadsheetChord } from '../types/clip';
+import { useRef, useState } from 'react';
+import type { Clip, LeadsheetBar as Bar, LeadsheetChord } from '../types/clip';
+import { clipTicks } from '../lib/roll-chords';
 
 interface LeadsheetBarProps {
-  leadsheet: Leadsheet;
-  ticksPerBar: number;
-  ticksPerBeat: number;
-  numBars: number;
-  /** When set, use pixel widths instead of percentages (for zoom alignment). */
-  drawWidth?: number;
+  clip: Clip;
+  /** The roll's width in pixels, so each chord sits under its notes. */
+  width: number;
   /**
-   * Called when the user drags a chord boundary divider.
-   * @param barIndex       0-based bar index
-   * @param boundaryIndex  0-based index of the divider (0 = between chord 0 and 1, etc.)
-   * @param newBeatPosition New beat position (beats from bar start) of that boundary
+   * Called when a chord change inside a bar is moved.
+   * @param boundaryIndex   0: between the bar's first and second chord
+   * @param newBeatPosition where the second one now starts, in beats from the bar line
    */
   onBoundaryMove?: (barIndex: number, boundaryIndex: number, newBeatPosition: number) => void;
 }
 
-/**
- * Bar-quantized leadsheet display showing the underlying harmony.
- * Rendered above the realized ChordBar.
- *
- * Drag the vertical dividers between chords to adjust their relative durations.
- */
-export function LeadsheetBar({
-  leadsheet,
-  ticksPerBar,
-  ticksPerBeat,
-  numBars,
-  drawWidth,
-  onBoundaryMove,
-}: LeadsheetBarProps) {
-  if (leadsheet.bars.length === 0) return null;
+/** A chord change lands on quarter-beats. */
+const SNAP = 0.25;
 
-  // Use bar grid (numBars * ticksPerBar) for harmonic alignment, not totalTicks (MIDI extent)
-  const harmonicTicks = numBars * ticksPerBar;
+/** The written chords under the roll, in time. The changes inside a bar can be dragged, or moved with the arrow keys. */
+export function LeadsheetBar({ clip, width, onBoundaryMove }: LeadsheetBarProps) {
+  const { leadsheet, gesture: g } = clip;
+  if (!leadsheet?.bars.length) return null;
+  const beats = g.ticks_per_bar / g.ticks_per_beat;
+  const px = (width * g.ticks_per_beat) / clipTicks(g);   // a beat, in pixels
+  const startOf = (c: LeadsheetChord, i: number, n: number) => c.beatPosition ?? (i / n) * beats;
+  const endOf = (c: LeadsheetChord, i: number, n: number) => (c.beatPosition !== undefined && c.duration !== undefined ? c.beatPosition + c.duration : ((i + 1) / n) * beats);
+  const nameOf = (c: LeadsheetChord) => c.chord?.symbol ?? (c.inputText || 'NC');
 
-  const usePixelWidths = drawWidth !== undefined;
-  const barWidthPercent = (ticksPerBar / harmonicTicks) * 100;
-  const barWidthPx = usePixelWidths ? (ticksPerBar / harmonicTicks) * drawWidth : 0;
-  const barWidthStyle = usePixelWidths
-    ? { width: `${barWidthPx}px` }
-    : { width: `${barWidthPercent}%` };
-  const containerStyle = usePixelWidths ? { width: `${drawWidth}px` } : undefined;
-
-  const beatsPerBar = ticksPerBar / ticksPerBeat;
-
-  /**
-   * Calculate chord style (position and width) based on beat timing.
-   * Falls back to equal division if timing is not specified.
-   */
-  const getChordStyle = (
-    chord: LeadsheetChord,
-    chordIndex: number,
-  ): React.CSSProperties => {
-    // If chord has explicit beat position and duration, use those
-    if (chord.beatPosition !== undefined && chord.duration !== undefined) {
-      const leftPercent = (chord.beatPosition / beatsPerBar) * 100;
-      const widthPercent = (chord.duration / beatsPerBar) * 100;
-      return {
-        position: 'absolute',
-        left: `${leftPercent}%`,
-        width: `${widthPercent}%`,
-      };
-    }
-
-    // Fallback: equal division based on totalInBar
-    const widthPercent = 100 / chord.totalInBar;
-    const leftPercent = chordIndex * widthPercent;
-    return {
-      position: 'absolute',
-      left: `${leftPercent}%`,
-      width: `${widthPercent}%`,
-    };
+  /** The bar goes on with the chord before it, so its name isn't written again. */
+  const goesOn = (bar: Bar, before: Bar | undefined) => {
+    const now = bar.chords[0]?.chord, last = before?.chords[before.chords.length - 1];
+    if (bar.isRepeat || bar.chords.length !== 1 || !now || !last?.chord || last.chord.root !== now.root || last.chord.qualityKey !== now.qualityKey) return false;
+    return (last.beatPosition ?? 0) < beats * 0.75;   // it began so late in that bar that its name could not be read there
   };
 
   return (
-    <div className="mc-leadsheet-bar" style={containerStyle}>
-      {Array.from({ length: numBars }, (_, i) => {
-        const bar = leadsheet.bars.find(b => b.bar === i);
-
-        if (!bar || bar.chords.length === 0) {
-          return (
-            <div
-              key={i}
-              className="mc-leadsheet-cell mc-leadsheet-cell--nc"
-              style={barWidthStyle}
-              title={`Bar ${i + 1}: no chord`}
-            >
-              <span className="mc-leadsheet-chord mc-leadsheet-chord--nc">NC</span>
-            </div>
-          );
-        }
-
-        if (bar.isRepeat) {
-          return (
-            <div
-              key={i}
-              className="mc-leadsheet-cell mc-leadsheet-cell--repeat"
-              style={barWidthStyle}
-              title={`Bar ${i + 1}: repeat`}
-            >
-              <span className="mc-leadsheet-chord mc-leadsheet-chord--repeat">%</span>
-            </div>
-          );
-        }
-
-        // Detect a carried chord: a single-chord bar whose chord is identical
-        // to the previous bar's last chord (same root + quality). These arise
-        // when Apple Loop chords span multiple bars and we extend them forward.
-        // Display a continuation marker instead of repeating the symbol.
-        const prevBar = i > 0 ? leadsheet.bars.find(b => b.bar === i - 1) : null;
-        const prevLastChordObj = prevBar ? prevBar.chords[prevBar.chords.length - 1] : null;
-        const prevChord = prevLastChordObj?.chord ?? null;
-        const thisChord = bar.chords.length === 1 ? bar.chords[0]!.chord : null;
-        const isCarried = !bar.isRepeat
-          && thisChord !== null
-          && prevChord !== null
-          && thisChord.root === prevChord.root
-          && thisChord.qualityKey === prevChord.qualityKey;
-
-        if (isCarried) {
-          // If the source chord started in the last quarter of the previous bar
-          // (beatPosition > 75%), its label is unreadable in that tiny sliver.
-          // Show the symbol here instead of a dash, so it's legible.
-          const prevBeatPos = prevLastChordObj?.beatPosition;
-          const sourceLate = prevBeatPos !== undefined && prevBeatPos >= beatsPerBar * 0.75;
-          return (
-            <div
-              key={i}
-              className={`mc-leadsheet-cell mc-leadsheet-cell--carried${sourceLate ? ' mc-leadsheet-cell--carried-label' : ''}`}
-              style={barWidthStyle}
-              title={`Bar ${i + 1}: ${thisChord!.symbol} (continued)`}
-            >
-              {sourceLate ? (
-                <span className="mc-leadsheet-chord mc-leadsheet-chord--carried-label">{thisChord!.symbol}</span>
-              ) : (
-                <span className="mc-leadsheet-chord mc-leadsheet-chord--carried">—</span>
-              )}
-            </div>
-          );
-        }
-
-        // Single or multi-chord bar
-        const isNc = bar.chords.length === 1 && !bar.chords[0]!.chord && bar.chords[0]!.inputText.toUpperCase() === 'NC';
-        if (isNc) {
-          return (
-            <div
-              key={i}
-              className="mc-leadsheet-cell mc-leadsheet-cell--nc"
-              style={barWidthStyle}
-              title={`Bar ${i + 1}: no chord`}
-            >
-              <span className="mc-leadsheet-chord mc-leadsheet-chord--nc">NC</span>
-            </div>
-          );
-        }
-
-        const hasMultiple = bar.chords.length > 1;
-
-        return (
-          <div
-            key={i}
-            className="mc-leadsheet-cell"
-            style={{ ...barWidthStyle, position: 'relative' }}
-            title={`Bar ${i + 1}: ${bar.chords.map(c => c.chord?.symbol ?? c.inputText).join(' ')}`}
-          >
-            {bar.chords.map((lc, j) => {
-              const isInvalid = !lc.chord && lc.inputText.toUpperCase() !== 'NC';
-              return (
-                <span
-                  key={j}
-                  className={`mc-leadsheet-chord ${isInvalid ? 'mc-leadsheet-chord--invalid' : ''}`}
-                  style={getChordStyle(lc, j)}
-                >
-                  {lc.chord?.symbol ?? lc.inputText}
-                </span>
-              );
-            })}
-            {/* Drag handles between adjacent chords */}
-            {hasMultiple && onBoundaryMove && bar.chords.slice(0, -1).map((_lc, j) => {
-              // The boundary position = start of chord j+1
-              const nextChord = bar.chords[j + 1]!;
-              const boundaryBeat = nextChord.beatPosition !== undefined
-                ? nextChord.beatPosition
-                : ((j + 1) / bar.chords.length) * beatsPerBar;
-              const leftPercent = (boundaryBeat / beatsPerBar) * 100;
-
-              return (
-                <LeadsheetDragHandle
-                  key={`handle-${j}`}
-                  leftPercent={leftPercent}
-                  barIndex={i}
-                  boundaryIndex={j}
-                  beatsPerBar={beatsPerBar}
-                  chords={bar.chords}
-                  onBoundaryMove={onBoundaryMove}
-                />
-              );
-            })}
-          </div>
+    <div className="mc-chordrow mc-written" role="group" aria-label="Chords written" style={{ width }}>
+      {Array.from({ length: g.num_bars }, (_, i) => {
+        const bar = leadsheet.bars.find(b => b.bar === i), left = i * beats * px, w = beats * px;
+        const cell = (text: string, title: string, dim = true) => (
+          <span key={i} className={`mc-writtencell${dim ? ' is-dim' : ''}`} style={{ left, width: w }} title={title}>{text}</span>
         );
+        if (!bar?.chords.length) return cell('NC', `Bar ${i + 1}: no chord`);
+        if (bar.isRepeat) return cell('%', `Bar ${i + 1}: the same again`);
+        if (goesOn(bar, leadsheet.bars.find(b => b.bar === i - 1))) return cell('—', `Bar ${i + 1}: ${nameOf(bar.chords[0]!)}, goes on`);
+        const n = bar.chords.length;
+        return bar.chords.map((c, j) => {
+          const from = startOf(c, j, n), unread = !c.chord && nameOf(c).toUpperCase() !== 'NC';
+          const style = { left: left + from * px, width: (endOf(c, j, n) - from) * px };
+          return (
+            <span key={`${i}.${j}`} className={`mc-writtencell${unread ? ' is-unread' : ''}${c.chord ? '' : ' is-dim'}`} style={style}
+              title={`Bar ${i + 1}: ${nameOf(c)}${unread ? ', not a chord the suite can read' : ''}`}>
+              {nameOf(c)}{unread && <span className="es-sr-only"> (can't be read)</span>}
+              {j > 0 && onBoundaryMove && (
+                <Change at={from} px={px} beats={beats} label={`Bar ${i + 1}: where ${nameOf(c)} starts`}
+                  min={startOf(bar.chords[j - 1]!, j - 1, n) + SNAP} max={endOf(c, j, n) - SNAP}
+                  onMove={(beat) => onBoundaryMove(i, j - 1, beat)} />
+              )}
+            </span>
+          );
+        });
       })}
     </div>
   );
 }
 
-// ─── Drag Handle Component ────────────────────────────────────────────────────
-
-interface LeadsheetDragHandleProps {
-  leftPercent: number;
-  barIndex: number;
-  boundaryIndex: number;
-  beatsPerBar: number;
-  chords: LeadsheetChord[];
-  onBoundaryMove: (barIndex: number, boundaryIndex: number, newBeatPosition: number) => void;
-}
-
-const SNAP_BEATS = 0.25; // Snap to quarter-beat grid
-
-function LeadsheetDragHandle({
-  leftPercent,
-  barIndex,
-  boundaryIndex,
-  beatsPerBar,
-  chords,
-  onBoundaryMove,
-}: LeadsheetDragHandleProps) {
-  const handleRef = useRef<HTMLDivElement>(null);
-  const dragState = useRef<{
-    startX: number;
-    startBeat: number;
-    cellWidth: number;
-    minBeat: number;
-    maxBeat: number;
-  } | null>(null);
-  const [isDragging, setIsDragging] = useState(false);
-
-  const handleMouseDown = useCallback((e: React.MouseEvent) => {
-    e.preventDefault();
-    e.stopPropagation();
-
-    const cell = handleRef.current?.parentElement;
-    if (!cell) return;
-
-    const cellRect = cell.getBoundingClientRect();
-    const cellWidthPx = cellRect.width;
-
-    // Current boundary position in beats
-    const currentBeat = (leftPercent / 100) * beatsPerBar;
-
-    // Minimum: must stay at least 0.25 beats after the START of previous chord (chord[boundaryIndex])
-    const prevChord = chords[boundaryIndex]!;
-    const prevStart = prevChord.beatPosition !== undefined
-      ? prevChord.beatPosition
-      : (boundaryIndex / chords.length) * beatsPerBar;
-    const minBeat = prevStart + SNAP_BEATS;
-
-    // Maximum: must stay at least 0.25 beats before the END of the next chord (chord[boundaryIndex+1])
-    const nextChord = chords[boundaryIndex + 1]!;
-    const nextEnd = nextChord.beatPosition !== undefined && nextChord.duration !== undefined
-      ? nextChord.beatPosition + nextChord.duration
-      : ((boundaryIndex + 2) / chords.length) * beatsPerBar;
-    const maxBeat = nextEnd - SNAP_BEATS;
-
-    dragState.current = {
-      startX: e.clientX,
-      startBeat: currentBeat,
-      cellWidth: cellWidthPx,
-      minBeat,
-      maxBeat,
-    };
-    setIsDragging(true);
-
-    const onMouseMove = (me: MouseEvent) => {
-      if (!dragState.current) return;
-      const { startX, startBeat, cellWidth, minBeat, maxBeat } = dragState.current;
-      const dx = me.clientX - startX;
-      const beatDelta = (dx / cellWidth) * beatsPerBar;
-      let newBeat = startBeat + beatDelta;
-
-      // Snap to grid
-      newBeat = Math.round(newBeat / SNAP_BEATS) * SNAP_BEATS;
-
-      // Clamp
-      newBeat = Math.max(minBeat, Math.min(maxBeat, newBeat));
-
-      onBoundaryMove(barIndex, boundaryIndex, newBeat);
-    };
-
-    const onMouseUp = () => {
-      dragState.current = null;
-      setIsDragging(false);
-      window.removeEventListener('mousemove', onMouseMove);
-      window.removeEventListener('mouseup', onMouseUp);
-    };
-
-    window.addEventListener('mousemove', onMouseMove);
-    window.addEventListener('mouseup', onMouseUp);
-  }, [leftPercent, barIndex, boundaryIndex, beatsPerBar, chords, onBoundaryMove]);
-
+/** The handle on a chord change: a slider in beats. */
+function Change({ at, px, beats, min, max, label, onMove }: {
+  at: number; px: number; beats: number; min: number; max: number; label: string; onMove: (beat: number) => void;
+}) {
+  const from = useRef<{ x: number; at: number } | null>(null);
+  const [held, setHeld] = useState(false);
+  const to = (beat: number) => {
+    const next = Math.max(min, Math.min(max, Math.round(beat / SNAP) * SNAP));
+    if (next !== at) onMove(next);
+  };
   return (
-    <div
-      ref={handleRef}
-      className={`mc-leadsheet-divider${isDragging ? ' mc-leadsheet-divider--dragging' : ''}`}
-      style={{ left: `${leftPercent}%` }}
-      onMouseDown={handleMouseDown}
-      title="Drag to adjust chord boundary"
-    />
+    <span className={`mc-change${held ? ' is-held' : ''}`} role="slider" tabIndex={0} aria-label={label} aria-orientation="horizontal"
+      aria-valuemin={min + 1} aria-valuemax={max + 1} aria-valuenow={at + 1} aria-valuetext={`beat ${Number((at + 1).toFixed(2))} of ${beats}`}
+      title="Drag, or use the arrow keys, to move this chord change"
+      onPointerDown={(e) => { e.preventDefault(); e.currentTarget.focus(); e.currentTarget.setPointerCapture(e.pointerId); from.current = { x: e.clientX, at }; setHeld(true); }}
+      onPointerMove={(e) => { if (from.current) to(from.current.at + (e.clientX - from.current.x) / px); }}
+      onPointerUp={() => { from.current = null; setHeld(false); }} onPointerCancel={() => { from.current = null; setHeld(false); }}
+      onKeyDown={(e) => {
+        const step = { ArrowLeft: -SNAP, ArrowDown: -SNAP, ArrowRight: SNAP, ArrowUp: SNAP }[e.key];
+        const next = step ? at + step : e.key === 'Home' ? min : e.key === 'End' ? max : null;
+        if (next !== null) { e.preventDefault(); e.stopPropagation(); to(next); }
+      }} />
   );
 }
