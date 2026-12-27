@@ -7,6 +7,7 @@
 <link rel="stylesheet" href="../../../packages/ui/fonts.css">
 <link rel="stylesheet" href="../../../packages/ui/tokens/tokens.css">
 <link rel="stylesheet" href="../shared/proto.css">
+<script type="importmap">{ "imports": { "@enkerli/theory": "../shared/theory-shim.js" } }</script>
 <script type="module" src="../shared/audit.js"></script>
 <style>
   /* SPDX-License-Identifier: CC0-1.0 */
@@ -41,6 +42,16 @@
   .mc-list { overflow: auto; max-height: 30rem; margin: 0 -6px; padding: 0 6px; }
   .mc-list .list-row small { display: block; color: var(--es-fg-muted); font-size: 12px; }
   .mc-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+  .mc-zoom { flex: 0 1 14rem; min-width: 10rem; }
+  .mc-rolebar { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; }
+  .mc-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 0; padding: 0; list-style: none; font-size: 13px; color: var(--es-fg-2); }
+  .mc-legend li { display: inline-flex; gap: 8px; align-items: center; }
+  .mc-legend .sw { display: inline-block; width: 28px; height: 12px; border-radius: 2px; }
+  .mc-legend .sw.chord { background: var(--es-fg-2); }
+  .mc-legend .sw.root { background: linear-gradient(90deg, var(--es-accent) 0 4px, var(--es-fg) 4px); }
+  .mc-legend .sw.nct { border: 1.5px solid var(--es-accent); background: repeating-linear-gradient(-45deg, var(--es-accent) 0 1.2px, color-mix(in srgb, var(--es-accent) 22%, transparent) 1.2px 4px); }
+  .mc-fam { display: grid; gap: 4px; max-width: 30rem; }
+  .mc-fam-read { margin: 0; font: 500 14px var(--es-font-mono); color: var(--es-fg); }
   .mc-sketch { margin: 0; color: var(--es-fg-muted); font-size: 13px; }
 </style>
 </head>
@@ -62,10 +73,15 @@
     <div class="bar">
       <div id="mc-transport"></div>
       <span class="read" id="mc-read">Bar 1, beat 1</span>
-      <div class="row tight" role="group" aria-label="Zoom">
-        <button type="button" class="btn icon" id="mc-zout" aria-label="Zoom out">−</button>
-        <button type="button" class="btn icon" id="mc-zin" aria-label="Zoom in">+</button>
-      </div>
+      <div class="mc-zoom" id="mc-zoom"></div>
+    </div>
+    <div class="mc-rolebar">
+      <button type="button" class="btn" id="mc-roles" aria-pressed="true">Show what each note does</button>
+      <ul class="mc-legend" id="mc-legend" aria-label="Key to the notes">
+        <li><i class="sw root" aria-hidden="true"></i>Root</li>
+        <li><i class="sw chord" aria-hidden="true"></i>Chord tone</li>
+        <li><i class="sw nct" aria-hidden="true"></i>Non-chord tone</li>
+      </ul>
     </div>
     <div class="well mc-roll"><canvas id="mc-canvas" role="img" aria-label="Piano roll of the clip"></canvas></div>
     <div class="mc-chordwrap"><div class="mc-chords" id="mc-chords" role="group" aria-label="Chords found, by bar. Press one to hear and inspect it."></div></div>
@@ -81,10 +97,11 @@
     </div>
     <div class="panel" role="tabpanel" id="p-var" aria-labelledby="t-var">
       <div class="sliders" id="mc-var-sliders"></div>
-      <fieldset class="seg" id="mc-family"><legend>A family of densities</legend>
-        <label><input type="radio" name="fam" value="one" checked>This density</label>
-        <label><input type="radio" name="fam" value="family">×¼ to ×1½</label>
+      <fieldset class="seg" id="mc-family"><legend>Make</legend>
+        <label><input type="radio" name="fam" value="one" checked>One variant</label>
+        <label><input type="radio" name="fam" value="family">A family</label>
       </fieldset>
+      <div class="mc-fam" id="mc-fam" hidden><div id="mc-fam-range"></div><p class="mc-fam-read num" id="mc-fam-read"></p></div>
       <div class="acts">
         <button type="button" class="btn primary big" id="mc-make">Make the variant</button>
         <button type="button" class="btn" id="mc-export">Export MIDI</button>
