@@ -4,6 +4,12 @@
  * IS the design-language alignment.
  */
 
+/* Hidden means hidden: a component's own display (a flex row, a grid) never brings
+   back something a page hid. Under the suite's roots, and on the shared controls
+   wherever they stand. */
+:is(.es-app, .mtf, .es-slider, .es-range, .es-seg, .es-tabs, .es-title, .es-toggle) [hidden],
+:is(.es-slider, .es-range, .es-seg, .es-tabs, .es-title, .es-toggle)[hidden] { display: none !important; }
+
 .es-app {
   min-height: 100vh;
   background: var(--es-bg);
@@ -107,7 +113,7 @@ input[type="radio"] { accent-color: var(--es-accent); }
 
 /* Vane's eyebrow label: small caps over a section */
 .es-eyebrow {
-  font-size: 10px;
+  font-size: 11px;
   letter-spacing: 0.16em;
   text-transform: uppercase;
   color: var(--es-fg-muted);
@@ -297,7 +303,7 @@ select.es-control option { background: var(--es-bg-raised); color: var(--es-fg);
 .es-range-thumb:focus-visible::after { outline: var(--es-focus-ring); outline-offset: 3px; }
 .es-range-scale {
   display: flex; justify-content: space-between; margin: 0 22px;
-  font-family: var(--es-font-mono); font-size: 10px; color: var(--es-fg-muted);
+  font-family: var(--es-font-mono); font-size: 11px; color: var(--es-fg-muted);
 }
 @media (pointer: coarse) {
   .es-range-track { height: 12px; margin: 34px 24px; }
@@ -326,7 +332,7 @@ select.es-control option { background: var(--es-bg-raised); color: var(--es-fg);
   background: transparent; border: none; color: var(--es-fg); padding: 0;
 }
 .es-knob-readout:focus { outline: var(--es-focus-ring); outline-offset: 1px; border-radius: 2px; }
-.es-knob-label { font-size: 10px; color: var(--es-fg-muted); text-align: center; white-space: nowrap; }
+.es-knob-label { font-size: 11px; color: var(--es-fg-muted); text-align: center; white-space: nowrap; }
 @media (pointer: coarse) {
   .es-knob-body { width: max(var(--es-touch-target), 48px); height: max(var(--es-touch-target), 48px); }
 }
@@ -559,7 +565,7 @@ select.es-control option { background: var(--es-bg-raised); color: var(--es-fg);
 .es-ls-chord.in-keyarea { box-shadow: inset 0 -2px 0 color-mix(in oklch, var(--es-accent) 35%, transparent); }
 .es-ls-keymark {
   position: absolute; top: -7px; left: 4px;
-  font-family: var(--es-font-mono); font-size: 9px; font-weight: 600; line-height: 1;
+  font-family: var(--es-font-mono); font-size: 11px; font-weight: 600; line-height: 1;
   padding: 1px 4px; border-radius: 999px;
   background: var(--es-accent); color: var(--es-accent-fg); letter-spacing: 0.02em;
 }
@@ -596,7 +602,7 @@ select.es-control option { background: var(--es-bg-raised); color: var(--es-fg);
    comes from. Colour pairs with the word — never identifies alone. */
 .feat-badge {
   font-family: var(--es-font-mono);
-  font-size: 9px;
+  font-size: 11px;
   letter-spacing: 0.03em;
   text-transform: uppercase;
   font-weight: 600;
@@ -637,7 +643,7 @@ select.es-control option { background: var(--es-bg-raised); color: var(--es-fg);
   display: flex;
   align-items: center;
   gap: 7px;
-  font-size: 10px;
+  font-size: 11px;
   letter-spacing: 0.16em;
   text-transform: uppercase;
   font-weight: 600;
@@ -742,7 +748,7 @@ select.es-control option { background: var(--es-bg-raised); color: var(--es-fg);
 .midi-chip svg { flex: none; }
 
 /* Library chip counter (cluster slot 4) */
-.lib-count-badge { font-family: var(--es-font-mono); font-size: 10px; padding: 0 5px;
+.lib-count-badge { font-family: var(--es-font-mono); font-size: 11px; padding: 0 5px;
   border-radius: 999px; background: var(--es-border); color: var(--es-fg-2); }
 
 /* popover (the MIDI panel's home off the chip) */
@@ -823,11 +829,11 @@ select.es-control option { background: var(--es-bg-raised); color: var(--es-fg);
 .facet-group { margin-bottom: 6px; }
 .facet-group > summary {
   list-style: none; cursor: pointer; display: flex; align-items: center; gap: 6px;
-  font-size: 10px; letter-spacing: 0.13em; text-transform: uppercase; font-weight: 600;
+  font-size: 11px; letter-spacing: 0.13em; text-transform: uppercase; font-weight: 600;
   color: var(--es-fg-muted); padding: 8px 4px 6px;
 }
 .facet-group > summary::-webkit-details-marker { display: none; }
-.facet-group > summary::before { content: "▸"; font-size: 9px; transition: transform var(--es-motion-fast); color: var(--es-fg-muted); }
+.facet-group > summary::before { content: "▸"; font-size: 11px; transition: transform var(--es-motion-fast); color: var(--es-fg-muted); }
 .facet-group[open] > summary::before { transform: rotate(90deg); }
 .facet-group > summary:focus-visible { outline: var(--es-focus-ring); outline-offset: -2px; border-radius: 6px; }
 .facet-row {
@@ -877,7 +883,7 @@ select.es-control option { background: var(--es-bg-raised); color: var(--es-fg);
   background: var(--es-bg-raised); border: 1px solid var(--es-border-strong);
   border-radius: var(--es-radius-md); box-shadow: var(--es-shadow); overflow: hidden; padding: 5px;
 }
-.ac-sec { font-size: 9px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--es-fg-muted);
+.ac-sec { font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--es-fg-muted);
   font-weight: 600; padding: 8px 10px 4px; }
 .ac-item { display: flex; align-items: center; gap: 8px; padding: 7px 10px; border-radius: 8px;
   cursor: pointer; font-size: var(--es-text-sm); color: var(--es-fg-2); }
@@ -954,7 +960,7 @@ select.es-control option { background: var(--es-bg-raised); color: var(--es-fg);
 .row-stars { color: var(--es-dim-bend); font-size: 12px; letter-spacing: 1px; }
 .row-stars .off { color: var(--es-border-strong); }
 .row-right { display: flex; align-items: center; gap: 10px; }
-.src-tag { font-size: 10px; letter-spacing: 0.06em; text-transform: uppercase; font-weight: 600;
+.src-tag { font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; font-weight: 600;
   color: var(--es-fg-muted); }
 .row-actions { position: relative; }
 .kebab { width: 30px; height: 30px; border: 1px solid transparent; background: transparent;
@@ -985,7 +991,7 @@ select.es-control option { background: var(--es-bg-raised); color: var(--es-fg);
   border-radius: var(--es-radius-md); background: var(--es-bg-raised);
 }
 .suggest[hidden] { display: none; }
-.suggest .sg-head { font-size: 10px; letter-spacing: 0.14em; text-transform: uppercase;
+.suggest .sg-head { font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase;
   font-weight: 600; color: var(--es-fg-muted); margin-bottom: 8px; display: flex; align-items: center; gap: 7px; }
 .suggest .sg-items { display: flex; gap: 8px; flex-wrap: wrap; }
 .sg-item { display: inline-flex; align-items: center; gap: 7px; padding: 6px 10px; border-radius: 999px;
@@ -1029,12 +1035,12 @@ select.es-control option { background: var(--es-bg-raised); color: var(--es-fg);
 .lib-filters { border: 1px solid var(--es-border); border-radius: var(--es-radius-sm);
   background: var(--es-bg-raised); margin-bottom: 8px; }
 .lib-filters > summary {
-  list-style: none; cursor: pointer; padding: 8px 12px; font-size: 10px;
+  list-style: none; cursor: pointer; padding: 8px 12px; font-size: 11px;
   letter-spacing: 0.13em; text-transform: uppercase; font-weight: 600; color: var(--es-fg-muted);
   display: flex; align-items: center; gap: 6px;
 }
 .lib-filters > summary::-webkit-details-marker { display: none; }
-.lib-filters > summary::before { content: "▸"; font-size: 9px; transition: transform var(--es-motion-fast); }
+.lib-filters > summary::before { content: "▸"; font-size: 11px; transition: transform var(--es-motion-fast); }
 .lib-filters[open] > summary::before { transform: rotate(90deg); }
 .lib-filters > summary:focus-visible { outline: var(--es-focus-ring); outline-offset: -2px; border-radius: 6px; }
 .lib-filters-body { padding: 2px 10px 10px; }
@@ -1152,7 +1158,7 @@ select.es-control option { background: var(--es-bg-raised); color: var(--es-fg);
 .pb-set[aria-pressed="true"] .pb-n, .pb-val[aria-pressed="true"] .pb-n { color: inherit; }
 .pb-val:disabled { color: var(--es-fg-faint); cursor: default; }
 .pb-sets, .pb-chips, .pb-qrow, .pb-vals, .pb-rate, .pb-inset, .pb-words, .pb-newset { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-.pb-glabel { font-size: 10px; letter-spacing: 0.13em; text-transform: uppercase; font-weight: 600; color: var(--es-fg-muted); margin-right: 4px; }
+.pb-glabel { font-size: 11px; letter-spacing: 0.13em; text-transform: uppercase; font-weight: 600; color: var(--es-fg-muted); margin-right: 4px; }
 .pb-filters > summary { cursor: pointer; font-weight: 600; padding: 4px 2px; }
 .pb-rail { display: grid; gap: 10px; padding: 8px 2px; }
 .pb-chip { display: inline-flex; align-items: center; gap: 4px; padding: 2px 4px 2px 10px; border-radius: 999px; background: var(--es-bg-sunken); border: 1px solid var(--es-border); }
@@ -1168,7 +1174,7 @@ select.es-control option { background: var(--es-bg-raised); color: var(--es-fg);
 .pb-row.cur { border-color: var(--es-accent); }
 .pb-grp { display: block; }
 .pb-grp + .pb-grp { margin-top: 6px; }
-.pb-ghead { position: sticky; top: -4px; z-index: 1; padding: 6px 10px 4px; background: var(--es-bg); font-size: 10px; letter-spacing: 0.13em;
+.pb-ghead { position: sticky; top: -4px; z-index: 1; padding: 6px 10px 4px; background: var(--es-bg); font-size: 11px; letter-spacing: 0.13em;
   text-transform: uppercase; font-weight: 700; color: var(--es-fg-muted); border-bottom: 1px solid var(--es-border); }
 .pb-sub { list-style: none; margin: 0; padding: 0; }
 .pb-name { font-weight: 500; font-size: var(--es-text-md); overflow-wrap: anywhere; }
