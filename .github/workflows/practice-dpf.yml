@@ -12,12 +12,12 @@
 name: practice-dpf
 on:
   push:
-    paths: [ "plugins/practice-dpf/**", "apps/practice/**", "packages/learner/src/**", "packages/upi/**", "packages/ui/icons/practice.svg", "plugins/consort-dpf/dpf", "plugins/enkerli-dpf", "plugins/consort-dpf/core/**", "packages/library/native/**",
+    paths: [ "plugins/practice-dpf/**", "apps/practice/**", "packages/learner/src/**", "packages/upi/**", "packages/ui/**", "plugins/consort-dpf/dpf", "plugins/enkerli-dpf", "plugins/consort-dpf/core/**", "packages/library/native/**",
              "plugins/consort-dpf/plugins/Consort/ConsortPage*.hpp", "plugins/consort-dpf/Makefile", "docs/excerpts/*.js", "docs/excerpts/*.mjs", "docs/excerpts/*.css",
              "plugins/consort-dpf/apple/clap-wrapper-no-feedback.cmake", "plugins/gloriarp-dpf/apple/clap-wrapper-note-effect.cmake",
              ".github/workflows/practice-dpf.yml" ]
   pull_request:
-    paths: [ "plugins/practice-dpf/**", "apps/practice/**", "packages/learner/src/**", "packages/upi/**", "packages/ui/icons/practice.svg", "plugins/consort-dpf/dpf", "plugins/enkerli-dpf", "plugins/consort-dpf/core/**", "packages/library/native/**",
+    paths: [ "plugins/practice-dpf/**", "apps/practice/**", "packages/learner/src/**", "packages/upi/**", "packages/ui/**", "plugins/consort-dpf/dpf", "plugins/enkerli-dpf", "plugins/consort-dpf/core/**", "packages/library/native/**",
              "plugins/consort-dpf/plugins/Consort/ConsortPage*.hpp", "plugins/consort-dpf/Makefile", "docs/excerpts/*.js", "docs/excerpts/*.mjs", "docs/excerpts/*.css",
              ".github/workflows/practice-dpf.yml" ]
   workflow_dispatch:

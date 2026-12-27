@@ -97,9 +97,9 @@ function redirectPage(to, title = "Moved") {
   const href = JSON.stringify(to);
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><title>${title}</title>
+<script>location.replace(${href} + location.search + location.hash);</script>
 <meta http-equiv="refresh" content="0; url=${to}">
 <link rel="canonical" href="${to}">
-<script>location.replace(${href} + location.search + location.hash);</script>
 </head><body><p>This page has moved: <a href="${to}">${to}</a>.</p></body></html>
 `;
 }
