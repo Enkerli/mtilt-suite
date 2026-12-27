@@ -19,18 +19,13 @@ import { playFor, normalizePlay } from "../../../packages/menagerie/src/play.js"
 import { TUNINGS, builtinTuning } from "../../../packages/menagerie/src/tunings.js";
 import { openVoice, createMpe, phraseEvents } from "../shared/audio.js";
 import { createSurface } from "../shared/surface.js";
+import { STUDIES } from "../shared/studies.js";
 import { createSetPicker } from "../shared/set-picker.js";
 import { makeSet, membersBetween, nearestInSet, pitchWords, PC_NAMES } from "../shared/set.js";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const DIMS = ["var(--es-dim-expr)", "var(--es-dim-pressure)", "var(--es-dim-slide)", "var(--es-dim-breath)"];
-const STUDIES = [
-  { file: "clair-air-choir", name: "Clair, Air Choir" },
-  { file: "clair-clearwater", name: "Clair, Clearwater" },
-  { file: "vsco-solo-violin", name: "VSCO Solo Violin" },
-  { file: "vsco-clarinet", name: "VSCO Clarinet" },
-];
 const YOURS_KEY = "fs.menagerie.yours";
 
 const frame = mountPluginFrame({ app: "menagerie", idle: "Touch a lane, or focus the surface and press A S D F G, to play." });

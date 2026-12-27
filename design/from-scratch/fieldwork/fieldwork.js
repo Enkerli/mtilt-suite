@@ -15,16 +15,11 @@ import { createKnob } from "../../../packages/ui/components/knob.js";
 import { studyPreset } from "../../../packages/menagerie/src/sounds.js";
 import { openVoice, createMpe, phraseEvents } from "../shared/audio.js";
 import { createSurface } from "../shared/surface.js";
+import { STUDIES } from "../shared/studies.js";
 import { makeSet, pitchWords } from "../shared/set.js";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
-const STUDIES = [
-  { file: "clair-air-choir", name: "Clair, Air Choir" },
-  { file: "vsco-solo-violin", name: "VSCO Solo Violin" },
-  { file: "vsco-clarinet", name: "VSCO Clarinet" },
-  { file: "clair-clearwater", name: "Clair, Clearwater" },
-];
 const CONTROL_HUES = ["var(--es-dim-expr)", "var(--es-dim-breath)", "var(--es-dim-pressure)", "var(--es-dim-pressure)", "var(--es-dim-slide)", "var(--es-dim-bend)"];
 
 const frame = mountPluginFrame({ app: "fieldwork", idle: "Hear a phrase, or choose a note it heard." });
