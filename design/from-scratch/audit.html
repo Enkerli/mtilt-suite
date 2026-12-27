@@ -36,7 +36,7 @@
   const q = new URLSearchParams(location.search);
   const theme = q.get("theme");
   if (theme === "dark" || theme === "light") document.documentElement.dataset.theme = theme;
-  const PAGES = [["menagerie", "Menagerie"], ["trace", "Trace"], ["fieldwork", "Fieldwork"], ["practice", "Practice"]]
+  const PAGES = [["menagerie", "Menagerie"], ["trace", "Trace"], ["fieldwork", "Fieldwork"], ["practice", "Practice"], ["midicurator", "MIDIcurator"]]
     .filter(([id]) => !q.get("page") || q.get("page") === id);
   const WIDTHS = [390, 320];
   const results = new Map();

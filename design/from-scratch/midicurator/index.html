@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MIDIcurator · first layout sketch · MTILT Suite</title>
+<link rel="stylesheet" href="../../../packages/ui/fonts.css">
+<link rel="stylesheet" href="../../../packages/ui/tokens/tokens.css">
+<link rel="stylesheet" href="../shared/proto.css">
+<script type="module" src="../shared/audit.js"></script>
+<style>
+  /* SPDX-License-Identifier: CC0-1.0 */
+  /* MIDIcurator, a first layout sketch on the shared frame (not a rebuild): the clip that is open in a title
+     pill, the suite's transport, the piano roll and its chord bar as the stage, then what you do with the clip
+     (variants, groove, tags), and the library. Play first: on a phone the clip and its roll come before the
+     library. The page's order is the reading and Tab order at every width. */
+  .mc { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); grid-template-areas: "clip" "stage" "work" "lib"; }
+  @media (min-width: 1100px) {
+    .mc { grid-template-columns: minmax(0, 1fr) minmax(18rem, 22rem); grid-template-areas: "clip lib" "stage lib" "work lib"; align-items: start; }
+  }
+  .mc-clip { grid-area: clip; display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; }
+  .mc-clip .eyebrow { flex-basis: 100%; margin: 0; }
+  .mc-clip .facts { margin: 0; color: var(--es-fg-2); }
+  .mc-stage { grid-area: stage; display: grid; gap: 10px; }
+  .mc-stage .bar { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; justify-content: space-between; }
+  .mc-stage .bar .read { font: 500 13px var(--es-font-mono); color: var(--es-fg-2); }
+  .mc-roll { position: relative; padding: 0; overflow-x: auto; }
+  .mc-roll canvas { display: block; width: 100%; min-width: 34rem; height: clamp(200px, 34vh, 340px); }
+  .mc-chords { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 0; min-width: 34rem; }
+  .mc-chords button { min-height: 44px; border: 0; border-left: 2px solid var(--es-border-strong); background: var(--es-bg-raised); color: var(--es-fg); font: 650 15px var(--es-font-sans); text-align: left; padding: 4px 10px; cursor: pointer; }
+  .mc-chords button small { display: block; font: 500 12px var(--es-font-mono); color: var(--es-fg-muted); }
+  .mc-chords button:hover { background: var(--es-bg-sunken); }
+  .mc-chords button[aria-current="true"] { box-shadow: inset 0 -3px 0 var(--es-fg); }
+  .mc-chordwrap { overflow-x: auto; }
+  .mc-work { grid-area: work; }
+  .mc-work .panel { display: grid; gap: 12px; padding-top: 12px; }
+  .mc-work .acts { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .mc-work .sliders { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr)); }
+  .mc-lib { grid-area: lib; display: grid; gap: 10px; align-content: start; }
+  .mc-lib .filters { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; }
+  .mc-list { overflow: auto; max-height: 30rem; margin: 0 -6px; padding: 0 6px; }
+  .mc-list .list-row small { display: block; color: var(--es-fg-muted); font-size: 12px; }
+  .mc-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+  .mc-sketch { margin: 0; color: var(--es-fg-muted); font-size: 13px; }
+</style>
+</head>
+<body>
+<div class="fs mc">
+  <section class="card mc-clip" aria-labelledby="mc-name">
+    <p class="eyebrow" id="mc-kind">Clip · from the samples</p>
+    <div class="pnav" role="group" aria-label="The clip">
+      <button type="button" class="pnav-btn" id="mc-prev" aria-label="Previous clip">‹</button>
+      <h3 class="pn-name" id="mc-name">ii–V–I in C, comping</h3>
+      <span class="pn-dot" id="mc-dot" hidden title="Changed since you opened it" role="img" aria-label="changed"></span>
+      <button type="button" class="pnav-btn" id="mc-next" aria-label="Next clip">›</button>
+    </div>
+    <p class="facts num" id="mc-facts"></p>
+  </section>
+
+  <section class="card mc-stage" aria-labelledby="h-stage">
+    <h2 id="h-stage" class="sr-only">The clip</h2>
+    <div class="bar">
+      <div id="mc-transport"></div>
+      <span class="read" id="mc-read">Bar 1, beat 1</span>
+      <div class="row tight" role="group" aria-label="Zoom">
+        <button type="button" class="btn icon" id="mc-zout" aria-label="Zoom out">−</button>
+        <button type="button" class="btn icon" id="mc-zin" aria-label="Zoom in">+</button>
+      </div>
+    </div>
+    <div class="well mc-roll"><canvas id="mc-canvas" role="img" aria-label="Piano roll of the clip"></canvas></div>
+    <div class="mc-chordwrap"><div class="mc-chords" id="mc-chords" role="group" aria-label="Chords found, by bar. Press one to hear and inspect it."></div></div>
+    <p class="mc-sketch">Sketch: the roll, chords and transport are drawn from a made-up clip and make no sound; the real piece keeps its own piano roll, chord finder and player.</p>
+  </section>
+
+  <section class="card mc-work" aria-labelledby="h-work">
+    <header><h2 id="h-work">Work on this clip</h2></header>
+    <div class="tabs" role="tablist" aria-label="Work on this clip">
+      <button type="button" class="tab" role="tab" id="t-var" aria-controls="p-var" aria-selected="true">Variants</button>
+      <button type="button" class="tab" role="tab" id="t-groove" aria-controls="p-groove" aria-selected="false" tabindex="-1">Groove</button>
+      <button type="button" class="tab" role="tab" id="t-tags" aria-controls="p-tags" aria-selected="false" tabindex="-1">Tags and notes</button>
+    </div>
+    <div class="panel" role="tabpanel" id="p-var" aria-labelledby="t-var">
+      <div class="sliders" id="mc-var-sliders"></div>
+      <fieldset class="seg" id="mc-family"><legend>A family of densities</legend>
+        <label><input type="radio" name="fam" value="one" checked>This density</label>
+        <label><input type="radio" name="fam" value="family">×¼ to ×1½</label>
+      </fieldset>
+      <div class="acts">
+        <button type="button" class="btn primary big" id="mc-make">Make the variant</button>
+        <button type="button" class="btn" id="mc-export">Export MIDI</button>
+      </div>
+    </div>
+    <div class="panel" role="tabpanel" id="p-groove" aria-labelledby="t-groove" hidden>
+      <label class="labelled">Progression <input type="text" id="mc-prog" value="| Dm7 | G7 | Cmaj7 | Cmaj7 |" spellcheck="false"></label>
+      <div class="row">
+        <label class="labelled">Style <select id="mc-style"><option>Walking</option><option>Two-feel</option><option>Bossa</option></select></label>
+        <fieldset class="seg"><legend>Gate</legend>
+          <label><input type="radio" name="gate" value="staccato">Staccato</label>
+          <label><input type="radio" name="gate" value="tenuto" checked>Tenuto</label>
+          <label><input type="radio" name="gate" value="legato">Legato</label>
+        </fieldset>
+      </div>
+      <details class="sect"><summary>Change each take</summary><div><div class="sliders" id="mc-morph"></div></div></details>
+      <div class="acts"><button type="button" class="btn primary big" id="mc-groove">Make the groove</button></div>
+    </div>
+    <div class="panel" role="tabpanel" id="p-tags" aria-labelledby="t-tags" hidden>
+      <div class="mc-tags" id="mc-tags"></div>
+      <label class="labelled">Add a tag <input type="text" id="mc-newtag" placeholder="for example: comping"></label>
+    </div>
+  </section>
+
+  <section class="card mc-lib" aria-labelledby="h-lib">
+    <header style="margin:0"><h2 id="h-lib">Library</h2><span class="note num" id="mc-count"></span></header>
+    <div class="filters">
+      <label class="sr-only" for="mc-search">Find a clip</label>
+      <input type="search" id="mc-search" placeholder="Find a clip">
+      <button type="button" class="btn" id="mc-import">Import MIDI…</button>
+    </div>
+    <div class="mc-list" id="mc-list" role="group" aria-label="Clips. Arrow keys step through them."></div>
+  </section>
+</div>
+<script type="module" src="./midicurator.js"></script>
+</body>
+</html>
