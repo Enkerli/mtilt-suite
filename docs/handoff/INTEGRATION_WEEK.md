@@ -23,9 +23,19 @@ with its default (built) and the alternatives.
 
 ## Merge order
 
-1. mtilt-suite `ux/integration-week` into main (it contains the other five).
-2. Wait for the main builds of practice-dpf (and the other three) to finish.
-3. enkerli-juce `practice/rename` into main; the next installer run carries Practice.
+Updated 2026-12-27 evening, after Alex's answers in the Claude Doc "MTILT suite: who does what, what to decide, and
+the road to installers" were applied (step 1 of its road). `ux/integration-week` now also holds Swoop
+(`swoop/first-slice`) and the suite map (`docs/who-does-what`).
+
+1. mtilt-suite `ux/integration-week` into main.
+2. Wait for main's builds of practice-dpf, swoop-dpf (both Swoop and Swoop MIDI) and the other pieces to finish.
+3. enkerli-juce `practice/rename` into main, then enkerli-juce `swoop/add-swoop` (it already contains
+   practice/rename, so it merges without conflicts). The next installer run carries Practice, Swoop and Swoop MIDI.
+4. mvane-yard `swoop/first-slice` (Swoop on the FM-1) whenever Alex wants it; it doesn't depend on the others.
+
+Practice's identity keeps the old spelling (CLAP `com.enkerli.practise`, bundle id, LV2 URI, page origin, library
+app id); only the names you see say Practice. The installers' file and artefact names say Practice; the Mac
+uninstaller offers to remove old Practise bundles, which carry the same ids.
 
 ## Not done or not checked
 
