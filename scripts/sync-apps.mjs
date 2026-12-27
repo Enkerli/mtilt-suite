@@ -83,7 +83,7 @@ const MANIFEST = [
   // index.html with its import map removed (the bundle carries what it pointed at). `copy` lists files the page
   // fetches by a path from the repo root; they land at the same path under docs/, so the page finds them there.
   { slug: "fieldwork",        title: "Fieldwork",            kind: "bundle", dir: join(ROOT, "apps", "fieldwork"),
-    entries: ["app.js", "worklet.js", "work.js"], copy: ["packages/fieldwork/examples/clair-air-choir.study.json"] },
+    entries: ["app.js", "worklet.js", "work.js"], copy: ["packages/fieldwork/examples/vsco-solo-violin.study.json"] },
   { slug: "menagerie",        title: "Menagerie",            kind: "bundle", dir: join(ROOT, "apps", "menagerie"),
     entries: ["page.js", "worklet.js", "work.js"] },
   { slug: "trace",            title: "Trace",                kind: "bundle", dir: join(ROOT, "apps", "trace"),
