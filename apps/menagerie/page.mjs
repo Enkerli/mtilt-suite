@@ -917,7 +917,7 @@ export function startPage(what = {}) {
   }
   frame.setContinue([
     { label: "Make new sounds in Fieldwork's sound lab", note: "Opens a copy of this sound there to breed from; it stays here too",
-      shellLabel: env.handoffs ? "Keep for Fieldwork's sound lab" : "Save for Fieldwork's sound lab…",
+      shellLabel: env.handoffs ? "Keep for Fieldwork's sound lab" : "Export for Fieldwork's sound lab…",
       shellNote: env.handoffs ? "Kept in the suite library; Fieldwork offers it when it next opens" : "Saves this sound as a file to open in Fieldwork", run: offerToLab },
     { label: "Export sound file", note: "A .preset.json file for elsewhere", shellLabel: "Export sound file…", run: exportFile },
     { label: "Play this sound in Vane", unavailable: "Not yet: Vane plays Menagerie's engines and their own presets, not kept sounds" },

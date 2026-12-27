@@ -197,7 +197,7 @@ describe("Swoop's page", () => {
     expect(document.querySelector(".mtf-cont").hidden).toBe(false);
     document.querySelector(".mtf-cont .es-btn").click();
     const first = document.querySelector(".mtf-menu button");
-    expect(first.textContent).toContain("Save the take for Practice");   // a plugin saves a file for the other piece
+    expect(first.textContent).toContain("Export the take for Practice");   // a shell with no library exports a file for the other piece
     first.click();
     await tick(10);
     expect(saved[0][0]).toMatch(/^Swoop-.*\.mid$/);

@@ -97,9 +97,9 @@ export function offer(to, item, { saveFile, library = null, open = (url) => glob
   if (!dest) return { ok: false, text: `There is no piece called ${to}.` };
   if (shell && library) return keepFor(to, item, library); // a Promise: the frame's Continue with… awaits it
   if (shell) {
-    if (!saveFile) return { ok: false, text: `Save it as a file, then open the file in ${dest.name}.` };
+    if (!saveFile) return { ok: false, text: `Export it as a file, then open the file in ${dest.name}.` };
     saveFile(item.filename, item.mime ?? "application/octet-stream", item.bytes ?? item.text ?? "");
-    return { ok: true, saved: true, text: `Saved ${item.name} as ${item.filename} · open it in ${dest.name}` };
+    return { ok: true, saved: true, text: `Exported ${item.name} as ${item.filename} · open it in ${dest.name}` };
   }
   const r = stash(to, item);
   if (!r.ok) return { ok: false, text: r.reason };

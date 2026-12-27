@@ -326,10 +326,10 @@ export function startPage(env = {}) {
     const saveFile = (name, _mime, bytes) => env.saveBytes?.(name, bytes);
     frame.setContinue([
       { label: "Play along with this take in Practice", note: "Its notes and chords, as MIDI",
-        shellLabel: env.handoffs ? "Keep the take for Practice" : "Save the take for Practice…", shellNote: env.handoffs ? "Kept in the suite library; Practice offers it when it next opens" : undefined,
+        shellLabel: env.handoffs ? "Keep the take for Practice" : "Export the take for Practice…", shellNote: env.handoffs ? "Kept in the suite library; Practice offers it when it next opens" : undefined,
         run: () => offer("practice", item(), { saveFile, shell: env.out === "host", library: env.handoffs ?? null }) },
       { label: "Play this take in Menagerie", note: "With any of its sounds, bends and all",
-        shellLabel: env.handoffs ? "Keep the take for Menagerie" : "Save the take for Menagerie…", shellNote: env.handoffs ? "Kept in the suite library; Menagerie offers it when it next opens" : undefined,
+        shellLabel: env.handoffs ? "Keep the take for Menagerie" : "Export the take for Menagerie…", shellNote: env.handoffs ? "Kept in the suite library; Menagerie offers it when it next opens" : undefined,
         run: () => offer("menagerie", item(), { saveFile, shell: env.out === "host", library: env.handoffs ?? null }) },
     ]);
   }

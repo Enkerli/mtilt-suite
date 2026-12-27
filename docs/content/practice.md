@@ -139,7 +139,7 @@ So:
 - **Teach this feel**, a separate, deliberate choice: from the last take, running averages of where each
   attack sits against its step, how hard and how long, per role and place in the bar, per subdivision
   (drums per kit piece). Never pitches, never the chart. Replies lean toward it, and the beat can use it.
-  It is Motifs Exchange's own format (`motifs-exchange-1`): *Save the feel…* and *Open a feel…* move it
+  It is Motifs Exchange's own format (`motifs-exchange-1`): *Export the feel…* and *Open a feel…* move it
   between the two, and between days. Kept in the page's storage until forgotten.
 - **Keep this practice as a take**: one MIDI file with three parts (the line or the calls, you with your
   breath, the replies) and the chords as markers, brought into the library like any take: private
@@ -170,7 +170,7 @@ note sits above the chord's root (drums: a degree from the kit piece).
   chord. The melody stays the relay's own. Off, bar 4 is Relay's own fixed ensemble.
 - **A vocabulary**: *Remember this take* keeps a named bar (up to 48), with its chords, the kept note
   and its breath. **Borrow an ending** gives bar 4 the second half of the most similar other take
-  (loudness by sixteenth, then contour). *Save the vocabulary…* and *Open a vocabulary…* use Relay's
+  (loudness by sixteenth, then contour). *Export the vocabulary…* and *Open a vocabulary…* use Relay's
   own format (`motifs-relay/1`), so the two share it; opening merges, checks every phrase first and skips
   ones already there. It lasts until the page closes unless *Keep my vocabulary on this computer* is on
   (it can hold your notes and breath).

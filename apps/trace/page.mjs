@@ -901,8 +901,8 @@ export function startPage(env) {
     const why = () => (!curve ? "Trace a line first" : null);
     const scope = span === "selection" && sel ? `MPE MIDI · the selection, ${spanWords(sel.t0, sel.t1)}` : "MPE MIDI · the whole line";
     frame.setContinue([
-      { label: "Play this line in Menagerie", note: scope, shellLabel: env.handoffs ? "Keep for Menagerie" : "Save MIDI for Menagerie…", shellNote: env.handoffs ? `${scope} · kept in the suite library; Menagerie offers it when it next opens` : `${scope} · open the file in Menagerie`, unavailable: why, run: () => handOff("menagerie") },
-      { label: "Practise these bars in Practice", note: scope, shellLabel: env.handoffs ? "Keep for Practice" : "Save MIDI for Practice…", shellNote: env.handoffs ? `${scope} · kept in the suite library; Practice offers it when it next opens` : `${scope} · open the file in Practice`, unavailable: why, run: () => handOff("practice") },
+      { label: "Play this line in Menagerie", note: scope, shellLabel: env.handoffs ? "Keep for Menagerie" : "Export MIDI for Menagerie…", shellNote: env.handoffs ? `${scope} · kept in the suite library; Menagerie offers it when it next opens` : `${scope} · open the file in Menagerie`, unavailable: why, run: () => handOff("menagerie") },
+      { label: "Practise these bars in Practice", note: scope, shellLabel: env.handoffs ? "Keep for Practice" : "Export MIDI for Practice…", shellNote: env.handoffs ? `${scope} · kept in the suite library; Practice offers it when it next opens` : `${scope} · open the file in Practice`, unavailable: why, run: () => handOff("practice") },
     ]);
   }
   setContinue();

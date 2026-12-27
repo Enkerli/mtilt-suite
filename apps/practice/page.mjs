@@ -79,7 +79,7 @@ export function startPage({ openMidi = null, takes = null, keepTake = null, save
     const offerSave = saveFile ? (name, mime, data) => saveFile(new Blob([data], { type: mime }), name) : null;
     frame.setContinue([{
       label: "Play this practice in Menagerie", note: "The line, what you played and the replies, as MIDI",
-      shellLabel: library ? "Keep this practice for Menagerie" : "Save this practice for Menagerie (.mid)",
+      shellLabel: library ? "Keep this practice for Menagerie" : "Export this practice for Menagerie (.mid)",
       shellNote: library ? "Kept in the suite library; Menagerie offers it when it next opens" : "A MIDI file to open in Menagerie",
       unavailable: () => (practice.sessionMidi() ? null : "Play or trade first: there is nothing to carry yet."),
       run: () => {
