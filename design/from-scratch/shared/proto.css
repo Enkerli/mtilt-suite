@@ -130,10 +130,10 @@ kbd { font: 600 12px var(--es-font-mono); border: 1px solid var(--es-border-stro
 .rng .es-range-track { margin: 24px 22px; }
 
 /* ── ribbons: paper, an ink edge, ticks; the held note in the piece's accent (shared/ribbon.js) ── */
-.rb-board { display: grid; grid-template-columns: repeat(var(--rb-n), minmax(64px, 1fr)); gap: 8px; min-height: var(--rb-h, 340px); user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
-  /* each ribbon keeps 64 px or more; when the well is narrower than that, the ribbons scroll sideways inside it (by their heads), never the page */
-  overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; }
-.rb { scroll-snap-align: start; }
+/* a playing surface never scrolls (Alex, 27 December: you can't play while scrolling): ribbons share the width,
+   64 px each where there is room and never under 44 px, the suite's touch minimum */
+.rb-board { display: grid; grid-template-columns: repeat(var(--rb-n), minmax(44px, 1fr)); gap: 8px; min-height: var(--rb-h, 340px); user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+@media (max-width: 420px) { .rb-board { gap: 6px; } }
 .rb-head { touch-action: pan-x; }
 .rb { border-radius: var(--es-radius-md); overflow: hidden; display: flex; flex-direction: column; background: var(--es-bg); border: 1.5px solid var(--es-fg-2); color: var(--es-fg); min-width: 0; }
 .rb-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-height: 40px; padding: 0 12px; font: 700 14px var(--es-font-sans); color: inherit; border: 0; border-bottom: 1px solid var(--es-border); background: var(--es-bg-raised); width: 100%; text-align: left; }
