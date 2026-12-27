@@ -79,5 +79,5 @@ By hand, from this folder (the HAL is Clair's submodule, shared):
 git submodule update --init firmware/cardenza-clair/components/CardenzaHAL   # once, from the repository's root
 python3 ../cardenza-clair/components/CardenzaHAL/tools/cardenza.py build    # build/swoop.bin
 203cli flash --bin build/swoop.bin
-203cli log --until "ready:" --seconds 30     # "swoop 0.1.0 ready: Silk reed, Turnaround, 6 charts"
+203cli log --until "ready:" --seconds 30     # "swoop 0.1.0 ready: Hollow lead, Turnaround, 6 charts"
 ```
