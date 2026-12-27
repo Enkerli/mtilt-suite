@@ -7,8 +7,8 @@
 /* Hidden means hidden: a component's own display (a flex row, a grid) never brings
    back something a page hid. Under the suite's roots, and on the shared controls
    wherever they stand. */
-:is(.es-app, .mtf, .es-slider, .es-range, .es-seg, .es-tabs, .es-title, .es-toggle, .es-meter, .es-ribbons) [hidden],
-:is(.es-slider, .es-range, .es-seg, .es-tabs, .es-title, .es-toggle, .es-meter, .es-ribbons)[hidden] { display: none !important; }
+:is(.es-app, .mtf, .es-slider, .es-range, .es-seg, .es-tabs, .es-title, .es-toggle, .es-meter, .es-ribbons, .es-piano-roll-bar) [hidden],
+:is(.es-slider, .es-range, .es-seg, .es-tabs, .es-title, .es-toggle, .es-meter, .es-ribbons, .es-piano-roll-bar)[hidden] { display: none !important; }
 
 .es-app {
   min-height: 100vh;
@@ -1310,7 +1310,17 @@ button.es-ribbon-head:focus-visible { outline: var(--es-focus-ring); outline-off
   cursor: pointer; min-height: var(--es-touch-target);
   display: flex; align-items: center; gap: 4px; width: max-content;
 }
+.es-piano-roll-notes > summary:focus-visible, .es-piano-roll-list:focus-visible { outline: var(--es-focus-ring); outline-offset: var(--es-focus-offset); }
 .es-piano-roll-list { margin: 0; padding-left: 1.5em; max-height: 12em; overflow: auto; }
+/* What each note does: the switch and the key. The marks are the canvas's own
+   (drawPart): solid, solid with a flag, hatched and outlined, an empty outline. */
+.es-piano-roll-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-bottom: 8px; }
+.es-piano-roll-key { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 0; padding: 0; list-style: none; font: 400 12px/1.4 var(--es-font-sans); color: var(--es-fg-2); }
+.es-piano-roll-key > li { display: inline-flex; align-items: center; gap: 6px; }
+.es-piano-roll-mark { flex: none; box-sizing: border-box; width: 24px; height: 10px; background: var(--es-fg-2); }
+.es-piano-roll-mark[data-role="root"] { background: linear-gradient(to right, var(--es-accent) 4px, transparent 4px 5.5px, var(--es-fg) 5.5px); }
+.es-piano-roll-mark[data-role="nct"] { border: 1.5px solid var(--es-accent); background: repeating-linear-gradient(135deg, var(--es-accent) 0 1px, transparent 1px 3px); }
+.es-piano-roll-mark[data-role="none"] { border: 1.5px solid var(--es-fg-2); background: none; }
 
 /* ── Transport — the suite's one playback control (components/transport.js) ──
    DrawnQurve's direction-and-play segments: ink-filled lit segment, a dot

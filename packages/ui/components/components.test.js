@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { createPcsRing, maskToPcs, pcsToMask } from "./pcs-ring.js";
 import { PAD_LAYOUTS, createPitchGrid, fitPads, layoutCells, minColumns } from "./pitch-grid.js";
 import { describeLanes } from "./rhythm-views.js";
-import { createPianoRoll, describeNotes, layoutNotes } from "./piano-roll.js";
+import { chordSpans, countRoles, createPianoRoll, describeNotes, layoutNotes, noteRoles, roleOf } from "./piano-roll.js";
 import { createSection } from "./section.js";
 import { createRangeSlider, midiName } from "./range-slider.js";
 import { createKnob } from "./knob.js";
@@ -394,6 +394,100 @@ describe("piano roll note list (the canvas as text)", () => {
     const none = document.createElement("div");
     createPianoRoll(none, { notes: [{ startBeat: 0, lengthBeats: 1, pitch: 60 }], noteList: "none" });
     expect(none.querySelector("ol")).toBeNull();
+  });
+});
+
+describe("piano roll: what each note does in its chord", () => {
+  const Dm7 = { symbol: "Dm7", rootPc: 2, pcs: [2, 5, 9, 0] };
+  const G7 = { symbol: "G7", rootPc: 7, pcs: [7, 11, 2, 5] };
+  const C = { symbol: "Cmaj7", rootPc: 0, pcs: [0, 4, 7, 11] };
+  const n = (startBeat, lengthBeats, pitch) => ({ startBeat, lengthBeats, pitch });
+  const roles = (note, chords) => noteRoles(note, chordSpans(chords)).map((p) => p.role);
+
+  it("tells the root, a chord tone and a non-chord tone, in any octave", () => {
+    expect([50, 74, 65, 64].map((p) => roleOf(p, Dm7))).toEqual(["root", "root", "chord", "nct"]);
+    expect(roleOf(50, null)).toBe("none");
+  });
+
+  it("goes by the chord of each bar", () => {
+    expect(roles(n(0, 1, 62), [Dm7, G7, C])).toEqual(["root"]);
+    expect(roles(n(4, 1, 62), [Dm7, G7, C])).toEqual(["chord"]);
+    expect(roles(n(8, 1, 62), [Dm7, G7, C])).toEqual(["nct"]);
+    expect(roles(n(12, 1, 62), [Dm7, G7, C])).toEqual(["none"]); // past the chords
+    expect(roles(n(0, 1, 62), [null, G7])).toEqual(["none"]);
+  });
+
+  it("gives a note held over a bar line each bar's role", () => {
+    const parts = noteRoles(n(7, 3, 72), chordSpans([Dm7, G7, C]));
+    expect(parts.map((p) => [p.start, p.end, p.role])).toEqual([[7, 8, "nct"], [8, 10, "root"]]);
+    expect(roles(n(4, 4, 67), [Dm7, G7, C])).toEqual(["root"]); // ending on the line is not crossing it
+    expect(roles(n(4, 0, 67), [Dm7, G7, C])).toEqual(["root"]); // nor is a note with no length lost
+  });
+
+  it("takes several chords in a bar, evenly or where they say", () => {
+    expect(chordSpans([[Dm7, G7]]).map((s) => [s.start, s.end])).toEqual([[0, 2], [2, 4]]);
+    expect(chordSpans([[Dm7, { ...G7, beat: 3 }]]).map((s) => [s.start, s.end])).toEqual([[0, 3], [3, 4]]);
+    expect(chordSpans([C, C], { beatsPerBar: 3 }).map((s) => [s.start, s.end])).toEqual([[0, 3], [3, 6]]);
+    expect(roles(n(1, 2, 60), [[Dm7, G7]])).toEqual(["chord", "nct"]);
+  });
+
+  it("counts a held note under every chord it sounds in", () => {
+    const counts = countRoles([n(4, 1, 67), n(7, 3, 72), n(8, 1, 64)], [Dm7, G7, C]);
+    expect(counts.map((c) => [c.symbol, c.root, c.chord, c.nct])).toEqual([["Dm7", 0, 0, 0], ["G7", 1, 0, 1], ["Cmaj7", 1, 1, 0]]);
+  });
+
+  it("describeNotes gives the counts in words, then each note with what it does", () => {
+    expect(describeNotes([n(0, 1, 67), n(0, 1, 65), n(3, 3, 72)], { chords: [G7, C, null] })).toEqual([
+      "Bar 1, G7: 1 root, 1 chord tone, 1 non-chord tone",
+      "Bar 1, beat 1: F4 (chord tone), G4 (root), 1 beat",
+      "Bar 1, beat 4: C5 (non-chord tone, then root in Cmaj7), 3 beats",
+      "Bar 2, Cmaj7: 1 root, 0 chord tones, 0 non-chord tones",
+      "Bar 3: no chord",
+    ]);
+  });
+
+  it("cuts a note only where its role changes, and the pieces touch", () => {
+    const at = { width: 800, height: 100, lengthBeats: 8 };
+    const [held] = layoutNotes([n(3, 3, 72)], { ...at, chords: [G7, C] }).rects;
+    expect(held.parts).toEqual([{ x: 300, w: 100, role: "nct" }, { x: 400, w: 199, role: "root" }]);
+    const [same] = layoutNotes([n(3, 3, 72)], { ...at, chords: [C, C] }).rects;
+    expect(same.parts).toEqual([{ x: 300, w: 299, role: "root" }]);
+    expect(layoutNotes([n(3, 3, 72)], at).rects[0].parts).toBeUndefined();
+  });
+
+  it("puts the counts in the picture's name, with a switch and a key; the switch turns it all off", () => {
+    const el = document.createElement("div"), said = [];
+    const roll = createPianoRoll(el, { notes: [n(0, 1, 67), n(1, 1, 69)], chords: [G7], onRoles: (on) => said.push(on) });
+    const canvas = el.querySelector("canvas"), sw = el.querySelector("button"), key = el.querySelector(".es-piano-roll-key");
+    const shown = () => [...key.children].map((li) => li.textContent);
+    expect(canvas.getAttribute("aria-label")).toBe("Piano roll, 2 notes. Bar 1, G7: 1 root, 0 chord tones, 1 non-chord tone");
+    expect(sw.getAttribute("aria-label")).toBe("What each note does, on");
+    expect(shown()).toEqual(["root", "chord tone", "non-chord tone"]);
+    sw.click();
+    expect([roll.roles, said, key.hidden]).toEqual([false, [false], true]);
+    expect(canvas.getAttribute("aria-label")).toBe("Piano roll, 2 notes");
+    expect(el.querySelector(".es-piano-roll-list li").textContent).toBe("Bar 1, beat 1: G4, 1 beat");
+    roll.update({ roles: true, chords: [G7, null], notes: [n(0, 1, 67), n(5, 1, 69)] });
+    expect(shown()).toEqual(["root", "chord tone", "non-chord tone", "no chord"]);
+    expect(said).toEqual([false]);
+    roll.update({ rolesSwitch: false });
+    expect([sw.hidden, key.hidden]).toEqual([true, false]);
+    roll.destroy();
+    expect(el.children.length).toBe(0);
+  });
+
+  it("is not there without chords", () => {
+    const el = document.createElement("div");
+    createPianoRoll(el, { notes: [n(0, 1, 67)] });
+    expect(el.querySelector(".es-piano-roll-bar").hidden).toBe(true);
+  });
+
+  it("gives a long clip's totals in the name, and leaves the bars to the list", () => {
+    const el = document.createElement("div");
+    const notes = Array.from({ length: 12 }, (_, b) => n(b * 4, 1, 67));
+    createPianoRoll(el, { notes, chords: notes.map(() => G7) });
+    expect(el.querySelector("canvas").getAttribute("aria-label")).toBe("Piano roll, 12 notes. Over 12 bars: 12 roots, 0 chord tones, 0 non-chord tones");
+    expect(el.querySelectorAll(".es-piano-roll-list li").length).toBe(24);
   });
 });
 

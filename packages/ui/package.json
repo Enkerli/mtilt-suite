@@ -30,7 +30,10 @@
       "default": "./naming.js"
     },
     "./pcs-ring": "./components/pcs-ring.js",
-    "./piano-roll": "./components/piano-roll.js",
+    "./piano-roll": {
+      "types": "./components/piano-roll.d.ts",
+      "default": "./components/piano-roll.js"
+    },
     "./pitch-class-colors": "./components/pitch-class-colors.js",
     "./pitch-grid": {
       "types": "./components/pitch-grid.d.ts",
