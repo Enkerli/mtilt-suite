@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: CC0-1.0
-// A minimal CLAP host for Swoop (bin/Swoop.clap), with the page closed, as when a project opens: its identity,
-// its ports (a note port in for the host's chords, one out for its MPE, a stereo output), no parameters, the host's
-// notes heard but not played (every sample written, silence), and the session kept with the project, which comes
-// back when the project is saved. The harness is Menagerie's (the Take Player's, GloriArp's, Consort's).
+// A minimal CLAP host for Swoop (bin/Swoop.clap) and Swoop MIDI (bin/SwoopMIDI.clap), with the page closed, as when
+// a project opens: its identity, its ports (a note port in for the host's chords, one out for its MPE; Swoop a stereo
+// output, Swoop MIDI none: a note effect), no parameters, the host's notes heard but neither played nor passed on
+// (every sample written, silence), and the session kept with the project, which comes back when the project is
+// saved. The harness is Menagerie's (the Take Player's, GloriArp's, Consort's). Which one it checks comes from the
+// plugin's own id.
 //
-// Build and run: make -C tests clap
+// Build and run: make -C tests clap   (both)
 #include "../../consort-dpf/dpf/distrho/src/clap/entry.h"
 #include "../../consort-dpf/dpf/distrho/src/clap/plugin-factory.h"
 #include "../../consort-dpf/dpf/distrho/src/clap/ext/note-ports.h"
@@ -80,6 +82,7 @@ struct Session
     std::vector<Timed> timed;
 
     float peak = 0.0f;   // the loudest sample out since it was last reset
+    bool audio = true;   // a stereo output (Swoop) or none (Swoop MIDI)
     /** Play `frames` in blocks of `block`, transport as given (nullptr: none). */
     void run(long frames, uint32_t block, bool playing, double bpm, int num, int den, double* songQuarters)
     {
@@ -116,13 +119,13 @@ struct Session
             ob.data32 = chans; ob.channel_count = 2;
             clap_process_t pr {};
             pr.steady_time = frame; pr.frames_count = n;
-            pr.audio_outputs = &ob; pr.audio_outputs_count = 1;
+            pr.audio_outputs = audio ? &ob : nullptr; pr.audio_outputs_count = audio ? 1 : 0;
             pr.transport = songQuarters ? &tr : nullptr;
             pr.in_events = &inList; pr.out_events = &outList;
             const clap_process_status st = p->process(p, &pr);
             CHECK(st != CLAP_PROCESS_ERROR, "process error");
             CHECK(oe.ordered, "output events not in time order");
-            for (uint32_t i = 0; i < n; ++i) peak = std::max(peak, std::max(std::fabs(L[i]), std::fabs(R[i])));
+            if (audio) for (uint32_t i = 0; i < n; ++i) peak = std::max(peak, std::max(std::fabs(L[i]), std::fabs(R[i])));
             pendingMidi.clear();
 
             frame += n; done += n;
@@ -183,13 +186,21 @@ int main(int argc, char** argv)
     CHECK(factory && factory->get_plugin_count(factory) == 1, "one plugin in the factory");
     const clap_plugin_descriptor_t* d = factory->get_plugin_descriptor(factory, 0);
     std::printf("plugin: %s (%s) %s\n", d->name, d->id, d->version);
-    CHECK(! std::strcmp(d->id, "com.enkerli.swoop"), "CLAP id");
-    CHECK(! std::strcmp(d->name, "Swoop"), "its name");
-    bool instrument = false;
-    for (const char* const* f = d->features; f && *f; ++f) if (! std::strcmp(*f, CLAP_PLUGIN_FEATURE_INSTRUMENT)) instrument = true;
-    CHECK(instrument, "an instrument: its sound goes into the host");
+    const bool midiOnly = ! std::strcmp(d->id, "com.enkerli.swoop-midi");
+    CHECK(midiOnly || ! std::strcmp(d->id, "com.enkerli.swoop"), "CLAP id");
+    CHECK(! std::strcmp(d->name, midiOnly ? "Swoop MIDI" : "Swoop"), "its name");
+    CHECK(! std::strcmp(d->version, "0.3.0"), "0.3.0");
+    bool instrument = false, noteEffect = false;
+    for (const char* const* f = d->features; f && *f; ++f)
+    {
+        if (! std::strcmp(*f, CLAP_PLUGIN_FEATURE_INSTRUMENT)) instrument = true;
+        if (! std::strcmp(*f, CLAP_PLUGIN_FEATURE_NOTE_EFFECT)) noteEffect = true;
+    }
+    if (midiOnly) CHECK(noteEffect && ! instrument, "a note effect: its MPE goes to the instrument after it");
+    else CHECK(instrument && ! noteEffect, "an instrument: its sound goes into the host");
 
     Session s;
+    s.audio = ! midiOnly;
     s.p = factory->create_plugin(factory, &gHost, d->id);
     CHECK(s.p && s.p->init(s.p), "create and init");
     auto* np = (const clap_plugin_note_ports_t*) s.p->get_extension(s.p, CLAP_EXT_NOTE_PORTS);
@@ -197,8 +208,11 @@ int main(int argc, char** argv)
     CHECK(np && np->count(s.p, false) == 1, "one note port out: Swoop's MPE");
     auto* ap = (const clap_plugin_audio_ports_t*) s.p->get_extension(s.p, CLAP_EXT_AUDIO_PORTS);
     clap_audio_port_info_t api {};
-    CHECK(ap && ap->count(s.p, true) == 0 && ap->count(s.p, false) == 1 && ap->get(s.p, 0, false, &api) && api.channel_count == 2,
-          "no audio in, one stereo out");
+    if (midiOnly)
+        CHECK(ap == nullptr || (ap->count(s.p, true) == 0 && ap->count(s.p, false) == 0), "no audio at all");
+    else
+        CHECK(ap && ap->count(s.p, true) == 0 && ap->count(s.p, false) == 1 && ap->get(s.p, 0, false, &api) && api.channel_count == 2,
+              "no audio in, one stereo out");
     auto* st = (const clap_plugin_state_t*) s.p->get_extension(s.p, CLAP_EXT_STATE);
     CHECK(st != nullptr, "state extension");
     auto* params = (const clap_plugin_params_t*) s.p->get_extension(s.p, CLAP_EXT_PARAMS);
@@ -229,12 +243,12 @@ int main(int argc, char** argv)
     CHECK(s.p->start_processing(s.p), "start processing");
 
     // 1. The host's chord track: heard, not played; every sample written (silence), nothing sent out.
-    std::puts("the host's notes are heard as a chord, not played");
+    std::puts("the host's notes are heard as a chord, neither played nor passed on");
     s.timed = { { 0, 0x90, 55, 100 }, { 10, 0x90, 59, 100 }, { 20, 0x90, 62, 100 }, { 30, 0x90, 65, 100 }, { 6000, 0x80, 55, 0 } };
     s.peak = 0;
     s.run(8192, 512, false, 120.0, 4, 4, nullptr);
     CHECK(s.peak == 0.0f, "silent: every sample written, no sound from the host's notes (peak %g)", s.peak);
-    CHECK(s.out.empty(), "and nothing out until the page plays (%zu)", s.out.size());
+    CHECK(s.out.empty(), "and nothing out until the page plays: the held chord isn't passed on (%zu)", s.out.size());
 
     // 2. The session kept with the project comes back as it was saved.
     std::puts("the session is kept with the project");

@@ -1,9 +1,10 @@
-# Swoop on DPF (plugins/swoop-dpf), as menagerie-dpf.yml does for Menagerie (whose core plays Swoop's two sounds).
-# Linux: the page (built again and compared with the committed one), DPF's JACK, LV2, CLAP and VST3, the core
-# tests (plain, ASan/UBSan, TSan), the built CLAP through a minimal host, and the Mac glue against a stub.
-# Windows: a MinGW cross-build (CLAP, VST3, the app). macOS: DPF's CLAP wrapped by clap-wrapper (CLAP, VST3,
-# AUv2 aumu) and Swoop.app, and the same host test on that CLAP. iPadOS: the app with its AUv3, compiled for the
-# simulator.
+# Swoop on DPF (plugins/swoop-dpf), as menagerie-dpf.yml does for Menagerie (whose core plays Swoop's sound), and
+# Swoop MIDI, its MIDI-effect version (plugins/SwoopMIDI), beside it.
+# Linux: the page (built again and compared with the committed one), DPF's JACK, LV2, CLAP and VST3 of both, the core
+# tests (plain, ASan/UBSan, TSan), both built CLAPs through a minimal host, and the Mac glue of both against a stub.
+# Windows: a MinGW cross-build (CLAP, VST3, the app, of both). macOS: DPF's CLAP wrapped by clap-wrapper (CLAP, VST3,
+# AUv2: Swoop aumu, Swoop MIDI aumi) and Swoop.app, and the same host test on both CLAPs. iPadOS: Swoop's app with
+# its AUv3, compiled for the simulator.
 name: swoop-dpf
 on:
   push:
@@ -51,6 +52,7 @@ jobs:
         run: |
           make test
           make -C tests glue
+          make -C tests glue-midi
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02   # v4
         with:
           name: swoop-linux
@@ -89,8 +91,16 @@ jobs:
           test -f bin/Swoop.vst3/Contents/Resources/index.html
           x86_64-w64-mingw32-objdump -p bin/Swoop.clap/Swoop.clap | grep -q 'clap_entry'
           x86_64-w64-mingw32-objdump -p bin/Swoop.vst3/Contents/x86_64-win/Swoop.vst3 | grep -q 'GetPluginFactory'
+          # Swoop MIDI, the MIDI-effect version
+          test -f bin/SwoopMIDI.exe
+          test -f bin/SwoopMIDI.clap/SwoopMIDI.clap
+          test -f bin/SwoopMIDI.clap/resources/index.html
+          test -f bin/SwoopMIDI.vst3/Contents/x86_64-win/SwoopMIDI.vst3
+          test -f bin/SwoopMIDI.vst3/Contents/Resources/index.html
+          x86_64-w64-mingw32-objdump -p bin/SwoopMIDI.clap/SwoopMIDI.clap | grep -q 'clap_entry'
           # Only Windows' own DLLs: nothing from MinGW or Visual C++ to ship.
-          for f in bin/Swoop.exe bin/Swoop.clap/Swoop.clap bin/Swoop.vst3/Contents/x86_64-win/Swoop.vst3; do
+          for f in bin/Swoop.exe bin/Swoop.clap/Swoop.clap bin/Swoop.vst3/Contents/x86_64-win/Swoop.vst3 \
+                   bin/SwoopMIDI.exe bin/SwoopMIDI.clap/SwoopMIDI.clap bin/SwoopMIDI.vst3/Contents/x86_64-win/SwoopMIDI.vst3; do
             echo "== $f"
             x86_64-w64-mingw32-objdump -p "$f" | awk '/DLL Name/{print "   " $3}' | tee deps.txt
             if grep -iE 'libstdc|libgcc|libwinpthread|msvcp|vcruntime' deps.txt; then
@@ -119,7 +129,15 @@ jobs:
       - name: Test
         run: |
           make -C tests core
-          make -C tests clap CLAP="../build-mac/Swoop.clap/Contents/MacOS/Swoop"
+          make -C tests clap CLAP="../build-mac/Swoop.clap/Contents/MacOS/Swoop" \
+                             CLAP_MIDI="../build-mac/SwoopMIDI.clap/Contents/MacOS/SwoopMIDI"
+      - name: Swoop MIDI is a MIDI processor (aumi Swpm Enke)
+        run: |
+          set -euo pipefail
+          C="$(find build-mac -maxdepth 3 -name SwoopMIDI.component -not -path '*/CMakeFiles/*' | head -1)"
+          test -n "$C" || { echo "no SwoopMIDI.component in build-mac"; exit 1; }
+          plutil -p "$C/Contents/Info.plist" | tee au.txt | grep -E '"(type|subtype|manufacturer)"'
+          grep -q '"type" => "aumi"' au.txt && grep -q '"subtype" => "Swpm"' au.txt && grep -q '"manufacturer" => "Enke"' au.txt
       - name: The Mac app
         run: |
           set -euo pipefail

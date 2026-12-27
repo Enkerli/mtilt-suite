@@ -33,6 +33,15 @@ typedef NSView SwoopNativeView;
 #include <mutex>
 #include <vector>
 
+// Swoop MIDI (../SwoopMIDI, SWOOP_MIDI_ONLY set by apple/CMakeLists.txt) builds this same file: its classes and its
+// built-in page get names of their own, since Swoop and Swoop MIDI can sit in one host process.
+#if defined(SWOOP_MIDI_ONLY) && SWOOP_MIDI_ONLY
+#define SwoopPageBridge SwoopMidiPageBridge
+#define SwoopDocPickerDelegate SwoopMidiDocPickerDelegate
+#define swoop_page_html swoopmidi_page_html
+#define swoop_page_html_len swoopmidi_page_html_len
+#endif
+
 // The page, built in (apple/CMakeLists.txt makes this from WebUI/index.html).
 extern "C" const unsigned char swoop_page_html[];
 extern "C" const unsigned int swoop_page_html_len;

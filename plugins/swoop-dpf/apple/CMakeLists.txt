@@ -2,8 +2,9 @@
 # DPF's CLAP (the MIDI and the state, without DPF's UI), a window of our own (SwoopGlue.cpp on enkerli-dpf's glue,
 # plugins/Swoop/SwoopPageApple.mm), and clap-wrapper for the formats, as Consort's
 # apple/CMakeLists.txt does:
-#   macOS:  CLAP, VST3, AUv2 (an instrument, aumu, with MIDI out), and Swoop.app
-#   iPadOS: the AUv3, in an app that is also a standalone Swoop (-G Xcode)
+#   macOS:  CLAP, VST3, AUv2 (an instrument, aumu, with MIDI out), and Swoop.app;
+#           Swoop MIDI, the MIDI-effect version: CLAP, VST3, AUv2 (a MIDI processor, aumi)
+#   iPadOS: the AUv3, in an app that is also a standalone Swoop (-G Xcode); Swoop MIDI not yet
 #
 #   cmake -S apple -B build-mac -DCMAKE_BUILD_TYPE=Release && cmake --build build-mac --config Release
 #   cmake -S apple -B build-ios -G Xcode -DCMAKE_SYSTEM_NAME=iOS -DSWOOP_IOS_TEAM=XXXXXXXXXX
@@ -153,6 +154,51 @@ if(TARGET swoop_standalone AND SWOOP_ICNS)
         COMMAND /usr/libexec/PlistBuddy -c "Set :CFBundleIconFile Icon" "$<TARGET_BUNDLE_DIR:swoop_standalone>/Contents/Info.plist"
         COMMAND codesign --force --sign - "$<TARGET_BUNDLE_DIR:swoop_standalone>"
         VERBATIM)
+endif()
+
+# ── Swoop MIDI: the same plugin as a MIDI effect (macOS) ─────────────────────
+# Alex, 2026-12-27 (decision 5): Swoop is an instrument plus a MIDI-effect version, so a host that keeps an
+# instrument's MIDI out inside it (Logic: AU aumu) can still route Swoop's MPE to another instrument. The same
+# sources, with plugins/SwoopMIDI's DistrhoPluginInfo.h (SWOOP_MIDI_ONLY: no sound, no audio ports on the Mac),
+# under names of its own (DPF's namespace, the glue's prefix, the page's symbol, its Objective-C classes) so both can
+# sit in one host. No app of its own: Swoop.app already sends its MPE out.
+if(NOT CMAKE_SYSTEM_NAME STREQUAL "iOS")
+    set(SWOOP_MIDI_SRC "${SWOOP_ROOT}/plugins/SwoopMIDI")
+    enkerli_dpf_embed_page(swoopmidi "${SWOOP_PAGE}" SWOOP_MIDI_PAGE_C)   # swoopmidi_page_html[]
+    enkerli_dpf_entry_source(swoopmidi SWOOP_MIDI_ENTRY)
+    # DPF's entry, compiled again for Swoop MIDI: a file of its own, so its renamed entry (swoopmidi_dpf_clap_entry)
+    # doesn't clash with Swoop's source properties on DistrhoPluginMain.cpp.
+    set(_swoop_midi_main "${CMAKE_CURRENT_BINARY_DIR}/SwoopMIDIMain.cpp")
+    file(CONFIGURE OUTPUT "${_swoop_midi_main}" CONTENT
+        "// Generated (apple/CMakeLists.txt): DPF's entry for Swoop MIDI.\n#include \"${DPF}/distrho/DistrhoPluginMain.cpp\"\n")
+    add_library(swoop-midi-impl STATIC
+        "${_swoop_midi_main}"
+        "${SWOOP_MIDI_SRC}/SwoopMIDIPlugin.cpp"
+        "${SWOOP_MIDI_SRC}/SwoopMIDIPageApple.mm"
+        SwoopMidiGlue.cpp
+        "${SWOOP_MIDI_PAGE_C}")
+    # Only plugins/SwoopMIDI is searched for DistrhoPluginInfo.h, never plugins/Swoop.
+    target_include_directories(swoop-midi-impl PRIVATE "${SWOOP_MIDI_SRC}" "${DPF}/distrho" "${ENKERLI_DPF_APPLE}")
+    target_compile_definitions(swoop-midi-impl PRIVATE SWOOP_APPLE=1 SWOOP_MIDI_ONLY=1 DISTRHO_PLUGIN_TARGET_CLAP=1
+        DISTRHO_NAMESPACE=SwoopMidiDISTRHO)
+    set_source_files_properties("${_swoop_midi_main}" PROPERTIES COMPILE_DEFINITIONS "clap_entry=swoopmidi_dpf_clap_entry")
+    set_source_files_properties("${SWOOP_MIDI_SRC}/SwoopMIDIPageApple.mm" PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
+    target_link_libraries(swoop-midi-impl PUBLIC clap clap-wrapper-extensions
+        "-framework Foundation" "-framework WebKit" "-framework UniformTypeIdentifiers" "-framework AppKit")
+    make_clapfirst_plugins(
+        TARGET_NAME swoopmidi
+        IMPL_TARGET swoop-midi-impl
+        OUTPUT_NAME "SwoopMIDI"
+        ENTRY_SOURCE "${SWOOP_MIDI_ENTRY}"
+        BUNDLE_IDENTIFIER "com.enkerli.swoop-midi"
+        BUNDLE_VERSION ${PROJECT_VERSION}
+        COPY_AFTER_BUILD ${SWOOP_INSTALL}
+        PLUGIN_FORMATS CLAP VST3 AUV2
+        AUV2_MANUFACTURER_NAME "Enkerli"
+        AUV2_MANUFACTURER_CODE "Enke"
+        AUV2_SUBTYPE_CODE "Swpm"
+        AUV2_INSTRUMENT_TYPE "aumi")   # a MIDI processor: Logic's MIDI FX slot
+    enkerli_suite_app_group(swoop-midi-impl "" "")   # the library code; no iPad app here
 endif()
 
 # ── The iPad's app: holds the AUv3, and is a standalone Swoop ────────────

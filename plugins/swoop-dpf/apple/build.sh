@@ -1,8 +1,8 @@
 #!/bin/bash
 # Swoop on Apple platforms, in one go (apple/CMakeLists.txt does the work).
 #
-#   apple/build.sh                macOS: CLAP, VST3, AUv2, installed in ~/Library/Audio/Plug-Ins,
-#                                 and Swoop.app, built in build-mac/
+#   apple/build.sh                macOS: CLAP, VST3, AUv2 of Swoop and Swoop MIDI, installed in
+#                                 ~/Library/Audio/Plug-Ins, and Swoop.app, built in build-mac/
 #   apple/build.sh --no-install   macOS, built only (build-mac/)
 #   apple/build.sh --ios          iPadOS: the app with its AUv3, signed, installed on the iPad
 #
@@ -42,7 +42,7 @@ if [ $IOS = 0 ]; then
   if [ $INSTALL = 1 ]; then
     # The AUv2 just changed: have macOS look at it again.
     killall -9 AudioComponentRegistrar 2>/dev/null || true
-    echo "  installed Swoop.clap, Swoop.vst3, Swoop.component in ~/Library/Audio/Plug-Ins"
+    echo "  installed Swoop and SwoopMIDI (.clap, .vst3, .component) in ~/Library/Audio/Plug-Ins"
   else
     echo "  built in $B"
   fi
