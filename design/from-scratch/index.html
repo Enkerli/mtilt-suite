@@ -4,14 +4,16 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Four layouts from scratch</title>
-<meta name="claude:search" content="A click-through of four music software layouts, Menagerie, Trace, Fieldwork and Practice, each shown working at phone and desktop width side by side. Each has a short note on what changed and why, and the page ends with a list of open design decisions. Paper-and-ink look, like a design review board.">
+<meta name="claude:search" content="A click-through of four music software layouts, Menagerie, Trace, Fieldwork and Practice, restyled in the suite's own design language, plus a page showing the same parts and gestures in Swoop, Vane and Consort. Each is shown working at phone and desktop width side by side, with a short note on what changed and why, and the page ends with a list of open design decisions. Warm paper-and-ink look with soft panels and pill controls.">
+<link rel="stylesheet" href="../../packages/ui/fonts.css">
 <link rel="stylesheet" href="../../packages/ui/tokens/tokens.css">
 <style>
   /* SPDX-License-Identifier: CC0-1.0 */
   *, *::before, *::after { box-sizing: border-box; min-width: 0; }
   body { margin: 0; background: var(--es-bg); color: var(--es-fg); font: 16px/1.55 var(--es-font-sans, Inter, system-ui, sans-serif); overflow-x: clip; }
   .wrap { max-width: 1440px; margin: 0 auto; padding: 18px clamp(12px, 3vw, 32px) 40px; }
-  h1 { font-size: clamp(1.8rem, 4vw, 2.6rem); line-height: 1.05; margin: 0 0 6px; }
+  h1 { font-size: clamp(1.9rem, 4vw, 2.8rem); line-height: 1.02; margin: 0 0 8px; letter-spacing: -.02em; }
+  .eyebrow { font-size: 11px; letter-spacing: .16em; text-transform: uppercase; color: var(--es-fg-muted); font-weight: 600; margin: 0 0 6px; }
   .lede { margin: 0 0 16px; color: var(--es-fg-2); max-width: 70ch; }
   nav { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 14px; }
   nav a { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; border: 1px solid var(--es-border-strong); border-radius: 999px;
@@ -28,22 +30,22 @@
 
   .stage { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); align-items: start; }
   @media (min-width: 1100px) { .stage { grid-template-columns: auto minmax(0, 1fr); } }
-  .widths { display: none; gap: 2px; padding: 2px; border: 1px solid var(--es-border-strong); border-radius: 8px; background: var(--es-bg-raised); margin-bottom: 10px; width: max-content; }
-  .widths button { font: inherit; font-weight: 600; min-height: 40px; padding: 0 12px; border: 0; border-radius: 6px; background: none; color: var(--es-fg-2); cursor: pointer; }
-  .widths button[aria-pressed=true] { background: var(--es-fg); color: var(--es-bg); }
+  .widths { display: none; gap: 2px; padding: 3px; border: 1px solid var(--es-border); border-radius: 999px; background: var(--es-bg-sunken); margin-bottom: 10px; width: max-content; }
+  .widths button { font: inherit; font-weight: 600; min-height: 40px; padding: 0 16px; border: 0; border-radius: 999px; background: none; color: var(--es-fg-2); cursor: pointer; }
+  .widths button[aria-pressed=true] { background: var(--es-bg-raised); color: var(--es-fg); box-shadow: var(--es-shadow); }
   @media (max-width: 1099px) { .widths { display: inline-flex; } .stage[data-show=phone] .desk, .stage[data-show=desk] .phone { display: none; } }
   figure { margin: 0; }
   figcaption { font-size: .8rem; font-weight: 700; color: var(--es-fg-muted); margin: 0 0 6px; display: flex; gap: 10px; justify-content: space-between; flex-wrap: wrap; }
   figcaption a { color: var(--es-fg-2); }
-  .dev { position: relative; overflow: hidden; border: 1px solid var(--es-border-strong); border-radius: 18px; background: var(--es-bg-raised); box-shadow: var(--es-shadow); }
+  .dev { position: relative; overflow: hidden; border: 1px solid var(--es-border-soft); border-radius: 22px; background: var(--es-bg-raised); box-shadow: var(--es-shadow); }
   .dev iframe { position: absolute; top: 0; left: 0; border: 0; transform-origin: 0 0; background: var(--es-bg); }
   .phone .dev { width: min(100%, 360px); }
   .desk .dev { width: 100%; }
 
   .why { display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr); margin-top: 18px; }
   @media (min-width: 900px) { .why { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); } }
-  .card { background: var(--es-bg-raised); border: 1px solid var(--es-border); border-radius: 12px; padding: 14px 16px; }
-  .card h2 { font-size: 1.15rem; margin: 0 0 8px; }
+  .card { background: var(--es-bg-raised); border: 1px solid var(--es-border-soft); border-radius: 20px; padding: 18px 20px; box-shadow: var(--es-shadow); }
+  .card h2 { font-size: 1.2rem; margin: 0 0 10px; letter-spacing: -.01em; }
   .card ul { margin: 0; padding-left: 1.1rem; display: grid; gap: 6px; }
   .tag { display: inline-block; font-size: .75rem; font-weight: 700; padding: 0 8px; border-radius: 999px; border: 1px solid var(--es-border-strong); color: var(--es-fg-2); margin-left: 6px; vertical-align: middle; }
   .decide { margin-top: 18px; }
@@ -54,8 +56,9 @@
 </head>
 <body>
 <div class="wrap">
-  <h1>Four layouts from scratch</h1>
-  <p class="lede">Menagerie, Trace, Fieldwork and Practice laid out again from what each is for, in the suite's frame and paper and ink. No piano keyboard by default: all four share a playing surface of free pitch marked with a pitch-class set. Each page below works and makes sound with the suite's own code; touch inside one to play.</p>
+  <p class="eyebrow">MTILT Suite · design review, second pass</p>
+  <h1>Four layouts from scratch, in the suite's own language</h1>
+  <p class="lede">Menagerie, Trace, Fieldwork and Practice keep the layouts from the first pass, now built from the parts Vane and Swoop already use: Vane's panels, title pill and labelled sliders in place of small knobs, Swoop's ribbons to play on, the suite's type, transport and chord pads. The last tab shows the same parts in sketches of Swoop, Vane and Consort. Each page works and makes sound; touch a ribbon to play.</p>
   <nav aria-label="Pieces" id="nav"></nav>
 
   <div class="widths" role="group" aria-label="Width to show">
@@ -69,12 +72,12 @@
 
   <section class="why">
     <div class="card"><h2 id="why-h"></h2><ul id="why"></ul></div>
-    <div class="card"><h2>Shared by all four: the set surface</h2>
+    <div class="card"><h2>Shared across the suite</h2>
       <ul>
-        <li>Lanes of continuous pitch marked with the set's members: across is pitch, never rounded unless asked; up is the slide; pressure where the device reports it.</li>
-        <li>A touch can land free, land on the set and then slide (the default), or play set notes only.</li>
-        <li>Full keyboard use: the home row plays the set; while a key is held, arrows slide; with none held, arrows move an announced cursor and Space plays.</li>
-        <li>The set is one button naming it, opening the suite's pitch-class ring.</li>
+        <li><b>Ribbons, as in Swoop:</b> vertical, low to high, the set's notes as targets; each ribbon's stability says how much holds still, and sideways bends and brightens.</li>
+        <li><b>Labelled sliders, as in Vane:</b> name, value, − and + always in view, the value typed in, coloured by what it shapes, the setting's own words at each end. They replace the small knobs.</li>
+        <li><b>Title pill, set pill, chord pads, transport, pill buttons:</b> one look and one gesture for each, wherever it appears.</li>
+        <li><b>Keys:</b> Tab to a ribbon, ↑ ↓ choose, hold Space to play, ← → bend; sliders take arrows, Page, Home, End and Backspace to reset.</li>
       </ul>
     </div>
   </section>
@@ -82,38 +85,44 @@
   <section class="card decide" aria-labelledby="dec-h">
     <h2 id="dec-h">Decisions only you can make</h2>
     <ol id="decide"></ol>
-    <p class="muted" style="margin-top:12px">Not checked by anyone yet: no page was opened in a real browser, host or screen reader. Each was run in a simulated page to check that it loads, that keys and the main buttons work and that every button has a name. Nothing was heard.</p>
+    <p class="muted" style="margin-top:12px">Not checked by anyone yet: no page was opened in a real browser, host or screen reader, and nothing was heard. Each was run in a simulated page, at desktop and phone width, to check that it loads, that ribbon keys, sliders and the main buttons work and that every button has a name.</p>
   </section>
 </div>
 <script>
 {
   const BASE = "./";
   const P = [
-    { id: "menagerie", name: "Menagerie", c: "#5a3cc4", cd: "#aa9bff", h: "Menagerie: an instrument, not a document", why: [
-      "The voice and its four strongest settings sit on top; the set surface takes the place of the two octaves of piano keys, and the first touch on it starts the sound.",
-      "Morph is gone from Menagerie, as you chose: it moves to the sound lab. Wander stays, because it is played.",
-      "The sound library is a column beside the instrument on wide screens, grouped by family, Clair first among the built-in families, Fieldwork studies playable as sounds.",
-      "Pads (the suite's hex grid, set marked), keys and \u201cmy controller\u201d are choices, not the default. Meters show pressure, slide, bend and breath in the dimension colours." ] },
-    { id: "trace", name: "Trace", c: "#7d5c0f", cd: "#dcb551", h: "Trace: an editor", why: [
-      "One transport replaces the playback strip, summary and boxes; the line is the stage, full width.",
+    { id: "menagerie", name: "Menagerie", c: "#5a3cc4", cd: "#aa9bff", h: "Menagerie: an instrument, styled like Vane", why: [
+      "The sound sits in Vane's title pill (\u2039 name \u25cf \u203a, a dot once you change it), over a scope in a sunken well.",
+      "Its four strongest settings are Vane's labelled sliders, full width and readable, each in the colour of what it shapes; all settings use the same slider, compact.",
+      "Three ribbons take the place of the piano keys: Low, Middle and High over the set, steadier low and freer high, with sideways bending \u00b1 1, \u00b1 2 or tone only. The first touch starts the sound.",
+      "Pads, keys and \u201cmy controller\u201d stay as choices. Morph is still gone (to the sound lab); wander stays." ] },
+    { id: "trace", name: "Trace", c: "#7d5c0f", cd: "#dcb551", h: "Trace: an editor, with the suite's transport", why: [
+      "The suite's transport (lit segment in ink, a word for the state) replaces the playback strip; the line is the stage, full width, in a sunken well.",
       "Reference lines come from the set: the pitch classes behind the line, or every semitone, or none. The readout gives cents from the nearest set member, so unquantized pitch stays readable.",
-      "Phrases become a strip under the stage that shows where the view is and marks a phrase as the passage in one tap.",
+      "Phrases become a strip of pills under the stage that shows where the view is and marks a phrase as the passage in one tap.",
       "The correction form becomes an inspector beside the stage. Every stage gesture has a key and a field: arrows, [ and ], Enter, R." ] },
-    { id: "fieldwork", name: "Fieldwork", c: "#1d6a4d", cd: "#6fcf9f", h: "Fieldwork: a field notebook", why: [
+    { id: "fieldwork", name: "Fieldwork", c: "#1d6a4d", cd: "#6fcf9f", h: "Fieldwork: a field notebook in Vane's panels", why: [
       "The study is the page: a phrase to hear first, then the notes it learned from, each at the pitch it actually heard, with that note's harmonics and noise.",
       "Where it comes from (route, licence, recordings, credits) stays in view beside the study, because it decides where a study may go.",
-      "You can play the study on the set surface and shape it with its six controls, right under its portrait.",
+      "You play the study on two ribbons that hold every note still, and shape it with its six controls as Vane's sliders: the middle is as it was heard, each end named (darker, brighter; less noise, more noise).",
       "Making a study becomes five steps; the sound lab (morph, breed) is laid out here as a tab, waiting on the decision below." ] },
-    { id: "practice", name: "Practice", c: "#6a3f8e", cd: "#c8a2e8", h: "Practice: the turn first", why: [
+    { id: "practice", name: "Practice", c: "#6a3f8e", cd: "#c8a2e8", h: "Practice: the turn first, on Swoop's ribbons", why: [
       "A ring that reads across the room is the clock: an arc per bar coloured by whose turn it is, the phase in words in the middle, Start right under it.",
       "The line runs as a lane beside the ring, pitch up and time across, with nothing drawn like a keyboard.",
-      "You play on the set surface, whose marks can follow the chord's scale; MIDI and the computer keys still work.",
+      "You play on Swoop's four lanes, following the chords: guide tones, chord, scale and the next chord, each with its own stability. MIDI still works.",
       "What you played is listed by bar and beat as you played it, to keep or add to the line. Settings stay in closed sections." ] },
+    { id: "suite", name: "Across the suite", c: "#2f66a5", cd: "#6da3df", h: "Across the suite: the same parts in Swoop, Vane and Consort", why: [
+      "Swoop: four ribbons over a chart with chord pads (1 to 9 on the keys), the same component the four layouts now use.",
+      "Vane: the title pill, dimension meters and labelled sliders the four layouts borrowed, with a ribbon beside the meters.",
+      "Consort: the suite's transport, chord pads, a segmented strip for the feel and track rows with level sliders.",
+      "These are sketches built from the layouts' own files to show the carry-over, not those pieces' pages. The tables list each shared part and gesture, and where it appears." ] },
   ];
   const D = [
-    ["The set surface as the suite's default.", "Lanes of free pitch replace the piano keyboard in all four, with keys kept as a choice in Menagerie. Should keys stay available at all, and should the surface go into packages/ui for Vane, Swoop and the rest?"],
-    ["Where a touch lands by default.", "Built: it lands on the nearest set note, then slides freely. The other choices are free pitch from the first touch, or set notes only."],
-    ["How the lanes are spaced.", "Built: each lane an octave above the last. Lanes a fourth or a fifth apart would put more notes under one hand, as on a string instrument."],
+    ["Ribbons as the suite's playing surface.", "Changed from the first pass: Swoop's ribbons replace the horizontal set surface in all four, with keys kept as a choice in Menagerie. The copy here follows Swoop's contract; should it become one shared component in packages/ui once swoop/first-slice is merged, used by Swoop itself?"],
+    ["How much each ribbon holds still.", "This replaces \u201cwhere a touch lands\u201d: each ribbon has a stability, from 0 % (every pitch) to 100 % (set notes only). Built: Menagerie low 85 %, middle 55 %, high 25 %; Practice uses Swoop's lanes at 100, 80, 30 and 80 %; Fieldwork 100 %."],
+    ["Ribbon registers.", "This replaces lane spacing: Menagerie's three ribbons overlap by a fourth or so (Low 43\u201360, Middle 55\u201372, High 67\u201384) so a phrase can cross between them. Separate octaves would read more simply but leave gaps."],
+    ["Sliders instead of knobs.", "Built: Vane's labelled slider everywhere a continuous control was a knob, as you asked for readable controls. DESIGN_AGENT_ANSWERS \u00a73 kept the knob for MIDIcurator's compact rows; should the slider win there too?"],
     ["The sound lab: its own piece, or a Menagerie companion?", "You marked \u201cChange\u201d on the sound lab without a letter (B: its own piece, C: a Menagerie companion). It sits in Fieldwork as a tab here until you choose."],
     ["Trace's reference lines by default.", "Built: the set's pitch classes. This changes T4 in the decisions list, which had the semitone grid as its default."],
     ["Practice's clock.", "Built: the ring. The other choice is a strip of bars across the top, which takes less height on a phone."],
@@ -140,6 +149,7 @@
     $("#why-h").textContent = p.h;
     $("#why").innerHTML = p.why.map((t) => `<li>${t}</li>`).join("");
     document.title = `${p.name} · Four layouts from scratch`;
+    $("#solo").textContent = p.id === "suite" ? "Open the sketches on their own" : "Open this layout on its own";
     fit();
   }
   addEventListener("hashchange", show);
