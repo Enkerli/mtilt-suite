@@ -27,17 +27,17 @@
 <body>
 <div class="fs">
   <h1>Where a piece’s accent shows in shared parts</h1>
-  <p class="note">Each option shows Trace with a passage marked and its range slider focused, so the frame’s top stripe, the focus ring and the range band all show, in light and dark. The last option shows Menagerie’s tonic pad. Everything else is the same in every option.</p>
+  <p class="note">Each option shows Trace with a passage marked and its range slider focused, so the frame’s top stripe, the focus ring and the range band all show, in light and dark. The last option shows Menagerie’s tonic pad. Everything else is the same in every option. Alex picked D, today’s look, on 27 December, with the tonic pad kept in the accent.</p>
   <div id="opts"></div>
 </div>
 <script type="module">
   const TRACE = { page: "trace", click: ".tr-pill", scroll: "#tr-range", focus: "#tr-range .es-range-thumb" };
   const OPTIONS = [
-    { id: "A", title: "A. Stripe, ring and band in ink (the default)", note: "The accent stays on the title pill’s dot, ribbons, the current row and Trace’s line.", q: { stripe: "ink", ring: "ink", band: "ink" }, at: TRACE },
+    { id: "A", title: "A. Stripe, ring and band in ink", note: "The accent stays on the title pill’s dot, ribbons, the current row and Trace’s line.", q: { stripe: "ink", ring: "ink", band: "ink" }, at: TRACE },
     { id: "B", title: "B. Ink, but the frame’s stripe in the piece’s accent", note: "Each piece is told apart at the top of its window.", q: { stripe: "accent", ring: "ink", band: "ink" }, at: TRACE },
     { id: "C", title: "C. Ink, but the range band in the piece’s accent", note: "The chosen passage stands out in the piece’s colour.", q: { stripe: "ink", ring: "ink", band: "accent" }, at: TRACE },
-    { id: "D", title: "D. Today: stripe, ring and band all in the piece’s accent", note: "For comparison: how the shared code draws them now.", q: { stripe: "accent", ring: "accent", band: "accent" }, at: TRACE },
-    { id: "T1", title: "Tonic pad filled with the piece’s accent (today)", note: "Menagerie’s pads, the tonic in the accent with paper text.", q: { tonic: "accent" }, at: { page: "menagerie", scroll: "#mz-surface" } },
+    { id: "D", title: "D. Today: stripe, ring and band all in the piece’s accent (picked)", note: "Picked by Alex on 27 December; the prototypes now draw this.", q: { stripe: "accent", ring: "accent", band: "accent" }, at: TRACE },
+    { id: "T1", title: "Tonic pad filled with the piece’s accent (today, kept)", note: "Menagerie’s pads, the tonic in the accent with paper text.", q: { tonic: "accent" }, at: { page: "menagerie", scroll: "#mz-surface" } },
     { id: "T2", title: "Tonic pad in ink: paper with a heavy ink edge", note: "The same pads with no accent: the tonic told by its thick edge and bold name.", q: { tonic: "ink" }, at: { page: "menagerie", scroll: "#mz-surface" } },
   ];
   const host = document.getElementById("opts");

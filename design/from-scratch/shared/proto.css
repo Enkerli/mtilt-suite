@@ -1,7 +1,8 @@
 /* SPDX-License-Identifier: CC0-1.0 */
 /* The four layouts' parts, built to the "MTILT design language" rules (Claude Doc, 27 December 2026):
    components own their look, page defaults never outrank them, shared ink almost everywhere, the piece's accent
-   only on the title pill's dot, its ribbons and the current row, 14 px body, 32 px controls with a pointer and
+   on the title pill's dot, its ribbons, the current row, the frame's top stripe, the focus ring and the range
+   band (option D, picked 27 December), 14 px body, 32 px controls with a pointer and
    44 px to the touch. Tokens only (packages/ui/tokens/tokens.css); type from packages/ui/fonts.css. */
 
 /* ── the root: font, size, box model ──────────────────────────────────── */
@@ -33,7 +34,7 @@
 :where(.fs) :where(select, input[type=text], input[type=search], input[type=number]) {
   padding: 0 10px; border-radius: var(--es-radius-sm); border: 1px solid var(--es-border-strong); background: var(--es-bg-sunken); }
 :where(.fs) :where(input[type=checkbox]) { accent-color: var(--es-fg); width: 20px; height: 20px; }
-:where(.fs) :where(:focus-visible) { outline: 3px solid var(--es-focus-color, var(--es-fg)); outline-offset: 2px; }
+:where(.fs) :where(:focus-visible) { outline: 3px solid var(--es-focus-color, var(--es-accent)); outline-offset: 2px; }
 
 /* buttons: one class, .btn (the suite's es-btn in this prototype) */
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: var(--ctl-h); padding: 0 14px; border-radius: 999px;
@@ -61,7 +62,7 @@
 .dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; flex: none; background: var(--c, var(--es-fg)); }
 kbd { font: 600 12px var(--es-font-mono); border: 1px solid var(--es-border-strong); border-bottom-width: 2px; border-radius: 5px; padding: 0 5px; background: var(--es-bg-raised); color: var(--es-fg-2); }
 
-/* the thing that is open: ‹ name ● ›; the dot is one of the accent's three places */
+/* the thing that is open: ‹ name ● ›; the dot is one of the places the accent shows */
 .pnav { display: inline-flex; align-items: center; gap: 2px; background: var(--es-bg-raised); border: 1px solid var(--es-border-strong); border-radius: 999px; padding: 3px 4px; max-width: 100%; min-width: 0; }
 .pnav-btn { display: inline-grid; place-items: center; width: var(--ctl-h); height: var(--ctl-h); flex: none; border: 0; border-radius: 50%; background: transparent; color: var(--es-fg-muted); font-size: 20px; cursor: pointer; padding: 0; }
 .pnav-btn:hover:not(:disabled) { background: var(--es-bg-sunken); color: var(--es-fg); }
@@ -83,7 +84,7 @@ kbd { font: 600 12px var(--es-font-mono); border: 1px solid var(--es-border-stro
   font-size: 13px; font-weight: 600; color: var(--es-fg-2); }
 .seg input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
 .seg label:has(input:checked) { background: var(--es-bg-raised); color: var(--es-fg); box-shadow: 0 1px 3px rgba(0,0,0,.08), inset 0 0 0 1px var(--es-border-strong); }
-.seg label:has(input:focus-visible) { outline: 3px solid var(--es-fg); outline-offset: 1px; }
+.seg label:has(input:focus-visible) { outline: 3px solid var(--es-accent); outline-offset: 1px; }
 .labelled { display: inline-flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 13px; font-weight: 600; color: var(--es-fg-2); }
 
 /* pill tabs (Vane) */
@@ -114,7 +115,7 @@ kbd { font: 600 12px var(--es-font-mono); border: 1px solid var(--es-border-stro
   transform: translate(-50%, -50%); box-shadow: 0 1px 3px rgba(0,0,0,.25); }
 .vs-track.fine .vs-thumb { border-style: double; border-width: 4px; }
 .vs.bipolar .vs-track::after { content: ""; position: absolute; left: 50%; top: -5px; bottom: -5px; width: 2px; transform: translateX(-50%); background: var(--es-fg-muted); border-radius: 1px; }
-.vs-track:focus-visible { outline: 3px solid var(--es-fg); outline-offset: 7px; }
+.vs-track:focus-visible { outline: 3px solid var(--es-accent); outline-offset: 7px; }
 .vs-ends { display: none; justify-content: space-between; gap: 8px; font-size: 12px; color: var(--es-fg-muted); margin: 2px 0 0; }
 .vs.has-ends .vs-ends { display: flex; }
 .vs-menu { position: absolute; z-index: 30; right: 0; top: 100%; margin-top: 4px; display: grid; min-width: 12rem; padding: 4px; background: var(--es-bg-raised); border: 1px solid var(--es-border-strong); border-radius: var(--es-radius-md); box-shadow: var(--es-shadow); }
@@ -141,7 +142,7 @@ button.rb-head { cursor: pointer; }
 button.rb-head:hover { background: var(--es-bg-sunken); }
 .rb-head code { font: 500 12px var(--es-font-mono); color: var(--es-fg-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .rb-surface { position: relative; flex: 1; touch-action: none; overflow: hidden; outline-offset: -4px; cursor: ns-resize; }
-.rb-surface:focus-visible { outline: 3px solid var(--es-fg); }
+.rb-surface:focus-visible { outline: 3px solid var(--es-accent); }
 .rb-backdrop { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 /* the glide thread: sliding pitch on plain ribbons, in ink, under the ticks */
 .rb-thread { color: var(--es-fg-muted); }
@@ -175,7 +176,7 @@ button.rb-head:hover { background: var(--es-bg-sunken); }
 .meter output { font: 500 12px var(--es-font-mono); color: var(--es-fg-2); text-align: right; }
 @media (prefers-reduced-motion: reduce) { .meter b i { transition: none; } }
 
-/* lists a keyboard can walk; the current row is one of the accent's three places */
+/* lists a keyboard can walk; the current row is one of the places the accent shows */
 .list { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
 .list-row { width: 100%; text-align: left; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; align-items: center;
   padding: 8px 12px; border: 1px solid transparent; border-radius: var(--es-radius-sm); background: none; min-height: 48px; font: 500 14px var(--es-font-sans); color: var(--es-fg); cursor: pointer; }
