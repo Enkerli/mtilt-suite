@@ -84,7 +84,7 @@ async function audio() {
 }
 /** The voice, made where it lives: in the browser after a gesture (it needs the page's audio), in a shell at once. */
 async function ensureVoice() {
-  if (voice) return voice;
+  if (voice) { if (ac?.state === "suspended") await ac.resume(); return voice; }
   if (env.voiceNeedsContext === false) { voice = await env.makeVoice(null); syncVoice(); }
   else await audio();
   return voice;
@@ -270,7 +270,8 @@ function showStudy(s, { kind = "file", keepSources = false } = {}) {
 async function openStudy(json, { kind = "file" } = {}) {
   if (json?.format !== "fieldwork-study") { say("That file isn't a Fieldwork study · nothing changed."); return false; }
   showStudy(json, { kind });
-  await ensureVoice();
+  // the voice gets the study when it is made (in the browser, at the first sound: a page may not start audio on its own)
+  if (env.voiceNeedsContext === false) await ensureVoice();
   say(`Opened ${study.name}: ${studyDetail()}. Hear a phrase, or play the keys.`);
   return true;
 }
