@@ -5,6 +5,11 @@
 import { startPage } from "../../../apps/trace/page.mjs";
 import { createShell, b64ToBytes, bytesToB64, takeCollector } from "./shell.mjs";
 
+// The frame (packages/ui/components/plugin-frame.js) learns it is in a shell from this flag, set before startPage
+// mounts it: Continue with… then saves files named for the piece that reads them, and the status row says
+// Input · the track, Output · passes audio through, Clock · host.
+window.__ENKERLI_SHELL__ = true;
+
 const bridge = (window.__ENKERLI__ ??= {});
 const shell = createShell(bridge);
 const SOUNDS = "*.wav;*.aif;*.aiff;*.flac;*.m4a;*.mp3;*.ogg;*.caf";
@@ -42,13 +47,14 @@ const page = startPage({
     "enkerliTakeImported", (p) => p.folder === folder),
 });
 
-// Downloads are save dialogs here.
-for (const [id, text] of [["saveCsv", "Save as CSV…"], ["saveJson", "Save as JSON…"], ["saveMidi", "Save as MIDI…"], ["saveSvg", "Save the drawing (SVG)…"]]) {
+// Exports are save dialogs here.
+for (const [id, text] of [["saveCsv", "Export CSV…"], ["saveJson", "Export JSON…"], ["saveMidi", "Export MIDI…"], ["saveSvg", "Export the drawing (SVG)…"]]) {
   const b = document.getElementById(id); if (b) b.textContent = text;
 }
 
 // The session: the curve the host kept with its project, and a recording still in the plug-in's memory.
 shell.on("traceSession", async (p) => {
+  page.setTrackSeconds(p.takeSeconds || 0); // the status row: how much of the track the plug-in holds
   if (typeof p.curve === "string" && p.curve) { try { const s = JSON.parse(p.curve); if (s.profile) page.setProfile(s.profile); } catch { /* */ } }
   if (p.takeSeconds > 0) {
     const got = nextTake();
