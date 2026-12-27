@@ -7,6 +7,7 @@
 <link rel="stylesheet" href="../../../packages/ui/fonts.css">
 <link rel="stylesheet" href="../../../packages/ui/tokens/tokens.css">
 <link rel="stylesheet" href="../shared/proto.css">
+<script type="module" src="../shared/audit.js"></script>
 <style>
   /* SPDX-License-Identifier: CC0-1.0 */
   /* Menagerie as an instrument, in the suite's own look: Vane's title pill and sliders on top, Swoop's ribbons
@@ -18,27 +19,29 @@
 
   .mz-voice .pnav { justify-self: start; }
   .mz-scope { height: 96px; padding: 0; overflow: hidden; position: relative; }
-  .mz-scope canvas { width: 100%; height: 100%; display: block; color: var(--es-accent); }
+  .mz-scope canvas { width: 100%; height: 100%; display: block; color: var(--es-fg-2); }
+  .mz-scope-empty { position: absolute; inset: 0; margin: 0; }
+  .mz-scope.live .mz-scope-empty { display: none; }
   .mz-scope .chip { position: absolute; top: 8px; right: 10px; min-height: 26px; font-size: 11px; background: color-mix(in srgb, var(--es-bg-raised) 85%, transparent); }
 
   .mz-shape .wander { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--es-border-soft); }
 
   .mz-surface.ribbons { --rb-h: clamp(300px, 46vh, 460px); }
-  .mz-pads svg { width: 100%; height: auto; max-height: 360px; display: block; }
+  .mz-surface.pads { display: grid; justify-items: center; }
+  .mz-surface.pads svg { width: 100%; max-width: 40rem; height: auto; max-height: 360px; display: block; }
   .mz-keys { display: flex; height: 150px; position: relative; touch-action: none; user-select: none; }
-  .fs .mz-keys button { flex: 1 1 0; min-width: 0; border-radius: 0 0 10px 10px; padding: 0 0 8px; height: 100%; display: flex; align-items: flex-end; justify-content: center; font-size: 14px; color: var(--es-fg-2); }
+  .mz-keys button { border: 1px solid var(--es-border-strong); background: var(--es-bg-raised); cursor: pointer; flex: 1 1 0; min-width: 0; border-radius: 0 0 10px 10px; padding: 0 0 8px; height: 100%; display: flex; align-items: flex-end; justify-content: center; font-size: 14px; color: var(--es-fg-2); }
   .mz-keys button + button { margin-left: -1px; }
-  .fs .mz-keys button.black { position: absolute; height: 62%; z-index: 2; background: var(--es-fg); color: var(--es-bg); border-color: var(--es-fg); }
-  .fs .mz-keys button.down { background: var(--es-accent); color: var(--es-accent-fg); }
+  .mz-keys button.black { position: absolute; height: 62%; z-index: 2; background: var(--es-fg); color: var(--es-bg); border-color: var(--es-fg); }
+  .mz-keys button.down { background: var(--es-accent); color: var(--es-accent-fg); }
   .mz-ctl { display: grid; gap: 8px; }
   .mz-opts { margin-top: 12px; justify-content: space-between; }
   .mz-meters { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--es-border-soft); }
 
   .mz-sounds { display: grid; gap: 10px; align-content: start; }
-  @media (min-width: 1240px) { .mz-sounds { position: sticky; top: 132px; max-height: calc(100vh - 196px); grid-template-rows: auto auto minmax(0, 1fr); } }
+
   .mz-sounds .filters { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; }
-  .mz-list { overflow: auto; max-height: 30rem; margin: 0 -6px; padding: 0 6px; }
-  @media (min-width: 1240px) { .mz-list { max-height: none; } }
+  .mz-list { overflow: auto; max-height: 26rem; margin: 0 -6px; padding: 0 6px; }
 </style>
 </head>
 <body>
@@ -46,17 +49,17 @@
   <section class="card mz-voice" aria-labelledby="mz-name">
     <p class="eyebrow" id="mz-family">Clair · electric piano</p>
     <div class="pnav" role="group" aria-label="The sound">
-      <button type="button" id="mz-prev" aria-label="Previous sound">‹</button>
+      <button type="button" class="pnav-btn" id="mz-prev" aria-label="Previous sound">‹</button>
       <h3 class="pn-name" id="mz-name">Clair: Clearwater</h3>
       <span class="pn-dot" id="mz-dot" hidden title="Changed since you chose it" role="img" aria-label="changed"></span>
-      <button type="button" id="mz-next" aria-label="Next sound">›</button>
+      <button type="button" class="pnav-btn" id="mz-next" aria-label="Next sound">›</button>
     </div>
-    <p class="note" id="mz-how">Touch a ribbon below to hear it.</p>
-    <div class="well mz-scope"><canvas id="mz-scope" width="600" height="96" aria-hidden="true"></canvas><span class="chip" id="mz-engine-chip">Clair</span></div>
+    <p class="note" id="mz-how">Play the pads below to hear it.</p>
+    <div class="well mz-scope"><canvas id="mz-scope" width="600" height="96" aria-hidden="true"></canvas><p class="empty mz-scope-empty" id="mz-scope-empty">The sound’s wave shows here while it plays.</p><span class="chip" id="mz-engine-chip">Clair</span></div>
     <div class="row">
-      <button type="button" id="mz-phrase" class="primary big">▶ Hear a phrase</button>
-      <button type="button" id="mz-save" class="big">Save sound</button>
-      <button type="button" id="mz-undo" class="big quiet" disabled>Undo</button>
+      <button type="button" id="mz-phrase" class="btn primary big">▶ Hear a phrase</button>
+      <button type="button" id="mz-save" class="btn big">Save sound</button>
+      <button type="button" id="mz-undo" class="btn big quiet" disabled>Undo</button>
     </div>
   </section>
 
@@ -66,7 +69,7 @@
     <div class="wander">
       <label class="labelled"><input type="checkbox" id="mz-wander"> Let it wander</label>
       <label class="labelled">How far <select id="mz-wander-far"><option value="0.15">A little</option><option value="0.3" selected>Some</option><option value="0.6">A lot</option></select></label>
-      <button type="button" id="mz-keep-wander" disabled>Keep where it wandered</button>
+      <button type="button" class="btn" id="mz-keep-wander" disabled>Keep where it wandered</button>
     </div>
   </section>
 
@@ -75,14 +78,14 @@
       <h2 id="h-play">Play</h2>
       <div id="mz-set"></div>
       <fieldset class="seg" id="mz-mode"><legend>Playing surface</legend>
-        <label><input type="radio" name="surf" value="ribbons" checked>Ribbons</label>
-        <label><input type="radio" name="surf" value="pads">Pads</label>
+        <label><input type="radio" name="surf" value="pads" checked>Pads</label>
+        <label><input type="radio" name="surf" value="ribbons">Ribbons</label>
         <label><input type="radio" name="surf" value="keys">Keys</label>
         <label><input type="radio" name="surf" value="controller">My controller</label>
       </fieldset>
     </header>
-    <div id="mz-surface" class="mz-surface ribbons"></div>
-    <div class="mz-opts row" id="mz-ribbon-opts">
+    <div id="mz-surface" class="mz-surface pads"></div>
+    <div class="mz-opts row" id="mz-ribbon-opts" hidden>
       <fieldset class="seg" id="mz-bend"><legend>Side motion</legend>
         <label><input type="radio" name="bend" value="1" checked>Bends ± 1</label>
         <label><input type="radio" name="bend" value="2">Bends ± 2</label>
@@ -111,11 +114,11 @@
 
   <section class="mz-more" aria-label="More about this sound">
     <div class="tabs" role="tablist" aria-label="More">
-      <button type="button" role="tab" id="t-all" aria-controls="p-all" aria-selected="true">All settings</button>
-      <button type="button" role="tab" id="t-how" aria-controls="p-how" aria-selected="false" tabindex="-1">How it plays</button>
-      <button type="button" role="tab" id="t-tune" aria-controls="p-tune" aria-selected="false" tabindex="-1">Tuning</button>
+      <button type="button" class="tab" role="tab" id="t-all" aria-controls="p-all" aria-selected="true">All settings</button>
+      <button type="button" class="tab" role="tab" id="t-how" aria-controls="p-how" aria-selected="false" tabindex="-1">How it plays</button>
+      <button type="button" class="tab" role="tab" id="t-tune" aria-controls="p-tune" aria-selected="false" tabindex="-1">Tuning</button>
     </div>
-    <div role="tabpanel" id="p-all" aria-labelledby="t-all" class="card"><div class="sliders" id="mz-all"></div></div>
+    <div role="tabpanel" id="p-all" aria-labelledby="t-all" class="card"><p class="note" style="margin-bottom:12px">The rest of this sound’s settings; the four above are in Shape.</p><div class="sliders" id="mz-all"></div></div>
     <div role="tabpanel" id="p-how" aria-labelledby="t-how" class="card" hidden>
       <div class="sliders">
         <fieldset class="seg" id="mz-pmode"><legend>Voices</legend>

@@ -3,7 +3,7 @@
  * Menagerie, laid out from scratch as an instrument (design/from-scratch/README.md, "Menagerie").
  *
  * What a musicker meets: the sound's name in Vane's title pill, its four strongest settings as Vane's labelled
- * sliders, and Swoop's ribbons where the piano used to be, so the first touch makes sound. The sound library sits beside it, grouped
+ * sliders, and the suite's pads (its hex grid, the set marked) where the piano used to be, ribbons and keys a choice away. The sound library sits beside it, grouped
  * by family, Clair first among the built-in families, Fieldwork studies playable as sounds. Morph and breed are
  * gone from here (the decisions list: they move to the sound lab); wander stays, because it is played.
  *
@@ -25,10 +25,10 @@ import { makeSet, membersBetween, nearestInSet, pitchWords, PC_NAMES } from "../
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
-const DIMS = ["var(--es-dim-expr)", "var(--es-dim-pressure)", "var(--es-dim-slide)", "var(--es-dim-breath)"];
+const DIMS = ["var(--ink-expr)", "var(--ink-pressure)", "var(--ink-slide)", "var(--ink-breath)"];
 const YOURS_KEY = "fs.menagerie.yours";
 
-const frame = mountPluginFrame({ app: "menagerie", idle: "Touch a ribbon, or Tab to one and hold Space, to play." });
+const frame = mountPluginFrame({ app: "menagerie", idle: "Play the pads, or choose Ribbons and Tab to one." });
 frame.setStatus({ input: "Touch and computer keys", output: "Sound starts at your first touch", clock: "Own" });
 
 // ── the sounds ─────────────────────────────────────────────────────────────
@@ -93,10 +93,11 @@ function paint() {
   allSliders.clear();
   const all = $("mz-all");
   all.replaceChildren();
-  e.params.filter((q) => !q.choices).forEach((q) => {
+  const main = new Set(mainControls(p.engine).map((q) => q.id));
+  e.params.filter((q) => !q.choices && !main.has(q.id)).forEach((q) => {
     const cell = document.createElement("div");
     all.append(cell);
-    allSliders.set(q.id, createSlider(cell, { ...sliderOpts(q, p, "var(--es-accent)"), compact: true }));
+    allSliders.set(q.id, createSlider(cell, { ...sliderOpts(q, p, "var(--es-fg-2)"), compact: true }));
   });
   // how it plays
   const play = normalizePlay(p.play ?? playFor(p));
@@ -146,7 +147,7 @@ function renderList() {
   const q = $("mz-search").value.trim().toLowerCase(), fam = famSel.value;
   const shown = sounds.filter((s) => (!fam || s.family === fam) && (!q || `${s.label} ${s.sub} ${s.family}`.toLowerCase().includes(q)));
   const groups = FAMILIES.filter((f) => shown.some((s) => s.family === f));
-  $("mz-list").innerHTML = groups.map((f) => `<h3 class="group-head" id="g-${f.replace(/\W/g, "")}">${esc(f)}</h3><ul class="list" aria-labelledby="g-${f.replace(/\W/g, "")}">${shown.filter((s) => s.family === f).map((s) => `<li><button type="button" data-id="${esc(s.id)}"><span>${esc(s.label)}</span>${s.breath ? '<span class="badge"><span class="dot" style="--c:var(--es-dim-breath)"></span> breath</span>' : "<span></span>"}<small>${esc(s.sub)}</small></button></li>`).join("")}</ul>`).join("") || `<p class="note">No sound matches “${esc(q)}”.</p>`;
+  $("mz-list").innerHTML = groups.map((f) => `<h3 class="group-head" id="g-${f.replace(/\W/g, "")}">${esc(f)}</h3><ul class="list" aria-labelledby="g-${f.replace(/\W/g, "")}">${shown.filter((s) => s.family === f).map((s) => `<li><button type="button" class="list-row" data-id="${esc(s.id)}"><span>${esc(s.label)}</span>${s.breath ? '<span class="chip"><span class="dot" style="--c:var(--es-dim-breath)"></span> breath</span>' : "<span></span>"}<small>${esc(s.sub)}</small></button></li>`).join("")}</ul>`).join("") || `<p class="note">No sound matches “${esc(q)}”.</p>`;
   $("mz-count").textContent = `${shown.length} of ${sounds.length}`;
   listMarks();
 }
@@ -216,6 +217,8 @@ function scope() {
   const reduce = matchMedia("(prefers-reduced-motion: reduce)");
   const draw = () => {
     voice.analyser.getFloatTimeDomainData(buf);
+    let peak = 0; for (let i = 0; i < buf.length; i += 16) peak = Math.max(peak, Math.abs(buf[i]));
+    $("mz-scope").parentElement.classList.toggle("live", peak > 0.002);
     g.clearRect(0, 0, cv.width, cv.height);
     g.strokeStyle = getComputedStyle(cv).color; g.lineWidth = 2; g.beginPath();
     for (let x = 0; x < cv.width; x++) { const v = buf[Math.floor((x / cv.width) * buf.length)]; const y = cv.height / 2 - v * cv.height * 0.9; x ? g.lineTo(x, y) : g.moveTo(x, y); }
@@ -234,8 +237,8 @@ function meters({ press, slide, bend, breath }) {
 // ── the set and the surface ───────────────────────────────────────────────
 let set = makeSet(2, [0, 2, 4, 7, 9], "maj-pent");
 const picker = createSetPicker($("mz-set"), { set, onChange: (s) => { set = s; if (mode === "ribbons" && surface) surface.update({ ribbons: ribbonsFor() }); else drawSurface(); } });
-let surface = null, mode = "ribbons", bend = 1;
-/** Three ribbons over the set, low to high, each a register; the higher, the freer (Swoop's stabilities). */
+let surface = null, mode = "pads", bend = 1;
+/** Three ribbons over the set, low to high, each a register; the higher, the freer. */
 const ribbonsFor = () => [
   { name: "Low", set, low: 43, high: 60, stability: 85 },
   { name: "Middle", set, low: 55, high: 72, stability: 55 },
@@ -329,9 +332,9 @@ $("mz-keep-wander").onclick = () => {
   voice?.report();
 };
 const playSliders = {
-  glide: createSlider($("mz-glide"), { label: "Glide", min: 0, max: 0.6, step: 0.01, value: 0, format: (v) => `${v.toFixed(2)} s`, ends: ["jumps", "slides"], hue: "var(--es-dim-bend)", onChange: () => sendPlay() }),
-  pressTone: createSlider($("mz-presstone"), { label: "Pressure opens it", min: 0, max: 1, step: 0.01, value: 1, format: pct, ends: ["not at all", "fully"], hue: "var(--es-dim-pressure)", onChange: () => sendPlay() }),
-  timbreTone: createSlider($("mz-timbretone"), { label: "Slide moves it", min: 0, max: 1, step: 0.01, value: 1, format: pct, ends: ["not at all", "fully"], hue: "var(--es-dim-slide)", onChange: () => sendPlay() }),
+  glide: createSlider($("mz-glide"), { label: "Glide", min: 0, max: 0.6, step: 0.01, value: 0, format: (v) => `${v.toFixed(2)} s`, ends: ["jumps", "slides"], hue: "var(--ink-bend)", onChange: () => sendPlay() }),
+  pressTone: createSlider($("mz-presstone"), { label: "Pressure opens it", min: 0, max: 1, step: 0.01, value: 1, format: pct, ends: ["not at all", "fully"], hue: "var(--ink-pressure)", onChange: () => sendPlay() }),
+  timbreTone: createSlider($("mz-timbretone"), { label: "Slide moves it", min: 0, max: 1, step: 0.01, value: 1, format: pct, ends: ["not at all", "fully"], hue: "var(--ink-slide)", onChange: () => sendPlay() }),
 };
 function sendPlay() {
   const p = normalizePlay({ ...(current.preset.play ?? playFor(current.preset)), mode: document.querySelector("#mz-pmode input:checked").value, glide: playSliders.glide.value, pressTone: playSliders.pressTone.value, timbreTone: playSliders.timbreTone.value });
