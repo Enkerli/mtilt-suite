@@ -26,6 +26,7 @@
 #define PROGGENIE_CORE_HPP_INCLUDED
 
 #include "../../consort-dpf/core/ClipScheduler.hpp"
+#include "../../consort-dpf/core/SuiteCues.hpp"
 #include "../../consort-dpf/core/Json.hpp"
 #include "../../consort-dpf/core/LibraryMessages.hpp"
 
@@ -224,7 +225,10 @@ public:
         if (fClip.isObject())
             playClip(fClip);
         else
+        {
             fScheduler.clear();
+            fCues.set(Json());
+        }
     }
 
     void clearClip()
@@ -232,6 +236,7 @@ public:
         const std::lock_guard<std::mutex> lock(fMutex);
         fClip = Json();
         fScheduler.clear();
+        fCues.set(Json());
     }
 
     void storeUiState(const Json& state)
@@ -283,6 +288,7 @@ public:
     {
         const std::lock_guard<std::mutex> lock(fMutex);
         fScheduler.reclaim();
+        fCues.reclaim();
     }
 
     // ── The audio thread ───────────────────────────────────────────────────
@@ -308,7 +314,14 @@ public:
         }
         fScheduler.process(t, sampleRate, frames, out);
         out.sort();
+        fSysexCount = fCues.process(fScheduler.lastWindow(), fSysex, kMaxSysex);
     }
+
+    /** The suite's SysEx for this block (the progression's chords, SuiteCues.hpp): the shell writes them at the
+        block's first frame, ahead of its notes. Valid until the next process(). Audio thread. */
+    static constexpr uint32_t kMaxSysex = 16;
+    uint32_t sysexCount() const noexcept { return fSysexCount; }
+    const enkerli::SuiteSysex& sysex(uint32_t i) const noexcept { return fSysex[i]; }
 
     /** All the clip's sounding notes off (the plugin deactivates). Audio thread. */
     void panic(enkerli::EventBlock& out) noexcept { fScheduler.panic(out); }
@@ -327,6 +340,7 @@ private:
                                                              (int) n.number("pitch", 60), (int) n.number("velocity", 96),
                                                              (int) n.number("channel", 1)));
         fScheduler.setClip(std::move(clip));
+        fCues.set(v.get("cues").isArray() ? v : Json());   // { cues, once } ride with the clip (page: suite-cues.js)
     }
 
     void push(const NoteIn& n) noexcept
@@ -340,6 +354,9 @@ private:
     }
 
     enkerli::ClipScheduler fScheduler;
+    enkerli::SuiteCues fCues;
+    enkerli::SuiteSysex fSysex[kMaxSysex];   // audio thread
+    uint32_t fSysexCount = 0;
 
     mutable std::mutex fMutex;
     Json fUiState, fClip;

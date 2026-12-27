@@ -10,7 +10,8 @@
  * "enkerli {"id", "payload"}"; the shell answers by running window.__ENKERLI__.receive(id, payload) in it.
  *
  * Incoming MIDI passes through, merged in frame order with the progression's notes (DPF's writeMidiEvent doesn't
- * sort, as JUCE's MidiBuffer did).
+ * sort, as JUCE's MidiBuffer did). The progression's chords go out too, as the suite's SysEx (each chord with the
+ * next, and the progression once), so a Swoop after it follows them (docs/SWOOP.md).
  */
 
 #include "DistrhoPlugin.hpp"
@@ -141,6 +142,19 @@ protected:
             fNeedsPanic = false;
         }
         fCore.process(t, getSampleRate(), frames, fInBuf, n, fBlock);
+
+        // The progression's chords as the suite's SysEx (core/ProgGenieCore.hpp, sysex()): at the block's first
+        // frame, ahead of its notes and the host's, so the output stays in frame order. Swoop follows them.
+        for (uint32_t k = 0; k < fCore.sysexCount(); ++k)
+        {
+            const enkerli::SuiteSysex& x = fCore.sysex(k);
+            MidiEvent m;
+            m.frame = 0;
+            m.size = x.size;
+            m.dataExt = x.data;
+            if (! writeMidiEvent(m))
+                break;
+        }
 
         // Merge the host's MIDI (already in frame order) with the progression's.
         uint32_t i = 0, j = 0;

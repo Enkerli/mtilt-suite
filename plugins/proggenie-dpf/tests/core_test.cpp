@@ -496,6 +496,78 @@ static void testLibrary()
     unsetenv("ENKERLI_LIBRARY_DIR");
 }
 
+/** The suite's chords with the clip (page: suite-cues.js): the progression once, each chord at its beat. */
+static void testSuiteCues()
+{
+    std::puts("the chords as the suite's SysEx");
+    auto frame = [](int tag) {
+        char b[96];
+        std::snprintf(b, sizeof b, "[240,125,69,75,1,0,%d,0,0,0,1,0,1,2,247]", tag);
+        return std::string(b);
+    };
+    std::string s = "{\"notes\":[" + note(0, 4, 50) + "," + note(4, 4, 43) + "," + note(8, 8, 48) + "],\"lengthBeats\":16,\"loop\":true,";
+    s += "\"cues\":[{\"q\":0,\"bytes\":" + frame(1) + "},{\"q\":4,\"bytes\":" + frame(2) + "},{\"q\":8,\"bytes\":" + frame(3)
+       + "},{\"q\":9,\"bytes\":[1,2,3]}],\"once\":[" + frame(9) + "]}";
+    bool ok = false;
+    const Json c = Json::parse(s, &ok);
+    CHECK(ok, "the test clip parses");
+
+    ProgGenieCore p;
+    p.setClip(c);
+    auto listen = [&](ProgGenieCore& core, Host& h, int blocks) {
+        std::vector<std::pair<int, int>> got;   // (block, tag)
+        for (int b = 0; b < blocks; ++b)
+        {
+            enkerli::Transport t; t.valid = true; t.playing = h.playing; t.ppq = h.ppq; t.bpm = h.bpm;
+            h.block->clear();
+            gCounting = true;
+            core.process(t, h.sr, 512, nullptr, 0, *h.block);
+            gCounting = false;
+            for (uint32_t k = 0; k < core.sysexCount(); ++k)
+            {
+                const enkerli::SuiteSysex& x = core.sysex(k);
+                if (x.size == 15 && x.data[0] == 0xf0 && x.data[14] == 0xf7) got.push_back({ b, x.data[6] });
+                else got.push_back({ b, -1 });
+            }
+            if (h.playing) h.ppq += 512 * h.bpm / 60.0 / h.sr;
+        }
+        return got;
+    };
+    Host h; h.playing = true;
+    gAllocs = 0;
+    const auto got = listen(p, h, 760);   // a little past 16 beats: the loop comes round
+    CHECK(gAllocs == 0, "sending them never allocates (%ld)", gAllocs.load());
+    const double perBlock = 512 * 120.0 / 60.0 / 48000.0;
+    auto blockOf = [&](double q) { return (int) std::floor(q / perBlock); };
+    const std::vector<std::pair<int, int>> want = { { 0, 9 }, { 0, 1 }, { blockOf(4), 2 }, { blockOf(8), 3 }, { blockOf(16), 1 } };
+    bool same = got.size() == want.size();
+    for (size_t i = 0; same && i < got.size(); ++i)   // a block either side: the host's beat is summed in floating point
+        same = got[i].second == want[i].second && std::abs(got[i].first - want[i].first) <= 1;
+    if (! same) for (auto& g : got) std::printf("    got (%d,%d)\n", g.first, g.second);
+    CHECK(same, "the progression once, then each chord at its beat, the first again as the loop comes round (%zu)", got.size());
+
+    // Stopped, nothing; playing again, the progression goes out once more.
+    h.playing = false;
+    CHECK(listen(p, h, 50).empty(), "nothing while the host is stopped");
+    h.playing = true; h.ppq = 0.0;
+    const auto again = listen(p, h, 2);
+    CHECK(! again.empty() && again.front().second == 9, "playing again sends the progression again");
+
+    // The session keeps them; a clip without them, or cleared, sends none.
+    ProgGenieCore q;
+    q.restoreSession(p.sessionState());
+    Host h2; h2.playing = true;
+    const auto restored = listen(q, h2, 2);
+    CHECK(restored.size() == 2 && restored[1].second == 1, "a recalled session sends them too");
+    q.setClip(clip({ note(0, 4, 60) }, 4));
+    h2.ppq = 0.0;
+    CHECK(listen(q, h2, 400).empty(), "a clip without chords sends nothing");
+    p.clearClip();
+    h.ppq = 0.0;
+    CHECK(listen(p, h, 400).empty(), "a cleared clip sends nothing");
+    p.reclaim(); q.reclaim();
+}
+
 static void testNoAllocation()
 {
     std::puts("the audio thread");
@@ -567,6 +639,7 @@ int main()
     testNotesIn();
     testMessages();
     testLibrary();
+    testSuiteCues();
     testNoAllocation();
     testThreads();
     std::printf("%d checks, %d failures\n", gChecks, gFailures);
