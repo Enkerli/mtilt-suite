@@ -31,6 +31,8 @@ export function readMidi(bytes) {
 
 const MODE = { along: "Play along", exchange: "Trade phrases" };
 const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
+/** "bars 5–8", or "bar 12" for a window of one bar (from: the first bar, counted from 0). */
+const barSpan = (from, n) => (n === 1 ? `bar ${from + 1}` : `bars ${from + 1}–${from + n}`);
 
 /** The status row's words: what the page can observe of its input, its output and its clock. */
 export function statusOf(sum, shell) {
@@ -88,15 +90,15 @@ export function startPage({ openMidi = null, takes = null, keepTake = null, save
     }]);
   }
 
-  /** Starts from a MIDI file's bytes (its first four bars, or from bar `fromBar`). True when it could. */
+  /** Starts from a MIDI file's bytes (up to four bars, from bar `fromBar`: 1 unless given). True when it could. */
   function use(name, bytes, { fromBar = 1 } = {}) {
     try {
       const midi = readMidi(bytes);
       if (!midi?.notes?.length) { say(`${titleOf(name)} has no notes to practise with.`); return false; }
       chosen = { title: titleOf(name), midi };
       practice.useTake({ fromBar });
-      const { from, total } = practice.state().takeWindow;
-      const bars = total <= 4 ? `the whole of it (${plural(total, "bar")})` : `bars ${from + 1}–${Math.min(from + 4, total)} of ${total}`;
+      const { from, total, bars: n } = practice.state().takeWindow;
+      const bars = from === 0 && n >= total ? `the whole of it (${plural(total, "bar")})` : `${barSpan(from, n)} of ${total}`;
       say(`Practising from ${chosen.title}: ${bars}${midi.bpm > 0 ? `, at ${Math.round(midi.bpm)} BPM` : ""}.`);
       return true;
     } catch (err) {
@@ -158,12 +160,11 @@ export function startPage({ openMidi = null, takes = null, keepTake = null, save
     }
     const bytes = new Uint8Array(await got.file.arrayBuffer());
     if (!use(got.name, bytes)) { if (frame) frame.arrival(`${where} couldn't be read as MIDI. Nothing here changed.`); return got; }
-    const { from, total } = practice.state().takeWindow, bpm = practice.state().settings.bpm;
-    const shown = Math.min(4, total);
-    const text = `${where} · ${plural(shown, "bar")} at ${bpm} BPM${total > 4 ? ` (bars ${from + 1}–${from + shown} of ${total})` : ""}`;
+    const { from, total, bars: shown } = practice.state().takeWindow, bpm = practice.state().settings.bpm;
+    const text = `${where} · ${plural(shown, "bar")} at ${bpm} BPM${shown < total ? ` (${barSpan(from, shown)} of ${total})` : ""}`;
     if (frame) frame.arrival(text, [
       { label: "Start", run: () => practice.toggle() },
-      ...(total > 4 ? [{ label: "Choose other bars", run: () => practice.focusBars(), close: false }] : []),
+      ...(total > 1 ? [{ label: "Choose other bars", run: () => practice.focusBars(), close: false }] : []),
     ]);
     return got;
   }

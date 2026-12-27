@@ -40,7 +40,7 @@ describe("Practice's page", () => {
     expect(line.notes.map((n) => n.pitch)).toEqual([62, 65, 69, 72]);
     expect($("pr-source").selectedOptions[0].textContent).toBe("The MIDI file or take I opened");
     expect(document.querySelector(".mtf-cur-label").textContent).toBe("Arpeggio");
-    expect(document.querySelector(".mtf-cur-detail").textContent).toBe("4 bars · 90 BPM · Play along");
+    expect(document.querySelector(".mtf-cur-detail").textContent).toBe("1 bar · 90 BPM · Play along");   // the take's one bar, no empty ones after it
   });
 
   it("says when a file isn't MIDI, and keeps the line it had", async () => {
@@ -105,6 +105,20 @@ describe("Practice's page", () => {
     expect([...box.querySelectorAll("button")].map((b) => b.textContent)).toEqual(["Start", "Close"]);
     expect(page.practice.state().line.notes.map((n) => n.pitch)).toEqual([62, 65, 69, 72]);
     expect(mem.size).toBe(0);                                          // taken once
+  });
+
+  it("takes a longer line from another piece at its first bars, and Choose other bars goes to the From bar field", async () => {
+    // ten bars, one note each, rising from C4
+    const long = smfBytes(lineSmf(Array.from({ length: 10 }, (_, i) => ({ onset: i * 1920, duration: 440, note: 60 + i, velocity: 90 })), { tpb: 480, bpm: 90, name: "Long" }));
+    const page = startPage({ store: store(), receive: () => ({ from: "trace", fromName: "Trace", kind: "midi", name: "long line", file: { arrayBuffer: async () => long.buffer.slice(long.byteOffset, long.byteOffset + long.byteLength) } }) });
+    await page.ready;
+    const box = document.querySelector(".mtf-arrival");
+    expect(box.querySelector("p").textContent).toBe("From Trace: long line · 4 bars at 90 BPM (bars 1–4 of 10)");
+    [...box.querySelectorAll("button")].find((b) => b.textContent === "Choose other bars").click();
+    expect(document.activeElement).toBe($("pr-from-bar"));
+    $("pr-from-bar").value = "9"; $("pr-from-bar").dispatchEvent(new Event("change"));
+    expect(page.practice.state().line.notes.map((n) => n.pitch)).toEqual([68, 69]);
+    expect(page.practice.state().line.bars).toBe(2);
   });
 
   it("names what it can't read, offers the piece that can, and changes nothing", async () => {

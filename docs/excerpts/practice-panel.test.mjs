@@ -576,7 +576,7 @@ describe("before Start", () => {
     expect(root.querySelector("#pr-keys-hint").hidden).toBe(true);
   });
 
-  it("previews an imported take four bars at a time, and moves the window", () => {
+  it("starts an imported take's line from the bar typed in From bar, bounded by the take", () => {
     root.remove();
     root = document.createElement("div");
     document.body.append(root);
@@ -584,15 +584,37 @@ describe("before Start", () => {
     const notes = Array.from({ length: 12 }, (_, i) => ({ t: i * 2, end: i * 2 + 0.5, n: 60 + i, vel: 90 }));
     panel = mountPractice(root, { store: { getItem: () => null, setItem() {} }, getTake: () => ({ title: "Twelve", midi: { notes, bpm: 120, meter: { numerator: 4 } } }) });
     panel.useTake();
-    expect($("window-text").textContent).toBe("Bars 1–4 of 12");
-    expect($("bars-back").disabled).toBe(true);
+    const field = $("from-bar");
+    expect(field.type).toBe("number");
+    expect(field.closest("label").textContent).toBe("From bar");
+    expect([field.min, field.max, field.value]).toEqual(["1", "12", "1"]);
+    expect($("window-text").textContent).toBe("of 12 · bars 1–4 make the line");
+    expect(field.getAttribute("aria-describedby")).toBe("pr-window-text");
     expect(panel.state().line.notes.map((n) => n.pitch)).toEqual([60, 61, 62, 63]);
-    $("bars-on").click();
-    expect($("window-text").textContent).toBe("Bars 5–8 of 12");
-    expect(panel.state().line.notes.map((n) => n.pitch)).toEqual([64, 65, 66, 67]);
-    expect($("say").textContent).toBe("Bars 5 to 8 of Twelve are the line now.");
-    panel.takeBarsFrom(11);                                          // past the end: the last four
-    expect($("window-text").textContent).toBe("Bars 9–12 of 12");
+    const type = (v) => { field.value = v; field.dispatchEvent(new Event("change")); };
+    type("6");                                                       // any bar, not only steps of four
+    expect(panel.state().line.notes.map((n) => n.pitch)).toEqual([65, 66, 67, 68]);
+    expect($("window-text").textContent).toBe("of 12 · bars 6–9 make the line");
+    expect($("say").textContent).toBe("Bars 6–9 of Twelve are the line now.");
+    type("11");                                                      // near the end: the bars that are left
+    expect(panel.state().line.notes.map((n) => n.pitch)).toEqual([70, 71]);
+    expect(panel.state().line.bars).toBe(2);
+    expect($("say").textContent).toBe("Bars 11–12 of Twelve are the line now.");
+    type("40");                                                      // past the end: the last bar
+    expect(field.value).toBe("12");
+    expect($("say").textContent).toBe("Bar 12 of Twelve is the line now.");
+    type("0");                                                       // before the start: the first
+    expect(field.value).toBe("1");
+    field.value = "3";
+    field.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));   // Enter takes it too
+    expect(panel.state().takeWindow).toEqual({ from: 2, total: 12, bars: 4 });
+    $("bars-on").click();                                            // the steps of four move the same field
+    expect(field.value).toBe("7");
+    $("bars-back").click(); $("bars-back").click();
+    expect(field.value).toBe("1");
+    expect($("bars-back").disabled).toBe(true);
+    panel.takeBarsFrom(9);
+    expect(field.value).toBe("9");
     expect($("bars-on").disabled).toBe(true);
     $("start").click();                                              // the window is hidden for a starter
     $("source").value = "bass"; $("source").dispatchEvent(new Event("change"));

@@ -32,9 +32,12 @@ same on the site, in the plugin and in the apps. It is a *study* piece, with a v
   *Wander*) only when trading; *Hear the line as I play* and *Let the line follow my changes* only when
   playing along.
 - **Start from** holds the starters, *Open a MIDI file…*, *Choose one of your takes…* (in the plugin and
-  the apps) and *Write a call*, together. An imported take shows which bars make the line (*Bars 1–4 of
-  12*), with *‹ Earlier bars*, *Later bars ›* (four at a time) and *Hear these bars*; the roll shows them
-  before Start.
+  the apps) and *Write a call*, together. An imported take is moved through with **From bar** (since 27
+  December 2026), a number field: type any bar of the take (bounded by its bar count, *of 12*) and the line
+  is up to four bars from there (*bars 6–9 make the line*; fewer near the end, so no empty bars). It takes
+  effect on Enter or on leaving the field, not at each digit. *‹ Earlier bars* and *Later bars ›* step four
+  bars and change the same field; *Hear these bars* plays them, and the roll shows them before Start. A line
+  received from another piece offers *Choose other bars*, which goes to the field.
 - **The turn, always in view**: beside Start (44 px), a sticky bar under the frame's head says what is
   happening in words: *Count in · 3*, *Listen · 2 bars left*, *Your turn · bar 1 of 2*, *Reply · 1 bar
   left*, *Play along · bar 2 of 4*, then *Stopped*. A dot pulses on each beat, ringed on the bar's first
@@ -88,9 +91,9 @@ So:
 ## How it plays
 
 - **Start from** one of your takes (*Choose one of your takes…*, in the plugin and the app: any piece's take
-  with notes, a GloriArp take or a line from the library) or a MIDI file (*Open a MIDI file…*): its first
-  four bars, the first part, its chords from markers, the chord channel or the notes, as the chord lane reads
-  them; *Earlier* and *Later* move the four bars along the take. Or one of four starters (a melody
+  with notes, a GloriArp take or a line from the library) or a MIDI file (*Open a MIDI file…*): up to
+  four bars from the bar in *From bar* (the first, to begin with), the first part, its chords from markers,
+  the chord channel or the notes, as the chord lane reads them. Or one of four starters (a melody
   over C Am F G, a bass line over Dm7 G7 Cmaj7, comping on the off-beats, a groove), or **a call you
   write**: a chart of one to four bars (`Dm7 | G7 | Cmaj7 | A7`, `Dm7 G7 | Cmaj7`) for melody, bass,
   comping or drums, plain or on a Serpe rhythm (`E(3,8)`, `10010010`, `tresillo`, read by `@enkerli/upi`).

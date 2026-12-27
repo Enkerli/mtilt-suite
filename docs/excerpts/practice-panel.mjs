@@ -51,6 +51,7 @@ function addStyles() {
 .pr label { font-size: 13px; color: var(--ink2); display: inline-flex; gap: 6px; align-items: center; }
 .pr input[type=range] { width: 140px; accent-color: var(--accent); }
 .pr input[type=checkbox], .pr input[type=radio] { width: 18px; height: 18px; accent-color: var(--accent); }
+.pr input[type=number] { font: inherit; width: 5.5ch; min-height: 36px; padding: 4px 8px; border-radius: 8px; border: 1px solid var(--border-strong); background: var(--bg); color: var(--ink); }
 .pr input[type=text] { font: inherit; min-height: 36px; padding: 4px 10px; border-radius: 8px; border: 1px solid var(--border-strong); background: var(--bg); color: var(--ink); }
 .pr output { font: 600 14px var(--mono); color: var(--ink); min-width: 3.5ch; }
 .pr-iso, .pr-staff { width: 100%; display: block; margin-top: 8px; border-radius: 10px; background: var(--vp-plot); border: 1px solid var(--border); }
@@ -193,10 +194,12 @@ export function mountPractice(root, { getTake = () => null, takeLabel = "The tak
     el("span", { text: "No instrument has sent a note yet." }), button("use-keys", "Play with the computer keyboard"));
   $.keysHelp = el("p", { class: "lab-hint", id: id("keys-help"), hidden: true,
     text: "Computer keyboard: A to K play, W E T Y U are the black keys, Z and X change the octave, Shift accents." });
-  // The bars of an imported take that make the line: four at a time, moved along the take.
+  // The bars of an imported take that make the line: up to four, from the bar the musicker types (bounded by the
+  // take's bars). Earlier and Later step four bars at a time and change the same field.
+  $.fromBar = el("input", { type: "number", id: id("from-bar"), min: "1", max: "1", step: "1", value: "1", inputmode: "numeric", "aria-describedby": id("window-text") });
   $.windowText = el("span", { id: id("window-text") });
   $.window = el("div", { class: "row pr-window", id: id("window"), role: "group", "aria-label": "Which bars of the take", hidden: true },
-    $.windowText, button("bars-back", "‹ Earlier bars"), button("bars-on", "Later bars ›"), button("bars-hear", "Hear these bars"));
+    $.fromBarLabel = el("label", {}, "From bar", $.fromBar), $.windowText, button("bars-back", "‹ Earlier bars"), button("bars-on", "Later bars ›"), button("bars-hear", "Hear these bars"));
   $.addList = el("ul", { class: "pr-adds", id: id("add-list"), "aria-label": "My additions, by bar, beat and pitch" });
   $.addEmpty = el("p", { class: "lab-hint", id: id("add-empty"), text: "Notes you play that aren't in the line are listed here after each time round, to hear and add one by one." });
   const choice = (input, title, line) => el("label", { class: "pr-choice" }, input, el("span", {}, el("b", { text: title }), el("span", { text: line })));
@@ -328,8 +331,8 @@ export function mountPractice(root, { getTake = () => null, takeLabel = "The tak
       const drums = midi.notes.every((n) => n.ch === 9);
       const shape = { bpm: midi.bpm, beatsPerBar: midi.meter?.numerator || 4, part: midi.parts?.length ? 0 : null };
       takeTotal = takeBarCount(midi.notes, shape);
-      takeFrom = Math.max(0, Math.min(takeFrom, takeTotal - 4));
-      const l = lineFromTake(midi.notes, { ...shape, bars: 4, chordSpans: lane?.spans || [], drums, title: t.title || "The take", fromBar: takeFrom });
+      takeFrom = Math.max(0, Math.min(takeFrom, takeTotal - 1));
+      const l = lineFromTake(midi.notes, { ...shape, bars: windowBars(), chordSpans: lane?.spans || [], drums, title: t.title || "The take", fromBar: takeFrom });
       if (midi.bpm > 0) setTempo(Math.round(midi.bpm));
       setLine(l || starterLine("melody"));
     } else if (settings.source === "written") {
@@ -1143,24 +1146,31 @@ export function mountPractice(root, { getTake = () => null, takeLabel = "The tak
     $.keysHint.hidden = noteSeen || hostSeen || !!settings.keyboard;
     $.keysHelp.hidden = !settings.keyboard;
   }
-  /** Which bars of an imported take make the line, and the way to move along it. */
+  /** How many bars of the take the line holds: four, or fewer near the take's end. */
+  const windowBars = () => Math.max(1, Math.min(4, takeTotal - takeFrom));
+  const barsWord = (a, b) => (a === b ? `Bar ${a}` : `Bars ${a}–${b}`);
+  /** Which bars of an imported take make the line: the From bar field, and steps of four along the take. */
   function showWindow() {
     const on = settings.source === "take" && takeTotal > 0;
     $.window.hidden = !on;
     if (!on) return;
-    const last = Math.min(takeFrom + 4, takeTotal);
-    $.windowText.textContent = takeTotal <= 4 ? `The take's ${takeTotal} bar${takeTotal === 1 ? "" : "s"}` : `Bars ${takeFrom + 1}–${last} of ${takeTotal}`;
+    const last = takeFrom + windowBars();
+    $.fromBarLabel.hidden = takeTotal <= 1;
+    $.fromBar.max = String(takeTotal);
+    if (document.activeElement !== $.fromBar || Number($.fromBar.value) !== takeFrom + 1) $.fromBar.value = String(takeFrom + 1);
+    $.windowText.textContent = takeTotal <= 1 ? "The take's one bar" : `of ${takeTotal} · ${barsWord(takeFrom + 1, last).toLowerCase()} make the line`;
     $["bars-back"].hidden = $["bars-on"].hidden = takeTotal <= 4;
     $["bars-back"].disabled = takeFrom <= 0;
     $["bars-on"].disabled = takeFrom + 4 >= takeTotal;
   }
+  /** Starts the line at bar `to` + 1 of the take (bounded by its bars); says which bars are the line now. */
   function moveWindow(to) {
-    const next = Math.max(0, Math.min(to, takeTotal - 4));
-    if (next === takeFrom) return;
+    const next = Math.max(0, Math.min(Math.round(Number(to)) || 0, takeTotal - 1));
+    if (next === takeFrom) { showWindow(); return; }
     takeFrom = next;
     end();
     loadLine();
-    $.say.textContent = `Bars ${takeFrom + 1} to ${Math.min(takeFrom + 4, takeTotal)} of ${getTake()?.title || "the take"} are the line now.`;
+    $.say.textContent = `${barsWord(takeFrom + 1, takeFrom + windowBars())} of ${getTake()?.title || "the take"} ${windowBars() === 1 ? "is" : "are"} the line now.`;
   }
   /** My additions: the notes of my own from the last time round (along), by bar, beat and pitch, kept one by one. */
   function additions() { return settings.mode === "along" && lastRound ? lastRound.cmp.extras.map((xr) => ({ xr, n: lastRound.notes[xr.played] })).filter((a) => a.n) : []; }
@@ -1200,6 +1210,9 @@ export function mountPractice(root, { getTake = () => null, takeLabel = "The tak
   const on = (k, f, ev = "change") => $[k].addEventListener(ev, f);
   $.start.addEventListener("click", () => (running ? end() : begin()));
   $["use-keys"].addEventListener("click", () => { settings.keyboard = true; $.keyboard.checked = true; keep(); showInputs(); refresh(); $.start.focus(); });
+  // The field takes effect once the number is in (Enter, or leaving the field), not at each digit typed.
+  $.fromBar.addEventListener("change", () => moveWindow(Number($.fromBar.value) - 1));
+  $.fromBar.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); moveWindow(Number($.fromBar.value) - 1); } });
   $["bars-back"].addEventListener("click", () => moveWindow(takeFrom - 4));
   $["bars-on"].addEventListener("click", () => moveWindow(takeFrom + 4));
   $["bars-hear"].addEventListener("click", () => audition(line.notes, "line"));
@@ -1600,12 +1613,12 @@ export function mountPractice(root, { getTake = () => null, takeLabel = "The tak
     },
     /** For tests: the line now, the panel's settings and what an exchange holds. */
     state: () => ({ line, settings: { ...settings }, running, rounds: session.length, call, reply, firstReply, lastTake, lastCc, heard, exchanges: exchanges.length, feel, lastRound, relay: relayShown, vocab, models: scoreModels.length,
-      turn: { phase: $.turn.dataset.phase, text: $.turnText.textContent }, takeWindow: { from: takeFrom, total: takeTotal }, additions: additions().map((a) => a.n) }),
+      turn: { phase: $.turn.dataset.phase, text: $.turnText.textContent }, takeWindow: { from: takeFrom, total: takeTotal, bars: windowBars() }, additions: additions().map((a) => a.n) }),
     /** The session as one MIDI file (the line or the calls, you, the replies), or null before anything was played. */
     sessionMidi,
     /** The facts the frame shows (title, bars, tempo, changed, input). */
     summary: () => summary(),
-    /** Moves the window of an imported take to start at bar `n` (from 1). */
+    /** Starts the line at bar `n` of an imported take (from 1), as the From bar field does. */
     takeBarsFrom(n) { moveWindow(Number(n) - 1); },
     /** Looks again for score-line models (after the library changed). */
     lookForModels,
@@ -1613,7 +1626,7 @@ export function mountPractice(root, { getTake = () => null, takeLabel = "The tak
     useTake({ fromBar = 1 } = {}) { settings.source = "take"; $.source.value = "take"; takeFrom = Math.max(0, fromBar - 1); keep(); end(); loadLine(); },
     /** Starts or stops, as the Start button does. */
     toggle() { $.start.click(); },
-    /** Focus the window's controls (to choose other bars of an imported take). */
-    focusBars() { $.window.querySelector("button:not([hidden]):not(:disabled)")?.focus(); },
+    /** Focus the From bar field (to choose other bars of an imported take). */
+    focusBars() { ($.fromBarLabel.hidden ? $["bars-hear"] : $.fromBar).focus(); },
   };
 }
