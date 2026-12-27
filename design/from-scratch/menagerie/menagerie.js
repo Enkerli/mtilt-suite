@@ -1,0 +1,353 @@
+// SPDX-License-Identifier: CC0-1.0
+/**
+ * Menagerie, laid out from scratch as an instrument (design/from-scratch/README.md, "Menagerie").
+ *
+ * What a musicker meets: the sound's name on the display, its four strongest settings as knobs, and the set
+ * surface where the piano used to be, so the first touch makes sound. The sound library sits beside it, grouped
+ * by family, Clair first among the built-in families, Fieldwork studies playable as sounds. Morph and breed are
+ * gone from here (the decisions list: they move to the sound lab); wander stays, because it is played.
+ *
+ * Real engines: the sound is packages/menagerie through apps/menagerie/worklet.js, played as MPE by the surface.
+ */
+import { mountPluginFrame } from "../../../packages/ui/components/plugin-frame.js";
+import { createKnob } from "../../../packages/ui/components/knob.js";
+import { createPitchGrid } from "../../../packages/ui/components/pitch-grid.js";
+import { getEngine } from "../../../packages/menagerie/src/engines/index.js";
+import { makePreset } from "../../../packages/menagerie/src/preset.js";
+import { builtinSounds, mainControls, FAMILIES, familyOf, studyPreset } from "../../../packages/menagerie/src/sounds.js";
+import { playFor, normalizePlay } from "../../../packages/menagerie/src/play.js";
+import { TUNINGS, builtinTuning } from "../../../packages/menagerie/src/tunings.js";
+import { openVoice, createMpe, phraseEvents } from "../shared/audio.js";
+import { createSurface } from "../shared/surface.js";
+import { createSetPicker } from "../shared/set-picker.js";
+import { makeSet, membersBetween, nearestInSet, pitchWords, PC_NAMES } from "../shared/set.js";
+
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const DIMS = ["var(--es-dim-expr)", "var(--es-dim-pressure)", "var(--es-dim-slide)", "var(--es-dim-breath)"];
+const STUDIES = [
+  { file: "clair-air-choir", name: "Clair, Air Choir" },
+  { file: "clair-clearwater", name: "Clair, Clearwater" },
+  { file: "vsco-solo-violin", name: "VSCO Solo Violin" },
+  { file: "vsco-clarinet", name: "VSCO Clarinet" },
+];
+const YOURS_KEY = "fs.menagerie.yours";
+
+const frame = mountPluginFrame({ app: "menagerie", idle: "Touch a lane, or focus the surface and press A S D F G, to play." });
+frame.setStatus({ input: "Touch and computer keys", output: "Sound starts at your first touch", clock: "Own" });
+
+// ── the sounds ─────────────────────────────────────────────────────────────
+const stored = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
+const kindWord = (s) => (s.engine === "clair" ? "Electric piano" : s.kind);
+let yours = stored(YOURS_KEY, []);
+function allSounds() {
+  const built = builtinSounds().map((s) => ({ ...s, label: s.preset, family: familyOf(s), sub: `${s.engineName} · ${kindWord(s)}` }));
+  const studies = STUDIES.map((x) => ({ id: `study:${x.file}`, label: x.name, engine: "study", engineName: "Fieldwork study", family: "Fieldwork studies", sub: "Learned from recordings", file: x.file }));
+  const own = yours.map((p) => ({ id: `yours:${p.id}`, label: p.name, engine: p.engine, engineName: getEngine(p.engine).name, family: "Yours", sub: `${getEngine(p.engine).name} · saved here`, preset: p, kept: true }));
+  return [...own, ...built, ...studies];
+}
+let sounds = allSounds();
+
+let current = null;      // { sound, preset }
+const history = [];
+async function presetFor(s) {
+  if (s.kept) return makePreset(s.preset);
+  if (s.file) {
+    const study = await (await fetch(new URL(`../../../packages/fieldwork/examples/${s.file}.study.json`, import.meta.url))).json();
+    return studyPreset(study, { id: s.id });
+  }
+  const e = getEngine(s.engine);
+  return makePreset({ engine: e.id, params: e.presets[s.preset], name: s.name, id: s.id });
+}
+async function choose(s, { record = true, audition = false } = {}) {
+  if (record && current) history.push({ sound: current.sound, preset: structuredClone(current.preset) });
+  const preset = await presetFor(s);
+  current = { sound: s, preset };
+  $("mz-undo").disabled = !history.length;
+  paint();
+  if (voice) { voice.load(preset, wanderOpts()); voice.play(normalizePlay(preset.play ?? playFor(preset))); }
+  if (audition && voice) previewNote();
+  frame.setCurrent({ label: s.label, detail: s.family, changed: false });
+}
+
+// ── the display, the knobs, all settings ───────────────────────────────────
+function howWords(p) {
+  const play = normalizePlay(p.play ?? playFor(p));
+  const voices = play.mode === "poly" ? `chords, up to ${play.voices} notes` : play.mode === "mono" ? "one note at a time" : "one note, slurred";
+  const breath = play.breathLevel >= 0.75 ? " · breath sets its loudness" : "";
+  return `Plays ${voices}${breath}`;
+}
+function paint() {
+  const { sound: s, preset: p } = current, e = getEngine(p.engine);
+  $("mz-family").textContent = `${s.family} · ${e.name}${e.family ? `, ${e.family}` : ""}`;
+  $("mz-name").textContent = s.label;
+  $("mz-how").textContent = howWords(p);
+  $("mz-engine").textContent = `${e.name}'s four strongest settings`;
+  // knobs
+  const host = $("mz-knobs");
+  host.replaceChildren();
+  mainControls(p.engine).forEach((q, i) => {
+    const cell = document.createElement("div");
+    host.append(cell);
+    createKnob(cell, {
+      min: q.min, max: q.max, step: (q.max - q.min) / 200, value: p.params[q.id], default: q.def,
+      label: q.label ?? q.id, hue: DIMS[i % DIMS.length],
+      format: (v) => (q.ends ? `${Math.round(((v - q.min) / (q.max - q.min)) * 100)}%` : fmt(v)),
+      onChange: (v) => setParam(q.id, v),
+    });
+  });
+  // every setting
+  const all = $("mz-all");
+  all.innerHTML = e.params.filter((q) => !q.choices).map((q) => `<label class="slider">${esc(q.label ?? q.id)}<input type="range" data-id="${q.id}" min="${q.min}" max="${q.max}" step="${(q.max - q.min) / 200}" value="${p.params[q.id]}"><output>${fmt(p.params[q.id])}</output></label>`).join("");
+  all.querySelectorAll("input").forEach((inp) => { inp.oninput = () => { inp.nextElementSibling.textContent = fmt(Number(inp.value)); setParam(inp.dataset.id, Number(inp.value), false); }; });
+  // how it plays
+  const play = normalizePlay(p.play ?? playFor(p));
+  document.querySelector(`#mz-pmode input[value="${play.mode}"]`).checked = true;
+  setRange("mz-glide", play.glide, (v) => `${v.toFixed(2)} s`);
+  setRange("mz-presstone", play.pressTone, pct);
+  setRange("mz-timbretone", play.timbreTone, pct);
+  listMarks();
+}
+const fmt = (v) => (Math.abs(v) >= 100 ? Math.round(v) : Math.abs(v) >= 10 ? v.toFixed(1) : v.toFixed(2));
+const pct = (v) => `${Math.round(v * 100)}%`;
+function setRange(id, v, f) { $(id).value = v; $(id).nextElementSibling.textContent = f(v); }
+let paramTimer = null;
+function setParam(id, v, repaintAll = true) {
+  if (!paramTimer) history.push({ sound: current.sound, preset: structuredClone(current.preset) });
+  clearTimeout(paramTimer);
+  paramTimer = setTimeout(() => { paramTimer = null; }, 600);
+  current.preset.params[id] = v;
+  voice?.params({ ...current.preset.params });
+  $("mz-undo").disabled = false;
+  frame.setCurrent({ label: current.sound.label, detail: current.sound.family, changed: true });
+  if (repaintAll) { const inp = $("mz-all").querySelector(`[data-id="${id}"]`); if (inp) { inp.value = v; inp.nextElementSibling.textContent = fmt(v); } }
+}
+$("mz-undo").onclick = () => {
+  const h = history.pop();
+  if (!h) return;
+  current = { sound: h.sound, preset: h.preset };
+  paint();
+  voice?.load(current.preset, wanderOpts());
+  $("mz-undo").disabled = !history.length;
+  frame.say(`Back to ${current.sound.label} as it was.`);
+};
+
+// ── the sound list ─────────────────────────────────────────────────────────
+const famSel = $("mz-fam");
+famSel.innerHTML += FAMILIES.map((f) => `<option>${esc(f)}</option>`).join("");
+function renderList() {
+  const q = $("mz-search").value.trim().toLowerCase(), fam = famSel.value;
+  const shown = sounds.filter((s) => (!fam || s.family === fam) && (!q || `${s.label} ${s.sub} ${s.family}`.toLowerCase().includes(q)));
+  const groups = FAMILIES.filter((f) => shown.some((s) => s.family === f));
+  $("mz-list").innerHTML = groups.map((f) => `<h3 id="g-${f.replace(/\W/g, "")}">${esc(f)}</h3><ul class="list" aria-labelledby="g-${f.replace(/\W/g, "")}">${shown.filter((s) => s.family === f).map((s) => `<li><button type="button" data-id="${esc(s.id)}"><span>${esc(s.label)}</span>${s.breath ? '<span class="badge">breath</span>' : "<span></span>"}<small>${esc(s.sub)}</small></button></li>`).join("")}</ul>`).join("") || `<p class="note">No sound matches “${esc(q)}”.</p>`;
+  $("mz-count").textContent = `${shown.length} of ${sounds.length}`;
+  listMarks();
+}
+function listMarks() {
+  if (!current) return;
+  for (const b of $("mz-list").querySelectorAll("button")) b.setAttribute("aria-current", String(b.dataset.id === current.sound.id));
+}
+$("mz-search").oninput = renderList;
+famSel.onchange = renderList;
+$("mz-list").addEventListener("click", (e) => { const b = e.target.closest("button[data-id]"); if (b) choose(sounds.find((s) => s.id === b.dataset.id), { audition: true }); });
+$("mz-list").addEventListener("keydown", (e) => {
+  if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+  const bs = [...$("mz-list").querySelectorAll("button")], i = bs.indexOf(document.activeElement);
+  if (i < 0) return;
+  e.preventDefault();
+  const b = bs[Math.max(0, Math.min(bs.length - 1, i + (e.key === "ArrowDown" ? 1 : -1)))];
+  b.focus();
+  choose(sounds.find((s) => s.id === b.dataset.id), { audition: true });
+});
+const step = (d) => { const i = sounds.findIndex((s) => s.id === current.sound.id); choose(sounds[(i + d + sounds.length) % sounds.length], { audition: true }); };
+$("mz-prev").onclick = () => step(-1);
+$("mz-next").onclick = () => step(1);
+
+// ── the voice (opened by the first touch, key or button) ───────────────────
+let voice = null, mpe = null, opening = null;
+const pending = [];
+function ensureVoice() {
+  if (voice) return Promise.resolve(voice);
+  if (!opening) {
+    opening = openVoice().then((v) => {
+      voice = v; mpe = createMpe(v);
+      v.load(current.preset, wanderOpts());
+      v.play(normalizePlay(current.preset.play ?? playFor(current.preset)));
+      sendTuning();
+      frame.setStatus({ input: inputWords(), output: { text: v.outputWords, on: true }, clock: "Own" });
+      // a tap made while the engines loaded still sounds: its release waits a moment
+      for (const ev of pending.splice(0)) { if (ev.type === "off") setTimeout(() => handle(ev), 300); else handle(ev); }
+      scope();
+      return v;
+    }).catch((err) => { frame.say(`No sound: ${err.message}`); opening = null; throw err; });
+  }
+  return opening;
+}
+function handle(ev) {
+  if (!mpe) { pending.push(ev); ensureVoice().catch(() => pending.splice(0)); return; }
+  mpe[ev.type](ev.id, ev.pitch, ev);
+  if (ev.type !== "off") meters({ press: ev.press, slide: ev.timbre, bend: Math.min(1, Math.abs(ev.pitch - nearestInSet(set, ev.pitch)) * 2) });
+  else if (!mpe.count) meters({ press: 0, slide: 0, bend: 0 });
+}
+function previewNote() {
+  if (!mpe) return;
+  const p = nearestInSet(set, 62);
+  mpe.on("preview", p, { velocity: 90 });
+  setTimeout(() => mpe.off("preview"), 450);
+}
+$("mz-phrase").onclick = async () => {
+  await ensureVoice();
+  const ms = membersBetween(set, 57, 79), pick = [0, 2, 4, 3, 5, 4, 2, 1, 0].map((i) => ms[Math.min(ms.length - 1, i)]);
+  const notes = pick.map((pitch, i) => ({ t: i * 0.28, pitch, dur: i === pick.length - 1 ? 0.9 : 0.24 }));
+  voice.schedule(phraseEvents(notes));
+  frame.say(`Playing a phrase in ${PC_NAMES[set.tonic]} ${set.name.toLowerCase()}.`);
+};
+
+// scope on the display
+function scope() {
+  const cv = $("mz-scope"), g = cv.getContext("2d"), buf = new Float32Array(voice.analyser.fftSize);
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)");
+  const draw = () => {
+    voice.analyser.getFloatTimeDomainData(buf);
+    g.clearRect(0, 0, cv.width, cv.height);
+    g.strokeStyle = getComputedStyle(cv).color; g.lineWidth = 2; g.beginPath();
+    for (let x = 0; x < cv.width; x++) { const v = buf[Math.floor((x / cv.width) * buf.length)]; const y = cv.height / 2 - v * cv.height * 0.9; x ? g.lineTo(x, y) : g.moveTo(x, y); }
+    g.stroke();
+    if (!reduce.matches) requestAnimationFrame(draw); else setTimeout(draw, 250);
+  };
+  draw();
+}
+
+// meters
+function meters({ press, slide, bend, breath }) {
+  const w = (id, v) => { if (v != null) $(id).style.width = `${Math.round(Math.max(0, Math.min(1, v)) * 100)}%`; };
+  w("m-press", press); w("m-slide", slide); w("m-bend", bend); w("m-breath", breath);
+}
+
+// ── the set and the surface ───────────────────────────────────────────────
+let set = makeSet(2, [0, 2, 4, 7, 9], "maj-pent");
+const picker = createSetPicker($("mz-set"), { set, onChange: (s) => { set = s; drawSurface(); } });
+let surface = null, mode = "ribbons", snap = "lean";
+const lanesFor = () => (innerWidth < 600 ? 2 : 3);
+function drawSurface() {
+  const host = $("mz-surface");
+  host.className = `mz-surface ${mode}`;
+  surface = null;
+  if (mode === "ribbons") {
+    surface = createSurface(host, { set, lanes: lanesFor(), low: innerWidth < 600 ? 55 : 50, span: 12, step: 12, snap, label: "Menagerie lanes", onNote: handle });
+  } else if (mode === "pads") {
+    const roles = new Map(set.pcs.map((pc) => [pc, pc === set.tonic ? "chord" : "scale"]));
+    let lastPointer = 0;
+    createPitchGrid(host, { layout: "hex", rows: innerWidth < 600 ? 5 : 6, cols: innerWidth < 600 ? 6 : 9, baseMidi: 48, rowStep: 5, colStep: 2, roles, cellSize: 44,
+      onTap: (cell) => { if (performance.now() - lastPointer < 400) return; handle({ type: "on", id: "pad-key", pitch: cell.midi, press: 0.6, timbre: 0.5 }); setTimeout(() => handle({ type: "off", id: "pad-key", pitch: cell.midi }), 400); } });
+    const svg = host.querySelector("svg");
+    svg.setAttribute("aria-label", `Pads, ${set.name} on ${PC_NAMES[set.tonic]} marked`);
+    svg.addEventListener("pointerdown", (e) => { const c = e.target.closest("[data-midi]"); if (!c) return; lastPointer = performance.now(); handle({ type: "on", id: `pad${e.pointerId}`, pitch: Number(c.dataset.midi), press: 0.6, timbre: 0.5 }); });
+    const up = (e) => { lastPointer = performance.now(); handle({ type: "off", id: `pad${e.pointerId}`, pitch: 0 }); };
+    svg.addEventListener("pointerup", up); svg.addEventListener("pointerleave", up); svg.addEventListener("pointercancel", up);
+  } else if (mode === "keys") {
+    const lo = 60, hi = innerWidth < 600 ? 72 : 84, whites = [];
+    host.innerHTML = `<div class="mz-keys" role="group" aria-label="Keys, ${PC_NAMES[lo % 12]}4 to ${PC_NAMES[hi % 12]}${Math.floor(hi / 12) - 1}"></div><p class="note">Keys are here for those who want them. Set notes carry a dot.</p>`;
+    const row = host.firstElementChild;
+    for (let m = lo; m <= hi; m++) {
+      const black = [1, 3, 6, 8, 10].includes(m % 12), b = document.createElement("button");
+      b.type = "button"; b.className = black ? "black" : ""; b.dataset.midi = m;
+      b.setAttribute("aria-label", pitchWords(m)); b.textContent = set.pcs.includes(m % 12) ? "•" : "";
+      row.append(b);
+      if (!black) whites.push(b);
+    }
+    const wpct = 100 / whites.length;
+    let wi = 0;
+    for (const b of row.children) { if (b.className) { b.style.left = `${wi * wpct - wpct * 0.3}%`; b.style.width = `${wpct * 0.6}%`; } else wi++; }
+    row.addEventListener("pointerdown", (e) => { const b = e.target.closest("button"); if (!b) return; b.classList.add("down"); handle({ type: "on", id: `key${e.pointerId}`, pitch: Number(b.dataset.midi), press: 0.6, timbre: 0.5 }); const up = () => { b.classList.remove("down"); handle({ type: "off", id: `key${e.pointerId}`, pitch: 0 }); removeEventListener("pointerup", up); }; addEventListener("pointerup", up); });
+    row.addEventListener("keydown", (e) => { const b = e.target.closest("button"); if (b && (e.key === " " || e.key === "Enter") && !e.repeat) { e.preventDefault(); handle({ type: "on", id: "key-k", pitch: Number(b.dataset.midi), press: 0.6, timbre: 0.5 }); } });
+    row.addEventListener("keyup", (e) => { if (e.key === " " || e.key === "Enter") handle({ type: "off", id: "key-k", pitch: 0 }); });
+  } else {
+    host.innerHTML = `<div class="mz-ctl"><p><b>Play from your controller.</b> Menagerie listens on every MIDI input: MPE, breath (CC2), pressure and slide each move their meter below.</p><p class="note" id="mz-devs">Looking for MIDI inputs…</p></div>`;
+    listenToMidi();
+  }
+}
+document.querySelectorAll("#mz-snap input").forEach((r) => (r.onchange = () => { snap = r.value; surface?.update({ snap }); }));
+document.querySelectorAll("#mz-mode input").forEach((r) => (r.onchange = () => { mode = r.value; drawSurface(); }));
+let lastW = innerWidth;
+addEventListener("resize", () => { if ((innerWidth < 600) !== (lastW < 600)) drawSurface(); lastW = innerWidth; });
+
+// MIDI in (where the browser has it)
+let midiNames = [];
+const inputWords = () => (midiNames.length ? `Touch, keys, ${midiNames.join(", ")}` : "Touch and computer keys");
+async function listenToMidi() {
+  const say = (t) => { const p = $("mz-devs"); if (p) p.textContent = t; };
+  try {
+    const access = await navigator.requestMIDIAccess();
+    const hook = () => {
+      midiNames = [...access.inputs.values()].map((i) => i.name);
+      for (const i of access.inputs.values()) i.onmidimessage = (m) => midiIn(m.data);
+      say(midiNames.length ? `Listening to ${midiNames.join(", ")}.` : "No MIDI input is connected. Plug one in and it appears here.");
+      frame.setStatus({ input: { text: inputWords(), on: midiNames.length > 0 }, output: voice ? voice.outputWords : "Sound starts at your first note", clock: "Own" });
+    };
+    access.onstatechange = hook;
+    hook();
+  } catch { say("This browser doesn't let pages hear MIDI controllers. In the plugin, the host's MIDI comes in here."); }
+}
+async function midiIn(d) {
+  await ensureVoice();
+  voice.midi([...d]);
+  const k = d[0] & 0xf0;
+  if (k === 0xd0) meters({ press: d[1] / 127 });
+  else if (k === 0xb0 && d[1] === 74) meters({ slide: d[2] / 127 });
+  else if (k === 0xb0 && d[1] === 2) meters({ breath: d[2] / 127 });
+  else if (k === 0xe0) meters({ bend: Math.abs((((d[2] << 7) | d[1]) - 8192) / 8192) });
+}
+
+// ── wander, how it plays, tuning ───────────────────────────────────────────
+const wanderOpts = () => ($("mz-wander").checked ? { width: Number($("mz-wander-far").value), rate: 0.25 } : null);
+$("mz-wander").onchange = () => { voice?.drift(wanderOpts()); $("mz-keep-wander").disabled = !$("mz-wander").checked; frame.say($("mz-wander").checked ? "The sound wanders while you play. Make where it wandered the sound to keep it." : "The sound stays where it is."); };
+$("mz-wander-far").onchange = () => voice?.drift(wanderOpts());
+$("mz-keep-wander").onclick = () => {
+  const off = voice?.onMessage((m) => {
+    if (!m.params) return;
+    off();
+    history.push({ sound: current.sound, preset: structuredClone(current.preset) });
+    current.preset.params = { ...m.params };
+    $("mz-wander").checked = false; voice.drift(null); $("mz-keep-wander").disabled = true;
+    paint();
+    frame.confirm(`${current.sound.label} now sounds where it wandered to.`, [{ label: "Undo", run: () => $("mz-undo").click() }]);
+  });
+  voice?.report();
+};
+function sendPlay() {
+  const p = normalizePlay({ ...(current.preset.play ?? playFor(current.preset)), mode: document.querySelector("#mz-pmode input:checked").value, glide: Number($("mz-glide").value), pressTone: Number($("mz-presstone").value), timbreTone: Number($("mz-timbretone").value) });
+  current.preset.play = p;
+  voice?.play(p);
+  $("mz-how").textContent = howWords(current.preset);
+}
+document.querySelectorAll("#mz-pmode input").forEach((r) => (r.onchange = sendPlay));
+for (const [id, f] of [["mz-glide", (v) => `${v.toFixed(2)} s`], ["mz-presstone", pct], ["mz-timbretone", pct]]) $(id).oninput = () => { $(id).nextElementSibling.textContent = f(Number($(id).value)); sendPlay(); };
+$("mz-tuning").innerHTML = TUNINGS.map((t) => `<option value="${t.id}">${esc(t.name)}</option>`).join("");
+function sendTuning() { const t = builtinTuning($("mz-tuning").value); voice?.tuning({ name: t.pitches ? t.name : "", pitches: t.pitches, followMts: true }); }
+$("mz-tuning").onchange = () => { sendTuning(); frame.say(`Tuning: ${TUNINGS.find((t) => t.id === $("mz-tuning").value).name}.`); };
+
+// tabs
+const tabs = [...document.querySelectorAll(".mz-more [role=tab]")];
+function pickTab(t) { for (const x of tabs) { const on = x === t; x.setAttribute("aria-selected", String(on)); x.tabIndex = on ? 0 : -1; $(x.getAttribute("aria-controls")).hidden = !on; } }
+tabs.forEach((t, i) => { t.onclick = () => pickTab(t); t.onkeydown = (e) => { if (e.key === "ArrowRight" || e.key === "ArrowLeft") { const n = tabs[(i + (e.key === "ArrowRight" ? 1 : -1) + tabs.length) % tabs.length]; n.focus(); pickTab(n); } }; });
+
+// save
+$("mz-save").onclick = () => {
+  const p = makePreset({ ...current.preset, id: undefined, name: current.preset.name.replace(/^.*?: /, "") });
+  yours = [p, ...yours.filter((x) => x.name !== p.name)].slice(0, 50);
+  try { localStorage.setItem(YOURS_KEY, JSON.stringify(yours)); } catch { /* no storage: kept for this visit */ }
+  sounds = allSounds(); renderList();
+  frame.confirm(`Saved “${p.name}” in this browser, under Yours.`, [{ label: "Show it", run: () => { famSel.value = "Yours"; renderList(); } }]);
+};
+
+frame.setContinue([
+  { label: "Make new sounds from this one", note: "Opens the sound lab with a copy: morph and breed live there now", run: () => ({ text: "Prototype: the sound lab would open with a copy of this sound." }) },
+  { label: "Practise with this sound", note: "Practice plays its partner part with it", run: () => ({ text: "Prototype: Practice would open with this sound as its voice." }) },
+  { label: "Save this sound for Vane", unavailable: "Vane can't load a whole Menagerie sound yet (decisions list, Menagerie 10)", run: () => {} },
+]);
+
+// ── start ──────────────────────────────────────────────────────────────────
+renderList();
+drawSurface();
+choose(sounds.find((s) => s.id === "builtin:clair/Clearwater") ?? sounds[0], { record: false });
