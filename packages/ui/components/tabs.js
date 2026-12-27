@@ -46,7 +46,7 @@ export function createTabs(host, opts = {}) {
     root.replaceChildren(...buttons);
   }
   function render() {
-    root.className = `es-tabs${s.bar ? " es-tabs-bar" : ""}`;
+    root.className = `es-tabs es-tabs-wrap${s.bar ? " es-tabs-bar" : ""}`;
     root.hidden = !!s.hidden;
     root.setAttribute("aria-label", s.label);
     s.tabs.forEach((t, i) => {

@@ -1130,9 +1130,10 @@ select.es-control option { background: var(--es-bg-raised); color: var(--es-fg);
    on a page's own tablist (PitchFold). .es-tabs-bar: a bar along the bottom of a
    phone's window. */
 .es-tabs {
-  display: inline-flex; flex-wrap: wrap; gap: 4px; box-sizing: border-box; max-width: 100%; padding: 4px;
+  display: inline-flex; gap: 4px; box-sizing: border-box; max-width: 100%; padding: 4px;
   background: var(--es-bg-sunken); border: 1px solid var(--es-border); border-radius: 22px;
 }
+.es-tabs-wrap { flex-wrap: wrap; } /* createTabs asks for it; in PitchFold's one-line header it would stack the tabs in a column */
 .es-tab {
   flex: 0 1 auto; min-height: var(--es-ctl-h); margin: 0; padding: 0 16px; border: 0; border-radius: 999px; background: transparent;
   color: var(--es-fg-2); font: 600 14px/1.2 var(--es-font-sans); cursor: pointer; transition: background var(--es-motion-fast);
