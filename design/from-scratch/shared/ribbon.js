@@ -20,6 +20,11 @@
  *     onNote: (e) => mpe[e.type](e.id, e.pitch, e) });       // e: { type: on|move|off, id, pitch, timbre, press }
  *   r.update({ ribbons: […] });                              // a new chord: held fingers glide to the new targets
  *
+ * Sliding pitch, the glide thread (Alex's pick from the fluid-pitch study): one ink line runs up each ribbon, straight
+ * through every target's hold and swinging out between targets as far as pitch is free to move there, so a ribbon at
+ * 100 % stability shows a straight line and one at 0 % a wide wave. On by default (`thread: false` turns it off); it
+ * redraws with the stability, and a `backdrop` replaces it (Swoop draws its own swoops instead).
+ *
  * Two hooks for a piece's own voice, used only by Swoop: a ribbon's `look` ({ bg, fg, "bg-dark", "fg-dark" }, set
  * as --rb-* properties with the class own-look, for the page to style), and `backdrop(lane, layer)`, called after
  * every layout with the lane (its visible targets in lane.vt, top to bottom from high to low) and an empty SVG
@@ -28,9 +33,10 @@
 import { membersBetween, pitchWords, setWords, PC_NAMES } from "./set.js";
 
 let uid = 0;
+const SVG = "http://www.w3.org/2000/svg";
 
 export function createRibbons(host, opts = {}) {
-  const s = { ribbons: [], bend: 1, glide: 90, label: "Ribbons", showStability: true, onNote: () => {}, onStability: null, onHead: null, ...opts };
+  const s = { ribbons: [], bend: 1, glide: 90, label: "Ribbons", showStability: true, thread: true, onNote: () => {}, onStability: null, onHead: null, ...opts };
   const id = `rb${++uid}`;
   const WINDOW = 18, NAMED_PX = 28, WINDOW_PX = 12;
   const board = document.createElement("div");
@@ -144,12 +150,12 @@ export function createRibbons(host, opts = {}) {
     });
     // A backdrop the piece draws behind the ticks (Swoop's swoops), redrawn with every layout.
     lane.surf.querySelector(".rb-backdrop")?.remove();
-    if (s.backdrop) {
-      const layer = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-      layer.setAttribute("class", "rb-backdrop");
+    if (s.backdrop || s.thread) {
+      const layer = document.createElementNS(SVG, "svg");
+      layer.setAttribute("class", s.backdrop ? "rb-backdrop" : "rb-backdrop rb-thread");
       layer.setAttribute("aria-hidden", "true");
       lane.surf.prepend(layer);
-      s.backdrop(lane, layer);
+      (s.backdrop ?? thread)(lane, layer);
     }
     // a pill that would overlap the one below it stays a tick
     let last = -Infinity;
@@ -160,6 +166,26 @@ export function createRibbons(host, opts = {}) {
       if (below) lane.surf.insertAdjacentHTML("beforeend", `<span class="rb-more down" aria-hidden="true">▼ ${below} lower</span>`);
     }
     announce(lane);
+  }
+  /** The glide thread, in a 100 × 400 box stretched to the ribbon: straight through each hold (as tall as the stability
+   *  shades it), curving out between holds by how free pitch is there, to alternate sides so it reads as one line. */
+  function thread(lane, layer) {
+    layer.setAttribute("viewBox", "0 0 100 400");
+    layer.setAttribute("preserveAspectRatio", "none");
+    const n = lane.vt.length, per = 400 / n, st = Math.max(0, Math.min(1, (lane.r.stability ?? 60) / 100));
+    const y = (i) => (1 - (i + 0.5) / n) * 400, hh = (st * per) / 2, swing = (1 - st) * 34;
+    let d = `M50 400 L50 ${y(0) + hh}`;
+    for (let i = 0; i < n; i++) {
+      d += ` L50 ${y(i) - hh}`;
+      if (i < n - 1) {
+        const a = y(i) - hh, b = y(i + 1) + hh, x = 50 + swing * ((lane.v0 + i) % 2 ? -1 : 1);
+        d += ` C${x} ${a - (a - b) * 0.3} ${x} ${b + (a - b) * 0.3} 50 ${b}`;
+      }
+    }
+    const path = document.createElementNS(SVG, "path");
+    path.setAttribute("d", `${d} L50 0`);
+    path.setAttribute("vector-effect", "non-scaling-stroke");
+    layer.append(path);
   }
   /** Follow the finger or the keys: a windowed ribbon re-centres on `pitch` (never while a finger is down on it). */
   function follow(lane, pitch) {
