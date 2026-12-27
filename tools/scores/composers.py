@@ -129,13 +129,31 @@ def composer_of(*fields: str) -> tuple[str, int] | None:
     return None
 
 
-def keep(title: str, *fields: str) -> tuple[bool, str]:
-    """Whether to keep a score, and why, in a few words."""
+def load_deaths(path) -> dict[str, dict]:
+    """The death dates deaths.py looked up (build/scores/deaths.json): {normalized name: {"died": year, ...}}."""
+    import json
+    from pathlib import Path
+    p = Path(path)
+    return json.loads(p.read_text()) if p.exists() else {}
+
+
+def keep(title: str, *fields: str, deaths: dict | None = None) -> tuple[bool, str]:
+    """Whether to keep a score, and why, in a few words. `deaths` adds names from deaths.py, after the list."""
     t = normalize(" ".join((title, *fields)))
     for b in TITLE_BLOCK:
         if b.search(t):
             return False, "on the blocklist"
     found = composer_of(*fields) or composer_of(title)
+    if not found and deaths:
+        for field in fields:
+            name = normalize(field).strip()
+            d = deaths.get(name)
+            if not d:
+                continue
+            if d.get("died") and int(d["died"]) <= CUTOFF:
+                return True, f"{name} (Wikidata)"
+            # A known musician who died later, or someone under that name with no date (perhaps living).
+            return False, f"{name} (Wikidata: after {CUTOFF} or undated)"
     if not found:
         return False, "no listed composer"
     name, died = found

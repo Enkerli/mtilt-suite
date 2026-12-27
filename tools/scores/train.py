@@ -67,8 +67,9 @@ from spec import (CENTER, CORPORA, GATES, INTERVALS, IOI, MODES, N_GATE, N_IN, N
                   cond_vec, event_vec, gate_class, ioi_class, iv_class, iv_ctx, onset_allowed, spec_json)
 
 WINDOW = 64
-OPEN_SOURCES = {"pdmx", "lieder", "mutopia"}
+OPEN_SOURCES = {"pdmx", "pdmx-own", "lieder", "mutopia"}
 LICENCES = {"pdmx": "PDMX, CC BY 4.0 (Long et al., 2024); music by composers who died by 1950, and traditional",
+            "pdmx-own": "PDMX, CC BY 4.0 (Long et al., 2024); pieces their uploaders composed and dedicated CC0",
             "lieder": "OpenScore Lieder, CC0 (Gotham and Jonas, 2021)",
             "mutopia": "The Mutopia Project, pieces whose own header says CC0-1.0, composers who died by 1950 (mutopia.py)",
             "oneills": "O'Neill's Music of Ireland, ABC transcriptions by the O'Neill's Project, GPL-2.0-or-later",
@@ -587,7 +588,7 @@ def main() -> None:
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(model, separators=(",", ":")))
     print(f"saved the model to {out} ({out.stat().st_size // 1024} KB);"
-          + ((" it learned only from openly licensed material (credit PDMX, CC BY 4.0, when sharing it)" if "pdmx" in by_source
+          + ((" it learned only from openly licensed material (credit PDMX, CC BY 4.0, when sharing it)" if ("pdmx" in by_source or "pdmx-own" in by_source)
                 else " it learned only from openly licensed material") if shareable
              else " it learned from " + ", ".join(k for k in by_source if k not in OPEN_SOURCES) + ", so keep it on this computer"))
     if install:
@@ -596,7 +597,7 @@ def main() -> None:
             "envelope": "enkerli-library-item", "envelopeVersion": 1, "id": iid,
             "kind": "style-model", "format": "score-line-model", "formatVersion": 1,
             "title": name, "app": "gloriarp", "savedAt": now,
-            "provenance": {"license": ("CC-BY-4.0" if "pdmx" in by_source else "CC0-1.0") if shareable else "NOASSERTION",
+            "provenance": {"license": ("CC-BY-4.0" if ("pdmx" in by_source or "pdmx-own" in by_source) else "CC0-1.0") if shareable else "NOASSERTION",
                            "generator": {"app": "gloriarp", "version": "tools/scores/train.py"},
                            "notes": "Weights learned from: " + "; ".join(LICENCES.get(k, k) for k in by_source) + "."},
             "facets": {"lines": len(train_s), "localOnly": not shareable, "shareable": shareable},
