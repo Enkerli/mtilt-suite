@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fluid pitch on ribbons: a study · MTILT Suite</title>
+<link rel="stylesheet" href="../../../packages/ui/fonts.css">
+<link rel="stylesheet" href="../../../packages/ui/tokens/tokens.css">
+<link rel="stylesheet" href="../shared/proto.css">
+<script type="module" src="../shared/audit.js"></script>
+<style>
+  /* SPDX-License-Identifier: CC0-1.0 */
+  /* Three ways the other pieces' plain ribbons could show that pitch slides between the notes, after Swoop's
+     swoops but without drawing them: in ink, on paper, through the ribbons' backdrop hook. Each column has two
+     ribbons, one that holds its notes firmly (stability 85 %) and one that lets pitch flow (25 %). */
+  body { margin: 0; background: var(--es-bg); color: var(--es-fg); }
+  .fs { padding: 16px 20px 40px; max-width: 1280px; }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  .opts { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); margin-top: 14px; }
+  .opt h2 { font-size: 17px; margin: 0 0 2px; }
+  .opt p { margin: 0 0 10px; color: var(--es-fg-2); }
+  .opt .board { --rb-h: 420px; }
+  .rb-backdrop { color: var(--es-fg-2); }
+</style>
+</head>
+<body>
+<div class="fs">
+  <h1>Fluid pitch on plain ribbons: three ideas</h1>
+  <p class="note">Swoop’s swoops say that pitch flows between the notes. These ideas try to say the same on the ribbons of Practice, Fieldwork and Menagerie, in ink, without Swoop’s curves or colours. Touch and slide, or Tab to a ribbon and hold Space.</p>
+  <div class="opts">
+    <section class="card opt" aria-labelledby="h-a"><h2 id="h-a">A. Capture lenses</h2><p>Each note’s hold becomes a lens as tall as its stability; a dotted thread between lenses is where pitch slides.</p><div class="board" id="b-a"></div></section>
+    <section class="card opt" aria-labelledby="h-b"><h2 id="h-b">B. A glide thread</h2><p>One line runs up the ribbon: straight where a note holds, swinging between notes as far as pitch is free to move.</p><div class="board" id="b-b"></div></section>
+    <section class="card opt" aria-labelledby="h-c"><h2 id="h-c">C. A trail</h2><p>Nothing extra at rest; while you play, the path your finger took fades behind it, showing the slide you made.</p><div class="board" id="b-c"></div></section>
+  </div>
+</div>
+<script type="module" src="./fluid.js"></script>
+</body>
+</html>
