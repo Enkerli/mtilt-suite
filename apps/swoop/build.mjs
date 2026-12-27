@@ -55,7 +55,6 @@ export async function buildSwoop({ entry, outFile, worklet = false, monorepo = f
   };
   swap('<link rel="stylesheet" href="../../packages/ui/tokens/tokens.css">', `<style>\n${tokens}\n</style>`, "tokens.css link");
   swap('href="../../packages/ui/icons/swoop.svg"', `href="${icon}"`, "icon link");
-  swap('src="../../packages/ui/icons/swoop.svg"', `src="${icon}"`, "icon image");
   swap('<script type="module" src="app.js"></script>', `<script>${app}</script>`, "app.js script");
   html = html.replace("<head>", () => "<head>" + PRELUDE);
   if (/<script[^>]*type="module"/.test(html) || html.includes('="../../')) throw new Error("the page still points into the repository");

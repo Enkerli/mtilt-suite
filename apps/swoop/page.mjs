@@ -17,7 +17,11 @@
 //   store: { getItem, setItem } | null      where the session lives in a browser (the plugin keeps it with the project)
 //   keep(session)                           (plugin) the session, whenever it changes
 //   hostChords: boolean                     the host's chords can lead (the plugin's MIDI input)
+//   frame                                   the suite's plugin frame, when the shell has mounted it already
 // }
+// The page sits in the suite's plugin frame (packages/ui/components/plugin-frame.js, docs/UX_MODEL.md): the head
+// names the chart and holds the sound choosers, the status row says where sound and MIDI go and what leads the
+// chords, the foot confirms what happened (a take kept, a chart read), and "Continue with…" hands a take on.
 // Returns { restore(session), heard({ mask, bass }), state() } for the shell, and for tests.
 import * as S from "../../packages/swoop/src/index.js";
 import { detectChordFromPcs } from "@enkerli/theory";
@@ -25,6 +29,8 @@ import { builtinSounds, SOUND_KINDS } from "../../packages/menagerie/src/sounds.
 import { getEngine } from "../../packages/menagerie/src/engines/index.js";
 import { makePreset } from "../../packages/menagerie/src/preset.js";
 import { createPcsRing } from "../../packages/ui/components/pcs-ring.js";
+import { mountPluginFrame } from "../../packages/ui/components/plugin-frame.js";
+import { offer, receive } from "../../packages/ui/handoff.js";
 
 const $ = (s) => document.querySelector(s), id = (s) => document.getElementById(s);
 
@@ -50,10 +56,13 @@ export function presetFor(soundId) {
 }
 
 export function startPage(env = {}) {
+  const frame = env.frame ?? mountPluginFrame({ app: "swoop", shell: env.out === "host", idle: "Touch a ribbon, or Tab to one and hold Space. Pads change the chord." });
+  frame.slot.append(...id("toSlot").children);
+  id("toSlot").remove();
   const nav = $("nav"), board = id("board"), dialog = id("dialog"), panel = id("panel"), warn = id("warn");
   let s = { ...DEFAULTS, ...(readStore(env.store) ?? {}) };
   let chords = [], index = 0, sets = [], live = null, ribbons = [], parts = {}, starting = null, held = new Map(), pads = [];
-  let rec = null, take = null, webOut = null, access = null, setupSent = false, pending = {};
+  let rec = null, take = null, takeSeconds = 0, webOut = null, access = null, setupSent = false, pending = {}, changed = false;
 
   // ── Sound and MIDI out ──────────────────────────────────────────────────
   // One allocator for what goes out (the ribbons, and the pads when they go out too), one for pads kept home.
@@ -289,39 +298,62 @@ export function startPage(env = {}) {
     if (i < chords.length) { e.preventDefault(); start(); live = null; select(i); soundPad(); }
   }
 
-  // ── The status row: what sounds, where MPE goes, what leads the chords ────
+  // ── The frame's head and status row: what is open, where sound and MIDI go, what leads the chords ──────
   function status(note) {
     const name = (part) => builtinSounds().find((x) => x.id === s.sounds[part])?.name ?? "";
-    const out = env.out === "host" ? `host MIDI output${s.includePads ? ", pads too" : ""}` : webOut ? `${webOut.name}${s.includePads ? ", pads too" : ""}` : "none";
-    const lead = live ? `the host's track (${live.symbol})` : `the chart, pad ${index + 1} of ${chords.length}`;
-    id("status").innerHTML = "";
-    const item = (label, value) => { const sp = document.createElement("span"); sp.innerHTML = `${label} · <b></b>`; sp.querySelector("b").textContent = value; id("status").append(sp); return sp; };
-    item("Sounds", `${name("lead")} on the ribbons, ${name("pad")} on the pads${sounding() ? "" : " (touch to start)"}`);
-    item("MPE out", out);
-    const chordsItem = item("Chords", lead);
-    if (env.hostChords) {
-      const b = document.createElement("button");
-      b.type = "button"; b.setAttribute("aria-pressed", String(s.follow)); b.textContent = s.follow ? "Following the host" : "Follow the host's chords";
-      b.onclick = () => { s.follow = !s.follow; if (!s.follow && live) { live = null; select(index); } save(); status(); };
-      chordsItem.append(" ", b);
-    }
-    if (note) item("Note", note);
+    const host = env.out === "host";
+    const mpeOut = host ? "MPE on the host's MIDI output" : webOut ? `MPE to ${webOut.name}` : null;
+    frame.setCurrent({ label: live ? `${live.symbol} (from the host)` : S.chartText(chords), detail: live ? "" : `pad ${index + 1} of ${chords.length}`, changed });
+    frame.setStatus({
+      input: { text: live ? `Your fingers and keys · chords from the host's track (${live.symbol})` : s.follow ? "Your fingers and keys · waiting for the host's chords" : "Your fingers and keys · chords from the chart", on: held.size > 0 },
+      output: { text: `${host ? "Host 1–2" : "This browser's audio"}: ${name("lead")} on the ribbons, ${name("pad")} on the pads${sounding() ? "" : " (touch to start)"}${mpeOut ? " · " + mpeOut + (s.includePads ? ", pads too" : "") : ""}`, open: () => id("midi").click() },
+      clock: "Free: Swoop follows your hands, not a tempo",
+    });
+    const f = id("follow");
+    f.hidden = !env.hostChords;
+    f.setAttribute("aria-pressed", String(!!s.follow));
+    f.textContent = s.follow ? "Following the host's chords" : "Follow the host's chords";
+    if (note) frame.say(note);
+    takeEntries();
   }
+  id("follow").onclick = () => { s.follow = !s.follow; if (!s.follow && live) { live = null; select(index); } save(); status(s.follow ? "Swoop now follows the chords held on its MIDI input. Your pads come back when you turn this off." : "Swoop follows its own chart again."); };
+
+  // Continue with…: a take is MPE with its chords as markers, which Practice and Menagerie read.
+  function takeEntries() {
+    if (!take) { frame.setContinue([]); return; }
+    const item = () => ({ from: "swoop", kind: "midi", name: `Swoop take (${takeSeconds.toFixed(1)} s)`, detail: S.chartText(chords), filename: takeName(), mime: "audio/midi", bytes: take });
+    const saveFile = (name, _mime, bytes) => env.saveBytes?.(name, bytes);
+    frame.setContinue([
+      { label: "Practise over this take in Practice", note: "Its notes and chords, as MIDI", shellLabel: "Save the take for Practice…", run: () => offer("practice", item(), { saveFile, shell: env.out === "host" }) },
+      { label: "Play this take in Menagerie", note: "With any of its sounds, bends and all", shellLabel: "Save the take for Menagerie…", run: () => offer("menagerie", item(), { saveFile, shell: env.out === "host" }) },
+    ]);
+  }
+  const takeName = () => `Swoop-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-")}.mid`;
 
   // ── Recording a take ─────────────────────────────────────────────────────
   id("record").onclick = () => {
     panic();
+    const btn = id("record");
     if (rec) {
+      takeSeconds = (performance.now() - rec.start) / 1000;
       take = S.smf(rec.events); rec = null;
-      id("record").textContent = "● Record"; id("record").classList.remove("rec"); id("record").setAttribute("aria-pressed", "false");
-      id("get").hidden = false; status(`Kept a take of ${(take.length / 1024).toFixed(1)} KB in this page: MPE, with the chords as markers. Save it before you record another.`);
+      btn.textContent = "● Record a take"; btn.classList.remove("rec"); btn.setAttribute("aria-pressed", "false");
+      id("get").hidden = false;
+      status();
+      frame.confirm(`Kept a take of ${takeSeconds.toFixed(1)} s in this page · MPE, the chords as markers · export it before you record another`, [{ label: "Export as MIDI…", run: () => id("get").click() }]);
       return;
     }
     rec = { start: performance.now(), events: [] };
     start().then(() => mpe.setup("lead"));
-    id("record").textContent = "■ Finish the take"; id("record").classList.add("rec"); id("record").setAttribute("aria-pressed", "true");
+    btn.textContent = "■ Finish the take"; btn.classList.add("rec"); btn.setAttribute("aria-pressed", "true");
+    frame.say("Recording a take: play, then Finish the take.");
   };
-  id("get").onclick = () => { if (take) env.saveBytes?.(`Swoop-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-")}.mid`, take); };
+  id("get").onclick = () => {
+    if (!take) return;
+    const name = takeName();
+    env.saveBytes?.(name, take);
+    frame.confirm(`Exported the take as ${name} · ${env.out === "host" ? "where you chose to save it" : "in your downloads"}`);
+  };
 
   // ── Settings ────────────────────────────────────────────────────────────
   const fillSounds = (sel, part) => {
@@ -386,7 +418,8 @@ export function startPage(env = {}) {
     const apply = (val) => {
       if (live) { if (val == null) delete live.edits[key]; else live.edits[key] = val; }
       else { if (val == null) delete c.edits[key]; else c.edits[key] = val; }
-      save(); select(index); dialog.close();
+      changed = true; save(); select(index); dialog.close();
+      frame.confirm(`Applied ${val == null ? "the suggestion" : "set " + val} to ${laneTitle(k)} over ${c.symbol}`);
     };
     id("reset").onclick = () => apply(null);
     id("apply").onclick = () => apply(m);
@@ -413,7 +446,7 @@ export function startPage(env = {}) {
         warn.textContent = "";
       } catch (err) { warn.textContent = err.message; }
     };
-    id("go").onclick = () => { try { loadChart(area.value); dialog.close(); } catch (err) { warn.textContent = err.message; } };
+    id("go").onclick = () => { try { const before = S.chartText(chords); loadChart(area.value); changed = true; dialog.close(); frame.confirm(`Now playing ${chords.length} pads: ${S.chartText(chords)}`, [{ label: "Undo", run: () => { loadChart(before); status(); } }]); } catch (err) { warn.textContent = err.message; } };
   };
 
   id("midi").onclick = () => {
@@ -482,10 +515,25 @@ export function startPage(env = {}) {
     releasePad(); select(index);
   }
 
+  // A copy another piece left for Swoop (Continue with… on the site): its chord markers become the pads.
+  async function arrive() {
+    const got = env.out === "host" ? null : receive("swoop");
+    if (!got) return;
+    try {
+      const bytes = new Uint8Array(await got.file.arrayBuffer());
+      const { chords: found, skipped } = S.chordsFromMarkers(S.markersFromSmf(bytes));
+      if (!found.length) { frame.arrival(`From ${got.fromName}: ${got.name}. It has no chord markers for Swoop to follow; nothing changed here.`); return; }
+      const before = S.chartText(chords);
+      loadChart(S.chartText(found)); changed = true;
+      frame.arrival(`From ${got.fromName}: ${got.name} · ${found.length} pads${skipped ? `, ${skipped} other markers left out` : ""}`, [{ label: "Undo", run: () => { loadChart(before); status(); } }]);
+    } catch (err) { frame.arrival(`From ${got.fromName}: ${got.name}. Swoop couldn't read it (${err.message}); nothing changed here.`); }
+  }
+
   // phones and tablets: sound starts on the first touch
   window.addEventListener("touchstart", () => start(), { passive: true, once: true });
   try { loadChart(s.chart, s.edits); } catch { loadChart(DEFAULTS.chart); }
-  return { restore, heard, state: () => ({ ...snapshot(), index, live: live?.symbol ?? null, held: held.size, sounding: sounding(), setupSent }), start, select: (i) => { live = null; select(i); soundPad(); }, panic };
+  arrive();
+  return { frame, restore, heard, state: () => ({ ...snapshot(), index, live: live?.symbol ?? null, held: held.size, sounding: sounding(), setupSent }), start, select: (i) => { live = null; select(i); soundPad(); }, panic };
 }
 
 function readStore(store) {

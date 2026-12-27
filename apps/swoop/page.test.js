@@ -36,7 +36,7 @@ function rig(extra = {}) {
   };
   return { env, posted, sent, kept, levels, store };
 }
-beforeEach(() => { document.body.innerHTML = body; });
+beforeEach(() => { document.head.innerHTML = ""; document.body.innerHTML = body; });
 
 describe("Swoop's page", () => {
   it("shows a pad for each chord and four ribbons with the suite's sets", () => {
@@ -97,7 +97,7 @@ describe("Swoop's page", () => {
     await tick(200);
     expect(r.kept.at(-1).edits[0].penta).toBe(2193);
     // a new page from the same store finds it again
-    document.body.innerHTML = body;
+    document.head.innerHTML = ""; document.body.innerHTML = body;
     const again = startPage(r.env);
     expect(again.state().edits[0].penta).toBe(2193);
   });
@@ -107,12 +107,41 @@ describe("Swoop's page", () => {
     const page = startPage(r.env);
     page.heard({ mask: (1 << 7) | (1 << 11) | (1 << 2) | (1 << 5), bass: 7 });
     expect(page.state().live).toBeNull();                                   // not until asked
-    [...document.querySelectorAll("#status button")].find((b) => /Follow/.test(b.textContent)).click();
+    expect(id("follow").hidden).toBe(false);
+    id("follow").click();
     page.heard({ mask: (1 << 7) | (1 << 11) | (1 << 2) | (1 << 5), bass: 7 });
     expect(page.state().live).toBe("G7");
     expect($("nav .host").textContent).toContain("G7");
-    expect(id("status").textContent).toContain("host's track");
+    expect(document.querySelector(".mtf-status").textContent).toContain("host's track");
+    expect(document.querySelector(".mtf-cur-label").textContent).toContain("G7");
     expect(document.querySelectorAll("article .head")[3].textContent).toContain("→ Cmaj7");
+  });
+
+  it("sits in the suite's frame: its name, the chart, where sound goes, a take kept and handed on", async () => {
+    const saved = [];
+    const r = rig({ saveBytes: (n, b) => saved.push([n, b]) });
+    const page = startPage(r.env);
+    expect(document.querySelector(".mtf-head h1").textContent).toBe("Swoop");
+    expect(document.querySelector(".mtf-head .k").textContent).toBe("Ribbon instrument · Play");
+    expect(document.querySelector(".mtf-slot #chart")).not.toBeNull();
+    expect(document.querySelector(".mtf-cur-label").textContent).toBe("Dm7 | G7 | Cmaj7 | A7");
+    expect(document.querySelector(".mtf-status").textContent).toContain("Host 1–2");
+    id("record").click();
+    const surface = document.querySelectorAll(".surface")[1];
+    surface.dispatchEvent(new KeyboardEvent("keydown", { key: " ", bubbles: true }));
+    await tick(40);
+    surface.dispatchEvent(new KeyboardEvent("keyup", { key: " ", bubbles: true }));
+    id("record").click();
+    expect(document.querySelector(".mtf-msg").textContent).toMatch(/Kept a take of/);
+    expect(document.querySelector(".mtf-cont").hidden).toBe(false);
+    document.querySelector(".mtf-cont .es-btn").click();
+    const first = document.querySelector(".mtf-menu button");
+    expect(first.textContent).toContain("Save the take for Practice");   // a plugin saves a file for the other piece
+    first.click();
+    await tick(10);
+    expect(saved[0][0]).toMatch(/^Swoop-.*\.mid$/);
+    expect(String.fromCharCode(...saved[0][1].slice(0, 4))).toBe("MThd");
+    page.panic();
   });
 
   it("reads a chart's chords from a MIDI file's markers", async () => {
