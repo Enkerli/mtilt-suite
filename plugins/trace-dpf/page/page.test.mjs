@@ -43,6 +43,13 @@ describe("Trace's page in the plugin", () => {
     expect($("chooseSound").hidden).toBe(false);
     expect(statusRow()).toEqual(["InputThe track · press Record the track", "OutputPasses audio through", "ClockHost"]);
   });
+  it("shows the input level the plug-in measures beside Input", () => {
+    window.__ENKERLI__.receive("traceLevel", { peak: -18.2, rms: -26 });
+    expect(statusRow()).toEqual(["InputThe track · press Record the track", "Level−18 dB", "OutputPasses audio through", "ClockHost"]);
+    expect(document.querySelector(".mtf-status [role=meter]").getAttribute("aria-valuetext")).toBe("peak −18 dB");
+    window.__ENKERLI__.receive("traceLevel", { peak: -100, rms: -100 });
+    expect(statusRow()[1]).toBe("Levelsilent");
+  });
   it("takes back the track the plug-in holds, says how long it is, and traces it", async () => {
     window.__ENKERLI__.receive("traceSession", { curve: "", takeSeconds: 2 });
     expect(statusRow()[0]).toBe("InputThe track · 2.0 s recorded");
@@ -51,21 +58,34 @@ describe("Trace's page in the plugin", () => {
     expect(document.querySelector(".mtf-cur-detail").textContent).toMatch(/^2\.0 s · 2 phrases$/);
     expect(wire().some((m) => m.id === "traceRemember")).toBe(true);
   }, 40000);
-  it("Continue with… saves an MPE MIDI file for Menagerie through the shell's dialog", async () => {
+  it("Continue with… keeps an MPE MIDI copy in the suite library for Menagerie (decision 16)", async () => {
     document.querySelector(".mtf-cont > button").click();
     const items = [...document.querySelectorAll(".mtf-menu button")];
-    expect(items.map((b) => b.firstChild.textContent)).toEqual(["Save MIDI for Menagerie…", "Save MIDI for Practice…"]);
+    expect(items.map((b) => b.firstChild.textContent)).toEqual(["Keep for Menagerie", "Keep for Practice"]);
     items[0].click();
-    await until(() => wire().some((m) => m.id === "enkerliSaveFile"));
-    const save = wire().find((m) => m.id === "enkerliSaveFile").payload;
-    expect(save.name).toBe("track.mid");
-    expect(String.fromCharCode(...b64ToBytes(save.b64).slice(0, 4))).toBe("MThd");
-    expect(document.querySelector(".mtf-msg").textContent).toBe("Saved The track as track.mid · open it in Menagerie");
+    await until(() => wire().some((m) => m.id === "enkerliLibrarySave"));
+    const save = wire().find((m) => m.id === "enkerliLibrarySave").payload;
+    const item = JSON.parse(save.text);
+    expect(item).toMatchObject({ format: "mtilt-handoff", app: "trace", facets: { handoffTo: "menagerie", carries: "midi", localOnly: true } });
+    expect(item.payload.filename).toBe("track.mid");
+    expect(String.fromCharCode(...b64ToBytes(item.payload.b64).slice(0, 4))).toBe("MThd");
+    window.__ENKERLI__.receive("enkerliLibrarySaved", { file: save.file, ok: true });
+    await until(() => /^Kept/.test(document.querySelector(".mtf-msg").textContent));
+    expect(document.querySelector(".mtf-msg").textContent).toBe("Kept The track in the library for Menagerie · Menagerie offers it when it next opens");
   });
   it("exports through save dialogs, and says so", () => {
     expect($("saveCsv").textContent).toBe("Export CSV…");
     $("saveCsv").click();
     expect(wire().at(-1)).toMatchObject({ id: "enkerliSaveFile", payload: { name: "track.trace.csv" } });
     expect(document.querySelector(".mtf-msg").textContent).toMatch(/^track\.trace\.csv · CSV, sampled values \(whole line, 2\.0 s\) · choose where to keep it in the save dialog$/);
+  });
+  it("keeps what Play sounds with the host's project, and opens on what the project kept", () => {
+    const kept = () => JSON.parse(wire().filter((m) => m.id === "traceRemember").at(-1).payload.state);
+    expect(kept().hear).toBe("both");
+    $("what").querySelector('[data-what="trace"]').click();
+    expect(kept().hear).toBe("trace");
+    expect(kept().curve).toBeTruthy();
+    window.__ENKERLI__.receive("traceSession", { curve: JSON.stringify({ hear: "sound" }), takeSeconds: 0 });
+    expect($("what").querySelector('[aria-checked="true"]').dataset.what).toBe("sound");
   });
 });

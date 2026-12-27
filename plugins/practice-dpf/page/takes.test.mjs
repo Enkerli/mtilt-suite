@@ -56,8 +56,8 @@ describe("a practice kept as a take", () => {
     expect(plan.files.map((f) => f.name)).toEqual([`${plan.folder}.mid`, `${plan.folder}.json`]);
     const item = JSON.parse(plan.itemText);
     expect(item.format).toBe("mtilt-take");
-    expect(item.app).toBe("practice");
-    expect(item.facets).toMatchObject({ piece: "practice", localOnly: true });
+    expect(item.app).toBe("practise");
+    expect(item.facets).toMatchObject({ piece: "practise", localOnly: true });
     expect(item.payload.take.lanes.map((l) => l.name)).toEqual(["the line", "you", "the replies"]);
     // and the Take Player reads it back as a take of Practice's
     expect(takeChoices([{ name: "p.json", text: plan.itemText }])[0].detail).toContain("Practice");

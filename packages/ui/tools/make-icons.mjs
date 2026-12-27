@@ -179,7 +179,7 @@ ${dot(790, 316, 92, RAISED, ACCENT.expr, 30)}
 ${dot(788, 708, 30, INK)}
   </g>`),
 
-  // Menagerie (working name) — a menagerie: four tiles, four kinds of sound (sine, saw, square, a struck
+  // Menagerie — a menagerie: four tiles, four kinds of sound (sine, saw, square, a struck
   // decay), one in the accent. Alex picked B, *four tiles*, of three drafts (2026-12-23); A and C stay in tools/icon-drafts/.
   menagerie: tile(`
   <g stroke="${INK}" stroke-width="14">
@@ -192,14 +192,14 @@ ${dot(788, 708, 30, INK)}
   <path d="M 568 424 L 660 304 L 660 424 L 752 304" fill="none" stroke="${INK}" stroke-width="20" stroke-linecap="round" stroke-linejoin="round"/>
   <path d="M 272 720 L 272 600 L 364 600 L 364 720 L 456 720 L 456 600" fill="none" stroke="${INK}" stroke-width="20" stroke-linecap="round" stroke-linejoin="round"/>
   <path d="M 568 660 C 590 580 606 580 622 660 C 638 720 650 720 662 660 C 674 620 684 620 694 660 C 704 690 714 690 724 660 L 752 660" fill="none" stroke="${RAISED}" stroke-width="20" stroke-linecap="round"/>`),
-  // Trace (working name) — not snapped: the steps a quantizer would draw, faint, and the line as it was
+  // Trace — not snapped: the steps a quantizer would draw, faint, and the line as it was
   // really played weaving through them, the pen at its tip in the bend accent. Alex picked C of three (2026-12-23).
   trace: tile(`
   <path d="M 176 668 L 336 668 L 336 572 L 512 572 L 512 428 L 688 428 L 688 380 L 848 380" fill="none" stroke="#cfc7b8" stroke-width="18" stroke-linecap="round" stroke-linejoin="round"/>
   <path d="M 176 700 C 260 700 280 640 336 620 C 392 600 440 600 480 560 C 520 520 540 440 600 420 C 640 406 652 446 680 446 C 708 446 716 362 744 362 C 772 362 780 420 808 420 C 830 420 838 392 848 390" fill="none" stroke="${INK}" stroke-width="30" stroke-linecap="round" stroke-linejoin="round"/>
 ${dot(848, 390, 40, ACCENT.bend, INK, 16)}`),
 
-  // Practice (working name) — round and round: one turn yours (ink), one the partner's (the accent, the reply's
+  // Practice — round and round: one turn yours (ink), one the partner's (the accent, the reply's
   // purple in the panel), each ending where the other starts. Alex picked C of three drafts (2026-12-24); A and B
   // stay in tools/icon-drafts/.
   practice: tile(`
@@ -218,6 +218,21 @@ ${dot(484, 792, 40, ACCENT.slide)}`),
   <path d="M 300 640 C 360 580 400 580 452 640 C 504 700 544 700 596 640 C 648 580 688 580 724 630" fill="none" stroke="${ACCENT.pressure}" stroke-width="34" stroke-linecap="round"/>
 ${dot(480, 500, 30, ACCENT.pressure)}
 ${dot(552, 440, 22, RAISED)}`),
+  // Swoop (2026-12-27) — three ribbons sweeping up, Alex's own drawing (Swoop 0.2's 44-pixel bar icon, scaled
+  // onto the suite's tile). Two versions, as he asked. The light one is Swoop's icon (Alex, 2026-12-27, E24): the
+  // suite's paper tile, his three hues deepened to hold ≥3:1 on paper, used for the app, the plugin, the site and
+  // the frame. The dark one is his, kept beside it: the ink tile and his three pastel hues (swoop-dark.svg).
+  swoop: tile(`
+  <path d="M 196 557 C 489 557 467 219 805 219" fill="none" stroke="#c4513b" stroke-width="90" stroke-linecap="round"/>
+  <path d="M 196 715 C 489 715 467 377 805 377" fill="none" stroke="#55861b" stroke-width="90" stroke-linecap="round"/>
+  <path d="M 196 873 C 489 873 467 535 805 535" fill="none" stroke="#6a5cd3" stroke-width="90" stroke-linecap="round"/>`),
+  "swoop-dark": `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <rect x="16" y="16" width="992" height="992" rx="208" fill="#202329"/>
+  <path d="M 196 557 C 489 557 467 219 805 219" fill="none" stroke="#ffc0ab" stroke-width="90" stroke-linecap="round"/>
+  <path d="M 196 715 C 489 715 467 377 805 377" fill="none" stroke="#dfff81" stroke-width="90" stroke-linecap="round"/>
+  <path d="M 196 873 C 489 873 467 535 805 535" fill="none" stroke="#ada6ff" stroke-width="90" stroke-linecap="round"/>
+</svg>
+`,
 
   // Style gallery — the palette itself.
   "style-gallery": tile(`

@@ -433,11 +433,68 @@ describe("the turn, always in view beside Start", () => {
     $("start").click(); look();
     expect(said.at(-1)).toBe("Stopped");
     $("announceTurns").checked = false; $("announceTurns").dispatchEvent(new Event("change"));
+    $("speakTurns").checked = false; $("speakTurns").dispatchEvent(new Event("change"));   // no voice here: said aloud would reach the screen reader
     $("turn-say").textContent = "";
     $("start").click();
     for (let t = 9; t < 9 + T0 + 5; t += 0.1) at(t);
     expect($("turn-say").textContent).toBe("");                   // nothing announced…
     expect(turn()).toMatch(/^(Listen|Your turn)/);                 // …while the words beside Start still follow
+  });
+
+  it("says each turn aloud by default, from a switch labelled for a screen reader", () => {
+    const spoken = [];
+    globalThis.SpeechSynthesisUtterance = class { constructor(t) { this.text = t; } };
+    globalThis.speechSynthesis = { speak: (u) => spoken.push(u.text), cancel() {} };
+    try {
+      root.remove(); root = document.createElement("div"); document.body.append(root);
+      panel = mountPractice(root, { store: { getItem: () => null, setItem() {} } });
+      const sw = $("speakTurns");
+      expect(sw.checked).toBe(true);                                // on by default
+      expect(sw.getAttribute("role")).toBe("switch");
+      expect(sw.closest("label").textContent).toBe("Say each turn aloud");
+      expect(sw.closest("#pr-transport")).not.toBe(null);           // beside Start, not tucked away
+      expect(document.getElementById(sw.getAttribute("aria-describedby")).textContent).toMatch(/^Said aloud: the computer's voice says Listen, Your turn or Reply/);
+      trade(2);
+      $("start").click();
+      for (let t = 0.5; t < T0 + 7.5; t += 0.1) at(t);
+      expect(spoken).toEqual(["Count in", "Listen", "Your turn"]); // once per phase, in plain words
+      expect($("turn-say").textContent).toBe("Your turn · bar 1 of 2");   // and the screen reader still hears it
+      $("start").click();
+      expect(spoken.at(-1)).toBe("Stopped");
+      sw.checked = false; sw.dispatchEvent(new Event("change"));
+      const before = spoken.length;
+      $("start").click();
+      for (let t = 9; t < 9 + T0 + 5; t += 0.1) at(t);
+      expect(spoken.length).toBe(before);                           // off: silent
+    } finally { delete globalThis.speechSynthesis; delete globalThis.SpeechSynthesisUtterance; }
+  });
+
+  it("keeps a musicker's own choice to stay quiet, but turns the old default on", () => {
+    const mount = (kept) => {
+      root.remove(); root = document.createElement("div"); document.body.append(root);
+      const m = new Map([["tp-practice", JSON.stringify(kept)]]);
+      panel = mountPractice(root, { store: { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, v) } });
+    };
+    mount({ speakTurns: false });                                    // kept when off was only the default
+    expect($("speakTurns").checked).toBe(true);
+    mount({ speakTurns: false, speakChosen: true });                 // turned off by the musicker
+    expect($("speakTurns").checked).toBe(false);
+  });
+
+  it("with no voice (a plugin window), falls back to the screen reader and says so", () => {
+    expect(globalThis.speechSynthesis).toBe(undefined);
+    expect($("speak-note").textContent).toBe("This window has no voice to speak with, so each turn goes to a screen reader instead, and shows beside Start.");
+    $("announceTurns").checked = false; $("announceTurns").dispatchEvent(new Event("change"));
+    trade(2);
+    $("start").click();
+    for (let t = 0.5; t < T0 + 0.5; t += 0.1) at(t);
+    expect($("turn-say").textContent).toBe("Listen · 2 bars left");  // said aloud is on, so the screen reader hears it
+    $("start").click();
+    $("speakTurns").checked = false; $("speakTurns").dispatchEvent(new Event("change"));
+    $("turn-say").textContent = "";
+    $("start").click();
+    for (let t = 9; t < 9 + T0 + 0.5; t += 0.1) at(t);
+    expect($("turn-say").textContent).toBe("");                     // both off: nothing told
   });
 
   it("pulses on each beat, ringed on the first of the bar", () => {
@@ -499,9 +556,73 @@ describe("my additions, by keys", () => {
     expect(panel.state().additions).toEqual([]);
   });
 
-  it("hides the additions while trading phrases", () => {
+  it("lists the additions while trading phrases too: the notes of a turn that aren't in the line", () => {
+    $("bpm").value = "120"; $("bpm").dispatchEvent(new Event("input"));
     $("exchange").checked = true; $("exchange").dispatchEvent(new Event("change"));
-    expect(root.querySelector("#pr-adds").hidden).toBe(true);
+    $("phraseBars").value = "1"; $("phraseBars").dispatchEvent(new Event("change"));
+    $("lean").value = "0"; $("lean").dispatchEvent(new Event("input"));
+    expect(root.querySelector("#pr-adds").hidden).toBe(false);
+    expect($("add-empty").textContent).toMatch(/after each turn/);
+    const T0 = 0.15 + 2, bar = (k) => T0 + k * 2;
+    $("start").click();
+    for (let t = 0; t < bar(1); t += 0.05) at(t);                    // the call: E4, G4, C5
+    for (const [beat, pitch] of [[0, 64], [1, 67], [2, 72], [3, 74]]) { at(bar(1) + beat * 0.5); send(0x90, pitch, 90); at(bar(1) + beat * 0.5 + 0.3); send(0x80, pitch, 0); }
+    for (let t = bar(1) + 1.8; t < bar(2) + 0.1; t += 0.05) at(t); // the turn ends: the reply, and the list
+    const rows = [...root.querySelectorAll("#pr-add-list li")];
+    expect(rows.map((r) => [r.querySelector("b").textContent, r.querySelector("span").textContent])).toEqual([["D5", "beat 4 of bar 1"]]);
+    expect($("keep-mine").disabled).toBe(false);
+    rows[0].querySelector("[data-act=add]").click();                 // added to the line, while the trading goes on
+    expect(panel.state().line.notes.some((n) => n.pitch === 74 && n.start === 3)).toBe(true);
+    expect(panel.state().running).toBe(true);
+    expect(root.querySelectorAll("#pr-add-list li").length).toBe(0);
+    $("undo").click();
+    expect(panel.state().line.notes.some((n) => n.pitch === 74)).toBe(false);
+    $("along").checked = true; $("along").dispatchEvent(new Event("change"));   // the other way of playing starts afresh
+    expect(panel.state().additions).toEqual([]);
+  });
+
+  it("adds a ◆ tapped on the roll, and the list follows", () => {
+    $("bpm").value = "120"; $("bpm").dispatchEvent(new Event("input"));
+    $("start").click();
+    const line = panel.state().line;
+    playPass([...line.notes, { start: 3, len: 0.5, pitch: 74 }], 0, line);
+    expect(root.querySelectorAll("#pr-add-list li").length).toBe(1);
+    const g = $("grid");
+    g.getBoundingClientRect = () => ({ left: 0, top: 0, width: 600, height: 260 });
+    // the grid's own geometry (600 × 260 in jsdom): find the ◆ where draw() put it
+    const rows = (() => { const ps = [...line.notes.map((n) => n.pitch), 74]; let lo = Math.min(...ps) - 2, hi = Math.max(...ps) + 2; while (hi - lo < 12) { lo--; hi++; } return { lo, hi }; })();
+    const n = rows.hi - rows.lo + 1, rh = (260 - 20 - 4) / n, x = 36 + (3 / 16) * (600 - 36 - 6) + 4, y = 20 + (rows.hi - 74) * rh + rh / 2;
+    g.dispatchEvent(new MouseEvent("click", { clientX: x, clientY: y, bubbles: true }));
+    expect(panel.state().line.notes.some((n2) => n2.pitch === 74 && n2.start === 3)).toBe(true);
+    expect(root.querySelectorAll("#pr-add-list li").length).toBe(0);
+  });
+});
+
+describe("settings in collapsible sections", () => {
+  it("puts every group of settings in a section that opens and closes, with no tabs", () => {
+    const sections = [...root.querySelectorAll(".pr > details")];
+    expect(sections.map((d) => d.id)).toEqual(["pr-mode-set", "pr-guides", "pr-show", "pr-feel", "pr-relay", "pr-timing"]);
+    for (const d of sections) expect(d.firstElementChild.tagName).toBe("SUMMARY");   // the heading is the control: Enter or Space
+    expect(root.querySelector("[role=tablist], [role=tab]")).toBe(null);
+    expect($("mode-set").open).toBe(true);                         // the way of playing's own settings, open to begin with
+    expect($("guides").open).toBe(false);
+    expect($("mode-set").querySelector("summary").textContent).toBe("Play-along settings");
+    expect($("mode-set").contains($("hearLine"))).toBe(true);
+    $("exchange").checked = true; $("exchange").dispatchEvent(new Event("change"));
+    expect($("mode-set").querySelector("summary").textContent).toBe("Trading settings");
+    expect($("mode-set").contains($("keepTrading"))).toBe(true);
+  });
+
+  it("keeps each section open or closed as the musicker left it", () => {
+    const m = new Map(), store = { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, v) };
+    const mount = () => { root.remove(); root = document.createElement("div"); document.body.append(root); panel = mountPractice(root, { store }); };
+    mount();
+    $("mode-set").open = false; $("mode-set").dispatchEvent(new Event("toggle"));
+    $("timing").open = true; $("timing").dispatchEvent(new Event("toggle"));
+    mount();
+    expect($("mode-set").open).toBe(false);
+    expect($("timing").open).toBe(true);
+    expect($("guides").open).toBe(false);
   });
 });
 
@@ -519,7 +640,7 @@ describe("before Start", () => {
     expect(root.querySelector("#pr-keys-hint").hidden).toBe(true);
   });
 
-  it("previews an imported take four bars at a time, and moves the window", () => {
+  it("starts an imported take's line from the bar typed in From bar, bounded by the take", () => {
     root.remove();
     root = document.createElement("div");
     document.body.append(root);
@@ -527,15 +648,37 @@ describe("before Start", () => {
     const notes = Array.from({ length: 12 }, (_, i) => ({ t: i * 2, end: i * 2 + 0.5, n: 60 + i, vel: 90 }));
     panel = mountPractice(root, { store: { getItem: () => null, setItem() {} }, getTake: () => ({ title: "Twelve", midi: { notes, bpm: 120, meter: { numerator: 4 } } }) });
     panel.useTake();
-    expect($("window-text").textContent).toBe("Bars 1–4 of 12");
-    expect($("bars-back").disabled).toBe(true);
+    const field = $("from-bar");
+    expect(field.type).toBe("number");
+    expect(field.closest("label").textContent).toBe("From bar");
+    expect([field.min, field.max, field.value]).toEqual(["1", "12", "1"]);
+    expect($("window-text").textContent).toBe("of 12 · bars 1–4 make the line");
+    expect(field.getAttribute("aria-describedby")).toBe("pr-window-text");
     expect(panel.state().line.notes.map((n) => n.pitch)).toEqual([60, 61, 62, 63]);
-    $("bars-on").click();
-    expect($("window-text").textContent).toBe("Bars 5–8 of 12");
-    expect(panel.state().line.notes.map((n) => n.pitch)).toEqual([64, 65, 66, 67]);
-    expect($("say").textContent).toBe("Bars 5 to 8 of Twelve are the line now.");
-    panel.takeBarsFrom(11);                                          // past the end: the last four
-    expect($("window-text").textContent).toBe("Bars 9–12 of 12");
+    const type = (v) => { field.value = v; field.dispatchEvent(new Event("change")); };
+    type("6");                                                       // any bar, not only steps of four
+    expect(panel.state().line.notes.map((n) => n.pitch)).toEqual([65, 66, 67, 68]);
+    expect($("window-text").textContent).toBe("of 12 · bars 6–9 make the line");
+    expect($("say").textContent).toBe("Bars 6–9 of Twelve are the line now.");
+    type("11");                                                      // near the end: the bars that are left
+    expect(panel.state().line.notes.map((n) => n.pitch)).toEqual([70, 71]);
+    expect(panel.state().line.bars).toBe(2);
+    expect($("say").textContent).toBe("Bars 11–12 of Twelve are the line now.");
+    type("40");                                                      // past the end: the last bar
+    expect(field.value).toBe("12");
+    expect($("say").textContent).toBe("Bar 12 of Twelve is the line now.");
+    type("0");                                                       // before the start: the first
+    expect(field.value).toBe("1");
+    field.value = "3";
+    field.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));   // Enter takes it too
+    expect(panel.state().takeWindow).toEqual({ from: 2, total: 12, bars: 4 });
+    $("bars-on").click();                                            // the steps of four move the same field
+    expect(field.value).toBe("7");
+    $("bars-back").click(); $("bars-back").click();
+    expect(field.value).toBe("1");
+    expect($("bars-back").disabled).toBe(true);
+    panel.takeBarsFrom(9);
+    expect(field.value).toBe("9");
     expect($("bars-on").disabled).toBe(true);
     $("start").click();                                              // the window is hidden for a starter
     $("source").value = "bass"; $("source").dispatchEvent(new Event("change"));

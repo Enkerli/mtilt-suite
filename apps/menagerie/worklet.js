@@ -10,10 +10,11 @@ import { playFor, normalizePlay, normalizeRig } from "../../packages/menagerie/s
 class MenagerieVoice extends AudioWorkletProcessor {
   constructor() {
     super();
-    this.host = null; this.morph = null; this.drift = null; this.gain = 1; this.queue = [];
+    this.host = null; this.morph = null; this.drift = null; this.gain = 1; this.level = 1; this.queue = [];
     this.play = normalizePlay(); this.rig = normalizeRig(); this.tuning = null;
     this.port.onmessage = (e) => {
       const m = e.data;
+      if (m.level !== undefined) this.level = m.level <= -60 ? 0 : 10 ** (m.level / 20);   // the output, after the sound's trim
       if (m.rig) { this.rig = normalizeRig(m.rig, this.rig); for (const p of this.players()) p.setRig(this.rig); }
       if (m.tuning !== undefined) { this.tuning = m.tuning?.pitches ?? null; for (const p of this.players()) p.setTuning(this.tuning); }
       if (m.preset) {
@@ -73,7 +74,7 @@ class MenagerieVoice extends AudioWorkletProcessor {
     }
     if (pos < L.length) render(pos, L.length);
     if (this.drift && this.host && !this.morph) this.host.setParams(this.drift.step(L.length / sampleRate));
-    for (let i = 0; i < L.length; i++) { const v = L[i] * 0.5 * this.gain; L[i] = v / Math.sqrt(1 + v * v); }
+    for (let i = 0; i < L.length; i++) { const v = L[i] * 0.5 * this.gain * this.level; L[i] = v / Math.sqrt(1 + v * v); }
     for (let c = 1; c < out.length; c++) out[c].set(L);
     return true;
   }

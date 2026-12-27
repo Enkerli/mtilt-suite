@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: CC0-1.0
 // Trace's editor parts without a page: pitches as typed, passages checked, phrases, the cursor's words, a cut passage.
 import { describe, it, expect } from "vitest";
-import { parsePitch, checkPassage, phrasesOf, phraseWords, cursorWords, sliceCurve, nearGrid, hintWords, MIN_PASSAGE } from "./editor.mjs";
+import { parsePitch, checkPassage, phrasesOf, phraseWords, cursorWords, sliceCurve, nearGrid, hintWords, MIN_PASSAGE,
+  linePitchClasses, parsePitchClasses, pitchClassWords, nearestInSet, nearSet, cursorStep, stepWords } from "./editor.mjs";
 
 // a small curve: 4 ms hop, A4 for 0.2 s, silence for 0.1 s, then a glide from C5 up 100 cents for 0.2 s
 function curve() {
@@ -76,5 +77,60 @@ describe("phrases and the cursor", () => {
     expect(nearGrid(c)).toBeGreaterThan(0.5);
     expect(hintWords({ t0: 0.58, t1: 1.15, octave: -1 })).toBe("0.58–1.15 s: an octave lower");
     expect(hintWords({ t0: 0, t1: 1, midi: 69 })).toBe("0.00–1.00 s: at A4 (440.0 Hz)");
+  });
+});
+
+describe("the set's pitch classes, the reference", () => {
+  it("are the classes the line dwells on, from the one it dwells on most", () => {
+    const c = curve(); // A4 for 0.2 s, then a glide from C5 to C♯5
+    expect(linePitchClasses(c)).toEqual([9, 0, 1]);
+    expect(pitchClassWords(linePitchClasses(c))).toBe("A C C♯");
+    expect(linePitchClasses(c, { minShare: 0.5 })).toEqual([9]);
+    expect(linePitchClasses({ hz: new Float32Array(10) })).toEqual([]);
+  });
+  it("leave out a class the line only passes through", () => {
+    // 1 s on D4, 1 s on F♯4, a 20 ms grace note on E4
+    const hz = [...Array(250).fill(293.66), ...Array(5).fill(329.63), ...Array(250).fill(369.99)];
+    expect(linePitchClasses({ hz: Float32Array.from(hz) })).toEqual([2, 6]);
+  });
+  it("are typed as note names", () => {
+    expect(parsePitchClasses("D E F# A B")).toEqual([2, 4, 6, 9, 11]);
+    expect(parsePitchClasses("c, eb, g, C")).toEqual([0, 3, 7]);
+    expect(parsePitchClasses("B♭ b♭ Cb")).toEqual([10, 11]);
+    for (const s of ["", "H", "C4", "do ré"]) expect(parsePitchClasses(s), s).toBe(null);
+  });
+  it("give the cursor the nearest note of the set, and a reading", () => {
+    const c = curve();
+    expect(nearestInSet(61.4, [0, 2, 4])).toBe(62);
+    expect(nearestInSet(61.4, [])).toBe(null);
+    expect(cursorWords(c, 0.1, { kind: "set", pcs: [9, 0] })).toBe("0.100 s · 440.00 Hz · A4 exactly, nearest in the set");
+    expect(cursorWords(c, 0.1, { kind: "set", pcs: [7, 11] })).toBe("0.100 s · 440.00 Hz · G4 +200 cents, nearest in the set");
+    expect(cursorWords(c, 0.1, { kind: "set", pcs: [] })).toBe("0.100 s · 440.00 Hz");
+    expect(nearSet(c, [9])).toBeCloseTo(0.5, 1);
+    expect(nearSet(c, [9, 0, 1])).toBeGreaterThan(nearSet(c, [9]));
+    expect(nearSet(c, [])).toBe(null);
+  });
+});
+
+describe("the cursor's step follows the zoom", () => {
+  it("is a hundredth of the view, rounded to 1, 2 or 5, Shift ten times that", () => {
+    expect(cursorStep(4.3)).toBe(0.05);
+    expect(cursorStep(4.3, true)).toBe(0.5);
+    expect(cursorStep(1.075)).toBe(0.01);
+    expect(cursorStep(1.075, true)).toBe(0.1);
+    expect(cursorStep(2.15)).toBe(0.02);
+    expect(cursorStep(30)).toBe(0.2);
+    expect(cursorStep(80)).toBe(1);
+  });
+  it("never goes under 1 ms, however far it zooms in", () => {
+    expect(cursorStep(0.05)).toBe(0.001);
+    expect(cursorStep(0.05, true)).toBe(0.01);
+    expect(cursorStep(0)).toBe(0.001);
+    expect(cursorStep(NaN)).toBe(0.001);
+  });
+  it("is said in milliseconds or seconds", () => {
+    expect(stepWords(0.01)).toBe("10 ms");
+    expect(stepWords(0.5)).toBe("500 ms");
+    expect(stepWords(2)).toBe("2 s");
   });
 });

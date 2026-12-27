@@ -52,7 +52,7 @@ export function createShell(bridge, { timeoutMs = 20000 } = {}) {
   };
 
   return {
-    send, on,
+    send, on, ask,
     /** What the host keeps for this page (PracticeCore's store: { key: text }), or {} when no shell answers soon. */
     async session(ms = 1500) {
       try { const p = await ask("practiceHello", null, "practiceSession", () => true, ms); return p.store && typeof p.store === "object" ? p.store : {}; }

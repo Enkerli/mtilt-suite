@@ -33,16 +33,31 @@ const NAMES = ["C", "C♯", "D", "E♭", "E", "F", "F♯", "G", "A♭", "A", "B�
 const SPOKEN = ["C", "C sharp", "D", "E flat", "E", "F", "F sharp", "G", "A flat", "A", "B flat", "B"];
 export const noteName = (n) => NAMES[((Math.round(n) % 12) + 12) % 12] + (Math.floor(Math.round(n) / 12) - 1);
 
-/** A short phrase within the study's range, around the note it heard most: a scale up and back, then a long note. */
-export function phraseFor(study) {
+/**
+ * A short phrase within the study's range, around the note it heard most: a scale up and back, then a long note
+ * (where a learned vibrato shows). With legato (a sustained study, Slur on), the notes overlap and slur into each
+ * other, as a bowed or blown line does.
+ */
+export function phraseFor(study, { legato = false } = {}) {
   const low = study.range.low, high = study.range.high;
   const home = Math.max(low, Math.min(high - 7, representativeZone(study).note));
+  const slur = legato && study.kind === "sustained";
   const notes = [];
   let t = 0.05;
-  for (const d of [0, 2, 4, 5, 7, 4, 2]) { const n = Math.min(high, home + d); notes.push({ t, end: t + 0.34, n, vel: 70 + d * 4 }); t += 0.36; }
-  notes.push({ t, end: t + 1.4, n: home, vel: 96 });
+  for (const [i, d] of [0, 2, 4, 5, 7, 4, 2].entries()) {
+    const n = Math.min(high, home + d);
+    notes.push({ t, end: t + (slur ? 0.38 : 0.34), n, vel: 70 + d * 4, ...(slur ? { legato: i > 0 } : {}) });
+    t += 0.36;
+  }
+  notes.push({ t, end: t + 1.4, n: home, vel: 96, ...(slur ? { legato: true } : {}) });
   return notes;
 }
+
+/** How long Start over stays armed after its first press. */
+export const START_OVER_ARMED_MS = 4000;
+
+/** How the sample study opens: the solo violin, slurred, so its legato and vibrato are heard from the first phrase. */
+export const SAMPLE_SETTINGS = { legato: true };
 
 /** Notes in the suite's shape → MIDI events with times, for the voice's own clock. */
 export function eventsFor(notes) {
@@ -117,15 +132,17 @@ function saveFile(name, type, data) { download(name, data, type); }
 frame.setContinue([
   {
     label: "Play this study in Menagerie", note: "A copy opens there as a study sound; this study stays here",
-    shellLabel: "Save this study for Menagerie…", shellNote: "Saves a study file to open in Menagerie",
+    shellLabel: env.handoffs ? "Keep this study for Menagerie" : "Export this study for Menagerie…",
+    shellNote: env.handoffs ? "Kept in the suite library; Menagerie offers it when it next opens" : "Saves a study file to open in Menagerie",
     unavailable: () => (study ? null : "Open or learn a study first"),
-    run: () => handoff.offer("menagerie", { from: "fieldwork", kind: "fieldwork-study", name: study.name, detail: `${studyDetail()} · ${study.route === "open" ? "open" : "private"}`, filename: `${slug()}.study.json`, mime: "application/json", text: JSON.stringify(studyForExport()) }, { saveFile }),
+    run: () => handoff.offer("menagerie", { from: "fieldwork", kind: "fieldwork-study", name: study.name, detail: `${studyDetail()} · ${study.route === "open" ? "open" : "private"}`, filename: `${slug()}.study.json`, mime: "application/json", text: JSON.stringify(studyForExport()) }, { saveFile, library: env.handoffs ?? null }),
   },
   {
     label: "Make sounds from this study in the Lab", note: "A copy opens there: match it on Menagerie's engines, breed from it",
-    shellLabel: "Save this study for the Lab…", shellNote: "Saves a study file to open in the Lab",
+    shellLabel: env.handoffs ? "Keep this study for the Lab" : "Export this study for the Lab…",
+    shellNote: env.handoffs ? "Kept in the suite library; the Lab offers it when it next opens" : "Saves a study file to open in the Lab",
     unavailable: () => (study ? null : "Open or learn a study first"),
-    run: () => handoff.offer("lab", { from: "fieldwork", kind: "fieldwork-study", name: study.name, detail: `${studyDetail()} · ${study.route === "open" ? "open" : "private"}`, filename: `${slug()}.study.json`, mime: "application/json", text: JSON.stringify(studyForExport()) }, { saveFile }),
+    run: () => handoff.offer("lab", { from: "fieldwork", kind: "fieldwork-study", name: study.name, detail: `${studyDetail()} · ${study.route === "open" ? "open" : "private"}`, filename: `${slug()}.study.json`, mime: "application/json", text: JSON.stringify(studyForExport()) }, { saveFile, library: env.handoffs ?? null }),
   },
   {
     label: "Export the study", note: "A .study.json file, with its route", shellLabel: "Export the study…",
@@ -280,30 +297,38 @@ async function openStudy(json, { kind = "file" } = {}) {
   say(`Opened ${study.name}: ${studyDetail()}. Hear a phrase, or play the keys.`);
   return true;
 }
-async function openSample() { return openStudy(await env.sampleStudy(), { kind: "sample" }); }
+async function openSample() {
+  const ok = await openStudy(await env.sampleStudy(), { kind: "sample" });
+  if (ok) setSettings({ ...(study.controls ?? {}), ...SAMPLE_SETTINGS }, { toVoice: true });
+  return ok;
+}
 $("sample").onclick = () => openSample();
 
-// Start over: the study goes, with Undo (it stays in memory until the page closes), the suite's idiom for a recoverable clear.
-let picked = [];
+// Start over asks twice (Alex's answer E17): the first press arms it ("Press again to start over") for a few seconds,
+// the second clears the study and what it was learned from. Leaving it alone, or moving away, disarms it.
+let picked = [], startOverTimer = null;
+function disarmStartOver() {
+  clearTimeout(startOverTimer); startOverTimer = null;
+  $("startOver").textContent = "Start over"; $("startOver").classList.remove("armed");
+}
 $("startOver").onclick = () => {
   if (!study) { picked = []; say("Nothing to clear: bring a sound to start."); return; }
-  const was = { study, sources, entries, probeWav, probePlanUsed, firstSource, sourceKind, dirty, controls: currentControls(), picked: [...picked] };
+  if (!startOverTimer) {
+    $("startOver").textContent = "Press again to start over"; $("startOver").classList.add("armed");
+    startOverTimer = setTimeout(() => { disarmStartOver(); say("Start over cancelled: nothing was cleared."); }, START_OVER_ARMED_MS);
+    say(`Press Start over again within ${START_OVER_ARMED_MS / 1000} seconds to clear ${study.name}${dirty ? " and its changes not kept" : ""}.`);
+    return;
+  }
+  disarmStartOver();
+  const was = study.name, changes = dirty;
   const idx = studies.findIndex((x) => x.study === study);
-  const entry = idx >= 0 ? studies.splice(idx, 1)[0] : null;
+  if (idx >= 0) studies.splice(idx, 1);
   voice?.post({ stop: true });
   study = null; sources = []; entries = []; probeWav = null; firstSource = null; picked = []; dirty = false;
   fillChooser(); show();
-  frame.confirm(`Cleared ${was.study.name}${was.dirty ? ", with changes not saved" : ""} · bring a sound to start again`, [{
-    label: "Undo", run: () => {
-      if (entry) studies.splice(Math.min(idx, studies.length), 0, entry);
-      ({ sources, entries, probeWav, probePlanUsed, firstSource, sourceKind } = was);
-      picked = was.picked; study = was.study; study.controls = was.controls;
-      setSettings(was.controls, { toVoice: true }); voice?.post({ study });
-      dirty = was.dirty; fillChooser(entry?.id); show();
-      say(`Put back ${study.name}.`);
-    },
-  }]);
+  frame.confirm(`Cleared ${was}${changes ? ", with changes not kept" : ""} · bring a sound, or open the sample study, to start again`, [{ label: "Open the sample study", run: () => openSample() }]);
 };
+$("startOver").addEventListener("blur", () => { if (startOverTimer) disarmStartOver(); });
 
 // ── The deck and What it heard ──────────────────────────────────────────────
 
@@ -315,7 +340,7 @@ function show() {
   if (!has) {
     $("summary").textContent = "No study open. Open the sample study, open a study file, or bring a sound.";
     for (const id of ["hearSource", "hearStudy", "noSource"]) $(id).hidden = true;
-    setRoute($("sourceRoute"), null); $("sourceLine").textContent = ""; $("check").textContent = "";
+    setRoute($("sourceRoute"), null); $("sourceLine").textContent = ""; $("check").textContent = ""; $("credits").textContent = "";
     setRoute($("route"), null); $("routeWhy").textContent = ""; $("travels").textContent = "";
     $("words").replaceChildren(); $("explore").hidden = true; $("rateClose").hidden = true; $("saveProbe").hidden = true;
     for (const id of ["rateClose", "rateSound"]) $(id).querySelectorAll("button").forEach((b) => b.remove());
@@ -329,6 +354,7 @@ function show() {
   const from = study.learnedFrom ?? [], titles = [...new Set(from.map((x) => x.title ?? x.id))];
   setRoute($("sourceRoute"), study.route === "open" ? "open" : "private");
   $("sourceLine").textContent = hasSource ? `${sources.length} recording${sources.length === 1 ? "" : "s"} here` : titles.length ? `learned from ${titles.slice(0, 2).join(", ")}${titles.length > 2 ? ` and ${titles.length - 2} more` : ""}` : "";
+  $("credits").textContent = study.credits?.length ? `Credit: ${study.credits.join("; ")}` : "";
   $("check").textContent = study.check ? `Listening check: ${study.check.score}/100` : "";
   $("check").title = study.check ? `Colour off by ${study.check.colour} dB on average, level by ${study.check.envelope} dB.` : "";
   const w = $("words"); w.replaceChildren();
@@ -436,7 +462,12 @@ async function playBuffer(samples, sampleRate) {
   try { playing?.stop(); } catch { /* ended */ }
   const s = ctx.createBufferSource(); s.buffer = b; s.connect(ctx.destination); s.start(); playing = s;
 }
-$("hearPhrase").onclick = async () => { if (!study) return; await schedule(phraseFor(study)); say(`Playing a phrase on ${study.name}.`); };
+$("hearPhrase").onclick = async () => {
+  if (!study) return;
+  const legato = $("legato").checked && study.kind === "sustained";
+  await schedule(phraseFor(study, { legato }));
+  say(`Playing a ${legato ? "slurred " : ""}phrase on ${study.name}.`);
+};
 const hearDemo = async () => { if (!study) return; await schedule(articulationDemo(study)); say(`Playing ${study.name}'s articulations: soft to loud, slurred, staccato, a swell, a long note.`); };
 $("hearDemo").onclick = hearDemo; $("noSourceDemo").onclick = hearDemo;
 $("stopAll").onclick = () => { stopAll(); say("Stopped."); };
@@ -621,7 +652,7 @@ function exportStudy() {
   const file = `${slug()}.study.json`;
   download(file, JSON.stringify(studyForExport(), null, 1), "application/json");
   markChanged(false);
-  const text = `${shell ? "Saved" : "Exported"} ${study.name} as ${file} · route ${study.route === "open" ? "open (CC0)" : "private (stays on this computer)"}`;
+  const text = `Exported ${study.name} as ${file} · route ${study.route === "open" ? "open (CC0)" : "private (stays on this computer)"}`;
   frame.confirm(text);
   return { text };
 }
@@ -665,8 +696,8 @@ if (env.keepInLibrary) {
     try {
       const name = await env.keepInLibrary(wrapStudy(studyForExport()));
       markChanged(false);
-      frame.confirm(`Saved ${study.name} in the suite library${name ? ` as ${name}` : ""} · a study, route ${study.route === "open" ? "open" : "private"}`);
-    } catch (e) { say(`Couldn't save it in the suite library: ${e.message}.`); }
+      frame.confirm(`Kept ${study.name} in the suite library${name ? ` as ${name}` : ""} · a study, route ${study.route === "open" ? "open" : "private"}`);
+    } catch (e) { say(`Couldn't keep it in the suite library: ${e.message}.`); }
   };
 }
 
@@ -708,8 +739,10 @@ async function takeArrival(got) {
 
 return {
   openStudy, openSample, setSettings, ready, frame, openFile,
+  /** In a plugin or an app, once its session is in: offer what another piece left for Fieldwork in the suite library. */
+  checkArrivals: () => handoff.arrivals("fieldwork", { library: env.handoffs ?? null, frame, take: (got) => takeArrival(got) }),
   showTab: (id) => showTab($(`tab-${id}`)),
-  /** The open study, and whether it changed since it was opened or saved (tests, a shell's session). */
+  /** The open study, and whether it changed since it was opened, kept or exported (tests, a shell's session). */
   study: () => study, changed: () => dirty,
 };
 }

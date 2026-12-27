@@ -1,6 +1,6 @@
 // Trace's core (core/TraceCore.hpp) without DPF: the track passes through, a recording is made when the page
-// asks and comes back to it in pieces, the curve is kept, and, under TSan, the page's thread and the audio
-// thread at once. Build and run: make -C tests core core-asan core-tsan
+// asks and comes back to it in pieces, the curve is kept, the input level is measured, and, under TSan, the
+// page's thread and the audio thread at once. Build and run: make -C tests core core-asan core-tsan
 #include "../core/TraceCore.hpp"
 
 #include <atomic>
@@ -139,6 +139,48 @@ int main() {
         fs::remove_all(tmp);
     }
 
+    std::puts("the input level: peak and RMS in dBFS, sent when it moves");
+    {
+        traceplug::TraceCore core(48000);
+        TestShell shell;
+        long at = 0;
+        for (int b = 0; b < 40; ++b) block(core, at);           // L a 220 Hz sine at 0.5, R silent
+        double peak, rms;
+        core.takeLevel(peak, rms);
+        CHECK(std::fabs(peak - 20 * std::log10(0.5)) < 0.15, "peak −6 dBFS, got %g", peak);
+        CHECK(std::fabs(rms - 20 * std::log10(0.25)) < 0.15, "RMS of both channels −12 dBFS, got %g", rms); // sqrt(0.125 / 2)
+        core.takeLevel(peak, rms);
+        CHECK(peak == traceplug::TraceCore::kFloorDb && rms == traceplug::TraceCore::kFloorDb, "taken: silence until the next block");
+        for (int b = 0; b < 4; ++b) block(core, at);
+        core.sendLevel(shell);
+        CHECK(shell.count("traceLevel") == 1 && shell.last("traceLevel").find("\"peak\":-6") != std::string::npos, "sent: %s", shell.last("traceLevel").c_str());
+        for (int b = 0; b < 4; ++b) block(core, at);
+        core.sendLevel(shell);
+        CHECK(shell.count("traceLevel") == 1, "the same level is not sent again");
+        core.sendLevel(shell);
+        CHECK(shell.count("traceLevel") == 2 && shell.last("traceLevel").find("\"peak\":-100") != std::string::npos, "silence is sent once: %s", shell.last("traceLevel").c_str());
+        core.sendLevel(shell);
+        CHECK(shell.count("traceLevel") == 2, "and only once");
+        send(core, shell, "traceHello", "null");
+        core.sendLevel(shell);
+        CHECK(shell.count("traceLevel") == 3, "a new page gets the level again");
+        // in place, a quiet block: -40 dBFS on both channels
+        std::vector<float> L(480, 0.01f), R(480, -0.01f);
+        core.render(L.data(), R.data(), L.data(), R.data(), 480);
+        core.takeLevel(peak, rms);
+        CHECK(std::fabs(peak + 40) < 0.05 && std::fabs(rms + 40) < 0.05, "−40 dBFS, got %g and %g", peak, rms);
+        // a broken block (NaN) says nothing, and the audio still passes through
+        L.assign(64, NAN);
+        core.render(L.data(), nullptr, L.data(), nullptr, 64);
+        core.takeLevel(peak, rms);
+        CHECK(peak == traceplug::TraceCore::kFloorDb, "NaN is not a level, got %g", peak);
+        core.render(nullptr, nullptr, nullptr, nullptr, 0); // nothing in, nothing to measure
+        // idle() keeps to 20 a second at most
+        TestShell s2;
+        for (int i = 0; i < 20; ++i) { block(core, at); core.idle(s2); std::this_thread::sleep_for(std::chrono::milliseconds(1)); }
+        CHECK(s2.count("traceLevel") >= 1 && s2.count("traceLevel") <= 2, "idle sends at most every 50 ms, sent %d", s2.count("traceLevel"));
+    }
+
     std::puts("the page's thread and the audio thread at once");
     {
         traceplug::TraceCore core(48000);
@@ -150,6 +192,7 @@ int main() {
             std::this_thread::sleep_for(std::chrono::microseconds(300));
             send(core, shell, "traceListen", "{\"on\":false}");
             send(core, shell, "traceHello", "null");
+            core.idle(shell); // the level, taken while the audio thread raises it
         }
         stop.store(true);
         audio.join();

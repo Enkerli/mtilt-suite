@@ -17,6 +17,7 @@
  *   const frame = mountPluginFrame({ app: "trace" });
  *   frame.setCurrent({ label: "Sax test line", detail: "4.3 s", changed: false });
  *   frame.setStatus({ input: "Audio file", output: "This browser", clock: "Own" });
+ *   frame.setLevel({ peak: -12.5, rms: -20 });   // an input meter beside Input (dBFS), null to hide it
  *   frame.confirm("Saved Trace sax.mid · MPE MIDI with bends", [{ label: "Open in Menagerie", run }]);
  */
 import { COMPONENTS_CSS, ICONS } from "./frame-assets.js";
@@ -31,6 +32,7 @@ export const FRAME_PIECES = Object.freeze({
   fieldwork: { name: "Fieldwork", kind: "Sound studies", side: "study", icon: "fieldwork" },
   practice: { name: "Practice", kind: "Practice partner", side: "study", icon: "practice" },
   lab: { name: "Lab", kind: "Sound maker", side: "study", icon: "lab" },
+  swoop: { name: "Swoop", kind: "Ribbon instrument", side: "play", icon: "swoop" },
 });
 
 const SIDE_WORD = { play: "Play", study: "Study" };
@@ -43,17 +45,20 @@ const FRAME_CSS = `
 .mtf[data-app="practice"] { --es-accent: #6a3f8e; --es-accent-fg: #fff; }
 .mtf[data-app="menagerie"] { --es-accent: #5a3cc4; --es-accent-fg: #fff; }
 .mtf[data-app="lab"] { --es-accent: #9a5413; --es-accent-fg: #fff; }
+.mtf[data-app="swoop"] { --es-accent: #a8432e; --es-accent-fg: #fff; }
 :root[data-theme="dark"] .mtf[data-app="trace"] { --es-accent: #dcb551; --es-accent-fg: #14130f; }
 :root[data-theme="dark"] .mtf[data-app="fieldwork"] { --es-accent: #6fcf9f; --es-accent-fg: #14130f; }
 :root[data-theme="dark"] .mtf[data-app="practice"] { --es-accent: #c8a2e8; --es-accent-fg: #14130f; }
 :root[data-theme="dark"] .mtf[data-app="menagerie"] { --es-accent: #aa9bff; --es-accent-fg: #14130f; }
 :root[data-theme="dark"] .mtf[data-app="lab"] { --es-accent: #f0b46a; --es-accent-fg: #14130f; }
+:root[data-theme="dark"] .mtf[data-app="swoop"] { --es-accent: #ffb39a; --es-accent-fg: #14130f; }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) .mtf[data-app="trace"] { --es-accent: #dcb551; --es-accent-fg: #14130f; }
   :root:not([data-theme="light"]) .mtf[data-app="fieldwork"] { --es-accent: #6fcf9f; --es-accent-fg: #14130f; }
   :root:not([data-theme="light"]) .mtf[data-app="practice"] { --es-accent: #c8a2e8; --es-accent-fg: #14130f; }
   :root:not([data-theme="light"]) .mtf[data-app="menagerie"] { --es-accent: #aa9bff; --es-accent-fg: #14130f; }
   :root:not([data-theme="light"]) .mtf[data-app="lab"] { --es-accent: #f0b46a; --es-accent-fg: #14130f; }
+  :root:not([data-theme="light"]) .mtf[data-app="swoop"] { --es-accent: #ffb39a; --es-accent-fg: #14130f; }
 }
 .mtf-head { position: sticky; top: 0; z-index: 20; border-bottom: 1px solid var(--es-border); box-shadow: inset 0 3px 0 var(--es-accent); }
 .mtf-icon { width: 32px; height: 32px; flex: none; display: block; }
@@ -84,6 +89,11 @@ const FRAME_CSS = `
 .mtf-status button.it { font: inherit; color: inherit; background: none; border: 0; border-bottom: 1px dotted var(--es-border-strong); padding: 0; cursor: pointer; }
 .mtf-status .led { width: 8px; height: 8px; border-radius: 50%; background: var(--es-border-strong); }
 .mtf-status .led.on { background: var(--es-dim-expr, #2a8a6e); }
+.mtf-level .bar { position: relative; width: 72px; height: 8px; border: 1px solid var(--es-border-strong); border-radius: 2px; background: var(--es-bg); overflow: hidden; }
+.mtf-level .rms { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: var(--es-accent); }
+.mtf-level .pk { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; left: 0; background: var(--es-fg); }
+.mtf-level .v { min-width: 7ch; font-variant-numeric: tabular-nums; }
+.mtf-level.clip .v { color: var(--es-danger); font-weight: 700; }
 .mtf-body { flex: 1; width: 100%; max-width: 72rem; margin: 0 auto; padding: 14px clamp(10px, 2vw, 22px) 18px; box-sizing: border-box; min-width: 0; }
 .mtf-body * { min-width: 0; }
 .mtf-arrival { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; margin: 0 0 12px; padding: 8px 12px;
@@ -249,6 +259,16 @@ export function mountPluginFrame(o = {}) {
     }
   }
 
+  // the input meter (setLevel): kept across setStatus, beside Input
+  const LEVEL_FLOOR = -60;
+  let level = null;
+  const dbWords = (db) => (db <= LEVEL_FLOOR ? "silent" : `${db < -0.5 ? "−" : ""}${Math.abs(Math.round(db))} dB`);
+  function placeLevel() {
+    if (!level) return;
+    const input = status.querySelector(".it[data-key=input]");
+    if (input) input.after(level); else status.prepend(level);
+  }
+
   const frame = {
     root, head, slot, body, status, foot, shell, cluster,
     /** The thing that is open: a sound, a line, a study, a session. `changed` shows the dot. */
@@ -270,8 +290,40 @@ export function mountPluginFrame(o = {}) {
         if (it.on != null) { const led = el("span", "led" + (it.on ? " on" : "")); led.setAttribute("aria-hidden", "true"); node.append(led); }
         if (word || it.word) node.append(el("b", null, it.word ?? word));
         node.append(el("span", null, it.text));
+        node.dataset.key = key;
         status.append(node);
       }
+      placeLevel();
+    },
+    /**
+     * The input meter, beside Input: { peak, rms } in dBFS (rms optional), or null to hide it. A bar from −60 to
+     * 0 dB (the RMS filled, the peak a tick) and the peak in words, so the level never rests on colour alone;
+     * "clip" at 0 dB. A meter role, not a live region: it is read when reached, never streamed.
+     */
+    setLevel(v) {
+      if (v == null) { level?.remove(); level = null; return; }
+      if (!level) {
+        level = el("span", "it mtf-level");
+        level.setAttribute("role", "meter");
+        level.setAttribute("aria-label", "Input level");
+        level.setAttribute("aria-valuemin", String(LEVEL_FLOOR));
+        level.setAttribute("aria-valuemax", "0");
+        const bar = el("span", "bar"); bar.setAttribute("aria-hidden", "true");
+        bar.append(el("span", "rms"), el("span", "pk"));
+        level.append(el("b", null, "Level"), bar, el("span", "v"));
+        placeLevel();
+      }
+      const peak = Number.isFinite(v.peak) ? Math.min(0, v.peak) : LEVEL_FLOOR;
+      const rms = Number.isFinite(v.rms) ? Math.min(peak, v.rms) : peak;
+      const at = (db) => `${(Math.max(0, db - LEVEL_FLOOR) / -LEVEL_FLOOR) * 100}%`;
+      level.querySelector(".rms").style.width = at(rms);
+      level.querySelector(".pk").style.left = at(peak);
+      const clip = peak > -0.1;
+      level.classList.toggle("clip", clip);
+      const words = clip ? "0 dB, clip" : dbWords(peak);
+      level.querySelector(".v").textContent = words;
+      level.setAttribute("aria-valuenow", String(Math.max(LEVEL_FLOOR, Math.round(peak))));
+      level.setAttribute("aria-valuetext", peak <= LEVEL_FLOOR ? "silent" : `peak ${words}`);
     },
     /** Entries for "Continue with…": [{ label, note?, shellLabel?, shellNote?, unavailable?: string|()=>string|null, run }] */
     setContinue(list = []) { entries = list; cont.hidden = !list.length; if (!menu.hidden) renderMenu(); },

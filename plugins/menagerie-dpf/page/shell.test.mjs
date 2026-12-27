@@ -13,6 +13,7 @@ describe("Menagerie's page and its shell", () => {
     expect(workletMessages({ midi: [0x90, 60, 100] })).toEqual([["menagerieMidi", { bytes: [0x90, 60, 100] }]]);
     expect(workletMessages({ schedule: [{ t: 0.5, midi: [0x80, 60, 0] }] })[0][1].events[0]).toEqual({ t: 0.5, bytes: [0x80, 60, 0] });
     expect(workletMessages({ report: true })).toEqual([["menagerieReport", null]]);
+    expect(workletMessages({ level: -6 })).toEqual([["menagerieLevel", { db: -6 }]]);
     expect(workletMessages({ stop: true })).toEqual([["menagerieStop", null]]);
     expect(workletMessages({ play: { mode: "legato" } })).toEqual([["menageriePlay", { play: { mode: "legato" } }]]);
     expect(workletMessages({ rig: { mpe: false } })).toEqual([["menagerieRig", { rig: { mpe: false } }]]);

@@ -63,6 +63,7 @@ describe("Menagerie on the site", () => {
     const id = url.split("#handoff=")[1], rec = JSON.parse(localStorage.getItem(`mtilt:handoff:${id}`));
     expect(rec).toMatchObject({ to: "lab", from: "menagerie", kind: "menagerie-preset", name: "Clair: Clearwater" });
     expect(JSON.parse(rec.text).engine).toBe("clair");
+    await new Promise((r) => setTimeout(r, 0));
     expect(document.querySelector(".mtf-msg").textContent).toBe("Opened a copy of Clair: Clearwater in Lab · the original stays here");
   });
 
@@ -86,7 +87,7 @@ describe("Menagerie on the site", () => {
   it("plays a Fieldwork study as a study sound", async () => {
     await freshPage({ from: "fieldwork", kind: "fieldwork-study", name: "Clair, Air Choir", filename: "air-choir.study.json", mime: "application/json", text: studyText });
     expect(document.getElementById("soundName").textContent).toBe("Clair, Air Choir");
-    expect(document.getElementById("soundFamily").textContent).toBe("Fieldwork studies");
+    expect(document.getElementById("soundFamily").textContent).toBe("Experiment from Fieldwork");
     expect(document.getElementById("soundMeta").textContent).toMatch(/Fieldwork study · studied · open route/);
     expect(arrival()).toMatch(/a Fieldwork study, playing as a study sound/);
   });

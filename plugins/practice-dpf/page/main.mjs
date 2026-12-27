@@ -6,6 +6,7 @@
 // training material only if marked so, like every take), and the panel's settings kept with the host's project.
 import { startPage } from "../../../apps/practice/page.mjs";
 import { createShell } from "./shell.mjs";
+import { shellLibrary } from "../../../packages/ui/handoff.js";
 import { takeChoices, midiOfTake, practicePlan, sessionStore } from "./takes.mjs";
 import { practiceModel } from "./practice-model.mjs";
 import { bandBar } from "./practice-band.mjs";
@@ -30,6 +31,8 @@ async function start() {
   try { store = window.localStorage; } catch { /* no page storage: the project still keeps it */ }
   page = startPage({
     shell: true,
+    // Continue with… keeps a copy in the suite library for the other piece (packages/ui/handoff.js)
+    handoffs: shellLibrary(shell.ask),
     store: sessionStore(kept, store, (k, v) => shell.remember(k, v)),
     openMidi: () => shell.openFile("*.mid;*.midi"),
     takes: async () => {
@@ -57,4 +60,4 @@ async function start() {
     },
   });
 }
-start();
+start().then(() => page?.ready).then(() => page?.checkArrivals?.());   // then what another piece left for Practice in the library

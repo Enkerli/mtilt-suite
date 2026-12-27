@@ -16,9 +16,10 @@
  *                                enkerliTakeImport), where the Take Player finds it
  *   frame?                       a frame already mounted (tests); otherwise the page mounts its own
  *
- * The editing model (the audit of 26 December, "Trace redesign"): a cursor that owns the curve's focus, a passage
- * set by keys, fields, phrases, two taps or a drag, a correction previewed in a loop with a little context
- * (recording, before, after, at the same place), then applied to this line, with Undo that keeps the zoom.
+ * The editing model (the audit of 26 December, "Trace redesign"): a cursor that owns the curve's focus (its arrow-key
+ * steps are a hundredth of the view, so they get finer as it zooms in), a passage set by keys, fields, phrases, two
+ * taps or a drag, a correction previewed in a loop with a little context (recording, before, after, at the same
+ * place), then applied to this line, with Undo that keeps the zoom.
  */
 import { track, PRESETS } from "../../packages/trace/src/track.js";
 import { vibrato, range } from "../../packages/trace/src/describe.js";
@@ -32,12 +33,13 @@ import { hzToMidi } from "../../packages/trace/src/dsp.js";
 import { scenes, render } from "../../packages/trace/src/bench.js";
 import { mountPluginFrame } from "../../packages/ui/components/plugin-frame.js";
 import { offer, receive } from "../../packages/ui/handoff.js";
-import { noteName, parsePitch, checkPassage, phrasesOf, phraseWords, cursorWords, sliceCurve, nearGrid, spanWords, hintWords, frameAt, MIN_PASSAGE } from "./editor.mjs";
+import { noteName, parsePitch, checkPassage, phrasesOf, phraseWords, cursorWords, sliceCurve, nearGrid, nearSet, spanWords, hintWords, frameAt, MIN_PASSAGE,
+  linePitchClasses, parsePitchClasses, pitchClassWords, cursorStep, stepWords } from "./editor.mjs";
 
 export { noteName };
 
 const CONTEXT = 0.3;           // seconds of context either side of a previewed passage
-const STEP = 0.01, BIG_STEP = 0.1; // the cursor's steps, in seconds
+const HEAR = ["sound", "trace", "both"]; // what Play sounds: the recording, the trace, or both
 
 export function startPage(env) {
   const $ = (id) => document.getElementById(id);
@@ -53,8 +55,13 @@ export function startPage(env) {
   let view = { t0: 0, t1: 1 };
   let cursor = 0, sel = null, tapStart = null;
   let hints = [], undoStack = [], fixKind = null, proposal = null, busy = false;
+  // what Play sounds opens on what the musicker chose last (this browser's or the plug-in's memory; the host's
+  // project, when it kept one, wins: see setHear below)
   let what = "both", span = "whole", looping = false, compare = "after";
-  let reference = { kind: "grid", midi: null };
+  try { const w = globalThis.localStorage?.getItem("trace.hear"); if (HEAR.includes(w)) what = w; } catch { /* no storage: both */ }
+  // the reference the line is read against: by default the set's pitch classes, found in the line (auto) until
+  // the musicker types a set of their own
+  let reference = { kind: "set", midi: null, pcs: [], auto: true };
   let ctx = null, playing = [], playhead = { start: 0, from: 0, len: 0, loop: false, offset: 0, on: false };
   let lastPlay = null;
   let source = "none", trackSeconds = 0, capturing = false;
@@ -166,6 +173,7 @@ export function startPage(env) {
     stop();
     audio = a; truth = truthFn; lineName = name ?? a.name; source = from ?? "file";
     hints = []; undoStack = []; untouched = null; sel = null; tapStart = null; proposal = null; fixKind = null; cursor = 0;
+    reference = { ...reference, auto: true }; // a new line: its own set
     $("selStart").value = ""; $("selEnd").value = ""; $("selMsg").textContent = ""; $("compareRow").hidden = true; $("previewNote").textContent = "";
     setRadio("fixKind", "fix", ""); $("pitchRow").hidden = true; setSpan("whole");
     $("retrace").disabled = false;
@@ -201,13 +209,14 @@ export function startPage(env) {
   }
 
   // what the host keeps with its project: the curve, and the settings learned from fixes
-  function rememberNow() { if (curve) env.remember?.({ name: audio?.name ?? lineName ?? "kept take", preset: $("preset").value, curve: toJson(curve, { source: audio?.name }), profile }); }
+  function rememberNow() { if (curve) env.remember?.({ name: audio?.name ?? lineName ?? "kept take", preset: $("preset").value, hear: what, curve: toJson(curve, { source: audio?.name }), profile }); }
 
   // A curve the host kept with its project (no audio: drawing, reading and saving only).
   function showCurve(json, name = "kept take") {
     stop();
     curve = fromJson(json); truth = null; audio = null; untouched = null;
     hints = []; undoStack = []; sel = null; proposal = null; cursor = 0;
+    reference = { ...reference, auto: true };
     lineName = name; source = "kept";
     view = { t0: 0, t1: Math.max(0.5, total()) };
     setSpan("whole");
@@ -217,6 +226,7 @@ export function startPage(env) {
 
   // ── what it heard ──
   function describe() {
+    findSet();
     const rg = range(curve), vib = vibrato(curve), ph = phrasesOf(curve);
     const w = [];
     if (!rg) {
@@ -228,7 +238,10 @@ export function startPage(env) {
       w.push(`<p><b>${ph.length} phrase${ph.length === 1 ? "" : "s"}</b>, ${spn}, centred on ${noteName(rg.middle)}.</p>`);
       if (vib) w.push(`<p><b>Vibrato</b>, clearest from ${vib.t0.toFixed(1)} to ${vib.t1.toFixed(1)} s: ${vib.rate.toFixed(1)} times a second, about ±${vib.depth.toFixed(0)} cents.</p>`);
       else w.push("<p>No steady vibrato anywhere.</p>");
-      if (reference.kind === "grid") {
+      if (reference.kind === "set" && reference.pcs.length) {
+        const near = nearSet(curve, reference.pcs);
+        w.push(`<p>Against the set's pitch classes, <b>${pitchClassWords(reference.pcs)}</b>${reference.auto ? " (the ones this line dwells on)" : ""}: <b>${Math.round(near * 100)}%</b> of the time it sits within 10 cents of one of them, in equal temperament; the rest is movement between them, or another tuning. A reference, not a score.</p>`);
+      } else if (reference.kind === "grid") {
         const near = nearGrid(curve);
         w.push(`<p>Against the semitone grid: <b>${Math.round(near * 100)}%</b> of the time it sits within 10 cents of an equal-tempered note; the rest is movement between notes, or another tuning. A reference, not a score.</p>`);
       } else if (reference.kind === "drone") {
@@ -237,11 +250,31 @@ export function startPage(env) {
     }
     $("words").innerHTML = w.join("");
   }
+  // the set: found in the line (the pitch classes it dwells on) until the musicker types one; From the line goes back
+  function findSet() {
+    if (reference.auto && curve) reference.pcs = linePitchClasses(curve);
+    if (reference.auto || document.activeElement !== $("pcSet")) $("pcSet").value = pitchClassWords(reference.pcs);
+  }
+  const reread = () => { if (curve) { describe(); draw(); showReadout(); } };
   $("reference").onchange = () => {
     const k = $("reference").value;
     $("droneBox").hidden = k !== "drone";
-    reference = { kind: k, midi: parsePitch($("drone").value)?.midi ?? null };
-    if (curve) { describe(); draw(); showReadout(); }
+    $("setBox").hidden = k !== "set";
+    reference = { ...reference, kind: k, midi: parsePitch($("drone").value)?.midi ?? null };
+    reread();
+  };
+  $("pcSet").onchange = () => {
+    const pcs = parsePitchClasses($("pcSet").value);
+    if (!pcs) { $("pcSet").value = pitchClassWords(reference.pcs); frame.say("Type the set as note names, apart or with commas: D E F♯ A B, or c eb g."); return; }
+    reference = { ...reference, pcs, auto: false };
+    reread();
+    frame.say(`The reference is now the set ${pitchClassWords(pcs)}.`);
+  };
+  $("pcSet").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); $("pcSet").onchange(); } });
+  $("setFromLine").onclick = () => {
+    reference = { ...reference, auto: true };
+    reread();
+    frame.say(curve ? `The reference is the set this line dwells on: ${pitchClassWords(reference.pcs)}.` : "The set will come from the line once one is traced.");
   };
   $("drone").onchange = () => { reference.midi = parsePitch($("drone").value)?.midi ?? null; if (curve) { describe(); draw(); showReadout(); } };
 
@@ -372,7 +405,16 @@ export function startPage(env) {
     $("rangeText").textContent = curve || audio ? `${span === "selection" ? "Selection" : "Whole line"} · ${spanWords(a, b)}` : "";
     $("outScope").textContent = span === "selection" ? `(the selection, ${spanWords(a, b)})` : "(the whole line)";
   }
-  for (const b of $("what").querySelectorAll("[role=radio]")) b.onclick = () => { what = b.dataset.what; setRadio("what", "what", what); };
+  /** Choose what Play sounds; a musicker's choice (keep) is remembered here and with the host's project. */
+  function setHear(v, { keep = true } = {}) {
+    if (!HEAR.includes(v)) return;
+    what = v; setRadio("what", "what", what);
+    if (!keep) return;
+    try { globalThis.localStorage?.setItem("trace.hear", v); } catch { /* private mode: kept for now only */ }
+    rememberNow();
+  }
+  setRadio("what", "what", what);
+  for (const b of $("what").querySelectorAll("[role=radio]")) b.onclick = () => setHear(b.dataset.what);
   for (const b of $("span").querySelectorAll("[role=radio]")) b.onclick = () => {
     if (b.dataset.span === "selection" && !sel) { frame.say("Choose a passage first: a phrase, a start and end, or two taps on the curve."); return; }
     setSpan(b.dataset.span); setContinue();
@@ -391,7 +433,7 @@ export function startPage(env) {
   $("loop").onclick = () => { looping = !looping; $("loop").setAttribute("aria-pressed", String(looping)); };
   $("play").onclick = () => { const [a, b] = playRange(); play({ which: what, from: a, to: b, loop: looping }); };
   $("stop").onclick = () => { stop(); frame.say("Stopped."); };
-  $("hearBoth").onclick = () => { what = "both"; setRadio("what", "what", "both"); setSpan("whole"); setContinue(); play({ which: "both", from: 0, to: total(), loop: false }); };
+  $("hearBoth").onclick = () => { setHear("both"); setSpan("whole"); setContinue(); play({ which: "both", from: 0, to: total(), loop: false }); };
 
   // ── the view ──
   const canvas = $("curve");
@@ -399,6 +441,7 @@ export function startPage(env) {
   let geom = null;
   function draw(hoverT = null) {
     if (!curve) return;
+    showStep();
     const dpr = window.devicePixelRatio || 1, W = canvas.clientWidth, H = canvas.clientHeight;
     if (!W || !H) return;
     const g = canvas.getContext?.("2d");
@@ -418,11 +461,20 @@ export function startPage(env) {
     const dash = (d) => g.setLineDash?.(d);
     g.font = "12px system-ui, sans-serif"; g.textBaseline = "middle";
     const px = (H - top - bottom) / (hi - lo);
-    // the reference: semitones (labelled by note), or octaves labelled in hertz, or the drone's octaves (dashed)
+    // the reference: the set's pitch classes (labelled by note, the one the line dwells on most stronger), or
+    // semitones (labelled by note), or octaves labelled in hertz, or the drone's octaves (dashed)
+    let lastLabel = Infinity;
     for (let m = lo; m <= hi; m++) {
       const isC = ((m % 12) + 12) % 12 === 0;
       dash([]);
-      if (reference.kind === "grid") {
+      if (reference.kind === "set" && reference.pcs.length) {
+        const p = ((m % 12) + 12) % 12;
+        if (!reference.pcs.includes(p)) continue;
+        const home = p === reference.pcs[0];
+        g.strokeStyle = ink; g.globalAlpha = home ? 0.32 : 0.16; g.lineWidth = 1;
+        g.beginPath(); g.moveTo(left, Y(m)); g.lineTo(W - 8, Y(m)); g.stroke();
+        if (lastLabel - Y(m) >= 13) { g.globalAlpha = home ? 0.9 : 0.65; g.fillStyle = ink; g.fillText(noteName(m), 4, Y(m)); lastLabel = Y(m); }
+      } else if (reference.kind === "grid") {
         g.strokeStyle = ink; g.globalAlpha = isC ? 0.28 : 0.1; g.lineWidth = 1;
         g.beginPath(); g.moveTo(left, Y(m)); g.lineTo(W - 8, Y(m)); g.stroke();
         if (isC || px >= 13) { g.globalAlpha = isC ? 0.85 : 0.55; g.fillStyle = ink; g.fillText(noteName(m), 4, Y(m)); }
@@ -512,6 +564,11 @@ export function startPage(env) {
   $("zoomSel").onclick = () => { if (sel) { const pad = Math.max(CONTEXT, (sel.t1 - sel.t0) * 0.25); setView(sel.t0 - pad, sel.t1 - sel.t0 + 2 * pad); } };
   canvas.onwheel = (e) => { e.preventDefault(); if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) pan((e.deltaX / canvas.clientWidth) * (view.t1 - view.t0)); else zoom(e.deltaY > 0 ? 1.2 : 1 / 1.2, tAt(e.clientX)); };
 
+  // the arrow keys' step follows the zoom: a hundredth of the view (Shift: a tenth), said in the curve's help
+  function showStep() {
+    const s = view.t1 - view.t0;
+    $("stepNow").textContent = `${stepWords(cursorStep(s))} (Shift: ${stepWords(cursorStep(s, true))})`;
+  }
   function moveCursor(t) {
     cursor = Math.max(0, Math.min(total(), Math.round(t * 1000) / 1000));
     const s = view.t1 - view.t0;
@@ -569,7 +626,7 @@ export function startPage(env) {
   canvas.onkeydown = (e) => {
     if (!curve) return;
     const s = view.t1 - view.t0;
-    if (e.key === "ArrowRight" || e.key === "ArrowLeft") moveCursor(cursor + (e.key === "ArrowRight" ? 1 : -1) * (e.shiftKey ? BIG_STEP : STEP));
+    if (e.key === "ArrowRight" || e.key === "ArrowLeft") moveCursor(cursor + (e.key === "ArrowRight" ? 1 : -1) * cursorStep(s, e.shiftKey));
     else if (e.key === "Home") moveCursor(0);
     else if (e.key === "End") moveCursor(total());
     else if (e.key === "PageDown") pan(s / 2);
@@ -838,14 +895,14 @@ export function startPage(env) {
   const saveFile = (name, mime, data) => env.save(name, data, mime);
   function handOff(to) {
     const s = scoped();
-    return offer(to, { from: "trace", kind: "midi", name: lineName, detail: s.words, filename: `${base()}${s.suffix}.mid`, mime: "audio/midi", bytes: toMpe(s.curve) }, { saveFile, shell });
+    return offer(to, { from: "trace", kind: "midi", name: lineName, detail: s.words, filename: `${base()}${s.suffix}.mid`, mime: "audio/midi", bytes: toMpe(s.curve) }, { saveFile, shell, library: env.handoffs ?? null });
   }
   function setContinue() {
     const why = () => (!curve ? "Trace a line first" : null);
     const scope = span === "selection" && sel ? `MPE MIDI · the selection, ${spanWords(sel.t0, sel.t1)}` : "MPE MIDI · the whole line";
     frame.setContinue([
-      { label: "Play this line in Menagerie", note: scope, shellLabel: "Save MIDI for Menagerie…", shellNote: `${scope} · open the file in Menagerie`, unavailable: why, run: () => handOff("menagerie") },
-      { label: "Practise these bars in Practice", note: scope, shellLabel: "Save MIDI for Practice…", shellNote: `${scope} · open the file in Practice`, unavailable: why, run: () => handOff("practice") },
+      { label: "Play this line in Menagerie", note: scope, shellLabel: env.handoffs ? "Keep for Menagerie" : "Export MIDI for Menagerie…", shellNote: env.handoffs ? `${scope} · kept in the suite library; Menagerie offers it when it next opens` : `${scope} · open the file in Menagerie`, unavailable: why, run: () => handOff("menagerie") },
+      { label: "Practise these bars in Practice", note: scope, shellLabel: env.handoffs ? "Keep for Practice" : "Export MIDI for Practice…", shellNote: env.handoffs ? `${scope} · kept in the suite library; Practice offers it when it next opens` : `${scope} · open the file in Practice`, unavailable: why, run: () => handOff("practice") },
     ]);
   }
   setContinue();
@@ -868,7 +925,12 @@ export function startPage(env) {
     frame,
     showCurve,
     setProfile(p) { profile = p; $("useProfile").checked = !!p; showSettings(); },
+    /** What Play sounds ("sound", "trace" or "both"), as the host's project kept it. */
+    setHear(v) { setHear(v, { keep: false }); },
+    get hear() { return what; },
     openAudio: (a) => useAudio(a, null, "The track", "track"),
+    /** The shell's word on what reaches the plug-in: { peak, rms } in dBFS, shown beside Input (core/TraceCore.hpp). */
+    setInputLevel(l) { frame.setLevel(l); },
     /** The shell's word on the plug-in's recording: how long it is (0: none yet). */
     setTrackSeconds(s) { trackSeconds = s || 0; showStatus(); },
     get curve() { return curve; },

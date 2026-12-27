@@ -1,8 +1,10 @@
 // Trace inside the plugin and the app (plugins/trace-dpf). The page is the browser's (apps/trace/page.mjs);
 // this file gives it the shell: files through the shell's dialogs, the host's track recorded by the plug-in
-// (core/TraceCore.hpp), the last curve kept with the host's project, shown again when the page opens, and
-// "Keep as a take", which puts the line (MPE MIDI, the recording, the curve) in the suite's takes.
+// (core/TraceCore.hpp) and its input level in the status row, the last curve kept with the host's project, shown
+// again when the page opens, and "Keep as a take", which puts the line (MPE MIDI, the recording, the curve) in the
+// suite's takes.
 import { startPage } from "../../../apps/trace/page.mjs";
+import { shellLibrary } from "../../../packages/ui/handoff.js";
 import { createShell, b64ToBytes, bytesToB64, takeCollector } from "./shell.mjs";
 
 // The frame (packages/ui/components/plugin-frame.js) learns it is in a shell from this flag, set before startPage
@@ -31,6 +33,8 @@ shell.on("traceTake", (p) => {
 const nextTake = () => new Promise((ok) => { takeWaiter = ok; });
 
 const page = startPage({
+  // Continue with… keeps a copy in the suite library for the other piece (packages/ui/handoff.js)
+  handoffs: shellLibrary(shell.ask),
   save(name, data) {
     const bytes = typeof data === "string" ? new TextEncoder().encode(data) : data;
     shell.send("enkerliSaveFile", { name, b64: bytesToB64(bytes) });
@@ -47,6 +51,9 @@ const page = startPage({
     "enkerliTakeImported", (p) => p.folder === folder),
 });
 
+// The input level the plug-in measures (traceLevel, up to 20 times a second while it moves): the status row's meter.
+shell.on("traceLevel", (p) => page.setInputLevel(p));
+
 // Exports are save dialogs here.
 for (const [id, text] of [["saveCsv", "Export CSV…"], ["saveJson", "Export JSON…"], ["saveMidi", "Export MIDI…"], ["saveSvg", "Export the drawing (SVG)…"]]) {
   const b = document.getElementById(id); if (b) b.textContent = text;
@@ -55,7 +62,7 @@ for (const [id, text] of [["saveCsv", "Export CSV…"], ["saveJson", "Export JSO
 // The session: the curve the host kept with its project, and a recording still in the plug-in's memory.
 shell.on("traceSession", async (p) => {
   page.setTrackSeconds(p.takeSeconds || 0); // the status row: how much of the track the plug-in holds
-  if (typeof p.curve === "string" && p.curve) { try { const s = JSON.parse(p.curve); if (s.profile) page.setProfile(s.profile); } catch { /* */ } }
+  if (typeof p.curve === "string" && p.curve) { try { const s = JSON.parse(p.curve); if (s.profile) page.setProfile(s.profile); if (s.hear) page.setHear(s.hear); } catch { /* */ } }
   if (p.takeSeconds > 0) {
     const got = nextTake();
     shell.send("traceSendTake");

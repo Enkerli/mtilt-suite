@@ -78,6 +78,10 @@ Draw a gesture and hear it. It keeps looping, drifting and spinning; loops touch
 DrawnQurve
 Draw a “qurve” for notes, pitch, or modulation, and loop it. You can quantize those by scale or rhythm. Works fully by keyboard, too.
 
+<!-- card swoop link=apps/swoop/ docs=swoop runs=web,mac,ipad,linux,windows,fm1,cardenza -->
+Swoop
+A ribbon instrument over a chord chart: tap a chord, then glide between the notes that fit it (guide tones, chord tones, pentatonic, tensions, the next chord). Every pitch in between is yours, and each finger goes out as its own MPE note.
+
 <!-- thread takes embed=excerpts/dio-smoothie-2026-11-29/ height=620 -->
 Takes: keep what you played, listen back
 Play first, decide after. Press **Keep** in a piece and the last stretch you played becomes a take, in one shared format, in one shared library.
@@ -281,6 +285,10 @@ A melody in, chords suggested under it in versions, contemporary (colour, Lydian
 <!-- doclink practice page=practice -->
 Practice: a Practice Partner
 Play along with a line, or trade phrases with a partner that answers what you play: how it plays, why nothing is scored, and what isn't done yet.
+
+<!-- doclink swoop page=swoop -->
+Swoop: Ribbons over a Chord Chart
+How to play between pitches while following the changes, how it fits the suite, and its Cardenza and FM-1 prototypes.
 
 <!-- docgroup -->
 Plans, people and tests
@@ -1655,6 +1663,9 @@ The plugin runs a **validation ladder** on every change (from the plugin repo):
 
 <!-- page practice src=PRACTICE.md -->
 (This page's body is docs/PRACTICE.md, read by build-site: edit that file, not this block.)
+
+<!-- page swoop src=SWOOP.md -->
+(This page's body is docs/SWOOP.md, read by build-site: edit that file, not this block.)
 
 <!-- page small-local-model src=SMALL_LOCAL_MODEL.md -->
 (This page's body is docs/SMALL_LOCAL_MODEL.md, read by build-site: edit that file, not this block.)

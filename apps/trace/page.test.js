@@ -103,10 +103,27 @@ describe("correcting by keys (the audit's release test)", () => {
     expect(page.selection).toBe(null);
     expect($("span").querySelector('[data-span="whole"]').getAttribute("aria-checked")).toBe("true");
   }, 40000);
-  it("selects 0.58–1.15 s with the cursor, without touching the graph", () => {
+  it("steps the cursor by a hundredth of the view, finer as it zooms in", () => {
     const c = $("curve");
     c.focus();
     key(c, "Home");
+    const span = () => page.view.t1 - page.view.t0;
+    expect(span()).toBeGreaterThan(3.5); // the whole sax line, about 4 s: 50 ms steps
+    expect($("stepNow").textContent).toBe("50 ms (Shift: 500 ms)");
+    key(c, "ArrowRight");
+    expect(page.cursor).toBeCloseTo(0.05, 6);
+    key(c, "ArrowRight", { shiftKey: true });
+    expect(page.cursor).toBeCloseTo(0.55, 6);
+    key(c, "Home");
+    key(c, "+"); key(c, "+"); // a quarter of it, about 1 s in view: 10 ms steps
+    expect(span()).toBeGreaterThan(0.75); expect(span()).toBeLessThan(1.5);
+    expect($("stepNow").textContent).toBe("10 ms (Shift: 100 ms)");
+    expect($("curveHelp").textContent).toMatch(/a hundredth of the view, now 10 ms \(Shift: 100 ms\), finer as you zoom in/);
+  });
+  it("selects 0.58–1.15 s with the cursor, without touching the graph", () => {
+    const c = $("curve");
+    c.focus();
+    key(c, "Home"); // zoomed in as the test before left it: 10 ms steps, Shift 100 ms
     for (let i = 0; i < 5; i++) key(c, "ArrowRight", { shiftKey: true });
     for (let i = 0; i < 8; i++) key(c, "ArrowRight");
     expect(page.cursor).toBeCloseTo(0.58, 6);
@@ -238,16 +255,41 @@ describe("the passage, typed or tapped", () => {
 });
 
 describe("reference, continue with, and a kept curve", () => {
+  it("reads the line against the set's pitch classes, found in the line", () => {
+    expect($("reference").value).toBe("set");
+    expect($("setBox").hidden).toBe(false);
+    const found = $("pcSet").value;
+    expect(found).toMatch(/^[A-G][♯♭]?( [A-G][♯♭]?)+$/);
+    expect($("words").textContent).toContain(`Against the set's pitch classes, ${found} (the ones this line dwells on): `);
+    expect($("words").textContent).toMatch(/A reference, not a score/);
+    page.curve && $("readCursor").click();
+    expect($("cursorSay").textContent).toMatch(/silent|nearest in the set/);
+  });
+  it("reads it against a set the musicker types, and goes back to the line's", () => {
+    const found = $("pcSet").value;
+    $("pcSet").value = "c, eb g"; $("pcSet").dispatchEvent(new Event("change"));
+    expect($("words").textContent).toContain("Against the set's pitch classes, C E♭ G: ");
+    expect($("words").textContent).not.toMatch(/dwells on/);
+    expect(foot()).toBe("The reference is now the set C E♭ G.");
+    $("pcSet").value = "H"; $("pcSet").dispatchEvent(new Event("change"));
+    expect($("pcSet").value).toBe("C E♭ G");
+    expect(foot()).toMatch(/^Type the set as note names/);
+    $("setFromLine").click();
+    expect($("pcSet").value).toBe(found);
+    expect(foot()).toBe(`The reference is the set this line dwells on: ${found}.`);
+  });
   it("makes the equal-tempered reading optional", () => {
+    $("reference").value = "grid"; $("reference").dispatchEvent(new Event("change"));
+    expect($("setBox").hidden).toBe(true);
     expect($("words").textContent).toMatch(/equal-tempered/);
     $("reference").value = "none"; $("reference").dispatchEvent(new Event("change"));
-    expect($("words").textContent).not.toMatch(/equal-tempered/);
+    expect($("words").textContent).not.toMatch(/equal-tempered|set's pitch classes/);
     $("reference").value = "drone"; $("reference").dispatchEvent(new Event("change"));
     expect($("droneBox").hidden).toBe(false);
     expect($("words").textContent).toMatch(/drone on D3/);
     $("readCursor").click();
     expect($("cursorSay").textContent).toMatch(/silent|cents above the drone's D/);
-    $("reference").value = "grid"; $("reference").dispatchEvent(new Event("change"));
+    $("reference").value = "set"; $("reference").dispatchEvent(new Event("change"));
   });
   it("hands an MPE MIDI copy to Menagerie, and offers Practice", async () => {
     $("selStart").value = "0.58"; $("selEnd").value = "1.15"; $("selEnd").dispatchEvent(new Event("change"));

@@ -64,18 +64,19 @@ tokens; the per-piece voice is the accent, the icon and the content.
 
 ## Words that mean one thing
 
-The audit found the same verb saving a take, preserving a sound and changing a practice line. From now on:
+The audit found the same verb saving a take, preserving a sound and changing a practice line. From now on (with
+Alex's answer of 27 December: *Keep* is the verb for anything kept):
 
 | Verb | Means | Example |
 |---|---|---|
-| **Keep** | Save a *performance* as a take in the library | Keep the last 4 bars |
-| **Save** | Save a *sound*, *study* or *settings* (a preset) in the library or as a file | Save sound, Save study |
+| **Keep** | Put anything worth keeping in the library: a *performance* as a take, a *sound*, a *study*, *settings* | Keep the last 4 bars, Keep sound, Keep the study |
 | **Apply** | Change the *current line or sound* in place (undoable) | Apply octave fix, Add to line |
 | **Export** | Write a file for elsewhere | Export MPE MIDI |
 | **Continue with…** | Hand a *copy* to another piece; the original stays | Play this line in Menagerie |
 | **Undo** | Put back the last change, everywhere, with Ctrl/Cmd-Z where keys are free | |
 
-Buttons name the object when it isn't obvious ("Save sound", not "Save"); confirmations always do.
+Buttons name the object when it isn't obvious ("Keep sound", not "Keep"); confirmations always do. A file is
+always *Export*, even where a save dialog writes it.
 
 ## Carrying a thing to another piece
 
@@ -84,8 +85,12 @@ can read the thing, says why an entry is greyed out, and carries the source's na
 
 - On the site, a copy waits in this browser and the other piece opens in a new tab; the receiving piece shows
   "From Trace: sax line, 0.58–1.15 s, MPE MIDI" with Undo and Close.
-- In a plugin or a standalone app, the same entry saves a file named for the receiving piece, because there is no
-  page to open; the confirmation says where to open it.
+- In a plugin or a standalone app there is no page to open, so the copy goes into the suite library (Alex's answer
+  to decision 16, 2026-12-27): *Keep for Menagerie*, and so on. It is an item of format `mtilt-handoff` addressed to
+  the receiving piece, private to this computer. The next time that piece opens (once its session is in), it says
+  "Trace left sax line for Menagerie in the library" with *Open it* and *Not now*; opening marks the copy taken, so
+  it isn't offered again, and the copy stays in the library like anything kept. *Not now* leaves it waiting. A
+  shell that can't reach the library (an older build) still saves a file named for the receiving piece.
 - A piece that receives something it can't read says what it is and offers the piece that can (a Fieldwork study
   opened in Menagerie becomes a study sound, or, if that fails, an offer to open it in Fieldwork). It never changes
   the current sound silently.
@@ -118,9 +123,9 @@ plugin, with the audit's first change built:
 
 | Piece | Side | First screen | The audit's P1, done |
 |---|---|---|---|
-| Menagerie | Play | Sound browser (by family, Clair included), display, macro knobs, expression meters, keys, phrase | A wrong file says what it is and offers the way forward; a Fieldwork study becomes a study sound |
+| Menagerie | Play | Sound browser (by what each sound is for, Clair's among the keys; folds away), display, macro knobs (the host's Macro 1–4 after Morph), keys, phrase | A wrong file says what it is and offers the way forward; a Fieldwork study becomes a study sound |
 | Trace | Study | Playback strip (Recording, Trace, Both; Whole line or Selection; Loop), the curve, the phrase list | Start, end and target pitch by keys, with preview, Apply and Undo |
-| Fieldwork | Study | The study's name, Hear a phrase (always enabled), compare when a source exists | The playable study first; "This study has no source recording" said plainly; Continue with the Lab to make sounds from it |
+| Fieldwork | Study | The study's name (a solo violin, slurred, the first time), Hear a phrase (always enabled), compare when a source exists | The playable study first; "This study has no source recording" said plainly; Continue with the Lab to make sounds from it |
 | Lab | Study | The sound on the bench, Hear a phrase, the keys; then From a recording, Breed a family, Morph pair | What it makes is an ordinary Menagerie sound; the route on every card |
 | Practice | Study | Play along or Trade phrases, Start/Stop with "Listen · 2 bars left" / "Your turn · bar 1 of 2" beside it | The turn is always in view; additions listed by bar, beat and pitch, kept one by one |
 

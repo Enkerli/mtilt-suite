@@ -1,6 +1,6 @@
 # Menagerie for the Cardenza
 
-Menagerie (a working name), the suite's many-engine synth, as a firmware for the 203 Systems Cardenza (鸣片), built on
+Menagerie, the suite's many-engine synth, as a firmware for the 203 Systems Cardenza (鸣片), built on
 [CardenzaHAL](https://github.com/203-Systems/CardenzaHAL) as Clair's firmware is (`../cardenza-clair`): fifteen
 engines and their presets out of the speaker, played on the keys as an isomorphic grid or from USB MIDI, with drift
 to let a held sound wander. Not published on the 203 community: that is for you to decide.

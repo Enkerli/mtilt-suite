@@ -22,6 +22,7 @@
 //   worker()             a Worker running work.js
 //   keepPreset(item)?    a preset library item into the library → { ok, error?, where? }
 //   pickFile(patterns, fn)?   the shell's open dialog, where a file input can't be used
+//   handoffs?            the suite library, for copies carried to other pieces in a plugin or an app (handoff.js)
 import { getEngine } from "../../packages/menagerie/src/engines/index.js";
 import { fill } from "../../packages/menagerie/src/engine.js";
 import { makePreset, wrapPreset, inherit } from "../../packages/menagerie/src/preset.js";
@@ -95,11 +96,12 @@ export function startLab(o) {
   async function stop() { const v = await o.voice(); v.post({ stop: true }); }
 
   // ── What every sound can do ───────────────────────────────────────────────
-  function continueWithMenagerie(p) {
-    const r = handoff.offer("menagerie", {
+  async function continueWithMenagerie(p) {
+    // in a plugin or an app, a copy kept in the suite library for Menagerie (decision 16); on the site, a new tab
+    const r = await handoff.offer("menagerie", {
       from: "lab", kind: "menagerie-preset", name: p.name, detail: `${getEngine(p.engine).name} · ${p.route === "open" ? "open" : "private"}`,
       filename: `${fileSlug(p.name)}.preset.json`, mime: "application/json", text: JSON.stringify(p),
-    }, { saveFile: (name, type, data) => o.save(name, data, type) });
+    }, { saveFile: (name, type, data) => o.save(name, data, type), library: env.handoffs ?? null });
     if (r.ok) frame.confirm(r.text); else say(r.text);
     return r;
   }

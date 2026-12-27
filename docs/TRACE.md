@@ -1,6 +1,6 @@
 # Trace
 
-December 23, 2026 · merged to main (PR 199), newer work on branch `trace/roundtrip` · package `packages/trace` · working name
+December 23, 2026 · merged to main (PR 199), newer work on branch `trace/roundtrip` · package `packages/trace`
 
 ## In short
 
@@ -342,13 +342,19 @@ plugin in the suite's frame, the same on the site, in the plug-in and in the app
 - **Head**: Trace's icon and name, the open line ("Saxophone test line · 4.3 s · 3 phrases", a dot once it has
   corrections), the source chooser (*Open a recording…*, *Test line*, and in the plug-in *Record the track*) and
   *Continue with…*. **Status row**: on the site *Input · the file or test line*, *Output · this browser*; in the
-  plug-in *Input · the track* (with how many seconds it holds), *Output · passes audio through*, *Clock · host*.
+  plug-in *Input · the track* (with how many seconds it holds), then *Level*, a meter of what reaches the plug-in
+  (the RMS as a bar, the peak as a tick and in words, "clip" at 0 dBFS; measured by `core/TraceCore.hpp` on the
+  audio thread and sent at most 20 times a second while it moves), *Output · passes audio through*, *Clock · host*.
+  The site opens files and test lines only, so it has no input to meter.
 - **After a trace**: "3 phrases · from D4 to A5" with *Hear both* and *Review phrases*; then a playback strip
-  (*Recording / Trace / Both*, *Whole line / Selection*, *Loop*, *Play*, *Stop*, the range in seconds); the curve;
+  (*Recording / Trace / Both*, which opens on what the musicker chose last, kept in the browser and, in the
+  plug-in, with the host's project; *Whole line / Selection*, *Loop*, *Play*, *Stop*, the range in seconds); the curve;
   the **phrases** (number, start, end, length, span: Up and Down select one as the passage without correcting
   anything, Enter plays it); and **Correct a passage**.
-- **Choosing a passage without dragging**: the curve's cursor owns its focus. Left and Right move it 10 ms
-  (Shift: 100 ms), Home and End go to the ends, Enter reads the time, hertz and pitch out once, `[` and `]` set
+- **Choosing a passage without dragging**: the curve's cursor owns its focus. Left and Right move it by a
+  hundredth of the view, rounded to 1, 2 or 5 (Shift: a tenth), so the steps follow the zoom: 50 ms with a 4 s line
+  in view, 10 ms with 1 s, never under 1 ms; the curve's help says the step in use. + and − zoom at the cursor,
+  Home and End go to the ends, Enter reads the time, hertz and pitch out once, `[` and `]` set
   the start and end. The *Start* and *End* fields (seconds, with steppers and *from cursor* buttons) do the
   same; so do two single taps on the curve, or a drag with Shift or *Drag to mark*. The page checks that the
   start comes before the end and explains the 20 ms minimum (shorter marks are taken as stray taps).
@@ -357,14 +363,21 @@ plugin in the suite's frame, the same on the site, in the plug-in and in the app
   *Recording / Before / After* at the same place; *Apply to this line* keeps it, *Cancel* or Escape drops it;
   *Undo* (or Ctrl/Cmd-Z) puts the line back and keeps the zoom. *Drag to mark* goes back off after Apply or
   Undo unless pinned. *Learn settings for future lines* is separate, and names the settings in use.
-- **What it heard**, with a *Reference*: the semitone grid (with how often the line sits within 10 cents of an
-  equal-tempered note: a reading, not a grade), cents above a drone, or none. A test line's true pitch is drawn
-  wide and dashed, and labelled.
+- **What it heard**, with a *Reference*. By default it is **the set's pitch classes**: Trace has no key or scale
+  of its own, so the set is the pitch classes the line dwells on (each voiced frame counts for its nearest
+  equal-tempered class; a class holding at least 3% of the voiced time is in, so a passing glide or grace note is
+  not), listed from the one it dwells on most. The curve shows lines for those classes only, the most-dwelt one
+  stronger; the cursor reads the nearest note of the set and the cents from it; the words say how often the line
+  sits within 10 cents of one (a reading, not a grade). The musicker can type another set as note names
+  (*Set*: "D E F♯ A B") and go back with *From the line*; a new line brings its own set. The other references:
+  all twelve semitones (equal temperament), cents above a drone, or none. A test line's true pitch is drawn wide
+  and dashed, and labelled.
 - **Settings** (what it is, the range in hertz, *Trace again*, learned settings) sit in a disclosure after the
   result. **Export** (MIDI, CSV, JSON, SVG, *Keep as a take* in the plug-in) and *Continue with…* (*Play this line
   in Menagerie*, *Practise these bars in Practice*, as MPE MIDI) use the range chosen in the strip: the whole
   line, or the selection cut to start at 0 s. Each confirms in the frame's foot with the file and its kind; in
-  the plug-in, *Continue with…* saves a file to open in the other piece.
+  the plug-in, *Continue with…* keeps a copy in the suite library, which the other piece offers when it next opens
+  (docs/UX_MODEL.md, "Carrying a thing to another piece").
 
 Tests: apps/trace/page.test.js (the audit's release test by keys and taps), apps/trace/editor.test.js,
 plugins/trace-dpf/page/page.test.mjs (the page in the plug-in).

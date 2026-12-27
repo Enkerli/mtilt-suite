@@ -290,7 +290,7 @@ export function createLibraryBrowser(host, options = {}) {
     } else suggest.hidden = true;
 
     if (!rows.length) {
-      const emptyHint = opts.emptyHint || (opts.frontDoors === false ? "Save something to start your library." : "Make one with New, or bring some in with Import.");
+      const emptyHint = opts.emptyHint || (opts.frontDoors === false ? "Keep something to start your library." : "Make one with New, or bring some in with Import.");
       list.innerHTML = `<div class="empty"><div class="em-title">${anyFilter ? "Nothing matches" : "Your library is empty"}</div>` +
         `<p>${anyFilter ? "No items match the current search and filters." : esc(emptyHint)}</p>` +
         (anyFilter ? `<button class="fd" type="button" data-clear="all" style="margin:8px auto 0">Clear filters</button>` : "") + `</div>`;

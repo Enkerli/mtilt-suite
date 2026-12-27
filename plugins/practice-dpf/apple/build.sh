@@ -64,7 +64,7 @@ APP="$B/Release-iphoneos/Practice.app"
 if [ $INSTALL = 1 ] && [ -n "${IPAD:-}" ]; then
   echo "  installing Practice.app on $IPAD"
   xcrun devicectl device install app --device "$IPAD" "$APP" 2>&1 | grep -E "App installed|rejecting|ERROR" || true
-  xcrun devicectl device info apps --device "$IPAD" --bundle-id com.enkerli.practice 2>/dev/null | grep -q com.enkerli.practice \
+  xcrun devicectl device info apps --device "$IPAD" --bundle-id com.enkerli.practise 2>/dev/null | grep -q com.enkerli.practise \
     || die "Practice.app is not on $IPAD (an install signed by another team is the usual cause)"
 else
   echo "  built: $APP"

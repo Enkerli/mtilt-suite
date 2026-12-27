@@ -13,6 +13,7 @@
 //   keepPreset(item)?                               a sound into a library → { ok, error?, where? }
 //   pickFile(patterns, fn)?                         the shell's open dialog, where a file input can't be used
 //   receive?                                        what another piece handed over (handoff.receive), on the site
+//   handoffs?                                       the suite library, where pieces leave copies for each other in a plugin or an app
 import { mountPluginFrame } from "../../packages/ui/components/plugin-frame.js";
 import { getEngine } from "../../packages/menagerie/src/engines/index.js";
 import { makePreset, unwrapPreset } from "../../packages/menagerie/src/preset.js";
@@ -81,7 +82,8 @@ export function startPage(env) {
   frame.setContinue([
     {
       label: "Continue with Menagerie", note: "A copy of the sound on the bench opens there; it stays here",
-      shellLabel: "Save the sound for Menagerie…", shellNote: "Saves a sound file to open in Menagerie",
+      shellLabel: env.handoffs ? "Keep the sound for Menagerie" : "Export the sound for Menagerie…",
+      shellNote: env.handoffs ? "Kept in the suite library; Menagerie offers it when it next opens" : "Saves a sound file to open in Menagerie",
       unavailable: () => (bench ? null : "Put a sound on the bench first"),
       run: () => lab.continueWithMenagerie(bench),
     },
@@ -203,6 +205,8 @@ export function startPage(env) {
 
   return {
     frame, lab, ready, openFile, openStudy,
+    /** In a plugin or an app, once its session is in: offer what another piece left for the Lab in the suite library. */
+    checkArrivals: () => handoff.arrivals("lab", { library: env.handoffs ?? null, frame, take: (got) => takeArrival(got) }),
     /** Put a sound on the bench (a shell restoring its session: the voice already has it). */
     bench: (p, from, opts) => putOnBench(makePreset(p), from, opts),
     sound: () => bench, study: () => study,

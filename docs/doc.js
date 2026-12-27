@@ -31,8 +31,8 @@ var PAGES = {
 };
 // A page in another language than English (its site.md marker says lang=…)
 var LANGS = { "twirl-guide-fr": "fr" };
-// Old page ids that still open the page they became (practise: Practice's page until 2026-12-27).
-var ALIASES = { "practise": "practice" };
+// Old page ids that still open the page they became (none at the moment).
+var ALIASES = {};
 var prose = document.getElementById("prose");
 var p = new URLSearchParams(location.search).get("p") || "the-story";
 if (ALIASES.hasOwnProperty(p)) p = ALIASES[p];

@@ -173,7 +173,7 @@ struct ConsortPage::Impl {
                                                       encoding:NSUTF8StringEncoding];
         // One origin for every Practice page, so what the page keeps on the
         // device (nothing yet: the session holds the models) is found again in the next window.
-        [web loadHTMLString:html baseURL:[NSURL URLWithString:@"https://practice.plugin/"]];
+        [web loadHTMLString:html baseURL:[NSURL URLWithString:@"https://practise.plugin/"]];
         ready = true;
 
         if (PracticeNativeView* const p = parent)

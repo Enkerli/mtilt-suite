@@ -203,7 +203,7 @@ int main(int argc, char** argv)
     CHECK(factory && factory->get_plugin_count(factory) == 1, "one plugin in the factory");
     const clap_plugin_descriptor_t* d = factory->get_plugin_descriptor(factory, 0);
     std::printf("plugin: %s (%s) %s\n", d->name, d->id, d->version);
-    CHECK(! std::strcmp(d->id, "com.enkerli.practice"), "CLAP id");
+    CHECK(! std::strcmp(d->id, "com.enkerli.practise"), "CLAP id");
     CHECK(! std::strcmp(d->name, "Practice"), "its name");
     bool instrument = false;
     for (const char* const* f = d->features; f && *f; ++f) if (! std::strcmp(*f, CLAP_PLUGIN_FEATURE_INSTRUMENT)) instrument = true;

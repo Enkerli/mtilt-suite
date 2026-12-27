@@ -35,6 +35,8 @@ export default defineConfig({
       "plugins/menagerie-dpf/page/**/*.test.mjs",
       // The Lab's page: on the site, and in the plugin on Menagerie's core.
       "plugins/lab-dpf/page/**/*.test.mjs",
+      // Swoop's page: its side of the shell's messages, and the built page in a DOM.
+      "plugins/swoop-dpf/page/**/*.test.mjs",
     ],
     exclude: [
       "**/node_modules/**",

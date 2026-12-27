@@ -1,6 +1,6 @@
 # Trace (plugin and app)
 
-Trace (a working name) traces the pitch of one melodic line as a continuous curve: every scoop, glide, vibrato
+Trace traces the pitch of one melodic line as a continuous curve: every scoop, glide, vibrato
 and drift, to a fraction of a cent, never snapped to a scale. As a plugin it is an effect: put it on a track,
 press *Listen to the track*, play the part in the host, press *Stop and trace*, and the line appears; the
 audio passes through untouched. As an app it listens to the computer's input the same way, or opens a
@@ -14,6 +14,9 @@ recording. The guide to the piece, with how it listens and how well it does, is 
 - **Listens to its track.** The plug-in records the mono mix of what reaches it while the page asks, up to five
   minutes, and hands it to the page in pieces of ten seconds (`core/TraceCore.hpp`). The last recording stays in
   memory while the plug-in is loaded, so closing and opening the window brings it back.
+- **Meters its input.** The audio thread keeps the peak and the RMS of what reaches it (two lock-free atomics);
+  while the window is open the page shows them in the status row beside *Input* (`traceLevel`, at most 20 times
+  a second, only when the level moves).
 - **Shows and plays the line**: zoom and scroll, the note and cents under the pointer, the recording, the trace
   as a soft tone, or both together.
 - **Saves it** through a save dialog: CSV, JSON, MIDI with pitch bend (the bend range set by RPN), SVG.

@@ -1,5 +1,5 @@
 /*
- * Practice on DPF (a working name): a practice partner. A musicker plays a line, a bass line, a comping
+ * Practice on DPF: a practice partner. A musicker plays a line, a bass line, a comping
  * pattern or a groove at a tempo they set, along with it or trading phrases with a partner that answers
  * what they play (docs/PRACTICE.md). The partner, the clock and the sound are the page (page/, around
  * docs/excerpts/practice-panel.mjs); the native side (core/PracticeCore.hpp) hears the notes coming in
@@ -19,8 +19,8 @@
 
 #define DISTRHO_PLUGIN_BRAND   "Enkerli"
 #define DISTRHO_PLUGIN_NAME    "Practice"
-#define DISTRHO_PLUGIN_URI     "https://enkerli.com/plugins/Practice"
-#define DISTRHO_PLUGIN_CLAP_ID "com.enkerli.practice"
+#define DISTRHO_PLUGIN_URI     "https://enkerli.com/plugins/Practise"
+#define DISTRHO_PLUGIN_CLAP_ID "com.enkerli.practise"
 
 // AU subtype Prct, manufacturer Enke: checked unused by the other suite pieces (this repository's DPF
 // headers and enkerli-juce's tools/suite-build: Arrg, GlAr, TkPl, Fldw, Mnag, Trce, Flue, Mcur, Prst, Pqf1,
