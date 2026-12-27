@@ -27,7 +27,7 @@ describe("a study handed to Fieldwork on the site", () => {
     expect(document.querySelector(".mtf-arrival").textContent).toMatch(/^From Menagerie: Choir from Menagerie · a study/);
     expect(document.getElementById("sourceRoute").textContent).toBe("private");
     expect(document.getElementById("studyPick").options.length).toBe(1);
-    expect(document.getElementById("hearPhrase").disabled).toBe(false);
+    expect(document.getElementById("heardAt").hidden).toBe(false);
   });
   it("without a lab voice, says results can't be heard here", () => {
     expect(document.getElementById("labHearing").textContent).toMatch(/can't be heard/);

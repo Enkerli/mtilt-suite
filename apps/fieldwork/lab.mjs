@@ -67,7 +67,7 @@ export function startLab(o) {
 
   $("labHearing").textContent = canHear
     ? "Hear it plays a sound here in this browser, on Menagerie's engines."
-    : `${shell ? "Here in the plugin or the app" : "Here"}, the lab's sounds can't be heard: Fieldwork's own voice plays studies only. Continue with Menagerie to play them; a sound bred from the study can be applied to it and heard with Hear a phrase.`;
+    : `${shell ? "Here in the plugin or the app" : "Here"}, the lab's sounds can't be heard: Fieldwork's own voice plays studies only. Continue with Menagerie to play them; a sound bred from the study can be applied to it and heard with the transport or the ribbons.`;
 
   // ── Hearing a result ──────────────────────────────────────────────────────
   async function hear(p) {
@@ -106,15 +106,15 @@ export function startLab(o) {
 
   function card(p, { stars = null, onStar = null, index = null } = {}) {
     const c = document.createElement("div");
-    c.className = "card"; c.setAttribute("role", "listitem");
+    c.className = "es-card fw-made"; c.setAttribute("role", "listitem");
     const d = describe(p), e = getEngine(p.engine);
     const made = p.lineage?.op ?? "made";
-    c.innerHTML = `<h4></h4><p class="note"></p><p class="note standouts"></p><p><span class="route ${esc(p.route)}">${esc(p.route)}</span></p>
-      <div class="row"></div>${onStar ? `<div class="row stars" role="group"></div>` : ""}`;
+    c.innerHTML = `<h4></h4><p class="es-note"></p><p class="es-note standouts"></p><p><span class="route ${esc(p.route)}">${esc(p.route)}</span></p>
+      <div class="es-row"></div>${onStar ? `<div class="es-row stars" role="group"></div>` : ""}`;
     c.querySelector("h4").textContent = p.name;
-    c.querySelector(".note").textContent = [e.name, made, d.fit ? `match: ${d.fit}` : null].filter(Boolean).join(" · ");
+    c.querySelector(".es-note").textContent = [e.name, made, d.fit ? `match: ${d.fit}` : null].filter(Boolean).join(" · ");
     c.querySelector(".standouts").textContent = d.standouts.slice(0, 2).join("; ");
-    const row = c.querySelector(".row");
+    const row = c.querySelector(".es-row");
     const btn = (label, run, extra = {}) => {
       const b = document.createElement("button");
       b.type = "button"; b.className = `es-btn es-small${extra.primary ? " es-primary" : ""}`; b.textContent = label;
@@ -192,9 +192,9 @@ export function startLab(o) {
     frame.confirm(`Made ${sounds} from ${label} · in the Sound lab · route ${presets[0]?.route ?? "private"}`, presets[0] ? [{ label: "Hear the closest", run: () => hear(presets[0]) }] : []);
   }
 
-  $("labAudio").onchange = () => { chosenAudio = null; };
+  $("labAudio").onchange = () => { chosenAudio = null; $("labAudioName").textContent = $("labAudio").files?.[0]?.name ?? "None chosen"; };
   $("labAudio").onclick = (ev) => { if (env.pickFile) { ev.preventDefault(); env.pickFile("*.wav;*.aif;*.aiff;*.flac;*.m4a;*.mp3;*.ogg;*.caf", (f) => { chosenAudio = f; $("labMatchStatus").textContent = `Chosen: ${f.name}`; }); } };
-  if (env.pickFile) { $("labAudio").hidden = true; $("labChoose").hidden = false; $("labChoose").onclick = () => $("labAudio").onclick(new Event("click")); }
+  if (env.pickFile) { $("labAudioLabel").hidden = true; $("labAudioName").hidden = true; $("labChoose").hidden = false; $("labChoose").onclick = () => $("labAudio").onclick(new Event("click")); }
   async function fromRecording(f) {
     if (!f) { $("labMatchStatus").textContent = "Choose a recording first."; say("Choose a recording first."); return; }
     let mono, sampleRate;

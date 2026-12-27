@@ -13,6 +13,7 @@ const sent = [];
 let page = null;
 const wire = () => sent.map((s) => JSON.parse(s.slice(8)));
 const $ = (id) => document.getElementById(id);
+const press = (dir) => document.querySelector(dir ? `#transport [data-dir=${dir}]` : "#transport .es-transport-btn.es-active").click();   // the lit one plays
 const tick = (ms = 0) => new Promise((r) => setTimeout(r, ms));
 const karplus = { format: "menagerie-preset", v: 1, id: "kp-1", name: "Nylon pluck", engine: "karplus", params: { t60: 2 }, route: "private", sources: [], level: -3 };
 
@@ -38,7 +39,7 @@ describe("Fieldwork's page in the plugin", () => {
     expect(document.querySelector(".mtf").dataset.context).toBe("shell");
   });
 
-  it("opens the sample study, a solo violin, when the session has none: slurred, Hear a phrase enabled, no source said plainly", async () => {
+  it("opens the sample study, a solo violin, when the session has none: slurred, ready to play, no source said plainly", async () => {
     window.__ENKERLI__.receive("fieldworkSession", { study: null, settings: { brightness: 0 } });
     await tick(10);
     expect(page.study().name).toBe("VSCO Solo Violin");
@@ -49,17 +50,15 @@ describe("Fieldwork's page in the plugin", () => {
     expect(wire().find((m) => m.id === "fieldworkLegato")?.payload).toEqual({ on: true });
     expect(page.study().vibrato.rate).toBeGreaterThan(4);
     expect(document.querySelector(".mtf-dot").hidden).toBe(true);
-    expect($("hearPhrase").disabled).toBe(false);
+    expect([...$("hear").options].map((o) => o.value)).toEqual(["phrase", "demo", "clair"]);   // the source and the comparison need the recording
     expect($("noSource").hidden).toBe(false);
     expect($("noSource").textContent).toMatch(/This study has no source recording/);
-    expect($("hearSource").hidden).toBe(true);
-    expect($("hearStudy").hidden).toBe(true);
     // the study went to the C++ voice
     expect(wire().some((m) => m.id === "fieldworkStudy")).toBe(true);
     // the open route, beside the source, with where it was learned from and whom it credits
     expect($("sourceRoute").textContent).toBe("open");
-    expect($("sourceLine").textContent).toMatch(/^learned from LLVln_ArcoVib_A3_f\.wav, .* and 28 more$/);
-    expect($("credits").textContent).toMatch(/^Credit: VS Chamber Orchestra: Community Edition \(Versilian Studios\)/);
+    expect($("sourceLine").textContent).toMatch(/^Learned from LLVln_ArcoVib_A3_f\.wav, .* and 28 more$/);
+    expect($("credits").textContent).toMatch(/^VS Chamber Orchestra: Community Edition \(Versilian Studios\)/);
   });
 
   it("says where sound comes from as far as it can tell, the shell's way", () => {
@@ -69,20 +68,63 @@ describe("Fieldwork's page in the plugin", () => {
 
   it("plays a phrase on the study's own clock, and the keys", async () => {
     sent.length = 0;
-    $("hearPhrase").click();
+    press();
     await tick(5);
     const ids = wire().map((m) => m.id);
-    expect(ids).toEqual(["fieldworkStop", "fieldworkSchedule"]);
-    const events = wire()[1].payload.events;
+    expect(ids.filter((id) => id !== "fieldworkStop")).toEqual(["fieldworkSchedule"]);   // whatever sounded stops first
+    expect(ids.at(-1)).toBe("fieldworkSchedule");
+    const events = wire().at(-1).payload.events;
     expect(events.filter((e) => e.bytes[0] === 0x90).length).toBe(8);
     // slurred: CC68 on before every note after the first
     expect(events.filter((e) => e.bytes[0] === 0xb0 && e.bytes[1] === 68 && e.bytes[2] === 127).length).toBe(7);
     sent.length = 0;
-    const key = $("keys").querySelector('[data-n="60"]');
-    await key.onpointerdown({});
+    dispatchEvent(new KeyboardEvent("keydown", { key: "a" }));
+    await tick(5);
     expect(wire().at(-1)).toEqual({ id: "fieldworkMidi", payload: { bytes: [0x90, 60, 100] } });
-    key.onpointerup();
+    dispatchEvent(new KeyboardEvent("keyup", { key: "a" }));
     expect(wire().at(-1)).toEqual({ id: "fieldworkMidi", payload: { bytes: [0x80, 60, 0] } });
+  });
+
+  it("plays the phrase turned around, and there and back", async () => {
+    const ons = () => wire().find((m) => m.id === "fieldworkSchedule").payload.events.filter((e) => e.bytes[0] === 0x90).map((e) => e.bytes[1]);
+    press("forward"); await tick(5);                                  // the lit one: pauses
+    sent.length = 0; press(); await tick(5);
+    const there = ons();
+    press("reverse"); sent.length = 0; await tick(5); press(); sent.length = 0; press(); await tick(5);
+    expect(ons()).toEqual([...there].reverse());
+    press(); press("pingpong"); sent.length = 0; press(); await tick(5);
+    expect(ons()).toEqual([...there, ...[...there].reverse()]);
+    press(); press("forward");
+  });
+
+  it("plays on two ribbons around the note it heard most: one note alone bends as it glides, then slurs into the next", async () => {
+    const heads = [...$("surface").querySelectorAll("[aria-label*=ribbon]")];
+    expect(heads.length).toBe(2);
+    sent.length = 0;
+    const rib = heads[0]; rib.focus();
+    rib.dispatchEvent(new KeyboardEvent("keydown", { key: " ", bubbles: true }));
+    await tick(5);
+    const on = wire().find((m) => m.id === "fieldworkMidi" && m.payload.bytes[0] === 0x90).payload.bytes;
+    for (let i = 0; i < 4; i++) rib.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowUp", bubbles: true }));
+    await tick(400);
+    const bytes = wire().filter((m) => m.id === "fieldworkMidi").map((m) => m.payload.bytes);
+    expect(bytes.some((b) => b[0] === 0xe0)).toBe(true);
+    expect(bytes.filter((b) => b[0] === 0x90).at(-1)[1]).toBeGreaterThan(on[1]);
+    rib.dispatchEvent(new KeyboardEvent("keyup", { key: " ", bubbles: true }));
+    const all = wire().filter((m) => m.id === "fieldworkMidi").map((m) => m.payload.bytes);
+    for (const n of new Set(all.filter((b) => b[0] === 0x90).map((b) => b[1]))) expect(all.some((b) => b[0] === 0x80 && b[1] === n)).toBe(true);   // nothing left hanging
+    expect(all.at(-1)).toEqual([0xe0, 0, 64]);
+  });
+
+  it("marks each note it heard on a line and as a button, which plays it", async () => {
+    const notes = [...$("heardMap").children];
+    expect(notes.length).toBe(page.study().zones.length);
+    expect($("heardLine").children.length).toBe(notes.length);
+    sent.length = 0;
+    notes[0].click(); await tick(5);
+    expect(notes[0].getAttribute("aria-pressed")).toBe("true");
+    expect(notes.filter((b) => b.tabIndex === 0)).toEqual([notes[0]]);
+    expect(wire().find((m) => m.id === "fieldworkSchedule").payload.events.filter((e) => e.bytes[0] === 0x90)[0].bytes[1]).toBe(55);   // G3
   });
 
   it("names its two star scales apart, and asks about closeness only when a source is here", () => {
@@ -101,7 +143,8 @@ describe("Fieldwork's page in the plugin", () => {
     b.value = "0.4"; await b.oninput();
     expect(document.querySelector(".mtf-dot").hidden).toBe(false);
     expect(wire().at(-1)).toEqual({ id: "fieldworkControl", payload: { name: "brightness", value: 0.4 } });
-    expect(b.getAttribute("aria-valuetext")).toBe("+0.40");
+    const slider = b.parentElement.querySelector("[role=slider]");
+    expect(slider.getAttribute("aria-valuetext")).toMatch(/^\+0\.40/);
   });
 
   it("opening a Menagerie sound as a study says what it is and changes nothing", async () => {
@@ -134,7 +177,7 @@ describe("Fieldwork's page in the plugin", () => {
   it("receives a sound from Menagerie as the parent to breed from, in the Sound lab", () => {
     const p = page.lab.receive(karplus, { from: "Menagerie", arrival: true });
     expect(p.engine).toBe("karplus");
-    expect($("tab-lab").getAttribute("aria-selected")).toBe("true");
+    expect(document.querySelector("#tabs [aria-selected=true]").textContent).toBe("Sound lab");
     expect($("panel-lab").hidden).toBe(false);
     const arrival = document.querySelector(".mtf-arrival");
     expect(arrival.textContent).toMatch(/From Menagerie: Nylon pluck · a sound on/);
@@ -224,13 +267,13 @@ describe("Fieldwork's page in the plugin", () => {
       $("startOver").click(); $("startOver").click();
     } finally { vi.useRealTimers(); }
     expect(page.study()).toBeNull();
-    expect($("hearPhrase").disabled).toBe(true);
+    expect($("studyName").textContent).toBe("No study open");
     expect($("startOver").textContent).toBe("Start over");
     expect(document.querySelector(".mtf-msg").textContent).toMatch(/^Cleared VSCO Solo Violin · bring a sound, or open the sample study/);   // just kept: no changes lost
     const again = [...document.querySelectorAll(".mtf-actions button")].find((b) => b.textContent === "Open the sample study");
     again.click();
     await tick(10);
     expect(page.study().name).toBe("VSCO Solo Violin");
-    expect($("hearPhrase").disabled).toBe(false);
+    expect([...$("hear").options].map((o) => o.value)).toEqual(["phrase", "demo", "clair"]);   // the source and the comparison need the recording
   });
 });

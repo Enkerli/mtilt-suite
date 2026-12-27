@@ -30,7 +30,7 @@ const bundle = async (entry) => (await build({
 })).outputFiles[0].text;
 const work = await bundle(join(monorepo, "apps/fieldwork/work.js"));
 const app = (`window.__FIELDWORK_WORK__ = ${JSON.stringify(work)};\n` + await bundle(join(here, "../page/main.mjs"))).replaceAll("</script", "<\\/script");
-const tokens = readFileSync(join(monorepo, "packages/ui/tokens/tokens.css"), "utf8").replaceAll("</style", "<\\/style");
+const { inlineStyles } = await import(pathToFileURL(join(monorepo, "packages/ui/tools/inline-styles.mjs")).href);
 
 const prelude = `<script>
 window.addEventListener("error", function (e) {
@@ -47,8 +47,7 @@ const cut = (re, what) => { if (!re.test(html)) throw new Error(`apps/fieldwork/
 cut(/<script type="importmap">[\s\S]*?<\/script>\s*/, "import map");
 cut(/<script type="module" src="app.js"><\/script>\s*/, "app.js script");
 cut(/<link rel="icon"[^>]*>\s*/, "icon link");
-if (!html.includes('<link rel="stylesheet" href="../../packages/ui/tokens/tokens.css">')) throw new Error("no tokens.css link");
-html = html.replace('<link rel="stylesheet" href="../../packages/ui/tokens/tokens.css">', () => `<style>\n${tokens}\n</style>`);
+html = inlineStyles(html);   // the suite's fonts and tokens, and without what only a checkout loads
 html = html.replace("<head>", () => "<head>" + prelude);
 html = html.replace("</body>", () => `<script>${app}</script>\n</body>`);
 if (/<script[^>]*type="module"/.test(html)) throw new Error("module script in the page");

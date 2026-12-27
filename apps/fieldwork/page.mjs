@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: CC0-1.0
 // Fieldwork's page, in the suite's frame (docs/UX_MODEL.md): the study you can play first (its name in the head,
-// Hear a phrase and the keys on the first screen), then one step away in tabs: Play (its six controls), What it
-// heard, Bring a sound (files, a probe of a synth), the Sound lab (lab.mjs: sounds from a recording on Menagerie's
-// engines, and breeding), and Keep.
+// the transport first), where it was heard, two ribbons to play it and its six controls, with where it comes from
+// always beside it; then the work in tabs: What it heard, Bring a sound (files, a probe of a synth), the Sound lab
+// (lab.mjs: sounds from a recording on Menagerie's engines, and breeding), and Keep.
 //
 // The same page runs in a browser (app.js: the voice in an AudioWorklet, downloads, WebMIDI probes) and inside the
 // plugin and app (plugins/fieldwork-dpf/page/main.mjs: the voice in C++, played through the host, files through
@@ -28,10 +28,16 @@ import { BANDS } from "../../packages/fieldwork/src/analyze.js";
 import { withShapeModel, predictShape, zoneShape, fillInCheck } from "../../packages/fieldwork/src/articulate.js";
 import { mountPluginFrame } from "../../packages/ui/components/plugin-frame.js";
 import * as handoff from "../../packages/ui/handoff.js";
+import { bindPlayKey, createTransport } from "../../packages/ui/components/transport.js";
+import { createRibbons } from "../../packages/ui/components/ribbons.js";
+import { createMeter } from "../../packages/ui/components/meter.js";
+import { createTabs } from "../../packages/ui/components/tabs.js";
+import { createSetPill, namedSet } from "../../packages/ui/components/set-pill.js";
+import { sliderField, suiteFields } from "../../packages/ui/components/form-fields.js";
+import { initialPlayState, isPlaying, playReducer } from "../../packages/ui/playback.js";
 import { startLab } from "./lab.mjs";
 
 const NAMES = ["C", "C♯", "D", "E♭", "E", "F", "F♯", "G", "A♭", "A", "B♭", "B"];
-const SPOKEN = ["C", "C sharp", "D", "E flat", "E", "F", "F sharp", "G", "A flat", "A", "B flat", "B"];
 export const noteName = (n) => NAMES[((Math.round(n) % 12) + 12) % 12] + (Math.floor(Math.round(n) / 12) - 1);
 
 /**
@@ -53,6 +59,27 @@ export function phraseFor(study, { legato = false } = {}) {
   notes.push({ t, end: t + 1.4, n: home, vel: 96, ...(slur ? { legato: true } : {}) });
   return notes;
 }
+
+/**
+ * Notes as a direction plays them: reverse turns the line around, its last note first (a slur stays between the same
+ * two notes, a swell runs backwards), and ping-pong goes there and back. Every note still starts with its attack.
+ */
+export function directed(notes, dir) {
+  if (dir === "forward" || !notes.length) return notes;
+  const whole = Math.max(...notes.map((n) => n.end)), order = [...notes].sort((a, b) => a.t - b.t);
+  const back = order.map((n, i) => ({
+    ...n, t: whole - n.end, end: whole - n.t,
+    ...(n.legato !== undefined ? { legato: Boolean(order[i + 1]?.legato) } : {}),
+    ...(n.press ? { press: n.press.map((p) => ({ t: n.end - n.t - p.t, v: p.v })).reverse() } : {}),
+  })).reverse();
+  return dir === "reverse" ? back : [...notes, ...back.map((n) => ({ ...n, t: n.t + whole, end: n.end + whole }))];
+}
+const turned = (x, dir) => {
+  if (dir === "forward") return x;
+  const back = Float32Array.from(x).reverse();
+  if (dir === "reverse") return back;
+  const both = new Float32Array(2 * x.length); both.set(x); both.set(back, x.length); return both;
+};
 
 /** How long Start over stays armed after its first press. */
 export const START_OVER_ARMED_MS = 4000;
@@ -77,10 +104,15 @@ const valueText = (v) => (v === 0 ? "as heard" : `${v > 0 ? "+" : "−"}${Math.a
 
 export function startPage(env) {
 const $ = (id) => document.getElementById(id);
-const frame = mountPluginFrame({ app: "fieldwork", idle: "Choose a study, then Hear a phrase or play the keys." });
+const frame = mountPluginFrame({ app: "fieldwork", idle: "Choose a study, then press play or touch a ribbon." });
 const shell = frame.shell;
-frame.slot.append(...$("studySlot").childNodes);
-$("studySlot").remove();
+$("studySlot").className = "fw-slot"; $("studySlot").removeAttribute("id");
+frame.slot.append(document.querySelector(".fw-slot"));
+// the suite's sliders, pill toggles and strips over the page's own fields, which keep the values (form-fields.js)
+suiteFields($("fieldwork"), {
+  hear: "strip", probeRange: "strip", labBudget: "strip", labNote: false,
+  exNote: { format: (v) => noteName(v) }, exVel: { format: (v) => String(Math.round(v)) }, exTime: { format: (v) => `${v.toFixed(2)} s` },
+});
 
 const say = (t) => frame.say(t);
 const status = (t) => { $("status").textContent = t; say(t); };
@@ -113,7 +145,11 @@ function syncVoice() {
 }
 const send = (midi) => voice?.post({ midi });
 async function schedule(notes) { await ensureVoice(); voice.post({ stop: true }); voice.post({ schedule: eventsFor(notes) }); }
-function stopAll() { voice?.post({ stop: true }); try { playing?.stop(); } catch { /* already ended */ } playing = null; lab.stop(); }
+function stopAll() {
+  voice?.post({ stop: true });
+  try { playing?.stop(); } catch { /* already ended */ }
+  playing = null; clearTimeout(endTimer); showPlaying(false); lab.stop();
+}
 
 // ── The frame: the study in the head, where sound comes from, Continue with… ─
 
@@ -157,14 +193,23 @@ function fillChooser(selected) {
   sel.replaceChildren(...studies.map((x) => Object.assign(document.createElement("option"), { value: x.id, textContent: x.label })));
   if (!studies.length) sel.append(Object.assign(document.createElement("option"), { value: "", textContent: "None open" }));
   if (selected) sel.value = selected;
+  $("studyList").replaceChildren(...studies.map((x) => {
+    const li = document.createElement("li"), b = document.createElement("button"), name = document.createElement("span");
+    b.type = "button"; b.className = "es-list-row"; b.dataset.id = x.id; b.setAttribute("aria-current", String(x.id === sel.value));
+    name.textContent = x.label; b.append(name);
+    b.onclick = () => { $("studyPick").value = x.id; $("studyPick").onchange(); };
+    li.append(b); return li;
+  }));
 }
 $("studyPick").onchange = () => {
   const entry = studies.find((x) => x.id === $("studyPick").value);
   if (!entry || entry.study === study) return;
   if (study) study.controls = currentControls();
+  stopAll();
   showStudy(entry.study, { kind: entry.kind ?? "file" });
   say(`Opened ${entry.study.name}: ${studyDetail()}.`);
 };
+$("newStudy").onclick = () => showTab("bring", true);
 $("openStudyBtn").onclick = () => $("studyFile").click();
 $("studyFile").addEventListener("change", async (e) => { const f = e.target.files[0]; if (f) openFile(f, await f.text()); e.target.value = ""; });
 
@@ -274,6 +319,7 @@ function showStudy(s, { kind = "file", keepSources = false } = {}) {
   if (!keepSources) { sources = []; entries = []; probeWav = null; firstSource = null; }
   study.ratings ??= []; study.words ??= explainStudy(study); study.clair ??= toClair(study);
   sourceKind = kind;
+  zone = Math.max(0, study.zones.indexOf(representativeZone(study)));
   setSettings(study.controls ?? {}, { toVoice: false });
   voice?.post({ study });
   for (const [k, v] of Object.entries(currentControls())) voice?.post({ control: [k, v] });
@@ -288,7 +334,7 @@ async function openStudy(json, { kind = "file" } = {}) {
   showStudy(json, { kind });
   // the voice gets the study when it is made (in the browser, at the first sound: a page may not start audio on its own)
   if (env.voiceNeedsContext === false) await ensureVoice();
-  say(`Opened ${study.name}: ${studyDetail()}. Hear a phrase, or play the keys.`);
+  say(`Opened ${study.name}: ${studyDetail()}. Press play, or touch a ribbon.`);
   return true;
 }
 async function openSample() {
@@ -328,28 +374,35 @@ $("startOver").addEventListener("blur", () => { if (startOverTimer) disarmStartO
 
 function show() {
   const has = Boolean(study);
-  for (const id of ["hearPhrase", "hearDemo", "hearClair", "saveStudy"]) $(id).disabled = !has;
+  $("saveStudy").disabled = !has;
+  transport.update({ unavailable: has ? null : "Open a study first" });
+  $("heardAt").hidden = !has; ribbons.update({ hidden: !has });
   $("saveEntries").disabled = !entries.length;
   showCurrent(); showStatus(); lab.studyChanged(study);
   if (!has) {
-    $("summary").textContent = "No study open. Open the sample study, open a study file, or bring a sound.";
-    for (const id of ["hearSource", "hearStudy", "noSource"]) $(id).hidden = true;
+    $("studyName").textContent = "No study open";
+    $("summary").textContent = "Open the sample study, open a study file, or bring a sound.";
+    $("noSource").hidden = true; $("sourceRouteWords").textContent = "";
+    fillHear(false);
     setRoute($("sourceRoute"), null); $("sourceLine").textContent = ""; $("check").textContent = ""; $("credits").textContent = "";
     setRoute($("route"), null); $("routeWhy").textContent = ""; $("travels").textContent = "";
     $("words").replaceChildren(); $("explore").hidden = true; $("rateClose").hidden = true; $("saveProbe").hidden = true;
     for (const id of ["rateClose", "rateSound"]) $(id).querySelectorAll("button").forEach((b) => b.remove());
     return;
   }
-  $("summary").textContent = `${study.name}: a ${study.kind} sound, learned from ${study.heard.notes} notes (${noteName(study.range.low)} to ${noteName(study.range.high)}).`;
+  $("studyName").textContent = study.name;
+  $("summary").textContent = `Study · a ${study.kind} sound, learned from ${study.heard.notes} notes (${noteName(study.range.low)} to ${noteName(study.range.high)})`;
+  showHeard(); showRibbons();
   // the source: compare when it is here, say so plainly when it isn't (audit F1, F2)
   const hasSource = Boolean(firstSource);
-  $("hearSource").hidden = !hasSource; $("hearStudy").hidden = !hasSource; $("noSource").hidden = hasSource;
+  fillHear(hasSource); $("noSource").hidden = hasSource;
   $("rateClose").hidden = !hasSource;
   const from = study.learnedFrom ?? [], titles = [...new Set(from.map((x) => x.title ?? x.id))];
   setRoute($("sourceRoute"), study.route === "open" ? "open" : "private");
-  $("sourceLine").textContent = hasSource ? `${sources.length} recording${sources.length === 1 ? "" : "s"} here` : titles.length ? `learned from ${titles.slice(0, 2).join(", ")}${titles.length > 2 ? ` and ${titles.length - 2} more` : ""}` : "";
-  $("credits").textContent = study.credits?.length ? `Credit: ${study.credits.join("; ")}` : "";
-  $("check").textContent = study.check ? `Listening check: ${study.check.score}/100` : "";
+  $("sourceRouteWords").textContent = study.route === "open" ? "May be shared." : "Stays on this computer.";
+  $("sourceLine").textContent = hasSource ? `${sources.length} recording${sources.length === 1 ? "" : "s"} here` : titles.length ? `Learned from ${titles.slice(0, 2).join(", ")}${titles.length > 2 ? ` and ${titles.length - 2} more` : ""}` : "";
+  $("credits").textContent = study.credits?.length ? study.credits.join("; ") : "";
+  $("check").textContent = study.check ? `${study.check.score}/100` : "";
   $("check").title = study.check ? `Colour off by ${study.check.colour} dB on average, level by ${study.check.envelope} dB.` : "";
   const w = $("words"); w.replaceChildren();
   for (const x of study.words) {
@@ -372,6 +425,47 @@ function show() {
   $("saveProbe").hidden = !probeWav;
 }
 
+// ── Where it was heard ──────────────────────────────────────────────────────
+
+let zone = 0;
+/** Every note it learned from: a tick at its pitch, and a button with its name and how loud it was heard. */
+function showHeard() {
+  const zs = study.zones, lo = study.range.low - 2, hi = study.range.high + 2, levels = zs.map((z) => z.levelDb ?? 0), quiet = Math.min(...levels), loud = Math.max(...levels);
+  $("heardNotes").textContent = `${zs.length} note${zs.length === 1 ? "" : "s"}, ${noteName(study.range.low)} to ${noteName(study.range.high)}`;
+  $("heardLow").textContent = noteName(lo); $("heardHigh").textContent = noteName(hi);
+  $("heardLine").replaceChildren(...zs.map((z) => { const i = document.createElement("i"); i.style.left = `${(((z.pitch ?? z.note) - lo) / (hi - lo)) * 100}%`; return i; }));
+  const order = zs.map((_, i) => i).sort((a, b) => zs[a].note - zs[b].note);
+  $("heardMap").replaceChildren(...order.map((i) => {
+    const z = zs[i], b = document.createElement("button"), name = document.createElement("span"), bar = document.createElement("i");
+    b.type = "button"; b.className = "fw-note"; b.dataset.i = String(i);
+    name.textContent = noteName(z.note);
+    bar.style.setProperty("--lv", `${Math.round(15 + (((z.levelDb ?? 0) - quiet) / Math.max(1, loud - quiet)) * 85)}%`);
+    b.setAttribute("aria-label", `${noteName(z.note)}${z.levelDb === undefined ? "" : `, heard at ${Math.round(z.levelDb)} dB`}`);
+    b.append(name, bar);
+    b.onclick = () => chooseHeard(i, true);
+    return b;
+  }));
+  chooseHeard(zone, false);
+}
+/** One heard note, on the line, among the buttons and in the portrait; pressed, it sounds too. */
+function chooseHeard(i, sound) {
+  zone = Math.max(0, Math.min(study.zones.length - 1, i));
+  [...$("heardLine").children].forEach((t, k) => t.classList.toggle("on", k === zone));
+  for (const b of $("heardMap").children) { const on = Number(b.dataset.i) === zone; b.setAttribute("aria-pressed", String(on)); b.tabIndex = on ? 0 : -1; }
+  if (study.shape) $("exNote").value = String(study.zones[zone].note);
+  if (!sound) return;
+  draw();
+  stopAll();
+  schedule([{ t: 0.02, end: 0.9, n: study.zones[zone].note, vel: Math.round(study.zones[zone].velocity ?? 90) }]);
+}
+$("heardMap").onkeydown = (e) => {
+  const bs = [...$("heardMap").children], i = bs.indexOf(document.activeElement);
+  const to = { ArrowRight: i + 1, ArrowDown: i + 1, ArrowLeft: i - 1, ArrowUp: i - 1, Home: 0, End: bs.length - 1 }[e.key];
+  if (i < 0 || to === undefined) return;
+  e.preventDefault();
+  const b = bs[Math.max(0, Math.min(bs.length - 1, to))]; b.focus(); b.click();
+};
+
 /** Set up the explorer for this study and draw. Without a shape model, the drawing is the study's most-heard zone. */
 function explore() {
   const box = $("explore");
@@ -379,7 +473,7 @@ function explore() {
   if (study.shape) {
     const n = $("exNote");
     n.min = String(study.range.low - 12); n.max = String(study.range.high + 12);
-    n.value = String(representativeZone(study).note);
+    n.value = String(study.zones[zone].note);
     const fi = study.shape.fillIn;
     $("fillIn").textContent = fi?.rows.length ? `Tested on notes it never heard: the shape model's colour was ${fi.model} dB off on average, the study's blend ${fi.study} dB off.` : "";
   }
@@ -392,42 +486,46 @@ function draw() {
   const cv = $("harmonics");
   let g = null;
   try { g = cv.getContext?.("2d") ?? null; } catch { g = null; }
-  if (!g || !study) return;
-  const W = cv.width, H = cv.height;
-  g.clearRect(0, 0, W, H);
-  const css = getComputedStyle(cv), fg = getComputedStyle(document.body).color;
-  const accent = css.getPropertyValue("--es-accent").trim() || fg, noiseInk = css.getPropertyValue("--es-dim-breath").trim() || fg;
-  let z = representativeZone(study), title = `harmonics at ${noteName(z.note)} (dB)`;
+  if (!study) return;
+  let z = study.zones[zone] ?? representativeZone(study), title = `Harmonics at ${noteName(z.note)}, in dB.`;
   if (study.shape) {
     const pitch = Number($("exNote").value), vel = Number($("exVel").value), t = Number($("exTime").value);
-    $("exNoteName").textContent = noteName(pitch); $("exVelVal").textContent = String(vel); $("exTimeVal").textContent = `${t.toFixed(2)} s`;
     const p = predictShape(study.shape, { pitch, velocity: vel, t, loudness: 0 });
     const top = Math.max(...p.harm);
     const blend = zoneShape(study, pitch), btop = Math.max(...blend);
     // both drawn with their strongest harmonic at the same height: only the shape is compared
     z = { harm: Array.from(p.harm, (v) => v - top), attackDelta: Array.from(blend, (v, k) => v - btop - (p.harm[k] - top)), noise: Array.from(p.noise, (v) => v - top), noiseAttack: new Array(BANDS.length).fill(-120) };
-    title = `${noteName(pitch)}, velocity ${vel}, ${t.toFixed(2)} s in: the shape model (filled), the study's blend (outline)`;
+    title = `${noteName(pitch)}, velocity ${Math.round(vel)}, ${t.toFixed(2)} s in: the shape model (filled), the study's blend (outline).`;
   }
   cv.setAttribute("aria-label", `Harmonics and noise of ${study.name}: ${title}`);
-  const top = 6, floor = -66, y = (d) => H - 18 - ((Math.max(floor, Math.min(top, d)) - floor) / (top - floor)) * (H - 30);
+  $("portrait").textContent = title;
+  const W = cv.clientWidth, H = cv.clientHeight, dpr = globalThis.devicePixelRatio || 1;
+  if (!g || !W || !H) return;
+  // drawn at the size it is shown, so its numbers keep their size on a phone
+  cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+  g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
+  const css = getComputedStyle(cv), tok = (n) => css.getPropertyValue(n).trim(), fg = tok("--es-fg-muted") || css.color;
+  const ink = tok("--es-ink-expr") || fg, noiseInk = tok("--es-ink-breath") || fg;
+  const top = 6, floor = -66, y = (d) => H - 20 - ((Math.max(floor, Math.min(top, d)) - floor) / (top - floor)) * (H - 40);
   const n = 40, bw = (W * 0.72) / n;
-  g.font = "11px system-ui"; g.fillStyle = fg; g.fillText(title, 4, 12);
+  g.font = `500 11px ${tok("--es-font-mono") || "monospace"}`; g.fillStyle = fg; g.fillText("harmonics", 6, 14);
   for (let k = 0; k < n; k++) {
     const v = z.harm[k];
-    if (v > -110) { g.fillStyle = accent; g.fillRect(4 + k * bw, y(v), bw - 2, H - 18 - y(v)); }
+    if (v > -110) { g.fillStyle = ink; g.fillRect(6 + k * bw, y(v), bw - 2, H - 20 - y(v)); }
     const a = v + (z.attackDelta[k] ?? 0);
-    if (v > -110) { g.strokeStyle = fg; g.strokeRect(4 + k * bw, y(a), bw - 2, 1); }
-    if ((k + 1) % 5 === 0 || k === 0) { g.fillStyle = fg; g.fillText(String(k + 1), 4 + k * bw, H - 4); }
+    if (v > -110) { g.strokeStyle = fg; g.strokeRect(6 + k * bw, y(a), bw - 2, 1); }
+    if ((k + 1) % (bw < 12 ? 10 : 5) === 0 || k === 0) { g.fillStyle = fg; g.fillText(String(k + 1), 6 + k * bw, H - 6); }
   }
-  const x0 = W * 0.76, nb = BANDS.length, nbw = (W * 0.23) / nb;
-  g.fillStyle = fg; g.fillText("noise per octave", x0, 12);
+  const x0 = W * 0.76, nb = BANDS.length, nbw = (W * 0.23) / nb, every = Math.ceil(34 / nbw);
+  g.fillStyle = fg; g.fillText("noise", x0, 14);
   for (let b = 0; b < nb; b++) {
     const v = z.noise[b], a = z.noiseAttack[b];
-    if (v > -110) { g.fillStyle = noiseInk; g.fillRect(x0 + b * nbw, y(v), nbw - 2, H - 18 - y(v)); }
+    if (v > -110) { g.fillStyle = noiseInk; g.fillRect(x0 + b * nbw, y(v), nbw - 2, H - 20 - y(v)); }
     if (a > -110) { g.strokeStyle = fg; g.strokeRect(x0 + b * nbw, y(a), nbw - 2, 1); }
-    g.fillStyle = fg; g.fillText(BANDS[b] >= 1000 ? `${BANDS[b] / 1000}k` : String(BANDS[b]), x0 + b * nbw, H - 4);
+    if (b % every === 0 && b + every <= nb + 1) { g.fillStyle = fg; g.fillText(BANDS[b] >= 1000 ? `${BANDS[b] / 1000}k` : String(BANDS[b]), x0 + b * nbw, H - 6); }
   }
 }
+globalThis.addEventListener?.("resize", () => draw());
 
 /** Five stars in their own named group (the group says what is rated; each star says "3 of 5"). */
 function stars(id, on) {
@@ -456,48 +554,123 @@ async function playBuffer(samples, sampleRate) {
   try { playing?.stop(); } catch { /* ended */ }
   const s = ctx.createBufferSource(); s.buffer = b; s.connect(ctx.destination); s.start(); playing = s;
 }
-$("hearPhrase").onclick = async () => {
-  if (!study) return;
-  const legato = $("legato").checked && study.kind === "sustained";
-  await schedule(phraseFor(study, { legato }));
-  say(`Playing a ${legato ? "slurred " : ""}phrase on ${study.name}.`);
-};
-const hearDemo = async () => { if (!study) return; await schedule(articulationDemo(study)); say(`Playing ${study.name}'s articulations: soft to loud, slurred, staccato, a swell, a long note.`); };
-$("hearDemo").onclick = hearDemo; $("noSourceDemo").onclick = hearDemo;
-$("stopAll").onclick = () => { stopAll(); say("Stopped."); };
-$("hearSource").onclick = () => firstSource && playBuffer(firstSource.samples, firstSource.sampleRate);
-$("hearStudy").onclick = () => { if (!firstSource) return; const notes = sourceNotes(firstSource); playBuffer(renderStudy(study, notes, { sampleRate: firstSource.sampleRate, controls: currentControls() }), firstSource.sampleRate); };
-$("hearClair").onclick = async () => {
-  if (!study) return;
-  const ctx = await audio();
-  const { playClair } = await import("@enkerli/clair");
-  const demo = articulationDemo(study).map(({ t, end, n, vel }) => ({ t, end, n, vel }));
-  playClair(ctx, demo, { patch: study.clair });
-};
+// ── Hearing it: the suite's transport over what the strip chooses ───────────
 
-// ── The keys, on screen and on the computer's keyboard ──────────────────────
+const HEAR = { phrase: "A phrase", demo: "Its articulations", clair: "As Clair", source: "The source", study: "The study on its notes" };
+/** What can be heard: the source and the study beside it only while the source recording is here (audit F1, F2). */
+function fillHear(hasSource) {
+  const now = $("hear").value, list = Object.keys(HEAR).filter((k) => hasSource || !["source", "study"].includes(k));
+  $("hear").replaceChildren(...list.map((k) => Object.assign(document.createElement("option"), { value: k, textContent: HEAR[k] })));
+  $("hear").value = list.includes(now) ? now : "phrase";
+  sayHear();
+}
+const HEAR_WORDS = {
+  phrase: "A short phrase around the note it heard most.", demo: "Soft to loud, slurred, staccato, a swell, a long note.",
+  clair: "The same articulations on Clair, with the patch this study suggests.", source: "The recording it was learned from.",
+  study: "The study playing the source's own notes, to compare.",
+};
+function sayHear() { $("hearWords").textContent = study ? HEAR_WORDS[$("hear").value] : ""; }
+$("hear").onchange = () => { sayHear(); if (isPlaying(pstate)) hearNow(); };
 
-function drawKeys() {
-  const box = $("keys"); box.replaceChildren();
-  for (let n = 48; n <= 72; n++) {
-    const b = document.createElement("button"), black = [1, 3, 6, 8, 10].includes(n % 12);
-    b.type = "button"; b.className = black ? "black" : ""; b.dataset.n = String(n);
-    b.setAttribute("aria-label", `${SPOKEN[n % 12]} ${Math.floor(n / 12) - 1}`);
-    if (n % 12 === 0) b.textContent = noteName(n);
-    const on = async () => { if (!study || b.classList.contains("down")) return; b.classList.add("down"); await ensureVoice(); send([0x90, n, 100]); };
-    const off = () => { if (!b.classList.contains("down")) return; b.classList.remove("down"); send([0x80, n, 0]); };
-    b.onpointerdown = (e) => { try { b.setPointerCapture?.(e?.pointerId); } catch { /* fine */ } return on(); };
-    b.onpointerup = off; b.onpointercancel = off;
-    b.onkeydown = (e) => { if ((e.key === " " || e.key === "Enter") && !e.repeat) { e.preventDefault(); on(); } };
-    b.onkeyup = (e) => { if (e.key === " " || e.key === "Enter") off(); };
-    b.onblur = off;
-    box.append(b);
+let direction = "forward", pstate = initialPlayState(), endTimer = null, hearing = 0;
+const transport = createTransport($("transport"), {
+  direction, state: pstate, loop: null, clock: null, label: "Hear the study",
+  onDirection: (d) => { direction = d; transport.update({ direction }); if (isPlaying(pstate)) hearNow(); },
+  onToggle: () => toggle(),
+});
+function showPlaying(on) { if (isPlaying(pstate) !== on) { pstate = playReducer(pstate, { type: "toggle" }); transport.update({ state: pstate }); } }
+function toggle() {
+  if (isPlaying(pstate)) { hearing++; stopAll(); say("Paused."); return; }
+  if (!study) { say("Open a study first."); return; }
+  hearNow();
+}
+bindPlayKey(() => toggle());
+async function hearNow() {
+  const what = $("hear").value, turn = ++hearing, way = { forward: "", reverse: ", turned around", pingpong: ", there and back" }[direction];
+  stopAll(); showPlaying(true);
+  let seconds = 0, words = "";
+  if (what === "phrase" || what === "demo") {
+    const legato = $("legato").checked && study.kind === "sustained";
+    const notes = directed(what === "phrase" ? phraseFor(study, { legato }) : articulationDemo(study), direction);
+    seconds = Math.max(...notes.map((n) => n.end)) + 0.4;
+    await schedule(notes);
+    words = what === "phrase" ? `Playing a ${legato ? "slurred " : ""}phrase on ${study.name}${way}.` : `Playing ${study.name}'s articulations: soft to loud, slurred, staccato, a swell, a long note${way}.`;
+  } else if (what === "clair") {
+    const ctx = await audio();
+    const { playClair } = await import("@enkerli/clair");
+    if (turn !== hearing) return;
+    const demo = directed(articulationDemo(study), direction).map(({ t, end, n, vel }) => ({ t, end, n, vel }));
+    seconds = Math.max(...demo.map((n) => n.end)) + 0.4;
+    playing = await playClair(ctx, demo, { patch: study.clair });
+    words = `Playing ${study.name}'s articulations on Clair${way}.`;
+  } else if (firstSource) {
+    const x = what === "source" ? firstSource.samples : renderStudy(study, sourceNotes(firstSource), { sampleRate: firstSource.sampleRate, controls: currentControls() });
+    const played = turned(x, direction);
+    seconds = played.length / firstSource.sampleRate;
+    await playBuffer(played, firstSource.sampleRate);
+    words = what === "source" ? `Playing the source${way}.` : `Playing the study on the source's notes${way}.`;
   }
+  if (turn !== hearing) return;
+  endTimer = setTimeout(() => { if (turn === hearing) { playing = null; showPlaying(false); } }, seconds * 1000);
+  say(words);
+}
+$("noSourceDemo").onclick = () => { if (!study) return; $("hear").value = "demo"; sayHear(); hearNow(); };
+
+// ── Playing it: two ribbons, and the computer's keyboard ────────────────────
+
+// what a controller sends, each shown only while it does; a glide on a ribbon is a bend, so it shows there too
+const meters = Object.fromEntries([["breath", { dimension: "breath" }], ["expression", { dimension: "expression" }], ["vibrato", { label: "Vibrato", cc: 1 }], ["slide", { dimension: "slide" }], ["bend", { dimension: "bend" }]]
+  .map(([k, o]) => { const cell = document.createElement("div"); $("meters").append(cell); return [k, createMeter(cell, { ...o, whenSent: true })]; }));
+const METER_OF = { 1: "vibrato", 2: "breath", 11: "expression", 74: "slide" };
+function showSent([st, a, b]) {
+  if ((st & 0xf0) === 0xb0 && METER_OF[a]) meters[METER_OF[a]].update({ value: b });
+  else if ((st & 0xf0) === 0xe0) { const v = ((((b << 7) | a) - 8192) / 8192) * 2; meters.bend.update({ value: Math.abs(v) < 0.005 ? null : v }); }
+}
+
+const bendTo = (semis) => { const v = Math.max(0, Math.min(16383, Math.round(8192 + (semis / 2) * 8192))), m = [0xe0, v & 127, v >> 7]; send(m); showSent(m); };
+const held = new Map();   // a finger or a key on a ribbon: the note it holds
+/**
+ * A ribbon's note on the study's voice. The voice bends every note together, two semitones each way, so one note alone
+ * bends as it glides; past that, or with others held, it slurs into the next note, as a legato player does.
+ */
+async function ribbonNote(e) {
+  if (!study) return;
+  if (e.type === "on") {
+    const n = Math.round(e.pitch);
+    held.set(e.id, n);
+    await ensureVoice();
+    if (held.get(e.id) !== n) return;   // let go before the voice was ready
+    if (held.size === 1) bendTo(e.pitch - n);
+    send([0x90, n, 100]);
+  } else if (e.type === "move") {
+    const n = held.get(e.id); if (n === undefined || !voice) return;
+    const off = e.pitch - n;
+    if (held.size === 1 && Math.abs(off) <= 2) { bendTo(off); return; }
+    const to = Math.round(e.pitch); if (to === n) return;
+    held.set(e.id, to);
+    send([0xb0, 68, 127]); if (held.size === 1) bendTo(e.pitch - to);
+    send([0x90, to, 100]); send([0x80, n, 0]); send([0xb0, 68, $("legato").checked ? 127 : 0]);
+  } else {
+    const n = held.get(e.id); if (n === undefined) return;
+    held.delete(e.id); send([0x80, n, 0]);
+    if (!held.size) bendTo(0);
+  }
+}
+let playSet = namedSet("chromatic", 0);
+const setPill = createSetPill($("playSet"), { label: "The ribbons hold", set: playSet, title: "The notes the ribbons hold", hint: "A ribbon glides between them, and rests on each.",
+  onChange: (set) => { if (!set.pcs.length) return; playSet = set; showRibbons(); } });
+const stability = [80, 40];
+const ribbons = createRibbons($("surface"), { ribbons: [], bend: 0, label: "Play the study", onNote: ribbonNote, onStability: (k, v) => { stability[k] = v; } });
+/** Two ribbons, an octave each, side by side around the note it heard most. */
+function showRibbons() {
+  const { low, high } = study.range, mid = Math.max(low + Math.min(12, (high - low) / 2), Math.min(high - Math.min(12, (high - low) / 2), representativeZone(study).note)) | 0;
+  const lane = (k, name, a, b) => ({ name, tag: `${noteName(a)} to ${noteName(b)}`, set: playSet, low: a, high: Math.max(a + 5, b), stability: stability[k] });
+  ribbons.update({ label: `Play ${study.name}`, ribbons: [lane(0, "Lower", Math.round(Math.max(low, mid - 12)), mid), lane(1, "Upper", mid, Math.round(Math.min(Math.max(high, mid + 5), mid + 12)))] });
 }
 
 const KEYS = { a: 0, w: 1, s: 2, e: 3, d: 4, f: 5, t: 6, g: 7, y: 8, h: 9, u: 10, j: 11, k: 12 };
 let octave = 0; const down = new Set();
-const typing = (el) => el?.closest?.("input:not([type=range]):not([type=checkbox]), select, textarea");
+const typing = (el) => el?.closest?.("input:not([type=range]):not([type=checkbox]):not([type=radio]), select, textarea");
 addEventListener("keydown", async (e) => {
   if (!study || e.repeat || e.metaKey || e.ctrlKey || e.altKey || typing(e.target)) return;
   const key = e.key.toLowerCase();
@@ -513,22 +686,18 @@ addEventListener("keyup", (e) => {
 
 // ── Play: the six controls ──────────────────────────────────────────────────
 
-const controlsBox = $("controls");
+const CONTROL_ENDS = { brightness: ["darker", "brighter"], breath: ["less noise", "more noise"], attack: ["shorter", "longer"], release: ["shorter", "longer"], vibrato: ["none", "twice as deep"], stretch: ["less", "bell-like"] };
+const CONTROL_INKS = { brightness: "slide", breath: "breath", attack: "pressure", release: "pressure", vibrato: "bend", stretch: "expr" };
 for (const [k, c] of Object.entries(CONTROLS)) {
-  const l = document.createElement("label");
-  l.innerHTML = `<span></span><input type="range" min="-1" max="1" step="0.01" value="0"><small></small>`;
-  l.children[0].textContent = c.label; l.children[2].textContent = c.what;
-  const input = l.querySelector("input");
-  input.id = `ctl-${k}`;
-  input.setAttribute("aria-valuetext", valueText(0));
+  const input = Object.assign(document.createElement("input"), { type: "range", min: "-1", max: "1", step: "0.01", value: "0", id: `ctl-${k}`, title: c.what });
+  $("controls").append(input);
   input.oninput = async () => {
     const v = Number(input.value);
-    input.setAttribute("aria-valuetext", valueText(v));
     if (study) { study.controls = currentControls(); markChanged(true); }
     await ensureVoice(); voice.post({ control: [k, v] });
   };
-  input.ondblclick = () => { input.value = "0"; input.oninput(); };
-  controlsBox.append(l);
+  sliderField(input, { label: c.label, default: 0, bipolar: true, format: valueText, hue: `var(--es-ink-${CONTROL_INKS[k]})`, ends: CONTROL_ENDS[k],
+    parse: (t) => { const x = t.trim().toLowerCase(); if (x === "as heard") return 0; const v = Number(x.replace("−", "-").replace(",", ".")); return x === "" || !Number.isFinite(v) ? null : v; } });
 }
 const currentControls = () => Object.fromEntries(Object.keys(CONTROLS).map((k) => [k, Number($(`ctl-${k}`)?.value ?? 0)]));
 $("legato").onchange = async (e) => { await ensureVoice(); voice.post({ legato: e.target.checked }); };
@@ -560,6 +729,7 @@ function listenMidi() {
       if (want && input.id !== want) return;
       if (!study) return;
       if ((m.data[0] & 0xf0) === 0xf0) return;
+      showSent(m.data);
       await ensureVoice(); send(Array.from(m.data));
     };
   }
@@ -598,12 +768,13 @@ async function recordWhile(notes, seconds, label) {
   return { raw, sr: ctx.sampleRate };
 }
 
+const inputLevel = createMeter($("inputLevel"), { label: "Check note", min: -60, max: 0, cc: null, value: null, format: (v) => `${v.toFixed(0)} dB` });
 // one note first: is anything coming back, and how loud? (audit F3)
 $("inputCheck").onclick = async () => {
   const { raw } = await recordWhile([{ t: 0, end: 0.8, n: 60, vel: 100 }], 1.6, "Checking the input");
   let peak = 0; for (const v of raw) peak = Math.max(peak, Math.abs(v));
   const dbfs = peak > 0 ? Math.max(-60, 20 * Math.log10(peak)) : -60;
-  $("inputLevel").value = dbfs;
+  inputLevel.update({ value: dbfs });
   const words = peak < 0.003 ? "Silent: check that the synth's sound reaches this input." : dbfs > -1 ? `Peak ${dbfs.toFixed(0)} dB: too hot, it may clip. Turn the synth or input down.` : dbfs < -40 ? `Peak ${dbfs.toFixed(0)} dB: very quiet. Turn the synth up if you can.` : `Peak ${dbfs.toFixed(0)} dB: good. Ready to probe.`;
   $("inputLevelText").textContent = words;
   say(`Input check: ${words}`);
@@ -656,22 +827,11 @@ $("saveProbe").onclick = () => { if (!probeWav) return; download(`${slug()}.prob
 
 // ── Tabs: one step away ─────────────────────────────────────────────────────
 
-const TABS = [...document.querySelectorAll('#fieldwork [role="tab"]')];
-function showTab(tab, focus = false) {
-  for (const t of TABS) {
-    const on = t === tab;
-    t.setAttribute("aria-selected", String(on)); t.tabIndex = on ? 0 : -1;
-    $(t.getAttribute("aria-controls")).hidden = !on;
-  }
-  if (focus) tab.focus();
-  if (tab.id === "tab-heard") draw();
-}
-for (const t of TABS) {
-  t.onclick = () => showTab(t);
-  t.onkeydown = (e) => {
-    const i = TABS.indexOf(t), j = e.key === "ArrowRight" ? (i + 1) % TABS.length : e.key === "ArrowLeft" ? (i - 1 + TABS.length) % TABS.length : e.key === "Home" ? 0 : e.key === "End" ? TABS.length - 1 : -1;
-    if (j >= 0) { e.preventDefault(); showTab(TABS[j], true); }
-  };
+const TABS = [["heard", "What it heard"], ["bring", "Bring a sound"], ["lab", "Sound lab"], ["keep", "Keep"]];
+const tabs = createTabs($("tabs"), { label: "Work on the study", selected: "heard", tabs: TABS.map(([id, label]) => ({ id, label, panel: $(`panel-${id}`) })) });
+function showTab(id, focus = false) {
+  tabs.update({ selected: id });
+  if (focus) { tabs.el.querySelector("[aria-selected=true]")?.focus(); $("tabs").scrollIntoView?.({ block: "start" }); }
 }
 
 // ── The Sound lab ───────────────────────────────────────────────────────────
@@ -679,14 +839,14 @@ for (const t of TABS) {
 const lab = startLab({
   $, frame, shell, env: env.lab ?? {}, audio, say, save: download,
   getStudy: () => study, getControls: currentControls,
-  showLab: () => showTab($("tab-lab")),
+  showLab: () => showTab("lab"),
   /** A bred study's settings, put on the open study (Apply: undoable). */
   applyControls(controls, name) {
     if (!study) return;
     const before = currentControls();
     const put = (c) => { setSettings(c, { toVoice: true }); study.controls = currentControls(); markChanged(true); };
     put(controls);
-    frame.confirm(`Applied ${name}'s settings to ${study.name} · Play and Hear a phrase use them now`, [{ label: "Undo", run: () => { put(before); say(`Put back ${study.name}'s settings.`); } }]);
+    frame.confirm(`Applied ${name}'s settings to ${study.name} · the ribbons and the phrase use them now`, [{ label: "Undo", run: () => { put(before); say(`Put back ${study.name}'s settings.`); } }]);
   },
 });
 
@@ -696,7 +856,7 @@ $("probeBox").hidden = !env.canProbe;
 $("midiInRow").hidden = !env.canProbe;
 if (env.openFiles) {
   // a shell's dialog, one file at a time: each sound joins those already brought, and the study is learned again
-  $("files").hidden = true; $("chooseSound").hidden = false;
+  $("filesLabel").hidden = true; $("chooseSound").hidden = false;
   $("chooseSound").onclick = () => env.openFiles((file) => { picked.push(file); learnFromFiles([...picked]); });
 }
 if (env.keepInLibrary) {
@@ -715,7 +875,7 @@ if (env.keepInLibrary) {
 function setSettings(s = {}, { toVoice = true } = {}) {
   for (const k of Object.keys(CONTROLS)) {
     const v = typeof s[k] === "number" ? s[k] : 0, input = $(`ctl-${k}`);
-    input.value = String(v); input.setAttribute("aria-valuetext", valueText(v));
+    input.value = String(v);
     if (toVoice) voice?.post({ control: [k, v] });
   }
   if (typeof s.legato === "boolean") { $("legato").checked = s.legato; if (toVoice) voice?.post({ legato: s.legato }); }
@@ -724,7 +884,7 @@ function setSettings(s = {}, { toVoice = true } = {}) {
 
 // ── Start: what arrived from another piece, else the sample study ───────────
 
-drawKeys(); showDeclaredRoute(); fillChooser(); show();
+showDeclaredRoute(); fillChooser(); show();
 if (env.voiceNeedsContext === false) ensureVoice();
 const arrived = shell ? null : handoff.receive("fieldwork");
 const ready = (async () => {
@@ -748,7 +908,7 @@ async function takeArrival(got) {
     return;
   }
   if (got.kind === "audio") {
-    frame.arrival(`From ${got.fromName}: ${got.name} · a recording`, [{ label: "Learn a study from it", run: () => { showTab($("tab-bring")); learnFromFiles([{ name: got.filename, size: got.file.size, type: got.mime, arrayBuffer: () => got.file.arrayBuffer() }]); } }]);
+    frame.arrival(`From ${got.fromName}: ${got.name} · a recording`, [{ label: "Learn a study from it", run: () => { showTab("bring"); learnFromFiles([{ name: got.filename, size: got.file.size, type: got.mime, arrayBuffer: () => got.file.arrayBuffer() }]); } }]);
     return;
   }
   frame.arrival(`From ${got.fromName}: ${got.name} (${got.kind}) · Fieldwork can't read that · nothing changed`);
@@ -758,7 +918,7 @@ return {
   openStudy, openSample, setSettings, ready, frame, lab, openFile,
   /** In a plugin or an app, once its session is in: offer what another piece left for Fieldwork in the suite library. */
   checkArrivals: () => handoff.arrivals("fieldwork", { library: env.handoffs ?? null, frame, take: (got) => takeArrival(got) }),
-  showTab: (id) => showTab($(`tab-${id}`)),
+  showTab: (id) => showTab(id),
   /** The open study, and whether it changed since it was opened, kept or exported (tests, a shell's session). */
   study: () => study, changed: () => dirty,
 };
