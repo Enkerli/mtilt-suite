@@ -227,6 +227,9 @@ describe("Swoop following another piece's chords", () => {
     const plan = S.fromSuiteMessage({ ...base, type: "bar-plan", body: { chords: [{ symbol: "A7", step: 0 }], next: "Dm7" } });
     expect([plan.now.symbol, plan.next.symbol]).toEqual(["A7", "Dm7"]);
     expect(S.fromSuiteMessage({ ...base, type: "chord", body: { symbol: "F7" } }).now.symbol).toBe("F7");
+    expect(S.fromSuiteMessage({ ...base, type: "chord", body: { symbol: "F7", next: "B♭maj7" } }).next.symbol).toBe("B♭maj7");
+    const two = S.fromSuiteMessage({ ...base, type: "bar-plan", body: { chords: [{ symbol: "Em7", step: 0 }, { symbol: "A7", step: 8 }], next: "Dm7" } });
+    expect(two.next.symbol).toBe("A7");                       // the bar's second chord comes first
     expect(S.fromSuiteMessage({ ...base, type: "scale", body: { mask: 2741 } })).toBeNull();
     expect(S.fromSuiteMessage({ type: "chord", body: { symbol: "F" } })).toBeNull();
   });

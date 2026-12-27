@@ -420,13 +420,15 @@ export function fromSuiteMessage(m, chartOf) {
     try { const chords = parseChart(chartOf(m.body.prog)); return { progression: chords, from: m.from }; } catch { return null; }
   }
   if (m.type === "bar-plan") {
-    const first = Array.isArray(m.body.chords) && m.body.chords.length ? pad(m.body.chords[0].symbol) : null;
-    const now = first, next = pad(m.body.next);
+    // the bar's first chord now; next is its second chord when it has one, else the next bar's first
+    const list = Array.isArray(m.body.chords) ? m.body.chords : [];
+    const now = list.length ? pad(list[0].symbol) : null, next = list.length > 1 ? pad(list[1].symbol) : pad(m.body.next);
     return now ? { now, next, from: m.from } : null;
   }
   if (m.type === "chord") {
+    // a chord now, with the one that follows when the sender knows it (body.next: GloriArp's take)
     const now = m.body.symbol ? pad(m.body.symbol) : null;
-    return now ? { now, next: null, from: m.from } : null;
+    return now ? { now, next: m.body.next ? pad(m.body.next) : null, from: m.from } : null;
   }
   return null;
 }

@@ -88,6 +88,11 @@ export interface ChordBody {
   notes?: number[];
   symbol?: string;
   root?: number;
+  /**
+   * The chord that follows, as a symbol, when the sender knows it (a piece playing a progression: GloriArp's
+   * take sends one at each change), so a part can lean into it (Swoop's fourth ribbon). Optional, additive.
+   */
+  next?: string;
 }
 
 /** A canonical Progression (@enkerli/theory §7 type), carried verbatim. */
@@ -425,6 +430,7 @@ export function validateMessage(x: unknown): ValidationResult {
           err("body.notes: array of MIDI notes 0–127 required");
         if (b.pcs === undefined && b.notes === undefined && b.symbol === undefined)
           err("body: chord needs at least one of pcs / notes / symbol");
+        if (b.next !== undefined && typeof b.next !== "string") err("body.next: chord symbol (string) required");
         break;
       case "progression":
         if (!isPlainObject(b.prog)) err("body.prog: the canonical Progression object required");
