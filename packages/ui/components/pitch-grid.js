@@ -28,15 +28,19 @@ const ROLE_STYLE = {
  * one pad shorter, offset half a pad. Isomorphic across every row.
  * "hex" and "square": rows `rowStep` apart and columns `colStep` apart. ("hex" offsets every second row from
  * the top, so its diagonals hold between one row pair only; use "exquis" for the Exquis layout.) */
-export function layoutCells({ layout, rows, cols, baseMidi, rowStep, colStep, diagonals = [3, 4] }) {
+export function layoutCells({ layout, rows, cols, baseMidi, rowStep, colStep, diagonals = [3, 4], scale = null }) {
   const cells = [];
+  // With `scale` (pitch classes), every step counts degrees of that scale instead of semitones: the next pad is the
+  // next note of the scale, and rows (or diagonals) move by a fixed number of degrees. The bottom-left pad is the
+  // lowest scale note at or above baseMidi.
+  const at = stepper(baseMidi, scale);
   if (layout === "exquis") {
     const [nw, ne] = diagonals;
     for (let row = 0; row < rows; row++) {
       const up = rows - 1 - row, odd = up % 2;
       for (let col = 0; col < cols - odd; col++) {
         const x = col + odd * 0.5;
-        const midi = baseMidi + Math.round(up * (nw + ne) / 2 + x * (ne - nw));
+        const midi = at(Math.round(up * (nw + ne) / 2 + x * (ne - nw)));
         cells.push({ row, col, x, y: row * 0.866, midi, pc: ((midi % 12) + 12) % 12 });
       }
     }
@@ -47,11 +51,28 @@ export function layoutCells({ layout, rows, cols, baseMidi, rowStep, colStep, di
     for (let col = 0; col < rowLen; col++) {
       const x = layout === "hex" ? col + (row % 2) * 0.5 : col;
       const y = layout === "hex" ? row * 0.866 : row; // hex rows interlock
-      const midi = baseMidi + (rows - 1 - row) * rowStep + col * colStep;
+      const midi = at((rows - 1 - row) * rowStep + col * colStep);
       cells.push({ row, col, x, y, midi, pc: ((midi % 12) + 12) % 12 });
     }
   }
   return cells;
+}
+
+/** n steps up from baseMidi: semitones, or degrees of `scale` (pitch classes) from the lowest scale note at or above it. */
+function stepper(baseMidi, scale) {
+  const pcs = scale ? [...new Set([...scale].map((p) => ((p % 12) + 12) % 12))].sort((a, b) => a - b) : null;
+  if (!pcs || !pcs.length) return (n) => baseMidi + n;
+  const len = pcs.length, oct = Math.floor(baseMidi / 12);
+  let d0 = pcs.findIndex((p) => oct * 12 + p >= baseMidi);
+  d0 = d0 < 0 ? len : d0;
+  return (n) => { const d = d0 + n, o = Math.floor(d / len); return (oct + o) * 12 + pcs[((d % len) + len) % len]; };
+}
+
+/** The fewest pads a row needs so that no note between rows is skipped: a square grid needs rowStep / colStep
+ *  columns; the Exquis layout needs its up-right step (with a step of one to the right). Same counting with a scale. */
+export function minColumns({ layout, rowStep = 5, colStep = 1, diagonals = [3, 4] }) {
+  if (layout === "exquis") return Math.max(diagonals[1], diagonals[0] + 1) / Math.max(1, diagonals[1] - diagonals[0]);
+  return Math.ceil(rowStep / Math.max(1, colStep));
 }
 
 function hexPoints(cx, cy, r) {
@@ -72,6 +93,8 @@ function hexPoints(cx, cy, r) {
  * @param {number} [opts.baseMidi] bottom-left pitch
  * @param {number} [opts.rowStep] semitones per row up
  * @param {number} [opts.colStep] semitones per column right
+ * @param {Iterable<number>} [opts.scale] pitch classes: steps count degrees of this scale instead of semitones
+ * @param {number} [opts.margin] room around the grid, in cells (default 0.6)
  * @param {Iterable<number>} [opts.highlight] pitch classes to mark
  * @param {Iterable<number>} [opts.highlight2] second set (e.g. chord vs scale)
  * @param {"note"|"pc"|"midi"|"none"} [opts.labels]
@@ -125,7 +148,8 @@ export function createPitchGrid(el, opts = {}) {
     const unit = state.cellSize;
     const maxX = Math.max(...cells.map((c) => c.x)) + 1;
     const maxY = Math.max(...cells.map((c) => c.y)) + 1;
-    svg.setAttribute("viewBox", `-${unit * 0.6} -${unit * 0.6} ${maxX * unit + unit * 1.2} ${maxY * unit + unit * 1.2}`);
+    const m = state.margin ?? 0.6; // room around the grid, in cells
+    svg.setAttribute("viewBox", `-${unit * m} -${unit * m} ${maxX * unit + unit * 2 * m} ${maxY * unit + unit * 2 * m}`);
     svg.style.width = `${maxX * unit}px`;
 
     const children = [];
