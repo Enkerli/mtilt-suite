@@ -16,8 +16,10 @@ export function pitchWords(pitch) {
   return Math.abs(cents) < 3 ? name : `${name} ${cents > 0 ? "+" : "−"}${Math.abs(cents)}¢`;
 }
 
-/** "F sharp 4": for a screen reader, since many skip ♯ and ♭ in silence. */
-export const spokenPitch = (pitch) => `${NOTE_NAMES[pcOf(pitch)].replace("♯", " sharp").replace("♭", " flat")} ${octave(pitch)}`;
+/** "F sharp", or "flat 7" for a degree: for a screen reader, since many skip ♯ and ♭ in silence. */
+export const spokenNote = (name) => name.replaceAll("♯", " sharp ").replaceAll("♭", " flat ").replace(/ +/g, " ").trim();
+/** "F sharp 4" */
+export const spokenPitch = (pitch) => `${spokenNote(NOTE_NAMES[pcOf(pitch)])} ${octave(pitch)}`;
 
 /** "D major pentatonic"; a set with no name is told by its notes. */
 export function setWords(set) {

@@ -1257,7 +1257,8 @@ button.es-ribbon-head:focus-visible { outline: var(--es-focus-ring); outline-off
 .es-ribbon-name { font-size: 14px; font-weight: 700; }
 .es-ribbon-set { font-size: 12px; color: var(--es-fg-muted); }
 .es-ribbon-surface { position: relative; flex: 1; min-height: 0; border-radius: 0 0 calc(var(--es-radius-md) - 1.5px) calc(var(--es-radius-md) - 1.5px); touch-action: none; cursor: ns-resize; }
-.es-ribbons .es-ribbon-surface:focus-visible { outline: var(--es-focus-ring); outline-offset: -4px; } /* inside, so a neighbour never covers it */
+.es-ribbon-surface:focus { outline: none; }
+.es-ribbons .es-ribbon-surface.es-by-keys:focus { outline: var(--es-focus-ring); outline-offset: -4px; } /* inside, so a neighbour never covers it */
 .es-ribbon-back { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .es-ribbon-thread path { fill: none; stroke: var(--es-fg-muted); stroke-width: 2; }
 .es-ribbon-tick { position: absolute; left: 0; right: 0; transform: translateY(-50%); background: color-mix(in srgb, var(--es-fg) 7%, transparent); pointer-events: none; }

@@ -130,6 +130,7 @@ describe("ribbons: the keys", () => {
     s.focus(); key(s, "ArrowDown");
     expect(s.getAttribute("aria-valuetext")).toBe("F sharp 3, note 3 of 6");
     expect(host.querySelector(".es-ribbon-pill.es-chosen").textContent).toBe("F♯3");
+    expect(s.classList.contains("es-by-keys")).toBe(true); // the focus ring; none for a finger
     key(s, "Home"); expect(s.getAttribute("aria-valuenow")).toBe("1");
     key(s, "ArrowDown"); expect(s.getAttribute("aria-valuenow")).toBe("1");
     s.blur(); expect(host.querySelector(".es-chosen")).toBe(null);
@@ -198,6 +199,35 @@ describe("ribbons: fingers", () => {
     run(45); run(45);
     expect(notes.every((e) => e.id === id)).toBe(true);
     expect(log()).toEqual(["move 51.5", "move 52"]);
+  });
+  it("a held finger lands on the nearest new target, wherever it is, and moves on from there", () => {
+    const { r, s, log } = make({ glide: 0 });
+    pointer(s, "pointerdown", 50, 25); log(); // D4, at the top
+    r.update({ ribbons: [{ ...one()[0], name: "New name", set: { tonic: 7, pcs: [7, 11, 2] }, low: 59, high: 79 }] }); // B3 D4 G4 B4 D5 G5: D4 is second from the bottom
+    expect(log()).toEqual([]); // the common tone stays put
+    expect(host.querySelector(".es-ribbon-pill.es-held").textContent).toBe("D4");
+    pointer(s, "pointermove", 50, -25); expect(log()).toEqual(["move 67"]); // one target up
+    pointer(s, "pointerup", 50, -25); pointer(s, "pointerdown", 50, 25); expect(log()).toEqual(["off 67", "on 79"]); // a new touch is where it is
+  });
+  it("a piece's own feel answers in place of the ribbons'", () => {
+    const feel = vi.fn(({ place }, lane) => ({ base: lane.vt[Math.round(place)], pitch: lane.vt[Math.round(place)] + 0.25, timbre: 0.1, press: 0.2 }));
+    const { s, notes } = make({ feel });
+    pointer(s, "pointerdown", 50, 225);
+    expect(notes[0]).toMatchObject({ type: "on", ribbon: 0, pitch: 52.25, timbre: 0.1, press: 0.2 });
+    expect(feel.mock.calls[0][0]).toMatchObject({ place: 1, dx: 0, width: 100, across: 0.5, keys: false, pen: false });
+    pointer(s, "pointerup", 50, 225); s.focus(); key(s, " ");
+    expect(feel.mock.lastCall[0]).toMatchObject({ place: 1, keys: true });
+  });
+  it("spells its notes and its set as the piece says", () => {
+    const { s } = make({ ribbons: one({ names: (p) => (p === 54 ? ["G♭", "♭7"] : ["X", ""]), words: "its own words" }) });
+    expect(pills()).toContain("G♭♭7");
+    s.focus(); key(s, "ArrowDown"); expect(s.getAttribute("aria-valuetext")).toBe("G flat, flat 7, note 3 of 6");
+    expect(s.getAttribute("aria-label")).toBe("Low ribbon, its own words");
+  });
+  it("lets every note go on release, and a new bend doesn't end them", () => {
+    const { r, s, log } = make();
+    pointer(s, "pointerdown", 50, 275); r.update({ bend: 0 }); expect(log()).toEqual(["on 50"]);
+    r.release(); pointer(s, "pointermove", 50, 25); expect(log()).toEqual(["off 50"]);
   });
   it("ghost lights the nearest target for a moment; destroy ends what sounds", () => {
     vi.useFakeTimers({ toFake: ["setTimeout"] });

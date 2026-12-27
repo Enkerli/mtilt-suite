@@ -17,6 +17,10 @@ export interface Ribbon {
   tag?: string;
   /** Entries become --es-ribbon-* properties, with the class es-ribbon-look, for the piece's own page to style. */
   look?: Record<string, string>;
+  /** Spells a target: the note, and what stands small beside it (its octave when left out). */
+  names?: (pitch: number) => [note: string, small: string];
+  /** The set in words, for the ribbon's and its head's names. */
+  words?: string;
 }
 /** What a backdrop gets: the targets on show, low to high, and the first one's place in the whole ribbon. */
 export interface RibbonLane {
@@ -26,6 +30,23 @@ export interface RibbonLane {
   readonly v0: number;
   readonly surface: HTMLElement;
 }
+/** Where a finger or a key is on a ribbon. */
+export interface RibbonGesture {
+  /** 0 on the lowest target on show, one more on each above it. */
+  place: number;
+  /** -1 to 1: sideways from where it touched. */
+  side: number;
+  /** The same in px, 0 from the keys. */
+  dx: number;
+  width: number;
+  /** 0 at the ribbon's left edge, 1 at its right. */
+  across: number;
+  keys: boolean;
+  pen: boolean;
+  /** 0 to 1: a pen's, else 0.6. */
+  pressure: number;
+}
+export interface RibbonNote extends PlayedNote { ribbon: number }
 export interface RibbonsOptions {
   ribbons?: Ribbon[];
   label?: string;
@@ -39,8 +60,10 @@ export interface RibbonsOptions {
   thread?: boolean;
   /** Draws behind the ticks after every layout, in place of the thread. */
   backdrop?: ((lane: RibbonLane, layer: SVGSVGElement) => void) | null;
+  /** Turns a gesture into sound in place of the ribbons' own way. base: the pitch without the bend. */
+  feel?: ((gesture: RibbonGesture, lane: RibbonLane) => { base: number; pitch: number; timbre: number; press: number }) | null;
   hidden?: boolean;
-  onNote?: ((e: PlayedNote) => void) | null;
+  onNote?: ((e: RibbonNote) => void) | null;
   onStability?: ((ribbon: number, stability: number) => void) | null;
   /** Makes each ribbon's head a button, to open its set for example. */
   onHead?: ((ribbon: number) => void) | null;
@@ -49,6 +72,8 @@ export interface RibbonsHandle {
   readonly el: HTMLElement;
   readonly state: RibbonsOptions;
   update(next: Partial<RibbonsOptions>): void;
+  /** Lets every note go. */
+  release(): void;
   ghost(pitch: number, ms?: number): void;
   destroy(): void;
 }
