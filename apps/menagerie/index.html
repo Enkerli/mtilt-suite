@@ -32,7 +32,9 @@
   .mg-slot { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; min-width: 0; }
   .mg-chooser { display: flex; gap: 4px; align-items: center; min-width: 0; }
   .mg-chooser button { min-width: 44px; min-height: 44px; font-size: 1.1rem; padding: 0; }
-  .mg-chooser select { min-height: 44px; width: 15rem; max-width: 100%; min-width: 0; }
+  .mg-chooser select { min-height: 44px; width: 13rem; max-width: 100%; min-width: 0; }
+  /* the display names the sound in full; the head keeps its name, its detail only where there is room */
+  @media (max-width: 1200px) { .mtf[data-app="menagerie"] .mtf-cur-detail { display: none; } }
   .mg-slot .mtf-transport { display: flex; gap: 6px; }
   .mg-slot .mtf-transport button { min-height: 44px; min-width: 44px; }
 
@@ -64,7 +66,7 @@
   .mg-knob { display: grid; justify-items: center; gap: 2px; padding: 8px 8px 6px; background: var(--es-bg-raised); border: 1px solid var(--mg-soft);
     border-radius: var(--es-radius-lg, 12px); }
   .mg-knob:focus-within { border-color: var(--es-accent); }
-  .mg-dial { position: relative; width: 60px; height: 60px; touch-action: none; cursor: ns-resize; user-select: none; }
+  .mg-dial { position: relative; width: 52px; height: 52px; touch-action: none; cursor: ns-resize; user-select: none; }
   .mg-dial svg { width: 100%; height: 100%; display: block; }
   .mg-dial .well { fill: none; stroke: var(--mg-line); stroke-width: 4; stroke-linecap: round; }
   .mg-dial .arc { fill: none; stroke: var(--es-accent); stroke-width: 5; stroke-linecap: round; }
@@ -73,18 +75,21 @@
   .mg-knob input[type=range] { width: 100%; }
   .mg-knob .ends { display: flex; justify-content: space-between; gap: 4px; width: 100%; font-size: var(--es-text-xs, .75rem); color: var(--es-fg-muted); }
 
-  /* playing it: the morph from this sound to another, and letting it wander */
-  .mg-perform { display: grid; gap: 8px; padding: 8px 10px; border: 1px solid var(--mg-soft); border-radius: var(--es-radius-lg, 12px); background: var(--es-bg-sunken); }
-  .mg-morph { display: grid; grid-template-columns: auto minmax(6rem, 1fr) auto; gap: 2px 10px; align-items: center; }
-  .mg-morph .mg-eyebrow, .mg-wander .mg-eyebrow { grid-column: 1 / -1; }
-  .mg-morph input[type=range] { width: 100%; min-height: 44px; }
-  .mg-morph .ends { font-size: var(--es-text-sm, .875rem); font-weight: 600; overflow-wrap: anywhere; max-width: 12rem; }
-  .mg-morph .row { grid-column: 1 / -1; margin: 0; }
-  .mg-morph select { flex: 1 1 12rem; min-width: 0; width: 14rem; }
+  /* playing it: the morph from this sound to another, and letting it wander (side by side on a wide screen) */
+  .mg-perform { display: grid; gap: 8px 16px; padding: 8px 10px; border: 1px solid var(--mg-soft); border-radius: var(--es-radius-lg, 12px); background: var(--es-bg-sunken); }
+  @media (min-width: 900px) { .mg-perform { grid-template-columns: minmax(0, 1.6fr) minmax(11rem, 1fr); } }
+  .mg-morph { display: grid; gap: 2px; min-width: 0; }
+  .mg-morph .row { margin: 0; gap: 6px; }
+  .mg-morph select { flex: 1 1 9rem; min-width: 0; width: 12rem; }
   .mg-morph output { font: 600 var(--es-text-sm, .875rem) var(--es-font-mono, ui-monospace, monospace); min-width: 3.5em; }
-  .mg-wander { display: flex; flex-wrap: wrap; gap: 0 14px; align-items: center; }
-  .mg-wander label { display: inline-flex; gap: .4rem; align-items: center; min-height: 44px; }
-  .mg-wander input[type=range] { width: 7rem; }
+  .mg-morph-line { display: grid; grid-template-columns: minmax(0, max-content) minmax(5rem, 1fr) minmax(0, max-content); gap: 8px; align-items: center; }
+  .mg-morph-line input[type=range] { width: 100%; min-height: 44px; }
+  .mg-morph .ends { font-size: var(--es-text-sm, .875rem); font-weight: 600; overflow-wrap: anywhere; max-width: 9rem; }
+  .mg-morph .mg-note:empty { display: none; }
+  .mg-wander { display: flex; flex-wrap: wrap; gap: 0 14px; align-items: center; align-content: start; }
+  .mg-wander label { display: inline-flex; gap: .4rem; align-items: center; min-height: 40px; }
+  .mg-wander .mg-toggle { font-weight: 600; }
+  .mg-wander input[type=range] { width: 6.5rem; }
   .mg-wander input[type=checkbox] { width: 22px; height: 22px; accent-color: var(--es-accent); }
 
   /* the keys: white keys in a row, black ones over them */
@@ -129,8 +134,7 @@
     .mg-chooser { flex: 1 1 100%; }
     .mg-chooser select { flex: 1 1 auto; width: auto; }
     .mg-scope { flex-basis: 100%; justify-items: stretch; }
-    .mg-morph { grid-template-columns: minmax(0, 1fr); }
-    .mg-morph .ends { max-width: none; }
+    .mg-morph .ends { max-width: 6rem; }
     .take label { flex-basis: 100%; }
   }
   @media (prefers-reduced-motion: reduce) { .mg * { transition: none !important; animation: none !important; } }
@@ -176,24 +180,27 @@
 
       <div class="mg-perform">
         <div class="mg-morph" id="morphStrip" role="group" aria-labelledby="morphHead">
-          <span class="mg-eyebrow" id="morphHead">Morph to another sound</span>
-          <span class="ends" id="nameA">This sound</span>
-          <label class="sr-only" for="morphT">Morph amount</label>
-          <input type="range" id="morphT" min="0" max="1" step="0.01" value="0" disabled>
-          <span class="ends" id="nameB">Choose one</span>
           <div class="row">
-            <label for="morphTarget">To</label>
+            <span class="mg-eyebrow" id="morphHead">Morph</span>
+            <label for="morphTarget">to</label>
             <select id="morphTarget"></select>
             <output id="morphOut" for="morphT">0%</output>
+          </div>
+          <div class="mg-morph-line">
+            <span class="ends" id="nameA">This sound</span>
+            <label class="sr-only" for="morphT">Morph amount</label>
+            <input type="range" id="morphT" min="0" max="1" step="0.01" value="0" disabled>
+            <span class="ends" id="nameB">Choose one</span>
+          </div>
+          <div class="row">
             <button type="button" id="morphToPlay" disabled>Make this point the sound</button>
-            <button type="button" id="holdChord" disabled>Hold a chord</button>
+            <button type="button" id="holdChord" disabled aria-pressed="false">Hold a chord</button>
             <button type="button" id="stopMorph" disabled>Stop morphing</button>
           </div>
-          <p class="mg-note row" id="morphStatus">The mod wheel and the host's Morph setting move it too.</p>
+          <p class="mg-note" id="morphStatus"></p>
         </div>
-        <div class="mg-wander" role="group" aria-labelledby="wanderHead">
-          <span class="mg-eyebrow" id="wanderHead">Let it wander</span>
-          <label><input type="checkbox" id="drift"> Let it wander while it plays</label>
+        <div class="mg-wander" role="group" aria-label="Let it wander">
+          <label class="mg-toggle"><input type="checkbox" id="drift"> Let it wander</label>
           <label>How far <input type="range" id="driftWidth" min="0.01" max="0.3" step="0.01" value="0.08"></label>
           <label>How fast <input type="range" id="driftRate" min="0.05" max="2" step="0.05" value="0.3"></label>
           <button type="button" id="keepDrift">Take where it wandered</button>
@@ -201,7 +208,7 @@
       </div>
 
       <div class="keys" id="keys" role="group" aria-label="On-screen keyboard"></div>
-      <p class="mg-note">Keys <kbd>A</kbd> to <kbd>K</kbd> play, <kbd>W E T Y U</kbd> the black keys, <kbd>Z</kbd> and <kbd>X</kbd> move an octave. A MIDI keyboard works too: MPE, breath (CC2), the sustain pedal and the mod wheel, which moves a morph. <span id="midiStatus"></span></p>
+      <p class="mg-note">Computer keys <kbd>A</kbd>–<kbd>K</kbd> play (<kbd>W E T Y U</kbd> the black keys), <kbd>Z</kbd> <kbd>X</kbd> an octave. MIDI plays MPE, breath (CC2), the pedal and the mod wheel, which moves a morph. <span id="midiStatus"></span></p>
 
       <div class="take" role="group" aria-label="Hear it with a recorded take">
         <label for="take">Hear it with</label>

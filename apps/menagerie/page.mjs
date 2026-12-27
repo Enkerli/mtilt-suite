@@ -753,7 +753,7 @@ $("morphToPlay").onclick = () => {
   load(makePreset({ engine: main.engine, params: main.params, name: `${plan.a.name} → ${plan.b.name} ${Math.round($("morphT").value * 100)}%`, ...inherit([plan.a, plan.b]), lineage: { op: "morphed", parents: [plan.a.id, plan.b.id], amount: Number($("morphT").value) } }));
   tell(`Now playing ${current.name} · a sound, not saved yet`, [{ label: "Save sound", run: keepCurrent }, { label: "Undo", run: undo }]);
 };
-$("stopMorph").onclick = () => { resetMorph(); send(); $("morphStatus").textContent = "The mod wheel and the host's Morph setting move it too."; };
+$("stopMorph").onclick = () => { resetMorph(); send(); $("morphStatus").textContent = ""; say("Morph stopped: the sound is as it was before the morph."); };
 
 // the slow work (a bridge between engines) runs in a worker
 function useWorker(onMessage) {
