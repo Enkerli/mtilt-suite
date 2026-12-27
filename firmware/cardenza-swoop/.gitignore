@@ -1,0 +1,6 @@
+build/
+build-host/
+build-web/
+sdkconfig
+sdkconfig.old
+managed_components/

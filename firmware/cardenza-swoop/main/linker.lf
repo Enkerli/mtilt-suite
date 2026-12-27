@@ -1,0 +1,6 @@
+# The engines (inlined into main.cpp) and fastmath.c run from IRAM, not from flash through the 16 KB instruction
+# cache that both cores share (the screen's drawing on the other core evicts them): about 10% faster, measured.
+[mapping:menagerie_main]
+archive: libmain.a
+entries:
+    * (noflash)

@@ -1,0 +1,60 @@
+# Swoop for the Cardenza
+
+Swoop (the suite's ribbon instrument, `packages/swoop`, `apps/swoop`, `plugins/swoop-dpf`) as a firmware for the 203
+Systems Cardenza (鸣片), on [CardenzaHAL](https://github.com/203-Systems/CardenzaHAL). A prototype: built by CI, **not
+yet played on a Cardenza**, and not published on the 203 community (that is for Alex to decide).
+
+## Playing it on keys
+
+The page's ribbons are continuous; the Cardenza has keys, and reads at most four held at once. So each key row is a
+ribbon whose keys are its targets, rising from left to right, and plays like one finger on that ribbon:
+
+| | |
+| --- | --- |
+| a key | the row sounds that target (each row is its own MPE channel, so rows bend apart) |
+| a second key in the row | the note glides there (60 ms a time constant); letting it go glides back |
+| two neighbours held | the note sits between their targets: the page's curve, halfway |
+| tab (held) | every sounding row bends up a semitone and back: the page's sideways motion |
+
+| Keys | |
+| --- | --- |
+| row 2 (q…\\) | guides (thirds and sevenths), or every chord tone: ctrl switches |
+| row 3 (shift a…ok) | a pentatonic set |
+| row 4 (opt alt z…space) | tensions, the colour tones |
+| 1 … 8 | the chart's pads: a pad sounds (its bass and guide tones) until the next one; the same pad again lets it go |
+| 9 0 | sound: previous, next (eight of Menagerie's: Silk reed, Choir, Hollow lead, Reedy pad, Flute, Brass, Soft brass, Bowed glass) |
+| - = | octave down, up (±2) |
+| del | the next chart: Turnaround, Side slip, Minor, Blues in F, Rhythm bridge, Modal |
+| esc | everything off |
+
+A held key keeps its column when the pad changes: its note glides to that column's target in the new chord, as a
+held finger lands on its nearest target on the page.
+
+USB MIDI out: Swoop's MPE (lower zone, master channel 1, the rows on 2 to 4, the pads on 5 to 7, ±48 semitones).
+USB MIDI in: notes play the sound. With an SD card, the sound, chart, octave and first row are kept in
+`/sdcard/Apps/swoop/Settings/app.cfg`.
+
+## How it is made
+
+- `main/charts.h`: the charts, every pad's ribbons and each row's targets with their names and degrees, worked out
+  by Swoop's own model (packages/swoop, on the suite's chord dictionary) with `node tools/make-charts.mjs`. The
+  firmware carries no music theory of its own: it plays the page's ribbons.
+- `main/Swoop.hpp`: the key rows, the glide, the pads, as MPE messages, without hardware. `make -C tests` checks it
+  on a computer, its MPE through Menagerie's engines.
+- `main/main.cpp`: the keys, the lights, the screen, and the sound, which is Menagerie's firmware's
+  (`../cardenza-menagerie`: two hosts of one engine on two cores), with its notes kept apart by MPE channel.
+- Everything is CC0 (`LICENSE`).
+
+## Build
+
+On CI: `.github/workflows/cardenza-swoop.yml` checks the charts and the key rows, then builds `build/swoop.bin` in
+ESP-IDF 5.3.5's container and keeps it as the run's `cardenza-swoop` download.
+
+By hand, from this folder (the HAL is Clair's submodule, shared):
+
+```sh
+git submodule update --init firmware/cardenza-clair/components/CardenzaHAL   # once, from the repository's root
+python3 ../cardenza-clair/components/CardenzaHAL/tools/cardenza.py build    # build/swoop.bin
+203cli flash --bin build/swoop.bin
+203cli log --until "ready:" --seconds 30     # "swoop 0.1.0 ready: Silk reed, Turnaround, 6 charts"
+```

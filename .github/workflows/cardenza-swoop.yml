@@ -1,0 +1,59 @@
+# Swoop's Cardenza firmware (firmware/cardenza-swoop): built in ESP-IDF 5.3.5's container, as Clair's
+# firmware's own workflow does (firmware/cardenza-clair/.github/workflows/firmware.yml, which runs only from a
+# repository's root). Builds only: publishing to the 203 community is a step taken by hand (203cli publish).
+name: cardenza-swoop
+on:
+  push:
+    paths: [ "firmware/cardenza-swoop/**", "packages/menagerie/cpp/**", "packages/swoop/**", "packages/theory/**", "packages/clair/cpp/**", "firmware/shared/**",
+             "firmware/cardenza-clair/components/CardenzaHAL", ".github/workflows/cardenza-swoop.yml" ]
+  pull_request:
+    paths: [ "firmware/cardenza-swoop/**", "packages/menagerie/cpp/**", "packages/swoop/**", "packages/theory/**", "packages/clair/cpp/**", "firmware/shared/**",
+             "firmware/cardenza-clair/components/CardenzaHAL", ".github/workflows/cardenza-swoop.yml" ]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  # The charts (main/charts.h) are worked out by packages/swoop on the suite's chord dictionary: they must be current.
+  # The key rows and pads (main/Swoop.hpp) are tested on a computer, their MPE through Menagerie's engines.
+  charts:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262   # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020   # v4
+        with:
+          node-version: 22
+      - name: The charts are current, the key rows work
+        run: |
+          npm ci
+          node firmware/cardenza-swoop/tools/make-charts.mjs --check
+          make -C firmware/cardenza-swoop/tests
+
+  firmware:
+    runs-on: ubuntu-latest
+    container: espressif/idf:v5.3.5
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262   # v4
+        with:
+          persist-credentials: false
+      - name: CardenzaHAL (Clair's submodule, shared)
+        shell: bash
+        run: |
+          git config --global --add safe.directory '*'    # the container's user does not own the checkout
+          git submodule update --init --recursive firmware/cardenza-clair/components/CardenzaHAL
+      - name: Build
+        shell: bash
+        working-directory: firmware/cardenza-swoop
+        run: |
+          . "$IDF_PATH/export.sh" > /dev/null
+          idf.py set-target esp32s3
+          idf.py build
+          idf.py size | tail -20
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02   # v4
+        with:
+          name: cardenza-swoop
+          path: |
+            firmware/cardenza-swoop/build/swoop.bin
+            firmware/cardenza-swoop/build/swoop.elf
