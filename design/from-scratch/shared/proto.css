@@ -18,8 +18,8 @@
 .fs { --ink-breath: #4983c3; --ink-expr: #29907e; --ink-pressure: #b47029; --ink-slide: #a35bbf; --ink-bend: #a37d22; --ink-vel: #7a4cff; }
 :root[data-theme="dark"] .fs { --ink-breath: var(--es-dim-breath); --ink-expr: var(--es-dim-expr); --ink-pressure: var(--es-dim-pressure); --ink-slide: var(--es-dim-slide); --ink-bend: var(--es-dim-bend); --ink-vel: var(--es-dim-vel); }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .fs { --ink-breath: var(--es-dim-breath); --ink-expr: var(--es-dim-expr); --ink-pressure: var(--es-dim-pressure); --ink-slide: var(--es-dim-slide); --ink-bend: var(--es-dim-bend); --ink-vel: var(--es-dim-vel); } }
-.fs { --ctl-h: 32px; --step: 24px; }
-/* steppers stay 24 px to the eye at every size, as on Vane, and take 44 px of hit area on touch (.vs-step::after) */
+.fs { --ctl-h: 32px; --step: 22px; }
+/* steppers stay 22 px to the eye at every size, as on Vane (decided 27 December), and take 44 px of hit area on touch (.vs-step::after) */
 @media (pointer: coarse), (max-width: 860px) { .fs { --ctl-h: 44px; } }
 
 /* ── type ───────────────────────────────────────────────────────────── */

@@ -8,7 +8,7 @@
  *
  * - Drag sideways: the value moves from where it is (no jump on touch-down, so a stray touch never jumps a
  *   sound). Shift or Alt, or a mostly vertical drag, moves it finely.
- * - − and + always visible, at least 24 px (44 px of hit area on touch).
+ * - − and + always visible, 22 px to the eye, as on Vane (44 px of hit area on touch).
  * - The value is a field sized for its longest value: click it and type; Enter keeps it, Escape leaves it.
  * - Right-click or a long press opens the control's menu: Reset to default, Type a value.
  * - Keys on the track: arrows a step (Shift finer), Page Up and Down ten, Home and End, Backspace resets.
