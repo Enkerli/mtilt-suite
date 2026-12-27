@@ -58,6 +58,10 @@
       "types": "./components/segmented.d.ts",
       "default": "./components/segmented.js"
     },
+    "./meter": {
+      "types": "./components/meter.d.ts",
+      "default": "./components/meter.js"
+    },
     "./slider": {
       "types": "./components/slider.d.ts",
       "default": "./components/slider.js"

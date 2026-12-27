@@ -7,8 +7,8 @@
 /* Hidden means hidden: a component's own display (a flex row, a grid) never brings
    back something a page hid. Under the suite's roots, and on the shared controls
    wherever they stand. */
-:is(.es-app, .mtf, .es-slider, .es-range, .es-seg, .es-tabs, .es-title, .es-toggle) [hidden],
-:is(.es-slider, .es-range, .es-seg, .es-tabs, .es-title, .es-toggle)[hidden] { display: none !important; }
+:is(.es-app, .mtf, .es-slider, .es-range, .es-seg, .es-tabs, .es-title, .es-toggle, .es-meter) [hidden],
+:is(.es-slider, .es-range, .es-seg, .es-tabs, .es-title, .es-toggle, .es-meter)[hidden] { display: none !important; }
 
 .es-app {
   min-height: 100vh;
@@ -1211,6 +1211,23 @@ select.es-control option { background: var(--es-bg-raised); color: var(--es-fg);
 .es-toggle:disabled { background: transparent; border-color: var(--es-border); color: var(--es-fg-faint); cursor: default; }
 .es-toggle[aria-pressed="true"]:disabled { background: var(--es-bg-sunken); }
 .es-toggle:focus-visible { outline: var(--es-focus-ring); outline-offset: var(--es-focus-offset); }
+
+/* ── Meter (components/meter.js), from Vane's. It shows and never takes a touch, so it
+   has no thumb and no control's edge. The dot keeps the dimension's own colour; the bar
+   is a thin stroke on a sunken track, so it takes the darker ink (3:1, checked by
+   tools/contrast-audit.mjs). .es-meters: a group, two abreast where there is room. */
+.es-meters { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr)); gap: 8px 24px; }
+.es-meter { display: grid; grid-template-columns: 84px minmax(0, 1fr) auto auto; gap: 8px; align-items: center; min-width: 0; font: 400 12px/1.4 var(--es-font-sans); color: var(--es-fg-2); }
+.es-meter-name { display: flex; align-items: center; gap: 7px; min-width: 0; font-weight: 600; color: var(--es-fg); }
+.es-meter-label { min-width: 0; overflow-wrap: anywhere; }
+.es-meter-dot { flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--es-meter-dot, var(--es-fg-muted)); }
+.es-meter-bar { position: relative; height: 8px; border-radius: 999px; background: var(--es-bg-sunken); box-shadow: inset 0 0 0 1px var(--es-border); overflow: hidden; }
+.es-meter-fill { position: absolute; top: 0; bottom: 0; background: var(--es-meter-ink, var(--es-fg-muted)); transition: left .04s linear, width .04s linear; }
+.es-meter-centre { position: absolute; top: 0; bottom: 0; width: 2px; transform: translateX(-50%); background: var(--es-fg-muted); }
+.es-meter-value, .es-meter-cc { font-family: var(--es-font-mono); font-variant-numeric: tabular-nums; white-space: nowrap; text-align: right; }
+.es-meter-value { color: var(--es-fg); }
+.es-meter .es-meter-cc { min-width: 5ch; text-align: left; color: var(--es-fg-muted); } /* its place is kept without a CC, so the bars line up */
+@media (prefers-reduced-motion: reduce) { .es-meter-fill { transition: none; } } /* it steps */
 
 /* ── .es-sr-only — visually hidden, still in the accessibility tree ──────────
    For the page's structural heading when the visible design has no room for
