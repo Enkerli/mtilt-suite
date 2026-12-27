@@ -1,0 +1,39 @@
+// SPDX-License-Identifier: CC0-1.0
+// Swoop in a browser: the page (page.mjs) with Menagerie's sounds in two AudioWorklets (apps/menagerie/worklet.js,
+// the same engines the plugin plays in C++), Web MIDI out, takes as downloads and the session in this browser.
+// Run from the built page (node apps/swoop/build.mjs, then dist/index.html), which carries the worklet inside it.
+import { startPage } from "./page.mjs";
+
+let ac = null, loaded = null;
+const gains = {};
+async function context() {
+  if (!ac) {
+    ac = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: "interactive" });
+    const code = window.__SWOOP_WORKLET__;
+    const url = code ? URL.createObjectURL(new Blob([code], { type: "text/javascript" })) : new URL("../menagerie/worklet.js", import.meta.url);
+    loaded = ac.audioWorklet.addModule(url);
+  }
+  await loaded;
+  if (ac.state !== "running") await ac.resume();
+  return ac;
+}
+
+startPage({
+  async connect(part) {
+    const c = await context();
+    const node = new AudioWorkletNode(c, "menagerie-voice", { outputChannelCount: [2] });
+    gains[part] = c.createGain();
+    node.connect(gains[part]).connect(c.destination);
+    return { post: (m) => node.port.postMessage(m) };
+  },
+  level(part, v) { if (gains[part]) gains[part].gain.setTargetAtTime(v * v * 1.6, ac.currentTime, 0.02); },
+  out: "web",
+  saveBytes(name, bytes) {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([bytes], { type: "audio/midi" }));
+    a.download = name; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+  },
+  store: (() => { try { return window.localStorage; } catch { return null; } })(),
+  hostChords: false,
+});
