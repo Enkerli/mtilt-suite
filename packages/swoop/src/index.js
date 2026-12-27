@@ -1,0 +1,271 @@
+// SPDX-License-Identifier: CC0-1.0
+/**
+ * Swoop's model: what the page, the plugin and the hardware firmwares share, free of the DOM and of audio.
+ *
+ * A chart of chord symbols becomes pads. Each pad gives four ribbons, each a pitch-class set (the suite's mask:
+ * pitch class i is bit i, so C is 1 and Cmaj7 is 2193; CONVENTIONS.md):
+ *
+ *   guides    thirds and sevenths (or their stand-ins), or every chord tone when the first ribbon shows the chord
+ *   penta     a five-note set to start from
+ *   tensions  colour tones over the chord (♯11 over major, 11 over minor…)
+ *   next      every tone of the next pad, to lean into it
+ *
+ * The chords come from the suite's dictionary (@enkerli/theory: parseChordSymbol, the qualities, spelling), not a
+ * copy of it. The ribbons are Swoop 0.2's (Alex's design), unchanged. Between two targets on a ribbon the pitch is a
+ * continuous curve; each ribbon's stability sets how wide the plateau around each target is (100: only the targets;
+ * 0: no plateau at all).
+ *
+ * MPE out (lower zone: master channel 1, members 2–16, ±48 semitones) is MpeOut, with the glide smoothing of 0.2.
+ */
+import { parseChordSymbol, findQualityByKey, spellInChordContext, spelledToPc } from "@enkerli/theory";
+
+export const VERSION = "0.3.0";
+export const LANES = ["guides", "penta", "tensions", "next"];
+export const NAMES = ["C", "D♭", "D", "E♭", "E", "F", "F♯", "G", "A♭", "A", "B♭", "B"];
+export const pc = (n) => ((Math.round(n) % 12) + 12) % 12;
+export const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(v, b));
+/** A mask from pitch classes (any octave). */
+export const mask = (pcs) => pcs.reduce((s, n) => s | (1 << pc(n)), 0);
+/** The pitch classes of a mask, rising from C. */
+export const bits = (m) => NAMES.map((_, i) => i).filter((i) => (m >> i) & 1);
+/** "C · E · G  [100010010000]": the set and its bits, C first (the suite's way, so the order can't be misread). */
+export const describeMask = (m) => bits(m).map((i) => NAMES[i]).join(" · ") + "  [" + NAMES.map((_, i) => (m >> i) & 1).join("") + "]";
+
+const DEGREES = ["R", "♭9", "9", "♯9", "3", "11", "♯11", "5", "♭13", "13", "♭7", "7"];
+
+/** A chord symbol as a pad, or an Error that says which symbol to check. */
+export function chord(symbol) {
+  const s = String(symbol).trim();
+  const p = parseChordSymbol(s);
+  const q = p?.qualityKey ? findQualityByKey(p.qualityKey) : undefined;
+  if (!p || !q) throw new Error(`Check the chord “${s}”: the suite's dictionary doesn't know it.`);
+  const root = spelledToPc(p.root), bass = p.bassName ? pc(spelledToPc(parseChordSymbol(p.bassName + "maj")?.root ?? p.root)) : root;
+  const a = q.pcs;
+  const h = a.includes(4) ? 4 : a.includes(3) ? 3 : a.includes(5) ? 5 : a[1];
+  const j = [10, 11, 9, 7, 6, 8].find((x) => a.includes(x) && x !== h) ?? 0;
+  const alt = q.key === "alt7", minor = h === 3, dim = a.includes(6) && !a.includes(7) && minor;
+  const penta = alt ? [0, 3, 4, 8, 10] : dim ? [0, 3, 5, 6, j] : minor ? [0, 3, 5, 7, j === 7 ? 10 : j] : j === 10 ? [0, 2, h, 7, 10] : [0, 2, h, 7, 9];
+  const tensions = alt ? [1, 3, 6, 8] : [a.includes(1) ? 1 : a.includes(3) && h === 4 ? 3 : 2, minor ? 5 : 6, dim || a.includes(8) ? 8 : 9];
+  const at = (rel) => mask(rel.map((x) => x + root));
+  return {
+    symbol: s, root, bass, rootName: p.rootName, quality: q,
+    masks: { guides: at([h, j]), penta: at(penta), tensions: at(tensions), chord: at(a) },
+    edits: {},
+  };
+}
+
+/** The degree of a pitch class over a pad ("♭7"), from the quality's own intervals where it has them. */
+export function degreeOf(c, p) {
+  const rel = pc(p - c.root), i = c.quality.pcs.indexOf(rel);
+  return i >= 0 ? c.quality.intervals[i] : DEGREES[rel];
+}
+/** A pitch class spelled over a pad (F♯ over D, G♭ over A♭7). */
+export const spell = (c, p) => spellInChordContext(pc(p), c.root, c.rootName);
+
+/** "Dm7 | G7 | Cmaj7" (bars or spaces) as pads: 1 to 128 of them. */
+export function parseChart(text) {
+  const list = String(text).split(/[|\s]+/).filter(Boolean);
+  if (!list.length || list.length > 128) throw new Error("Use 1 to 128 chords.");
+  return list.map(chord);
+}
+export const chartText = (chords) => chords.map((c) => c.symbol).join(" | ");
+
+/** Charts to start from (0.2's). */
+export const STARTERS = {
+  Turnaround: "Dm7 | G7 | Cmaj7 | A7",
+  "Side slip": "Fm9 | B♭13 | Emaj9 | A13",
+  Minor: "Bm7b5 | E7alt | Am9 | Am6",
+};
+
+/**
+ * The mask a ribbon shows for pad i. `full`: the first ribbon shows every chord tone. An edit (a pad's own set,
+ * chosen on its ribbon's heading) wins; the first ribbon keeps guides and chord edits apart (as 0.2: key "chord").
+ */
+export function laneMask(chords, i, lane, { full = false } = {}) {
+  const c = chords[i], next = chords[(i + 1) % chords.length];
+  if (lane === "guides" || lane === 0) return full ? c.edits.chord ?? c.masks.chord : c.edits.guides ?? c.masks.guides;
+  if (lane === "penta" || lane === 1) return c.edits.penta ?? c.masks.penta;
+  if (lane === "tensions" || lane === 2) return c.edits.tensions ?? c.masks.tensions;
+  return c.edits.next ?? next.masks.chord;
+}
+/** Which key an edit of that ribbon is kept under. */
+export const editKey = (lane, full) => (lane === 0 || lane === "guides" ? (full ? "chord" : "guides") : typeof lane === "number" ? LANES[lane] : lane);
+
+/**
+ * A ribbon's targets as MIDI notes, highest first (the top of the ribbon): between 4 and 8 of them (or all of a big
+ * set), centred on `centre` (G4).
+ */
+export function laneNotes(m, { centre = 67, low = 12, high = 119 } = {}) {
+  const n = bits(m);
+  if (!n.length) return [];
+  const count = Math.max(n.length, Math.min(8, Math.max(4, n.length * 2)));
+  const pool = [];
+  for (let k = low; k <= high; k++) if (n.includes(k % 12)) pool.push(k);
+  let start = pool.findIndex((k) => k >= centre);
+  if (start < 0) start = pool.length;
+  start = Math.max(0, Math.min(pool.length - count, start - Math.floor(count / 2)));
+  return pool.slice(start, start + count).reverse();
+}
+
+const smooth = (t) => t * t * (3 - 2 * t);
+
+/**
+ * The pitch at place `pos` on a ribbon (0 is the centre of the top target, notes.length − 1 the bottom one), with
+ * plateaus of `stability` (0–100) around each target. At 100 the pitch is the nearest target only (locked).
+ * Returns { note, locked, index } (index: the nearest target).
+ */
+export function pitchAt(pos, notes, stability) {
+  if (!notes.length) return { note: 60, locked: true, index: 0 };
+  const p = clamp(pos, 0, notes.length - 1), i = Math.floor(p), z = clamp(stability, 0, 100) / 200, locked = z === 0.5;
+  let t = locked ? Math.round(p) - i : clamp((p - i - z) / (1 - 2 * z));
+  t = smooth(t);
+  const a = notes[i], b = notes[i + 1] ?? a;
+  return { note: a + (b - a) * t, locked, index: Math.round(p) };
+}
+
+/** A ribbon place from a touch: y from 0 (top) to 1, plus a held finger's offset (see `landing`). */
+export const placeAt = (y, count, offset = 0) => clamp(y * count - 0.5 + offset, 0, Math.max(0, count - 1));
+
+/** When the pad changes under a held finger: the offset that lands it on its nearest new target, then moves from there. */
+export function landing(note, y, notes) {
+  if (!notes.length) return 0;
+  const nearest = notes.reduce((best, n, i) => (Math.abs(n - note) < Math.abs(notes[best] - note) ? i : best), 0);
+  return nearest + 0.5 - y * notes.length;
+}
+
+/**
+ * Sideways motion, dx from −1 to 1 (the finger's distance from where it touched, over its reach): a bend of up to
+ * `range` semitones past a small dead zone, or none when `range` is 0 (then the motion is tone only).
+ */
+export function sideBend(dx, range) {
+  const d = clamp(dx, -1, 1);
+  return Math.sign(d) * clamp((Math.abs(d) - 0.06) / 0.94) * range;
+}
+
+/**
+ * One gesture on a ribbon, everything it sends: the note (pitch with bend), brightness (CC74) and pressure.
+ * g: { y, x (0–1 across the ribbon), dx (−1…1 from where it touched), offset, pen, pressure }.
+ */
+export function gesture(g, notes, stability, bendRange) {
+  const at = pitchAt(placeAt(g.y, notes.length, g.offset ?? 0), notes, stability);
+  const b = at.locked ? 0 : sideBend(g.dx ?? 0, bendRange);
+  return {
+    note: at.note + b, base: at.note, index: at.index, locked: at.locked,
+    bright: !at.locked && bendRange ? Math.abs(g.dx ?? 0) : clamp(g.x ?? 0.5),
+    pressure: g.pen ? clamp(g.pressure ?? 0.5) : 0.5 + 0.45 * Math.abs(clamp(g.dx ?? 0, -1, 1)),
+  };
+}
+
+/** A pad's chord, voiced as 0.2 voices it: the bass two octaves down, the chord tones around C4. */
+export function padNotes(c) {
+  return [36 + c.bass, ...bits(c.masks.chord).map((x) => x + 48 + (x < 4 ? 12 : 0))];
+}
+
+/** A pitch as the live tuner names it: "F♯ −12¢". */
+export function tunerText(note) {
+  const r = Math.round(note), c = Math.round(100 * (note - r));
+  return `${NAMES[pc(r)]} ${c >= 0 ? "+" : "−"}${Math.abs(c)}¢`;
+}
+
+/**
+ * Pads from a MIDI file's chord-name markers (meta FF 06, GloriArp's and ProgGenie's), in time order.
+ * Returns { chords, skipped }.
+ */
+export function chordsFromMarkers(markers) {
+  const chords = [];
+  let skipped = 0;
+  for (const m of markers) { try { chords.push(chord(String(m.text ?? m).trim())); } catch { skipped++; } }
+  return { chords, skipped };
+}
+
+/**
+ * A pad from the notes held on a chord track (a host's MIDI): the suite's detector names it, or null.
+ * `detect` is @enkerli/theory's detectChordFromPcs, passed in so this file stays small for the hardware ports.
+ */
+export function chordFromHeld(heldMask, bassPc, detect) {
+  if (bits(heldMask).length < 2) return null;
+  const m = detect(bits(heldMask));
+  if (!m) return null;
+  try {
+    const c = chord(m.symbol);
+    if (bassPc != null && bassPc !== c.root) c.bass = pc(bassPc);
+    return c;
+  } catch { return null; }
+}
+
+// ── MPE out ────────────────────────────────────────────────────────────────
+
+/**
+ * MPE voices on the lower zone (master 1, members 2–16, ±48 semitones). `send(bytes, voiceTag)` gets every message;
+ * glide smoothing (a one-pole on pitch, `glide()` ms per time constant) runs on `clock` (performance.now and
+ * setTimeout by default; tests pass their own).
+ */
+export class MpeOut {
+  constructor(send, { glide = () => 32, clock = defaultClock } = {}) {
+    this.send = send; this.glide = glide; this.clock = clock; this.used = new Set(); this.cursor = 1;
+  }
+  /** The zone and the bend range (RPN 6 then RPN 0 on every channel). */
+  setup(tag) {
+    const rpn = (c, p, v) => { for (const [k, x] of [[101, 0], [100, p], [6, v], [101, 127], [100, 127]]) this.send([0xb0 + c, k, x], tag); };
+    rpn(0, 6, 15); rpn(0, 0, 2);
+    for (let c = 1; c <= 15; c++) rpn(c, 0, 48);
+  }
+  get full() { return this.used.size === 15; }
+  /** A voice at `note` (fractional MIDI note); null when all fifteen channels are taken. velocity 1–127, pressure 0–127. */
+  voice(note, { velocity = 92, pressure = 70, tag } = {}) {
+    if (this.full) return null;
+    while (this.used.has(this.cursor)) this.cursor = (this.cursor % 15) + 1;
+    const c = this.cursor; this.used.add(c); this.cursor = (c % 15) + 1;
+    const out = this, clock = this.clock;
+    let root = Math.round(note), pitch = note, target = note, last = clock.now(), timer = 0, prev = -1, cc = -1, pr = -1, alive = true;
+    const send = (b) => out.send(b, tag);
+    const wheel = () => {
+      const v = Math.round(clamp(8192 + ((pitch - root) * 8192) / 48, 0, 16383));
+      if (v !== prev) { send([0xe0 + c, v & 127, v >> 7]); prev = v; }
+    };
+    const tick = () => {
+      timer = 0; if (!alive) return;
+      const now = clock.now();
+      pitch += (target - pitch) * (1 - Math.exp(-(now - last) / Math.max(1, out.glide()))); last = now;
+      if (Math.abs(target - pitch) < 0.003) pitch = target;
+      wheel(); if (target !== pitch) timer = clock.later(tick, 10);
+    };
+    const on = () => { wheel(); send([0xb0 + c, 74, (cc = 64)]); send([0x90 + c, root, velocity]); send([0xd0 + c, (pr = pressure)]); };
+    const off = () => { send([0x80 + c, root, 64]); send([0xd0 + c, 0]); send([0xe0 + c, 0, 64]); prev = -1; };
+    on();
+    return {
+      channel: c,
+      get pitch() { return pitch; },
+      /** Move it: a note, brightness and pressure (0–1). `locked`: jump, no glide (a new note when it leaves its key). */
+      set(n, bright = 0.5, force = 0.5, locked = false) {
+        if (!alive) return;
+        if (locked || Math.abs(n - root) > 48) {
+          clock.cancel(timer); timer = 0; target = pitch = n;
+          if (root !== Math.round(n) || (locked && prev !== 8192)) { off(); root = Math.round(n); on(); } else wheel();
+        } else { target = n; if (!timer && pitch !== target) { last = clock.now(); timer = clock.later(tick, 10); } }
+        const slide = Math.round(clamp(bright) * 127), p = Math.round(clamp(force) * 127);
+        if (cc !== slide) send([0xb0 + c, 74, (cc = slide)]);
+        if (pr !== p) send([0xd0 + c, (pr = p)]);
+      },
+      off() { if (!alive) return; alive = false; clock.cancel(timer); off(); out.used.delete(c); },
+    };
+  }
+}
+const defaultClock = { now: () => performance.now(), later: (f, ms) => setTimeout(f, ms), cancel: (t) => clearTimeout(t) };
+
+/** A take as a Standard MIDI File: events [[ms, bytes]] (meta FF 06 markers included), SMF 0 at 500 PPQ and 120 bpm, one tick a millisecond. */
+export function smf(events) {
+  const track = [0, 255, 81, 3, 7, 161, 32];
+  let last = 0;
+  for (const [t, data] of events) {
+    let d = Math.max(0, Math.round(t - last)); last += d;
+    const bytes = [d & 127];
+    while ((d >>= 7)) bytes.unshift(128 | (d & 127));
+    track.push(...bytes, ...data);
+  }
+  track.push(0, 255, 47, 0);
+  const n = track.length;
+  return new Uint8Array([77, 84, 104, 100, 0, 0, 0, 6, 0, 0, 0, 1, 1, 244, 77, 84, 114, 107, n >>> 24, (n >>> 16) & 255, (n >>> 8) & 255, n & 255, ...track]);
+}
+/** A chord marker for a take (meta FF 06). */
+export const marker = (text) => { const b = Array.from(new TextEncoder().encode(text)).slice(0, 127); return [255, 6, b.length, ...b]; };
