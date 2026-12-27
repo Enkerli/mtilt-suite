@@ -25,6 +25,7 @@ from __future__ import annotations
 
 import csv
 import json
+import re
 import ssl
 import sys
 import time
@@ -102,8 +103,14 @@ def query(labels: list[str]) -> list[dict]:
     out = []
     for b in data["results"]["bindings"]:
         death = b.get("death", {}).get("value", "")
-        out.append({"label": b["name"]["value"], "person": b["p"]["value"].rsplit("/", 1)[-1], "death": death[:5].lstrip("+")})
+        out.append({"label": b["name"]["value"], "person": b["p"]["value"].rsplit("/", 1)[-1], "death": death})
     return out
+
+
+def year_of(date: str) -> int | None:
+    """The year of a Wikidata date: "1925-07-01T00:00:00Z" → 1925 (also the "1925-" an earlier run saved)."""
+    m = re.match(r"^\+?(-?\d{1,4})(?:-|$)", date or "")
+    return int(m.group(1)) if m else None
 
 
 def decide(rows: list[dict]) -> dict[str, dict]:
@@ -115,7 +122,7 @@ def decide(rows: list[dict]) -> dict[str, dict]:
         people[r["label"]][r["person"]] = people[r["label"]].get(r["person"]) or r["death"]
     out = {}
     for label, who in people.items():
-        years = [int(d) for d in who.values() if d.lstrip("-").isdigit()]
+        years = [y for y in (year_of(d) for d in who.values()) if y is not None]
         undated = len(years) < len(who)
         latest = max(years) if years else None
         out[label] = {"died": latest if (latest is not None and not undated and latest <= CUTOFF) else None,
@@ -123,34 +130,48 @@ def decide(rows: list[dict]) -> dict[str, dict]:
     return out
 
 
-def write_table(out: Path, rows: list[dict]) -> dict:
-    """deaths.json from every answer so far: each name found, kept (died by 1950) or not."""
-    found = decide(rows)
-    table = {normalize(label).strip(): {"name": label, **d} for label, d in found.items()}
+_DROP = re.compile(r"\([^)]*\)|\[[^\]]*\]|\b\d{3,4}\s*[-–]\s*\d{2,4}\b|\b(?:c\.|ca\.)?\s*\d{4}\b", re.I)
+_LEAD = re.compile(r"^(?:music\s+by|composed\s+by|composer:?|arr(?:anged)?\.?\s*(?:by)?|by)\s+", re.I)
+
+
+def tidy(name: str) -> str:
+    """The name as Wikidata would label it: no dates or brackets, no "arr. by", the first of several, in title case."""
+    n = _DROP.sub(" ", name)
+    n = re.split(r"\s*(?:/|&|;|\+|\band\b|,\s*arr|\s-\s)\s*", n, maxsplit=1, flags=re.I)[0]
+    n = _LEAD.sub("", n.strip())
+    n = re.sub(r"\s+", " ", n).strip(" .,-")
+    # "Bach, Johann Sebastian" → "Johann Sebastian Bach"
+    if n.count(",") == 1:
+        last, first = (x.strip() for x in n.split(","))
+        n = f"{first} {last}" if first and last and " " not in last else n.replace(",", "")
+    if n and (n.islower() or n.isupper()):
+        n = " ".join(w.capitalize() for w in n.split())
+    return n
+
+
+def resolve(asked: list[str], found: dict[str, dict]) -> dict[str, tuple[str, dict]]:
+    """For each name as PDMX writes it, the label it was found under (itself, or its tidied form) and what Wikidata says."""
+    out = {}
+    for n in asked:
+        if n in found:
+            out[n] = (n, found[n])
+        elif (t := tidy(n)) in found:
+            out[n] = (t, found[t])
+    return out
+
+
+def write_table(out: Path, rows: list[dict], asked: list[str]) -> dict[str, tuple[str, dict]]:
+    """deaths.json from every answer so far: each name PDMX gives that was found, kept (died by 1950) or not."""
+    resolved = resolve(asked, decide(rows))
+    table = {normalize(n).strip(): {"name": n, "label": label, **d} for n, (label, d) in resolved.items()}
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(table, ensure_ascii=False, indent=1) + "\n")
-    return found
+    return resolved
 
 
-def main() -> None:
-    args = [a for a in sys.argv[1:] if "=" not in a]
-    kv = dict(a.split("=", 1) for a in sys.argv[1:] if "=" in a)
-    root = Path(args[0] if args else "build/pdmx")
-    out = Path(kv.get("out", "build/scores/deaths.json"))
-    least, batch = int(kv.get("min", 2)), int(kv.get("batch", 150))
-    table = root / "PDMX.csv"
-    if not table.exists():
-        sys.exit(f"{table} isn't there: download PDMX.csv first (README.md).")
-    names = candidates(table)
-    asked = [n for n, c in names.most_common() if c >= least]
-    print(f"{sum(names.values())} scores name a composer the list doesn't know ({len(names)} names); looking up the {len(asked)} named on {least} or more.")
-    progress = out.with_name("deaths-progress.json")
-    saved = json.loads(progress.read_text()) if progress.exists() else {"asked": [], "rows": []}
-    done = set(saved["asked"])
-    rows: list[dict] = saved["rows"]
-    todo = [n for n in asked if n not in done]
-    if done:
-        print(f"Picking up where it was: {len(done)} names already asked, {len(todo)} to go.")
+def lookup(todo: list[str], state: dict, out: Path, asked: list[str], batch: int) -> None:
+    """Ask Wikidata for `todo`, a batch at a time, saving after each one; waits when the service asks it to."""
+    done, rows, progress = state["done"], state["rows"], state["progress"]
     answered = failed = 0
     pace = 1  # seconds between batches; a minute once the service has asked to slow down
     batches = (len(todo) + batch - 1) // batch
@@ -165,8 +186,8 @@ def main() -> None:
                 break
             except urllib.error.HTTPError as e:
                 if e.code in (429, 503) and tries < 30:
-                    wait = int(e.headers.get("Retry-After", "") or 0) if str(e.headers.get("Retry-After", "")).isdigit() else 0
-                    wait = max(wait, 61)
+                    after = str(e.headers.get("Retry-After", ""))
+                    wait = max(int(after) if after.isdigit() else 0, 61)
                     pace = 61
                     print(f"  Wikidata asks to slow down ({e.code}); waiting {wait} s.", flush=True)
                     time.sleep(wait)
@@ -194,23 +215,50 @@ def main() -> None:
         done.update(part)
         progress.parent.mkdir(parents=True, exist_ok=True)
         progress.write_text(json.dumps({"asked": sorted(done), "rows": rows}, ensure_ascii=False) + "\n")
-        write_table(out, rows)
-        print(f"  batch {i // batch + 1} of {batches}: {len(done)}/{len(asked)} names asked", flush=True)
+        write_table(out, rows, asked)
+        print(f"  batch {i // batch + 1} of {batches}: {len(part)} names asked", flush=True)
         if i + batch < len(todo):
             time.sleep(pace)
-    if not rows and not answered:
-        sys.exit("No batch was answered, so deaths.json was left as it was. Check the connection to query.wikidata.org.")
     if failed:
         print(f"{failed} batches failed; their names were not marked as asked, so running it again asks them.")
-    found = write_table(out, rows)
-    table_out = {normalize(label).strip(): {"name": label, **d} for label, d in found.items()}
-    adds = sum(names[l] for l, d in found.items() if d["died"])
-    later = sum(1 for d in found.values() if d["latest"] and d["latest"] > CUTOFF)
-    undated = sum(1 for d in found.values() if d["undated"])
-    print(f"Wrote {out}: {sum(1 for d in found.values() if d['died'])} names who died by {CUTOFF}, adding {adds} scores.")
+
+
+def main() -> None:
+    args = [a for a in sys.argv[1:] if "=" not in a]
+    kv = dict(a.split("=", 1) for a in sys.argv[1:] if "=" in a)
+    root = Path(args[0] if args else "build/pdmx")
+    out = Path(kv.get("out", "build/scores/deaths.json"))
+    least, batch = int(kv.get("min", 2)), int(kv.get("batch", 150))
+    table = root / "PDMX.csv"
+    if not table.exists():
+        sys.exit(f"{table} isn't there: download PDMX.csv first (README.md).")
+    names = candidates(table)
+    asked = [n for n, c in names.most_common() if c >= least]
+    print(f"{sum(names.values())} scores name a composer the list doesn't know ({len(names)} names); looking up the {len(asked)} named on {least} or more.")
+    progress = out.with_name("deaths-progress.json")
+    saved = json.loads(progress.read_text()) if progress.exists() else {"asked": [], "rows": []}
+    state = {"done": set(saved["asked"]), "rows": saved["rows"], "progress": progress}
+    todo = [n for n in asked if n not in state["done"]]
+    if state["done"]:
+        print(f"Picking up where it was: {len(state['done'])} names already asked, {len(todo)} to go.")
+    lookup(todo, state, out, asked, batch)
+    # Second pass: names not found as written, asked again tidied ("Bach, J.S. (1685-1750)" → "J.S. Bach").
+    found = decide(state["rows"])
+    tidied = sorted({t for n in asked if n not in found and (t := tidy(n)) and t != n and t not in state["done"]})
+    if tidied:
+        print(f"Asking again for {len(tidied)} names, tidied (no dates, brackets or 'arr. by').")
+        lookup(tidied, state, out, asked, batch)
+    if not state["rows"]:
+        sys.exit("Nothing came back, so deaths.json was left as it was. Check the connection to query.wikidata.org.")
+    resolved = write_table(out, state["rows"], asked)
+    kept = {n: d for n, (_, d) in resolved.items() if d["died"]}
+    adds = sum(names[n] for n in kept)
+    later = sum(1 for _, d in resolved.values() if d["latest"] and d["latest"] > CUTOFF)
+    undated = sum(1 for _, d in resolved.values() if d["undated"] and not (d["latest"] and d["latest"] > CUTOFF))
+    print(f"Wrote {out}: {len(kept)} names who died by {CUTOFF}, adding {adds} scores.")
     print(f"Left out: {later} names with someone who died after {CUTOFF}, {undated} with someone undated (perhaps living), "
-          f"{len(asked) - len(found)} not found under that exact name.")
-    print("Most scores added:", ", ".join(f"{d['name']} {names[d['name']]}" for d in sorted((d for d in table_out.values() if d['died']), key=lambda d: -names[d['name']])[:12]))
+          f"{len(asked) - len(resolved)} not found.")
+    print("Most scores added:", ", ".join(f"{n} {names[n]}" for n in sorted(kept, key=lambda n: -names[n])[:12]))
 
 
 if __name__ == "__main__":
