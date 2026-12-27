@@ -257,9 +257,15 @@ function markPads(host) {
       shape.setAttribute("stroke-width", "2");
       shape.setAttribute("aria-label", pc === set.tonic ? `${name}, the tonic` : `${name}, in the set`);
     } else {
-      const pts = shape.getAttribute("points").split(" ").map((p) => p.split(",").map(Number));
-      const cx = pts.reduce((a, p) => a + p[0], 0) / pts.length, cy = pts.reduce((a, p) => a + p[1], 0) / pts.length;
-      shape.setAttribute("points", pts.map(([x, y]) => `${cx + (x - cx) * 0.8},${cy + (y - cy) * 0.8}`).join(" "));
+      if (shape.hasAttribute("points")) {
+        const pts = shape.getAttribute("points").split(" ").map((p) => p.split(",").map(Number));
+        const cx = pts.reduce((a, p) => a + p[0], 0) / pts.length, cy = pts.reduce((a, p) => a + p[1], 0) / pts.length;
+        shape.setAttribute("points", pts.map(([x, y]) => `${cx + (x - cx) * 0.8},${cy + (y - cy) * 0.8}`).join(" "));
+      } else {
+        const [x, y, w, h] = ["x", "y", "width", "height"].map((k) => Number(shape.getAttribute(k)));
+        shape.setAttribute("x", x + w * 0.1); shape.setAttribute("y", y + h * 0.1);
+        shape.setAttribute("width", w * 0.8); shape.setAttribute("height", h * 0.8);
+      }
       shape.setAttribute("stroke-dasharray", "4 3");
       shape.setAttribute("stroke", "var(--es-border-strong)");
       shape.setAttribute("aria-label", `${name}, outside the set`);
@@ -267,12 +273,23 @@ function markPads(host) {
     }
   }
 }
+/** Two pad layouts, remembered per musicker: a square grid, chromatic rows a fourth apart (the first-open
+ *  default, perhaps easier for someone new), and Exquis's default hex, a semitone along a row, a minor third
+ *  up-left and a major third up-right. */
+const PAD_LAYOUTS = {
+  square: { name: "Square, rows a fourth apart", grid: { layout: "square", rowStep: 5, colStep: 1 }, fill: 0.92 },
+  exquis: { name: "Exquis, rows in thirds", grid: { layout: "exquis", diagonals: [3, 4] }, fill: 0.95 },
+};
+let padLayout = (() => { try { return localStorage.getItem("mtilt.menagerie.padLayout"); } catch { return null; } })();
+if (!PAD_LAYOUTS[padLayout]) padLayout = "square";
+let controllerSeen = false;
 function drawSurface() {
   const host = $("mz-surface");
   host.className = `mz-surface ${mode}`;
   $("mz-ribbon-opts").hidden = mode !== "ribbons";
   // Pads and keys send a fixed touch, so the meters only show for ribbons and a controller, where they move.
-  document.querySelector(".mz-meters").hidden = mode === "pads" || mode === "keys";
+  // Pads and keys also show them once a controller sends pressure or breath (controllerSeen).
+  document.querySelector(".mz-meters").hidden = (mode === "pads" || mode === "keys") && !controllerSeen;
   surface = null;
   if (mode === "ribbons") {
     surface = createRibbons(host, { ribbons: ribbonsFor(), bend, label: "Menagerie ribbons", onNote: handle, onHead: () => picker.open() });
@@ -283,13 +300,20 @@ function drawSurface() {
     // so each pad is 55 px or more across and grows with the well.
     const wide = host.clientWidth || Math.min(innerWidth - 60, 900);
     // ...and no pad under 55 px, so a pad outside the set (drawn at 80 %) keeps 44 px.
-    const cols = Math.max(3, Math.min(12, Math.round(wide / (wide < 600 ? 64 : 76)) - 1, Math.floor((0.95 * wide) / 55 - 1.2)));
+    const L = PAD_LAYOUTS[padLayout];
+    const cols = Math.max(3, Math.min(12, Math.round(wide / (wide < 600 ? 64 : 76)) - 1, Math.floor((L.fill * wide) / 55 - 1.2)));
     const rows = 5;
-    createPitchGrid(host, { layout: "hex", rows, cols, baseMidi: 48, rowStep: 5, colStep: 2, roles, cellSize: 64,
+    createPitchGrid(host, { ...L.grid, rows, cols, baseMidi: 48, roles, cellSize: 64,
       onTap: (cell) => { if (performance.now() - lastPointer < 400) return; handle({ type: "on", id: "pad-key", pitch: cell.midi, press: 0.6, timbre: 0.5 }); setTimeout(() => handle({ type: "off", id: "pad-key", pitch: cell.midi }), 400); } });
     padsWidth = wide;
     markPads(host);
-    host.insertAdjacentHTML("beforeend", `<p class="note" style="margin-top:8px">${set.name} on ${PC_NAMES[set.tonic]}: its notes are full-size pads with their names, ${PC_NAMES[set.tonic]} filled; other notes are smaller, dashed and unnamed.</p>`);
+    host.insertAdjacentHTML("beforeend", `<div class="row mz-padbar"><fieldset class="seg" id="mz-padlayout"><legend>Pad layout</legend>${Object.entries(PAD_LAYOUTS).map(([id, l]) => `<label><input type="radio" name="padlayout" value="${id}"${id === padLayout ? " checked" : ""}>${l.name}</label>`).join("")}</fieldset><p class="note">${set.name} on ${PC_NAMES[set.tonic]}: its notes are full-size pads with their names, ${PC_NAMES[set.tonic]} filled; other notes are smaller, dashed and unnamed.</p></div>`);
+    host.querySelectorAll("#mz-padlayout input").forEach((r) => (r.onchange = () => {
+      padLayout = r.value;
+      try { localStorage.setItem("mtilt.menagerie.padLayout", padLayout); } catch { /* private mode */ }
+      drawSurface();
+      frame.say(`Pad layout: ${PAD_LAYOUTS[padLayout].name}.`);
+    }));
     const svg = host.querySelector("svg");
     svg.setAttribute("aria-label", `Pads, ${set.name} on ${PC_NAMES[set.tonic]} marked`);
     svg.addEventListener("pointerdown", (e) => { const c = e.target.closest("[data-midi]"); if (!c) return; lastPointer = performance.now(); handle({ type: "on", id: `pad${e.pointerId}`, pitch: Number(c.dataset.midi), press: 0.6, timbre: 0.5 }); });
@@ -347,6 +371,8 @@ async function midiIn(d) {
   await ensureVoice();
   voice.midi([...d]);
   const k = d[0] & 0xf0;
+  // a controller that sends pressure, slide, breath or bend: the meters show from now on, whatever the surface
+  if ((k === 0xd0 || k === 0xe0 || (k === 0xb0 && (d[1] === 74 || d[1] === 2))) && !controllerSeen) { controllerSeen = true; document.querySelector(".mz-meters").hidden = false; }
   if (k === 0xd0) meters({ press: d[1] / 127 });
   else if (k === 0xb0 && d[1] === 74) meters({ slide: d[2] / 127 });
   else if (k === 0xb0 && d[1] === 2) meters({ breath: d[2] / 127 });
