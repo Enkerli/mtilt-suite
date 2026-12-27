@@ -1,51 +1,65 @@
 // SPDX-License-Identifier: CC0-1.0
-// Menagerie's page: a synth you play first. It opens on a good sound, with its name and the few settings that change
-// it most on the stage; every setting, how it plays, Morph, Breed and making a sound from a recording are one step
-// away, each starting from the sound you're playing. Keep puts the sound in your library; Undo and Redo walk back
-// through every change and every sound you chose. A recorded take can play through any sound, and keeps its place
-// when you switch.
+// Menagerie's page: a synth you play first, in the suite's frame (packages/ui/components/plugin-frame.js). The first
+// screen is the player: a display with the sound's name, family, engine and route, its main controls as knobs,
+// the morph from this sound to another and "Let it wander" as play controls, the keys, a phrase and a take to hear
+// it with; the sounds, grouped by family (Clair's and Fieldwork studies as families of their own), sit beside it.
+// Every setting and how it plays are one tab away. Save sound puts the sound in your library; Undo and Redo walk
+// back through every change and every sound you chose. A recorded take plays through any sound and keeps its
+// place when you switch.
+//
+// Breeding and modelling a sound from a recording are Fieldwork's sound lab now (docs/UX_MODEL.md, "Two sides"):
+// "Make new sounds in Fieldwork's sound lab" hands it a copy of this sound (packages/ui/handoff.js). What arrives
+// from other pieces (a MIDI take, a sound, a Fieldwork study), and any file opened here, is recognised first and
+// never changes the sound silently (apps/menagerie/recognize.mjs).
 //
 // startPage() runs it. In the browser (page.js) the sound is an AudioWorklet (worklet.js), the slow work a module
 // Worker (work.js), files and the library the browser's own; the plugin and the app (plugins/menagerie-dpf/page/
 // main.mjs) give it their own: the C++ engines through the shell, the same worker built in, the shell's dialogs and
-// the suite library folder.
-//
-// Choosing a sound: until the suite's shared Sounds browser is ready, the bar's Sound menu lists every sound by kind.
-// The browser plugs in through what startPage returns: sounds() lists them, choose(id) plays one.
+// the suite library folder. startPage returns sounds() and choose(id) for anything else that lists sounds.
 import { getEngine } from "../../packages/menagerie/src/engines/index.js";
-import { fill, toUnit, fromUnit } from "../../packages/menagerie/src/engine.js";
+import { fill, toUnit, fromUnit, renderNote } from "../../packages/menagerie/src/engine.js";
 import { makePreset, inherit, wrapPreset, unwrapPreset } from "../../packages/menagerie/src/preset.js";
 import { describe } from "../../packages/menagerie/src/words.js";
-import { mutate, nextGeneration } from "../../packages/menagerie/src/evolve.js";
 import { stateAt } from "../../packages/menagerie/src/morph.js";
 import { playFor, normalizePlay, normalizeRig } from "../../packages/menagerie/src/play.js";
 import { TUNINGS, builtinTuning, scalaTuning } from "../../packages/menagerie/src/tunings.js";
-import { builtinSounds, mainControls, SOUND_KINDS, KIND_BY_PRESET, FIRST_SOUND, soundId } from "../../packages/menagerie/src/sounds.js";
+import { builtinSounds, mainControls, KIND_BY_PRESET, FIRST_SOUND, soundId, FAMILIES, familyOf, studyPreset } from "../../packages/menagerie/src/sounds.js";
 import { readSmf, thinTake, TakeCursor } from "../../packages/menagerie/src/takes.js";
+import { mountPluginFrame } from "../../packages/ui/components/plugin-frame.js";
+import { createPresetBrowser } from "../../packages/ui/components/preset-browser.js";
+import { ICONS } from "../../packages/ui/components/frame-assets.js";
+import { offer, receive, PIECES } from "../../packages/ui/handoff.js";
+import { recognize, refusal } from "./recognize.mjs";
 import { TAKES } from "./takes.js";
 
 const $ = (id) => document.getElementById(id);
 const esc = (x) => String(x).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
-let ac = null, port = null, worker = null, chosenAudio = null;
-let current = null, chosen = null;                // the sound playing, and as it was when chosen (for the unsaved mark)
+let ac = null, port = null, worker = null, frame = null, browserView = null;
+let current = null, chosen = null;                // the sound playing, and as it was when chosen (for the changed mark)
 let past = [], future = [];                        // undo and redo: whole sounds
-let plan = null, family = [], familyId = null, generation = 0, octave = 0;
+let plan = null, octave = 0;
 // the controller's settings (kept in the browser; in the plugin, with the host's project) and the tuning
 let rig = normalizeRig(stored("menagerie.rig")), tuning = { id: "edo12", name: TUNINGS[0].name, pitches: null }, followMts = true;
 function stored(key, fallback = {}) { try { return JSON.parse(localStorage.getItem(key) ?? "null") ?? fallback; } catch { return fallback; } }
 function store(key, v) { try { localStorage.setItem(key, JSON.stringify(v)); } catch { /* the plugin's page may keep nothing here */ } }
+/** The foot of the frame: one message, announced once, with its next actions. */
+const say = (text) => frame?.say(text);
+const tell = (text, acts = []) => frame?.confirm(text, acts);
+const inShellNow = () => Boolean(frame?.shell);
 
 // ── Where the sound, the slow work, files and the library come from ─────────
 const KEPT = "menagerie.kept";
 const browser = {
-  /** The sound: worklet.js's messages in, its answers to onMessage. */
+  /** The sound: worklet.js's messages in, its answers to onMessage; an analyser for the display's scope. */
   async connect(onMessage) {
     ac = new AudioContext();
     await ac.audioWorklet.addModule(new URL("./worklet.js", import.meta.url));
     const node = new AudioWorkletNode(ac, "menagerie-voice", { outputChannelCount: [2] });
     node.connect(ac.destination);
+    let analyser = null;
+    try { analyser = ac.createAnalyser(); analyser.fftSize = 1024; node.connect(analyser); } catch { analyser = null; }
     node.port.onmessage = (e) => onMessage(e.data);
-    return { post: (m) => node.port.postMessage(m) };
+    return { post: (m) => node.port.postMessage(m), analyser };
   },
   worker: () => new Worker(new URL("./work.js", import.meta.url), { type: "module" }),
   saveText(name, text) {
@@ -57,7 +71,7 @@ const browser = {
   midi: true,     // WebMIDI; a plugin hears its host's MIDI instead
   /** Kept sounds: in the browser, this browser's storage; in the plugin, the suite library folder. */
   library: {
-    async list() { return stored(KEPT, []).map((item) => ({ id: item.id, title: item.title, facets: item.facets, item })); },
+    async list() { return stored(KEPT, []).map((item) => ({ id: item.id, title: item.title, facets: item.facets, format: item.format, item })); },
     async load(entry) { return entry.item; },
     async save(item) { const all = stored(KEPT, []); all.unshift(item); store(KEPT, all.slice(0, 200)); return { ok: true }; },
   },
@@ -71,13 +85,17 @@ function start() {
   starting ??= (async () => {
     port = await env.connect((m) => {
       if (m.t !== undefined) { $("morphT").value = m.t; showT(); }
-      if (m.params) load(makePreset({ engine: current.engine, params: m.params, name: `${baseName(current.name)} (wandered)`, ...inherit([current]), assets: current.assets, play: current.play, lineage: { op: "drifted", parents: [current.id] } }));
+      if (m.params) {
+        load(makePreset({ engine: current.engine, params: m.params, name: `${baseName(current.name)} (wandered)`, ...inherit([current]), assets: current.assets, play: current.play, lineage: { op: "drifted", parents: [current.id] } }));
+        tell(`Took where it wandered: ${current.name} · a sound, not saved yet`, [{ label: "Save sound", run: keepCurrent }, { label: "Undo", run: undo }]);
+      }
     });
     $("start").textContent = "Sound on"; $("start").disabled = true;
     post({ rig });
     post({ tuning: { name: tuning.pitches ? tuning.name : "", pitches: tuning.pitches, followMts } });
     send();
     if (env.midi) connectMidi();
+    showStatus(); scopeLoop();
   })();
   return starting;
 }
@@ -86,21 +104,26 @@ function send(extra = {}) { post({ preset: current, drift: $("drift").checked ? 
 const driftOpts = () => ({ width: Number($("driftWidth").value), rate: Number($("driftRate").value) });
 const midi = (d) => post({ midi: d });
 const baseName = (n) => String(n).replace(/ \((wandered|edited)\)$/, "");
+const engineName = (id) => { try { return getEngine(id).name; } catch { return "unknown engine"; } };
 
 // ── The sounds to choose from ───────────────────────────────────────────────
 const BUILTIN = builtinSounds();
-let kept = [];   // [{ id, title, facets, … }] from the library, as env.library.list() gives them
+let kept = [];   // [{ id, title, facets, format, … }] from the library, as env.library.list() gives them
 function soundList() {
-  const yours = kept.map((k) => ({ id: `kept:${k.id}`, name: k.title, kind: k.facets?.kind || "Yours", engine: k.facets?.engine, made: k.facets?.made ?? "kept", route: k.facets?.route ?? "private", entry: k }));
+  const yours = kept.map((k) => ({ id: `kept:${k.id}`, name: k.title, kind: k.facets?.kind || "", engine: k.format === "fieldwork-study" ? "study" : (k.facets?.engine ?? ""), made: k.facets?.made ?? "kept", route: k.facets?.route ?? "private", entry: k }));
   return [...yours, ...BUILTIN];
 }
+const familyFor = (s) => familyOf({ engine: s.engine, kind: s.kind, kept: Boolean(s.entry) });
 function fillChooser() {
   const groups = new Map();
-  for (const s of soundList()) { const g = s.entry ? "Yours" : s.kind; if (!groups.has(g)) groups.set(g, []); groups.get(g).push(s); }
+  for (const s of soundList()) { const g = familyFor(s); if (!groups.has(g)) groups.set(g, []); groups.get(g).push(s); }
   const opt = (s) => `<option value="${esc(s.id)}">${esc(s.name)}</option>`;
-  const html = ["Yours", ...SOUND_KINDS].filter((g) => groups.has(g)).map((g) => `<optgroup label="${esc(g)}">${groups.get(g).map(opt).join("")}</optgroup>`).join("");
-  for (const id of ["sound", "morphTarget", "breedWith"]) $(id).innerHTML = (id === "sound" ? "" : `<option value="">Choose a sound</option>`) + html;
+  const html = FAMILIES.filter((g) => groups.has(g)).map((g) => `<optgroup label="${esc(g)}">${groups.get(g).map(opt).join("")}</optgroup>`).join("");
+  $("sound").innerHTML = html;
+  $("morphTarget").innerHTML = `<option value="">Choose a sound</option>` + html;
   showChosenInMenu();
+  browserView?.setPresets(views());
+  syncBrowser(true);
 }
 function showChosenInMenu() {
   const sel = $("sound"), id = current?.soundId;
@@ -114,20 +137,60 @@ async function presetFor(id) {
   const s = soundList().find((x) => x.id === id);
   if (!s) return null;
   if (s.entry) {
-    const p = unwrapPreset(await env.library.load(s.entry));
-    return p ? { ...makePreset(p), soundId: s.id } : null;
+    const item = await env.library.load(s.entry);
+    const p = unwrapPreset(item);
+    if (p) return { ...makePreset(p), soundId: s.id };
+    if (item?.format === "fieldwork-study") return { ...studyPreset(item, { id: s.entry.id }), soundId: s.id };
+    return null;
   }
   const e = getEngine(s.engine);
   return { ...makePreset({ engine: e.id, params: e.presets[s.preset], name: s.name, id: s.id }), soundId: s.id };
 }
 async function choose(id) {
-  const p = await presetFor(id);
+  let p = null;
+  try { p = await presetFor(id); } catch (e) { say(`That sound didn't open: ${e.message}. The sound is still ${current.name}.`); return; }
   if (p) { load(p); start(); }
 }
 function step(by) {
+  if (browserView) { browserView.step(by); return; }
   const list = soundList(), i = list.findIndex((s) => s.id === current?.soundId);
   const j = i < 0 ? (by > 0 ? 0 : list.length - 1) : (i + by + list.length) % list.length;
   choose(list[j].id);
+}
+
+// ── The Sounds browser: the suite's preset browser, grouped by family ───────
+const BROWSER_FACETS = [
+  { key: "family", label: "Family", values: FAMILIES },
+  { key: "engine", label: "Engine" },
+  { key: "route", label: "Route", values: ["open", "private"], labels: { open: "open (CC0)", private: "private" } },
+  { key: "made", label: "Made" },
+];
+/** Every sound as the browser shows it: a built-in one by its preset's name, its engine as a fact. */
+function views() {
+  return soundList().map((s) => ({ id: s.id, title: s.entry ? s.name : (s.preset ?? s.name), tags: [],
+    facets: { family: familyFor(s), engine: engineName(s.engine), route: s.route, made: s.made } }));
+}
+let comparing = null, shownEdited = null;
+function mountBrowser() {
+  browserView = createPresetBrowser($("browser"), {
+    title: "Sounds", presets: views(), facets: BROWSER_FACETS, factKeys: ["engine"],
+    groupBy: { key: "family", order: FAMILIES }, current: current?.soundId ?? null,
+    recent: stored("menagerie.recent", []), onRecent: (ids) => store("menagerie.recent", ids),
+    emptyHint: "No sounds here yet.",
+    onChoose: (p, { how }) => {
+      // hold B: hear the sound before for as long as it is held, then come back to this one as it was (edits too)
+      if (how === "compare") { comparing = { current, chosen }; presetFor(p.id).then((q) => { if (q && comparing) { current = { ...q, play: playFor(q) }; send(); } }); return; }
+      if (how === "compare-end") { if (comparing) { ({ current, chosen } = comparing); comparing = null; drawAll(); take ? reTake() : send(); } return; }
+      if (p.id !== current?.soundId) choose(p.id);
+    },
+  });
+}
+function syncBrowser(force = false) {
+  if (!browserView || !current) return;
+  const edited = chosen !== current;
+  if (force || browserView.getState().current !== (current.soundId ?? null)) browserView.setCurrent(current.soundId ?? null, { edited });
+  else if (edited !== shownEdited) browserView.setEdited(edited);
+  shownEdited = edited;
 }
 
 /** Play a sound. Undo can bring back what played before. */
@@ -136,36 +199,135 @@ function load(preset, { record = true } = {}) {
   if (record && current) { past.push(current); future = []; if (past.length > 100) past.shift(); }
   current = { ...preset, play: playFor(preset) };
   chosen = current;
-  plan = null; $("morphStrip").hidden = true;
+  resetMorph();
   drawAll(); take ? reTake() : send();
   env.last?.set(current);
 }
 function drawAll() {
-  drawStage(); drawSettings(); words(); showPlay(current.play); showChosenInMenu(); undoButtons();
-  $("morphFrom").textContent = current.name;
+  drawStage(); drawSettings(); words(); showPlay(current.play); showChosenInMenu(); undoButtons(); syncBrowser();
+  if (!plan) $("nameA").textContent = current.name;
 }
 function kindOf(p) {
   if (p.soundId?.startsWith("builtin:")) return KIND_BY_PRESET[p.soundId.slice(8)] ?? "";
   return p.kind ?? "";
 }
+/** The family the display names: the list's for a sound from it, else what the sound is. */
+function familyNow() {
+  if (current.engine === "study") return "Fieldwork studies";
+  const s = current.soundId && soundList().find((x) => x.id === current.soundId);
+  return s ? familyFor(s) : "Not in your library yet";
+}
+const routeWords = (p) => (p.route === "open" ? "open route (CC0)" : "private route (stays with you)");
 function drawStage() {
   const e = getEngine(current.engine), d = describe(current);
   $("soundName").textContent = current.name;
+  $("soundFamily").textContent = familyNow();
   const made = current.lineage?.op && current.lineage.op !== "made" ? current.lineage.op : null;
-  $("soundMeta").innerHTML = [kindOf(current), e.name, made, current.play.mode !== "poly" ? current.play.mode : null, d.fit ? `match: ${d.fit}` : null]
-    .filter(Boolean).map(esc).join(" · ") + ` · <span class="route-${esc(current.route)}">${current.route === "open" ? "open (CC0)" : "private"}</span>`;
+  $("soundMeta").textContent = [e.name, made, current.play.mode !== "poly" ? current.play.mode : null, d.fit ? `match: ${d.fit}` : null, routeWords(current)]
+    .filter(Boolean).join(" · ");
   markUnsaved();
   drawMacros();
+  drawShapeSoon();
 }
-const markUnsaved = () => { $("unsaved").hidden = !chosen || chosen === current; };
+function markUnsaved() {
+  const changed = Boolean(chosen) && chosen !== current;
+  $("unsaved").hidden = !changed;
+  frame?.setCurrent({ label: current.name, detail: `${familyNow()} · ${engineName(current.engine)}`, changed });
+  syncBrowser();
+}
 
-// the few settings that change the sound most, with the engine's own words for their two ends
+// the few settings that change the sound most, as knobs, with the engine's own words for their two ends
+const KNOB = { start: Math.PI * 0.75, sweep: Math.PI * 1.5, r: 18, c: 22 };
+function arcPath(u) {
+  const p = (a) => [KNOB.c + KNOB.r * Math.cos(a), KNOB.c + KNOB.r * Math.sin(a)].map((x) => x.toFixed(2)).join(" ");
+  const a1 = KNOB.start + KNOB.sweep * Math.min(1, Math.max(0, u));
+  if (u <= 0.001) return `M ${p(KNOB.start)}`;
+  return `M ${p(KNOB.start)} A ${KNOB.r} ${KNOB.r} 0 ${KNOB.sweep * u > Math.PI ? 1 : 0} 1 ${p(a1)}`;
+}
+const dialSvg = (u) => `<svg viewBox="0 0 44 44"><path class="well" d="${arcPath(1)}"/><path class="arc" d="${arcPath(u)}"/></svg>`;
 function drawMacros() {
   const e = getEngine(current.engine), p = fill(e, current.params);
-  $("macros").innerHTML = mainControls(e.id).map((q) => `
-    <label class="macro"><b>${esc(q.label)}</b>
-      <input type="range" data-id="${esc(q.id)}" min="0" max="1" step="0.001" value="${toUnit(q, p[q.id])}" aria-valuetext="${esc(fmt(p[q.id]))}">
-      ${q.ends ? `<span class="ends" aria-hidden="true"><span>${esc(q.ends[0])}</span><span>${esc(q.ends[1])}</span></span>` : ""}</label>`).join("");
+  $("macros").innerHTML = mainControls(e.id).map((q) => {
+    const u = toUnit(q, p[q.id]), v = fmt(p[q.id]);
+    return `<div class="mg-knob">
+      <div class="mg-dial" data-dial="${esc(q.id)}" aria-hidden="true">${dialSvg(u)}<span class="val">${esc(v)}</span></div>
+      <label for="mk-${esc(q.id)}">${esc(q.label)}</label>
+      <input type="range" id="mk-${esc(q.id)}" data-id="${esc(q.id)}" min="0" max="1" step="0.001" value="${u}" aria-valuetext="${esc(v)}">
+      ${q.ends ? `<span class="ends" aria-hidden="true"><span>${esc(q.ends[0])}</span><span>${esc(q.ends[1])}</span></span>` : ""}</div>`;
+  }).join("");
+}
+function paintDial(id, u, v) {
+  const dial = $("macros").querySelector(`[data-dial="${id}"]`);
+  if (!dial) return;
+  dial.querySelector(".arc")?.setAttribute("d", arcPath(u));
+  const val = dial.querySelector(".val"); if (val) val.textContent = fmt(v);
+}
+// a dial turns by dragging up and down (shift for fine steps), as the suite's knobs do; a double click goes back to
+// the engine's own value; the range input under it is what keys and screen readers use
+$("macros").addEventListener("pointerdown", (e) => {
+  const dial = e.target.closest?.("[data-dial]");
+  if (!dial) return;
+  const input = dial.parentElement.querySelector("input[type=range]");
+  e.preventDefault();
+  try { dial.setPointerCapture(e.pointerId); } catch { /* fine */ }
+  input.focus({ preventScroll: true });
+  const y0 = e.clientY, u0 = Number(input.value);
+  const move = (ev) => {
+    const u = Math.min(1, Math.max(0, u0 + ((y0 - ev.clientY) / 200) * (ev.shiftKey ? 0.25 : 1)));
+    input.value = String(u); input.dispatchEvent(new Event("input", { bubbles: true }));
+  };
+  const up = () => { dial.removeEventListener("pointermove", move); dial.removeEventListener("pointerup", up); dial.removeEventListener("pointercancel", up); input.dispatchEvent(new Event("change", { bubbles: true })); };
+  dial.addEventListener("pointermove", move); dial.addEventListener("pointerup", up); dial.addEventListener("pointercancel", up);
+});
+$("macros").addEventListener("dblclick", (e) => {
+  const dial = e.target.closest?.("[data-dial]");
+  if (!dial) return;
+  const q = getEngine(current.engine).params.find((x) => x.id === dial.dataset.dial), input = dial.parentElement.querySelector("input[type=range]");
+  if (!q || !input) return;
+  input.value = String(toUnit(q, q.def)); input.dispatchEvent(new Event("input", { bubbles: true })); input.dispatchEvent(new Event("change", { bubbles: true }));
+});
+
+// ── The display's picture: the sound's output while it plays (the browser can hear it), else the shape of a note ─
+let shapeTimer = null, scopeTimer = null;
+function drawShapeSoon() { clearTimeout(shapeTimer); shapeTimer = setTimeout(drawShape, 150); }
+function canvasNow() { const cv = $("scope"); const cx = cv?.getContext?.("2d"); return cx ? { cv, cx, ink: getComputedStyle(cv).color || "currentColor" } : null; }
+function drawShape() {
+  if (port?.analyser && scopeHeard) return;
+  const c = canvasNow();
+  $("scopeWords").textContent = "Shape of a note";
+  if (!c) return;
+  let x;
+  try { x = renderNote(getEngine(current.engine), fill(getEngine(current.engine), current.params), { note: 60, seconds: 0.5, tail: 0.4, sampleRate: 8000, assets: current.assets }); }
+  catch { return; }
+  const { cv, cx, ink } = c, W = cv.width, H = cv.height, per = Math.max(1, Math.floor(x.length / W));
+  let peak = 1e-6; for (let i = 0; i < x.length; i++) peak = Math.max(peak, Math.abs(x[i]));
+  cx.clearRect(0, 0, W, H);
+  cx.fillStyle = ink; cx.strokeStyle = ink; cx.globalAlpha = 0.45;
+  cx.beginPath(); cx.moveTo(0, H / 2);
+  const env = [];
+  for (let col = 0; col < W; col++) { let m = 0; for (let i = col * per; i < Math.min(x.length, (col + 1) * per); i++) m = Math.max(m, Math.abs(x[i])); env.push(m / peak); }
+  env.forEach((m, col) => cx.lineTo(col, H / 2 - (m * (H / 2 - 3))));
+  for (let col = W - 1; col >= 0; col--) cx.lineTo(col, H / 2 + (env[col] * (H / 2 - 3)));
+  cx.closePath(); cx.fill(); cx.globalAlpha = 1;
+}
+let scopeHeard = false, scopeQuiet = 0;
+const scopeBuf = new Float32Array(1024);
+function scopeLoop() {
+  if (!port?.analyser || scopeTimer) return;
+  const reduced = globalThis.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+  scopeTimer = setInterval(() => {
+    if (document.hidden) return;
+    const a = port.analyser; a.getFloatTimeDomainData(scopeBuf);
+    let peak = 0; for (let i = 0; i < scopeBuf.length; i++) peak = Math.max(peak, Math.abs(scopeBuf[i]));
+    if (peak < 0.001) { if (scopeHeard && ++scopeQuiet > 20) { scopeHeard = false; drawShape(); } return; }
+    scopeHeard = true; scopeQuiet = 0;
+    $("scopeWords").textContent = `Output · ${Math.round(20 * Math.log10(peak))} dB peak`;
+    const c = canvasNow(); if (!c) return;
+    const { cv, cx, ink } = c, W = cv.width, H = cv.height;
+    cx.clearRect(0, 0, W, H); cx.strokeStyle = ink; cx.lineWidth = 2; cx.beginPath();
+    for (let i = 0; i < W; i++) { const y = H / 2 - scopeBuf[Math.floor((i / W) * scopeBuf.length)] * (H / 2 - 2) / Math.max(peak, 0.25); i ? cx.lineTo(i, y) : cx.moveTo(i, y); }
+    cx.stroke();
+  }, reduced ? 250 : 60);
 }
 
 // ── Changing a sound: every setting, undo and redo ──────────────────────────
@@ -182,13 +344,14 @@ function setParam(id, raw, isChoice) {
     if (el.tagName === "SELECT") el.value = String(v);
     else { if (el !== document.activeElement) el.value = String(toUnit(q, v)); el.setAttribute("aria-valuetext", fmt(v)); }
   }
+  if (!isChoice) paintDial(id, toUnit(q, v), v);
   markUnsaved(); undoButtons();
 }
 function commitEdit(remember = true) {
   if (!editFrom) return;
   past.push(editFrom); future = []; if (past.length > 100) past.shift();
   editFrom = null;
-  if (remember) { undoButtons(); words(); env.last?.set(current); }
+  if (remember) { undoButtons(); words(); env.last?.set(current); drawShapeSoon(); }
 }
 function undo() {
   commitEdit();
@@ -296,16 +459,28 @@ $("followMts").onchange = () => { followMts = $("followMts").checked; sendTuning
 
 // ── Keys, computer keyboard and MIDI ────────────────────────────────────────
 const KEYMAP = { a: 0, w: 1, s: 2, e: 3, d: 4, f: 5, t: 6, g: 7, y: 8, h: 9, u: 10, j: 11, k: 12 };
+const NAMES = ["C", "C sharp", "D", "E flat", "E", "F", "F sharp", "G", "A flat", "A", "B flat", "B"];
+const isBlack = (n) => [1, 3, 6, 8, 10].includes(n % 12);
+const narrow = () => Boolean(globalThis.matchMedia?.("(max-width: 600px)")?.matches);
+/** Two octaves from C3 (one, from C4, on a narrow screen): white keys in a row, black ones over them. One tab stop; arrows move. */
 function drawKeys() {
-  const box = $("keys"); box.innerHTML = "";
-  for (let n = 48; n <= 72; n++) {
-    const b = document.createElement("button"), black = [1, 3, 6, 8, 10].includes(n % 12);
-    b.className = black ? "black" : ""; b.dataset.n = n;
-    b.setAttribute("aria-label", `${["C", "C sharp", "D", "E flat", "E", "F", "F sharp", "G", "A flat", "A", "B flat", "B"][n % 12]} ${Math.floor(n / 12) - 1}`);
+  const box = $("keys"), lo = narrow() ? 60 : 48, hi = 72;
+  const whites = []; for (let n = lo; n <= hi; n++) if (!isBlack(n)) whites.push(n);
+  box.innerHTML = "";
+  for (let n = lo; n <= hi; n++) {
+    const b = document.createElement("button"), black = isBlack(n);
+    b.type = "button"; b.className = black ? "black" : ""; b.dataset.n = n; b.tabIndex = n === 60 ? 0 : -1;
+    if (black) { const k = whites.filter((w) => w < n).length; b.style.left = `${(k / whites.length) * 100}%`; b.style.width = `${(62 / whites.length).toFixed(2)}%`; }
+    else if (n % 12 === 0) b.textContent = `C${n / 12 - 1}`;
+    b.setAttribute("aria-label", `${NAMES[n % 12]} ${Math.floor(n / 12) - 1}`);
     const on = () => { start(); midi([0x90, n, 100]); b.classList.add("down"); };
     const off = () => { midi([0x80, n, 0]); b.classList.remove("down"); };
     b.onpointerdown = on; b.onpointerup = off; b.onpointerleave = (e) => { if (e.buttons) off(); };
-    b.onkeydown = (e) => { if ((e.key === " " || e.key === "Enter") && !e.repeat) { e.preventDefault(); on(); } };
+    b.onkeydown = (e) => {
+      if ((e.key === " " || e.key === "Enter") && !e.repeat) { e.preventDefault(); on(); return; }
+      const all = [...box.querySelectorAll("button")], i = all.indexOf(b), j = e.key === "ArrowRight" ? i + 1 : e.key === "ArrowLeft" ? i - 1 : -9;
+      if (all[j]) { e.preventDefault(); b.tabIndex = -1; all[j].tabIndex = 0; all[j].focus(); }
+    };
     b.onkeyup = (e) => { if (e.key === " " || e.key === "Enter") off(); };
     box.append(b);
   }
@@ -313,7 +488,7 @@ function drawKeys() {
 const typing = (el) => el && (el.tagName === "INPUT" && el.type !== "range" && el.type !== "checkbox" || el.tagName === "SELECT" || el.tagName === "TEXTAREA");
 window.addEventListener("keydown", (e) => {
   if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z" && !typing(document.activeElement)) { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
-  if (e.repeat || e.metaKey || e.ctrlKey || e.altKey || typing(document.activeElement)) return;
+  if (e.defaultPrevented || e.repeat || e.metaKey || e.ctrlKey || e.altKey || typing(document.activeElement)) return;
   const k = e.key.toLowerCase();
   if (k === "z") { octave = Math.max(-3, octave - 1); return; }
   if (k === "x") { octave = Math.min(3, octave + 1); return; }
@@ -321,13 +496,41 @@ window.addEventListener("keydown", (e) => {
 });
 window.addEventListener("keyup", (e) => { const k = e.key.toLowerCase(); if (k in KEYMAP && !e.metaKey && !e.ctrlKey) midi([0x80, 60 + octave * 12 + KEYMAP[k], 0]); });
 
+// Web MIDI (the site): every input, or the one chosen in the frame's MIDI panel
+let midiAccess = null, midiIn = "all", midiSeen = false;
 async function connectMidi() {
-  if (!navigator.requestMIDIAccess) { $("midiStatus").textContent = "This browser has no MIDI (Brave or another Chromium browser has it)."; return; }
+  if (!navigator.requestMIDIAccess) { $("midiStatus").textContent = "This browser has no MIDI (Brave or another Chromium browser has it)."; showStatus(); return; }
   try {
-    const access = await navigator.requestMIDIAccess();
-    const hook = () => { const ins = [...access.inputs.values()]; for (const i of ins) i.onmidimessage = (m) => midi(Array.from(m.data)); $("midiStatus").textContent = ins.length ? `MIDI from: ${ins.map((i) => i.name).join(", ")}.` : "No MIDI input found yet."; };
-    access.onstatechange = hook; hook();
-  } catch { $("midiStatus").textContent = "MIDI wasn't allowed; the keys here still play."; }
+    midiAccess = await navigator.requestMIDIAccess();
+    midiAccess.onstatechange = hookMidi; hookMidi();
+  } catch { $("midiStatus").textContent = "MIDI wasn't allowed; the keys here still play."; showStatus(); }
+}
+const midiInputs = () => (midiAccess ? [...midiAccess.inputs.values()] : []);
+function hookMidi() {
+  const ins = midiInputs();
+  if (midiIn !== "all" && !ins.some((i) => i.id === midiIn)) midiIn = "all";
+  for (const i of ins) i.onmidimessage = midiIn === "all" || i.id === midiIn ? (m) => { if (!midiSeen) { midiSeen = true; showStatus(); } midi(Array.from(m.data)); } : null;
+  $("midiStatus").textContent = ins.length ? `MIDI from: ${(midiIn === "all" ? ins : ins.filter((i) => i.id === midiIn)).map((i) => i.name).join(", ")}.` : "No MIDI input found yet.";
+  showStatus(); frame?.cluster?.update({ midi: midiChip() });
+}
+function midiChip() {
+  if (!globalThis.navigator?.requestMIDIAccess) return { unavailable: true };
+  if (!midiAccess) return { inputs: [], outputs: null, badge: "With Start sound" };
+  return { inputs: [{ id: "all", name: "Every MIDI input" }, ...midiInputs().map((i) => ({ id: i.id, name: i.name }))], outputs: null, selectedInId: midiIn,
+    onSelectIn: (id) => { midiIn = id || "all"; hookMidi(); } };
+}
+/** The frame's status row: only what this page can observe. */
+function showStatus() {
+  if (!frame) return;
+  if (frame.shell) { frame.setStatus({ input: "Host MIDI", output: "Host audio" }); return; }
+  let words = "Computer keys";
+  if (!globalThis.navigator?.requestMIDIAccess) words += " · no Web MIDI in this browser";
+  else if (!midiAccess) words += " · Web MIDI with Start sound";
+  else {
+    const ins = midiInputs(), one = ins.find((i) => i.id === midiIn);
+    words += one ? ` · Web MIDI ${one.name}` : !ins.length ? " · Web MIDI, no input yet" : ins.length === 1 ? ` · Web MIDI ${ins[0].name}` : ` · Web MIDI, every input (${ins.length})`;
+  }
+  frame.setStatus({ input: { text: words, on: midiSeen }, output: { text: "This browser's audio", on: Boolean(port) } });
 }
 
 $("start").onclick = start;
@@ -344,7 +547,7 @@ for (const id of ["drift", "driftWidth", "driftRate"]) $(id).onchange = () => po
 $("keepDrift").onclick = () => post({ report: true }); // the worklet answers with where the sound has wandered to
 
 // ── The tabs: one step away ─────────────────────────────────────────────────
-const TABS = [...document.querySelectorAll('[role="tab"]')];
+const TABS = [...document.querySelectorAll('.mg [role="tab"]')];
 function showTab(tab, focus = false) {
   for (const t of TABS) {
     const on = t === tab;
@@ -361,7 +564,7 @@ for (const t of TABS) {
   };
 }
 
-// ── Keep: into the library ──────────────────────────────────────────────────
+// ── Save sound: into the library ─────────────────────────────────────────────
 const stripRecordings = (p) => (p?.assets?.samples ? { ...p, assets: { ...p.assets, samples: p.assets.samples.map(({ data, ...z }) => z) } } : p);
 function itemFor(p, { facets = {}, tags = [] } = {}) {
   // a built-in or kept sound, changed, is a new sound: it gets its own id
@@ -377,27 +580,64 @@ async function keepPreset(p, opts) {
   kept = await listKept();
   return item;
 }
-$("keep").onclick = async () => {
+const libraryWhere = () => (inShellNow() ? "in your library (the suite library folder)" : "in your library (this browser)");
+async function keepCurrent() {
   commitEdit();
-  if (current === chosen && current.soundId?.startsWith("kept:")) { $("keptStatus").textContent = "Already in your library, unchanged."; return; }
+  if (current === chosen && current.soundId?.startsWith("kept:")) { tell(`${current.name} is already in your library, unchanged.`); return; }
   try {
     const item = await keepPreset(current);
     current = { ...current, id: item.id, soundId: `kept:${item.id}` }; chosen = current;
-    fillChooser(); markUnsaved();
-    $("keptStatus").textContent = `Kept in your library as ${item.title}.`;
-  } catch (e) { $("keptStatus").textContent = `Not kept: ${e.message}.`; }
-};
+    fillChooser(); drawStage();
+    tell(`Saved ${item.title} · a sound · ${libraryWhere()}`, [{ label: "Make new sounds from it in Fieldwork", run: toLab }]);
+  } catch (e) { tell(`Not saved: ${e.message}. The sound still plays as it is.`); }
+}
+$("keep").onclick = keepCurrent;
 async function listKept() { try { return await env.library.list(); } catch { return []; } }
 
-// ── Save and open as files ──────────────────────────────────────────────────
-$("save").onclick = () => {
-  const p = stripRecordings(makePreset({ ...current, params: current.params, sources: current.sources, lineage: current.lineage }));
-  env.saveText(`${p.name.replace(/[^\w -]+/g, "").trim() || "sound"}.preset.json`, JSON.stringify(p, null, 2));
-};
-const openPreset = async (f) => { const p = unwrapPreset(JSON.parse(await f.text())); if (p) { load(makePreset(p)); start(); } };
-$("open").onchange = () => { const f = $("open").files[0]; if (f) openPreset(f); };
+// ── Export and open sound files ─────────────────────────────────────────────
+const fileName = (name) => `${String(name).replace(/[^\w -]+/g, "").trim() || "sound"}.preset.json`;
+const presetText = () => { commitEdit(); return JSON.stringify(stripRecordings(makePreset({ ...current, params: current.params, sources: current.sources, lineage: current.lineage })), null, 2); };
+function exportFile() {
+  const name = fileName(current.name);
+  env.saveText(name, presetText());
+  return { text: `Exported ${name} · a sound file · ${inShellNow() ? "where the save dialog put it" : "in your downloads"}` };
+}
+$("save").onclick = () => tell(exportFile().text);
+
+/** Open a file as a sound: a Menagerie sound or a Fieldwork study plays (Undo goes back); anything else is named. */
+async function openSoundFile(f) {
+  let text;
+  try { text = await f.text(); } catch (e) { say(`${f.name} couldn't be read: ${e.message}. The sound is still ${current.name}.`); return false; }
+  const r = recognize(text), before = current;
+  if (!r.ok) {
+    tell(refusal(f.name, r, current.name), r.kind === "fieldwork-study" && !inShellNow() ? [{ label: "Open it in Fieldwork", run: () => studyToFieldwork(text, f.name) }] : []);
+    return false;
+  }
+  load(r.preset); start();
+  tell(`Opened ${r.name} · ${r.kind === "fieldwork-study" ? "a Fieldwork study, playing as a study sound" : "a sound"} · from ${f.name}`, [{ label: `Undo: back to ${before.name}`, run: undo }]);
+  return true;
+}
+$("open").onchange = () => { const f = $("open").files[0]; if (f) openSoundFile(f); $("open").value = ""; };
 // where the shell has its own dialogs, the file inputs ask it instead
-$("open").onclick = (e) => { if (env.pickFile) { e.preventDefault(); env.pickFile("*.json", openPreset); } };
+$("open").onclick = (e) => { if (env.pickFile) { e.preventDefault(); env.pickFile("*.json", openSoundFile); } };
+
+// ── Continue with…: a copy of this sound to Fieldwork's sound lab ───────────
+const saveFile = (name, _mime, data) => env.saveText(name, typeof data === "string" ? data : new TextDecoder().decode(data));
+function offerToLab() {
+  const p = JSON.parse(presetText());
+  return offer("fieldwork", { from: "menagerie", kind: "menagerie-preset", name: p.name, detail: `${engineName(p.engine)} · ${p.route === "open" ? "open" : "private"}`,
+    filename: fileName(p.name), mime: "application/json", text: JSON.stringify(p, null, 2) }, { saveFile, shell: inShellNow() });
+}
+function toLab() { const r = offerToLab(); tell(r.text); return r; }
+$("toLab").onclick = toLab;
+function studyToFieldwork(text, name) {
+  const r = offer("fieldwork", { from: "menagerie", kind: "fieldwork-study", name: name.replace(/\.json$/i, ""), filename: name, mime: "application/json", text }, { saveFile, shell: inShellNow() });
+  tell(r.text);
+}
+function openFieldwork() {
+  const url = new URL(`../${PIECES.fieldwork.slug}/`, globalThis.location?.href ?? "http://localhost/").href;
+  globalThis.open?.(url, "_blank");
+}
 
 // ── Hear it with a take ─────────────────────────────────────────────────────
 const takes = TAKES.map((t) => ({ id: t.id, title: t.title, about: t.about, events: t.rows.map(([ms, ...m]) => ({ t: ms / 1000, midi: m })) }));
@@ -426,7 +666,8 @@ function stopTake(ended = false) {
   if (!take) return;
   clearInterval(takeTimer); takeTimer = null;
   post({ stop: true });
-  $("takeStatus").textContent = ended ? `${take.title} played to the end.` : "";
+  $("takeStatus").textContent = "";
+  if (ended) say(`${take.title} played to the end, through ${current.name}.`);
   take = null; $("takePlay").textContent = "Play the take";
 }
 /** A new sound while a take plays: it carries on from where it is, notes held and controllers as they were. */
@@ -439,27 +680,41 @@ function reTake() {
 }
 $("takePlay").onclick = () => (take ? stopTake() : playTake());
 $("take").onchange = () => { if (take) playTake(); };
-const openTake = async (f) => {
+/** A MIDI file as a take to hear the sound with. Returns null when it played (or waits), else why not. */
+async function openTake(f, { play = true, title } = {}) {
   try {
     const events = thinTake(readSmf(new Uint8Array(await f.arrayBuffer())), 8);
     if (!events.some((e) => (e.midi[0] & 0xf0) === 0x90)) throw new Error("it has no notes");
-    const id = `file:${f.name}`;
-    takes.unshift({ id, title: f.name.replace(/\.midi?$/i, ""), about: "your file", events });
-    fillTakes(); $("take").value = id; playTake();
-  } catch (e) { $("takeStatus").textContent = `That file didn't play as a take: ${e.message}.`; }
-};
+    const id = `file:${f.name}:${takes.length}`;
+    takes.unshift({ id, title: title ?? f.name.replace(/\.midi?$/i, ""), about: play ? "your file" : "arrived", events });
+    fillTakes(); $("take").value = id;
+    if (play) playTake();
+    return null;
+  } catch (e) { $("takeStatus").textContent = `That file didn't play as a take: ${e.message}.`; return e.message; }
+}
 $("takeFile").onchange = () => { const f = $("takeFile").files[0]; if (f) openTake(f); };
 $("takeFile").onclick = (e) => { if (env.pickFile) { e.preventDefault(); env.pickFile("*.mid;*.midi", openTake); } };
 
-// ── Morph: from this sound to another ───────────────────────────────────────
-function showT() { $("morphOut").textContent = `${Math.round($("morphT").value * 100)}%`; }
+// ── Morph: from this sound to another, a play control ───────────────────────
+function showT() {
+  const pct = Math.round($("morphT").value * 100);
+  $("morphOut").textContent = `${pct}%`;
+  $("morphT").setAttribute("aria-valuetext", plan ? `${pct}% from ${plan.a.name} toward ${plan.b.name}` : `${pct}%`);
+}
 function showMorph(p, t) {
   plan = p;
   $("nameA").textContent = p.a.name; $("nameB").textContent = p.b.name;
-  $("morphT").value = t; showT(); $("morphStrip").hidden = false;
-  $("morphT").disabled = $("holdChord").disabled = $("morphToPlay").disabled = false;
+  $("morphT").value = t; showT();
+  for (const id of ["morphT", "holdChord", "morphToPlay", "stopMorph"]) $(id).disabled = false;
+  if (p.b.soundId && [...$("morphTarget").options].some((o) => o.value === p.b.soundId)) $("morphTarget").value = p.b.soundId;
 }
-$("morphTo").onclick = () => { showTab($("tab-morph")); $("morphTarget").focus(); };
+function resetMorph() {
+  plan = null;
+  for (const id of ["morphT", "holdChord", "morphToPlay", "stopMorph"]) $(id).disabled = true;
+  $("morphT").value = 0; showT();
+  $("nameB").textContent = "Choose one"; $("morphTarget").value = "";
+  if (current) $("nameA").textContent = current.name;
+}
 async function buildMorph(targetId) {
   const target = await presetFor(targetId);
   if (!target) { $("morphStatus").textContent = "Choose the sound to morph to."; return; }
@@ -467,152 +722,116 @@ async function buildMorph(targetId) {
   const A = { ...current, params: fill(getEngine(current.engine), current.params) };
   const B = { ...target, params: fill(getEngine(target.engine), target.params) };
   const ready = (p) => { showMorph(p, Number($("morphT").value)); post({ plan, t: Number($("morphT").value) }); };
-  if (A.engine === B.engine) { ready({ kind: "glide", a: A, b: B }); $("morphStatus").textContent = `A glide on ${getEngine(A.engine).name}. Move the slider on the stage, or the mod wheel.`; return; }
+  if (A.engine === B.engine) {
+    ready({ kind: "glide", a: A, b: B });
+    $("morphStatus").textContent = `A glide on ${getEngine(A.engine).name}. The slider, the mod wheel and the host's Morph setting move it.`;
+    say(`Morph ready: ${A.name} to ${B.name}`);
+    return;
+  }
   $("morphStatus").textContent = `Teaching ${getEngine(B.engine).name} to sound like ${A.name}…`;
   useWorker((m) => {
     if (m.step) $("morphStatus").textContent = `Teaching ${getEngine(B.engine).name} to sound like ${A.name}: ${m.step.evals} tries, closest ${m.step.best.toFixed(1)}`;
-    if (m.bridge) { ready({ kind: "bridge", a: A, bridge: m.bridge, b: B }); $("morphStatus").textContent = `Ready: ${describe(m.bridge).fit}. The first half crossfades into its look-alike on ${getEngine(B.engine).name}; the second half glides to ${B.name}.`; return true; }
-    if (m.error) { $("morphStatus").textContent = m.error; return true; }
+    if (m.bridge) {
+      ready({ kind: "bridge", a: A, bridge: m.bridge, b: B });
+      $("morphStatus").textContent = `Ready: ${describe(m.bridge).fit}. The first half crossfades into its look-alike on ${getEngine(B.engine).name}; the second half glides to ${B.name}.`;
+      say(`Morph ready: ${A.name} to ${B.name}, across engines`);
+      return true;
+    }
+    if (m.error) { $("morphStatus").textContent = m.error; say(`The morph didn't build: ${m.error}`); return true; }
   }).postMessage({ bridge: { from: A, to: B.engine, budget: 40 } });
 }
-$("buildMorph").onclick = () => buildMorph($("morphTarget").value);
 $("morphTarget").onchange = () => { if ($("morphTarget").value) buildMorph($("morphTarget").value); };
 $("morphT").oninput = () => { showT(); post({ t: Number($("morphT").value) }); };
 let held = false;
 $("holdChord").onclick = () => {
   held = !held; for (const n of [55, 60, 64]) midi(held ? [0x90, n, 90] : [0x80, n, 0]);
   $("holdChord").textContent = held ? "Let go of the chord" : "Hold a chord";
+  $("holdChord").setAttribute("aria-pressed", String(held));
 };
 $("morphToPlay").onclick = () => {
   const st = stateAt(plan, Number($("morphT").value)), main = st.reduce((x, y) => (y.gain > x.gain ? y : x));
   load(makePreset({ engine: main.engine, params: main.params, name: `${plan.a.name} → ${plan.b.name} ${Math.round($("morphT").value * 100)}%`, ...inherit([plan.a, plan.b]), lineage: { op: "morphed", parents: [plan.a.id, plan.b.id], amount: Number($("morphT").value) } }));
+  tell(`Now playing ${current.name} · a sound, not saved yet`, [{ label: "Save sound", run: keepCurrent }, { label: "Undo", run: undo }]);
 };
-$("stopMorph").onclick = () => { plan = null; $("morphStrip").hidden = true; send(); };
+$("stopMorph").onclick = () => { resetMorph(); send(); $("morphStatus").textContent = "The mod wheel and the host's Morph setting move it too."; };
 
-// ── Breed: a family from this sound ─────────────────────────────────────────
-const newFamilyId = () => globalThis.crypto?.randomUUID?.() ?? `fam-${Date.now().toString(36)}`;
-function drawFamily() {
-  $("cards").innerHTML = "";
-  $("nextGen").disabled = family.length < 2;
-  $("keepFamily").disabled = family.length === 0;
-  family.forEach((f) => {
-    const c = document.createElement("div"); c.className = "card";
-    const d = describe(f.preset);
-    c.innerHTML = `<p><b>${esc(f.preset.name)}</b></p><p class="note">${esc(getEngine(f.preset.engine).name)} · ${esc(f.preset.lineage?.op ?? "made")}</p><p class="note">${esc(d.standouts.slice(0, 2).join("; "))}</p>
-      <div class="row"><button data-play>Hear it</button><button data-use>Play it</button></div>
-      <div class="row stars" role="group" aria-label="Stars for ${esc(f.preset.name)}">${[1, 2, 3, 4, 5].map((s) => `<button data-star="${s}" aria-pressed="${f.stars === s}" aria-label="${s} star${s > 1 ? "s" : ""}">${s}★</button>`).join("")}</div>`;
-    c.querySelector("[data-play]").onclick = async () => { await start(); post({ preset: f.preset, drift: null }); post({ schedule: PHRASE }); };
-    c.querySelector("[data-use]").onclick = () => load(f.preset);
-    c.querySelectorAll("[data-star]").forEach((b) => { b.onclick = () => { f.stars = Number(b.dataset.star); drawFamily(); }; });
-    $("cards").append(c);
-  });
-}
-function startFamily() {
-  const base = { ...current, params: fill(getEngine(current.engine), current.params) };
-  familyId = newFamilyId(); generation = 0;
-  family = [{ preset: base }, ...Array.from({ length: 5 }, (_, i) => ({ preset: mutate(base, { amount: 0.06 + i * 0.03 }) }))];
-  $("familyStatus").textContent = `A family from ${current.name}: rate them, then ask for the next generation.`;
-  drawFamily();
-}
-$("family").onclick = startFamily;
-$("breedFrom").onclick = () => { startFamily(); showTab($("tab-breed")); };
-$("addToFamily").onclick = () => { familyId ??= newFamilyId(); family.push({ preset: { ...current, params: fill(getEngine(current.engine), current.params) } }); drawFamily(); };
-$("breedWith").onchange = async () => {
-  const p = await presetFor($("breedWith").value); $("breedWith").value = "";
-  if (!p) return;
-  familyId ??= newFamilyId();
-  family.push({ preset: { ...p, params: fill(getEngine(p.engine), p.params) } });
-  $("familyStatus").textContent = `${p.name} joined the family.${p.engine !== current.engine ? " Parents on different engines don't cross; each mutates on its own." : ""}`;
-  drawFamily();
-};
-$("nextGen").onclick = () => {
-  // parents on different engines breed only after a bridge; here, same-engine parents cross and the others mutate
-  const gen = nextGeneration(family, { size: 6, keep: 2, seed: (Date.now() & 0xffff) });
-  generation++;
-  family = gen.map((p) => ({ preset: p })); drawFamily();
-};
-$("keepFamily").onclick = async () => {
-  const name = `${baseName(family[0]?.preset.name ?? "Family")} family`;
-  let n = 0;
-  try {
-    for (const f of family) {
-      await keepPreset({ ...f.preset, name: `${baseName(f.preset.name)}${f.stars ? ` ${"★".repeat(f.stars)}` : ""}` }, { facets: { family: familyId, familyName: name, generation, ...(f.stars ? { rating: f.stars } : {}) }, tags: ["family"] });
-      n++;
-    }
-    fillChooser();
-    $("familyStatus").textContent = `Kept all ${n} in your library, together as "${name}".`;
-  } catch (e) { $("familyStatus").textContent = `Kept ${n} of ${family.length}: ${e.message}.`; }
-};
-
-// ── From a recording: the way in for a sound you bring ──────────────────────
+// the slow work (a bridge between engines) runs in a worker
 function useWorker(onMessage) {
   worker?.terminate();
   worker = env.worker();
   worker.onmessage = (e) => { if (onMessage(e.data)) { worker.terminate(); worker = null; } };
   return worker;
 }
-$("audio").onclick = (e) => { if (env.pickFile) { e.preventDefault(); env.pickFile("*.wav;*.aif;*.aiff;*.flac;*.m4a;*.mp3;*.ogg;*.caf", (f) => { chosenAudio = f; $("matchStatus").textContent = `Chosen: ${f.name}`; }); } };
-$("audio").onchange = () => { chosenAudio = null; };
-async function model(f) {
-  if (!f) { $("matchStatus").textContent = "Choose a recording first."; return; }
-  showTab($("tab-model"));
-  const tmp = new OfflineAudioContext(1, 1, 44100), buf = await tmp.decodeAudioData(await f.arrayBuffer());
-  const mono = new Float32Array(buf.length);
-  for (let c = 0; c < buf.numberOfChannels; c++) { const d = buf.getChannelData(c); for (let i = 0; i < d.length; i++) mono[i] += d[i] / buf.numberOfChannels; }
-  const open = $("isOpen").checked && $("srcEvidence").value.trim();
-  const sources = [{ name: $("srcName").value.trim() || f.name, licence: open ? "CC0-1.0" : "NOASSERTION", evidence: open ? $("srcEvidence").value.trim() : undefined, route: open ? "open" : "private" }];
-  if ($("isOpen").checked && !open) $("matchStatus").textContent = "Saying why you believe it's open is what makes it open; without that it stays private.";
-  const budget = Number($("budget").value), engines = 14;
-  $("matchProgress").hidden = false; $("matchProgress").value = 0; $("matches").innerHTML = "";
-  let tries = 0;
-  useWorker((m) => {
-    if (m.note !== undefined) $("matchStatus").textContent = `Heard as MIDI note ${m.note.toFixed(1)}. Trying every engine…`;
-    if (m.step) { tries++; $("matchProgress").value = Math.min(1, tries / (engines * 30 + 4 * budget)); }
-    if (m.error) { $("matchStatus").textContent = m.error; $("matchProgress").hidden = true; return true; }
-    if (m.matched) {
-      $("matchProgress").hidden = true;
-      $("matchStatus").textContent = `${m.matched.length} sounds from ${f.name}, closest first; the closest is playing.${m.glimpsed.length ? ` Only glimpsed: ${m.glimpsed.map((g) => `${getEngine(g.engine).name} ${g.distance.toFixed(1)}`).join(", ")}.` : ""}`;
-      for (const p of m.matched) {
-        const c = document.createElement("div"); c.className = "card"; const d = describe(p);
-        c.innerHTML = `<p><b>${esc(getEngine(p.engine).name)}</b>: ${esc(d.fit)}</p><p class="note">${esc(d.standouts.join("; "))}</p><p class="note route-${esc(p.route)}">${esc(d.route)}</p>
-          <div class="row"><button data-use>Play it</button><button data-keep>Keep</button><button data-fam>Breed from it</button></div>`;
-        c.querySelector("[data-use]").onclick = () => { load(p); start(); };
-        c.querySelector("[data-keep]").onclick = async (ev) => { try { const item = await keepPreset(p); fillChooser(); ev.target.textContent = "Kept"; ev.target.disabled = true; $("matchStatus").textContent = `Kept ${item.title} in your library.`; } catch (e) { $("matchStatus").textContent = `Not kept: ${e.message}.`; } };
-        c.querySelector("[data-fam]").onclick = () => { load(p); startFamily(); showTab($("tab-breed")); };
-        $("matches").append(c);
-      }
-      if (m.matched[0]) { load(m.matched[0]); start(); }
-      return true;
-    }
-  }).postMessage({ match: { samples: mono, sampleRate: buf.sampleRate, note: $("note").value === "" ? null : Number($("note").value), label: f.name.replace(/\.[^.]+$/, ""), sources, budget } });
-}
-$("match").onclick = () => model(chosenAudio ?? $("audio").files[0]);
-// a recording dropped anywhere becomes sounds; a sound file opens; a MIDI take plays
+
+// ── Files dropped on the page ───────────────────────────────────────────────
+// a sound file or a study opens as a sound, a MIDI file plays as a take; a recording becomes sounds in Fieldwork
 addEventListener("dragover", (e) => { if ([...(e.dataTransfer?.items ?? [])].some((i) => i.kind === "file")) { e.preventDefault(); document.body.classList.add("dragging"); } });
 addEventListener("dragleave", (e) => { if (!e.relatedTarget) document.body.classList.remove("dragging"); });
 addEventListener("drop", (e) => {
   const f = e.dataTransfer?.files?.[0]; document.body.classList.remove("dragging");
   if (!f) return;
   e.preventDefault();
-  if (/\.json$/i.test(f.name)) openPreset(f);
+  if (/\.json$/i.test(f.name)) openSoundFile(f);
   else if (/\.midi?$/i.test(f.name)) openTake(f);
-  else { chosenAudio = f; model(f); }
+  else tell(`${f.name} looks like a recording. Recordings become sounds in Fieldwork's sound lab; open it there. The sound here is still ${current.name}.`, inShellNow() ? [] : [{ label: "Open Fieldwork", run: openFieldwork }]);
 });
+
+// ── What arrives from another piece ─────────────────────────────────────────
+async function arrive(got) {
+  const from = `From ${got.fromName}: ${got.name}${got.detail ? ` · ${got.detail}` : ""}`;
+  if (got.kind === "midi") {
+    const why = await openTake(got.file, { play: false, title: got.name });
+    if (!why) frame.arrival(`${from} · a MIDI take, ready to play through ${current.name}. Change the sound and play it again to compare.`, [{ label: "Play the take", run: () => playTake(), close: false }]);
+    else frame.arrival(`${from} · a MIDI file Menagerie couldn't play: ${why}. The sound is still ${current.name}.`);
+    return;
+  }
+  let text = "";
+  try { text = await got.file.text(); } catch { text = ""; }
+  const r = recognize(text), before = current;
+  if (r.ok) {
+    load(r.preset);
+    frame.arrival(`${from} · ${r.kind === "fieldwork-study" ? "a Fieldwork study, playing as a study sound" : "a sound"}. ${before.name} is one Undo away.`,
+      [{ label: `Undo: back to ${before.name}`, run: undo }, { label: "Save sound", run: keepCurrent }]);
+    return;
+  }
+  frame.arrival(`${from} · ${r.what}${r.why ? `, but ${r.why}` : ""}. The sound is still ${current.name}.`,
+    r.kind === "fieldwork-study" ? [{ label: "Open it in Fieldwork", run: () => studyToFieldwork(text, got.filename ?? `${got.name}.json`) }] : []);
+}
 
 /**
  * Run the page. what: { connect, worker, saveText, pickFile, midi, library, last } to replace the browser's (see
- * `browser`). Returns what a shell needs to bring a session back, and what a Sounds browser needs to plug in:
- * load(preset), rig, tuning, tuningState, drift(opts | null), morph(plan, t), start, sounds(), choose(id) and
- * refreshLibrary().
+ * `browser`). Returns what a shell needs to bring a session back, and what anything listing sounds needs:
+ * load(preset), rig, tuning, tuningState, drift(opts | null), morph(plan, t), start, sounds(), choose(id),
+ * refreshLibrary(), current() and the frame.
  */
 export function startPage(what = {}) {
   env = { ...browser, ...what };
+  frame = mountPluginFrame({ app: "menagerie", midi: env.midi ? midiChip() : null, idle: "Play the keys, or ▶ Play a phrase, to hear the sound." });
+  frame.slot.append($("chooser"));
+  if (!frame.shell) {
+    // the tab's icon, inline (no file to fetch: the audit found /packages/ui/icons/menagerie.svg answering 404)
+    const link = document.querySelector('link[rel="icon"]') ?? Object.assign(document.createElement("link"), { rel: "icon" });
+    link.type = "image/svg+xml"; link.href = `data:image/svg+xml,${encodeURIComponent(ICONS.menagerie ?? "")}`;
+    document.head.append(link);
+  }
+  frame.setContinue([
+    { label: "Make new sounds in Fieldwork's sound lab", note: "Opens a copy of this sound there to breed from; it stays here too",
+      shellLabel: "Save for Fieldwork's sound lab…", shellNote: "Saves this sound as a file to open in Fieldwork", run: offerToLab },
+    { label: "Export sound file", note: "A .preset.json file for elsewhere", shellLabel: "Export sound file…", run: exportFile },
+    { label: "Save this sound for Vane", unavailable: "Not yet: Vane plays Menagerie's engines and their own presets, not saved sounds" },
+  ]);
   drawKeys(); fillTakes(); fillTunings(); showRig(); tuningWords();
+  globalThis.matchMedia?.("(max-width: 600px)")?.addEventListener?.("change", drawKeys);
   const last = unwrapPreset(env.last?.get?.());
   const e = getEngine(FIRST_SOUND.engine), firstId = soundId(e.id, FIRST_SOUND.preset);
-  load(last ? makePreset(last) : { ...makePreset({ engine: e.id, params: e.presets[FIRST_SOUND.preset], name: `${e.name}: ${FIRST_SOUND.preset}`, id: firstId }), soundId: firstId }, { record: false });
-  fillChooser();
-  listKept().then((k) => { kept = k; fillChooser(); });
+  let first = null;
+  try { first = last ? makePreset(last) : null; } catch { first = null; }
+  load(first ?? { ...makePreset({ engine: e.id, params: e.presets[FIRST_SOUND.preset], name: `${e.name}: ${FIRST_SOUND.preset}`, id: firstId }), soundId: firstId }, { record: false });
+  mountBrowser();
+  fillChooser(); showStatus();
+  listKept().then((k) => { kept = k; fillChooser(); drawStage(); });
+  const got = frame.shell ? null : receive("menagerie");
+  if (got) arrive(got);
   return {
     load: (preset) => load(makePreset(preset), { record: false }),
     /** The controller's settings and the tuning the session kept (the sound already plays them). */
@@ -631,12 +850,15 @@ export function startPage(what = {}) {
     },
     async morph(p, t = 0) { showMorph(p, t); await start(); post({ plan, t }); },
     start,
-    /** Every sound there is to choose: yours first, then the built-in ones ({ id, name, kind, engine, made, route }). */
-    sounds: () => soundList().map(({ entry, ...s }) => ({ ...s, kept: Boolean(entry) })),
+    /** Every sound there is to choose: yours first, then the built-in ones ({ id, name, kind, engine, made, route, family }). */
+    sounds: () => soundList().map(({ entry, ...s }) => ({ ...s, kept: Boolean(entry), family: familyFor({ ...s, entry }) })),
     choose,
     /** The library changed elsewhere (another piece kept a sound): list it again. */
     async refreshLibrary() { kept = await listKept(); fillChooser(); },
     /** The sound playing now. */
     current: () => current,
+    /** A file, as Open a sound file takes it (what the shell's dialog or a drop gives). */
+    openSoundFile,
+    frame,
   };
 }
