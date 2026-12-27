@@ -1125,20 +1125,91 @@ select.es-control option { background: var(--es-bg-raised); color: var(--es-fg);
 .lib-filters-body { padding: 2px 10px 10px; }
 .lib-filters-body .facet-search-hint { display: none; }
 
-/* ── Tabs — the ONE tab idiom (design audit 2026-07-19 · F10) ─────────────────
-   Ink-filled active tab, quiet outline otherwise; CSS-only (bring your own
-   state). First adopter: PitchFold; Vane's segmented bar converges at its
-   next UI touch. */
-.es-tabs{display:inline-flex;gap:6px}
-.es-tabs .es-tab{
-  padding:4px 12px;font-size:11px;border-radius:5px;cursor:pointer;
-  font-family:inherit;transition:background 100ms;
-  border:1px solid var(--es-border);background:transparent;color:var(--es-fg);
+/* ── Tabs — the ONE tab idiom (components/tabs.js) ────────────────────────
+   Pill tabs from Vane: a sunken well, the chosen tab raised. The classes also work
+   on a page's own tablist (PitchFold). .es-tabs-bar: a bar along the bottom of a
+   phone's window. */
+.es-tabs {
+  display: inline-flex; flex-wrap: wrap; gap: 4px; box-sizing: border-box; max-width: 100%; padding: 4px;
+  background: var(--es-bg-sunken); border: 1px solid var(--es-border); border-radius: 22px;
 }
-.es-tabs .es-tab[aria-selected="true"]{
-  background:var(--es-fg);color:var(--es-bg-raised);border-color:var(--es-fg);
+.es-tab {
+  flex: 0 1 auto; min-height: var(--es-ctl-h); margin: 0; padding: 0 16px; border: 0; border-radius: 999px; background: transparent;
+  color: var(--es-fg-2); font: 600 14px/1.2 var(--es-font-sans); cursor: pointer; transition: background var(--es-motion-fast);
 }
-.es-tabs .es-tab:focus-visible{outline:var(--es-focus-ring);outline-offset:2px}
+.es-tab:hover { color: var(--es-fg); }
+.es-tab[aria-selected="true"] { background: var(--es-bg-raised); color: var(--es-fg); box-shadow: 0 1px 3px rgba(0, 0, 0, .1), inset 0 0 0 1px var(--es-border-strong); }
+.es-tab:disabled { color: var(--es-fg-faint); cursor: default; }
+.es-tab:focus-visible { outline: var(--es-focus-ring); outline-offset: var(--es-focus-offset); }
+@media (max-width: 860px) {
+  :root { --es-tabs-bar-h: calc(61px + env(safe-area-inset-bottom, 0px)); }
+  .es-tabs-bar {
+    position: fixed; z-index: 18; left: 0; right: 0; bottom: 0; flex-wrap: nowrap; height: var(--es-tabs-bar-h);
+    padding: 8px 12px calc(8px + env(safe-area-inset-bottom, 0px)); border-width: 1px 0 0; border-radius: 0; background: var(--es-bg-raised);
+  }
+  .es-tabs-bar .es-tab { flex: 1 1 0; min-width: 0; min-height: 44px; padding: 0 6px; }
+  .es-tabs-bar .es-tab[aria-selected="true"] { background: var(--es-bg-sunken); }
+  /* the page ends above the bar and scrolls focused controls clear of it (WCAG 2.2, 2.4.11) */
+  :root:has(.es-tabs-bar:not([hidden])) { scroll-padding-bottom: calc(var(--es-tabs-bar-h) + 12px); }
+  :root:has(.es-tabs-bar:not([hidden])) body { padding-bottom: var(--es-tabs-bar-h); }
+  .mtf:has(.es-tabs-bar:not([hidden])) .mtf-foot { bottom: var(--es-tabs-bar-h); }
+}
+
+/* ── Segmented strip (components/segmented.js), Vane's .seg: real radio buttons on
+   a sunken well, the chosen one raised. */
+.es-seg-field { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; min-width: 0; max-width: 100%; }
+.es-seg-label { font-size: 13px; font-weight: 600; color: var(--es-fg-2); }
+.es-seg {
+  display: inline-flex; flex-wrap: wrap; gap: 3px; box-sizing: border-box; min-width: 0; max-width: 100%; padding: 3px;
+  background: var(--es-bg-sunken); border: 1px solid var(--es-border-soft); border-radius: var(--es-radius-md);
+}
+.es-seg-item { position: relative; display: inline-flex; cursor: pointer; }
+.es-seg-item input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: inherit; }
+.es-seg-face {
+  display: inline-flex; align-items: center; justify-content: center; min-height: var(--es-ctl-h); padding: 0 12px; border-radius: 10px;
+  font: 600 13px/1.2 var(--es-font-sans); color: var(--es-fg-2);
+}
+@media (pointer: coarse) { .es-seg .es-seg-face { box-sizing: border-box; min-width: 44px; } } /* a short word like ± 1 is still a finger wide */
+.es-seg-item:hover .es-seg-face { color: var(--es-fg); }
+.es-seg-item input:checked + .es-seg-face { background: var(--es-bg-raised); color: var(--es-fg); box-shadow: 0 1px 3px rgba(0, 0, 0, .08), inset 0 0 0 1px var(--es-border-strong); }
+.es-seg-item input:focus-visible + .es-seg-face { outline: var(--es-focus-ring); outline-offset: 1px; }
+.es-seg-item input:disabled + .es-seg-face { color: var(--es-fg-faint); }
+.es-seg-item input:disabled:checked + .es-seg-face { box-shadow: inset 0 0 0 1px var(--es-border); }
+.es-seg-item:has(input:disabled) { cursor: default; }
+
+/* ── Title pill (components/title-pill.js), Vane's preset pill: ‹ name ● › ── */
+.es-title {
+  display: inline-flex; align-items: center; gap: 2px; box-sizing: border-box; min-width: 0; max-width: 100%; padding: 3px 4px;
+  background: var(--es-bg-raised); border: 1px solid var(--es-border-strong); border-radius: 26px; color: var(--es-fg);
+}
+.es-title-arrow {
+  display: inline-grid; place-items: center; flex: none; width: var(--es-ctl-h); height: var(--es-ctl-h); margin: 0; padding: 0;
+  border: 0; border-radius: 50%; background: transparent; color: var(--es-fg-2); font: 400 20px/1 var(--es-font-sans); cursor: pointer;
+}
+.es-title-arrow:hover:not(:disabled), .es-title-open:hover:not(:disabled) { background: var(--es-bg-sunken); color: var(--es-fg); }
+.es-title-arrow:disabled { color: var(--es-fg-faint); cursor: default; }
+.es-title-name { display: flex; align-items: center; justify-content: center; gap: 7px; padding: 0 8px; font: 700 16px/1.25 var(--es-font-sans); letter-spacing: -.01em; text-align: center; }
+.es-title .es-title-name { min-width: 8rem; }
+.es-title-text { min-width: 0; overflow-wrap: anywhere; }
+.es-title-open { display: inline-flex; align-items: center; gap: 7px; min-width: 0; min-height: var(--es-ctl-h); margin: 0; padding: 0 10px; border: 0; border-radius: 999px; background: transparent; color: inherit; font: inherit; letter-spacing: inherit; cursor: pointer; }
+.es-title-open:disabled { color: var(--es-fg-faint); cursor: default; }
+.es-title.es-disabled .es-title-name { color: var(--es-fg-faint); }
+.es-title-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--es-accent); }
+.es-title-arrow:focus-visible, .es-title-open:focus-visible { outline: var(--es-focus-ring); outline-offset: var(--es-focus-offset); }
+
+/* ── Pill toggle (components/toggle.js): ink when on, its state a word in its name ── */
+.es-toggle {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: var(--es-ctl-h); max-width: 100%; margin: 0; padding: 4px 14px;
+  border: 1px solid var(--es-border-strong); border-radius: 999px; background: var(--es-bg-raised); color: var(--es-fg-2);
+  font: 600 14px/1.2 var(--es-font-sans); text-align: left; cursor: pointer; transition: background var(--es-motion-fast), color var(--es-motion-fast);
+}
+.es-toggle:hover:not(:disabled) { background: var(--es-bg-sunken); color: var(--es-fg); }
+.es-toggle-state { font: 500 12px/1.2 var(--es-font-mono); }
+.es-toggle[aria-pressed="true"] { background: var(--es-fg); border-color: var(--es-fg); color: var(--es-bg-raised); }
+.es-toggle[aria-pressed="true"]:hover:not(:disabled) { background: var(--es-fg-2); color: var(--es-bg-raised); }
+.es-toggle:disabled { background: transparent; border-color: var(--es-border); color: var(--es-fg-faint); cursor: default; }
+.es-toggle[aria-pressed="true"]:disabled { background: var(--es-bg-sunken); }
+.es-toggle:focus-visible { outline: var(--es-focus-ring); outline-offset: var(--es-focus-offset); }
 
 /* ── .es-sr-only — visually hidden, still in the accessibility tree ──────────
    For the page's structural heading when the visible design has no room for
