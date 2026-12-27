@@ -65,6 +65,12 @@ describe("the role as code", () => {
     }
     expect(L.codeFile(L.FIRST_ROLE, "pd")).toBe("my-bass.pd");
   });
+  it("takes a role handed over in the address, and nothing else", () => {
+    const funky = L.SHIPPED.find((r) => r.id === "funky");
+    expect(L.roleFromHash(`#role=${encodeURIComponent(JSON.stringify(funky))}`)).toEqual(funky);
+    expect(L.roleFromHash("#role=%7B")).toBe(null);
+    expect(L.roleFromHash("#other")).toBe(null);
+  });
 });
 
 describe("why this note", () => {

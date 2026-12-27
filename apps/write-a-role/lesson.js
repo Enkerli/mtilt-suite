@@ -243,3 +243,12 @@ export const codeFor = (role, target, form = "rule") =>
   roleAsCode(role, target, { form, notes: bassOf(role), ticksPerBeat: BEAT, bpm: 100, tune: "the tune in Write a role", chords: CHORDS });
 /** A file name for the code: my-bass.rb, my-bass.pd… */
 export const codeFile = (role, target) => `${role.id}.${CODE_TARGETS.find((t) => t.id === target)?.file ?? "txt"}`;
+
+/** A role handed over in the address (#role=…, from Consort's "Take it to code"): the role, or null. */
+export function roleFromHash(hash) {
+  if (!hash?.startsWith("#role=")) return null;
+  let text;
+  try { text = decodeURIComponent(hash.slice(6)); } catch { return null; }
+  const r = check(text);
+  return r.ok ? r.role : null;
+}

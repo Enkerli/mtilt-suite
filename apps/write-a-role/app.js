@@ -2,7 +2,7 @@
 // "Write a role", the page: the text is the role. Everything else (menus, buttons, picture, sound) reads or writes it.
 import {
   BAR, BEAT, END, CODE_TARGETS, FIRST_ROLE, PARTS, SHIPPED, STEPS, WORDS, canRule, check, codeFile, codeFor, consortLink,
-  frames, idFrom, noteName, playRole, roleText, sentence, why, withField, withKind,
+  frames, idFrom, noteName, playRole, roleFromHash, roleText, sentence, why, withField, withKind,
 } from "./lesson.js";
 import { makePlayer } from "./sound.js";
 
@@ -247,5 +247,12 @@ try { kept = localStorage.getItem(KEPT); } catch { /* private window */ }
 text.value = roleText(FIRST_ROLE);
 read();
 if (kept && kept !== text.value) { past.push(current); text.value = kept; read(); }
+// A role from Consort's "Take it to code": taken once, then the address is cleaned so a reload doesn't take it again.
+const handed = roleFromHash(location.hash);
+if (handed) {
+  write(handed);
+  history.replaceState(null, "", location.pathname + location.search);
+  requestAnimationFrame(() => $("as-code").scrollIntoView({ block: "start" }));
+}
 before = null;
 draw(); ask(-1); showStep(0);
