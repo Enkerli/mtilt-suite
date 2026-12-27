@@ -31,7 +31,7 @@ import { getEngine } from "../../packages/menagerie/src/engines/index.js";
 import { makePreset } from "../../packages/menagerie/src/preset.js";
 import { createPcsRing } from "../../packages/ui/components/pcs-ring.js";
 import { mountPluginFrame } from "../../packages/ui/components/plugin-frame.js";
-import { offer, receive } from "../../packages/ui/handoff.js";
+import { offer, receive, arrivals } from "../../packages/ui/handoff.js";
 
 const $ = (s) => document.querySelector(s), id = (s) => document.getElementById(s);
 
@@ -325,8 +325,12 @@ export function startPage(env = {}) {
     const item = () => ({ from: "swoop", kind: "midi", name: `Swoop take (${takeSeconds.toFixed(1)} s)`, detail: S.chartText(chords), filename: takeName(), mime: "audio/midi", bytes: take });
     const saveFile = (name, _mime, bytes) => env.saveBytes?.(name, bytes);
     frame.setContinue([
-      { label: "Play along with this take in Practice", note: "Its notes and chords, as MIDI", shellLabel: "Save the take for Practice…", run: () => offer("practice", item(), { saveFile, shell: env.out === "host" }) },
-      { label: "Play this take in Menagerie", note: "With any of its sounds, bends and all", shellLabel: "Save the take for Menagerie…", run: () => offer("menagerie", item(), { saveFile, shell: env.out === "host" }) },
+      { label: "Play along with this take in Practice", note: "Its notes and chords, as MIDI",
+        shellLabel: env.handoffs ? "Keep the take for Practice" : "Save the take for Practice…", shellNote: env.handoffs ? "Kept in the suite library; Practice offers it when it next opens" : undefined,
+        run: () => offer("practice", item(), { saveFile, shell: env.out === "host", library: env.handoffs ?? null }) },
+      { label: "Play this take in Menagerie", note: "With any of its sounds, bends and all",
+        shellLabel: env.handoffs ? "Keep the take for Menagerie" : "Save the take for Menagerie…", shellNote: env.handoffs ? "Kept in the suite library; Menagerie offers it when it next opens" : undefined,
+        run: () => offer("menagerie", item(), { saveFile, shell: env.out === "host", library: env.handoffs ?? null }) },
     ]);
   }
   const takeName = () => `Swoop-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-")}.mid`;
@@ -564,9 +568,9 @@ export function startPage(env = {}) {
     releasePad(); select(index);
   }
 
-  // A copy another piece left for Swoop (Continue with… on the site): its chord markers become the pads.
-  async function arrive() {
-    const got = env.out === "host" ? null : receive("swoop");
+  // A copy another piece left for Swoop (Continue with… on the site, or in the suite library in a plugin or an app):
+  // its chord markers become the pads.
+  async function arrive(got = env.out === "host" ? null : receive("swoop")) {
     if (!got) return;
     try {
       const bytes = new Uint8Array(await got.file.arrayBuffer());
@@ -593,7 +597,9 @@ export function startPage(env = {}) {
   arrange();
   try { loadChart(s.chart, s.edits); } catch { loadChart(DEFAULTS.chart); }
   arrive();
-  return { frame, restore, heard, midiOnly: setMidiOnly, state: () => ({ ...snapshot(), index, live: live?.symbol ?? null, held: held.size, sounding: sounding(), setupSent, midiOnly }), start, select: (i) => { live = null; select(i); soundPad(); }, panic };
+  /** In a plugin or an app, once its session is in: offer what another piece left for Swoop in the suite library. */
+  const checkArrivals = () => (env.handoffs ? arrivals("swoop", { library: env.handoffs, frame, take: (g) => arrive(g) }) : Promise.resolve([]));
+  return { frame, restore, heard, checkArrivals, midiOnly: setMidiOnly, state: () => ({ ...snapshot(), index, live: live?.symbol ?? null, held: held.size, sounding: sounding(), setupSent, midiOnly }), start, select: (i) => { live = null; select(i); soundPad(); }, panic };
 }
 
 /**

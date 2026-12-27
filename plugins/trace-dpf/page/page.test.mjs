@@ -58,16 +58,20 @@ describe("Trace's page in the plugin", () => {
     expect(document.querySelector(".mtf-cur-detail").textContent).toMatch(/^2\.0 s · 2 phrases$/);
     expect(wire().some((m) => m.id === "traceRemember")).toBe(true);
   }, 40000);
-  it("Continue with… saves an MPE MIDI file for Menagerie through the shell's dialog", async () => {
+  it("Continue with… keeps an MPE MIDI copy in the suite library for Menagerie (decision 16)", async () => {
     document.querySelector(".mtf-cont > button").click();
     const items = [...document.querySelectorAll(".mtf-menu button")];
-    expect(items.map((b) => b.firstChild.textContent)).toEqual(["Save MIDI for Menagerie…", "Save MIDI for Practice…"]);
+    expect(items.map((b) => b.firstChild.textContent)).toEqual(["Keep for Menagerie", "Keep for Practice"]);
     items[0].click();
-    await until(() => wire().some((m) => m.id === "enkerliSaveFile"));
-    const save = wire().find((m) => m.id === "enkerliSaveFile").payload;
-    expect(save.name).toBe("track.mid");
-    expect(String.fromCharCode(...b64ToBytes(save.b64).slice(0, 4))).toBe("MThd");
-    expect(document.querySelector(".mtf-msg").textContent).toBe("Saved The track as track.mid · open it in Menagerie");
+    await until(() => wire().some((m) => m.id === "enkerliLibrarySave"));
+    const save = wire().find((m) => m.id === "enkerliLibrarySave").payload;
+    const item = JSON.parse(save.text);
+    expect(item).toMatchObject({ format: "mtilt-handoff", app: "trace", facets: { handoffTo: "menagerie", carries: "midi", localOnly: true } });
+    expect(item.payload.filename).toBe("track.mid");
+    expect(String.fromCharCode(...b64ToBytes(item.payload.b64).slice(0, 4))).toBe("MThd");
+    window.__ENKERLI__.receive("enkerliLibrarySaved", { file: save.file, ok: true });
+    await until(() => /^Kept/.test(document.querySelector(".mtf-msg").textContent));
+    expect(document.querySelector(".mtf-msg").textContent).toBe("Kept The track in the library for Menagerie · Menagerie offers it when it next opens");
   });
   it("exports through save dialogs, and says so", () => {
     expect($("saveCsv").textContent).toBe("Export CSV…");

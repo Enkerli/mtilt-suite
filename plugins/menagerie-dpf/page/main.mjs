@@ -3,6 +3,7 @@
 // device; the slow work (matching a recording, building a bridge) runs in a worker built into the page; files come
 // through the shell's dialogs. The session (the preset, drift and a morph) comes back when the page opens.
 import { startPage } from "../../../apps/menagerie/page.mjs";
+import { shellLibrary } from "../../../packages/ui/handoff.js";
 import { createShell, b64ToBytes, workletMessages, unwirePreset, libraryFileName } from "./shell.mjs";
 
 const bridge = (window.__ENKERLI__ ??= {});
@@ -27,6 +28,8 @@ shell.on("menagerieDriftMoved", (p) => hear({ hostDrift: p.drift ?? null }));
 shell.on("menagerieLevelMoved", (p) => hear({ level: p.db }));
 
 const page = startPage({
+  // Continue with… keeps a copy in the suite library for the other piece (packages/ui/handoff.js)
+  handoffs: shellLibrary(shell.ask),
   async connect(onMessage) {
     hear = onMessage;
     return { post: (m) => { for (const [id, payload] of workletMessages(m)) shell.send(id, payload); } };
@@ -85,5 +88,6 @@ shell.on("menagerieSession", (p) => {
   if (typeof p.preset === "string" && p.preset) { try { page.load({ ...unwirePreset(JSON.parse(p.preset)), ...(session.play ? { play: session.play } : {}) }); } catch { /* not a preset: leave the page as it is */ } }
   if (session.plan) page.morph({ ...session.plan, a: unwirePreset(session.plan.a), b: unwirePreset(session.plan.b), ...(session.plan.bridge ? { bridge: unwirePreset(session.plan.bridge) } : {}) }, session.t ?? 0);
   else page.start();
+  page.checkArrivals();   // what another piece left for Menagerie in the suite library
 });
 shell.send("menagerieHello");

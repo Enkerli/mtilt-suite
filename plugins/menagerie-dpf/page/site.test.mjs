@@ -63,6 +63,7 @@ describe("Menagerie on the site", () => {
     const id = url.split("#handoff=")[1], rec = JSON.parse(localStorage.getItem(`mtilt:handoff:${id}`));
     expect(rec).toMatchObject({ to: "fieldwork", from: "menagerie", kind: "menagerie-preset", name: "Clair: Clearwater" });
     expect(JSON.parse(rec.text).engine).toBe("clair");
+    await new Promise((r) => setTimeout(r, 0));
     expect(document.querySelector(".mtf-msg").textContent).toBe("Opened a copy of Clair: Clearwater in Fieldwork · the original stays here");
   });
 

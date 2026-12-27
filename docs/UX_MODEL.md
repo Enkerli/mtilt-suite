@@ -85,8 +85,12 @@ can read the thing, says why an entry is greyed out, and carries the source's na
 
 - On the site, a copy waits in this browser and the other piece opens in a new tab; the receiving piece shows
   "From Trace: sax line, 0.58–1.15 s, MPE MIDI" with Undo and Close.
-- In a plugin or a standalone app, the same entry saves a file named for the receiving piece, because there is no
-  page to open; the confirmation says where to open it.
+- In a plugin or a standalone app there is no page to open, so the copy goes into the suite library (Alex's answer
+  to decision 16, 2026-12-27): *Keep for Menagerie*, and so on. It is an item of format `mtilt-handoff` addressed to
+  the receiving piece, private to this computer. The next time that piece opens (once its session is in), it says
+  "Trace left sax line for Menagerie in the library" with *Open it* and *Not now*; opening marks the copy taken, so
+  it isn't offered again, and the copy stays in the library like anything kept. *Not now* leaves it waiting. A
+  shell that can't reach the library (an older build) still saves a file named for the receiving piece.
 - A piece that receives something it can't read says what it is and offers the piece that can (a Fieldwork study
   opened in Menagerie becomes a study sound, or, if that fails, an offer to open it in Fieldwork). It never changes
   the current sound silently.

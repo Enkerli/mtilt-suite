@@ -133,9 +133,10 @@ function saveFile(name, type, data) { download(name, data, type); }
 frame.setContinue([
   {
     label: "Play this study in Menagerie", note: "A copy opens there as a study sound; this study stays here",
-    shellLabel: "Save this study for Menagerie…", shellNote: "Saves a study file to open in Menagerie",
+    shellLabel: env.handoffs ? "Keep this study for Menagerie" : "Save this study for Menagerie…",
+    shellNote: env.handoffs ? "Kept in the suite library; Menagerie offers it when it next opens" : "Saves a study file to open in Menagerie",
     unavailable: () => (study ? null : "Open or learn a study first"),
-    run: () => handoff.offer("menagerie", { from: "fieldwork", kind: "fieldwork-study", name: study.name, detail: `${studyDetail()} · ${study.route === "open" ? "open" : "private"}`, filename: `${slug()}.study.json`, mime: "application/json", text: JSON.stringify(studyForExport()) }, { saveFile }),
+    run: () => handoff.offer("menagerie", { from: "fieldwork", kind: "fieldwork-study", name: study.name, detail: `${studyDetail()} · ${study.route === "open" ? "open" : "private"}`, filename: `${slug()}.study.json`, mime: "application/json", text: JSON.stringify(studyForExport()) }, { saveFile, library: env.handoffs ?? null }),
   },
   {
     label: "Export the study", note: "A .study.json file, with its route", shellLabel: "Export the study…",
@@ -755,6 +756,8 @@ async function takeArrival(got) {
 
 return {
   openStudy, openSample, setSettings, ready, frame, lab, openFile,
+  /** In a plugin or an app, once its session is in: offer what another piece left for Fieldwork in the suite library. */
+  checkArrivals: () => handoff.arrivals("fieldwork", { library: env.handoffs ?? null, frame, take: (got) => takeArrival(got) }),
   showTab: (id) => showTab($(`tab-${id}`)),
   /** The open study, and whether it changed since it was opened, kept or exported (tests, a shell's session). */
   study: () => study, changed: () => dirty,

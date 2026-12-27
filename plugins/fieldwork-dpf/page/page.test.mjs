@@ -16,10 +16,17 @@ const $ = (id) => document.getElementById(id);
 const tick = (ms = 0) => new Promise((r) => setTimeout(r, ms));
 const karplus = { format: "menagerie-preset", v: 1, id: "kp-1", name: "Nylon pluck", engine: "karplus", params: { t60: 2 }, route: "private", sources: [], level: -3 };
 
+// The shell's answer to the page's look for copies other pieces left in the library (packages/ui/handoff.js,
+// asked once the session is in): none here.
+const answerHandoffs = (s) => {
+  const m = JSON.parse(s.slice(8));
+  if (m.id === "enkerliLibraryList" && m.payload?.formats?.includes("mtilt-handoff")) setTimeout(() => window.__ENKERLI__.receive("enkerliLibrary", { dir: "/lib", items: [] }), 0);
+};
+
 beforeAll(async () => {
   const html = readFileSync(join(root, "apps/fieldwork/index.html"), "utf8");
   document.body.innerHTML = html.slice(html.indexOf("<body>") + 6, html.indexOf("</body>")).replace(/<script[\s\S]*?<\/script>/g, "");
-  window.__ENKERLI__ = { post: (s) => sent.push(s) };
+  window.__ENKERLI__ = { post: (s) => { sent.push(s); answerHandoffs(s); } };
   await import("./main.mjs");
   page = window.__FIELDWORK_PAGE__;
 });
@@ -107,17 +114,21 @@ describe("Fieldwork's page in the plugin", () => {
     expect(document.querySelector(".mtf-msg").textContent).toMatch(/isn't a Fieldwork study .* nothing changed/);
   });
 
-  it("hands the study to Menagerie as a file here, through Continue with…", async () => {
+  it("keeps the study in the suite library for Menagerie, through Continue with… (decision 16)", async () => {
     sent.length = 0;
     document.querySelector(".mtf-cont > button").click();
     const first = document.querySelector(".mtf-menu button");
-    expect(first.textContent).toMatch(/Save this study for Menagerie/);
+    expect(first.textContent).toMatch(/Keep this study for Menagerie/);
     first.click();
     await tick(5);
-    const save = wire().find((m) => m.id === "enkerliSaveFile");
-    expect(save.payload.name).toBe("vsco-solo-violin.study.json");
-    expect(JSON.parse(atob(save.payload.b64)).format).toBe("fieldwork-study");
-    expect(document.querySelector(".mtf-msg").textContent).toMatch(/open it in Menagerie/);
+    const save = wire().find((m) => m.id === "enkerliLibrarySave");
+    const item = JSON.parse(save.payload.text);
+    expect(item).toMatchObject({ format: "mtilt-handoff", app: "fieldwork", facets: { handoffTo: "menagerie", carries: "fieldwork-study" } });
+    expect(item.payload.filename).toBe("vsco-solo-violin.study.json");
+    expect(JSON.parse(item.payload.text).format).toBe("fieldwork-study");
+    window.__ENKERLI__.receive("enkerliLibrarySaved", { file: save.payload.file, ok: true });
+    await tick(5);
+    expect(document.querySelector(".mtf-msg").textContent).toMatch(/Menagerie offers it when it next opens/);
   });
 
   it("receives a sound from Menagerie as the parent to breed from, in the Sound lab", () => {

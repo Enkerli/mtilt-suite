@@ -179,7 +179,7 @@ ${dot(790, 316, 92, RAISED, ACCENT.expr, 30)}
 ${dot(788, 708, 30, INK)}
   </g>`),
 
-  // Menagerie (working name) — a menagerie: four tiles, four kinds of sound (sine, saw, square, a struck
+  // Menagerie — a menagerie: four tiles, four kinds of sound (sine, saw, square, a struck
   // decay), one in the accent. Alex picked B, *four tiles*, of three drafts (2026-12-23); A and C stay in tools/icon-drafts/.
   menagerie: tile(`
   <g stroke="${INK}" stroke-width="14">
@@ -199,7 +199,7 @@ ${dot(788, 708, 30, INK)}
   <path d="M 176 700 C 260 700 280 640 336 620 C 392 600 440 600 480 560 C 520 520 540 440 600 420 C 640 406 652 446 680 446 C 708 446 716 362 744 362 C 772 362 780 420 808 420 C 830 420 838 392 848 390" fill="none" stroke="${INK}" stroke-width="30" stroke-linecap="round" stroke-linejoin="round"/>
 ${dot(848, 390, 40, ACCENT.bend, INK, 16)}`),
 
-  // Practice (working name) — round and round: one turn yours (ink), one the partner's (the accent, the reply's
+  // Practice — round and round: one turn yours (ink), one the partner's (the accent, the reply's
   // purple in the panel), each ending where the other starts. Alex picked C of three drafts (2026-12-24); A and B
   // stay in tools/icon-drafts/.
   practice: tile(`

@@ -8,6 +8,7 @@
 window.__ENKERLI_SHELL__ = true;
 import { startPage } from "../../../apps/fieldwork/page.mjs";
 import { createShell, b64ToBytes, bytesToB64, voiceMessages, libraryFileFor, presetFileFor } from "./shell.mjs";
+import { shellLibrary } from "../../../packages/ui/handoff.js";
 import sample from "../../../packages/fieldwork/examples/vsco-solo-violin.study.json";
 
 const bridge = (window.__ENKERLI__ ??= {});
@@ -39,6 +40,8 @@ const page = startPage({
   canProbe: false,
   openFiles(fn) { onFile = fn; shell.send("enkerliOpenFile", { patterns: SOUNDS }); },
   keepInLibrary: (item) => librarySave(libraryFileFor(item), item),
+  // Continue with… keeps a copy in the suite library for the other piece (packages/ui/handoff.js)
+  handoffs: shellLibrary(shell.ask),
   lab: {
     // work.js, bundled into this page by WebUI/build.mjs: a worker from its text (no files beside the page here)
     worker() {
@@ -65,6 +68,7 @@ shell.on("fieldworkSession", async (p) => {
   if (typeof p.study === "string" && p.study) { try { opened = await page.openStudy(JSON.parse(p.study)); } catch { opened = false; } }
   if (!opened && !page.study()) await page.openSample();
   if (p.settings) page.setSettings(p.settings);
+  page.checkArrivals();   // what another piece left for Fieldwork in the suite library
 });
 shell.send("fieldworkHello");
 // a shell that never answers (an older build): the sample study, so the first screen still plays

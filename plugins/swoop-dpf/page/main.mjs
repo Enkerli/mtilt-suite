@@ -5,6 +5,7 @@
 // lead, takes are saved through the shell's dialog, and the session comes back with the host's project. Swoop MIDI,
 // the MIDI-effect version, says so in its answer to swoopHello (midiOnly): the page then shows no sound of its own.
 import { startPage } from "../../../apps/swoop/page.mjs";
+import { shellLibrary } from "../../../packages/ui/handoff.js";
 import { createShell, soundMessages, outMessage, b64ToBytes, bytesToB64 } from "./shell.mjs";
 
 const bridge = (window.__ENKERLI__ ??= {});
@@ -18,6 +19,8 @@ shell.on("fileOpened", (p) => {
 });
 
 const page = startPage({
+  // Continue with… keeps a copy in the suite library for the other piece (packages/ui/handoff.js)
+  handoffs: shellLibrary(shell.ask),
   async connect(part) {
     return { post: (m) => { for (const [id, payload] of soundMessages(part, m)) shell.send(id, payload); } };
   },
@@ -35,5 +38,9 @@ window.__SWOOP_PAGE__ = page;
 // the chords held on the plugin's MIDI input
 shell.on("swoopHeard", (p) => page.heard({ mask: p.mask | 0, bass: p.bass | 0 }));
 // what the host kept with its project
-shell.on("swoopSession", (p) => { if (p.midiOnly) page.midiOnly(true); if (p.session) page.restore(p.session); });
+shell.on("swoopSession", (p) => {
+  if (p.midiOnly) page.midiOnly(true);
+  if (p.session) page.restore(p.session);
+  page.checkArrivals();   // what another piece left for Swoop in the suite library
+});
 shell.send("swoopHello");

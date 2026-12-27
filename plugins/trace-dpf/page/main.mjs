@@ -4,6 +4,7 @@
 // again when the page opens, and "Keep as a take", which puts the line (MPE MIDI, the recording, the curve) in the
 // suite's takes.
 import { startPage } from "../../../apps/trace/page.mjs";
+import { shellLibrary } from "../../../packages/ui/handoff.js";
 import { createShell, b64ToBytes, bytesToB64, takeCollector } from "./shell.mjs";
 
 // The frame (packages/ui/components/plugin-frame.js) learns it is in a shell from this flag, set before startPage
@@ -32,6 +33,8 @@ shell.on("traceTake", (p) => {
 const nextTake = () => new Promise((ok) => { takeWaiter = ok; });
 
 const page = startPage({
+  // Continue with… keeps a copy in the suite library for the other piece (packages/ui/handoff.js)
+  handoffs: shellLibrary(shell.ask),
   save(name, data) {
     const bytes = typeof data === "string" ? new TextEncoder().encode(data) : data;
     shell.send("enkerliSaveFile", { name, b64: bytesToB64(bytes) });

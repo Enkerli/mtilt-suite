@@ -9,11 +9,17 @@ const root = join(import.meta.dirname, "../../..");
 const sent = [];
 let page = null;
 const wire = () => sent.map((s) => JSON.parse(s.slice(8)));
+// The shell's answer to the page's look for copies other pieces left in the library (packages/ui/handoff.js,
+// asked once the session is in): none here, unless a test says otherwise.
+const answerHandoffs = (s) => {
+  const m = JSON.parse(s.slice(8));
+  if (m.id === "enkerliLibraryList" && m.payload?.formats?.includes("mtilt-handoff")) setTimeout(() => window.__ENKERLI__.receive("enkerliLibrary", { dir: "/lib", items: [] }), 0);
+};
 
 beforeAll(async () => {
   const html = readFileSync(join(root, "apps/menagerie/index.html"), "utf8");
   document.body.innerHTML = html.slice(html.indexOf("<body>") + 6, html.indexOf("</body>")).replace(/<script[\s\S]*?<\/script>/g, "");
-  window.__ENKERLI__ = { post: (s) => sent.push(s) };
+  window.__ENKERLI__ = { post: (s) => { sent.push(s); answerHandoffs(s); } };
   await import("./main.mjs");
   page = window.__MENAGERIE_PAGE__;
 });
@@ -203,20 +209,25 @@ describe("Menagerie as a plugin to play", () => {
     expect(document.querySelector('img[src*="menagerie.svg"]')).toBeNull();
     expect(document.querySelector(".mtf-icon svg")).not.toBeNull();
   });
-  it("hands this sound to Fieldwork's sound lab as a file in the plugin", () => {
+  it("keeps a copy of this sound in the suite library for Fieldwork's sound lab (decision 16)", async () => {
     sent.length = 0;
     document.getElementById("toLab").click();
-    const m = wire().find((x) => x.id === "enkerliSaveFile");
-    expect(m.payload.name).toMatch(/\.preset\.json$/);
-    const p = JSON.parse(atob(m.payload.b64));
+    await new Promise((r) => setTimeout(r, 0));
+    const m = wire().find((x) => x.id === "enkerliLibrarySave");
+    const item = JSON.parse(m.payload.text);
+    expect(item).toMatchObject({ format: "mtilt-handoff", app: "menagerie", facets: { handoffTo: "fieldwork", carries: "menagerie-preset" } });
+    expect(item.payload.filename).toMatch(/\.preset\.json$/);
+    const p = JSON.parse(item.payload.text);
     expect(p.format).toBe("menagerie-preset");
     expect(p.name).toBe(document.getElementById("soundName").textContent);
-    expect(foot()).toMatch(/open it in Fieldwork$/);
+    window.__ENKERLI__.receive("enkerliLibrarySaved", { file: m.payload.file, ok: true });
+    await new Promise((r) => setTimeout(r, 10));
+    expect(foot()).toMatch(/Fieldwork offers it when it next opens$/);
   });
   it("lists Continue with… in the plugin's words, Vane greyed out with the reason", () => {
     document.querySelector(".mtf-cont > button").click();
     const items = [...document.querySelectorAll(".mtf-menu button")];
-    expect(items.map((b) => b.querySelector("span").textContent)).toEqual(["Save for Fieldwork's sound lab…", "Export sound file…", "Play this sound in Vane"]);
+    expect(items.map((b) => b.querySelector("span").textContent)).toEqual(["Keep for Fieldwork's sound lab", "Export sound file…", "Play this sound in Vane"]);
     expect(items.map((b) => b.disabled)).toEqual([false, false, true]);
     expect(items[2].textContent).toMatch(/Not yet/);
     document.querySelector(".mtf-cont > button").click();

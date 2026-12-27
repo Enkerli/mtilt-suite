@@ -29,7 +29,7 @@ import { readSmf, thinTake, TakeCursor } from "../../packages/menagerie/src/take
 import { mountPluginFrame } from "../../packages/ui/components/plugin-frame.js";
 import { createPresetBrowser } from "../../packages/ui/components/preset-browser.js";
 import { ICONS } from "../../packages/ui/components/frame-assets.js";
-import { offer, receive, PIECES } from "../../packages/ui/handoff.js";
+import { offer, receive, arrivals, PIECES } from "../../packages/ui/handoff.js";
 import { recognize, refusal } from "./recognize.mjs";
 import { TAKES } from "./takes.js";
 
@@ -726,12 +726,12 @@ const saveFile = (name, _mime, data) => env.saveText(name, typeof data === "stri
 function offerToLab() {
   const p = JSON.parse(presetText());
   return offer("fieldwork", { from: "menagerie", kind: "menagerie-preset", name: p.name, detail: `${engineName(p.engine)} · ${p.route === "open" ? "open" : "private"}`,
-    filename: fileName(p.name), mime: "application/json", text: JSON.stringify(p, null, 2) }, { saveFile, shell: inShellNow() });
+    filename: fileName(p.name), mime: "application/json", text: JSON.stringify(p, null, 2) }, { saveFile, shell: inShellNow(), library: env.handoffs ?? null });
 }
-function toLab() { const r = offerToLab(); tell(r.text); return r; }
+async function toLab() { const r = await offerToLab(); tell(r.text); return r; }
 $("toLab").onclick = toLab;
-function studyToFieldwork(text, name) {
-  const r = offer("fieldwork", { from: "menagerie", kind: "fieldwork-study", name: name.replace(/\.json$/i, ""), filename: name, mime: "application/json", text }, { saveFile, shell: inShellNow() });
+async function studyToFieldwork(text, name) {
+  const r = await offer("fieldwork", { from: "menagerie", kind: "fieldwork-study", name: name.replace(/\.json$/i, ""), filename: name, mime: "application/json", text }, { saveFile, shell: inShellNow(), library: env.handoffs ?? null });
   tell(r.text);
 }
 function openFieldwork() {
@@ -917,7 +917,8 @@ export function startPage(what = {}) {
   }
   frame.setContinue([
     { label: "Make new sounds in Fieldwork's sound lab", note: "Opens a copy of this sound there to breed from; it stays here too",
-      shellLabel: "Save for Fieldwork's sound lab…", shellNote: "Saves this sound as a file to open in Fieldwork", run: offerToLab },
+      shellLabel: env.handoffs ? "Keep for Fieldwork's sound lab" : "Save for Fieldwork's sound lab…",
+      shellNote: env.handoffs ? "Kept in the suite library; Fieldwork offers it when it next opens" : "Saves this sound as a file to open in Fieldwork", run: offerToLab },
     { label: "Export sound file", note: "A .preset.json file for elsewhere", shellLabel: "Export sound file…", run: exportFile },
     { label: "Play this sound in Vane", unavailable: "Not yet: Vane plays Menagerie's engines and their own presets, not kept sounds" },
   ]);
@@ -937,6 +938,8 @@ export function startPage(what = {}) {
   if (got) arrive(got);
   return {
     load: (preset) => load(makePreset(preset), { record: false }),
+    /** In a plugin or an app, once its session is in: offer what another piece left for Menagerie in the suite library. */
+    checkArrivals: () => arrivals("menagerie", { library: env.handoffs ?? null, frame, take: arrive }),
     /** The controller's settings and the tuning the session kept (the sound already plays them). */
     rig(r) { rig = normalizeRig(r); showRig(); },
     tuning(t) {

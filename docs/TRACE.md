@@ -374,7 +374,8 @@ plugin in the suite's frame, the same on the site, in the plug-in and in the app
   result. **Export** (MIDI, CSV, JSON, SVG, *Keep as a take* in the plug-in) and *Continue with…* (*Play this line
   in Menagerie*, *Practise these bars in Practice*, as MPE MIDI) use the range chosen in the strip: the whole
   line, or the selection cut to start at 0 s. Each confirms in the frame's foot with the file and its kind; in
-  the plug-in, *Continue with…* saves a file to open in the other piece.
+  the plug-in, *Continue with…* keeps a copy in the suite library, which the other piece offers when it next opens
+  (docs/UX_MODEL.md, "Carrying a thing to another piece").
 
 Tests: apps/trace/page.test.js (the audit's release test by keys and taps), apps/trace/editor.test.js,
 plugins/trace-dpf/page/page.test.mjs (the page in the plug-in).
