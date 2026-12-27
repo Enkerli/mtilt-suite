@@ -65,6 +65,10 @@
       "types": "./components/meter.d.ts",
       "default": "./components/meter.js"
     },
+    "./ribbons": {
+      "types": "./components/ribbons.d.ts",
+      "default": "./components/ribbons.js"
+    },
     "./slider": {
       "types": "./components/slider.d.ts",
       "default": "./components/slider.js"
