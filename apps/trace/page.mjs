@@ -38,6 +38,7 @@ export { noteName };
 
 const CONTEXT = 0.3;           // seconds of context either side of a previewed passage
 const STEP = 0.01, BIG_STEP = 0.1; // the cursor's steps, in seconds
+const HEAR = ["sound", "trace", "both"]; // what Play sounds: the recording, the trace, or both
 
 export function startPage(env) {
   const $ = (id) => document.getElementById(id);
@@ -53,7 +54,10 @@ export function startPage(env) {
   let view = { t0: 0, t1: 1 };
   let cursor = 0, sel = null, tapStart = null;
   let hints = [], undoStack = [], fixKind = null, proposal = null, busy = false;
+  // what Play sounds opens on what the musicker chose last (this browser's or the plug-in's memory; the host's
+  // project, when it kept one, wins: see setHear below)
   let what = "both", span = "whole", looping = false, compare = "after";
+  try { const w = globalThis.localStorage?.getItem("trace.hear"); if (HEAR.includes(w)) what = w; } catch { /* no storage: both */ }
   let reference = { kind: "grid", midi: null };
   let ctx = null, playing = [], playhead = { start: 0, from: 0, len: 0, loop: false, offset: 0, on: false };
   let lastPlay = null;
@@ -201,7 +205,7 @@ export function startPage(env) {
   }
 
   // what the host keeps with its project: the curve, and the settings learned from fixes
-  function rememberNow() { if (curve) env.remember?.({ name: audio?.name ?? lineName ?? "kept take", preset: $("preset").value, curve: toJson(curve, { source: audio?.name }), profile }); }
+  function rememberNow() { if (curve) env.remember?.({ name: audio?.name ?? lineName ?? "kept take", preset: $("preset").value, hear: what, curve: toJson(curve, { source: audio?.name }), profile }); }
 
   // A curve the host kept with its project (no audio: drawing, reading and saving only).
   function showCurve(json, name = "kept take") {
@@ -372,7 +376,16 @@ export function startPage(env) {
     $("rangeText").textContent = curve || audio ? `${span === "selection" ? "Selection" : "Whole line"} · ${spanWords(a, b)}` : "";
     $("outScope").textContent = span === "selection" ? `(the selection, ${spanWords(a, b)})` : "(the whole line)";
   }
-  for (const b of $("what").querySelectorAll("[role=radio]")) b.onclick = () => { what = b.dataset.what; setRadio("what", "what", what); };
+  /** Choose what Play sounds; a musicker's choice (keep) is remembered here and with the host's project. */
+  function setHear(v, { keep = true } = {}) {
+    if (!HEAR.includes(v)) return;
+    what = v; setRadio("what", "what", what);
+    if (!keep) return;
+    try { globalThis.localStorage?.setItem("trace.hear", v); } catch { /* private mode: kept for now only */ }
+    rememberNow();
+  }
+  setRadio("what", "what", what);
+  for (const b of $("what").querySelectorAll("[role=radio]")) b.onclick = () => setHear(b.dataset.what);
   for (const b of $("span").querySelectorAll("[role=radio]")) b.onclick = () => {
     if (b.dataset.span === "selection" && !sel) { frame.say("Choose a passage first: a phrase, a start and end, or two taps on the curve."); return; }
     setSpan(b.dataset.span); setContinue();
@@ -391,7 +404,7 @@ export function startPage(env) {
   $("loop").onclick = () => { looping = !looping; $("loop").setAttribute("aria-pressed", String(looping)); };
   $("play").onclick = () => { const [a, b] = playRange(); play({ which: what, from: a, to: b, loop: looping }); };
   $("stop").onclick = () => { stop(); frame.say("Stopped."); };
-  $("hearBoth").onclick = () => { what = "both"; setRadio("what", "what", "both"); setSpan("whole"); setContinue(); play({ which: "both", from: 0, to: total(), loop: false }); };
+  $("hearBoth").onclick = () => { setHear("both"); setSpan("whole"); setContinue(); play({ which: "both", from: 0, to: total(), loop: false }); };
 
   // ── the view ──
   const canvas = $("curve");
@@ -868,6 +881,9 @@ export function startPage(env) {
     frame,
     showCurve,
     setProfile(p) { profile = p; $("useProfile").checked = !!p; showSettings(); },
+    /** What Play sounds ("sound", "trace" or "both"), as the host's project kept it. */
+    setHear(v) { setHear(v, { keep: false }); },
+    get hear() { return what; },
     openAudio: (a) => useAudio(a, null, "The track", "track"),
     /** The shell's word on the plug-in's recording: how long it is (0: none yet). */
     setTrackSeconds(s) { trackSeconds = s || 0; showStatus(); },

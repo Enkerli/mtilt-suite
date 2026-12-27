@@ -68,4 +68,13 @@ describe("Trace's page in the plugin", () => {
     expect(wire().at(-1)).toMatchObject({ id: "enkerliSaveFile", payload: { name: "track.trace.csv" } });
     expect(document.querySelector(".mtf-msg").textContent).toMatch(/^track\.trace\.csv · CSV, sampled values \(whole line, 2\.0 s\) · choose where to keep it in the save dialog$/);
   });
+  it("keeps what Play sounds with the host's project, and opens on what the project kept", () => {
+    const kept = () => JSON.parse(wire().filter((m) => m.id === "traceRemember").at(-1).payload.state);
+    expect(kept().hear).toBe("both");
+    $("what").querySelector('[data-what="trace"]').click();
+    expect(kept().hear).toBe("trace");
+    expect(kept().curve).toBeTruthy();
+    window.__ENKERLI__.receive("traceSession", { curve: JSON.stringify({ hear: "sound" }), takeSeconds: 0 });
+    expect($("what").querySelector('[aria-checked="true"]').dataset.what).toBe("sound");
+  });
 });

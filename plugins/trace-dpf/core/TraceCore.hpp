@@ -6,7 +6,7 @@
  * last traced curve with the host's project, and does what a page can't do for itself:
  *
  *   the session             traceHello                         → traceSession { curve, takeSeconds }
- *   keeping the curve       traceRemember { state }            (the page's JSON: name, preset, curve)
+ *   keeping the curve       traceRemember { state }            (the page's JSON: name, preset, hear, curve)
  *   listening to the track  traceListen { on: true }           starts recording what reaches the plug-in
  *                           traceListen { on: false }          stops, then → traceTake (as below)
  *                           traceSendTake                      the last recording again → traceTake

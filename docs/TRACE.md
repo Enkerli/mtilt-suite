@@ -342,7 +342,8 @@ plugin in the suite's frame, the same on the site, in the plug-in and in the app
   *Continue with…*. **Status row**: on the site *Input · the file or test line*, *Output · this browser*; in the
   plug-in *Input · the track* (with how many seconds it holds), *Output · passes audio through*, *Clock · host*.
 - **After a trace**: "3 phrases · from D4 to A5" with *Hear both* and *Review phrases*; then a playback strip
-  (*Recording / Trace / Both*, *Whole line / Selection*, *Loop*, *Play*, *Stop*, the range in seconds); the curve;
+  (*Recording / Trace / Both*, which opens on what the musicker chose last, kept in the browser and, in the
+  plug-in, with the host's project; *Whole line / Selection*, *Loop*, *Play*, *Stop*, the range in seconds); the curve;
   the **phrases** (number, start, end, length, span: Up and Down select one as the passage without correcting
   anything, Enter plays it); and **Correct a passage**.
 - **Choosing a passage without dragging**: the curve's cursor owns its focus. Left and Right move it 10 ms

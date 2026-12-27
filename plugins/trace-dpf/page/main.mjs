@@ -55,7 +55,7 @@ for (const [id, text] of [["saveCsv", "Export CSV…"], ["saveJson", "Export JSO
 // The session: the curve the host kept with its project, and a recording still in the plug-in's memory.
 shell.on("traceSession", async (p) => {
   page.setTrackSeconds(p.takeSeconds || 0); // the status row: how much of the track the plug-in holds
-  if (typeof p.curve === "string" && p.curve) { try { const s = JSON.parse(p.curve); if (s.profile) page.setProfile(s.profile); } catch { /* */ } }
+  if (typeof p.curve === "string" && p.curve) { try { const s = JSON.parse(p.curve); if (s.profile) page.setProfile(s.profile); if (s.hear) page.setHear(s.hear); } catch { /* */ } }
   if (p.takeSeconds > 0) {
     const got = nextTake();
     shell.send("traceSendTake");
