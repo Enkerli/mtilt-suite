@@ -85,6 +85,10 @@ function start() {
   starting ??= (async () => {
     port = await env.connect((m) => {
       if (m.t !== undefined) { $("morphT").value = m.t; showT(); }
+      // the host's parameters, moved in the host (the plugin): Macro 1–4, Drift, Level
+      if (m.macro) hostMacro(m.macro.index, m.macro.u);
+      if (m.hostDrift !== undefined) showDrift(m.hostDrift);
+      if (m.level !== undefined) showLevel(m.level);
       if (m.params) {
         load(makePreset({ engine: current.engine, params: m.params, name: `${baseName(current.name)} (wandered)`, ...inherit([current]), assets: current.assets, play: current.play, lineage: { op: "drifted", parents: [current.id] } }));
         tell(`Took where it wandered: ${current.name} · a sound, not saved yet`, [{ label: "Save sound", run: keepCurrent }, { label: "Undo", run: undo }]);
@@ -92,6 +96,7 @@ function start() {
     });
     $("start").textContent = "Sound on"; $("start").disabled = true;
     post({ rig });
+    post({ level: level() });
     post({ tuning: { name: tuning.pitches ? tuning.name : "", pitches: tuning.pitches, followMts } });
     send();
     if (env.midi) connectMidi();
@@ -102,6 +107,17 @@ function start() {
 const post = (m) => port?.post(m);
 function send(extra = {}) { post({ preset: current, drift: $("drift").checked ? driftOpts() : null, ...extra }); }
 const driftOpts = () => ({ width: Number($("driftWidth").value), rate: Number($("driftRate").value) });
+function showDrift(opts) {
+  $("drift").checked = Boolean(opts);
+  if (opts) { $("driftWidth").value = opts.width; $("driftRate").value = opts.rate; }
+}
+// the output's level, in dB after the sound's own trim (the host's Level parameter in the plugin; −60 is silence)
+const level = () => Number($("level").value);
+function showLevel(db) {
+  $("level").value = String(db);
+  const words = db <= -60 ? "silent" : `${db > 0 ? "+" : ""}${Number(db).toFixed(1)} dB`;
+  $("levelOut").textContent = words; $("level").setAttribute("aria-valuetext", words);
+}
 const midi = (d) => post({ midi: d });
 const baseName = (n) => String(n).replace(/ \((wandered|edited)\)$/, "");
 const engineName = (id) => { try { return getEngine(id).name; } catch { return "unknown engine"; } };
@@ -247,11 +263,13 @@ function arcPath(u) {
 const dialSvg = (u) => `<svg viewBox="0 0 44 44"><path class="well" d="${arcPath(1)}"/><path class="arc" d="${arcPath(u)}"/></svg>`;
 function drawMacros() {
   const e = getEngine(current.engine), p = fill(e, current.params);
-  $("macros").innerHTML = mainControls(e.id).map((q) => {
+  // knob k is the host's Macro k (the plugin's parameters 2 to 5, after Morph)
+  $("macros").innerHTML = mainControls(e.id).map((q, k) => {
     const u = toUnit(q, p[q.id]), v = fmt(p[q.id]);
     return `<div class="mg-knob">
+      <span class="mg-macro-n" aria-hidden="true">Macro ${k + 1}</span>
       <div class="mg-dial" data-dial="${esc(q.id)}" aria-hidden="true">${dialSvg(u)}<span class="val">${esc(v)}</span></div>
-      <label for="mk-${esc(q.id)}">${esc(q.label)}</label>
+      <label for="mk-${esc(q.id)}">${esc(q.label)}<span class="sr-only">, macro ${k + 1}</span></label>
       <input type="range" id="mk-${esc(q.id)}" data-id="${esc(q.id)}" min="0" max="1" step="0.001" value="${u}" aria-valuetext="${esc(v)}">
       ${q.ends ? `<span class="ends" aria-hidden="true"><span>${esc(q.ends[0])}</span><span>${esc(q.ends[1])}</span></span>` : ""}</div>`;
   }).join("");
@@ -261,6 +279,16 @@ function paintDial(id, u, v) {
   if (!dial) return;
   dial.querySelector(".arc")?.setAttribute("d", arcPath(u));
   const val = dial.querySelector(".val"); if (val) val.textContent = fmt(v);
+}
+/** The host moved Macro k (the plugin has already changed the sound): the knob and the sound here follow, unsaved. */
+function hostMacro(k, u) {
+  const q = mainControls(current.engine)[k];
+  if (!q || plan) return;
+  const v = fromUnit(q, u);
+  current = { ...current, params: { ...current.params, [q.id]: v }, lineage: { op: "edited", parents: [chosen?.id ?? current.id] } };
+  for (const el of document.querySelectorAll(`[data-id="${q.id}"]`)) { if (el.tagName !== "SELECT") { el.value = String(toUnit(q, v)); el.setAttribute("aria-valuetext", fmt(v)); } }
+  paintDial(q.id, toUnit(q, v), v);
+  markUnsaved();
 }
 // a dial turns by dragging up and down (shift for fine steps), as the suite's knobs do; a double click goes back to
 // the engine's own value; the range input under it is what keys and screen readers use
@@ -544,6 +572,8 @@ const PHRASE = [0, 4, 7, 12, 7, 4, 0].map((d, i) => [{ t: i * 0.3, midi: [0x90, 
   .concat([{ t: 2.2, midi: [0x90, 48, 90] }, { t: 2.2, midi: [0x90, 64, 80] }, { t: 2.2, midi: [0x90, 67, 80] }, { t: 3.8, midi: [0x80, 48, 0] }, { t: 3.8, midi: [0x80, 64, 0] }, { t: 3.8, midi: [0x80, 67, 0] }]);
 $("phrase").onclick = async () => { await start(); post({ schedule: PHRASE }); };
 for (const id of ["drift", "driftWidth", "driftRate"]) $(id).onchange = () => post({ drift: $("drift").checked ? driftOpts() : null });
+$("level").oninput = () => { showLevel(level()); post({ level: level() }); };
+$("level").onchange = () => { if (!inShellNow()) store("menagerie.level", level()); };
 $("keepDrift").onclick = () => post({ report: true }); // the worklet answers with where the sound has wandered to
 
 // ── The tabs: one step away ─────────────────────────────────────────────────
@@ -802,7 +832,7 @@ async function arrive(got) {
 /**
  * Run the page. what: { connect, worker, saveText, pickFile, midi, library, last } to replace the browser's (see
  * `browser`). Returns what a shell needs to bring a session back, and what anything listing sounds needs:
- * load(preset), rig, tuning, tuningState, drift(opts | null), morph(plan, t), start, sounds(), choose(id),
+ * load(preset), rig, tuning, tuningState, drift(opts | null), level(db), morph(plan, t), start, sounds(), choose(id),
  * refreshLibrary(), current() and the frame.
  */
 export function startPage(what = {}) {
@@ -822,6 +852,7 @@ export function startPage(what = {}) {
     { label: "Save this sound for Vane", unavailable: "Not yet: Vane plays Menagerie's engines and their own presets, not saved sounds" },
   ]);
   drawKeys(); fillTakes(); fillTunings(); showRig(); tuningWords();
+  showLevel(frame.shell ? 0 : Number(stored("menagerie.level", 0)) || 0);
   globalThis.matchMedia?.("(max-width: 600px)")?.addEventListener?.("change", drawKeys);
   const last = unwrapPreset(env.last?.get?.());
   const e = getEngine(FIRST_SOUND.engine), firstId = soundId(e.id, FIRST_SOUND.preset);
@@ -845,10 +876,9 @@ export function startPage(what = {}) {
     },
     /** Which tuning plays (the plugin's menagerieTuningState). */
     tuningState(st) { mtsState = st; tuningWords(); },
-    drift(opts) {
-      $("drift").checked = Boolean(opts);
-      if (opts) { $("driftWidth").value = opts.width; $("driftRate").value = opts.rate; }
-    },
+    drift: showDrift,
+    /** The output level the session kept (dB). */
+    level: showLevel,
     async morph(p, t = 0) { showMorph(p, t); await start(); post({ plan, t }); },
     start,
     /** Every sound there is to choose: yours first, then the built-in ones ({ id, name, kind, engine, made, route, family }). */
