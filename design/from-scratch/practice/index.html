@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Practice · from-scratch layout · MTILT Suite</title>
+<link rel="stylesheet" href="../../../packages/ui/tokens/tokens.css">
+<link rel="stylesheet" href="../shared/proto.css">
+<style>
+  /* SPDX-License-Identifier: CC0-1.0 */
+  /* Practice, rebuilt around the turn: a ring you can read across the room says whose turn it is and where in
+     the bar you are, Start beside it; the line as a lane beside the ring; your surface under it; what you added,
+     listed. Settings stay in closed sections. */
+  .pr { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); grid-template-areas: "turn" "you" "lane" "heard" "set"; }
+  @media (min-width: 900px) { .pr { grid-template-columns: minmax(17rem, 22rem) minmax(0, 1fr); grid-template-areas: "turn lane" "turn you" "set heard"; align-items: start; } }
+  .pr-turn { grid-area: turn; display: grid; gap: 10px; justify-items: center; text-align: center; }
+  .pr-lane { grid-area: lane; } .pr-you { grid-area: you; } .pr-heard { grid-area: heard; } .pr-set { grid-area: set; display: grid; gap: 8px; }
+
+  .ring { position: relative; width: min(100%, 300px); aspect-ratio: 1; }
+  .ring svg { width: 100%; height: 100%; display: block; }
+  .ring .mid { position: absolute; inset: 22%; display: grid; place-content: center; gap: 2px; }
+  .ring .phase { font-size: clamp(1.4rem, 5vw, 2rem); font-weight: 800; line-height: 1.05; margin: 0; }
+  .ring .where { font: 600 var(--es-text-sm, .875rem) var(--es-font-mono, ui-monospace, monospace); color: var(--es-fg-2); margin: 0; }
+  .ring .beats { display: flex; gap: 6px; justify-content: center; margin-top: 4px; }
+  .ring .beats i { width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--es-border-strong); }
+  .ring .beats i.on { background: var(--es-fg); border-color: var(--es-fg); }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 12px; justify-content: center; font-size: var(--es-text-xs, .75rem); color: var(--es-fg-2); font-weight: 600; }
+  .legend span { display: inline-flex; gap: 5px; align-items: center; }
+  .legend span::before { content: ""; width: 14px; height: 6px; border-radius: 3px; background: var(--c); }
+  .legend span.dash::before { background: repeating-linear-gradient(90deg, var(--c) 0 4px, transparent 4px 6px); }
+  .tempo { display: inline-flex; align-items: center; gap: 4px; }
+  .tempo input { width: 4.5rem; text-align: center; }
+  .pr-start { min-width: 10rem; min-height: 56px !important; font-size: 1.1rem; }
+
+  .pr-lane canvas { display: block; width: 100%; height: clamp(160px, 26vh, 240px); }
+  .pr-you { --sf-lane-h: 64px; }
+  .pr-heard .list button { grid-template-columns: 1fr auto; }
+  .pr-heard .acts { display: flex; gap: 4px; }
+</style>
+</head>
+<body>
+<div class="fs pr">
+  <section class="card pr-turn" aria-labelledby="h-turn">
+    <h2 id="h-turn" class="sr-only">The turn</h2>
+    <div class="ring">
+      <svg id="pr-ring" viewBox="0 0 240 240" aria-hidden="true"></svg>
+      <div class="mid">
+        <p class="phase" id="pr-phase" aria-live="polite">Ready</p>
+        <p class="where" id="pr-where">Press Start</p>
+        <div class="beats" id="pr-beats" aria-hidden="true"></div>
+      </div>
+    </div>
+    <div class="legend" id="pr-legend"></div>
+    <button type="button" id="pr-start" class="primary pr-start">▶ Start</button>
+    <div class="row" style="justify-content:center">
+      <div class="tempo" role="group" aria-label="Tempo">
+        <button type="button" id="pr-slower" aria-label="Slower">−</button>
+        <label class="sr-only" for="pr-bpm">Beats per minute</label>
+        <input type="number" id="pr-bpm" min="40" max="200" value="92" inputmode="numeric">
+        <button type="button" id="pr-faster" aria-label="Faster">+</button>
+        <span class="note">BPM</span>
+      </div>
+      <label class="labelled"><input type="checkbox" id="pr-count" checked> Count in</label>
+    </div>
+  </section>
+
+  <section class="card pr-lane" aria-labelledby="h-lane">
+    <header><h2 id="h-lane">The line</h2><span class="note" id="pr-line-name"></span></header>
+    <canvas id="pr-canvas" role="img" aria-label="The line and your notes over the loop"></canvas>
+    <p class="note" style="margin-top:6px">Nothing is scored. Notes you play are kept as you played them, between the lines too.</p>
+  </section>
+
+  <section class="card pr-you" aria-labelledby="h-you">
+    <header><h2 id="h-you">Your part</h2><span class="note">Touch a lane, or press A S D F G H J</span></header>
+    <div id="pr-surface"></div>
+  </section>
+
+  <section class="card pr-heard" aria-labelledby="h-heard">
+    <header><h2 id="h-heard">Heard from you</h2><button type="button" id="pr-keep-all" disabled>Keep all</button></header>
+    <ul class="list" id="pr-heard"><li class="note" style="padding:6px 10px">What you play appears here, by bar and beat, after each time round.</li></ul>
+  </section>
+
+  <div class="pr-set">
+    <details class="sect"><summary>The line and the chords</summary><div>
+      <label class="labelled">Start from <select id="pr-starter"></select></label>
+      <label class="labelled">Or open a MIDI file <input type="file" accept=".mid,.midi,audio/midi" disabled></label>
+    </div></details>
+    <details class="sect"><summary>Guides</summary><div>
+      <label class="labelled"><input type="checkbox" id="pr-click" checked> Beat click</label>
+      <label class="labelled"><input type="checkbox" id="pr-scale" checked> Show the chord's scale on your lanes</label>
+    </div></details>
+    <details class="sect"><summary>Turns and announcements</summary><div>
+      <label class="labelled"><input type="checkbox" id="pr-announce" checked> Screen readers announce each turn</label>
+      <label class="labelled"><input type="checkbox" id="pr-speak"> The computer says each turn aloud</label>
+    </div></details>
+  </div>
+</div>
+<script type="module" src="./practice.js"></script>
+</body>
+</html>
