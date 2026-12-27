@@ -93,7 +93,12 @@ export function startPage(env = {}) {
       sound = port;
       env.level?.("lead", s.level);
       status();
-    })();
+    })().catch((err) => {
+      // Never silent about being silent: say it, drop what was waiting, and let the next touch try again.
+      console.error("Swoop's sound didn't start:", err);
+      pending = []; starting = null;
+      status("Swoop's sound couldn't start, so you won't hear anything yet. Touch a pad to try again, or reload the page. MIDI out still works.");
+    });
     return starting;
   }
   const sounding = () => !!sound;
