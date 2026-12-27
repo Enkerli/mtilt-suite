@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lab · MTILT Suite</title>
+<!-- SPDX-License-Identifier: CC0-1.0 -->
+<link rel="stylesheet" href="../../packages/ui/tokens/tokens.css">
+<style>
+  /* The Lab in the suite's frame (packages/ui/components/plugin-frame.js): paper & ink tokens, the frame's accent. */
+  body { margin: 0; line-height: 1.45; background: var(--es-bg); color: var(--es-fg); font-family: var(--es-font-sans, system-ui, sans-serif); }
+  h2 { font-size: 1.1rem; margin: 0 0 .5rem; }
+  h3 { font-size: 1rem; margin: 1rem 0 .4rem; }
+  .row { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin: .5rem 0; }
+  .note { font-size: var(--es-text-sm, .875rem); color: var(--es-fg-muted); }
+  input[type=text], input[type=url], input[type=number], select { font: inherit; min-height: 32px; padding: .2rem .5rem; border-radius: var(--es-radius-sm, 6px);
+    border: 1px solid var(--es-border-strong); background: var(--es-bg-raised); color: var(--es-fg); }
+  label { display: inline-flex; flex-wrap: wrap; gap: .35rem; align-items: center; }
+  /* the deck: the sound on the bench, a phrase to hear it with, the keys (the first screen) */
+  .deck { border: 1px solid var(--es-border); border-radius: var(--es-radius-lg, 12px); background: var(--es-bg-raised); padding: .75rem 1rem; margin: 0 0 .75rem; }
+  .deck-summary { margin: 0 0 .25rem; }
+  .transport { margin: .4rem 0; }
+  .route { display: inline-block; font: 600 var(--es-text-xs, .75rem)/1.6 var(--es-font-mono, monospace); text-transform: uppercase; letter-spacing: .06em;
+    border: 1px solid var(--es-border-strong); border-radius: 999px; padding: 0 .55rem; }
+  .route.open::before { content: "● "; }
+  .route.private::before { content: "◐ "; }
+  .keys { display: flex; flex-wrap: wrap; gap: 2px; margin: .5rem 0 .25rem; }
+  .keys button { min-width: 2rem; min-height: 4.2rem; padding: 0 0 .25rem; display: flex; align-items: flex-end; justify-content: center; font-size: .7rem;
+    border-radius: 0 0 var(--es-radius-sm, 6px) var(--es-radius-sm, 6px); border: 1px solid var(--es-border-strong); background: var(--es-bg); color: var(--es-fg); cursor: pointer; }
+  .keys button.black { background: var(--es-fg); color: var(--es-bg); min-height: 3rem; }
+  .keys button.down { background: var(--es-accent); color: var(--es-accent-fg); }
+  /* tabs: one step away */
+  [role=tablist] { display: flex; flex-wrap: wrap; gap: 4px; border-bottom: 1px solid var(--es-border); margin: 0 0 .75rem; }
+  [role=tab] { font: inherit; font-weight: 600; min-height: 44px; padding: 0 .9rem; border: 1px solid transparent; border-bottom: 0; border-radius: var(--es-radius-md, 8px) var(--es-radius-md, 8px) 0 0;
+    background: none; color: var(--es-fg-2); cursor: pointer; }
+  [role=tab][aria-selected=true] { background: var(--es-bg-raised); border-color: var(--es-border); color: var(--es-fg); box-shadow: inset 0 3px 0 var(--es-accent); }
+  [role=tabpanel] { padding: 0 .1rem 1rem; }
+  .controls { display: grid; grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr)); gap: .5rem 1rem; }
+  .controls label { display: grid; gap: .1rem; font-size: .9rem; }
+  .controls small { color: var(--es-fg-muted); }
+  canvas { width: 100%; height: 180px; border-radius: var(--es-radius-md, 8px); background: var(--es-bg-sunken); }
+  .words p { margin: .35rem 0; }
+  .words b { text-transform: capitalize; }
+  .try { color: var(--es-fg-2); font-size: .92rem; }
+  .stars { gap: .25rem; }
+  .stars .lbl { margin-right: .25rem; }
+  .stars button { min-width: 2.2rem; }
+  #drop { border: 2px dashed var(--es-border-strong); border-radius: var(--es-radius-lg, 12px); padding: 1rem; }
+  #drop.over { background: var(--es-bg-sunken); }
+  details { border: 1px solid var(--es-border); border-radius: var(--es-radius-md, 8px); padding: .4rem .75rem; margin: .6rem 0; }
+  summary { cursor: pointer; font-weight: 600; min-height: 32px; }
+  meter { width: 10rem; height: 1rem; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr)); gap: .75rem; margin: .5rem 0; }
+  .card { border: 1px solid var(--es-border); border-radius: var(--es-radius-md, 8px); padding: .6rem .7rem; background: var(--es-bg-raised); }
+  .card p { margin: .2rem 0; font-size: .9rem; }
+  .card .row { margin: .35rem 0 0; gap: .35rem; }
+  .card h4 { margin: 0; font-size: .95rem; overflow-wrap: anywhere; }
+  .morph { display: grid; grid-template-columns: auto 1fr; gap: .25rem .75rem; align-items: baseline; margin: .5rem 0; }
+  input[type=range] { width: min(24rem, 100%); }
+  .lab-parent { padding: .5rem .75rem; border-left: 4px solid var(--es-accent); background: var(--es-bg-sunken); border-radius: var(--es-radius-sm, 6px); }
+  kbd { font-family: var(--es-font-mono, monospace); border: 1px solid var(--es-border-strong); border-radius: .25rem; padding: 0 .3rem; font-size: .85em; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<div id="lab">
+  <!-- the bench: the sound being heard, a phrase to hear it with, the keys (the first screen) -->
+  <section class="deck" id="deck" aria-labelledby="h-deck">
+    <h2 id="h-deck" class="sr-only">The bench</h2>
+    <p class="deck-summary" id="summary">No sound on the bench yet. Make one from a recording, or open a Menagerie sound or a Fieldwork study.</p>
+    <div class="row transport mtf-transport" role="group" aria-label="Hear the sound on the bench">
+      <button id="hearPhrase" class="es-btn es-primary" disabled>▶ Hear a phrase</button>
+      <button id="stopAll" class="es-btn">■ Stop</button>
+      <button id="openSound" class="es-btn">Open a sound or a study…</button>
+      <input id="soundFile" type="file" accept=".json,application/json" aria-label="Open a Menagerie sound or a Fieldwork study" hidden>
+    </div>
+    <div class="keys" id="keys" role="group" aria-label="Keys, C3 to C5"></div>
+    <p class="note">Computer keys <kbd>A</kbd> to <kbd>K</kbd> play from C4 (<kbd>W E T Y U</kbd> the sharps, <kbd>Z</kbd>/<kbd>X</kbd> an octave down or up), or any MIDI keyboard.</p>
+  </section>
+
+  <div role="tablist" aria-label="Lab">
+    <button role="tab" id="tab-make" aria-controls="panel-make" aria-selected="true">From a recording</button>
+    <button role="tab" id="tab-breed" aria-controls="panel-breed" aria-selected="false" tabindex="-1">Breed a family</button>
+    <button role="tab" id="tab-morph" aria-controls="panel-morph" aria-selected="false" tabindex="-1">Morph pair</button>
+  </div>
+
+  <section role="tabpanel" id="panel-make" aria-labelledby="tab-make">
+    <p>New sounds from old ones, on Menagerie's engines. Everything made here is an ordinary Menagerie sound: play it in Menagerie, save it as a file or keep it in your library. A sound made from a private recording stays private.</p>
+    <p class="note">One note, held, works best. Every engine is tried; the closest four get longer to settle. What you bring stays private unless you say it is public domain or CC0 and why.</p>
+    <div class="row">
+      <input type="file" id="labAudio" accept="audio/*" aria-label="Choose a recording to make sounds from">
+      <button id="labChoose" class="es-btn" hidden>Choose a recording…</button>
+      <label>Note (MIDI number, empty to guess) <input type="number" id="labNote" min="0" max="127" style="width:6rem"></label>
+      <label>Effort <select id="labBudget"><option value="60">quick</option><option value="140" selected>good</option><option value="300">thorough</option></select></label>
+    </div>
+    <div class="row">
+      <label><input type="checkbox" id="labIsOpen"> This recording is public domain or CC0</label>
+      <label>Source <input type="text" id="labSrcName" placeholder="e.g. VSCO 2 CE"></label>
+      <label>Why I believe it <input type="text" id="labSrcEvidence" placeholder="e.g. its LICENSE says CC0 1.0"></label>
+      <span>Route: <span class="route private" id="labRoute">private</span></span>
+    </div>
+    <div class="row">
+      <button id="labMatch" class="es-btn es-primary">Make sounds from it</button>
+      <button id="labMatchStudy" class="es-btn" disabled>Match a Fieldwork study on the engines</button>
+      <button id="labCancel" class="es-btn" hidden>Stop matching</button>
+    </div>
+    <progress id="labProgress" max="1" value="0" hidden aria-label="Matching"></progress>
+    <p class="note" id="labMatchStatus" aria-live="polite"></p>
+    <div class="cards" id="labMatches" role="list" aria-label="Sounds made from the recording"></div>
+  </section>
+
+  <section role="tabpanel" id="panel-breed" aria-labelledby="tab-breed" hidden>
+    <p class="note">A family starts from one sound: the sound on the bench, a sound from Menagerie, or any card. Rate each member (one to five stars) and ask for the next generation: the ones you like most stay, the rest are their children.</p>
+    <p class="lab-parent" id="labParent">Parent: none yet.</p>
+    <div class="row">
+      <button id="labFromBench" class="es-btn" disabled>Start a family from the sound on the bench</button>
+      <button id="labFromParent" class="es-btn es-primary" hidden>Start a family from it</button>
+      <button id="labNextGen" class="es-btn" disabled>Next generation</button>
+      <button id="labKeepFamily" class="es-btn" disabled>Keep the family</button>
+    </div>
+    <p class="note" id="labFamilyStatus" aria-live="polite"></p>
+    <div class="cards" id="labFamily" role="list" aria-label="The family"></div>
+  </section>
+
+  <section role="tabpanel" id="panel-morph" aria-labelledby="tab-morph" hidden>
+    <p class="note">Two sounds, A and B. On one engine the pair is a glide; across engines it goes through a bridge, B's engine taught to sound like A. Hear it along the slider, then make the steps between them or keep any point as a sound of its own.</p>
+    <div class="morph">
+      <b>A</b><span id="labMorphA">Choose one</span>
+      <b>B</b><span id="labMorphB">Choose one</span>
+    </div>
+    <div class="row">
+      <button id="labMorphFromBench" class="es-btn" disabled>A: the sound on the bench</button>
+      <button id="labMorphToBench" class="es-btn" disabled>B: the sound on the bench</button>
+      <button id="labMorphBuild" class="es-btn es-primary" disabled>Build the pair</button>
+    </div>
+    <div class="row">
+      <label>From A to B <input type="range" id="labMorphT" min="0" max="1" step="0.01" value="0" disabled> <output id="labMorphOut">0%</output></label>
+      <button id="labMorphHold" class="es-btn" aria-pressed="false" disabled>Hold a chord</button>
+    </div>
+    <div class="row">
+      <button id="labMorphSteps" class="es-btn" disabled>Make the steps between them</button>
+      <button id="labMorphPoint" class="es-btn" disabled>Make a sound at this point</button>
+      <button id="labMorphStop" class="es-btn" disabled>Stop the morph</button>
+    </div>
+    <p class="note" id="labMorphStatus" aria-live="polite"></p>
+    <div class="cards" id="labMorphCards" role="list" aria-label="Sounds along the pair"></div>
+  </section>
+</div>
+<script type="module" src="app.js"></script>
+</body>
+</html>
