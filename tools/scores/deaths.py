@@ -1,0 +1,139 @@
+#!/usr/bin/env python3
+"""
+Death dates for the composers PDMX names that composers.py's list doesn't know, from Wikidata (CC0), so more
+of PDMX's public-domain scores can go into the open model under the same rule: the composer died in 1950 or
+earlier.
+
+    python tools/scores/deaths.py build/pdmx [out=build/scores/deaths.json] [min=2] [batch=40]
+
+Reads PDMX.csv, takes the scores extract.py would leave out for "no listed composer" (no licence conflict,
+not a duplicate arrangement), counts their composer names, and looks up every
+name given on at least `min` scores. A name is kept only when every person Wikidata has under that exact
+label, as a composer, songwriter or musician, has a date of death, and the latest one is 1950 or earlier:
+a name shared with anyone living, or with no date, stays out. Writes deaths.json for extract.py's
+deaths= option, and says how many scores the names it found would add. Every name found is written, kept or
+not, so that extract.py's originals=1 never takes a known musician's name on an "original" for the uploader's.
+
+Only the composer names are sent to Wikidata's public query service; nothing else leaves this computer.
+"""
+from __future__ import annotations
+
+import csv
+import json
+import sys
+import time
+import urllib.parse
+import urllib.request
+from collections import Counter
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from composers import CUTOFF, keep, normalize  # noqa: E402
+
+csv.field_size_limit(1 << 30)
+ENDPOINT = "https://query.wikidata.org/sparql"
+AGENT = "score-tools/0.1 (python urllib; one batch at a time)"
+# composer, songwriter, musician, pianist, organist, conductor, guitarist, singer, violinist
+OCCUPATIONS = ["Q36834", "Q753110", "Q639669", "Q486748", "Q765778", "Q158852", "Q855091", "Q177220", "Q1259917"]
+
+
+def yes(row: dict, key: str) -> bool:
+    return str(row.get(key, "")).strip().lower() in ("1", "true", "yes", "t")
+
+
+def candidates(table: Path) -> Counter:
+    """The composer names, as written, of the scores left out for no listed composer."""
+    names: Counter = Counter()
+    with open(table, newline="", encoding="utf-8") as f:
+        for row in csv.DictReader(f):
+            if yes(row, "license_conflict") or ("subset:no_license_conflict" in row and not yes(row, "subset:no_license_conflict")):
+                continue
+            if "subset:deduplicated" in row and not yes(row, "subset:deduplicated"):
+                continue
+            who = (row.get("composer_name") or "").strip()
+            if not who:
+                continue
+            ok, why = keep(row.get("title", ""), who, row.get("artist_name", ""), row.get("subtitle", ""))
+            if not ok and why == "no listed composer":
+                names[who] += 1
+    return names
+
+
+def query(labels: list[str]) -> list[dict]:
+    """People with one of these exact English labels and a musical occupation: [{label, person, death}]."""
+    values = " ".join(json.dumps(l) + "@en" for l in labels)
+    occ = " ".join(f"wd:{q}" for q in OCCUPATIONS)
+    sparql = f"""SELECT ?name ?p ?death WHERE {{
+  VALUES ?name {{ {values} }}
+  VALUES ?occ {{ {occ} }}
+  ?p rdfs:label ?name ; wdt:P31 wd:Q5 ; wdt:P106 ?occ .
+  OPTIONAL {{ ?p wdt:P570 ?death }}
+}}"""
+    url = ENDPOINT + "?" + urllib.parse.urlencode({"query": sparql, "format": "json"})
+    req = urllib.request.Request(url, headers={"User-Agent": AGENT, "Accept": "application/sparql-results+json"})
+    with urllib.request.urlopen(req, timeout=60) as r:
+        data = json.load(r)
+    out = []
+    for b in data["results"]["bindings"]:
+        death = b.get("death", {}).get("value", "")
+        out.append({"label": b["name"]["value"], "person": b["p"]["value"].rsplit("/", 1)[-1], "death": death[:5].lstrip("+")})
+    return out
+
+
+def decide(rows: list[dict]) -> dict[str, dict]:
+    """By label: kept only when every person under it has a death year, the latest 1950 or earlier."""
+    people: dict[str, dict[str, str]] = {}
+    for r in rows:
+        people.setdefault(r["label"], {})
+        # One person can come back once per occupation: keep their death, if any row has it.
+        people[r["label"]][r["person"]] = people[r["label"]].get(r["person"]) or r["death"]
+    out = {}
+    for label, who in people.items():
+        years = [int(d) for d in who.values() if d.lstrip("-").isdigit()]
+        undated = len(years) < len(who)
+        latest = max(years) if years else None
+        out[label] = {"died": latest if (latest is not None and not undated and latest <= CUTOFF) else None,
+                      "latest": latest, "people": sorted(who), "undated": undated}
+    return out
+
+
+def main() -> None:
+    args = [a for a in sys.argv[1:] if "=" not in a]
+    kv = dict(a.split("=", 1) for a in sys.argv[1:] if "=" in a)
+    root = Path(args[0] if args else "build/pdmx")
+    out = Path(kv.get("out", "build/scores/deaths.json"))
+    least, batch = int(kv.get("min", 2)), int(kv.get("batch", 40))
+    table = root / "PDMX.csv"
+    if not table.exists():
+        sys.exit(f"{table} isn't there: download PDMX.csv first (README.md).")
+    names = candidates(table)
+    asked = [n for n, c in names.most_common() if c >= least]
+    print(f"{sum(names.values())} scores name a composer the list doesn't know ({len(names)} names); looking up the {len(asked)} named on {least} or more.")
+    rows: list[dict] = []
+    for i in range(0, len(asked), batch):
+        part = asked[i:i + batch]
+        for attempt in range(3):
+            try:
+                rows += query(part)
+                break
+            except Exception as e:  # noqa: BLE001
+                if attempt == 2:
+                    print(f"  batch {i // batch + 1} failed: {e}")
+                time.sleep(5 * (attempt + 1))
+        print(f"  {min(i + batch, len(asked))}/{len(asked)} names asked", flush=True)
+        time.sleep(1)
+    found = decide(rows)
+    table_out = {normalize(label).strip(): {"name": label, **d} for label, d in found.items()}
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(table_out, ensure_ascii=False, indent=1) + "\n")
+    adds = sum(names[l] for l, d in found.items() if d["died"])
+    later = sum(1 for d in found.values() if d["latest"] and d["latest"] > CUTOFF)
+    undated = sum(1 for d in found.values() if d["undated"])
+    print(f"Wrote {out}: {sum(1 for d in found.values() if d['died'])} names who died by {CUTOFF}, adding {adds} scores.")
+    print(f"Left out: {later} names with someone who died after {CUTOFF}, {undated} with someone undated (perhaps living), "
+          f"{len(asked) - len(found)} not found under that exact name.")
+    print("Most scores added:", ", ".join(f"{d['name']} {names[d['name']]}" for d in sorted((d for d in table_out.values() if d['died']), key=lambda d: -names[d['name']])[:12]))
+
+
+if __name__ == "__main__":
+    main()
