@@ -14,7 +14,7 @@ import { createRangeSlider } from "../../../packages/ui/components/range-slider.
 let uid = 0;
 
 export function createRange(host, opts = {}) {
-  const s = { label: "Range", min: 0, max: 1, step: 0.01, values: [0, 1], names: ["Low", "High"], format: (v) => String(v), parse: (t) => Number(String(t).replace(",", ".")), onChange: null, ...opts };
+  const s = { label: "Range", min: 0, max: 1, step: 0.01, values: [0, 1], names: ["Low", "High"], stepWords: ["earlier", "later"], format: (v) => String(v), parse: (t) => Number(String(t).replace(",", ".")), onChange: null, ...opts };
   const id = `rng${++uid}`;
   const root = document.createElement("div");
   root.className = "rng";
@@ -35,7 +35,7 @@ export function createRange(host, opts = {}) {
     root.querySelector(`#${id}-l`).textContent = s.label;
     s.names.forEach((n, i) => { root.querySelector(`#${id}-n${i}`).textContent = n; });
     root.querySelectorAll(".es-range-thumb").forEach((t, i) => t.setAttribute("aria-label", `${s.label}, ${s.names[i].toLowerCase()}`));
-    root.querySelectorAll(".vs-step").forEach((b) => b.setAttribute("aria-label", `${s.names[b.dataset.i]} ${b.dataset.d < 0 ? "earlier" : "later"}`));
+    root.querySelectorAll(".vs-step").forEach((b) => b.setAttribute("aria-label", `${s.names[b.dataset.i]} ${b.dataset.d < 0 ? s.stepWords[0] : s.stepWords[1]}`));
     const longest = Math.max(...[s.min, s.max, ...s.values].map((v) => s.format(v).length));
     fields.forEach((f, i) => { f.style.width = `${longest + 0.5}ch`; if (document.activeElement !== f) f.value = s.format(s.values[i]); });
   }

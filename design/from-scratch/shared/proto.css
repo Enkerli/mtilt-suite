@@ -18,7 +18,8 @@
 :root[data-theme="dark"] .fs { --ink-breath: var(--es-dim-breath); --ink-expr: var(--es-dim-expr); --ink-pressure: var(--es-dim-pressure); --ink-slide: var(--es-dim-slide); --ink-bend: var(--es-dim-bend); --ink-vel: var(--es-dim-vel); }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .fs { --ink-breath: var(--es-dim-breath); --ink-expr: var(--es-dim-expr); --ink-pressure: var(--es-dim-pressure); --ink-slide: var(--es-dim-slide); --ink-bend: var(--es-dim-bend); --ink-vel: var(--es-dim-vel); } }
 .fs { --ctl-h: 32px; --step: 24px; }
-@media (pointer: coarse), (max-width: 860px) { .fs { --ctl-h: 44px; --step: 32px; } }
+/* steppers stay 24 px to the eye at every size, as on Vane, and take 44 px of hit area on touch (.vs-step::after) */
+@media (pointer: coarse), (max-width: 860px) { .fs { --ctl-h: 44px; } }
 
 /* ── type ───────────────────────────────────────────────────────────── */
 .eyebrow, .fs h2 { font-size: 11px; letter-spacing: .16em; text-transform: uppercase; font-weight: 600; color: var(--es-fg-muted); margin: 0; }
@@ -96,12 +97,12 @@ kbd { font: 600 12px var(--es-font-mono); border: 1px solid var(--es-border-stro
 @media (pointer: coarse), (max-width: 860px) { .vs { --track-h: 14px; --thumb: 24px; } }
 .vs-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px; min-height: var(--step); }
 .vs-label { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .08em; color: var(--es-fg-2); overflow-wrap: break-word; min-width: 0; }
-.vs-valwrap { display: inline-flex; align-items: center; gap: 4px; flex: none; }
+.vs-valwrap { display: inline-flex; align-items: center; gap: 2px; flex: none; }
 .vs-step { position: relative; display: inline-grid; place-items: center; width: var(--step); height: var(--step); padding: 0; flex: none;
-  border: 1px solid var(--es-border-strong); border-radius: 7px; background: var(--es-bg-raised); color: var(--es-fg-2); font: 500 15px/1 var(--es-font-sans); cursor: pointer; }
+  border: 1px solid var(--es-border-strong); border-radius: 6px; background: var(--es-bg-raised); color: var(--es-fg-2); font: 500 14px/1 var(--es-font-sans); cursor: pointer; }
 .vs-step:hover { background: var(--es-bg-sunken); color: var(--es-fg); }
 .vs-step::after { content: ""; position: absolute; inset: calc((44px - var(--step)) / -2); }
-.vs-val { box-sizing: content-box; min-height: 0; height: 22px; padding: 0 2px; border: 0; border-bottom: 1px dashed var(--es-fg-muted); border-radius: 0; background: transparent;
+.vs-val { box-sizing: content-box; min-height: 0; height: var(--step); line-height: var(--step); padding: 0 6px; border: 0; border-bottom: 1px dashed var(--es-fg-muted); border-radius: 6px 6px 0 0; background: transparent;
   text-align: right; font: 500 14px var(--es-font-mono); color: var(--es-fg); }
 .vs-val:hover, .vs-val:focus { background: var(--es-bg-sunken); }
 .vs-track { position: relative; height: var(--track-h); border-radius: 999px; background: var(--es-bg-sunken); box-shadow: inset 0 0 0 1px var(--es-border-strong); cursor: ew-resize; touch-action: none; margin: 10px calc(var(--thumb) / 2) 6px; }
@@ -122,7 +123,7 @@ kbd { font: 600 12px var(--es-font-mono); border: 1px solid var(--es-border-stro
 .rng { min-width: 0; }
 .rng-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 4px; }
 .rng-ends { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
-.rng-end { display: inline-flex; align-items: center; gap: 4px; }
+.rng-end { display: inline-flex; align-items: center; gap: 2px; }
 .rng-end > span { font-size: 12px; color: var(--es-fg-muted); margin-right: 4px; }
 .rng .es-range-track { margin: 24px 22px; }
 
