@@ -10,7 +10,7 @@
  * Real engines: the sound is packages/menagerie through apps/menagerie/worklet.js, played as MPE by the surface.
  */
 import { mountPluginFrame } from "../../../packages/ui/components/plugin-frame.js";
-import { createPitchGrid } from "../../../packages/ui/components/pitch-grid.js";
+import { createPitchGrid, minColumns } from "../../../packages/ui/components/pitch-grid.js";
 import { getEngine } from "../../../packages/menagerie/src/engines/index.js";
 import { makePreset } from "../../../packages/menagerie/src/preset.js";
 import { builtinSounds, mainControls, FAMILIES, familyOf, studyPreset } from "../../../packages/menagerie/src/sounds.js";
@@ -276,10 +276,17 @@ function markPads(host) {
 /** Two pad layouts, remembered per musicker: a square grid, chromatic rows a fourth apart (the first-open
  *  default, perhaps easier for someone new), and Exquis's default hex, a semitone along a row, a minor third
  *  up-left and a major third up-right. */
+// Pad layouts, on one rule: no layout skips a note between rows. Each row has at least as many pads as the step to
+// the next row (minColumns), so a narrow well keeps the columns and scrolls sideways inside itself instead.
+// Chromatic layouts give every semitone; scale layouts give every note of the set, one degree per pad, as a
+// ribbon lays out its targets. Pads stay 55 px or more.
 const PAD_LAYOUTS = {
-  square: { name: "Square, rows a fourth apart", grid: { layout: "square", rowStep: 5, colStep: 1 }, fill: 0.92 },
-  exquis: { name: "Exquis, rows in thirds", grid: { layout: "exquis", diagonals: [3, 4] }, fill: 0.95 },
+  square: { name: "Chromatic square", hint: "rows a fourth apart", grid: { layout: "square", rowStep: 5, colStep: 1 }, fill: 0.92 },
+  exquis: { name: "Exquis", hint: "a semitone across, thirds up", grid: { layout: "exquis", diagonals: [3, 4] }, fill: 0.95 },
+  scale: { name: "Scale square", hint: "the set's notes in order, rows three notes apart", grid: { layout: "square", rowStep: 3, colStep: 1 }, scale: true, fill: 0.92 },
+  scalehex: { name: "Scale hex", hint: "the set's notes in order, thirds of the set up", grid: { layout: "exquis", diagonals: [2, 3] }, scale: true, fill: 0.95 },
 };
+const MARGIN = 0.1, PAD_MIN = 55;
 let padLayout = (() => { try { return localStorage.getItem("mtilt.menagerie.padLayout"); } catch { return null; } })();
 if (!PAD_LAYOUTS[padLayout]) padLayout = "square";
 let controllerSeen = false;
@@ -301,18 +308,24 @@ function drawSurface() {
     const wide = host.clientWidth || Math.min(innerWidth - 60, 900);
     // ...and no pad under 55 px, so a pad outside the set (drawn at 80 %) keeps 44 px.
     const L = PAD_LAYOUTS[padLayout];
-    const cols = Math.max(3, Math.min(12, Math.round(wide / (wide < 600 ? 64 : 76)) - 1, Math.floor((L.fill * wide) / 55 - 1.2)));
-    const rows = 5;
-    createPitchGrid(host, { ...L.grid, rows, cols, baseMidi: 48, roles, cellSize: 64,
+    const need = minColumns(L.grid), fit = Math.min(12, Math.round(wide / (wide < 600 ? 64 : 76)), Math.floor((L.fill * wide) / PAD_MIN - 2 * MARGIN));
+    const cols = Math.max(need, fit), rows = 5;
+    host.innerHTML = '<div class="mz-padscroll"></div>';
+    const scroller = host.firstElementChild;
+    createPitchGrid(scroller, { ...L.grid, ...(L.scale ? { scale: set.pcs } : {}), rows, cols, baseMidi: 48, roles, cellSize: 64, margin: MARGIN,
       onTap: (cell) => { if (performance.now() - lastPointer < 400) return; handle({ type: "on", id: "pad-key", pitch: cell.midi, press: 0.6, timbre: 0.5 }); setTimeout(() => handle({ type: "off", id: "pad-key", pitch: cell.midi }), 400); } });
     padsWidth = wide;
     markPads(host);
-    host.insertAdjacentHTML("beforeend", `<div class="row mz-padbar"><fieldset class="seg" id="mz-padlayout"><legend>Pad layout</legend>${Object.entries(PAD_LAYOUTS).map(([id, l]) => `<label><input type="radio" name="padlayout" value="${id}"${id === padLayout ? " checked" : ""}>${l.name}</label>`).join("")}</fieldset><p class="note">${set.name} on ${PC_NAMES[set.tonic]}: its notes are full-size pads with their names, ${PC_NAMES[set.tonic]} filled; other notes are smaller, dashed and unnamed.</p></div>`);
+    // the fewest columns that skip nothing, at 55 px a pad: wider than the well, the pads scroll inside it
+    const minW = Math.ceil((PAD_MIN * (cols + 2 * MARGIN)) / L.fill), psvg = scroller.querySelector("svg");
+    psvg.style.minWidth = `${minW}px`;
+    if (minW > wide) psvg.style.touchAction = "pan-x"; // only a grid wider than its well lets a sideways swipe scroll it
+    host.insertAdjacentHTML("beforeend", `<div class="row mz-padbar"><fieldset class="seg" id="mz-padlayout"><legend>Pad layout</legend>${Object.entries(PAD_LAYOUTS).map(([id, l]) => `<label title="${l.hint}"><input type="radio" name="padlayout" value="${id}" aria-describedby="mz-padhint"${id === padLayout ? " checked" : ""}>${l.name}</label>`).join("")}</fieldset><p class="note" id="mz-padhint">${L.name}: ${L.hint}. ${L.scale ? `Every pad is a note of ${set.name.toLowerCase()} on ${PC_NAMES[set.tonic]}, ${PC_NAMES[set.tonic]} filled.` : `${set.name} on ${PC_NAMES[set.tonic]}: its notes are full-size pads with their names, ${PC_NAMES[set.tonic]} filled; other notes are smaller, dashed and unnamed.`}</p></div>`);
     host.querySelectorAll("#mz-padlayout input").forEach((r) => (r.onchange = () => {
       padLayout = r.value;
       try { localStorage.setItem("mtilt.menagerie.padLayout", padLayout); } catch { /* private mode */ }
       drawSurface();
-      frame.say(`Pad layout: ${PAD_LAYOUTS[padLayout].name}.`);
+      frame.say(`Pad layout: ${PAD_LAYOUTS[padLayout].name}, ${PAD_LAYOUTS[padLayout].hint}.`);
     }));
     const svg = host.querySelector("svg");
     svg.setAttribute("aria-label", `Pads, ${set.name} on ${PC_NAMES[set.tonic]} marked`);
