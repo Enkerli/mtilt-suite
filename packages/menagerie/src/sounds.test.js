@@ -35,3 +35,28 @@ describe("sounds, as a musicker chooses them", () => {
     expect(getEngine(FIRST_SOUND.engine).presets[FIRST_SOUND.preset]).toBeTruthy();
   });
 });
+
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { FAMILIES, familyOf, studyPreset } from "./sounds.js";
+
+describe("families and studies", () => {
+  it("puts Clair's sounds and Fieldwork studies in families of their own, kept sounds under Yours", () => {
+    expect(FAMILIES.slice(0, 3)).toEqual(["Yours", "Clair", "Fieldwork studies"]);
+    expect(familyOf({ engine: "clair", kind: "Keys" })).toBe("Clair");
+    expect(familyOf({ engine: "fm", kind: "Bell" })).toBe("Bell");
+    expect(familyOf({ engine: "fm", kind: "Bell", kept: true })).toBe("Yours");
+    expect(familyOf({ engine: "study", kept: true })).toBe("Fieldwork studies");
+    for (const s of builtinSounds()) expect(FAMILIES).toContain(familyOf(s));
+  });
+  it("makes a Fieldwork study a sound on the study engine, open as the study is", () => {
+    const study = JSON.parse(readFileSync(join(import.meta.dirname, "../../fieldwork/examples/clair-air-choir.study.json"), "utf8"));
+    const p = studyPreset(study);
+    expect(p).toMatchObject({ format: "menagerie-preset", engine: "study", name: study.name, route: "open" });
+    expect(p.assets.study).toBe(study);
+    expect(p.sources).toHaveLength(1);
+    expect(studyPreset({ envelope: "enkerli-library-item", format: "fieldwork-study", payload: study }).engine).toBe("study");
+    expect(() => studyPreset({ format: "fieldwork-study", zones: [] })).toThrow(/no notes/);
+    expect(() => studyPreset({ engine: "fm", params: {} })).toThrow(/isn't a Fieldwork study/);
+  });
+});
