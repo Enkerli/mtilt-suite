@@ -20,9 +20,28 @@ const ROLE_STYLE = {
   off: { fill: "var(--es-bg)", stroke: "var(--es-border)", width: 1, text: "var(--es-fg-muted)", glyph: "" },
 };
 
-/** Cell centers + pitches for a layout (pure — unit cell size). */
-export function layoutCells({ layout, rows, cols, baseMidi, rowStep, colStep }) {
+/** Cell centers + pitches for a layout (pure — unit cell size).
+ *
+ * "exquis": Exquis's default layout (Intuitive Instruments; as in apps/exquisite-fingerings/src/core/grid.js):
+ * hex pads, a semitone to the right, a minor third up-left and a major third up-right (`diagonals`, default
+ * [3, 4]), so every second row starts a fifth up. The bottom row is the long one; the rows above it alternate
+ * one pad shorter, offset half a pad. Isomorphic across every row.
+ * "hex" and "square": rows `rowStep` apart and columns `colStep` apart. ("hex" offsets every second row from
+ * the top, so its diagonals hold between one row pair only; use "exquis" for the Exquis layout.) */
+export function layoutCells({ layout, rows, cols, baseMidi, rowStep, colStep, diagonals = [3, 4] }) {
   const cells = [];
+  if (layout === "exquis") {
+    const [nw, ne] = diagonals;
+    for (let row = 0; row < rows; row++) {
+      const up = rows - 1 - row, odd = up % 2;
+      for (let col = 0; col < cols - odd; col++) {
+        const x = col + odd * 0.5;
+        const midi = baseMidi + Math.round(up * (nw + ne) / 2 + x * (ne - nw));
+        cells.push({ row, col, x, y: row * 0.866, midi, pc: ((midi % 12) + 12) % 12 });
+      }
+    }
+    return cells;
+  }
   for (let row = 0; row < rows; row++) {
     const rowLen = layout === "hex" ? cols - (row % 2) : cols;
     for (let col = 0; col < rowLen; col++) {
@@ -47,7 +66,8 @@ function hexPoints(cx, cy, r) {
 /**
  * @param {Element} el host element (emptied)
  * @param {object} [opts]
- * @param {"hex"|"square"} [opts.layout]
+ * @param {"hex"|"square"|"exquis"} [opts.layout] "exquis": Exquis's default (see layoutCells)
+ * @param {[number, number]} [opts.diagonals] "exquis" only: semitones up-left and up-right, default [3, 4]
  * @param {number} [opts.rows] @param {number} [opts.cols]
  * @param {number} [opts.baseMidi] bottom-left pitch
  * @param {number} [opts.rowStep] semitones per row up
@@ -115,10 +135,11 @@ export function createPitchGrid(el, opts = {}) {
       const on = state.highlight.has(cell.pc);
       const on2 = state.highlight2.has(cell.pc);
 
-      const shape = state.layout === "hex"
+      const hex = state.layout === "hex" || state.layout === "exquis";
+      const shape = hex
         ? document.createElementNS(SVG_NS, "polygon")
         : document.createElementNS(SVG_NS, "rect");
-      if (state.layout === "hex") {
+      if (hex) {
         shape.setAttribute("points", hexPoints(cx, cy, unit * 0.55));
       } else {
         shape.setAttribute("x", cx - unit * 0.46);

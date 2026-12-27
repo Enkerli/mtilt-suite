@@ -93,6 +93,23 @@ describe("pitch grid", () => {
     expect(at(2, 3).midi - base.midi).toBe(1); // East semitone
   });
 
+  it("exquis layout: E +1, NW +3, NE +4 from every row, rows a fifth apart every two", () => {
+    const cells = layoutCells({ layout: "exquis", rows: 5, cols: 6, baseMidi: 48 });
+    const at = (r, c) => cells.find((x) => x.row === r && x.col === c);
+    expect(cells.filter((c) => c.row === 4)).toHaveLength(6); // bottom row the long one
+    expect(cells.filter((c) => c.row === 3)).toHaveLength(5);
+    expect(at(4, 0).midi).toBe(48);
+    for (const c of cells) {
+      const right = cells.find((d) => d.row === c.row && Math.abs(d.x - (c.x + 1)) < 1e-9);
+      const ne = cells.find((d) => d.row === c.row - 1 && Math.abs(d.x - (c.x + 0.5)) < 1e-9);
+      const nw = cells.find((d) => d.row === c.row - 1 && Math.abs(d.x - (c.x - 0.5)) < 1e-9);
+      if (right) expect(right.midi - c.midi).toBe(1);
+      if (ne) expect(ne.midi - c.midi).toBe(4);
+      if (nw) expect(nw.midi - c.midi).toBe(3);
+    }
+    expect(at(2, 0).midi - at(4, 0).midi).toBe(7);
+  });
+
   it("square Q5 geometry: chromatic rows in fourths, 5×5 spans two octaves", () => {
     const cells = layoutCells({ layout: "square", rows: 5, cols: 5, baseMidi: 48, rowStep: 5, colStep: 1 });
     const at = (r, c) => cells.find((x) => x.row === r && x.col === c);
