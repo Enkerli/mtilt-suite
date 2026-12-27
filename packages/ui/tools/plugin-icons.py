@@ -38,17 +38,23 @@ def main(svg, plugin, name):
         Image.open(rounded).save(os.path.join(plugin, "Resources", "icon.png"))
         # Full-bleed: the tile's two rects (the paper and its border) become one square of paper.
         tiles = re.findall(r'\s*<rect x="16" y="16" width="992" height="992" rx="208"[^>]*/>', text)
-        if len(tiles) != 2:
-            raise SystemExit(f"{svg}: not the suite's tile (two rounded rects), cannot make it full-bleed")
+        # The suite's paper tile is two rects (the paper and its border); a dark tile (Swoop's) is one rect, filled
+        # with its own colour, which the full-bleed square takes.
+        if len(tiles) not in (1, 2):
+            raise SystemExit(f"{svg}: not a suite tile (one or two rounded rects), cannot make it full-bleed")
+        fill = "#f5f2eb"
+        if len(tiles) == 1:
+            m = re.search(r'fill="(#[0-9a-fA-F]{6})"', tiles[0])
+            fill = m.group(1) if m else fill
         square = text
         for t in tiles:
             square = square.replace(t, "", 1)
-        square = square.replace("1024\">", '1024">\n  <rect x="0" y="0" width="1024" height="1024" fill="#f5f2eb"/>', 1)
+        square = square.replace("1024\">", f'1024">\n  <rect x="0" y="0" width="1024" height="1024" fill="{fill}"/>', 1)
         flat_svg = os.path.join(tmp, "square.svg")
         open(flat_svg, "w", encoding="utf-8").write(square)
         flat = os.path.join(tmp, "square.png")
         render_icon.render(flat_svg, flat, 1024)
-        big = Image.new("RGB", (1024, 1024), PAPER)
+        big = Image.new("RGB", (1024, 1024), tuple(int(fill[i:i + 2], 16) for i in (1, 3, 5)))
         im = Image.open(flat).convert("RGBA")
         big.paste(im, (0, 0), im)
         cat = os.path.join(plugin, "apple", "Assets.xcassets", "AppIcon.appiconset")

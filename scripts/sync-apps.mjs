@@ -73,6 +73,10 @@ const MANIFEST = [
   // build.mjs writes one self-contained dist/index.html (the panel, the player's styles and MIDI reader, Web MIDI).
   { slug: "practice",         title: "Practice",             kind: "built-file",  script: join(ROOT, "apps", "practice", "build.mjs"),
     file: join(ROOT, "apps", "practice", "dist", "index.html") },
+  // Swoop: ribbons that follow a chord chart (docs/SWOOP.md), the same page its plugin embeds (plugins/swoop-dpf).
+  // build.mjs writes one self-contained dist/index.html (Menagerie's worklet inside it, Web MIDI out).
+  { slug: "swoop",            title: "Swoop",                kind: "built-file",  script: join(ROOT, "apps", "swoop", "build.mjs"),
+    file: join(ROOT, "apps", "swoop", "dist", "index.html") },
   // Fieldwork, Menagerie and Trace: plain ES-module pages that import the packages by relative path (the plugins
   // bundle the same page). "bundle" runs esbuild on each entry (the page, its AudioWorklet, its Worker) into the
   // app's folder, keeping file names so `new URL("./worklet.js", import.meta.url)` still finds them, and copies

@@ -210,6 +210,22 @@ ${dot(848, 390, 40, ACCENT.bend, INK, 16)}`),
 ${dot(540, 232, 40, RAISED)}
 ${dot(484, 792, 40, ACCENT.slide)}`),
 
+  // Swoop (2026-12-27) — three ribbons sweeping up, Alex's own drawing (Swoop 0.2's 44-pixel bar icon, scaled
+  // onto the suite's tile). Two versions, as he asked. The light one is Swoop's icon (Alex, 2026-12-27, E24): the
+  // suite's paper tile, his three hues deepened to hold ≥3:1 on paper, used for the app, the plugin, the site and
+  // the frame. The dark one is his, kept beside it: the ink tile and his three pastel hues (swoop-dark.svg).
+  swoop: tile(`
+  <path d="M 196 557 C 489 557 467 219 805 219" fill="none" stroke="#c4513b" stroke-width="90" stroke-linecap="round"/>
+  <path d="M 196 715 C 489 715 467 377 805 377" fill="none" stroke="#55861b" stroke-width="90" stroke-linecap="round"/>
+  <path d="M 196 873 C 489 873 467 535 805 535" fill="none" stroke="#6a5cd3" stroke-width="90" stroke-linecap="round"/>`),
+  "swoop-dark": `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <rect x="16" y="16" width="992" height="992" rx="208" fill="#202329"/>
+  <path d="M 196 557 C 489 557 467 219 805 219" fill="none" stroke="#ffc0ab" stroke-width="90" stroke-linecap="round"/>
+  <path d="M 196 715 C 489 715 467 377 805 377" fill="none" stroke="#dfff81" stroke-width="90" stroke-linecap="round"/>
+  <path d="M 196 873 C 489 873 467 535 805 535" fill="none" stroke="#ada6ff" stroke-width="90" stroke-linecap="round"/>
+</svg>
+`,
+
   // Style gallery — the palette itself.
   "style-gallery": tile(`
   <g stroke="${INK}" stroke-width="14">

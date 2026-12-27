@@ -22,6 +22,8 @@ export const PIECES = Object.freeze({
   fieldwork: { slug: "fieldwork", name: "Fieldwork", reads: ["audio", "fieldwork-study", "menagerie-preset"] },
   menagerie: { slug: "menagerie", name: "Menagerie", reads: ["midi", "menagerie-preset", "fieldwork-study"] },
   practice: { slug: "practice", name: "Practice", reads: ["midi"] },
+  // Swoop reads the chord markers of a MIDI file (ProgGenie's, GloriArp's) as its pads
+  swoop: { slug: "swoop", name: "Swoop", reads: ["midi"] },
 });
 
 /** True inside a plugin or a standalone app (the DPF shells give the page a bridge object). */
