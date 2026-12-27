@@ -1183,7 +1183,7 @@ svg > .es-pg-held + text { fill: var(--es-bg-raised); }
 @media (pointer: coarse) {
   .facet-row, .facet-group > summary, .row-open, .menu button, .fd, .sort-sel, .search-input, .chips-clear, .sg-item { min-height: 44px; }
   .row-open { display: flex; align-items: center; }
-  .lib .kebab, .fav-btn, .fchip button, .search-wrap .clr { width: 44px; height: 44px; opacity: 1; }
+  .lib .kebab, .lib.compact .kebab, .fav-btn, .fchip button, .search-wrap .clr { width: 44px; height: 44px; opacity: 1; }
   .lib .lib-row { padding-block: 4px; }
 }
 .lib.compact .chips-row { padding: 6px 2px; }
