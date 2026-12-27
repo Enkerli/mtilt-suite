@@ -18,8 +18,18 @@
   .pr { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); }
   .pr-left, .pr-right { display: contents; }
   @media (min-width: 900px) {
-    .pr { grid-template-columns: minmax(17rem, 22rem) minmax(0, 1fr); align-items: start; }
-    .pr-left, .pr-right { display: grid; gap: 12px; align-content: start; min-width: 0; }
+    /* the page fills the window down to the frame's foot: the turn card and your ribbons take what is left,
+       so neither column ends early and no empty band is left at the bottom */
+    .mtf-body { display: flex; flex-direction: column; }
+    .pr { flex: 1; grid-template-columns: minmax(17rem, 22rem) minmax(0, 1fr); align-items: stretch; }
+    .pr-left, .pr-right { display: grid; gap: 12px; min-width: 0; }
+    .pr-left { grid-template-rows: 1fr auto; }
+    .pr-right { grid-template-rows: auto 1fr auto; }
+    .pr-turn { align-content: center; }
+    .pr-you { display: flex; flex-direction: column; }
+    .pr-you #pr-surface { flex: 1; display: flex; flex-direction: column; }
+    .pr-you #pr-surface > * { flex: 1; }
+    .pr-you .rb-board { height: 100%; }
   }
   .pr-turn { display: grid; gap: 10px; justify-items: center; text-align: center; }
   .pr-set { display: grid; gap: 8px; }
