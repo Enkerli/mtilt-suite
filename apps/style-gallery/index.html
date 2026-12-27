@@ -12,9 +12,12 @@
 <link rel="stylesheet" href="../../packages/ui/fonts.css" />
 <link rel="stylesheet" href="../../packages/ui/tokens/components.css" />
 <!-- The leadsheet editor imports @enkerli/theory (bare specifier); this
-     bundler-less gallery resolves it to the built dist via an import map. -->
+     bundler-less gallery resolves it to the built dist via an import map.
+     The range slider needs one line of it, which theory-stand-in.js gives, so
+     everything but the leadsheet editor shows from a checkout with no build. -->
 <script type="importmap">
-{ "imports": { "@enkerli/theory": "../../packages/theory/dist/index.js" } }
+{ "imports": { "@enkerli/theory": "../../packages/theory/dist/index.js" },
+  "scopes": { "../../packages/ui/components/range-slider.js": { "@enkerli/theory": "./theory-stand-in.js" } } }
 </script>
 <style>
   body { margin: 0; padding: var(--es-space-6); display: grid; gap: var(--es-space-6);
@@ -33,7 +36,20 @@
              padding: 3px 10px 3px 5px; font-size: var(--es-text-sm);
              background: var(--es-bg-raised); }
   .pc-chip i { width: 16px; height: 16px; border-radius: 50%; display: inline-block; }
-  header { display: flex; justify-content: space-between; align-items: center; }
+  header { display: flex; flex-wrap: wrap; gap: var(--es-gap); justify-content: space-between; align-items: center; }
+  body { align-content: start; } /* a tall window leaves its spare height at the end, not between the parts */
+  body, main { min-width: 0; }
+  main { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--es-space-6); }
+  main > * { min-width: 0; overflow-wrap: break-word; }
+  @media (max-width: 600px) { body { padding: var(--es-space-3); } }
+  /* the shared controls, each in every state */
+  .note { color: var(--es-fg-muted); font-size: var(--es-text-sm); margin: 0 0 var(--es-space-3); }
+  .states { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr)); gap: 20px 28px; align-items: start; }
+  .states + h3, .row + h3 { margin-top: var(--es-space-6); }
+  h3 { font-size: 1rem; margin: 0 0 var(--es-space-1); }
+  .state { min-width: 0; }
+  .state > .es-eyebrow { margin-bottom: var(--es-space-2); }
+  #tab-panels { margin-top: var(--es-space-2); }
 </style>
 </head>
 <body class="es-app">
@@ -49,6 +65,43 @@
 </header>
 
 <main>
+
+<section class="es-panel" id="controls" aria-labelledby="controls-h">
+  <h2 id="controls-h">Shared controls</h2>
+  <p class="note" id="controls-said" role="status">Every state of each part. What you change is said here.</p>
+
+  <h3>Slider with steppers</h3>
+  <p class="note">Drag sideways, or type a value. Shift, or a vertical pull, is finer. Right-click or a long press: Reset to default.</p>
+  <div class="states" id="sliders"></div>
+
+  <h3>Range slider with steppers</h3>
+  <p class="note">Drag either end, or the band to move both. Each end has its own value and its own − and +.</p>
+  <div class="states" id="ranges"></div>
+
+  <h3>Segmented strip</h3>
+  <p class="note">Two to five choices of one setting. One Tab stop; the arrows choose.</p>
+  <div class="states" id="segs"></div>
+
+  <h3>Pill tabs</h3>
+  <p class="note">The sections of one panel. On a phone, the first set is the bar at the bottom of the window.</p>
+  <div class="states">
+    <div class="state"><div class="es-eyebrow">a bar on phones</div><div id="tabs-bar"></div>
+      <div id="tab-panels"><p id="tab-play">Play: what you touch.</p><p id="tab-shape">Shape: how it sounds.</p><p id="tab-keep">Keep: what you saved.</p></div></div>
+    <div class="state"><div class="es-eyebrow">pills everywhere, one tab off</div><div id="tabs-plain"></div></div>
+  </div>
+
+  <h3>Title pill</h3>
+  <p class="note">The thing that is open. The dot, in the piece’s accent, appears once it differs from what was saved.</p>
+  <div class="states" id="titles"></div>
+
+  <h3>Pill toggle</h3>
+  <p class="note">Ink when on, and the state is a word in its name.</p>
+  <div class="states" id="toggles"></div>
+
+  <h3>Dimension inks</h3>
+  <p class="note">For thin strokes and fills: 3:1 or better on a sunken track, in both themes.</p>
+  <div class="row" id="inks"></div>
+</section>
 
 <section class="es-panel">
   <h2>Surfaces &amp; ink</h2>
@@ -190,9 +243,14 @@
   import { createPitchGrid } from "../../packages/ui/components/pitch-grid.js";
   import { createPianoRoll } from "../../packages/ui/components/piano-roll.js";
   import { createSection } from "../../packages/ui/components/section.js";
-  import { createRangeSlider, midiName } from "../../packages/ui/components/range-slider.js";
+  import "../../packages/ui/audit.js";
+  import { createSlider } from "../../packages/ui/components/slider.js";
+  import { createSegmented } from "../../packages/ui/components/segmented.js";
+  import { createTabs } from "../../packages/ui/components/tabs.js";
+  import { createTitlePill } from "../../packages/ui/components/title-pill.js";
+  import { createToggle } from "../../packages/ui/components/toggle.js";
+  import { createRangeSlider, midiName, semitoneSpan } from "../../packages/ui/components/range-slider.js";
   import { PITCH_CLASS_COLORS } from "../../packages/ui/components/pitch-class-colors.js";
-  import { createLeadsheetEditor } from "../../packages/ui/components/leadsheet-editor.js";
   import { createLibraryBrowser } from "../../packages/ui/components/library-browser.js";
   import { toast } from "../../packages/ui/components/toast.js";
 
@@ -244,13 +302,82 @@
     document.getElementById("lib-sparse").addEventListener("change", (e) => mount(e.target.checked ? sparse : dense));
   })();
 
-  const lsText = document.getElementById("leadsheet-text");
-  const leadsheet = createLeadsheetEditor(document.getElementById("leadsheet"), {
-    text: "IIm7 V7 | Imaj7 | ♭II7 | Imaj7",
-    key: { tonic: "C", mode: "major" },
-    onChange: () => { lsText.textContent = "bar notation: " + leadsheet.getText(); },
+  // ── Shared controls, each in every state ─────────────────────────────
+  {
+    const said = document.getElementById("controls-said");
+    const say = (text) => { said.textContent = text; };
+    const cell = (host, name) => {
+      const box = document.createElement("div"), cap = document.createElement("div"), at = document.createElement("div");
+      box.className = "state"; cap.className = "es-eyebrow"; cap.textContent = name;
+      box.append(cap, at);
+      document.getElementById(host).append(box);
+      return at;
+    };
+    const slider = (name, opts) => createSlider(cell("sliders", name), {
+      onChange: (v) => say(`${opts.label}: ${opts.format ? opts.format(v) : v}`),
+      onUnreadable: (text) => say(`“${text}” isn’t a value ${opts.label} can take. Nothing changed.`), ...opts,
+    });
+    slider("frequency, with end words", { label: "Cutoff", min: 40, max: 16000, value: 1800, curve: "exp", hue: "var(--es-ink-breath)", ends: ["dark", "open"] });
+    slider("percentage", { label: "Pressure to tone", value: 0.35, hue: "var(--es-ink-pressure)", format: (v) => `${Math.round(v * 100)}%` });
+    slider("either side of zero", { label: "Brightness", min: -100, max: 100, step: 1, value: 35, default: 0, bipolar: true, hue: "var(--es-ink-slide)", ends: ["darker", "brighter"], format: (v) => (v > 0 ? `+${Math.round(v)}` : String(Math.round(v)).replace("-", "−")) });
+    slider("whole numbers", { label: "Voices", min: 1, max: 8, value: 4, curve: "int", hue: "var(--es-ink-vel)" });
+    slider("at the end of its range", { label: "Room size", value: 1, default: 0.4, hue: "var(--es-ink-expr)" });
+    slider("disabled", { label: "Glide", min: 0, max: 500, value: 120, disabled: true, format: (v) => `${Math.round(v)} ms`, ends: ["short", "long"] });
+    slider("compact", { label: "Bend", min: 0, max: 12, step: 0.5, value: 2, compact: true, hue: "var(--es-ink-bend)", format: (v) => `${v} st`, ends: ["none", "an octave"] });
+
+    const range = (name, opts) => createRangeSlider(cell("ranges", name), { steppers: true, onUnreadable: (text) => say(`“${text}” isn’t a place in ${opts.label}. Nothing changed.`), ...opts });
+    range("time", { label: "Passage", names: ["Start", "End"], min: 0, max: 12, step: 0.01, values: [1.2, 4.75], format: (v) => `${v.toFixed(2)} s`, span: (d) => `${d.toFixed(2)} seconds long` });
+    range("notes", { label: "Register", names: ["Lowest", "Highest"], min: 12, max: 108, values: [36, 84], format: midiName, span: semitoneSpan });
+    range("disabled", { label: "Densities", names: ["Fewest", "Most"], min: 0, max: 16, values: [4, 11], disabled: true, span: (d) => `${d} apart` });
+
+    const seg = (name, opts) => createSegmented(cell("segs", name), { onChange: (v) => say(`${opts.label}: ${v}`), ...opts });
+    seg("four choices", { label: "Surface", options: ["Pads", "Ribbons", "Keys", "My controller"], value: "Pads" });
+    seg("label shown, one choice off", { label: "Side motion", showLabel: true, options: ["± 1", "± 2", { value: "tone", label: "Tone only", disabled: true }], value: "± 2" });
+    seg("disabled", { label: "Clock", options: ["Free", "Sync"], value: "Sync", disabled: true });
+
+    const panel = (id) => document.getElementById(`tab-${id}`);
+    createTabs(document.getElementById("tabs-bar"), { label: "Sound", bar: true, selected: "play", tabs: [
+      { id: "play", label: "Play", panel: panel("play") }, { id: "shape", label: "Shape", panel: panel("shape") }, { id: "keep", label: "Keep", panel: panel("keep") } ] });
+    createTabs(document.getElementById("tabs-plain"), { label: "More", selected: "all", onChange: (id) => say(`More: ${id}`), tabs: [
+      { id: "all", label: "All settings" }, { id: "how", label: "How it plays" }, { id: "takes", label: "Takes", disabled: true } ] });
+
+    const sounds = ["Clearwater", "Reed choir", "Glass weather"];
+    let at = 1;
+    const paint = () => { pill.update({ name: sounds[at], changed: at === 1, atStart: at === 0, atEnd: at === sounds.length - 1 }); };
+    const pill = createTitlePill(cell("titles", "changed; the name opens the list"), { kind: "sound", level: 4, onOpen: () => say("The list of sounds opens here."),
+      onPrev: () => { at--; paint(); say(sounds[at]); }, onNext: () => { at++; paint(); say(sounds[at]); } });
+    paint();
+    createTitlePill(cell("titles", "saved, first of its list"), { kind: "chart", level: 4, name: "Two-five in F", atStart: true });
+    createTitlePill(cell("titles", "disabled"), { kind: "take", level: 4, name: "No take yet", disabled: true });
+
+    const toggle = (name, opts) => createToggle(cell("toggles", name), { onChange: (on) => say(`${opts.label}: ${on ? "on" : "off"}`), ...opts });
+    toggle("off", { label: "Let it wander" });
+    toggle("on", { label: "Follow the chords", pressed: true });
+    toggle("disabled", { label: "Count in", disabled: true });
+    toggle("disabled, on", { label: "Loop", pressed: true, disabled: true });
+
+    const inks = [["breath", "Breath"], ["expr", "Expression"], ["pressure", "Pressure"], ["slide", "Slide"], ["bend", "Bend"], ["vel", "Velocity"]];
+    document.getElementById("inks").replaceChildren(...inks.map(([k, name]) => {
+      const chip = document.createElement("span");
+      chip.className = "pc-chip";
+      chip.innerHTML = `<i style="width:36px;height:8px;border-radius:4px;background:var(--es-ink-${k})"></i>`;
+      chip.append(name);
+      return chip;
+    }));
+  }
+
+  // The leadsheet editor needs the built theory package; the rest of the page doesn't wait for it.
+  import("../../packages/ui/components/leadsheet-editor.js").then(({ createLeadsheetEditor }) => {
+    const lsText = document.getElementById("leadsheet-text");
+    const leadsheet = createLeadsheetEditor(document.getElementById("leadsheet"), {
+      text: "IIm7 V7 | Imaj7 | ♭II7 | Imaj7",
+      key: { tonic: "C", mode: "major" },
+      onChange: () => { lsText.textContent = "bar notation: " + leadsheet.getText(); },
+    });
+    lsText.textContent = "bar notation: " + leadsheet.getText();
+  }).catch(() => {
+    document.getElementById("leadsheet").textContent = "The leadsheet editor shows here once the packages are built (npm ci, then npm run build-packages).";
   });
-  lsText.textContent = "bar notation: " + leadsheet.getText();
 
   // Pad chips — exact Exquis colours with per-pad ink (the device look).
   const padHost = document.getElementById("pcs-pad");

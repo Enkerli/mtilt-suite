@@ -4,6 +4,7 @@
   "description": "Design tokens and shared web components for the MTILT Suite (browsers and JUCE WebViews)",
   "license": "CC0-1.0",
   "exports": {
+    "./audit": "./audit.js",
     "./components.css": "./tokens/components.css",
     "./confirm": {
       "types": "./confirm.d.ts",
@@ -47,16 +48,39 @@
       "default": "./components/preset-browser.js"
     },
     "./preset-browser-model": "./components/preset-browser-model.js",
-    "./range-slider": "./components/range-slider.js",
+    "./range-slider": {
+      "types": "./components/range-slider.d.ts",
+      "default": "./components/range-slider.js"
+    },
     "./rhythm-views": "./components/rhythm-views.js",
     "./section": "./components/section.js",
+    "./segmented": {
+      "types": "./components/segmented.d.ts",
+      "default": "./components/segmented.js"
+    },
+    "./slider": {
+      "types": "./components/slider.d.ts",
+      "default": "./components/slider.js"
+    },
+    "./tabs": {
+      "types": "./components/tabs.d.ts",
+      "default": "./components/tabs.js"
+    },
     "./theme": {
       "types": "./theme.d.ts",
       "default": "./theme.js"
     },
+    "./title-pill": {
+      "types": "./components/title-pill.d.ts",
+      "default": "./components/title-pill.js"
+    },
     "./toast": {
       "types": "./components/toast.d.ts",
       "default": "./components/toast.js"
+    },
+    "./toggle": {
+      "types": "./components/toggle.d.ts",
+      "default": "./components/toggle.js"
     },
     "./tokens.css": "./tokens/tokens.css",
     "./transport": "./components/transport.js"
@@ -79,7 +103,8 @@
     "keyboard.d.ts",
     "playback.js",
     "playback.d.ts",
-    "handoff.js"
+    "handoff.js",
+    "audit.js"
   ],
   "dependencies": {
     "@enkerli/theory": "*",
