@@ -21,6 +21,10 @@ let hear = () => {};
 shell.on("menagerieT", (p) => hear({ t: p.t }));
 shell.on("menagerieTuningState", (p) => page.tuningState(p));
 shell.on("menagerieWandered", (p) => hear({ params: p.params }));
+// the host moved one of its parameters (Morph comes as menagerieT): the page shows it
+shell.on("menagerieMacroMoved", (p) => hear({ macro: { index: p.index, u: p.u } }));
+shell.on("menagerieDriftMoved", (p) => hear({ hostDrift: p.drift ?? null }));
+shell.on("menagerieLevelMoved", (p) => hear({ level: p.db }));
 
 const page = startPage({
   async connect(onMessage) {
@@ -74,6 +78,7 @@ if (saveButton) saveButton.textContent = "Export sound file…";
 shell.on("menagerieSession", (p) => {
   const session = p.session || {};
   page.drift(session.drift || null);
+  if (typeof session.level === "number") page.level(session.level);
   if (session.rig) page.rig(session.rig);
   if (session.tuning) page.tuning(session.tuning);
   // the session's play settings are the preset's from now on (the page sends them with it)

@@ -1,6 +1,6 @@
 /*
- * Menagerie on DPF: the suite's many-engine synth (packages/menagerie, docs/MENAGERIE.md). The page chooses,
- * models, morphs and breeds presets, in its own JavaScript; the plugin plays them (packages/menagerie/cpp,
+ * Menagerie on DPF: the suite's many-engine synth (packages/menagerie, docs/MENAGERIE.md). The page chooses
+ * sounds and morphs between them, in its own JavaScript; the plugin plays them (packages/menagerie/cpp,
  * sample for sample the page's engines) from the host's MIDI and the page's keys, and keeps them with the
  * host's project.
  *
@@ -35,7 +35,8 @@
 // MPE: a note per channel (CLAP declares the MIDI-MPE dialect, so hosts such as Bitwig send it).
 #define DISTRHO_PLUGIN_WANT_MIDI_AS_MPE 1
 // Two state keys: "preset" (the preset's JSON, recordings and study included, so a project opens with its sound)
-// and "session" (drift, and the morph's plan and place). One parameter: the morph's place, for automation.
+// and "session" (drift, the morph's plan and place, the level). Seven parameters, for automation, in an order that
+// never changes: Morph, Macro 1–4, Drift, Level (core/MenagerieCore.hpp, "The host's parameters").
 #define DISTRHO_PLUGIN_WANT_STATE       1
 #define DISTRHO_PLUGIN_WANT_FULL_STATE  1
 #define DISTRHO_PLUGIN_WANT_DIRECT_ACCESS 1

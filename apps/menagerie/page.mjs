@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: CC0-1.0
 // Menagerie's page: a synth you play first, in the suite's frame (packages/ui/components/plugin-frame.js). The first
-// screen is the player: a display with the sound's name, family, engine and route, its main controls as knobs,
-// the morph from this sound to another and "Let it wander" as play controls, the keys, a phrase and a take to hear
-// it with; the sounds, grouped by family (Clair's and Fieldwork studies as families of their own), sit beside it.
-// Every setting and how it plays are one tab away. Save sound puts the sound in your library; Undo and Redo walk
-// back through every change and every sound you chose. A recorded take plays through any sound and keeps its
-// place when you switch.
+// screen is the player: a display with the sound's name, what it's for, engine and route, its main controls as knobs
+// (the host's Macro 1 to 4), the morph from this sound to another, "Let it wander" and the level as play controls,
+// the keys, a phrase and a take to hear it with; the sounds sit beside it (below on a narrow screen), by what they're
+// for first, and fold away. Every setting and how it plays are one tab away. Keep sound puts the sound among your
+// sounds (the library); Undo and Redo walk back through every change and every sound you chose. A recorded take
+// plays through any sound and keeps its place when you switch.
 //
 // Breeding and modelling a sound from a recording are Fieldwork's sound lab now (docs/UX_MODEL.md, "Two sides"):
 // "Make new sounds in Fieldwork's sound lab" hands it a copy of this sound (packages/ui/handoff.js). What arrives
@@ -23,7 +23,8 @@ import { describe } from "../../packages/menagerie/src/words.js";
 import { stateAt } from "../../packages/menagerie/src/morph.js";
 import { playFor, normalizePlay, normalizeRig } from "../../packages/menagerie/src/play.js";
 import { TUNINGS, builtinTuning, scalaTuning } from "../../packages/menagerie/src/tunings.js";
-import { builtinSounds, mainControls, KIND_BY_PRESET, FIRST_SOUND, soundId, FAMILIES, familyOf, studyPreset } from "../../packages/menagerie/src/sounds.js";
+import { builtinSounds, mainControls, KIND_BY_PRESET, FIRST_SOUND, soundId, FUNCTIONS, SOUND_KINDS, EXPERIMENTS, functionOf, studyPreset } from "../../packages/menagerie/src/sounds.js";
+import { ENGINES } from "../../packages/menagerie/src/engines/index.js";
 import { readSmf, thinTake, TakeCursor } from "../../packages/menagerie/src/takes.js";
 import { mountPluginFrame } from "../../packages/ui/components/plugin-frame.js";
 import { createPresetBrowser } from "../../packages/ui/components/preset-browser.js";
@@ -85,13 +86,18 @@ function start() {
   starting ??= (async () => {
     port = await env.connect((m) => {
       if (m.t !== undefined) { $("morphT").value = m.t; showT(); }
+      // the host's parameters, moved in the host (the plugin): Macro 1–4, Drift, Level
+      if (m.macro) hostMacro(m.macro.index, m.macro.u);
+      if (m.hostDrift !== undefined) showDrift(m.hostDrift);
+      if (m.level !== undefined) showLevel(m.level);
       if (m.params) {
         load(makePreset({ engine: current.engine, params: m.params, name: `${baseName(current.name)} (wandered)`, ...inherit([current]), assets: current.assets, play: current.play, lineage: { op: "drifted", parents: [current.id] } }));
-        tell(`Took where it wandered: ${current.name} · a sound, not saved yet`, [{ label: "Save sound", run: keepCurrent }, { label: "Undo", run: undo }]);
+        tell(`Took where it wandered: ${current.name} · a sound, not kept yet`, [{ label: "Keep sound", run: keepCurrent }, { label: "Undo", run: undo }]);
       }
     });
     $("start").textContent = "Sound on"; $("start").disabled = true;
     post({ rig });
+    post({ level: level() });
     post({ tuning: { name: tuning.pitches ? tuning.name : "", pitches: tuning.pitches, followMts } });
     send();
     if (env.midi) connectMidi();
@@ -102,27 +108,51 @@ function start() {
 const post = (m) => port?.post(m);
 function send(extra = {}) { post({ preset: current, drift: $("drift").checked ? driftOpts() : null, ...extra }); }
 const driftOpts = () => ({ width: Number($("driftWidth").value), rate: Number($("driftRate").value) });
+function showDrift(opts) {
+  $("drift").checked = Boolean(opts);
+  if (opts) { $("driftWidth").value = opts.width; $("driftRate").value = opts.rate; }
+}
+// the output's level, in dB after the sound's own trim (the host's Level parameter in the plugin; −60 is silence)
+const level = () => Number($("level").value);
+function showLevel(db) {
+  $("level").value = String(db);
+  const words = db <= -60 ? "silent" : `${db > 0 ? "+" : ""}${Number(db).toFixed(1)} dB`;
+  $("levelOut").textContent = words; $("level").setAttribute("aria-valuetext", words);
+}
 const midi = (d) => post({ midi: d });
 const baseName = (n) => String(n).replace(/ \((wandered|edited)\)$/, "");
 const engineName = (id) => { try { return getEngine(id).name; } catch { return "unknown engine"; } };
 
 // ── The sounds to choose from ───────────────────────────────────────────────
+// By what they're for first (bass, lead, keys…), Clair's among the keys; the musicker's own kept sounds under their
+// function, labelled as theirs. Fieldwork studies that nobody kept as a sound yet are experiments, tucked at the end
+// of the Sounds panel until a musicker keeps one (which adopts it into their sounds).
 const BUILTIN = builtinSounds();
 let kept = [];   // [{ id, title, facets, format, … }] from the library, as env.library.list() gives them
 function soundList() {
-  const yours = kept.map((k) => ({ id: `kept:${k.id}`, name: k.title, kind: k.facets?.kind || "", engine: k.format === "fieldwork-study" ? "study" : (k.facets?.engine ?? ""), made: k.facets?.made ?? "kept", route: k.facets?.route ?? "private", entry: k }));
+  const adopted = new Set(kept.map((k) => k.facets?.adoptedFrom).filter(Boolean));
+  const yours = kept.map((k) => {
+    const study = k.format === "fieldwork-study";
+    return { id: `kept:${k.id}`, name: k.title, kind: k.facets?.kind || "", function: k.facets?.function || "", engine: study ? "study" : (k.facets?.engine ?? ""),
+      made: k.facets?.made ?? "kept", route: k.facets?.route ?? "private", entry: k, yours: !study, experiment: study, adopted: study && adopted.has(k.id) };
+  });
   return [...yours, ...BUILTIN];
 }
-const familyFor = (s) => familyOf({ engine: s.engine, kind: s.kind, kept: Boolean(s.entry) });
+/** The sounds a musicker plays from: theirs and the built-in ones (not the experiments). */
+const palette = () => soundList().filter((s) => !s.experiment);
+/** Fieldwork studies not yet kept as sounds. */
+const experiments = () => soundList().filter((s) => s.experiment && !s.adopted);
+const functionFor = (s) => (s.experiment ? EXPERIMENTS : functionOf(s));
 function fillChooser() {
   const groups = new Map();
-  for (const s of soundList()) { const g = familyFor(s); if (!groups.has(g)) groups.set(g, []); groups.get(g).push(s); }
-  const opt = (s) => `<option value="${esc(s.id)}">${esc(s.name)}</option>`;
-  const html = FAMILIES.filter((g) => groups.has(g)).map((g) => `<optgroup label="${esc(g)}">${groups.get(g).map(opt).join("")}</optgroup>`).join("");
+  for (const s of palette()) { const g = functionFor(s); if (!groups.has(g)) groups.set(g, []); groups.get(g).push(s); }
+  const opt = (s) => `<option value="${esc(s.id)}">${esc(s.name)}${s.yours ? " (yours)" : ""}</option>`;
+  const html = FUNCTIONS.filter((g) => groups.has(g)).map((g) => `<optgroup label="${esc(g)}">${groups.get(g).map(opt).join("")}</optgroup>`).join("");
   $("sound").innerHTML = html;
   $("morphTarget").innerHTML = `<option value="">Choose a sound</option>` + html;
   showChosenInMenu();
   browserView?.setPresets(views());
+  drawExperiments();
   syncBrowser(true);
 }
 function showChosenInMenu() {
@@ -148,33 +178,46 @@ async function presetFor(id) {
 }
 async function choose(id) {
   let p = null;
+  if (id?.startsWith("kept:")) { const s = soundList().find((x) => x.id === id); if (s?.experiment) showExperiments(true); }
   try { p = await presetFor(id); } catch (e) { say(`That sound didn't open: ${e.message}. The sound is still ${current.name}.`); return; }
   if (p) { load(p); start(); }
 }
 function step(by) {
   if (browserView) { browserView.step(by); return; }
-  const list = soundList(), i = list.findIndex((s) => s.id === current?.soundId);
+  const list = palette(), i = list.findIndex((s) => s.id === current?.soundId);
   const j = i < 0 ? (by > 0 ? 0 : list.length - 1) : (i + by + list.length) % list.length;
   choose(list[j].id);
 }
 
-// ── The Sounds browser: the suite's preset browser, grouped by family ───────
+// ── The Sounds browser: the suite's preset browser, by function first ───────
+// Group by what a sound is for (the default), by its finer kind, or by engine; filter by any of them, by route, by
+// how it was made, or to the musicker's own. The panel folds away (beside the player on a wide screen, under it on
+// a narrow one), and remembers.
+const GROUPINGS = {
+  function: { label: "What it's for", key: "function", order: FUNCTIONS },
+  kind: { label: "Kind", key: "kind", order: SOUND_KINDS },
+  engine: { label: "Engine", key: "engine", order: ENGINES.map((e) => e.name) },
+};
+let grouping = GROUPINGS[stored("menagerie.groupBy", "function")] ? stored("menagerie.groupBy", "function") : "function";
 const BROWSER_FACETS = [
-  { key: "family", label: "Family", values: FAMILIES },
+  { key: "function", label: "What it's for", values: FUNCTIONS },
+  { key: "yours", label: "Yours", values: ["yours"], labels: { yours: "yours" } },
+  { key: "kind", label: "Kind", values: SOUND_KINDS },
   { key: "engine", label: "Engine" },
   { key: "route", label: "Route", values: ["open", "private"], labels: { open: "open (CC0)", private: "private" } },
   { key: "made", label: "Made" },
 ];
-/** Every sound as the browser shows it: a built-in one by its preset's name, its engine as a fact. */
+/** Every sound in the musicker's palette as the browser shows it: a built-in one by its preset's name, yours labelled. */
 function views() {
-  return soundList().map((s) => ({ id: s.id, title: s.entry ? s.name : (s.preset ?? s.name), tags: [],
-    facets: { family: familyFor(s), engine: engineName(s.engine), route: s.route, made: s.made } }));
+  return palette().map((s) => ({ id: s.id, title: s.entry ? s.name : (s.preset ?? s.name), tags: s.kind ? [s.kind.toLowerCase()] : [],
+    facets: { function: functionFor(s), ...(s.kind ? { kind: s.kind } : {}), ...(s.yours ? { yours: "yours" } : {}), engine: engineName(s.engine), route: s.route, made: s.made } }));
 }
 let comparing = null, shownEdited = null;
 function mountBrowser() {
+  const g = GROUPINGS[grouping];
   browserView = createPresetBrowser($("browser"), {
-    title: "Sounds", presets: views(), facets: BROWSER_FACETS, factKeys: ["engine"],
-    groupBy: { key: "family", order: FAMILIES }, current: current?.soundId ?? null,
+    title: "Sounds", presets: views(), facets: BROWSER_FACETS, factKeys: ["yours", "engine"],
+    groupBy: { key: g.key, order: g.order }, current: current?.soundId ?? null,
     recent: stored("menagerie.recent", []), onRecent: (ids) => store("menagerie.recent", ids),
     emptyHint: "No sounds here yet.",
     onChoose: (p, { how }) => {
@@ -184,7 +227,46 @@ function mountBrowser() {
       if (p.id !== current?.soundId) choose(p.id);
     },
   });
+  $("groupBy").value = grouping;
+  shownEdited = null; syncBrowser(true);
 }
+$("groupBy").onchange = () => {
+  if (!GROUPINGS[$("groupBy").value]) return;
+  grouping = $("groupBy").value; store("menagerie.groupBy", grouping);
+  mountBrowser();
+  say(`Sounds grouped by ${GROUPINGS[grouping].label.toLowerCase()}.`);
+};
+function showSounds(open, { remember = true } = {}) {
+  $("soundsBody").hidden = !open;
+  $("soundsToggle").setAttribute("aria-expanded", String(open));
+  $("soundsToggle").textContent = open ? "Hide the sounds" : "Show the sounds";
+  document.querySelector(".mg-rack")?.classList.toggle("sounds-hidden", !open);
+  if (remember) store("menagerie.soundsOpen", open);
+}
+$("soundsToggle").onclick = () => showSounds($("soundsBody").hidden);
+// the experiments: a folded group at the end of the panel; each plays, and Keep adopts it into the musicker's sounds
+function drawExperiments() {
+  const list = experiments();
+  $("experimentsBox").hidden = !list.length;
+  $("experimentsN").textContent = `(${list.length})`;
+  $("experimentsList").innerHTML = list.map((s) => `<li>
+    <button type="button" data-play="${esc(s.id)}"${s.id === current?.soundId ? ' aria-current="true"' : ""}>${esc(s.name)}</button>
+    <button type="button" data-adopt="${esc(s.id)}" aria-label="Keep ${esc(s.name)} in your sounds">Keep in your sounds</button></li>`).join("");
+}
+function showExperiments(open) {
+  $("experiments").hidden = !open;
+  $("experimentsToggle").setAttribute("aria-expanded", String(open));
+}
+$("experimentsToggle").onclick = () => showExperiments($("experiments").hidden);
+$("experimentsList").addEventListener("click", async (e) => {
+  const play = e.target.closest?.("[data-play]"), adopt = e.target.closest?.("[data-adopt]");
+  if (play) { await choose(play.dataset.play); drawExperiments(); }
+  if (adopt) {
+    const id = adopt.dataset.adopt;
+    if (current?.soundId !== id) await choose(id);
+    if (current?.soundId === id) await keepCurrent();
+  }
+});
 function syncBrowser(force = false) {
   if (!browserView || !current) return;
   const edited = chosen !== current;
@@ -211,11 +293,12 @@ function kindOf(p) {
   if (p.soundId?.startsWith("builtin:")) return KIND_BY_PRESET[p.soundId.slice(8)] ?? "";
   return p.kind ?? "";
 }
-/** The family the display names: the list's for a sound from it, else what the sound is. */
+/** What the display says the sound is: its function (and whose), an experiment from Fieldwork, or not kept yet. */
 function familyNow() {
-  if (current.engine === "study") return "Fieldwork studies";
   const s = current.soundId && soundList().find((x) => x.id === current.soundId);
-  return s ? familyFor(s) : "Not in your library yet";
+  if (s?.experiment || (!s && current.engine === "study")) return "Experiment from Fieldwork";
+  if (s) return s.yours ? `${functionFor(s)} · yours` : functionFor(s);
+  return `${functionOf({ kind: kindOf(current) })} · not kept yet`;
 }
 const routeWords = (p) => (p.route === "open" ? "open route (CC0)" : "private route (stays with you)");
 function drawStage() {
@@ -247,11 +330,13 @@ function arcPath(u) {
 const dialSvg = (u) => `<svg viewBox="0 0 44 44"><path class="well" d="${arcPath(1)}"/><path class="arc" d="${arcPath(u)}"/></svg>`;
 function drawMacros() {
   const e = getEngine(current.engine), p = fill(e, current.params);
-  $("macros").innerHTML = mainControls(e.id).map((q) => {
+  // knob k is the host's Macro k (the plugin's parameters 2 to 5, after Morph)
+  $("macros").innerHTML = mainControls(e.id).map((q, k) => {
     const u = toUnit(q, p[q.id]), v = fmt(p[q.id]);
     return `<div class="mg-knob">
+      <span class="mg-macro-n" aria-hidden="true">Macro ${k + 1}</span>
       <div class="mg-dial" data-dial="${esc(q.id)}" aria-hidden="true">${dialSvg(u)}<span class="val">${esc(v)}</span></div>
-      <label for="mk-${esc(q.id)}">${esc(q.label)}</label>
+      <label for="mk-${esc(q.id)}">${esc(q.label)}<span class="sr-only">, macro ${k + 1}</span></label>
       <input type="range" id="mk-${esc(q.id)}" data-id="${esc(q.id)}" min="0" max="1" step="0.001" value="${u}" aria-valuetext="${esc(v)}">
       ${q.ends ? `<span class="ends" aria-hidden="true"><span>${esc(q.ends[0])}</span><span>${esc(q.ends[1])}</span></span>` : ""}</div>`;
   }).join("");
@@ -261,6 +346,16 @@ function paintDial(id, u, v) {
   if (!dial) return;
   dial.querySelector(".arc")?.setAttribute("d", arcPath(u));
   const val = dial.querySelector(".val"); if (val) val.textContent = fmt(v);
+}
+/** The host moved Macro k (the plugin has already changed the sound): the knob and the sound here follow, unsaved. */
+function hostMacro(k, u) {
+  const q = mainControls(current.engine)[k];
+  if (!q || plan) return;
+  const v = fromUnit(q, u);
+  current = { ...current, params: { ...current.params, [q.id]: v }, lineage: { op: "edited", parents: [chosen?.id ?? current.id] } };
+  for (const el of document.querySelectorAll(`[data-id="${q.id}"]`)) { if (el.tagName !== "SELECT") { el.value = String(toUnit(q, v)); el.setAttribute("aria-valuetext", fmt(v)); } }
+  paintDial(q.id, toUnit(q, v), v);
+  markUnsaved();
 }
 // a dial turns by dragging up and down (shift for fine steps), as the suite's knobs do; a double click goes back to
 // the engine's own value; the range input under it is what keys and screen readers use
@@ -544,6 +639,8 @@ const PHRASE = [0, 4, 7, 12, 7, 4, 0].map((d, i) => [{ t: i * 0.3, midi: [0x90, 
   .concat([{ t: 2.2, midi: [0x90, 48, 90] }, { t: 2.2, midi: [0x90, 64, 80] }, { t: 2.2, midi: [0x90, 67, 80] }, { t: 3.8, midi: [0x80, 48, 0] }, { t: 3.8, midi: [0x80, 64, 0] }, { t: 3.8, midi: [0x80, 67, 0] }]);
 $("phrase").onclick = async () => { await start(); post({ schedule: PHRASE }); };
 for (const id of ["drift", "driftWidth", "driftRate"]) $(id).onchange = () => post({ drift: $("drift").checked ? driftOpts() : null });
+$("level").oninput = () => { showLevel(level()); post({ level: level() }); };
+$("level").onchange = () => { if (!inShellNow()) store("menagerie.level", level()); };
 $("keepDrift").onclick = () => post({ report: true }); // the worklet answers with where the sound has wandered to
 
 // ── The tabs: one step away ─────────────────────────────────────────────────
@@ -564,14 +661,16 @@ for (const t of TABS) {
   };
 }
 
-// ── Save sound: into the library ─────────────────────────────────────────────
+// ── Keep sound: into the library, among your sounds ─────────────────────────────────────────────
 const stripRecordings = (p) => (p?.assets?.samples ? { ...p, assets: { ...p.assets, samples: p.assets.samples.map(({ data, ...z }) => z) } } : p);
 function itemFor(p, { facets = {}, tags = [] } = {}) {
   // a built-in or kept sound, changed, is a new sound: it gets its own id
   const fresh = !p.id || String(p.id).startsWith("builtin:") || p.soundId === `kept:${p.id}`;
   const preset = stripRecordings(makePreset({ ...p, id: fresh ? undefined : p.id }));
-  const kind = kindOf(p);
-  return wrapPreset({ ...preset, name: p.name }, { facets: { ...(kind ? { kind } : {}), ...facets }, tags });
+  const kind = kindOf(p), fn = functionOf({ kind, study: p.assets?.study });
+  // a Fieldwork study kept here is adopted: it leaves the experiments and joins the musicker's sounds by function
+  const from = p.soundId?.startsWith("kept:") && soundList().find((x) => x.id === p.soundId && x.experiment);
+  return wrapPreset({ ...preset, name: p.name }, { facets: { ...(kind ? { kind } : {}), function: fn, ...(from ? { adoptedFrom: from.entry.id } : {}), ...facets }, tags });
 }
 async function keepPreset(p, opts) {
   const item = itemFor(p, opts);
@@ -580,16 +679,17 @@ async function keepPreset(p, opts) {
   kept = await listKept();
   return item;
 }
-const libraryWhere = () => (inShellNow() ? "in your library (the suite library folder)" : "in your library (this browser)");
+const libraryWhere = () => (inShellNow() ? "among your sounds (the suite library folder)" : "among your sounds (this browser)");
 async function keepCurrent() {
   commitEdit();
-  if (current === chosen && current.soundId?.startsWith("kept:")) { tell(`${current.name} is already in your library, unchanged.`); return; }
+  const experiment = soundList().some((x) => x.id === current.soundId && x.experiment);
+  if (current === chosen && current.soundId?.startsWith("kept:") && !experiment) { tell(`${current.name} is already among your sounds, unchanged.`); return; }
   try {
     const item = await keepPreset(current);
     current = { ...current, id: item.id, soundId: `kept:${item.id}` }; chosen = current;
     fillChooser(); drawStage();
-    tell(`Saved ${item.title} · a sound · ${libraryWhere()}`, [{ label: "Make new sounds from it in Fieldwork", run: toLab }]);
-  } catch (e) { tell(`Not saved: ${e.message}. The sound still plays as it is.`); }
+    tell(`Kept ${item.title} · a sound · ${libraryWhere()}`, [{ label: "Make new sounds from it in Fieldwork", run: toLab }]);
+  } catch (e) { tell(`Not kept: ${e.message}. The sound still plays as it is.`); }
 }
 $("keep").onclick = keepCurrent;
 async function listKept() { try { return await env.library.list(); } catch { return []; } }
@@ -752,7 +852,7 @@ $("holdChord").onclick = () => {
 $("morphToPlay").onclick = () => {
   const st = stateAt(plan, Number($("morphT").value)), main = st.reduce((x, y) => (y.gain > x.gain ? y : x));
   load(makePreset({ engine: main.engine, params: main.params, name: `${plan.a.name} → ${plan.b.name} ${Math.round($("morphT").value * 100)}%`, ...inherit([plan.a, plan.b]), lineage: { op: "morphed", parents: [plan.a.id, plan.b.id], amount: Number($("morphT").value) } }));
-  tell(`Now playing ${current.name} · a sound, not saved yet`, [{ label: "Save sound", run: keepCurrent }, { label: "Undo", run: undo }]);
+  tell(`Now playing ${current.name} · a sound, not kept yet`, [{ label: "Keep sound", run: keepCurrent }, { label: "Undo", run: undo }]);
 };
 $("stopMorph").onclick = () => { resetMorph(); send(); $("morphStatus").textContent = ""; say("Morph stopped: the sound is as it was before the morph."); };
 
@@ -792,7 +892,7 @@ async function arrive(got) {
   if (r.ok) {
     load(r.preset);
     frame.arrival(`${from} · ${r.kind === "fieldwork-study" ? "a Fieldwork study, playing as a study sound" : "a sound"}. ${before.name} is one Undo away.`,
-      [{ label: `Undo: back to ${before.name}`, run: undo }, { label: "Save sound", run: keepCurrent }]);
+      [{ label: `Undo: back to ${before.name}`, run: undo }, { label: "Keep sound", run: keepCurrent }]);
     return;
   }
   frame.arrival(`${from} · ${r.what}${r.why ? `, but ${r.why}` : ""}. The sound is still ${current.name}.`,
@@ -802,7 +902,7 @@ async function arrive(got) {
 /**
  * Run the page. what: { connect, worker, saveText, pickFile, midi, library, last } to replace the browser's (see
  * `browser`). Returns what a shell needs to bring a session back, and what anything listing sounds needs:
- * load(preset), rig, tuning, tuningState, drift(opts | null), morph(plan, t), start, sounds(), choose(id),
+ * load(preset), rig, tuning, tuningState, drift(opts | null), level(db), morph(plan, t), start, sounds(), choose(id),
  * refreshLibrary(), current() and the frame.
  */
 export function startPage(what = {}) {
@@ -819,9 +919,10 @@ export function startPage(what = {}) {
     { label: "Make new sounds in Fieldwork's sound lab", note: "Opens a copy of this sound there to breed from; it stays here too",
       shellLabel: "Save for Fieldwork's sound lab…", shellNote: "Saves this sound as a file to open in Fieldwork", run: offerToLab },
     { label: "Export sound file", note: "A .preset.json file for elsewhere", shellLabel: "Export sound file…", run: exportFile },
-    { label: "Save this sound for Vane", unavailable: "Not yet: Vane plays Menagerie's engines and their own presets, not saved sounds" },
+    { label: "Play this sound in Vane", unavailable: "Not yet: Vane plays Menagerie's engines and their own presets, not kept sounds" },
   ]);
   drawKeys(); fillTakes(); fillTunings(); showRig(); tuningWords();
+  showLevel(frame.shell ? 0 : Number(stored("menagerie.level", 0)) || 0);
   globalThis.matchMedia?.("(max-width: 600px)")?.addEventListener?.("change", drawKeys);
   const last = unwrapPreset(env.last?.get?.());
   const e = getEngine(FIRST_SOUND.engine), firstId = soundId(e.id, FIRST_SOUND.preset);
@@ -829,6 +930,7 @@ export function startPage(what = {}) {
   try { first = last ? makePreset(last) : null; } catch { first = null; }
   load(first ?? { ...makePreset({ engine: e.id, params: e.presets[FIRST_SOUND.preset], name: `${e.name}: ${FIRST_SOUND.preset}`, id: firstId }), soundId: firstId }, { record: false });
   mountBrowser();
+  showSounds(stored("menagerie.soundsOpen", true) !== false, { remember: false });
   fillChooser(); showStatus();
   listKept().then((k) => { kept = k; fillChooser(); drawStage(); });
   const got = frame.shell ? null : receive("menagerie");
@@ -845,14 +947,14 @@ export function startPage(what = {}) {
     },
     /** Which tuning plays (the plugin's menagerieTuningState). */
     tuningState(st) { mtsState = st; tuningWords(); },
-    drift(opts) {
-      $("drift").checked = Boolean(opts);
-      if (opts) { $("driftWidth").value = opts.width; $("driftRate").value = opts.rate; }
-    },
+    drift: showDrift,
+    /** The output level the session kept (dB). */
+    level: showLevel,
     async morph(p, t = 0) { showMorph(p, t); await start(); post({ plan, t }); },
     start,
-    /** Every sound there is to choose: yours first, then the built-in ones ({ id, name, kind, engine, made, route, family }). */
-    sounds: () => soundList().map(({ entry, ...s }) => ({ ...s, kept: Boolean(entry), family: familyFor({ ...s, entry }) })),
+    /** Every sound there is to choose: yours first, then the built-in ones, then Fieldwork's experiments
+     *  ({ id, name, kind, engine, made, route, kept, yours, experiment, function }). */
+    sounds: () => soundList().map(({ entry, ...s }) => ({ ...s, kept: Boolean(entry), function: functionFor(s) })),
     choose,
     /** The library changed elsewhere (another piece kept a sound): list it again. */
     async refreshLibrary() { kept = await listKept(); fillChooser(); },

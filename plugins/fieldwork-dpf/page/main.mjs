@@ -8,7 +8,7 @@
 window.__ENKERLI_SHELL__ = true;
 import { startPage } from "../../../apps/fieldwork/page.mjs";
 import { createShell, b64ToBytes, bytesToB64, voiceMessages, libraryFileFor, presetFileFor } from "./shell.mjs";
-import sample from "../../../packages/fieldwork/examples/clair-air-choir.study.json";
+import sample from "../../../packages/fieldwork/examples/vsco-solo-violin.study.json";
 
 const bridge = (window.__ENKERLI__ ??= {});
 const shell = createShell(bridge);

@@ -29,12 +29,14 @@ describe("Menagerie's page in the plugin", () => {
   });
   it("starts its sound with the session's preset and drift", async () => {
     const preset = { format: "menagerie-preset", name: "Kept", engine: "karplus", params: { t60: 2 }, level: -3, id: "kept1" };
-    window.__ENKERLI__.receive("menagerieSession", { preset: JSON.stringify(preset), session: { drift: { width: 0.2, rate: 0.5 }, t: 0 } });
+    window.__ENKERLI__.receive("menagerieSession", { preset: JSON.stringify(preset), session: { drift: { width: 0.2, rate: 0.5 }, t: 0, level: -4.5 } });
     await new Promise((r) => setTimeout(r, 10));
     const p = wire().find((m) => m.id === "menageriePreset");
     expect(p.payload.preset.engine).toBe("karplus");
     expect(p.payload.preset.name).toBe("Kept");
     expect(p.payload.drift).toEqual({ width: 0.2, rate: 0.5 });
+    expect(wire().find((m) => m.id === "menagerieLevel").payload).toEqual({ db: -4.5 });
+    expect(document.getElementById("levelOut").textContent).toBe("-4.5 dB");
     expect(document.getElementById("soundName").textContent).toBe("Kept");
     expect(document.getElementById("soundMeta").textContent).toMatch(/Karplus/);
   });
@@ -123,13 +125,15 @@ describe("Menagerie's page in the plugin", () => {
     await new Promise((r) => setTimeout(r, 0));
     window.__ENKERLI__.receive("enkerliLibrary", { dir: "/lib", items: [{ file: m.payload.file, id: item.id, kind: "preset", format: "menagerie-preset", title: item.title, facets: item.facets }] });
     await new Promise((r) => setTimeout(r, 10));
-    expect(document.querySelector(".mtf-msg").textContent).toMatch(/^Saved .* · a sound · in your library \(the suite library folder\)$/);
-    const yours = document.querySelector('#sound optgroup[label="Yours"]');
-    expect(yours.textContent).toContain(item.title);
+    expect(document.querySelector(".mtf-msg").textContent).toMatch(/^Kept .* · a sound · among your sounds \(the suite library folder\)$/);
+    expect(item.facets.function).toBe("Texture");   // a wandered sound with no kind: kept under Texture, labelled as yours
+    const yours = [...document.querySelectorAll("#sound option")].find((o) => o.textContent === `${item.title} (yours)`);
+    expect(yours).toBeTruthy();
+    expect(document.getElementById("soundFamily").textContent).toBe("Texture · yours");
   });
   it("plays a kept sound from the library when chosen", async () => {
     sent.length = 0;
-    const sel = document.getElementById("sound"), opt = sel.querySelector('optgroup[label="Yours"] option');
+    const sel = document.getElementById("sound"), opt = [...sel.options].find((o) => o.textContent.endsWith("(yours)"));
     sel.value = opt.value; sel.dispatchEvent(new Event("change"));
     await new Promise((r) => setTimeout(r, 0));
     const ask = wire().find((x) => x.id === "enkerliLibraryLoad");
@@ -212,7 +216,7 @@ describe("Menagerie as a plugin to play", () => {
   it("lists Continue with… in the plugin's words, Vane greyed out with the reason", () => {
     document.querySelector(".mtf-cont > button").click();
     const items = [...document.querySelectorAll(".mtf-menu button")];
-    expect(items.map((b) => b.querySelector("span").textContent)).toEqual(["Save for Fieldwork's sound lab…", "Export sound file…", "Save this sound for Vane"]);
+    expect(items.map((b) => b.querySelector("span").textContent)).toEqual(["Save for Fieldwork's sound lab…", "Export sound file…", "Play this sound in Vane"]);
     expect(items.map((b) => b.disabled)).toEqual([false, false, true]);
     expect(items[2].textContent).toMatch(/Not yet/);
     document.querySelector(".mtf-cont > button").click();
@@ -232,42 +236,114 @@ describe("Menagerie as a plugin to play", () => {
     expect(document.getElementById("unsaved").hidden).toBe(false);
     expect(document.querySelector(".mtf-dot").hidden).toBe(false);
   });
-  it("groups the sounds by family, Clair's sounds as their own, and plays one as the arrows reach it", async () => {
-    const heads = [...document.querySelectorAll("#browser .pb-ghead")].map((h) => h.firstChild.textContent.trim());
-    expect(heads).toContain("Clair");
-    expect(heads.indexOf("Clair")).toBeLessThan(heads.indexOf("Keys"));
-    expect(heads.indexOf("Yours")).toBe(0);
-    const clair = [...document.querySelectorAll("#browser .pb-grp")].find((g) => g.querySelector(".pb-ghead").textContent.startsWith("Clair"));
-    expect([...clair.querySelectorAll("[role=option]")].map((o) => o.querySelector(".pb-name").firstChild.textContent.trim())).toContain("Clearwater");
+  it("names each knob as the host's macro, and follows the host's Macro, Drift and Level", () => {
+    const knobs = [...document.querySelectorAll("#macros .mg-knob")];
+    expect(knobs.map((k) => k.querySelector(".mg-macro-n").textContent)).toEqual(knobs.map((_, i) => `Macro ${i + 1}`));
+    expect(knobs[0].querySelector("label").textContent).toMatch(/, macro 1$/);
+    sent.length = 0;
+    window.__ENKERLI__.receive("menagerieMacroMoved", { index: 1, u: 0.25 });
+    expect(Number(knobs[1].querySelector("input[type=range]").value)).toBeCloseTo(0.25, 3);
+    expect(document.getElementById("unsaved").hidden).toBe(false);
+    expect(wire()).toEqual([]);   // the plugin already plays it: nothing goes back
+    window.__ENKERLI__.receive("menagerieDriftMoved", { drift: { width: 0.15, rate: 0.3 } });
+    expect(document.getElementById("drift").checked).toBe(true);
+    expect(Number(document.getElementById("driftWidth").value)).toBeCloseTo(0.15, 3);
+    window.__ENKERLI__.receive("menagerieDriftMoved", { drift: null });
+    expect(document.getElementById("drift").checked).toBe(false);
+    window.__ENKERLI__.receive("menagerieLevelMoved", { db: -12 });
+    expect(document.getElementById("level").value).toBe("-12");
+    expect(document.getElementById("levelOut").textContent).toBe("-12.0 dB");
+    const level = document.getElementById("level");
+    level.value = "-60"; level.oninput();
+    expect(wire().at(-1)).toEqual({ id: "menagerieLevel", payload: { db: -60 } });
+    expect(level.getAttribute("aria-valuetext")).toBe("silent");
+    level.value = "0"; level.oninput();
+  });
+  it("groups the sounds by what they're for, Clair's among the keys, and plays one as the arrows reach it", async () => {
+    const heads = () => [...document.querySelectorAll("#browser .pb-ghead")].map((h) => h.firstChild.textContent.trim());
+    expect(heads().filter((h) => ["Bass", "Lead", "Keys", "Pad", "Pluck", "Percussion"].includes(h))).toEqual(["Bass", "Lead", "Keys", "Pad", "Pluck", "Percussion"]);
+    expect(heads()).not.toContain("Yours");
+    expect(heads()).not.toContain("Clair");
+    const group = (name) => [...document.querySelectorAll("#browser .pb-grp")].find((g) => g.querySelector(".pb-ghead").textContent.startsWith(name));
+    const names = (g) => [...g.querySelectorAll("[role=option]")].map((o) => o.querySelector(".pb-name").firstChild.textContent.trim());
+    expect(names(group("Keys"))).toContain("Clearwater");
+    // the musicker's own sounds sit under their function, labelled
+    const yours = [...document.querySelectorAll("#browser [role=option]")].filter((o) => /yours/.test(o.querySelector(".pb-facts").textContent));
+    expect(yours.length).toBeGreaterThan(0);
     const list = document.querySelector("#browser .pb-list");
     sent.length = 0;
     list.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
     await new Promise((r) => setTimeout(r, 10));
     expect(wire().find((m) => m.id === "menageriePreset")).toBeTruthy();
-    // searching narrows the list
-    const q = document.querySelector("#browser .pb-q");
-    q.value = "marimba"; q.dispatchEvent(new Event("input", { bubbles: true }));
+    // searching narrows the list, by name or by kind
+    const q = () => document.querySelector("#browser .pb-q");
+    q().value = "marimba"; q().dispatchEvent(new Event("input", { bubbles: true }));
     expect([...document.querySelectorAll("#browser [role=option]")].map((o) => o.querySelector(".pb-name").firstChild.textContent.trim())).toEqual(["Marimba"]);
-    q.value = ""; q.dispatchEvent(new Event("input", { bubbles: true }));
+    q().value = ""; q().dispatchEvent(new Event("input", { bubbles: true }));
+    // by engine is another view, and the choice is remembered
+    const by = document.getElementById("groupBy");
+    by.value = "engine"; by.onchange();
+    expect(heads()).toContain("Clair");
+    expect(names(group("Clair"))).toContain("Clearwater");
+    expect(JSON.parse(localStorage.getItem("menagerie.groupBy"))).toBe("engine");
+    by.value = "function"; by.onchange();
+    expect(heads()).toContain("Keys");
   });
-  it("lists Fieldwork's studies from the library as a family, and plays one as a study sound", async () => {
+  it("folds the sounds away and back with a button, and remembers", () => {
+    const toggle = document.getElementById("soundsToggle");
+    expect(toggle.getAttribute("aria-expanded")).toBe("true");
+    expect(toggle.getAttribute("aria-controls")).toBe("soundsBody");
+    toggle.click();
+    expect(document.getElementById("soundsBody").hidden).toBe(true);
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    expect(toggle.textContent).toBe("Show the sounds");
+    expect(document.querySelector(".mg-rack").classList.contains("sounds-hidden")).toBe(true);
+    expect(JSON.parse(localStorage.getItem("menagerie.soundsOpen"))).toBe(false);
+    toggle.click();
+    expect(document.getElementById("soundsBody").hidden).toBe(false);
+    expect(JSON.parse(localStorage.getItem("menagerie.soundsOpen"))).toBe(true);
+  });
+  it("tucks Fieldwork's studies away as experiments, plays one, and adopts it into the musicker's sounds when kept", async () => {
     const listed = page.refreshLibrary();
     window.__ENKERLI__.receive("enkerliLibrary", { dir: "/lib", items: [{ file: "air-choir-s1.json", id: "s1", kind: "patch", format: "fieldwork-study", title: "Clair, Air Choir", facets: { route: "open" } }] });
     await listed;
-    const studies = [...document.querySelectorAll("#browser .pb-grp")].find((g) => g.querySelector(".pb-ghead").textContent.startsWith("Fieldwork studies"));
-    expect(studies).toBeTruthy();
-    expect(page.sounds().find((s) => s.id === "kept:s1").family).toBe("Fieldwork studies");
+    // not in the browser or the head's menu: folded at the end of the panel
+    expect([...document.querySelectorAll("#browser [role=option]")].some((o) => o.textContent.includes("Air Choir") && !o.textContent.includes("Clair"))).toBe(false);
+    expect([...document.querySelectorAll("#sound option")].some((o) => o.value === "kept:s1")).toBe(false);
+    expect(document.getElementById("experimentsBox").hidden).toBe(false);
+    expect(document.getElementById("experimentsToggle").textContent).toBe("Experiments from Fieldwork (1)");
+    expect(document.getElementById("experiments").hidden).toBe(true);
+    document.getElementById("experimentsToggle").click();
+    expect(document.getElementById("experiments").hidden).toBe(false);
+    expect(page.sounds().find((s) => s.id === "kept:s1")).toMatchObject({ experiment: true, function: "Experiments from Fieldwork" });
     sent.length = 0;
-    const done = page.choose("kept:s1");
+    document.querySelector('#experimentsList [data-play="kept:s1"]').click();
     await new Promise((r) => setTimeout(r, 0));
     const ask = wire().find((x) => x.id === "enkerliLibraryLoad");
     expect(ask.payload.file).toBe("air-choir-s1.json");
     window.__ENKERLI__.receive("enkerliLibraryItem", { file: "air-choir-s1.json", text: JSON.stringify({ envelope: "enkerli-library-item", kind: "patch", format: "fieldwork-study", payload: JSON.parse(studyText()) }) });
-    await done; await new Promise((r) => setTimeout(r, 10));
+    await new Promise((r) => setTimeout(r, 10));
     const p = wire().find((x) => x.id === "menageriePreset").payload.preset;
     expect(p.engine).toBe("study");
     expect(p.assets.study.format).toBe("fieldwork-study");
-    expect(document.getElementById("soundFamily").textContent).toBe("Fieldwork studies");
+    expect(document.getElementById("soundFamily").textContent).toBe("Experiment from Fieldwork");
+    // Keep adopts it: a sound of the musicker's own, under its function, and no longer an experiment
+    sent.length = 0;
+    document.querySelector('#experimentsList [data-adopt="kept:s1"]').click();
+    await new Promise((r) => setTimeout(r, 10));
+    const save = wire().find((x) => x.id === "enkerliLibrarySave");
+    const item = JSON.parse(save.payload.text);
+    expect(item).toMatchObject({ format: "menagerie-preset", facets: { engine: "study", function: "Keys", adoptedFrom: "s1" } });
+    window.__ENKERLI__.receive("enkerliLibrarySaved", { file: save.payload.file, ok: true });
+    await new Promise((r) => setTimeout(r, 0));
+    window.__ENKERLI__.receive("enkerliLibrary", { dir: "/lib", items: [
+      { file: "air-choir-s1.json", id: "s1", kind: "patch", format: "fieldwork-study", title: "Clair, Air Choir", facets: { route: "open" } },
+      { file: save.payload.file, id: item.id, kind: "preset", format: "menagerie-preset", title: item.title, facets: item.facets },
+    ] });
+    await new Promise((r) => setTimeout(r, 10));
+    expect(document.getElementById("experimentsBox").hidden).toBe(true);
+    expect(document.getElementById("soundFamily").textContent).toBe("Keys · yours");
+    expect([...document.querySelectorAll("#sound option")].some((o) => o.textContent === "Clair, Air Choir (yours)")).toBe(true);
   });
   it("opens a Fieldwork study file as a study sound, with Undo back", async () => {
     await page.choose("builtin:fm/Bell");
