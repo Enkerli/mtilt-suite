@@ -14,16 +14,20 @@ Where a row below depends on a decision, the decision's number is given.*
 
 ## The short version
 
-- **Sounds flow one way:** Trace (pitch curves) → Fieldwork (sound studies) →
-  Lab (makes sounds) → Menagerie and Vane (play them, as peers or merged into
+- **Sounds flow one way:** Fieldwork (sound studies) → Lab (makes sounds) →
+  Menagerie and Vane (play them, as peers or merged into
   one synth: decision 4) → Swoop, the Cardenza and the FM-1 play the same
   sounds. That is one path in, not the only one: Menagerie stands on its own.
 - **Notes flow over chords, then into a synth:** ProgGenie writes the
   progressions; GloriArp, Consort, Practice and Swoop make parts over them and
   send their notes to Menagerie or Vane. The simple sounds built into those
-  pieces are a fallback, not their main voice.
-- **Everything kept lands in the Take Player**, which becomes the one place to
-  listen, rate, tag, cut and share (decision 13).
+  pieces are a fallback, not their main voice. Trace sits on this side: its
+  unquantized lines go where notes go (those pieces, the synths, the library).
+  Trace and Fieldwork share one pitch-tracking package; neither feeds the
+  other (decision 12).
+- **Everything kept lands in the shared library**, where every piece saves;
+  the Take Player is the way into it, the one place to listen, rate, tag, cut
+  and share (decision 13).
 - **MIDIcurator retires** once its eleven parts live elsewhere; four already
   do (decision 6).
 - **The local model stays a worksite** (un chantier).
@@ -59,10 +63,10 @@ Where a row below depends on a decision, the decision's number is given.*
 
 | Piece | Its one job | Takes on | Gives away or shares |
 |---|---|---|---|
-| Trace | Unquantized pitch curves, sent on as MPE | The suite's one pitch tracker (decision 12) | — |
-| Fieldwork | Gathers open and private material; learns sound studies | Trace's pitch curves | Its sound lab moves to the Lab |
+| Trace | Unquantized lines from audio: notes with every bend, sent on as MPE | — | Its lines go to GloriArp, Consort, Practice, the synths and the library; its pitch code becomes a package shared with Fieldwork (decision 12) |
+| Fieldwork | Gathers open and private material; learns sound studies | The pitch-tracking package it shares with Trace | Its sound lab moves to the Lab |
 | Lab (new, name open) | Makes sounds: from a recording, breeding, morphing | Fieldwork's lab, Menagerie's breed and morph | What it makes is an ordinary Menagerie sound |
-| Take Player | Finds, plays, rates, tags and shares what was kept | MIDIcurator's library, piano roll, chord lane, Apple Loops import | — |
+| Take Player | Finds, plays, rates, tags and shares what was kept | Being the way into the shared library; MIDIcurator's library, piano roll, chord lane, Apple Loops import | — |
 | MIDIcurator | A clip workbench | — | Everything, then retires |
 
 ### Pages, devices and references
@@ -81,7 +85,7 @@ Where a row below depends on a decision, the decision's number is given.*
 
 | Overlap | Where it is today | Who keeps it |
 |---|---|---|
-| Pitch tracking | Trace (pYIN, Viterbi, refinement) and Fieldwork's own YIN in `packages/fieldwork/src/dsp.js` | Trace (decision 12) |
+| Pitch tracking | Trace (pYIN, Viterbi, refinement) and Fieldwork's own YIN in `packages/fieldwork/src/dsp.js` | One shared package from Trace's code, used by both; Trace doesn't feed Fieldwork (decision 12) |
 | Making sounds | Menagerie (breed, morph, matcher) and Fieldwork's sound lab | The Lab (Alex's pick) |
 | Curating kept things | Take Player and MIDIcurator's clip library | Take Player (decision 13) |
 | Progressions | ProgGenie and MIDIcurator's `generate-clip.ts` | ProgGenie |
@@ -122,7 +126,7 @@ Host projects using `aumi Mcur` open with the plugin missing.
 |---|---|---|
 | 1. Settle the blocking doors | Decisions 1, 2, 3, 5 | Alex |
 | 2. Land the integration week | On `ux/integration-week`: Practice ids back to `practise` (Alex kept them), old-address redirect out, Trace's Play remembers the last choice; Swoop joins; mtilt-suite merges, then enkerli-juce | Alex's "merge" |
-| 3. Split the Lab out | Its own page, plugin and app playing Menagerie's engines; Menagerie's new parameter list; Fieldwork pitch from Trace | Decisions 1, 2, 12 |
+| 3. Split the Lab out | Its own page, plugin and app playing Menagerie's engines; Menagerie's new parameter list; one pitch-tracking package for Trace and Fieldwork | Decisions 1, 2, 12 |
 | 4. One design language | The design channel's layouts, piece by piece | The design channel; decisions 11, 16, 17 |
 | 5. MIDIcurator's parts move, then it retires | As above | Decisions 6, 13 |
 | 6. Sounds everywhere | One sound format; Vane plays whole Menagerie sounds; Clair as a family | Decisions 3, 4, 14 |
