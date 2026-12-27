@@ -6,12 +6,14 @@ const ratio = (a,b)=>{const[h,l]=[Math.max(lum(a),lum(b)),Math.min(lum(a),lum(b)
 
 const blocks = { light: css.split(':root[data-theme="light"] {')[1].split('}')[0], dark: css.split(':root[data-theme="dark"]')[1].split('}')[0] };
 const rootBlock = css.split(':root {')[1].split('\n}')[0];
-const vars = (txt) => Object.fromEntries([...txt.matchAll(/--es-([\w-]+):\s*(#[0-9a-fA-F]{6})/g)].map(m=>[m[1],m[2]]));
+const vars = (txt) => Object.fromEntries([...txt.matchAll(/--es-([\w-]+):\s*(#[0-9a-fA-F]{6}|var\(--es-[\w-]+\))/g)].map(m=>[m[1],m[2]]));
+// a token that names another (the dark theme's inks are the plain dimension colours) is checked as that colour
+const resolve = (v) => Object.fromEntries(Object.entries(v).map(([k, x]) => { while (x?.startsWith('var(')) x = v[x.slice(9, -1)]; return [k, x]; }));
 const root = vars(rootBlock);
 
 let fail = 0;
 for (const theme of ['light','dark']) {
-  const v = { ...root, ...vars(blocks[theme]) };
+  const v = resolve({ ...root, ...vars(blocks[theme]) });
   const bgs = [v['bg'], v['bg-raised']];
   const t = (name, fg, target, vs=bgs) => {
     const r = Math.min(...vs.map(b=>ratio(fg,b)));
@@ -24,6 +26,8 @@ for (const theme of ['light','dark']) {
   t('accent vs bg (ring)', v['accent'], 3);
   t('border-strong', v['border-strong'], 3);
   t('danger', v['danger'], 3);
+  // dimension inks draw thin strokes and fills on a sunken track as well as on the panels
+  for (const d of ['breath','expr','pressure','slide','bend','vel']) t(`ink-${d}`, v[`ink-${d}`], 3, [...bgs, v['bg-sunken']]);
   for (let i=0;i<12;i++) t(`pc-${i}`, v[`pc-${i}`], 3);
 }
 // Pad palette is theme-independent (dark/LED surfaces): check each pad's
@@ -35,3 +39,4 @@ for (let i=0;i<12;i++) {
   console.log(`pad pc-${i} ink ${ink} on ${pad} ${r.toFixed(2)} ${ok?'PASS':'FAIL'}`);
 }
 console.log(fail ? `${fail} FAILURES` : 'ALL PASS');
+if (fail) process.exitCode = 1; // so `npm run audit-ui` stops here instead of passing with failures in its text
