@@ -8,6 +8,9 @@ track's MIDI FX slot; Bitwig: a note FX before the instrument). It
 - **plays the progression the page voiced** as a looping clip on the host's transport, and keeps it with the
   project, so a reopened project plays with the window closed;
 - **passes the host's MIDI through**, and hands the page the notes played in (chord input, for chord-follow);
+- **sends the progression's chords** with it, as the suite's SysEx (packages/protocol): each chord with the next one
+  as the loop reaches it, and the progression when playback starts, so a Swoop after it follows the changes
+  (docs/SWOOP.md; the page makes them, `src/suite-cues.js`, and `consort-dpf/core/SuiteCues.hpp` sends them);
 - **keeps the page's state with the project** (key, engine, seed, the curation profile);
 - **saves and opens files** through the system's dialogs, and saves progressions in the suite library.
 
