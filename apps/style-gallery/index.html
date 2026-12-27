@@ -98,6 +98,14 @@
   <p class="note">Ink when on, and the state is a word in its name.</p>
   <div class="states" id="toggles"></div>
 
+  <h3>Meter</h3>
+  <p class="note">What a controller is sending. It only shows: nothing here can be moved.</p>
+  <div class="states">
+    <div class="state"><div class="es-eyebrow">each dimension</div><div class="es-meters" id="meters"></div></div>
+    <div class="state"><div class="es-eyebrow">a source of your own · nothing sent · past its range</div><div class="es-meters" id="meters-more"></div></div>
+    <div class="state"><div class="es-eyebrow">hidden until a controller sends</div><div id="meter-try"></div><div class="es-meters" id="meters-sent" style="margin-top:12px"></div></div>
+  </div>
+
   <h3>Dimension inks</h3>
   <p class="note">For thin strokes and fills: 3:1 or better on a sunken track, in both themes.</p>
   <div class="row" id="inks"></div>
@@ -248,6 +256,7 @@
   import { createSegmented } from "../../packages/ui/components/segmented.js";
   import { createTabs } from "../../packages/ui/components/tabs.js";
   import { createTitlePill } from "../../packages/ui/components/title-pill.js";
+  import { createMeter } from "../../packages/ui/components/meter.js";
   import { createToggle } from "../../packages/ui/components/toggle.js";
   import { createRangeSlider, midiName, semitoneSpan } from "../../packages/ui/components/range-slider.js";
   import { PITCH_CLASS_COLORS } from "../../packages/ui/components/pitch-class-colors.js";
@@ -355,6 +364,17 @@
     toggle("on", { label: "Follow the chords", pressed: true });
     toggle("disabled", { label: "Count in", disabled: true });
     toggle("disabled, on", { label: "Loop", pressed: true, disabled: true });
+
+    const meter = (host, opts) => createMeter(document.getElementById(host).appendChild(document.createElement("div")), opts);
+    for (const [dimension, value] of [["breath", 88], ["expression", 100], ["pressure", 64], ["slide", 40], ["bend", 0.5], ["velocity", 96]]) meter("meters", { dimension, value });
+    meter("meters-more", { label: "Tilt", cc: 20, value: 71 });
+    meter("meters-more", { dimension: "pressure" });
+    meter("meters-more", { dimension: "bend", value: -12 });
+    const sent = [["pressure", 64], ["slide", 90]].map(([dimension, value]) => ({ value, m: meter("meters-sent", { dimension, whenSent: true }) }));
+    createToggle(document.getElementById("meter-try"), { label: "Pretend a controller sends", onChange: (on) => {
+      for (const { m, value } of sent) m.update({ value: on ? value : null });
+      say(on ? sent.map(({ m }) => m.text).join(". ") : "Nothing sent: the meters are hidden.");
+    } });
 
     const inks = [["breath", "Breath"], ["expr", "Expression"], ["pressure", "Pressure"], ["slide", "Slide"], ["bend", "Bend"], ["vel", "Velocity"]];
     document.getElementById("inks").replaceChildren(...inks.map(([k, name]) => {
