@@ -1,45 +1,38 @@
 // SPDX-License-Identifier: CC0-1.0
 /**
- * The suite's continuous control, as Vane draws it: a labelled slider with its value in plain view.
+ * The suite's continuous control: Vane's patch slider, built to the "MTILT design language" rules.
  *
- *   ┌ CUTOFF ─────────────────────────── − 1.8 kHz + ┐
- *   │ ████████████████●───────────────────────────── │   coloured by the dimension it shapes
- *   └ dark                                      open ┘   (the setting's own words for its two ends)
+ *   CUTOFF                              [−] 1.8k [+]
+ *   ●━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+ *   dark                                         open
  *
- * Why not a knob: Vane, Flue and Swoop already play with sliders, and a 44 px knob's numbers are too small to read
- * on a stage or a phone. A slider gives the whole width to the value, its words and its travel.
+ * - Drag sideways: the value moves from where it is (no jump on touch-down, so a stray touch never jumps a
+ *   sound). Shift or Alt, or a mostly vertical drag, moves it finely.
+ * - − and + always visible, at least 24 px (44 px of hit area on touch).
+ * - The value is a field sized for its longest value: click it and type; Enter keeps it, Escape leaves it.
+ * - Right-click or a long press opens the control's menu: Reset to default, Type a value.
+ * - Keys on the track: arrows a step (Shift finer), Page Up and Down ten, Home and End, Backspace resets.
+ * - The wheel moves it only while it has focus.
+ * A screen reader hears its name, value and end words ("Cutoff, 1.8k, toward open").
  *
- * The contract every suite control keeps (docs/DESIGN_AGENT_ANSWERS.md §3, Vane's W2 and W3):
- *   - drag anywhere on the track, sideways (Shift for fine steps); a tap jumps there;
- *   - − and + steppers, always visible (hover-only steppers vanish on touch);
- *   - the value is a field: click it, type a number, Enter;
- *   - keys: ← → or ↑ ↓ a step, Page Up/Down ten, Home/End the ends;
- *   - the wheel moves it only while it has focus, so a page still scrolls;
- *   - double-click (or a long press) goes back to where the sound had it.
- * A screen reader hears a slider with its name, value and words ("Cutoff, 1.8 kHz, toward open").
- *
- * `bipolar: true` fills from the middle, for a setting whose middle is "as it was" (Vane's bipolar amounts).
- * `percent: true` shows where the control sits (0–100 %) for settings whose numbers mean little on their own.
- *
- *   const s = createSlider(el, { label: "Cutoff", min: 40, max: 16000, value: 1800, curve: "exp", hue: "var(--es-dim-breath)",
+ *   const s = createSlider(el, { label: "Cutoff", min: 40, max: 16000, value: 1800, curve: "exp", hue: "var(--ink-breath)",
  *     ends: ["dark", "open"], format: (v) => `${v} Hz`, onChange: (v) => … });
  *   s.update({ value: 900 });
  */
 let uid = 0;
 
 export function createSlider(host, opts = {}) {
-  const s = { label: "", min: 0, max: 1, step: null, value: 0, curve: "lin", hue: "var(--es-accent)", ends: null, format: null, onChange: null, compact: false, percent: false, bipolar: false, ...opts };
+  const s = { label: "", min: 0, max: 1, step: null, value: 0, curve: "lin", hue: "var(--es-fg-2)", ends: null, format: null, onChange: null, compact: false, percent: false, bipolar: false, ...opts };
   if (s.default === undefined) s.default = s.value;
   const id = `vs${++uid}`;
   const root = document.createElement("div");
   root.className = "vs" + (s.compact ? " compact" : "");
-  root.style.setProperty("--vs-hue", s.hue);
   root.innerHTML = `
     <div class="vs-top">
       <span class="vs-label" id="${id}-l"></span>
       <span class="vs-valwrap">
         <button type="button" class="vs-step" data-d="-1" tabindex="-1" aria-hidden="true">−</button>
-        <input class="vs-val num" type="text" inputmode="decimal" aria-labelledby="${id}-l" spellcheck="false">
+        <input class="vs-val" type="text" inputmode="decimal" aria-labelledby="${id}-l" spellcheck="false" autocomplete="off">
         <button type="button" class="vs-step" data-d="1" tabindex="-1" aria-hidden="true">+</button>
       </span>
     </div>
@@ -49,7 +42,6 @@ export function createSlider(host, opts = {}) {
   const label = root.querySelector(".vs-label"), val = root.querySelector(".vs-val"), track = root.querySelector(".vs-track");
   const fill = root.querySelector(".vs-fill"), thumb = root.querySelector(".vs-thumb"), ends = root.querySelectorAll(".vs-ends span");
 
-  // the control moves through 0–1; the value follows its curve (a cutoff on a log scale, as the ear hears it)
   const toU = (v) => {
     const t = s.curve === "exp" && s.min > 0 ? Math.log(v / s.min) / Math.log(s.max / s.min) : (v - s.min) / (s.max - s.min || 1);
     return Math.max(0, Math.min(1, t));
@@ -63,12 +55,18 @@ export function createSlider(host, opts = {}) {
   };
   const words = (v) => (s.format ? s.format(v) : s.percent ? `${Math.round(toU(v) * 100)}%` : autoFormat(v));
   const toward = (u) => (s.ends && s.ends[0] && s.ends[1] ? (u < 0.4 ? `, toward ${s.ends[0]}` : u > 0.6 ? `, toward ${s.ends[1]}` : ", in the middle") : "");
+  /** The field is as wide as the longest value it will show, so nothing is ever cut off. */
+  function sizeField() {
+    const samples = [s.min, s.max, s.default, s.value, fromU(0.5), fromU(0.25), fromU(0.75)].map((v) => words(v).length);
+    val.style.width = `${Math.max(3, ...samples) + 0.5}ch`;
+  }
 
   function render() {
     const u = toU(s.value);
+    root.style.setProperty("--vs-hue", s.hue);
     label.textContent = s.label;
     if (s.bipolar) { fill.style.left = `${Math.min(u, 0.5) * 100}%`; fill.style.width = `${Math.abs(u - 0.5) * 100}%`; }
-    else fill.style.width = `${u * 100}%`;
+    else { fill.style.left = "0"; fill.style.width = `${u * 100}%`; }
     root.classList.toggle("bipolar", s.bipolar);
     thumb.style.left = `${u * 100}%`;
     track.setAttribute("aria-valuemin", "0");
@@ -89,7 +87,31 @@ export function createSlider(host, opts = {}) {
   }
   const nudge = (k) => set(fromU(toU(s.value) + k / 100));
 
-  // pointer: sideways drag from wherever the finger lands; a tap jumps there
+  // ── the control's menu (right-click, long press) ────────────────────────
+  let menu = null;
+  function closeMenu(refocus = true) { if (!menu) return; menu.remove(); menu = null; if (refocus) track.focus({ preventScroll: true }); }
+  function openMenu() {
+    closeMenu(false);
+    menu = document.createElement("div");
+    menu.className = "vs-menu";
+    menu.setAttribute("role", "menu");
+    menu.setAttribute("aria-label", `${s.label} menu`);
+    const item = (text, run) => { const b = document.createElement("button"); b.type = "button"; b.setAttribute("role", "menuitem"); b.textContent = text; b.onclick = () => { closeMenu(false); run(); }; menu.append(b); return b; };
+    const first = item(`Reset to default (${words(s.default)})`, () => { set(s.default); track.focus({ preventScroll: true }); });
+    item("Type a value", () => val.focus());
+    menu.addEventListener("keydown", (e) => {
+      const items = [...menu.querySelectorAll("button")], i = items.indexOf(document.activeElement);
+      if (e.key === "Escape") { e.preventDefault(); closeMenu(); }
+      else if (e.key === "ArrowDown") { e.preventDefault(); items[(i + 1) % items.length].focus(); }
+      else if (e.key === "ArrowUp") { e.preventDefault(); items[(i - 1 + items.length) % items.length].focus(); }
+    });
+    menu.addEventListener("focusout", (e) => { if (menu && !menu.contains(e.relatedTarget)) closeMenu(false); });
+    root.append(menu);
+    first.focus();
+  }
+  root.addEventListener("contextmenu", (e) => { e.preventDefault(); openMenu(); });
+
+  // ── pointer: relative drag, never a jump ────────────────────────────────
   track.addEventListener("pointerdown", (e) => {
     if (e.button > 0) return;
     e.preventDefault();
@@ -97,18 +119,21 @@ export function createSlider(host, opts = {}) {
     track.setPointerCapture?.(e.pointerId);
     track.classList.add("dragging");
     const r = track.getBoundingClientRect();
-    let u0 = (e.clientX - r.left) / r.width, x0 = e.clientX, moved = false;
-    set(fromU(u0));
-    const hold = setTimeout(() => { if (!moved) set(s.default); }, 650);
+    let u = toU(s.value), x0 = e.clientX, y0 = e.clientY, moved = false;
+    const hold = setTimeout(() => { if (!moved) openMenu(); }, 650);
     const move = (ev) => {
-      if (Math.abs(ev.clientX - x0) > 3) moved = true;
-      const fine = ev.shiftKey ? 0.25 : 1;
-      u0 += ((ev.clientX - x0) / r.width) * fine; x0 = ev.clientX;
-      set(fromU(u0));
+      const dx = ev.clientX - x0, dy = ev.clientY - y0;
+      if (Math.abs(ev.clientX - e.clientX) > 3 || Math.abs(ev.clientY - e.clientY) > 3) moved = true;
+      const fine = ev.shiftKey || ev.altKey || Math.abs(dy) > Math.abs(dx) * 2;
+      track.classList.toggle("fine", fine);
+      const d = fine ? (Math.abs(dy) > Math.abs(dx) ? -dy : dx) * 0.1 : dx;
+      u += d / Math.max(40, r.width);
+      x0 = ev.clientX; y0 = ev.clientY;
+      set(fromU(u));
     };
     const up = () => {
       clearTimeout(hold);
-      track.classList.remove("dragging");
+      track.classList.remove("dragging", "fine");
       track.removeEventListener("pointermove", move);
       track.removeEventListener("pointerup", up);
       track.removeEventListener("pointercancel", up);
@@ -117,7 +142,6 @@ export function createSlider(host, opts = {}) {
     track.addEventListener("pointerup", up);
     track.addEventListener("pointercancel", up);
   });
-  track.addEventListener("dblclick", () => set(s.default));
   track.addEventListener("wheel", (e) => { if (document.activeElement !== track) return; e.preventDefault(); nudge(e.deltaY < 0 ? 1 : -1); }, { passive: false });
   track.addEventListener("keydown", (e) => {
     const k = e.key;
@@ -128,11 +152,12 @@ export function createSlider(host, opts = {}) {
     else if (k === "Home") set(s.min);
     else if (k === "End") set(s.max);
     else if (k === "Backspace" || k === "Delete") set(s.default);
+    else if (k === "ContextMenu" || (k === "F10" && e.shiftKey)) openMenu();
     else return;
     e.preventDefault();
   });
   root.querySelectorAll(".vs-step").forEach((b) => b.addEventListener("click", () => nudge(Number(b.dataset.d))));
-  val.addEventListener("focus", () => { val.value = s.percent ? `${Math.round(toU(s.value) * 100)}%` : plain(s.value); val.select(); });
+  val.addEventListener("focus", () => { val.value = s.percent ? `${Math.round(toU(s.value) * 100)}%` : plain(s.value); val.select?.(); });
   val.addEventListener("change", () => {
     const r = parseValue(val.value);
     if (r) set(r.percent ? fromU(r.v / 100) : r.v);
@@ -141,11 +166,12 @@ export function createSlider(host, opts = {}) {
   val.addEventListener("blur", render);
   val.addEventListener("keydown", (e) => { if (e.key === "Enter") val.blur(); if (e.key === "Escape") { render(); val.blur(); } });
 
+  sizeField();
   render();
   return {
     el: root,
     get value() { return s.value; },
-    update(next) { Object.assign(s, next); render(); },
+    update(next) { Object.assign(s, next); if ("min" in next || "max" in next || "format" in next) sizeField(); render(); },
     destroy() { root.remove(); },
   };
 }
@@ -162,9 +188,9 @@ const plain = (v) => String(Number(v.toPrecision(4)));
 function parseValue(text) {
   const t = String(text).trim().toLowerCase().replace(",", ".");
   if (!t) return null;
-  const m = /^(-?[\d.]+)\s*(k|%)?/.exec(t);
+  const m = /^([−-]?[\d.]+)\s*(k|%)?/.exec(t);
   if (!m) return null;
-  let v = Number(m[1]);
+  let v = Number(m[1].replace("−", "-"));
   if (!Number.isFinite(v)) return null;
   if (m[2] === "k") v *= 1000;
   return { v, percent: m[2] === "%" };

@@ -30,7 +30,7 @@ export function createSetPicker(host, { set, onChange = () => {}, label = "Set",
         <p class="note words"></p>
       </div>
     </div>
-    <div class="row" style="justify-content:flex-end;margin-top:12px"><button type="button" class="primary big done">Done</button></div>`;
+    <div class="row" style="justify-content:flex-end;margin-top:12px"><button type="button" class="btn primary big done">Done</button></div>`;
   host.replaceChildren(btn, dlg);
   const ring = createPcsRing(dlg.querySelector(".ring"), {
     pcs: cur.pcs, root: cur.tonic, size: 200,
