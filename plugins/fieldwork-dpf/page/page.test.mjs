@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: CC0-1.0
 // Fieldwork's page in the plugin, as the shell sees it: it asks for the session, opens the sample study when there
 // is none, plays it at once (Hear a phrase, the keys), says plainly that the study has no source recording, and
-// carries the Sound lab: a sound from Menagerie becomes a parent to breed from, and results leave as files or
-// library items in the shell's words (core/FieldworkCore.hpp, LibraryMessages.hpp).
+// hands the study on as files in the shell's words (core/FieldworkCore.hpp, LibraryMessages.hpp): to Menagerie,
+// and to the Lab, where sounds are made from it (since 2026-12-27; Fieldwork's Sound lab moved there).
 import { describe, it, expect, beforeAll } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -93,8 +93,8 @@ describe("Fieldwork's page in the plugin", () => {
     const before = page.study();
     await page.openFile({ name: "nylon.preset.json" }, JSON.stringify(karplus));
     expect(page.study()).toBe(before);
-    expect(document.querySelector(".mtf-msg").textContent).toMatch(/nylon\.preset\.json is a Menagerie sound, not a study · nothing changed/);
-    expect(document.querySelector(".mtf-actions button").textContent).toBe("Breed from it in the Sound lab");
+    expect(document.querySelector(".mtf-msg").textContent).toMatch(/nylon\.preset\.json is a Menagerie sound, not a study · nothing changed · the Lab breeds from sounds/);
+    expect(document.querySelector(".mtf-actions button")).toBeNull();
     await page.openFile({ name: "notes.json" }, '{"hello":1}');
     expect(document.querySelector(".mtf-msg").textContent).toMatch(/isn't a Fieldwork study .* nothing changed/);
   });
@@ -112,72 +112,23 @@ describe("Fieldwork's page in the plugin", () => {
     expect(document.querySelector(".mtf-msg").textContent).toMatch(/open it in Menagerie/);
   });
 
-  it("receives a sound from Menagerie as the parent to breed from, in the Sound lab", () => {
-    const p = page.lab.receive(karplus, { from: "Menagerie", arrival: true });
-    expect(p.engine).toBe("karplus");
-    expect($("tab-lab").getAttribute("aria-selected")).toBe("true");
-    expect($("panel-lab").hidden).toBe(false);
-    const arrival = document.querySelector(".mtf-arrival");
-    expect(arrival.textContent).toMatch(/From Menagerie: Nylon pluck · a sound on/);
-    expect($("labParent").textContent).toMatch(/Parent: Nylon pluck/);
-    // the plugin can't play Menagerie's engines: it says so, and Hear it is greyed out with a reason
-    expect($("labHearing").textContent).toMatch(/can't be heard/);
-    const breed = [...arrival.querySelectorAll("button")].find((b) => b.textContent === "Breed from it");
-    breed.click();
-    expect(page.lab.family().length).toBe(6);
-    expect($("labFamily").children.length).toBe(6);
-    expect($("labFamily").querySelector("button").disabled).toBe(true);
-  });
-
-  it("breeds a generation from the stars (rated with keys or taps)", () => {
-    const g = $("labFamily").children[1].querySelector(".stars");
-    expect(g.getAttribute("role")).toBe("group");
-    expect(g.getAttribute("aria-label")).toMatch(/^Stars for /);
-    g.querySelectorAll("button")[4].click();
-    page.lab.rate(2, 4);
-    expect(page.lab.family()[1].stars).toBe(5);
-    const liked = page.lab.family()[1].preset;
-    const next = page.lab.nextGeneration({ seed: 3 });
-    expect(next.length).toBe(6);
-    expect(page.lab.generation()).toBe(1);
-    expect(next[0].preset).toBe(liked);   // the favourite stays, unchanged
-    expect(next.slice(2).every(({ preset: p }) => p.engine === "karplus" && ["bred", "mutated"].includes(p.lineage.op))).toBe(true);
-  });
-
-  it("sends a result to Menagerie as a file, and keeps one in the suite library", async () => {
+  it("hands the study to the Lab as a file here, to make sounds from", async () => {
     sent.length = 0;
-    const card = $("labFamily").children[0];
-    [...card.querySelectorAll("button")].find((b) => b.textContent === "Continue with Menagerie").click();
-    const save = wire().find((m) => m.id === "enkerliSaveFile");
-    expect(save.payload.name).toMatch(/\.preset\.json$/);
-    expect(JSON.parse(atob(save.payload.b64)).format).toBe("menagerie-preset");
-    sent.length = 0;
-    [...card.querySelectorAll("button")].find((b) => b.textContent === "Save in your library").click();
-    await tick(0);
-    const lib = wire().find((m) => m.id === "enkerliLibrarySave");
-    const item = JSON.parse(lib.payload.text);
-    expect(item).toMatchObject({ envelope: "enkerli-library-item", kind: "preset", format: "menagerie-preset" });
-    expect(item.facets.madeIn).toBe("fieldwork");
-    window.__ENKERLI__.receive("enkerliLibrarySaved", { file: lib.payload.file, ok: true });
+    document.querySelector(".mtf-cont > button").click();
+    const toLab = [...document.querySelectorAll(".mtf-menu button")].find((b) => /Save this study for the Lab/.test(b.textContent));
+    expect(toLab).toBeTruthy();
+    toLab.click();
     await tick(5);
-    expect(document.querySelector(".mtf-msg").textContent).toMatch(/Saved .* in the suite library · a Menagerie sound/);
+    const save = wire().find((m) => m.id === "enkerliSaveFile");
+    expect(save.payload.name).toBe("clair-air-choir.study.json");
+    expect(JSON.parse(atob(save.payload.b64)).format).toBe("fieldwork-study");
+    expect(document.querySelector(".mtf-msg").textContent).toMatch(/open it in Lab/);
   });
 
-  it("breeds from the study itself, and applies a member's settings to the study with Undo", () => {
-    $("labFromStudy").click();
-    const fam = page.lab.family();
-    expect(fam.length).toBe(6);
-    expect(fam.every((f) => f.preset.engine === "study")).toBe(true);
-    expect(fam[0].preset.route).toBe("open");
-    sent.length = 0;
-    const apply = [...$("labFamily").children[3].querySelectorAll("button")].find((b) => b.textContent === "Apply to the study");
-    apply.click();
-    expect(wire().filter((m) => m.id === "fieldworkControl").length).toBe(6);
-    expect(document.querySelector(".mtf-msg").textContent).toMatch(/Applied .* settings to Clair, Air Choir/);
-    const undo = document.querySelector(".mtf-actions button");
-    expect(undo.textContent).toBe("Undo");
-    undo.click();
-    expect(Number($("ctl-brightness").value)).toBeCloseTo(0.4, 5);
+  it("has no Sound lab of its own any more", () => {
+    expect($("tab-lab")).toBeNull();
+    expect($("panel-lab")).toBeNull();
+    expect(page.lab).toBeUndefined();
   });
 
   it("clears the study on Start over, with Undo", () => {

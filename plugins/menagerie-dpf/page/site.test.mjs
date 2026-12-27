@@ -54,16 +54,16 @@ describe("Menagerie on the site", () => {
     expect(document.querySelector('link[rel="icon"]').href).toMatch(/^data:image\/svg\+xml/);
   });
 
-  it("opens a copy of this sound in Fieldwork's sound lab, the original staying here", async () => {
+  it("opens a copy of this sound in the Lab, the original staying here", async () => {
     await freshPage(null);
     document.getElementById("toLab").click();
     expect(globalThis.open).toHaveBeenCalledTimes(1);
     const url = globalThis.open.mock.calls[0][0];
-    expect(url).toMatch(/\/apps\/fieldwork\/#handoff=/);
+    expect(url).toMatch(/\/apps\/lab\/#handoff=/);
     const id = url.split("#handoff=")[1], rec = JSON.parse(localStorage.getItem(`mtilt:handoff:${id}`));
-    expect(rec).toMatchObject({ to: "fieldwork", from: "menagerie", kind: "menagerie-preset", name: "Clair: Clearwater" });
+    expect(rec).toMatchObject({ to: "lab", from: "menagerie", kind: "menagerie-preset", name: "Clair: Clearwater" });
     expect(JSON.parse(rec.text).engine).toBe("clair");
-    expect(document.querySelector(".mtf-msg").textContent).toBe("Opened a copy of Clair: Clearwater in Fieldwork · the original stays here");
+    expect(document.querySelector(".mtf-msg").textContent).toBe("Opened a copy of Clair: Clearwater in Lab · the original stays here");
   });
 
   it("takes a MIDI line from Trace as the take to hear the sound with", async () => {
@@ -74,11 +74,11 @@ describe("Menagerie on the site", () => {
     expect(location.hash).toBe("");
   });
 
-  it("takes a sound from Fieldwork's sound lab, with Undo back to the sound before", async () => {
+  it("takes a sound from the Lab, with Undo back to the sound before", async () => {
     const preset = { format: "menagerie-preset", name: "Bred bell 3", engine: "fm", params: { r2: 3.5 }, level: 0, id: "bred3", route: "open", sources: [] };
-    await freshPage({ from: "fieldwork", kind: "menagerie-preset", name: "Bred bell 3", filename: "bred-bell-3.preset.json", mime: "application/json", text: JSON.stringify(preset) });
+    await freshPage({ from: "lab", kind: "menagerie-preset", name: "Bred bell 3", filename: "bred-bell-3.preset.json", mime: "application/json", text: JSON.stringify(preset) });
     expect(document.getElementById("soundName").textContent).toBe("Bred bell 3");
-    expect(arrival()).toBe("From Fieldwork: Bred bell 3 · a sound. Clair: Clearwater is one Undo away.");
+    expect(arrival()).toBe("From Lab: Bred bell 3 · a sound. Clair: Clearwater is one Undo away.");
     arrivalButtons()[0].click();
     expect(document.getElementById("soundName").textContent).toBe("Clair: Clearwater");
   });

@@ -192,14 +192,14 @@ describe("Menagerie as a plugin to play", () => {
     // the host's MIDI reaches the engines directly: no Web MIDI chip in the cluster
     expect(document.getElementById("midi-chip")).toBeNull();
   });
-  it("has no breeding or modelling here, and points to Fieldwork's sound lab instead", () => {
+  it("has no breeding or modelling here, and points to the Lab instead", () => {
     for (const id of ["tab-breed", "tab-model", "tab-morph", "audio", "breedFrom", "family", "match"]) expect(document.getElementById(id), id).toBeNull();
     expect([...document.querySelectorAll('[role="tab"]')].map((t) => t.textContent)).toEqual(["All settings", "How it plays"]);
-    expect(document.getElementById("toLab").textContent).toBe("Make new sounds in Fieldwork's sound lab");
+    expect(document.getElementById("toLab").textContent).toBe("Make new sounds in the Lab");
     expect(document.querySelector('img[src*="menagerie.svg"]')).toBeNull();
     expect(document.querySelector(".mtf-icon svg")).not.toBeNull();
   });
-  it("hands this sound to Fieldwork's sound lab as a file in the plugin", () => {
+  it("hands this sound to the Lab as a file in the plugin", () => {
     sent.length = 0;
     document.getElementById("toLab").click();
     const m = wire().find((x) => x.id === "enkerliSaveFile");
@@ -207,12 +207,12 @@ describe("Menagerie as a plugin to play", () => {
     const p = JSON.parse(atob(m.payload.b64));
     expect(p.format).toBe("menagerie-preset");
     expect(p.name).toBe(document.getElementById("soundName").textContent);
-    expect(foot()).toMatch(/open it in Fieldwork$/);
+    expect(foot()).toMatch(/open it in Lab$/);
   });
   it("lists Continue with… in the plugin's words, Vane greyed out with the reason", () => {
     document.querySelector(".mtf-cont > button").click();
     const items = [...document.querySelectorAll(".mtf-menu button")];
-    expect(items.map((b) => b.querySelector("span").textContent)).toEqual(["Save for Fieldwork's sound lab…", "Export sound file…", "Save this sound for Vane"]);
+    expect(items.map((b) => b.querySelector("span").textContent)).toEqual(["Save for the Lab…", "Export sound file…", "Save this sound for Vane"]);
     expect(items.map((b) => b.disabled)).toEqual([false, false, true]);
     expect(items[2].textContent).toMatch(/Not yet/);
     document.querySelector(".mtf-cont > button").click();

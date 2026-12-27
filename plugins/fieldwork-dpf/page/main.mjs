@@ -1,13 +1,12 @@
 // SPDX-License-Identifier: CC0-1.0
 // Fieldwork inside the plugin and the app (plugins/fieldwork-dpf). The page is the browser's (apps/fieldwork/page.mjs);
 // this file gives it the shell: the study goes to the C++ voice, which plays it through the host or the app's
-// audio device; files come through the shell's dialogs; a study, and the Sound lab's sounds, can be saved in the
-// suite library. The session (the study and its settings) comes back when the page opens; with none, the sample
-// study opens. The Sound lab's matcher runs in a worker built into the page (WebUI/build.mjs bundles work.js as
-// text, window.__FIELDWORK_WORK__). Its sounds can't be heard here: the C++ voice plays studies only.
+// audio device; files come through the shell's dialogs; a study can be saved in the suite library. The session
+// (the study and its settings) comes back when the page opens; with none, the sample study opens. (Making sounds
+// from a study is the Lab's: plugins/lab-dpf.)
 window.__ENKERLI_SHELL__ = true;
 import { startPage } from "../../../apps/fieldwork/page.mjs";
-import { createShell, b64ToBytes, bytesToB64, voiceMessages, libraryFileFor, presetFileFor } from "./shell.mjs";
+import { createShell, b64ToBytes, bytesToB64, voiceMessages, libraryFileFor } from "./shell.mjs";
 import sample from "../../../packages/fieldwork/examples/clair-air-choir.study.json";
 
 const bridge = (window.__ENKERLI__ ??= {});
@@ -39,21 +38,6 @@ const page = startPage({
   canProbe: false,
   openFiles(fn) { onFile = fn; shell.send("enkerliOpenFile", { patterns: SOUNDS }); },
   keepInLibrary: (item) => librarySave(libraryFileFor(item), item),
-  lab: {
-    // work.js, bundled into this page by WebUI/build.mjs: a worker from its text (no files beside the page here)
-    worker() {
-      const url = URL.createObjectURL(new Blob([window.__FIELDWORK_WORK__ || ""], { type: "text/javascript" }));
-      const w = new Worker(url);
-      const end = w.terminate.bind(w);
-      w.terminate = () => { end(); URL.revokeObjectURL(url); };
-      return w;
-    },
-    async keepPreset(item) {
-      try { const file = await librarySave(presetFileFor(item), item); return { ok: true, where: "the suite library", file }; }
-      catch (e) { return { ok: false, error: e.message }; }
-    },
-    pickFile(patterns, fn) { onFile = fn; shell.send("enkerliOpenFile", { patterns }); },
-  },
 });
 window.__FIELDWORK_PAGE__ = page;
 

@@ -15,7 +15,7 @@
 // getStudy, showTab }:
 //   voice()              the voice (Menagerie's worklet in a browser, Menagerie's C++ in the plugin and app), once
 //                        made: { post(message) }, message: { preset } { plan, t } { t } { midi } { schedule } { stop }
-//   bench(p, from?)      put a sound on the bench (the head shows it; the keys and Hear a phrase play it)
+//   bench(p, from?, { toVoice }?)   put a sound on the bench (the head shows it; the keys and Hear a phrase play it)
 //   getBench()           the sound on the bench, or null
 //   getStudy()           the Fieldwork study opened here, or null
 // env (the page's own, from app.js or the plugin's main.mjs):
@@ -85,7 +85,7 @@ export function startLab(o) {
 
   // ── Hearing a sound ───────────────────────────────────────────────────────
   async function hear(p) {
-    o.bench(p);
+    o.bench(p, null, { toVoice: false });   // the voice gets it next, after the stop
     const v = await o.voice();
     v.post({ stop: true });
     v.post({ preset: p });
