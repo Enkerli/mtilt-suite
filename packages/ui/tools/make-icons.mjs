@@ -192,7 +192,7 @@ ${dot(788, 708, 30, INK)}
   <path d="M 568 424 L 660 304 L 660 424 L 752 304" fill="none" stroke="${INK}" stroke-width="20" stroke-linecap="round" stroke-linejoin="round"/>
   <path d="M 272 720 L 272 600 L 364 600 L 364 720 L 456 720 L 456 600" fill="none" stroke="${INK}" stroke-width="20" stroke-linecap="round" stroke-linejoin="round"/>
   <path d="M 568 660 C 590 580 606 580 622 660 C 638 720 650 720 662 660 C 674 620 684 620 694 660 C 704 690 714 690 724 660 L 752 660" fill="none" stroke="${RAISED}" stroke-width="20" stroke-linecap="round"/>`),
-  // Trace (working name) — not snapped: the steps a quantizer would draw, faint, and the line as it was
+  // Trace — not snapped: the steps a quantizer would draw, faint, and the line as it was
   // really played weaving through them, the pen at its tip in the bend accent. Alex picked C of three (2026-12-23).
   trace: tile(`
   <path d="M 176 668 L 336 668 L 336 572 L 512 572 L 512 428 L 688 428 L 688 380 L 848 380" fill="none" stroke="#cfc7b8" stroke-width="18" stroke-linecap="round" stroke-linejoin="round"/>

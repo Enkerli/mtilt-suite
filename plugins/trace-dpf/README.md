@@ -1,6 +1,6 @@
 # Trace (plugin and app)
 
-Trace (a working name) traces the pitch of one melodic line as a continuous curve: every scoop, glide, vibrato
+Trace traces the pitch of one melodic line as a continuous curve: every scoop, glide, vibrato
 and drift, to a fraction of a cent, never snapped to a scale. As a plugin it is an effect: put it on a track,
 press *Listen to the track*, play the part in the host, press *Stop and trace*, and the line appears; the
 audio passes through untouched. As an app it listens to the computer's input the same way, or opens a

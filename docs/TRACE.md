@@ -1,6 +1,6 @@
 # Trace
 
-December 23, 2026 · merged to main (PR 199), newer work on branch `trace/roundtrip` · package `packages/trace` · working name
+December 23, 2026 · merged to main (PR 199), newer work on branch `trace/roundtrip` · package `packages/trace`
 
 ## In short
 
