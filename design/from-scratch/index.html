@@ -4,9 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Four layouts from scratch</title>
-<meta name="claude:search" content="A click-through of four music software layouts, Menagerie, Trace, Fieldwork and Practice, restyled in the suite's own design language, plus a page showing the same parts and gestures in Swoop, Vane and Consort. Each is shown working at phone and desktop width side by side, with a short note on what changed and why, and the page ends with a list of open design decisions. Warm paper-and-ink look with soft panels and pill controls.">
+<meta name="claude:search" content="A click-through of four music software layouts, Menagerie, Trace, Fieldwork and Practice, rebuilt from a written design language. Each is shown working at phone and desktop width side by side, with a short note on what changed and why, and the page ends with the design decisions taken. Warm paper-and-ink look with soft panels and pill controls.">
 <link rel="stylesheet" href="../../packages/ui/fonts.css">
 <link rel="stylesheet" href="../../packages/ui/tokens/tokens.css">
+<script type="module" src="./shared/audit.js"></script>
 <style>
   /* SPDX-License-Identifier: CC0-1.0 */
   *, *::before, *::after { box-sizing: border-box; min-width: 0; }
@@ -56,9 +57,9 @@
 </head>
 <body>
 <div class="wrap">
-  <p class="eyebrow">MTILT Suite · design review, second pass</p>
-  <h1>Four layouts from scratch, in the suite's own language</h1>
-  <p class="lede">Menagerie, Trace, Fieldwork and Practice keep the layouts from the first pass, now built from the parts Vane and Swoop already use: Vane's panels, title pill and labelled sliders in place of small knobs, Swoop's ribbons to play on, the suite's type, transport and chord pads. The last tab shows the same parts in sketches of Swoop, Vane and Consort. Each page works and makes sound; touch a ribbon to play.</p>
+  <p class="eyebrow">MTILT Suite · design review, third pass</p>
+  <h1>Four layouts, rebuilt from the MTILT design language</h1>
+  <p class="lede">Menagerie, Trace, Fieldwork and Practice, rebuilt only from the rules in the "MTILT design language" Doc: components own their look, Vane's slider with 24 px steppers, the suite's transport and range slider, ribbons on paper with ticks, 14 px text, and each piece's accent only on its title pill's dot, its ribbons and the current row. Each page works and makes sound.</p>
   <nav aria-label="Pieces" id="nav"></nav>
 
   <div class="widths" role="group" aria-label="Width to show">
@@ -72,60 +73,55 @@
 
   <section class="why">
     <div class="card"><h2 id="why-h"></h2><ul id="why"></ul></div>
-    <div class="card"><h2>Shared across the suite</h2>
+    <div class="card"><h2>Shared parts, one look each</h2>
       <ul>
-        <li><b>Ribbons, as in Swoop:</b> vertical, low to high, the set's notes as targets; each ribbon's stability says how much holds still, and sideways bends and brightens.</li>
-        <li><b>Labelled sliders, as in Vane:</b> name, value, − and + always in view, the value typed in, coloured by what it shapes, the setting's own words at each end. They replace the small knobs.</li>
-        <li><b>Title pill, set pill, chord pads, transport, pill buttons:</b> one look and one gesture for each, wherever it appears.</li>
-        <li><b>Keys:</b> Tab to a ribbon, ↑ ↓ choose, hold Space to play, ← → bend; sliders take arrows, Page, Home, End and Backspace to reset.</li>
+        <li><b>Slider with steppers (Vane):</b> label, typed value sized for its longest value, − and + of 24 px or more; drag moves it from where it is, never a jump; right-click or a long press for Reset to default.</li>
+        <li><b>Transport and range (the suite's own):</b> reverse, ping-pong and forward, the lit one plays and pauses; a range keeps a value and a pair of steppers at each end.</li>
+        <li><b>Ribbons:</b> paper with an ink edge, a tick for every note, names only where there is room, a moving window for crowded sets; no swoops, which stay Swoop's.</li>
+        <li><b>Keys:</b> Space plays and pauses; Tab to a ribbon, ↑ ↓ choose, hold Space to sound it; sliders take arrows, Page, Home, End, and Backspace to reset.</li>
       </ul>
     </div>
   </section>
 
   <section class="card decide" aria-labelledby="dec-h">
-    <h2 id="dec-h">Decisions only you can make</h2>
+    <h2 id="dec-h">Decided, and still open</h2>
     <ol id="decide"></ol>
-    <p class="muted" style="margin-top:12px">Not checked by anyone yet: no page was opened in a real browser, host or screen reader, and nothing was heard. Each was run in a simulated page, at desktop and phone width, to check that it loads, that ribbon keys, sliders and the main buttons work and that every button has a name.</p>
+    <p class="muted" style="margin-top:12px">Checked in a simulated page at desktop and phone width: each loads with no errors, the main buttons, sliders, ribbon keys and transport work, and every visible button has a name. Not yet seen in a real browser, host or screen reader, and nothing heard; add ?audit=1 to a page's address to show its width check.</p>
   </section>
 </div>
 <script>
 {
   const BASE = "./";
   const P = [
-    { id: "menagerie", name: "Menagerie", c: "#5a3cc4", cd: "#aa9bff", h: "Menagerie: an instrument, styled like Vane", why: [
-      "The sound sits in Vane's title pill (\u2039 name \u25cf \u203a, a dot once you change it), over a scope in a sunken well.",
-      "Its four strongest settings are Vane's labelled sliders, full width and readable, each in the colour of what it shapes; all settings use the same slider, compact.",
-      "Three ribbons take the place of the piano keys: Low, Middle and High over the set, steadier low and freer high, with sideways bending \u00b1 1, \u00b1 2 or tone only. The first touch starts the sound.",
-      "Pads, keys and \u201cmy controller\u201d stay as choices. Morph is still gone (to the sound lab); wander stays." ] },
-    { id: "trace", name: "Trace", c: "#7d5c0f", cd: "#dcb551", h: "Trace: an editor, with the suite's transport", why: [
-      "The suite's transport (lit segment in ink, a word for the state) replaces the playback strip; the line is the stage, full width, in a sunken well.",
-      "Reference lines come from the set: the pitch classes behind the line, or every semitone, or none. The readout gives cents from the nearest set member, so unquantized pitch stays readable.",
-      "Phrases become a strip of pills under the stage that shows where the view is and marks a phrase as the passage in one tap.",
-      "The correction form becomes an inspector beside the stage. Every stage gesture has a key and a field: arrows, [ and ], Enter, R." ] },
-    { id: "fieldwork", name: "Fieldwork", c: "#1d6a4d", cd: "#6fcf9f", h: "Fieldwork: a field notebook in Vane's panels", why: [
-      "The study is the page: a phrase to hear first, then the notes it learned from, each at the pitch it actually heard, with that note's harmonics and noise.",
-      "Where it comes from (route, licence, recordings, credits) stays in view beside the study, because it decides where a study may go.",
-      "You play the study on two ribbons that hold every note still, and shape it with its six controls as Vane's sliders: the middle is as it was heard, each end named (darker, brighter; less noise, more noise).",
-      "Making a study becomes five steps; the sound lab (morph, breed) is laid out here as a tab, waiting on the decision below." ] },
-    { id: "practice", name: "Practice", c: "#6a3f8e", cd: "#c8a2e8", h: "Practice: the turn first, on Swoop's ribbons", why: [
-      "A ring that reads across the room is the clock: an arc per bar coloured by whose turn it is, the phase in words in the middle, Start right under it.",
-      "The line runs as a lane beside the ring, pitch up and time across, with nothing drawn like a keyboard.",
-      "You play on Swoop's four lanes, following the chords: guide tones, chord, scale and the next chord, each with its own stability. MIDI still works.",
-      "What you played is listed by bar and beat as you played it, to keep or add to the line. Settings stay in closed sections." ] },
-    { id: "suite", name: "Across the suite", c: "#2f66a5", cd: "#6da3df", h: "Across the suite: the same parts in Swoop, Vane and Consort", why: [
-      "Swoop: four ribbons over a chart with chord pads (1 to 9 on the keys), the same component the four layouts now use.",
-      "Vane: the title pill, dimension meters and labelled sliders the four layouts borrowed, with a ribbon beside the meters.",
-      "Consort: the suite's transport, chord pads, a segmented strip for the feel and track rows with level sliders.",
-      "These are sketches built from the layouts' own files to show the carry-over, not those pieces' pages. The tables list each shared part and gesture, and where it appears." ] },
+    { id: "menagerie", name: "Menagerie", c: "#5a3cc4", cd: "#aa9bff", h: "Menagerie: an instrument that opens on its pads", why: [
+      "The sound in the title pill (\u2039 name \u25cf \u203a), its dot in Menagerie\u2019s accent once you change it; the scope says what it will show until the sound plays.",
+      "The four strongest settings as Vane\u2019s sliders; All settings shows only the rest.",
+      "It opens on the suite\u2019s pads (the hex grid, the set marked); ribbons, keys and \u201cmy controller\u201d are choices.",
+      "The sound list keeps to its panel; the current sound is marked in the accent." ] },
+    { id: "trace", name: "Trace", c: "#7d5c0f", cd: "#dcb551", h: "Trace: an editor with the suite\u2019s transport", why: [
+      "The suite\u2019s transport: reverse, ping-pong and forward, the lit one plays and pauses, Space everywhere.",
+      "The readout and zoom sit in a bar above the line, so nothing covers it; the line keeps Trace\u2019s accent.",
+      "The passage is the suite\u2019s range slider, with a value and a pair of steppers at each end.",
+      "What sounds there is one segmented choice, and Apply is the panel\u2019s one main action." ] },
+    { id: "fieldwork", name: "Fieldwork", c: "#1d6a4d", cd: "#6fcf9f", h: "Fieldwork: a field notebook", why: [
+      "Where it was heard: a pitch line with a tick per note, then the same notes as equal buttons in pitch order, so none overlap.",
+      "Six bipolar sliders whose values (\u201cas heard\u201d, +35) always fit their field.",
+      "Two plain ribbons that hold every note still; names only where there is room.",
+      "Where it comes from stays in view beside the study." ] },
+    { id: "practice", name: "Practice", c: "#6a3f8e", cd: "#c8a2e8", h: "Practice: the turn first", why: [
+      "The clock ring and a 56 px Start, with settings under them in the same column.",
+      "Two columns that don\u2019t share row heights, so no blank band opens under either.",
+      "Four plain ribbons that follow the chords: guides, chord, scale and the next chord; the guide tones keep their names when a ribbon is crowded.",
+      "What you played, by bar and beat, to keep or add to the line." ] },
   ];
   const D = [
-    ["Ribbons as the suite's playing surface.", "Changed from the first pass: Swoop's ribbons replace the horizontal set surface in all four, with keys kept as a choice in Menagerie. The copy here follows Swoop's contract; should it become one shared component in packages/ui once swoop/first-slice is merged, used by Swoop itself?"],
-    ["How much each ribbon holds still.", "This replaces \u201cwhere a touch lands\u201d: each ribbon has a stability, from 0 % (every pitch) to 100 % (set notes only). Built: Menagerie low 85 %, middle 55 %, high 25 %; Practice uses Swoop's lanes at 100, 80, 30 and 80 %; Fieldwork 100 %."],
-    ["Ribbon registers.", "This replaces lane spacing: Menagerie's three ribbons overlap by a fourth or so (Low 43\u201360, Middle 55\u201372, High 67\u201384) so a phrase can cross between them. Separate octaves would read more simply but leave gaps."],
-    ["Sliders instead of knobs.", "Built: Vane's labelled slider everywhere a continuous control was a knob, as you asked for readable controls. DESIGN_AGENT_ANSWERS \u00a73 kept the knob for MIDIcurator's compact rows; should the slider win there too?"],
-    ["The sound lab: its own piece, or a Menagerie companion?", "You marked \u201cChange\u201d on the sound lab without a letter (B: its own piece, C: a Menagerie companion). It sits in Fieldwork as a tab here until you choose."],
-    ["Trace's reference lines by default.", "Built: the set's pitch classes. This changes T4 in the decisions list, which had the semitone grid as its default."],
-    ["Practice's clock.", "Built: the ring. The other choice is a strip of bars across the top, which takes less height on a phone."],
+    ["Swoops are Swoop\u2019s alone.", "Decided 27 December. Ribbons elsewhere are plain paper with ticks."],
+    ["Menagerie opens on its pads.", "Decided 27 December. Ribbons and keys stay choices."],
+    ["14 px body text; the wheel moves only the focused slider; a stepper pair at each end of a range.", "Decided 27 December."],
+    ["A piece\u2019s accent: title pill dot, ribbons, current row.", "Decided 27 December. Shared ink everywhere else, so common parts look the same and an accent reads as unique."],
+    ["Crowded ribbons show a moving window of about an octave and a half.", "Decided 27 December. Built: under 12 px per note the window follows the finger and the keys."],
+    ["The sound lab: its own piece, or a Menagerie companion?", "Still open from the first pass (B or C)."],
+    ["Trace\u2019s reference lines by default, and Practice\u2019s clock.", "Still open: built as the set\u2019s pitch classes and the ring."],
   ];
   const $ = (s) => document.querySelector(s);
   $("#nav").innerHTML = P.map((p) => `<a href="#${p.id}" style="--cl:${p.c};--cd:${p.cd}">${p.name}</a>`).join("");
@@ -149,7 +145,7 @@
     $("#why-h").textContent = p.h;
     $("#why").innerHTML = p.why.map((t) => `<li>${t}</li>`).join("");
     document.title = `${p.name} · Four layouts from scratch`;
-    $("#solo").textContent = p.id === "suite" ? "Open the sketches on their own" : "Open this layout on its own";
+    $("#solo").textContent = "Open this layout on its own";
     fit();
   }
   addEventListener("hashchange", show);

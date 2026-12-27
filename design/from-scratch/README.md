@@ -6,7 +6,35 @@ layouts into the frame; these replace the layouts themselves. Working prototypes
 makes sound with the suite's real code, and each says in its own header comment what is real and what is layout
 only.
 
-Open `index.html` here to click through all four at phone and desktop width, then the sketches across the suite.
+Open `index.html` here to click through all four at phone and desktop width.
+
+## Third pass: built from the design language
+
+The rules now live in the Claude Doc "MTILT design language" (27 December 2026), with an audit of the second pass
+and Alex's answers to its questions. This pass rebuilds the four from those rules only:
+
+- **Components own their look.** The page-wide rule that restyled every button and field (and beat the components'
+  own rules) is gone; plain controls get zero-specificity defaults (`:where()`), and every button carries a
+  component class (`.btn`, `.tab`, `.pnav-btn`, `.list-row`, `.vs-step`, …).
+- **Slider with steppers** (`shared/slider.js`, Vane's): relative drag with no jump on touch-down, Shift, Alt or a
+  vertical drag for fine; steppers of 24 px (32 px with 44 px of hit area on touch); the value field is sized in
+  characters for its longest value, so "as heard" fits; right-click or a long press opens Reset to default and
+  Type a value; the wheel moves only the focused slider. Track edges in border-strong, thumbs ringed in ink, fills
+  in darker inks of the dimension colours where the light theme needs 3:1.
+- **The suite's transport and range slider.** Trace uses `createTransport` (reverse, ping-pong, forward; Space via
+  `bindPlayKey`) and `createRangeSlider` through `shared/range.js`, which adds a value field and a pair of steppers
+  at each end. `range-slider.js` imports `@enkerli/theory`, which has no built dist here, so the page maps it to
+  `shared/theory-shim.js` in an import map.
+- **Ribbons on paper** (`shared/ribbon.js`): an ink edge, a tick for every note with its stability as a band, named
+  pills only where there are 28 px (else the tonic and guide tones only), and under 12 px per note a moving window
+  of an octave and a half that follows the finger and the keys. No swoops and no Swoop colours: those are Swoop's.
+- **Accent in three places:** the title pill's dot, ribbons' held notes and the current row. Everything else is ink.
+- **Menagerie opens on its pads**, All settings shows only what Shape doesn't, the scope says what it will show.
+  **Fieldwork's** notes are equal buttons in pitch order under a pitch line of ticks. **Practice** has two columns
+  that don't share row heights. **Trace's** readout and zoom sit above the line, and Apply is its one main action.
+- The "Across the suite" sketch page is gone; it showed other pieces through prototype parts.
+- **Width check:** add `?audit=1` to any page's address for a line showing its scroll width against the window's;
+  `?theme=dark` (or `light`) forces a theme for headless screenshots (`shared/audit.js`).
 
 ## Second pass: one suite, not a sub-suite
 
