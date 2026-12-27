@@ -24,7 +24,10 @@
       "default": "./keyboard.js"
     },
     "./knob": "./components/knob.js",
-    "./leadsheet-editor": "./components/leadsheet-editor.js",
+    "./leadsheet-editor": {
+      "types": "./components/leadsheet-editor.d.ts",
+      "default": "./components/leadsheet-editor.js"
+    },
     "./library-browser": {
       "types": "./components/library-browser.d.ts",
       "default": "./components/library-browser.js"
@@ -52,7 +55,10 @@
       "default": "./played-notes.js"
     },
     "./playhead": "./components/playhead.js",
-    "./plugin-frame": "./components/plugin-frame.js",
+    "./plugin-frame": {
+      "types": "./components/plugin-frame.d.ts",
+      "default": "./components/plugin-frame.js"
+    },
     "./prefs": {
       "types": "./prefs.d.ts",
       "default": "./prefs.js"
@@ -117,7 +123,10 @@
       "default": "./components/toggle.js"
     },
     "./tokens.css": "./tokens/tokens.css",
-    "./transport": "./components/transport.js"
+    "./transport": {
+      "types": "./components/transport.d.ts",
+      "default": "./components/transport.js"
+    }
   },
   "files": [
     "tokens",
