@@ -16,8 +16,8 @@
   @media (min-width: 820px) { .fw { grid-template-columns: minmax(0, 1fr) minmax(15rem, 19rem); grid-template-areas: "spec prov" "more prov" "cat prov"; align-items: start; } }
   @media (min-width: 1240px) { .fw { grid-template-columns: minmax(13rem, 16rem) minmax(0, 1fr) minmax(15rem, 19rem); grid-template-areas: "cat spec prov" "cat more prov"; } }
   .fw-cat { grid-area: cat; } .fw-spec { grid-area: spec; display: grid; gap: 12px; } .fw-prov { grid-area: prov; } .fw-more { grid-area: more; }
-  @media (min-width: 820px) { .fw-prov { position: sticky; top: 120px; } }
-  @media (min-width: 1240px) { .fw-cat { position: sticky; top: 120px; } }
+  @media (min-width: 820px) { .fw-prov { position: sticky; top: 120px; max-height: calc(100vh - 190px); overflow: auto; } }
+  @media (min-width: 1240px) { .fw-cat { position: sticky; top: 120px; max-height: calc(100vh - 190px); overflow: auto; } }
   @media (max-width: 1239px) { .fw-cat { display: none; } }
 
   .fw-head { display: grid; gap: 6px; }

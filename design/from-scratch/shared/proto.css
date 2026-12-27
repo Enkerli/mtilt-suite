@@ -185,5 +185,5 @@ dialog.fs-dialog::backdrop { background: #0006; }
 dialog.fs-dialog h2 { font-size: 20px; letter-spacing: -.01em; text-transform: none; color: var(--es-fg); font-weight: 700; }
 
 /* the width check, shown only with ?audit=1 (shared/audit.js) */
-.audit-line { position: fixed; left: 6px; bottom: 6px; z-index: 9999; font: 600 12px var(--es-font-mono); background: var(--es-fg); color: var(--es-bg-raised); padding: 3px 8px; border-radius: 6px; pointer-events: none; }
+.audit-line { display: block; width: fit-content; margin: 0 0 10px; font: 600 12px var(--es-font-mono); background: var(--es-fg); color: var(--es-bg-raised); padding: 3px 8px; border-radius: 6px; }
 .audit-line.over { background: #b3261e; color: #fff; }
