@@ -142,8 +142,8 @@ with… in plugins goes through the library. 17 B, "Keep" for anything kept.
 
 Easy answers that change what is built: Trace input meter (E5), cursor steps
 follow the zoom (E15), the set's pitch classes as reference (E14); Fieldwork
-asks twice before starting over (E17) and opens on a more representative study
-(E16, which one is open); Practice speaks turns aloud, labelled for screen
+asks twice before starting over (E17) and opens on a violin study, from
+VSCO 2's CC0 solo violin (E16); Practice speaks turns aloud, labelled for screen
 readers (E20), a "from bar" field (E21), additions listed while trading too
 (E22), collapsible settings (E23); Menagerie's browser collapses (E6) and lists
 by function first, then engine and other groupings, with Fieldwork studies out
