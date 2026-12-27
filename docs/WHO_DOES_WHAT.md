@@ -147,8 +147,8 @@ VSCO 2's CC0 solo violin (E16); Practice speaks turns aloud, labelled for screen
 readers (E20), a "from bar" field (E21), additions listed while trading too
 (E22), collapsible settings (E23); Menagerie's browser collapses (E6) and lists
 by function first, then engine and other groupings, with Fieldwork studies out
-of the way until adopted (E7); Swoop's light icon is the main one (E24), other
-sounds (E26, open), one sound for ribbons and pads (E27), host chords on by
+of the way until adopted (E7); Swoop's light icon is the main one (E24), a synth
+lead for now (E26), one sound for ribbons and pads (E27), host chords on by
 default (E28), board layouts to change now (E31, open). Everything else as
 built.
 
