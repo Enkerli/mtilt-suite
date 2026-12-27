@@ -57,6 +57,19 @@ The chart is typed (*Dm7 | G7 | Cmaj7 | A7*), taken from three starters, or read
 - **The host's chords** (plugin only): chords held on the track's MIDI in become the pad, so Swoop follows a part
   another piece is playing. This is on from the start (*Follow the host's chords* turns it off); the held chords are
   neither played nor passed on.
+- **Another piece's chords, and what comes next.** While another piece leads, the fourth ribbon leans into the
+  *next* chord, so Swoop needs to know it. It takes it from the surest source it has: a band's **bar plan** (the
+  suite's `bar-plan` message names the next bar's first chord), the chord's place in a **progression** that piece
+  shared (or in Swoop's own chart, when the host plays the same changes; a chord that comes twice is placed by the
+  one before it), or the **loop learned** from the chords held so far (after one pass, each chord's last follower).
+  The status row says which ("next Cmaj7, learned from the loop"), the ribbon's heading says *Next (listening)*
+  until it knows, and the pad matching the chord now is underlined. A progression another piece shares becomes
+  Swoop's pads, with Undo. Where the chords come from:
+  - **Held notes** on the plugin's MIDI input (any piece, any host): the chord now, and the loop learned from them.
+  - **The suite's messages** (packages/protocol): in a browser, on the Workspace's channel, where ProgGenie's
+    *→ Workspace* button and the Workspace's progression module publish (same site only, as on mtilt.ca); in the
+    plugin, as the suite's SysEx frames on its MIDI input, which the core hands to the page. No plugin sends those
+    frames yet, and hosts differ in whether they pass SysEx between plugins.
 - **Record a take**, then keep it in the library or export it as MIDI. *Continue with…* hands it to Practice or
   Menagerie.
 - **Its frame** is the suite's plugin frame: the same top bar, status and handoffs as every other piece.
@@ -87,6 +100,8 @@ Each keeps its layout with its other settings (the Cardenza on its SD card, the 
 ## What isn't done yet
 
 - Tuning beyond 12 equal steps (MTS-ESP), which Swoop 0.2 didn't have either.
+- A sender of the suite's SysEx in the plugins (GloriArp's band could publish its bar plans; ProgGenie its
+  progression), and a progression kept in the suite library as Swoop's chart (today a MIDI file's markers).
 - Nobody has played it with sound in a browser, a host, a Cardenza or an FM-1: the checks so far are automated.
   That includes the line and the ribbons alongside it (branch `swoop/harmony-ribbons`, 2026-12-27).
 - The FM-1 has no ribbon alongside the line; the Cardenza's row alongside plays its own notes only.

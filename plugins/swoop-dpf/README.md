@@ -23,6 +23,8 @@ the public domain ([CC0 1.0](LICENSE)), like the rest of the MTILT Suite.
   what the page plays in a browser. Swoop MIDI has none.
 - **MPE out.** The line, and every finger alongside it (or every finger, in *A note per finger*), is a member channel (lower zone, ±48 semitones) with its own bend, brightness (CC74) and
   pressure, on the plugin's MIDI output; the pads too, if asked.
+- **Another piece's next chord.** While the host's chords lead, the next one comes from the suite's SysEx frames on
+  the MIDI input (a bar plan, a progression), Swoop's own chart, or the loop learned from the held chords.
 - **The host's chords in.** Notes held on the plugin's MIDI input are heard as a chord (the suite's detector names
   it) and become the pad: *Follow the host's chords* is on from the start. They are neither played nor passed on.
 - **One line**, as built: fingers on the ribbons share one voice (the latest leads); *A note per finger* plays every
