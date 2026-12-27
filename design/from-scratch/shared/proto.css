@@ -139,6 +139,7 @@ button.rb-head:hover { background: var(--es-bg-sunken); }
 .rb-head code { font: 500 12px var(--es-font-mono); color: var(--es-fg-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .rb-surface { position: relative; flex: 1; touch-action: none; overflow: hidden; outline-offset: -4px; cursor: ns-resize; }
 .rb-surface:focus-visible { outline: 3px solid var(--es-fg); }
+.rb-backdrop { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .rb-tick { position: absolute; left: 0; right: 0; transform: translateY(-50%); background: color-mix(in srgb, var(--es-fg) 7%, transparent); pointer-events: none; }
 .rb-tick::after { content: ""; position: absolute; left: 14%; right: 14%; top: 50%; height: 1.5px; transform: translateY(-50%); background: var(--es-fg-muted); }
 .rb-tick.tonic::after { left: 6%; right: 6%; height: 2.5px; background: var(--es-fg); }

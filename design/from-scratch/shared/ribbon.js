@@ -19,6 +19,11 @@
  *   const r = createRibbons(el, { ribbons: [{ name: "Guides", set, low: 52, high: 76, stability: 100, guides: [5, 0] }],
  *     onNote: (e) => mpe[e.type](e.id, e.pitch, e) });       // e: { type: on|move|off, id, pitch, timbre, press }
  *   r.update({ ribbons: […] });                              // a new chord: held fingers glide to the new targets
+ *
+ * Two hooks for a piece's own voice, used only by Swoop: a ribbon's `look` ({ bg, fg, "bg-dark", "fg-dark" }, set
+ * as --rb-* properties with the class own-look, for the page to style), and `backdrop(lane, layer)`, called after
+ * every layout with the lane (its visible targets in lane.vt, top to bottom from high to low) and an empty SVG
+ * behind the ticks, for the page to draw in.
  */
 import { membersBetween, pitchWords, setWords, PC_NAMES } from "./set.js";
 
@@ -49,6 +54,11 @@ export function createRibbons(host, opts = {}) {
     lanes = s.ribbons.map((r, k) => {
       const art = document.createElement("article");
       art.className = "rb";
+      // A piece's own look for its ribbons (Swoop's colours), as light and dark pairs; its page styles .rb.own-look.
+      if (r.look) {
+        art.classList.add("own-look");
+        for (const [k2, v] of Object.entries(r.look)) art.style.setProperty(`--rb-${k2}`, v);
+      }
       const head = document.createElement(s.onHead ? "button" : "div");
       head.className = "rb-head";
       if (s.onHead) { head.type = "button"; head.setAttribute("aria-haspopup", "dialog"); head.onclick = () => s.onHead(k); }
@@ -132,6 +142,15 @@ export function createRibbons(host, opts = {}) {
       }
       return { tick, pill };
     });
+    // A backdrop the piece draws behind the ticks (Swoop's swoops), redrawn with every layout.
+    lane.surf.querySelector(".rb-backdrop")?.remove();
+    if (s.backdrop) {
+      const layer = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+      layer.setAttribute("class", "rb-backdrop");
+      layer.setAttribute("aria-hidden", "true");
+      lane.surf.prepend(layer);
+      s.backdrop(lane, layer);
+    }
     // a pill that would overlap the one below it stays a tick
     let last = -Infinity;
     lane.marks.forEach((m, i) => { if (!m.pill) return; const y = (i + 0.5) * per; if (y - last < 24) { m.pill.remove(); m.pill = null; } else last = y; });
