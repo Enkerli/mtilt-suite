@@ -64,8 +64,8 @@ protected:
     }
     const char* getMaker() const override { return "Enkerli"; }
     const char* getHomePage() const override { return "https://github.com/Enkerli/mtilt-suite"; }
-    const char* getLicense() const override { return "CC0-1.0"; } // the JUCE build's (its README)
-    uint32_t getVersion() const override { return d_version(0, 2, 0); }
+    const char* getLicense() const override { return "https://creativecommons.org/publicdomain/zero/1.0/"; } // CC0 1.0, as the JUCE build (its README); DPF reads the address, not "CC0-1.0"
+    uint32_t getVersion() const override { return d_version(0, 3, 0); }
 
    /* --------------------------------------------------------------------------------------------------------
     * State: the session ({ "sessionFormat": 2, "ui": …, "clip": … }, as the JUCE build's) */
