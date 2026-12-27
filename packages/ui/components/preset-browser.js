@@ -25,7 +25,8 @@
  *   what they mean (from the lexicon, through describeTerm), its place in a set
  *
  * Keyboard (in the list)
- *   ↑ ↓ Home End  move, and play what is reached (loadOnMove, on by default)
+ *   ↑ ↓ Home End  move, and play what is reached (loadOnMove, on by default); in groups (groupBy), the moves
+ *                 cross from one group into the next
  *   Enter         keep this one and close (onDone)
  *   B (held)      hear the preset you had before; let go to come back
  *   a letter      goes to the search box with that letter
@@ -33,7 +34,7 @@
  * Colours come from the suite tokens (components.css, .pb), so each piece
  * keeps its look and the suite's text size and motion settings follow.
  */
-import { facetCounts, filtered, fold, isFiltering, labelOf, stepFrom, suggestions, valuesOf } from "./preset-browser-model.js";
+import { facetCounts, filtered, fold, groupsOf, isFiltering, labelOf, stepFrom, suggestions, valuesOf } from "./preset-browser-model.js";
 
 export { fold } from "./preset-browser-model.js";
 
@@ -98,7 +99,14 @@ export function createPresetBrowser(host, options = {}) {
   const currentSet = () => sets.find((s) => s.id === state.setId) ?? null;
   const syncSet = () => { const s = currentSet(); state.setMembers = s ? s.members.slice() : null; if (!s) state.setId = null; };
   syncSet();
-  const visible = () => filtered(presets, state, facets, describeTerm);
+  // groupBy: { key, order?, labels? } shows the list under headings (a piece's families), in that order; a chosen
+  // set keeps its own order, without headings
+  const groupBy = opts.groupBy ?? null;
+  const grouping = () => groupBy && !state.setId;
+  const visible = () => {
+    const rows = filtered(presets, state, facets, describeTerm);
+    return grouping() ? groupsOf(rows, groupBy).flatMap((g) => g.presets) : rows;
+  };
 
   // ── skeleton (built once; regions re-rendered) ──
   host.classList.add("pb");
@@ -200,7 +208,7 @@ export function createPresetBrowser(host, options = {}) {
       return;
     }
     if (!rows.some((p) => p.id === state.active)) state.active = (rows.find((p) => p.id === state.current) ?? rows[0]).id;
-    list.innerHTML = rows.map((p) => {
+    const row = (p) => {
       const cur = p.id === state.current;
       const facts = factsOf(p).join(" · ");
       const stars = p.rating ? `<span class="pb-stars" aria-hidden="true">${"★".repeat(p.rating)}<span class="off">${"★".repeat(RATING_MAX - p.rating)}</span></span>` : "";
@@ -209,7 +217,12 @@ export function createPresetBrowser(host, options = {}) {
         `<span class="pb-facts" aria-hidden="true">${esc(facts)}${cur ? (facts ? " · " : "") + "playing now" : ""}${p.versions > 1 ? ` · ${p.versions} versions` : ""}</span>` +
         (p.tags?.length ? `<span class="pb-tags" aria-hidden="true">${p.tags.map((t) => `<span class="pb-tag">${esc(t)}</span>`).join("")}</span>` : "") +
         stars + `</li>`;
-    }).join("");
+    };
+    list.innerHTML = grouping()
+      ? groupsOf(rows, groupBy).map((g, i) => `<li role="group" class="pb-grp" aria-labelledby="${id}-g-${i}">` +
+        `<div class="pb-ghead" id="${id}-g-${i}">${esc(g.label)} <span class="pb-n">${g.presets.length}</span></div>` +
+        `<ul role="none" class="pb-sub">${g.presets.map(row).join("")}</ul></li>`).join("")
+      : rows.map(row).join("");
     list.setAttribute("aria-activedescendant", `${id}-o-${state.active}`);
   }
 
