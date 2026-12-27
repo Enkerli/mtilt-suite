@@ -119,6 +119,24 @@ int main()
     c4.idle(sh); c4.idle(sh); c4.idle(sh);
     CHECK(c4.heldMask() == 0 && sh.count("swoopHeard") == 1, "letting go keeps the chord shown");
 
+    std::puts("the suite's SysEx frames on the input go to the page whole; other SysEx doesn't");
+    {
+        swoopplug::SwoopCore c5(48000);
+        const uint8_t suite[] = { 0xf0, 0x7d, 0x45, 0x4b, 0x01, 0, 5, 0, 0, 0, 1, 0x00, 0x7b, 0x7d, 0xf7 };   // a one-frame message
+        const uint8_t other[] = { 0xf0, 0x43, 0x10, 0x4c, 0x00, 0x00, 0x7e, 0x00, 0xf7 };                       // someone else's
+        const uint8_t broken[] = { 0xf0, 0x7d, 0x45, 0x4b, 0x01, 0, 5 };                                         // cut short
+        sh.emitted.clear();
+        render(c5, 64, { { 0, suite, uint32_t(sizeof suite) }, { 1, other, uint32_t(sizeof other) }, { 2, broken, uint32_t(sizeof broken) } });
+        c5.idle(sh);
+        CHECK(sh.count("swoopSuite") == 1, "one frame for the page (%d)", sh.count("swoopSuite"));
+        CHECK(sh.last("swoopSuite").find("[240,125,69,75,1,0,5,0,0,0,1,0,123,125,247]") != std::string::npos, "byte for byte: %s", sh.last("swoopSuite").c_str());
+        std::vector<menagerieplug::HostMidi> many;
+        for (int i = 0; i < 12; ++i) many.push_back({ uint32_t(i), suite, uint32_t(sizeof suite) });
+        render(c5, 64, many);
+        c5.idle(sh);
+        CHECK(sh.count("swoopSuite") == 1 + 8, "eight wait at most, the rest dropped (%d)", sh.count("swoopSuite") - 1);
+    }
+
     std::puts("the session: kept, given back, the level restored");
     CHECK(send(c, sh, "{\"id\":\"swoopKeep\",\"payload\":{\"session\":{\"chart\":\"Dm7 | G7\",\"level\":0.3,\"layout\":{\"order\":[2,0,1,3],\"hidden\":[3]}}}}"), "keep");
     CHECK(c.sessionText().find("Dm7 | G7") != std::string::npos, "kept");

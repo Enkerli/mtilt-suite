@@ -18,14 +18,21 @@
 //   keep(session)                           (plugin) the session, whenever it changes
 //   hostChords: boolean                     the host's chords can lead (the plugin's MIDI input)
 //   frame                                   the suite's plugin frame, when the shell has mounted it already
+//   suiteBus                                the browser's channel for the suite's messages ("enkerli-workspace",
+//                                           where ProgGenie and the Workspace publish progressions and bar plans)
 // }
+// Another piece's chords: held on the plugin's MIDI input (heard), or as the suite's messages (suite: a shared
+// progression, a bar plan, a chord; from the browser's channel or as SysEx frames on the plugin's input, suiteFrame).
+// What comes next is packages/swoop's ChordFollower: a bar plan's next chord, the chord's place in a shared
+// progression (or Swoop's own chart), or the loop it has learned from the chords heard so far.
 // The page sits in the suite's plugin frame (packages/ui/components/plugin-frame.js, docs/UX_MODEL.md): the head
 // names the chart and holds the sound choosers, the status row says where sound and MIDI go and what leads the
 // chords, the foot confirms what happened (a take kept, a chart read), and "Continue with…" hands a take on.
 // Returns { restore(session), heard({ mask, bass }), midiOnly(on), state() } for the shell, and for tests.
 // midiOnly(true): the plugin's MIDI-effect version (Swoop MIDI), which has no sound of its own.
 import * as S from "../../packages/swoop/src/index.js";
-import { detectChordFromPcs } from "@enkerli/theory";
+import { detectChordFromPcs, progressionChordText } from "@enkerli/theory";
+import { Reassembler } from "@enkerli/protocol";
 import { builtinSounds, SOUND_KINDS } from "../../packages/menagerie/src/sounds.js";
 import { getEngine } from "../../packages/menagerie/src/engines/index.js";
 import { makePreset } from "../../packages/menagerie/src/preset.js";
@@ -75,6 +82,8 @@ export function startPage(env = {}) {
   let rec = null, take = null, takeSeconds = 0, webOut = null, access = null, setupSent = false, pending = [], changed = false, midiOnly = false;
   s.harmony = S.harmony(s.harmony);
   let lineVoice = null, linePitch = null, touches = 0;
+  const follower = new S.ChordFollower(), frames = new Reassembler(10_000);
+  let liveFrom = null, shared = null, suiteSeen = false;   // who leads the chords; a progression another piece shared
 
   // ── Sound and MIDI out ──────────────────────────────────────────────────
   // One allocator, so the ribbons and the pads never share a channel in the one sound. Pads kept home ("pad-home":
@@ -131,13 +140,17 @@ export function startPage(env = {}) {
       nav.append(b);
     });
     s.chart = S.chartText(chords); save();
+    if (!shared) follower.adopt(chords);   // the host may play these changes: their order says what comes next
     select(0);
   }
   const current = () => live ?? chords[index];
-  const nextChord = () => {
-    if (!live) return chords[(index + 1) % chords.length];
-    const at = chords.findIndex((c) => c.symbol === live.symbol);
-    return at >= 0 ? chords[(at + 1) % chords.length] : live;
+  const nextChord = () => (live ? follower.next()?.chord ?? live : chords[(index + 1) % chords.length]);
+  /** Where the next chord comes from while another piece leads, in a few words (or why there is none yet). */
+  const nextWhy = () => {
+    const n = live && follower.next();
+    if (!live) return "";
+    if (!n) return "next chord: listening for the loop";
+    return `next ${n.chord.symbol}, ${n.source === "plan" ? "from its bar plan" : n.source === "progression" ? (shared ? "from its progression" : "from the chart") : "learned from the loop"}`;
   };
 
   function soundPad() {
@@ -199,7 +212,7 @@ export function startPage(env = {}) {
   const laneName = (k) => (k >= 4 ? `Alongside ${k - 3}` : k === 0 ? (s.full ? "Chord" : "Guides") : LANE_WORDS[k]);
   const laneTitle = (k) => {
     if (k >= 4) { const h = along(k); return h ? `+ ${h.source === "next" ? "→ " + nextChord().symbol : SOURCE_WORDS[h.source]}${h.follow ? ", following" : ""}` : laneName(k); }
-    return k === 0 ? (s.full ? "Chord" : "Guides") : k === 3 ? "→ " + nextChord().symbol : LANE_WORDS[k];
+    return k === 0 ? (s.full ? "Chord" : "Guides") : k === 3 ? (live && !follower.next() ? "Next (listening)" : "→ " + nextChord().symbol) : LANE_WORDS[k];
   };
   /** A ribbon's set for the pad (live: the host's chord). */
   const maskFor = (k, all, at, next) => {
@@ -212,12 +225,16 @@ export function startPage(env = {}) {
   function select(i) {
     if (!live) index = i;
     const c = current(), next = nextChord();
-    Array.from(nav.children).forEach((b, k) => { const on = !live && k === index; b.classList.toggle("on", on); b.setAttribute("aria-pressed", String(on)); });
+    Array.from(nav.children).forEach((b, k) => {
+      const on = !live && k === index;
+      b.classList.toggle("on", on); b.setAttribute("aria-pressed", String(on));
+      b.classList.toggle("here", !!live && S.sameChord(chords[k], live));   // where the other piece is in the chart
+    });
     nav.querySelector(".host")?.remove();
     if (live) {
       const b = document.createElement("button");
       b.type = "button"; b.className = "host on"; b.setAttribute("aria-pressed", "true"); b.textContent = live.symbol;
-      const k = document.createElement("small"); k.textContent = "host"; b.append(k); nav.prepend(b);
+      const k = document.createElement("small"); k.textContent = liveFrom ?? "host"; b.append(k); nav.prepend(b);
     }
     const all = live ? [live] : chords;
     const at = live ? 0 : index;
@@ -378,18 +395,23 @@ export function startPage(env = {}) {
     const mpeOut = host ? "MPE on the host's MIDI output" : webOut ? `MPE to ${webOut.name}` : null;
     frame.setCurrent({ label: live ? `${live.symbol} (from the host)` : S.chartText(chords), detail: live ? "" : `pad ${index + 1} of ${chords.length}`, changed });
     frame.setStatus({
-      input: { text: live ? `Your fingers and keys · chords from the host's track (${live.symbol})` : env.hostChords && s.follow ? "Your fingers and keys · the chart until the host's track holds a chord" : "Your fingers and keys · chords from the chart", on: held.size > 0 },
+      input: { text: live ? `Your fingers and keys · chords from ${liveFrom ? liveFrom : "the host's track"} (${live.symbol}; ${nextWhy()})` : (env.hostChords || suiteSeen) && s.follow ? `Your fingers and keys · the chart until ${env.hostChords ? "the host's track holds a chord" : "another piece sends its chords"}` : "Your fingers and keys · chords from the chart", on: held.size > 0 },
       output: { text: midiOnly ? `No sound of its own · ${mpeOut}${s.includePads ? ", pads too" : ""}` : `${host ? "Host 1–2" : "This browser's audio"}: ${name} on the ribbons and the pads${sounding() ? "" : " (touch to start)"}${mpeOut ? " · " + mpeOut + (s.includePads ? ", pads too" : "") : ""}`, open: () => id("midi").click() },
       clock: "Free: Swoop follows your hands, not a tempo",
     });
     const f = id("follow");
-    f.hidden = !env.hostChords;
+    f.hidden = !env.hostChords && !suiteSeen;
     f.setAttribute("aria-pressed", String(!!s.follow));
-    f.textContent = s.follow ? "Following the host's chords" : "Follow the host's chords";
+    f.textContent = env.hostChords ? (s.follow ? "Following the host's chords" : "Follow the host's chords") : (s.follow ? "Following other pieces' chords" : "Follow other pieces' chords");
     if (note) frame.say(note);
     takeEntries();
   }
-  id("follow").onclick = () => { s.follow = !s.follow; if (!s.follow && live) { live = null; select(index); } save(); status(s.follow ? "Swoop now follows the chords held on its MIDI input: they become the pad and aren't passed on. Your pads come back when you turn this off." : "Swoop follows its own chart again."); };
+  id("follow").onclick = () => {
+    s.follow = !s.follow;
+    if (!s.follow && live) { live = null; liveFrom = null; select(index); }
+    save();
+    status(s.follow ? `Swoop now follows the chords another piece plays${env.hostChords ? " (held on its MIDI input: they become the pad and aren't passed on)" : ""}. Your pads come back when you turn this off.` : "Swoop follows its own chart again.");
+  };
 
   // Continue with…: a take is MPE with its chords as markers, which Practice and Menagerie read.
   function takeEntries() {
@@ -692,9 +714,47 @@ export function startPage(env = {}) {
     if (!s.follow) return;
     const c = S.chordFromHeld(mask, bass, detectChordFromPcs);
     if (!c || (live && live.symbol === c.symbol)) return;
-    live = c;
+    lead(c, null);
+  }
+  /** Another piece's chord leads now (from its notes, or its own word with what comes next). */
+  function lead(c, next, from = null) {
+    const same = live && S.sameChord(live, c);
+    live = c; liveFrom = from;
+    if (next) follower.planned(c, next); else follower.heard(c);
+    if (same && !next) return;
     if (rec) rec.events.push([Math.round(performance.now() - rec.start), S.marker(c.symbol)]);
     releasePad(); select(index);
+  }
+
+  /**
+   * A suite message from another piece (packages/protocol's SuiteMessage): a progression becomes Swoop's pads (with
+   * Undo) and what the follower places chords in; a bar plan or a chord leads, as held notes do, with its next chord.
+   */
+  function suite(m) {
+    const got = S.fromSuiteMessage(m, progressionChordText);
+    if (!got) return false;
+    const first = !suiteSeen;
+    suiteSeen = true;
+    if (!s.follow) { if (first) status(); return false; }
+    const who = appName(got.from);
+    if (got.progression) {
+      const before = S.chartText(chords), was = shared;
+      shared = got.progression;
+      follower.adopt(shared);
+      if (S.chartText(shared) !== before) {
+        loadChart(S.chartText(shared)); changed = true;
+        frame.arrival(`From ${who}: its progression, ${shared.length} chords · now Swoop's pads, followed while ${who} plays`, [{ label: "Undo", run: () => { shared = was; loadChart(before); status(); } }]);
+      }
+      status();
+      return true;
+    }
+    lead(got.now, got.next, who);
+    return true;
+  }
+  /** SysEx on the plugin's MIDI input: the suite's frames, put back together into messages. */
+  function suiteFrame(bytes) { const m = frames.push(bytes instanceof Uint8Array ? bytes : Uint8Array.from(bytes)); return m ? suite(m) : false; }
+  if (env.suiteBus && typeof BroadcastChannel !== "undefined") {
+    try { new BroadcastChannel(env.suiteBus).onmessage = (e) => suite(e.data); } catch { /* no channel here */ }
   }
 
   // A copy another piece left for Swoop (Continue with… on the site, or in the suite library in a plugin or an app):
@@ -728,7 +788,7 @@ export function startPage(env = {}) {
   arrive();
   /** In a plugin or an app, once its session is in: offer what another piece left for Swoop in the suite library. */
   const checkArrivals = () => (env.handoffs ? arrivals("swoop", { library: env.handoffs, frame, take: (g) => arrive(g) }) : Promise.resolve([]));
-  return { frame, restore, heard, checkArrivals, midiOnly: setMidiOnly, state: () => ({ ...snapshot(), index, live: live?.symbol ?? null, held: held.size, sounding: sounding(), setupSent, midiOnly }), start, select: (i) => { live = null; select(i); soundPad(); }, panic };
+  return { frame, restore, heard, suite, suiteFrame, checkArrivals, midiOnly: setMidiOnly, state: () => ({ ...snapshot(), index, live: live?.symbol ?? null, next: live ? follower.next()?.chord.symbol ?? null : null, nextFrom: live ? follower.next()?.source ?? null : null, held: held.size, sounding: sounding(), setupSent, midiOnly }), start, select: (i) => { live = null; select(i); soundPad(); }, panic };
 }
 
 /**
@@ -755,3 +815,7 @@ function openFileHere() {
     input.click();
   });
 }
+
+/** A suite app id as a musicker reads it ("proggenie" → "ProgGenie"). */
+const APP_NAMES = { proggenie: "ProgGenie", gloriarp: "GloriArp", workspace: "the Workspace", consort: "Consort", arranger: "Consort", "chord-dictionary": "the Chord Dictionary", menagerie: "Menagerie", practice: "Practice", serpe: "Serpe" };
+function appName(id) { return APP_NAMES[id] ?? (id ? String(id) : "another piece"); }

@@ -27,6 +27,9 @@
  *   swoopHello                         → swoopSession { session, hostChords, midiOnly }
  *   swoopKeep { session }              the page's session, to keep
  *   and back, from idle():             swoopHeard { mask, bass } when the chord held on the input changes
+ *                                      swoopSuite { bytes } for each of the suite's SysEx frames heard on the input
+ *                                      (F0 7D 'E' 'K' …, packages/protocol: a shared progression, a bar plan with its
+ *                                      next chord), which the page puts back together; other SysEx is ignored
  *
  * Messages arrive on the page's thread; render() runs on the audio thread and never allocates, locks or waits.
  */
@@ -50,6 +53,8 @@ using menagerieplug::Shell;
 
 /** One MIDI message for the output: up to three bytes. */
 struct OutMidi { uint8_t d[3] {}; uint8_t n = 0; };
+/** One of the suite's SysEx frames from the input (packages/protocol keeps them under 1 KB: 834 bytes at most). */
+struct SuiteFrame { uint16_t n = 0; uint8_t d[1024] {}; };
 
 /** One writer (the page's thread), one reader (the audio thread). */
 template <typename T, uint32_t N>
@@ -155,6 +160,15 @@ public:
     void idle(Shell& shell)
     {
         if (! fMidiOnly) fSound->idle(shell);
+        // the suite's frames heard on the input, in order, for the page to put back together
+        for (SuiteFrame* f = fFrame.get(); fFrames.pop(*f);)
+        {
+            Json bytes = Json::array();
+            for (uint16_t i = 0; i < f->n; ++i) bytes.push(Json::number(f->d[i]));
+            Json o = Json::object();
+            o.set("bytes", bytes);
+            shell.emit("swoopSuite", o.dump());
+        }
         const int mask = fHeldMask.load(std::memory_order_acquire), bass = fHeldBass.load(std::memory_order_acquire);
         const int key = (mask << 7) | (bass & 127);
         if (key != fSeen) { fSeen = key; fSteady = 0; return; }   // wait for a chord to settle (fingers land apart)
@@ -211,12 +225,15 @@ private:
     const bool fMidiOnly;
     std::atomic<float> fLevel;
     Spsc<OutMidi, 4096> fOut;
+    Spsc<SuiteFrame, 9> fFrames;                                       // eight frames waiting at most
+    std::unique_ptr<SuiteFrame> fFrame { new SuiteFrame() };           // the page's thread's copy of one
     OutMidi fWaiting;
     std::atomic<uint32_t> fOutDropped { 0 };
     std::array<float, kMaxFrames> fA {};
 
     // the host's chord: notes held per channel and key, the mask and lowest note from them
     std::array<uint8_t, 128> fHeld {};
+    SuiteFrame fFrameIn;                                               // the audio thread's copy of one
     std::atomic<int> fHeldMask { 0 }, fHeldBass { 0 };
     int fSeen = 0, fSteady = 0, fShownMask = -1;
 
@@ -229,6 +246,15 @@ private:
     void hear(const uint8_t* d, uint32_t size)
     {
         if (size < 1) return;
+        if (d[0] == 0xf0)
+        {
+            // the suite's frames only (manufacturer 7D, "EK"), whole and within size; a full queue drops the frame
+            if (size < 6 || size > sizeof(SuiteFrame::d) || d[1] != 0x7d || d[2] != 0x45 || d[3] != 0x4b || d[size - 1] != 0xf7) return;
+            fFrameIn.n = uint16_t(size);
+            std::memcpy(fFrameIn.d, d, size);
+            fFrames.push(fFrameIn);
+            return;
+        }
         const int kind = d[0] & 0xf0;
         if (kind == 0x90 && size >= 3 && d[2] > 0) { if (fHeld[d[1] & 127] < 255) fHeld[d[1] & 127]++; }
         else if ((kind == 0x80 && size >= 2) || (kind == 0x90 && size >= 3 && d[2] == 0)) { if (fHeld[d[1] & 127]) fHeld[d[1] & 127]--; }

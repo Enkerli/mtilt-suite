@@ -44,4 +44,6 @@ startPage({
   },
   store: (() => { try { return window.localStorage; } catch { return null; } })(),
   hostChords: false,
+  // the suite's messages in this browser: a progression from ProgGenie or the Workspace, a band's bar plans
+  suiteBus: "enkerli-workspace",
 });
