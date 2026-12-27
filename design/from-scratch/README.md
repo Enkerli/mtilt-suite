@@ -33,7 +33,10 @@ and Alex's answers to its questions. This pass rebuilds the four from those rule
   **Fieldwork's** notes are equal buttons in pitch order under a pitch line of ticks. **Practice** has two columns
   that don't share row heights. **Trace's** readout and zoom sit above the line, and Apply is its one main action.
 - The "Across the suite" sketch page is gone; it showed other pieces through prototype parts.
-- **Width check:** add `?audit=1` to any page's address for a line showing its scroll width against the window's;
+- **Phone widths:** `audit.html` shows each page in frames exactly 390 and 320 px wide, as tall as the page, each
+  saying whether its page fits (a headless browser won't make its window narrower than 500 px). `?page=trace` shows
+  one page, `?theme=dark` passes the theme on.
+- **Width check:** add `?audit=1` to any page's address for a line at the top showing its scroll width against the window's;
   `?theme=dark` (or `light`) forces a theme for headless screenshots (`shared/audit.js`).
 
 ## Second pass: one suite, not a sub-suite

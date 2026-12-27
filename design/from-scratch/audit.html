@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Phone widths · from-scratch layouts · MTILT Suite</title>
+<link rel="stylesheet" href="../../packages/ui/fonts.css">
+<link rel="stylesheet" href="../../packages/ui/tokens/tokens.css">
+<link rel="stylesheet" href="./shared/proto.css">
+<style>
+  /* SPDX-License-Identifier: CC0-1.0 */
+  /* A headless browser won't make its window narrower than 500 px, so phone widths are tested here instead:
+     each page sits in frames exactly 390 and 320 px wide, as tall as the page, and each frame says whether its
+     page fits. ?page=trace shows one page; ?theme=dark passes the theme on to the frames. */
+  body { margin: 0; background: var(--es-bg); color: var(--es-fg); }
+  .fs { padding: 16px 20px 40px; }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  .sum { display: grid; grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr)); gap: 6px 16px; margin: 12px 0 20px; padding: 0; list-style: none; }
+  .sum li, .read { font: 600 13px var(--es-font-mono); }
+  .over { color: var(--es-danger); }
+  .page { margin: 0 0 28px; }
+  .page h2 { font-size: 16px; margin: 0 0 8px; }
+  .frames { display: flex; gap: 24px; align-items: flex-start; flex-wrap: wrap; }
+  .frames figure { margin: 0; display: grid; gap: 6px; }
+  .frames iframe { border: 1.5px solid var(--es-fg-2); border-radius: 6px; background: var(--es-bg); height: 900px; display: block; }
+</style>
+</head>
+<body>
+<div class="fs">
+  <h1>Phone widths, measured in frames</h1>
+  <p class="note">Each frame is exactly as wide as it says and as tall as its page. Red means the page is wider than its frame.</p>
+  <ul class="sum" id="sum" aria-live="polite"></ul>
+  <div id="pages"></div>
+</div>
+<script type="module">
+  const q = new URLSearchParams(location.search);
+  const theme = q.get("theme");
+  if (theme === "dark" || theme === "light") document.documentElement.dataset.theme = theme;
+  const PAGES = [["menagerie", "Menagerie"], ["trace", "Trace"], ["fieldwork", "Fieldwork"], ["practice", "Practice"]]
+    .filter(([id]) => !q.get("page") || q.get("page") === id);
+  const WIDTHS = [390, 320];
+  const results = new Map();
+  const sum = document.getElementById("sum");
+  function summary() {
+    sum.replaceChildren(...[...results].map(([key, r]) => {
+      const li = document.createElement("li");
+      li.textContent = `${key}: ${r.sw} in ${r.w}${r.sw > r.w ? ` · ${r.sw - r.w} px too wide` : " · fits"}`;
+      li.classList.toggle("over", r.sw > r.w);
+      return li;
+    }));
+  }
+  for (const [id, name] of PAGES) {
+    const sec = document.createElement("section");
+    sec.className = "page";
+    sec.innerHTML = `<h2>${name}</h2><div class="frames"></div>`;
+    for (const w of WIDTHS) {
+      const fig = document.createElement("figure");
+      const read = document.createElement("figcaption");
+      read.className = "read";
+      read.textContent = `${w} px · loading`;
+      const f = document.createElement("iframe");
+      f.width = String(w);
+      f.style.width = `${w}px`;
+      f.title = `${name} at ${w} px`;
+      f.src = `./${id}/index.html${theme ? `?theme=${theme}` : ""}`;
+      const measure = () => {
+        const d = f.contentDocument?.documentElement;
+        if (!d) return;
+        const sw = d.scrollWidth;
+        f.style.height = `${Math.max(600, d.scrollHeight)}px`;
+        read.textContent = `${w} px · scrollWidth ${sw}${sw > w ? ` · ${sw - w} px too wide` : " · fits"}`;
+        read.classList.toggle("over", sw > w);
+        results.set(`${name} ${w}`, { w, sw });
+        summary();
+      };
+      f.addEventListener("load", () => { setTimeout(measure, 400); setTimeout(measure, 1500); setTimeout(measure, 3000); });
+      fig.append(read, f);
+      sec.querySelector(".frames").append(fig);
+    }
+    document.getElementById("pages").append(sec);
+  }
+</script>
+</body>
+</html>
