@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: CC0-1.0
 // Swoop for the Cardenza on a computer (main/Swoop.hpp, no hardware): a key row strikes, glides, sits between two
-// neighbours, bends with tab; the rows bend apart on their own channels; a pad latches and lets go; the targets are
+// neighbours, bends with tab; the rows bend apart on their own channels; a pad latches and lets go; the layout
+// focuses a row and swaps rows (packages/swoop/cpp/swoop_layout.h, the page's rules); the targets are
 // the page's (charts.h, from packages/swoop); and the MPE it sends sounds in Menagerie's engines as on the board.
 //
 //   c++ -std=c++17 -O1 -DMENAGERIE_NO_STUDY=1 -Imain -I../../packages/menagerie/cpp -I../../packages/clair/cpp \
-//       tests/host_test.cpp -o build-host/host_test && build-host/host_test   (make -C tests)
+//       -I../../packages/swoop/cpp tests/host_test.cpp -o build-host/host_test && build-host/host_test   (make -C tests)
 #include "Swoop.hpp"
 #include "MenagerieBorrowed.hpp"
 
@@ -75,14 +76,50 @@ int main()
     p.choosePad(1, sink);
     CHECK(! p.padSounding(), "the same pad again lets it go");
 
+    std::puts("the layout: as built, a row focused (the others silent, the hand stays), two rows swapped, the next chord's row");
+    {
+        swoop::Player l;
+        std::vector<Msg> got;
+        auto out = [&](const uint8_t* d, int n) { Msg m {}; std::memcpy(m.d, d, n); m.n = n; got.push_back(m); };
+        CHECK(l.layoutIsDefault() && l.rowLane(0) == 0 && l.rowLane(1) == 1 && l.rowLane(2) == 2, "guides, penta, tensions");
+        l.keyDown(1, 3, out);
+        CHECK(l.pitchOf(1) > 0, "the penta row sounds");
+        l.focusRow(1, out);
+        CHECK(l.pitchOf(1) < 0, "a layout change lets the rows go");
+        CHECK(l.rowLane(0) == -1 && l.rowLane(1) == 1 && l.rowLane(2) == -1, "only penta, still on its row (%d %d %d)", l.rowLane(0), l.rowLane(1), l.rowLane(2));
+        CHECK(l.targetAt(0, 1) == -1 && l.targetAt(2, 1) == -1 && l.targetAt(1, 1) > 0, "the other rows are silent");
+        got.clear();
+        l.keyDown(0, 1, out);
+        CHECK(got.empty() && l.pitchOf(0) < 0, "a key in a silent row plays nothing");
+        l.focusRow(1, out);
+        CHECK(l.layoutIsDefault(), "the same again: every row back");
+        l.swapRows(0, 2, out);
+        CHECK(l.rowLane(0) == 2 && l.rowLane(2) == 0, "guides and tensions trade rows");
+        CHECK(l.targetAt(0, 0) == l.padInfo().rows[swoopcharts::kTensions].notes[0], "the top row plays tensions now");
+        l.resetLayout(out);
+        l.setLayout(uint8_t(3 | 1 << 2 | 2 << 4 | 0 << 6), uint8_t(1 << 0), out);   // order next, penta, tensions, guides; guides hidden
+        CHECK(l.rowLane(0) == 3 && l.rowLane(1) == 1 && l.rowLane(2) == 2, "the next chord's ribbon on the top row (%d %d %d)", l.rowLane(0), l.rowLane(1), l.rowLane(2));
+        CHECK(l.targetAt(0, 0) == l.padInfo().rows[swoopcharts::kNext].notes[0], "playing the next pad's tones");
+        sw_layout_t back = l.layout();
+        CHECK(sw_layout_pack_order(&back) == 0x27 && back.hidden == 1, "kept as the settings keep it (%d, %d)", sw_layout_pack_order(&back), back.hidden);
+        l.setLayout(0, 15, out);
+        CHECK(l.layoutIsDefault(), "nonsense from a card reads as built");
+    }
+
     std::puts("esc: everything off");
     p.allOff(sink);
     CHECK(p.pitchOf(0) < 0 && p.pitchOf(1) < 0 && ! p.padSounding(), "silent");
 
-    std::puts("the MPE sounds in Menagerie's engines (waveguide clarinet), bend and all");
+    std::puts("the MPE sounds in Menagerie's engines (subtractive, the Hollow lead), bend and all");
     mg::useBorrowed(); mg::prepare();
-    mg::Host h; h.setEngine(mg::engineIndex("waveguide"), 44100, 6);
-    h.setPreset(0);
+    mg::Host h; h.setEngine(mg::engineIndex("subtractive"), 44100, 6);
+    {
+        const mg::EngineInfo& e = mg::kEngines[mg::engineIndex("subtractive")];
+        int lead = 0;
+        for (int k = 0; k < e.presetCount; ++k) if (std::strcmp(e.presets[k].name, "Hollow lead") == 0) lead = k;
+        CHECK(std::strcmp(e.presets[lead].name, "Hollow lead") == 0, "the Hollow lead is there");
+        h.setPreset(lead);
+    }
     std::vector<Msg> to;
     auto host = [&](const uint8_t* d, int n) { h.midi(d, n); };
     swoop::Player q;

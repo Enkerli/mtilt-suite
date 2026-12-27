@@ -13,12 +13,18 @@
 //
 // Each row is its own MPE member channel (2, 3, 4), so the three rows bend apart; the pads play on channels 5 to 12
 // at a soft velocity, the bass and the chord tones as the page voices them. The zone and bend ranges (±48) go first.
+//
+// Which ribbon each row plays is the board's layout, the page's own (packages/swoop's layout; in C,
+// packages/swoop/cpp/swoop_layout.h): as built, guides, penta, tensions. A musicker can focus on one row (the others
+// go silent and dark, staying where they are, so the hand stays put) or swap two rows, since the order shapes the
+// gestures; the next chord's ribbon can take a row too. main.cpp gives this a gesture (fn held) and keeps it.
 #pragma once
 
 #include <cmath>
 #include <cstdint>
 
 #include "charts.h"
+#include "swoop_layout.h"
 
 namespace swoop {
 
@@ -66,12 +72,48 @@ public:
     float glideMs() const { return fGlideMs; }
     void setGlideMs(float ms) { fGlideMs = ms < 4 ? 4 : ms > 400 ? 400 : ms; }
 
-    /** Which chart's ribbon a key row shows: the first row guides (or every chord tone), then penta, then tensions. */
-    Row rowKind(int row) const { return row == 0 ? (fChordFirst ? kChord : kGuides) : row == 1 ? kPenta : kTensions; }
+    // ── The layout: which ribbon each row plays ───────────────────────────────────────────────────────────────────
+    /** The page's lane a row shows (0 guides, 1 penta, 2 tensions, 3 next), or -1 when the row is silent. */
+    int rowLane(int row) const { return row >= 0 && row < kKeyRows ? fRowLane[row] : -1; }
+    bool rowShown(int row) const { return rowLane(row) >= 0; }
+    const sw_layout_t& layout() const { return fLayout; }
+    bool layoutIsDefault() const
+    {
+        sw_layout_t d; sw_layout_default(&d);
+        for (int i = 0; i < SW_LAYOUT_LANES; ++i) if (d.order[i] != fLayout.order[i]) return false;
+        return fLayout.hidden == 0;
+    }
+    /** Only this row's ribbon (the others silent); again, every row back. */
+    template <typename Send> void focusRow(int row, Send&& send) { if (row >= 0 && row < kKeyRows) { sw_layout_focus(&fLayout, laneOfRow(row)); relayout(send); } }
+    /** Two rows trade ribbons. */
+    template <typename Send> void swapRows(int a, int b, Send&& send)
+    {
+        if (a < 0 || b < 0 || a >= kKeyRows || b >= kKeyRows || a == b) return;
+        sw_layout_swap(&fLayout, laneOfRow(a), laneOfRow(b));
+        relayout(send);
+    }
+    template <typename Send> void showAllRows(Send&& send) { sw_layout_show_all(&fLayout); relayout(send); }
+    template <typename Send> void resetLayout(Send&& send) { sw_layout_default(&fLayout); relayout(send); }
+    /** From a device's settings (sw_layout_pack_order's order, the hidden lanes' mask). */
+    template <typename Send> void setLayout(uint8_t order, uint8_t hidden, Send&& send) { sw_layout_unpack(&fLayout, order, hidden); relayout(send); }
+
+    /** Which chart's ribbon a key row shows: its lane's (guides, or every chord tone: ctrl), or none for a silent row. */
+    Row rowKind(int row) const
+    {
+        switch (rowLane(row))
+        {
+        case 0: return fChordFirst ? kChord : kGuides;
+        case 1: return kPenta;
+        case 2: return kTensions;
+        case 3: return kNext;
+        default: return kGuides;   // a silent row: targetAt says -1 for every key
+        }
+    }
     const Ribbon& ribbon(int row) const { return padInfo().rows[rowKind(row)]; }
-    /** A key's target (by column, 0 = leftmost), with the octave; -1 when the row has no target there. */
+    /** A key's target (by column, 0 = leftmost), with the octave; -1 when the row has no target there or is silent. */
     int targetAt(int row, int col) const
     {
+        if (! rowShown(row)) return -1;
         const Ribbon& r = ribbon(row);
         if (col < 0 || col >= r.count) return -1;
         const int n = r.notes[col] + 12 * fOctave;
@@ -148,6 +190,8 @@ public:
 
 private:
     RowState fRows[kKeyRows];
+    sw_layout_t fLayout = {{0, 1, 2, 3}, 0};
+    int fRowLane[kKeyRows] = {0, 1, 2};
     int fChart = 0, fPad = 0, fOctave = 0;
     bool fChordFirst = false, fPadOn = false, fBend = false;
     float fGlideMs = 60;
@@ -169,6 +213,16 @@ private:
                 break;
             }
         return t + (fBend ? 1.0f : 0.0f);
+    }
+
+    /** The lane a row stands for, shown or not (a silent row's own lane, where the layout puts one). */
+    int laneOfRow(int row) const { return fRowLane[row] >= 0 ? fRowLane[row] : fLayout.order[row]; }
+
+    /** After the layout changes: every row lets go (its keys now mean other notes), then the rows take their lanes. */
+    template <typename Send> void relayout(Send&& send)
+    {
+        for (int i = 0; i < kKeyRows; ++i) { fRows[i].heldCount = 0; release(i, send); }
+        sw_layout_rows(&fLayout, kKeyRows, fRowLane);
     }
 
     void retarget()

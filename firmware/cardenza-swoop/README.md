@@ -25,24 +25,44 @@ ribbon whose keys are its targets, rising from left to right, and plays like one
 | row 3 (shift a…ok) | a pentatonic set |
 | row 4 (opt alt z…space) | tensions, the colour tones |
 | 1 … 8 | the chart's pads: a pad sounds (its bass and guide tones) until the next one; the same pad again lets it go |
-| 9 0 | sound: previous, next (eight of Menagerie's: Silk reed, Choir, Hollow lead, Reedy pad, Flute, Brass, Soft brass, Bowed glass) |
+| 9 0 | sound: previous, next (eight of Menagerie's, one for the rows and the pad: Hollow lead, Silk reed, Choir, Reedy pad, Flute, Brass, Soft brass, Bowed glass) |
 | - = | octave down, up (±2) |
 | del | the next chart: Turnaround, Side slip, Minor, Blues in F, Rhythm bridge, Modal |
 | esc | everything off |
+| fn (held) | the layout: see below |
+
+### Which ribbon each row plays
+
+As built, the rows are guides, penta and tensions. The order shapes the gestures (which ribbon sits under which
+finger, which one a hand crosses into), and sometimes one ribbon is all you want; so the rows are adaptable, with
+the page's own layout (packages/swoop's, in C: `packages/swoop/cpp/swoop_layout.h`):
+
+| Hold fn, then | |
+| --- | --- |
+| a key in one row, and let go of fn | only that row plays; the others go silent and dark, staying where they are, so your hand stays put |
+| the same again | every row back |
+| a key in one row, then in another | the two rows trade ribbons |
+| nothing, and let go | every row back, in the order you chose |
+| esc | the rows as built |
+
+The next chord's ribbon (the page's fourth) has no row as built and no gesture here to bring it on; a layout kept
+on the card that puts it among the first three gives it one. Rows change only with fn held, and every sounding row
+lets go when they do.
 
 A held key keeps its column when the pad changes: its note glides to that column's target in the new chord, as a
 held finger lands on its nearest target on the page.
 
 USB MIDI out: Swoop's MPE (lower zone, master channel 1, the rows on 2 to 4, the pads on 5 to 7, ±48 semitones).
-USB MIDI in: notes play the sound. With an SD card, the sound, chart, octave and first row are kept in
-`/sdcard/Apps/swoop/Settings/app.cfg`.
+USB MIDI in: notes play the sound. With an SD card, the sound, chart, octave, first row and layout are kept in
+`/sdcard/Apps/swoop/Settings/app.cfg` (`rows`: the lanes' order, 2 bits each, first row lowest; `hidden`: a bit per
+hidden lane).
 
 ## How it is made
 
 - `main/charts.h`: the charts, every pad's ribbons and each row's targets with their names and degrees, worked out
   by Swoop's own model (packages/swoop, on the suite's chord dictionary) with `node tools/make-charts.mjs`. The
   firmware carries no music theory of its own: it plays the page's ribbons.
-- `main/Swoop.hpp`: the key rows, the glide, the pads, as MPE messages, without hardware. `make -C tests` checks it
+- `main/Swoop.hpp`: the key rows, the glide, the pads, the layout, as MPE messages, without hardware. `make -C tests` checks it
   on a computer, its MPE through Menagerie's engines.
 - `main/main.cpp`: the keys, the lights, the screen, and the sound, which is Menagerie's firmware's
   (`../cardenza-menagerie`: two hosts of one engine on two cores), with its notes kept apart by MPE channel.

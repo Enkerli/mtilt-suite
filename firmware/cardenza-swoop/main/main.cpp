@@ -10,6 +10,7 @@
 //   row 2 (q..\)                guides (thirds and sevenths), or every chord tone (ctrl switches)
 //   row 3 (shift a..ok)          a pentatonic set
 //   row 4 (opt alt z..space)     tensions (colour tones)
+//                                (the rows as built: the layout below changes which ribbon each one plays)
 //   1 .. 8                       the chart's pads (a pad sounds until the next one; the same pad again lets it go)
 //   9 0                          sound: previous, next
 //   - =                          octave down, up (±2)
@@ -17,6 +18,9 @@
 //   tab (held)                   bend every sounding row up a semitone
 //   ctrl                         the first row: guides or every chord tone
 //   esc                          everything off
+//   fn (held), the layout:       a key in one row, then let go of fn: only that row plays (the others go silent and
+//                                dark); the same again: every row back. A key in one row, then in another: the two
+//                                rows trade ribbons. fn alone: every row back. fn and esc: the rows as built.
 // USB MIDI in: notes play the sound (MPE included). USB MIDI out: Swoop's MPE (lower zone, ±48), pads included.
 //
 // Three tasks, as Menagerie's firmware (this file began as firmware/cardenza-menagerie/main/main.cpp): this one
@@ -71,10 +75,11 @@ constexpr char kTag[] = "swoop";
 // ---- The sounds ---------------------------------------------------------------------------------------------------
 
 /** Swoop's sounds on the board: sustained ones (a ribbon holds its note) from engines that play six voices here
- *  (three rows and a pad of three), Swoop 0.2's "Silk reed" first. Looked up by name at start. */
+ *  (three rows and a pad of three), one sound for the rows and the pad. A synth lead first (Alex, 2026-12-27: Swoop
+ *  plays a lead for now, the page's Hollow lead), Swoop 0.2's "Silk reed" next. Looked up by name at start. */
 struct SoundName { const char* engine; const char* preset; const char* label; };
 constexpr SoundName kSoundNames[] = {
-    {"waveguide", "Clarinet", "Silk reed"}, {"formant", "Choir oo", "Choir"}, {"subtractive", "Hollow lead", "Hollow lead"},
+    {"subtractive", "Hollow lead", "Hollow lead"}, {"waveguide", "Clarinet", "Silk reed"}, {"formant", "Choir oo", "Choir"},
     {"fm", "Reedy pad", "Reedy pad"}, {"waveguide", "Flute", "Flute"}, {"phasedist", "CZ-ish brass", "Brass"},
     {"subtractive", "Soft brass", "Soft brass"}, {"modal", "Bowed glass", "Bowed glass"},
 };
@@ -370,6 +375,9 @@ struct State
     int sound = 0;            // index into kSoundNames
     bool bend = false;
     bool held[Keyboard::KEY_COUNT + 1] = {};
+    // fn held: the layout gesture. fnRow: the row a key chose (-1: none yet); fnDone: something happened this hold.
+    bool fn = false, fnDone = false, fnSwapped = false;
+    int fnRow = -1;
 };
 
 /** Every message Swoop plays: to the sound (the audio task's queue) and out over USB MIDI. */
@@ -391,6 +399,8 @@ void Save(const State& s)
     settings.SetInt("chart", s.player.chart());
     settings.SetInt("octave", s.player.octave());
     settings.SetInt("chord", s.player.chordFirst() ? 1 : 0);
+    settings.SetInt("rows", sw_layout_pack_order(&s.player.layout()));   // the layout: the lanes' order, 2 bits each
+    settings.SetInt("hidden", s.player.layout().hidden);                 // and the hidden lanes, a bit each
 }
 
 void Load(State& s)
@@ -401,6 +411,7 @@ void Load(State& s)
     s.player.chooseChart(settings.GetInt("chart", 0, 0, swoopcharts::kChartCount - 1), Out);
     s.player.setOctave(settings.GetInt("octave", 0, -2, 2), Out);
     if (settings.GetInt("chord", 0, 0, 1) != 0) s.player.toggleChordFirst(Out);
+    s.player.setLayout(static_cast<uint8_t>(settings.GetInt("rows", 0xE4, 0, 255)), static_cast<uint8_t>(settings.GetInt("hidden", 0, 0, 14)), Out);
 }
 
 /** Make the sound the state names and hand it to the audio task. Off the audio task: it allocates. */
@@ -425,7 +436,22 @@ void MakeSound(State& s)
 void KeyDown(State& s, int number)
 {
     const auto at = Keyboard::KeyPosition(number);
-    if (at.x >= kGridLeft && at.x < kGridLeft + kGridColumns && at.y >= kGridTop && at.y < kGridTop + kGridRows)
+    const bool inGrid = at.x >= kGridLeft && at.x < kGridLeft + kGridColumns && at.y >= kGridTop && at.y < kGridTop + kGridRows;
+    if (number == Keyboard::kKeyFn) { s.fn = true; s.fnDone = false; s.fnSwapped = false; s.fnRow = -1; return; }
+    if (s.fn)
+    {
+        // The layout gesture: grid keys choose rows, esc puts them back as built; nothing plays meanwhile.
+        if (inGrid)
+        {
+            const int row = at.y - kGridTop;
+            if (s.fnRow < 0) s.fnRow = row;
+            else if (row != s.fnRow) { s.player.swapRows(s.fnRow, row, Out); s.fnRow = -1; s.fnSwapped = true; Save(s); }
+            s.fnDone = true;
+        }
+        else if (number == Keyboard::kKeyEsc) { s.player.resetLayout(Out); s.fnRow = -1; s.fnDone = true; Save(s); }
+        return;
+    }
+    if (inGrid)
     {
         s.player.keyDown(at.y - kGridTop, at.x - kGridLeft, Out);
         return;
@@ -450,6 +476,15 @@ void KeyDown(State& s, int number)
 void KeyUp(State& s, int number)
 {
     const auto at = Keyboard::KeyPosition(number);
+    if (number == Keyboard::kKeyFn && s.fn)
+    {
+        s.fn = false;
+        if (s.fnRow >= 0 && ! s.fnSwapped) s.player.focusRow(s.fnRow, Out);   // one row chosen: focus on it (or back)
+        else if (! s.fnDone) s.player.showAllRows(Out);                       // fn alone: every row back
+        s.fnRow = -1;
+        Save(s);
+        return;
+    }
     if (at.x >= kGridLeft && at.x < kGridLeft + kGridColumns && at.y >= kGridTop && at.y < kGridTop + kGridRows)
         s.player.keyUp(at.y - kGridTop, at.x - kGridLeft, Out);
     else if (number == Keyboard::kKeyTab && s.bend) { s.bend = false; s.player.bend(false, Out); }
@@ -468,7 +503,8 @@ void Lights(const State& s)
             bool held = false;
             for (int k = 0; k < r.heldCount; ++k) held = held || r.held[k] == col;
             const bool root = target >= 0 && (target % 12) == s.player.padInfo().root;
-            set(kGridLeft + col, kGridTop + row, target < 0 ? 0 : held ? 15 : root ? 7 : 3);
+            const bool chosen = s.fn && s.fnRow == row;   // the layout gesture's row, lit across
+            set(kGridLeft + col, kGridTop + row, chosen ? 11 : target < 0 ? 0 : held ? 15 : root ? 7 : 3);
         }
     }
     for (int i = 0; i < 8; ++i) set(1 + i, 0, i >= s.player.chartInfo().count ? 0 : i == s.player.pad() ? (s.player.padSounding() ? 15 : 9) : 4);
@@ -477,6 +513,7 @@ void Lights(const State& s)
     set(12, 0, s.player.octave() < 2 ? 5 : 1);
     set(0, 0, 3);                          // esc
     set(0, 1, s.bend ? 15 : 3);            // tab
+    set(0, 2, s.fn ? 15 : s.player.layoutIsDefault() ? 2 : 7);   // fn: brighter while the layout isn't as built
     Keyboard::setLEDFrame(leds);
 }
 
@@ -561,12 +598,19 @@ void Draw(const State& s, bool usb)
     }
 
     // Each row as its keys lay it out: the target's name and degree, lit while held; the pitch it sounds, in cents.
-    const uint16_t inks[3] = {kAccent, kLime, kLavender};
-    const char* labels[3] = {p.chordFirst() ? "CHORD" : "GUIDES", "PENTA", "TENSIONS"};
+    // Each ribbon keeps its colour wherever the layout puts it; a silent row shows a dash.
+    const uint16_t inks[4] = {kAccent, kLime, kLavender, kWarm};
+    const char* labels[4] = {p.chordFirst() ? "CHORD" : "GUIDES", "PENTA", "TENSIONS", "NEXT"};
     constexpr int cellW = 18, cellH = 26, top = 32;
     for (int row = 0; row < kGridRows; ++row)
     {
         const int y = top + row * (cellH + 4);
+        const int lane = p.rowLane(row);
+        if (lane < 0)
+        {
+            Text(6 + kGridColumns * cellW + 2, y + 2, s.fn && s.fnRow == row ? "FOCUS?" : "-", kFaint, 1, 8);
+            continue;
+        }
         const swoop::Ribbon& rib = p.ribbon(row);
         const swoop::RowState& r = p.row(row);
         for (int col = 0; col < kGridColumns; ++col)
@@ -575,12 +619,12 @@ void Draw(const State& s, bool usb)
             if (col >= rib.count) continue;
             bool held = false;
             for (int k = 0; k < r.heldCount; ++k) held = held || r.held[k] == col;
-            if (held) Fill(left, y, cellW - 2, cellH, inks[row]);
-            else Outline(left, y, cellW - 2, cellH, kFaint);
-            Text(left + (cellW - 2 - TextWidth(rib.names[col])) / 2, y + 4, rib.names[col], held ? kBackground : inks[row], 1, 3);
+            if (held) Fill(left, y, cellW - 2, cellH, inks[lane]);
+            else Outline(left, y, cellW - 2, cellH, s.fn && s.fnRow == row ? kInk : kFaint);
+            Text(left + (cellW - 2 - TextWidth(rib.names[col])) / 2, y + 4, rib.names[col], held ? kBackground : inks[lane], 1, 3);
             Text(left + (cellW - 2 - TextWidth(rib.degrees[col])) / 2, y + 15, rib.degrees[col], held ? kBackground : kDim, 1, 3);
         }
-        Text(6 + kGridColumns * cellW + 2, y + 2, labels[row], inks[row], 1, 8);
+        Text(6 + kGridColumns * cellW + 2, y + 2, labels[lane], inks[lane], 1, 8);
         if (r.sounding)
         {
             const int n = static_cast<int>(std::lround(r.pitch));
