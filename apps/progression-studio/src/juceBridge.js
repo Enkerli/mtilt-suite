@@ -82,10 +82,12 @@ export function createBridge() {
      * host-synced; in Chromium, a best-effort WebMIDI fallback could be
      * layered on by the app; elsewhere it reports false.
      * notes: [{ startBeat, lengthBeats, pitch, velocity, channel }]
+     * suite: { cues, once } from suite-cues.js — the chords as the suite's
+     * SysEx, which the plugin sends with the clip (Swoop follows them)
      */
-    setClip(notes, lengthBeats, { loop = true } = {}) {
+    setClip(notes, lengthBeats, { loop = true, suite = null } = {}) {
       if (!native) return false;
-      bridge.send("enkerliSetClip", { notes, lengthBeats, loop });
+      bridge.send("enkerliSetClip", suite ? { notes, lengthBeats, loop, cues: suite.cues, once: suite.once } : { notes, lengthBeats, loop });
       return true;
     },
 
