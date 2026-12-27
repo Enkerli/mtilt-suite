@@ -138,8 +138,9 @@ jobs:
           test -f "$APP/Contents/Resources/Icon.icns"
           test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIconFile' "$APP/Contents/Info.plist")" = Icon
           codesign --verify --deep --strict "$APP"
-          # No audio ports: the standalone must still open the output device (GloriArp's patch)
-          grep -q "gloriarp: a note effect runs on the output device" \
+          # No audio ports: the standalone must still open the output device (Consort's patch,
+          # consort-dpf/apple/clap-wrapper-note-effect.cmake, whose marker says "consort:")
+          grep -q "consort: a note effect runs on the output device" \
             build-mac/_deps/clap-wrapper-src/src/detail/standalone/standalone_host_audio.cpp
           # MIDI passes through: the standalone must not hear a port it plays to
           grep -q "enkerli: no input from a port it plays to" \
