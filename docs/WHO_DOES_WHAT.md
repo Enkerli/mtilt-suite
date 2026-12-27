@@ -15,9 +15,9 @@ Where a row below depends on a decision, the decision's number is given.*
 ## The short version
 
 - **Sounds flow one way:** Trace (pitch curves) → Fieldwork (sound studies) →
-  Lab (makes sounds) → Menagerie (plays them) → Vane, Swoop, the Cardenza and
-  the FM-1 (play the same sounds). That is one path in, not the only one:
-  Menagerie stands on its own.
+  Lab (makes sounds) → Menagerie and Vane (play them, as peers or merged into
+  one synth: decision 4) → Swoop, the Cardenza and the FM-1 play the same
+  sounds. That is one path in, not the only one: Menagerie stands on its own.
 - **Notes flow over chords:** ProgGenie writes the progressions; GloriArp,
   Consort, Practice and Swoop play over them.
 - **Everything kept lands in the Take Player**, which becomes the one place to
@@ -33,7 +33,7 @@ Where a row below depends on a decision, the decision's number is given.*
 | Piece | Its one job | Takes on | Gives away or shares |
 |---|---|---|---|
 | Menagerie | The suite's synth to play: 16 engines, MPE, breath, MTS-ESP | Clair as a family; Fieldwork studies as sounds | Breed, modelling and morph go to the Lab (Alex's pick); its parameter list changes (decision 2) |
-| Vane | The breath-first wind synth for the stage rig | Whole Menagerie sounds in its Menagerie source (decision 4) | Keeps its own Clair panel |
+| Vane | The breath-first wind synth for the stage rig | The same sounds as Menagerie, as its peer or merged with it (decision 4: peers, Menagerie absorbs Vane, or Vane absorbs Menagerie) | Keeps its own Clair panel |
 | Clair | An FM electric piano engine (`@enkerli/clair`) | Menagerie's flagship family (decision 14) | Its own app only on the Cardenza |
 | Swoop (branch) | Ribbons between pitches over a chord chart | The suite's PCS ring and chord dictionary | Sounds from Menagerie and Clair |
 | Twirl | Gesture loops; the first-sounds door | — | Frozen until playtests |
