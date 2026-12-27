@@ -19,7 +19,8 @@ const MAX_AGE_MS = 60 * 60 * 1000; // an hour: long enough to switch tabs, short
 /** Where each piece lives on the site, its name, and what it can read. The one table the pieces share. */
 export const PIECES = Object.freeze({
   trace: { slug: "trace", name: "Trace", reads: ["audio"] },
-  fieldwork: { slug: "fieldwork", name: "Fieldwork", reads: ["audio", "fieldwork-study", "menagerie-preset"] },
+  fieldwork: { slug: "fieldwork", name: "Fieldwork", reads: ["audio", "fieldwork-study"] },
+  lab: { slug: "lab", name: "Lab", reads: ["audio", "fieldwork-study", "menagerie-preset"] },
   menagerie: { slug: "menagerie", name: "Menagerie", reads: ["midi", "menagerie-preset", "fieldwork-study"] },
   practice: { slug: "practice", name: "Practice", reads: ["midi"] },
 });

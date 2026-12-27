@@ -30,6 +30,7 @@ export const FRAME_PIECES = Object.freeze({
   trace: { name: "Trace", kind: "Pitch tracker", side: "study", icon: "trace" },
   fieldwork: { name: "Fieldwork", kind: "Sound studies", side: "study", icon: "fieldwork" },
   practice: { name: "Practice", kind: "Practice partner", side: "study", icon: "practice" },
+  lab: { name: "Lab", kind: "Sound maker", side: "play", icon: "lab" },
 });
 
 const SIDE_WORD = { play: "Play", study: "Study" };
@@ -41,15 +42,18 @@ const FRAME_CSS = `
 .mtf[data-app="fieldwork"] { --es-accent: #1d6a4d; --es-accent-fg: #fff; }
 .mtf[data-app="practice"] { --es-accent: #6a3f8e; --es-accent-fg: #fff; }
 .mtf[data-app="menagerie"] { --es-accent: #5a3cc4; --es-accent-fg: #fff; }
+.mtf[data-app="lab"] { --es-accent: #9a5413; --es-accent-fg: #fff; }
 :root[data-theme="dark"] .mtf[data-app="trace"] { --es-accent: #dcb551; --es-accent-fg: #14130f; }
 :root[data-theme="dark"] .mtf[data-app="fieldwork"] { --es-accent: #6fcf9f; --es-accent-fg: #14130f; }
 :root[data-theme="dark"] .mtf[data-app="practice"] { --es-accent: #c8a2e8; --es-accent-fg: #14130f; }
 :root[data-theme="dark"] .mtf[data-app="menagerie"] { --es-accent: #aa9bff; --es-accent-fg: #14130f; }
+:root[data-theme="dark"] .mtf[data-app="lab"] { --es-accent: #f0b46a; --es-accent-fg: #14130f; }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) .mtf[data-app="trace"] { --es-accent: #dcb551; --es-accent-fg: #14130f; }
   :root:not([data-theme="light"]) .mtf[data-app="fieldwork"] { --es-accent: #6fcf9f; --es-accent-fg: #14130f; }
   :root:not([data-theme="light"]) .mtf[data-app="practice"] { --es-accent: #c8a2e8; --es-accent-fg: #14130f; }
   :root:not([data-theme="light"]) .mtf[data-app="menagerie"] { --es-accent: #aa9bff; --es-accent-fg: #14130f; }
+  :root:not([data-theme="light"]) .mtf[data-app="lab"] { --es-accent: #f0b46a; --es-accent-fg: #14130f; }
 }
 .mtf-head { position: sticky; top: 0; z-index: 20; border-bottom: 1px solid var(--es-border); box-shadow: inset 0 3px 0 var(--es-accent); }
 .mtf-icon { width: 32px; height: 32px; flex: none; display: block; }
