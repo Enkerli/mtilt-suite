@@ -107,3 +107,11 @@ describe("Swoop's MPE", () => {
     expect(Array.from(f)).toEqual(expect.arrayContaining([255, 6, 3, 68, 109, 55]));
   });
 });
+
+describe("Swoop's MIDI files", () => {
+  it("reads the chord markers of a take back", () => {
+    const f = S.smf([[0, S.marker("Dm7")], [10, [0x91, 60, 90]], [500, S.marker("G7")], [900, [0x81, 60, 64]]]);
+    expect(S.markersFromSmf(f).map((m) => m.text)).toEqual(["Dm7", "G7"]);
+    expect(() => S.markersFromSmf(new Uint8Array([1, 2, 3]))).toThrow(/MIDI/);
+  });
+});

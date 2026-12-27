@@ -269,3 +269,39 @@ export function smf(events) {
 }
 /** A chord marker for a take (meta FF 06). */
 export const marker = (text) => { const b = Array.from(new TextEncoder().encode(text)).slice(0, 127); return [255, 6, b.length, ...b]; };
+
+/**
+ * The chord-name markers of a Standard MIDI File (meta FF 06, and FF 01 text where a file keeps chords there), in
+ * time order: [{ tick, text }]. Throws on a file that isn't MIDI.
+ */
+export function markersFromSmf(bytes) {
+  const u = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+  const str = (a, b) => String.fromCharCode(...u.subarray(a, b));
+  if (u.length < 14 || str(0, 4) !== "MThd") throw new Error("That isn't a MIDI file.");
+  const u32 = (i) => ((u[i] << 24) | (u[i + 1] << 16) | (u[i + 2] << 8) | u[i + 3]) >>> 0;
+  const tracks = (u[10] << 8) | u[11];
+  let p = 8 + u32(4);
+  const out = [], text = new TextDecoder();
+  for (let t = 0; t < tracks && p + 8 <= u.length; t++) {
+    if (str(p, p + 4) !== "MTrk") break;
+    const end = Math.min(u.length, p + 8 + u32(p + 4));
+    p += 8;
+    let tick = 0, running = 0;
+    const vlq = () => { let v = 0, b, n = 0; do { b = u[p++]; v = (v << 7) | (b & 127); } while (b & 128 && p < end && ++n < 4); return v; };
+    while (p < end) {
+      tick += vlq();
+      let st = u[p];
+      if (st < 128) st = running; else { p++; if (st < 0xf0) running = st; }
+      if (st === 0xff) {
+        const type = u[p++], len = vlq();
+        if ((type === 6 || type === 1) && len) out.push({ tick, text: text.decode(u.subarray(p, p + len)).trim(), type });
+        p += len;
+        if (type === 0x2f) break;
+      } else if (st === 0xf0 || st === 0xf7) p += vlq();
+      else p += (st >> 4) === 0xc || (st >> 4) === 0xd ? 1 : 2;
+    }
+    p = end;
+  }
+  const markers = out.filter((m) => m.type === 6);
+  return (markers.length ? markers : out).sort((a, b) => a.tick - b.tick).map(({ tick, text }) => ({ tick, text }));
+}
