@@ -33,5 +33,5 @@ export default defineConfig({
     __PLUGIN_BUILD__: JSON.stringify(process.env.MC_PLUGIN_BUILD === '1'),
   },
   plugins: [react(), wasmMimePlugin()],
-  base: '/MIDIcurator/',
+  base: './', // works from any folder: the site, a checkout, a file server
 });
