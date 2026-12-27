@@ -1,44 +1,172 @@
 // SPDX-License-Identifier: CC0-1.0
-// Fieldwork's page: bring a sound (files or a probe of a synth), see and hear what was learned, play it, keep it.
+// Fieldwork's page, in the suite's frame (docs/UX_MODEL.md): the study you can play first (its name in the head,
+// Hear a phrase and the keys on the first screen), then one step away in tabs: Play (its six controls), What it
+// heard, Bring a sound (files, a probe of a synth), the Sound lab (lab.mjs: sounds from a recording on Menagerie's
+// engines, and breeding), and Keep.
+//
 // The same page runs in a browser (app.js: the voice in an AudioWorklet, downloads, WebMIDI probes) and inside the
 // plugin and app (plugins/fieldwork-dpf/page/main.mjs: the voice in C++, played through the host, files through
 // the shell's dialogs, studies kept in the suite library). What differs comes in as `env`:
 //   makeVoice(audioContext) → { post(message) }   message: { study } { midi } { control } { legato } { useShape } { schedule } { stop }
+//   voiceNeedsContext                               false where the voice lives elsewhere (the shell's C++): made at once
 //   save(name, data, type)                          a download, or the shell's save dialog
 //   sampleStudy()                                   the sample study's JSON
 //   canProbe                                        WebMIDI and an audio input are here (a browser)
 //   openFiles(onFile)?                              the shell's open dialog, where a file input can't be used
-//   keepInLibrary(study)?                           into the suite library (only a shell can write there)
+//   keepInLibrary(item)?                            a study into the suite library (only a shell can write there)
+//   autoSample                                      false: don't open the sample study at once (the shell waits for its session)
+//   lab: { worker(), makeVoice(ac)?, keepPreset(item)?, pickFile(patterns, fn)?, where }   the Sound lab's (lab.mjs)
 import { listen, learnStudy, representativeZone } from "../../packages/fieldwork/src/study.js";
 import { renderStudy, articulationDemo, CONTROLS } from "../../packages/fieldwork/src/voice.js";
 import { explainStudy, toClair } from "../../packages/fieldwork/src/words.js";
 import { closeness } from "../../packages/fieldwork/src/compare.js";
 import { makeItem, routeFor, rate, guessAbout } from "../../packages/fieldwork/src/catalogue.js";
 import { probePlan } from "../../packages/fieldwork/src/probe-plan.js";
-import { studyFromProbe } from "../../packages/fieldwork/src/learn.js";
+import { studyFromProbe, wrapStudy } from "../../packages/fieldwork/src/learn.js";
 import { writeWav } from "../../packages/fieldwork/src/wav.js";
 import { BANDS } from "../../packages/fieldwork/src/analyze.js";
 import { withShapeModel, predictShape, zoneShape, fillInCheck } from "../../packages/fieldwork/src/articulate.js";
+import { mountPluginFrame } from "../../packages/ui/components/plugin-frame.js";
+import * as handoff from "../../packages/ui/handoff.js";
+import { startLab } from "./lab.mjs";
 
-import { wrapStudy } from "../../packages/fieldwork/src/learn.js";
+const NAMES = ["C", "C♯", "D", "E♭", "E", "F", "F♯", "G", "A♭", "A", "B♭", "B"];
+const SPOKEN = ["C", "C sharp", "D", "E flat", "E", "F", "F sharp", "G", "A flat", "A", "B flat", "B"];
+export const noteName = (n) => NAMES[((Math.round(n) % 12) + 12) % 12] + (Math.floor(Math.round(n) / 12) - 1);
+
+/** A short phrase within the study's range, around the note it heard most: a scale up and back, then a long note. */
+export function phraseFor(study) {
+  const low = study.range.low, high = study.range.high;
+  const home = Math.max(low, Math.min(high - 7, representativeZone(study).note));
+  const notes = [];
+  let t = 0.05;
+  for (const d of [0, 2, 4, 5, 7, 4, 2]) { const n = Math.min(high, home + d); notes.push({ t, end: t + 0.34, n, vel: 70 + d * 4 }); t += 0.36; }
+  notes.push({ t, end: t + 1.4, n: home, vel: 96 });
+  return notes;
+}
+
+/** Notes in the suite's shape → MIDI events with times, for the voice's own clock. */
+export function eventsFor(notes) {
+  const ev = [];
+  for (const n of notes) {
+    if (n.legato !== undefined) ev.push({ t: n.t - 0.001, midi: [0xb0, 68, n.legato ? 127 : 0] });
+    if (!n.press) ev.push({ t: n.t - 0.001, midi: [0xb0, 11, 127] });
+    ev.push({ t: n.t, midi: [0x90, Math.round(n.n), n.vel ?? 100] });
+    ev.push({ t: n.end, midi: [0x80, Math.round(n.n), 0] });
+    for (const p of n.press ?? []) ev.push({ t: n.t + p.t, midi: [0xb0, 11, Math.round(p.v * 127)] });
+  }
+  return ev.sort((a, b) => a.t - b.t);
+}
+
+const valueText = (v) => (v === 0 ? "as heard" : `${v > 0 ? "+" : "−"}${Math.abs(v).toFixed(2)}`);
 
 export function startPage(env) {
 const $ = (id) => document.getElementById(id);
-const status = (t) => { $("status").textContent = t; };
+const frame = mountPluginFrame({ app: "fieldwork", idle: "Choose a study, then Hear a phrase or play the keys." });
+const shell = frame.shell;
+frame.slot.append(...$("studySlot").childNodes);
+$("studySlot").remove();
+
+const say = (t) => frame.say(t);
+const status = (t) => { $("status").textContent = t; say(t); };
 let ac = null, voice = null, study = null, sources = [], entries = [], probeWav = null, probePlanUsed = null, firstSource = null;
-let midiAccess = null;
+let midiAccess = null, sourceKind = null, dirty = false, playing = null;
+const studies = [];   // the studies opened or learned here, for the head's chooser: { id, study, label, kind }
 const download = (name, data, type) => env.save(name, data, type);
+
+// ── Sound: the study's voice ────────────────────────────────────────────────
 
 async function audio() {
   if (ac) { if (ac.state === "suspended") await ac.resume(); return ac; }
   ac = new AudioContext();
-  voice = await env.makeVoice(ac);
-  if (study) voice.post({ study });
+  if (!voice) { voice = await env.makeVoice(ac); syncVoice(); }
   return ac;
 }
+/** The voice, made where it lives: in the browser after a gesture (it needs the page's audio), in a shell at once. */
+async function ensureVoice() {
+  if (voice) return voice;
+  if (env.voiceNeedsContext === false) { voice = await env.makeVoice(null); syncVoice(); }
+  else await audio();
+  return voice;
+}
+function syncVoice() {
+  if (!voice) return;
+  if (study) voice.post({ study });
+  for (const [k, v] of Object.entries(currentControls())) if (v) voice.post({ control: [k, v] });
+  if ($("legato").checked) voice.post({ legato: true });
+  if (!$("useShape").checked) voice.post({ useShape: false });
+}
 const send = (midi) => voice?.post({ midi });
+async function schedule(notes) { await ensureVoice(); voice.post({ stop: true }); voice.post({ schedule: eventsFor(notes) }); }
+function stopAll() { voice?.post({ stop: true }); try { playing?.stop(); } catch { /* already ended */ } playing = null; lab.stop(); }
 
-// ── 1. Bring a sound ──────────────────────────────────────────────────────────
+// ── The frame: the study in the head, where sound comes from, Continue with… ─
+
+const slug = () => (study?.name ?? "study").replace(/[^\w\- ]+/g, "").trim().replace(/\s+/g, "-").toLowerCase() || "study";
+const studyDetail = () => (study ? `${study.heard.notes} notes · ${noteName(study.range.low)}–${noteName(study.range.high)}` : "");
+function showCurrent() {
+  if (!study) { frame.setCurrent({ label: "No study open", detail: "", changed: false }); return; }
+  frame.setCurrent({ label: study.name, detail: studyDetail(), changed: dirty });
+}
+function markChanged(on = true) { dirty = on; showCurrent(); }
+function showStatus(extra = null) {
+  if (shell) { frame.setStatus({ input: "Host MIDI", output: "Host audio" }); return; }
+  const input = extra ?? ({ sample: "Sample study", file: "Study file", audio: `Audio file${sources.length === 1 ? "" : "s"}`, probe: "Probe recording", handoff: "From another piece" }[sourceKind] ?? "Computer keys");
+  frame.setStatus({ input: midiAccess && !extra ? `${input} · MIDI in` : input, output: "This browser" });
+}
+function saveFile(name, type, data) { download(name, data, type); }
+frame.setContinue([
+  {
+    label: "Play this study in Menagerie", note: "A copy opens there as a study sound; this study stays here",
+    shellLabel: "Save this study for Menagerie…", shellNote: "Saves a study file to open in Menagerie",
+    unavailable: () => (study ? null : "Open or learn a study first"),
+    run: () => handoff.offer("menagerie", { from: "fieldwork", kind: "fieldwork-study", name: study.name, detail: `${studyDetail()} · ${study.route === "open" ? "open" : "private"}`, filename: `${slug()}.study.json`, mime: "application/json", text: JSON.stringify(studyForExport()) }, { saveFile }),
+  },
+  {
+    label: "Export the study", note: "A .study.json file, with its route", shellLabel: "Export the study…",
+    unavailable: () => (study ? null : "Open or learn a study first"),
+    run: () => exportStudy(),
+  },
+]);
+
+// ── The head's chooser: the studies here, and Open… ─────────────────────────
+
+function remember(s, label, kind) {
+  let entry = studies.find((x) => x.study === s);
+  if (!entry) { entry = { id: `s${studies.length + 1}-${Date.now().toString(36)}`, study: s, label: label ?? s.name, kind }; studies.push(entry); }
+  fillChooser(entry.id);
+}
+function fillChooser(selected) {
+  const sel = $("studyPick");
+  sel.replaceChildren(...studies.map((x) => Object.assign(document.createElement("option"), { value: x.id, textContent: x.label })));
+  if (!studies.length) sel.append(Object.assign(document.createElement("option"), { value: "", textContent: "None open" }));
+  if (selected) sel.value = selected;
+}
+$("studyPick").onchange = () => {
+  const entry = studies.find((x) => x.id === $("studyPick").value);
+  if (!entry || entry.study === study) return;
+  if (study) study.controls = currentControls();
+  showStudy(entry.study, { kind: entry.kind ?? "file" });
+  say(`Opened ${entry.study.name}: ${studyDetail()}.`);
+};
+$("openStudyBtn").onclick = () => $("studyFile").click();
+$("studyFile").addEventListener("change", async (e) => { const f = e.target.files[0]; if (f) openFile(f, await f.text()); e.target.value = ""; });
+
+/** A file someone opened as a study: a study opens; anything else says what it is and changes nothing. */
+async function openFile(f, text) {
+  const kind = handoff.sniffKind(text);
+  if (kind === "fieldwork-study") {
+    try { const j = JSON.parse(text); return await openStudy(j.envelope ? j.payload : j); } catch (e) { say(`${f.name} didn't open: ${e.message}`); return false; }
+  }
+  if (kind === "menagerie-preset") {
+    frame.confirm(`${f.name} is a Menagerie sound, not a study · nothing changed`, [{ label: "Breed from it in the Sound lab", run: () => { lab.receive(JSON.parse(text), { from: f.name }); } }]);
+    return false;
+  }
+  say(`${f.name} isn't a Fieldwork study (it reads as ${kind === "unknown" ? "something else" : kind}) · nothing changed.`);
+  return false;
+}
+
+// ── Bring a sound ───────────────────────────────────────────────────────────
 
 const drop = $("drop");
 drop.addEventListener("dragover", (e) => { e.preventDefault(); drop.classList.add("over"); });
@@ -47,12 +175,17 @@ drop.addEventListener("drop", (e) => { e.preventDefault(); drop.classList.remove
 $("files").addEventListener("change", (e) => learnFromFiles([...e.target.files]));
 
 function declared() {
-  return {
-    licence: $("licence").value,
-    source: { name: $("sourceName").value.trim() || null, url: $("sourceUrl").value.trim() || null, evidence: $("sourceUrl").value.trim() ? null : null },
-    instrument: $("instrument").value.trim() || null,
-  };
+  const url = $("sourceUrl").value.trim() || null;
+  return { licence: $("licence").value, source: { name: $("sourceName").value.trim() || null, url }, instrument: $("instrument").value.trim() || null };
 }
+/** The route what you bring will take, said beside the claim before anything is learned (audit F3). */
+function showDeclaredRoute() {
+  const d = declared();
+  const { route } = routeFor({ kind: "audio", title: "a recording", licence: d.licence, source: d.source, about: { description: d.instrument ?? "a recording" } });
+  setRoute($("declaredRoute"), route);
+}
+for (const id of ["licence", "sourceName", "sourceUrl", "instrument"]) { $(id).addEventListener("input", showDeclaredRoute); $(id).addEventListener("change", showDeclaredRoute); }
+function setRoute(el, route) { el.textContent = route ?? "none"; el.className = `route ${route ?? ""}`.trim(); }
 
 async function learnFromFiles(files) {
   if (!files.length) return;
@@ -63,17 +196,19 @@ async function learnFromFiles(files) {
   sources = []; entries = []; probeWav = null; probePlanUsed = null;
   for (const f of files) {
     try {
-      const buf = await ctx.decodeAudioData(await f.arrayBuffer());
+      const bytes = await f.arrayBuffer();
+      const buf = await ctx.decodeAudioData(bytes.slice(0));
       const mono = toMono(buf);
       const about = { ...guessAbout(f.name), ...(d.instrument ? { instrument: d.instrument } : {}), description: f.name };
       const fields = { kind: "audio", title: f.name, licence: d.licence, source: d.source, about, bytes: f.size, mediaType: f.type || null, gathered: { by: "fieldwork page" } };
       const { route, reasons } = routeFor(fields);
-      const item = makeItem({ ...fields, route, sha256: await sha256(await f.arrayBuffer()) });
+      const item = makeItem({ ...fields, route, sha256: await sha256(bytes) });
       if (reasons.length) item.about.privateBecause = reasons;
       entries.push(item);
       sources.push(listen(mono, buf.sampleRate, { id: item.id, title: f.name, licence: item.licence, route, ...about }));
     } catch (e) { status(`Couldn't read ${f.name}: ${e.message}`); }
   }
+  sourceKind = "audio";
   finishLearning(files[0].name.replace(/\.[^.]+$/, ""));
 }
 
@@ -88,55 +223,106 @@ async function sha256(bytes) {
 }
 
 function finishLearning(name) {
-  try {
-    study = learnStudy(sources, { name });
-  } catch (e) { status(e.message); return; }
+  let learned;
+  try { learned = learnStudy(sources, { name }); } catch (e) { status(e.message); return; }
   const allOpen = entries.length > 0 && entries.every((x) => x.route === "open");
-  study.route = allOpen ? "open" : "private";
-  study.licence = allOpen ? "CC0-1.0" : "NOASSERTION";
-  study.localOnly = !allOpen;
-  study.clair = toClair(study);
-  study.words = explainStudy(study);
-  study.ratings = [];
+  learned.route = allOpen ? "open" : "private";
+  learned.licence = allOpen ? "CC0-1.0" : "NOASSERTION";
+  learned.localOnly = !allOpen;
+  learned.clair = toClair(learned);
+  learned.words = explainStudy(learned);
+  learned.ratings = [];
   firstSource = sources.find((s) => !s.meta.articulation || s.meta.articulation === "note") ?? sources[0];
   const notes = sourceNotes(firstSource);
-  if (notes.length) study.check = closeness(firstSource.samples, renderStudy(study, notes, { sampleRate: firstSource.sampleRate, tail: 0.5 }), firstSource.sampleRate);
-  voice?.post({ study });
-  show();
-  status(`Learned ${study.name} from ${study.heard.notes} note${study.heard.notes === 1 ? "" : "s"}. Teaching the shape model…`);
+  if (notes.length) learned.check = closeness(firstSource.samples, renderStudy(learned, notes, { sampleRate: firstSource.sampleRate, tail: 0.5 }), firstSource.sampleRate);
+  showStudy(learned, { kind: sourceKind, keepSources: true });
+  markChanged(true);   // learned here, not saved anywhere yet
+  status(`Learned ${learned.name} from ${learned.heard.notes} note${learned.heard.notes === 1 ? "" : "s"}. Teaching the shape model…`);
   // the shape model takes a second or two: let the page draw first
   setTimeout(() => {
+    if (study !== learned) return;
     try {
-      withShapeModel(study, sources);
-      if (study.zones.length >= 3) study.shape.fillIn = fillInCheck(sources, { epochs: 20 });
-      voice?.post({ study });
+      withShapeModel(learned, sources);
+      if (learned.zones.length >= 3) learned.shape.fillIn = fillInCheck(sources, { epochs: 20 });
+      voice?.post({ study: learned });
       show();
-      status(`Learned ${study.name} from ${study.heard.notes} note${study.heard.notes === 1 ? "" : "s"}, with a shape model.`);
-    } catch (e) { status(`Learned ${study.name}; no shape model (${e.message}).`); }
+      status(`Learned ${learned.name} from ${learned.heard.notes} note${learned.heard.notes === 1 ? "" : "s"}, with a shape model.`);
+    } catch (e) { status(`Learned ${learned.name}; no shape model (${e.message}).`); }
   }, 50);
 }
 const sourceNotes = (s) => s.notes.filter((n) => n.pitch !== null).map((n) => ({ t: n.t0, end: n.t1, n: n.pitch, vel: s.meta.velocity ?? 100 }));
 
-// A study kept earlier: shown and played, with no source to compare against.
-async function openStudy(json) {
-  if (json.format !== "fieldwork-study") { status("That file isn't a Fieldwork study."); return; }
-  study = json; sources = []; entries = []; probeWav = null; firstSource = null;
+/** Show a study: everything on the page follows it. keepSources: the recordings it was just learned from are here. */
+function showStudy(s, { kind = "file", keepSources = false } = {}) {
+  study = s;
+  if (!keepSources) { sources = []; entries = []; probeWav = null; firstSource = null; }
   study.ratings ??= []; study.words ??= explainStudy(study); study.clair ??= toClair(study);
-  await audio(); voice.post({ study });
+  sourceKind = kind;
+  setSettings(study.controls ?? {}, { toVoice: false });
+  voice?.post({ study });
+  for (const [k, v] of Object.entries(currentControls())) voice?.post({ control: [k, v] });
+  remember(study, kind === "sample" ? `${study.name} (sample)` : study.name, kind);
+  dirty = false;
   show();
-  $("hearSource").disabled = true; $("hearStudy").disabled = true;
-  status(`Opened ${study.name}.`);
 }
-$("studyFile").addEventListener("change", async (e) => { const f = e.target.files[0]; if (f) openStudy(JSON.parse(await f.text())); });
-$("sample").onclick = async () => openStudy(await env.sampleStudy());
 
-// ── 2. What it heard ─────────────────────────────────────────────────────────
+/** A study kept earlier: shown and played; with no source to compare against unless it was just learned here. */
+async function openStudy(json, { kind = "file" } = {}) {
+  if (json?.format !== "fieldwork-study") { say("That file isn't a Fieldwork study · nothing changed."); return false; }
+  showStudy(json, { kind });
+  await ensureVoice();
+  say(`Opened ${study.name}: ${studyDetail()}. Hear a phrase, or play the keys.`);
+  return true;
+}
+async function openSample() { return openStudy(await env.sampleStudy(), { kind: "sample" }); }
+$("sample").onclick = () => openSample();
+
+// Start over: the study goes, with Undo (it stays in memory until the page closes), the suite's idiom for a recoverable clear.
+let picked = [];
+$("startOver").onclick = () => {
+  if (!study) { picked = []; say("Nothing to clear: bring a sound to start."); return; }
+  const was = { study, sources, entries, probeWav, probePlanUsed, firstSource, sourceKind, dirty, controls: currentControls(), picked: [...picked] };
+  const idx = studies.findIndex((x) => x.study === study);
+  const entry = idx >= 0 ? studies.splice(idx, 1)[0] : null;
+  voice?.post({ stop: true });
+  study = null; sources = []; entries = []; probeWav = null; firstSource = null; picked = []; dirty = false;
+  fillChooser(); show();
+  frame.confirm(`Cleared ${was.study.name}${was.dirty ? ", with changes not saved" : ""} · bring a sound to start again`, [{
+    label: "Undo", run: () => {
+      if (entry) studies.splice(Math.min(idx, studies.length), 0, entry);
+      ({ sources, entries, probeWav, probePlanUsed, firstSource, sourceKind } = was);
+      picked = was.picked; study = was.study; study.controls = was.controls;
+      setSettings(was.controls, { toVoice: true }); voice?.post({ study });
+      dirty = was.dirty; fillChooser(entry?.id); show();
+      say(`Put back ${study.name}.`);
+    },
+  }]);
+};
+
+// ── The deck and What it heard ──────────────────────────────────────────────
 
 function show() {
-  for (const id of ["studyBox", "playBox", "keepBox"]) $(id).hidden = false;
-  $("hearSource").disabled = !firstSource; $("hearStudy").disabled = !firstSource;
-  const names = ["C", "C♯", "D", "E♭", "E", "F", "F♯", "G", "A♭", "A", "B♭", "B"], nn = (n) => names[n % 12] + (Math.floor(n / 12) - 1);
-  $("summary").textContent = `${study.name}: a ${study.kind} sound, learned from ${study.heard.notes} notes (${nn(study.range.low)} to ${nn(study.range.high)}).`;
+  const has = Boolean(study);
+  for (const id of ["hearPhrase", "hearDemo", "hearClair", "saveStudy"]) $(id).disabled = !has;
+  $("saveEntries").disabled = !entries.length;
+  showCurrent(); showStatus(); lab.studyChanged(study);
+  if (!has) {
+    $("summary").textContent = "No study open. Open the sample study, open a study file, or bring a sound.";
+    for (const id of ["hearSource", "hearStudy", "noSource"]) $(id).hidden = true;
+    setRoute($("sourceRoute"), null); $("sourceLine").textContent = ""; $("check").textContent = "";
+    setRoute($("route"), null); $("routeWhy").textContent = ""; $("travels").textContent = "";
+    $("words").replaceChildren(); $("explore").hidden = true; $("rateClose").hidden = true; $("saveProbe").hidden = true;
+    for (const id of ["rateClose", "rateSound"]) $(id).querySelectorAll("button").forEach((b) => b.remove());
+    return;
+  }
+  $("summary").textContent = `${study.name}: a ${study.kind} sound, learned from ${study.heard.notes} notes (${noteName(study.range.low)} to ${noteName(study.range.high)}).`;
+  // the source: compare when it is here, say so plainly when it isn't (audit F1, F2)
+  const hasSource = Boolean(firstSource);
+  $("hearSource").hidden = !hasSource; $("hearStudy").hidden = !hasSource; $("noSource").hidden = hasSource;
+  $("rateClose").hidden = !hasSource;
+  const from = study.learnedFrom ?? [], titles = [...new Set(from.map((x) => x.title ?? x.id))];
+  setRoute($("sourceRoute"), study.route === "open" ? "open" : "private");
+  $("sourceLine").textContent = hasSource ? `${sources.length} recording${sources.length === 1 ? "" : "s"} here` : titles.length ? `learned from ${titles.slice(0, 2).join(", ")}${titles.length > 2 ? ` and ${titles.length - 2} more` : ""}` : "";
   $("check").textContent = study.check ? `Listening check: ${study.check.score}/100` : "";
   $("check").title = study.check ? `Colour off by ${study.check.colour} dB on average, level by ${study.check.envelope} dB.` : "";
   const w = $("words"); w.replaceChildren();
@@ -151,15 +337,14 @@ function show() {
   }
   explore();
   stars("rateClose", "fit"); stars("rateSound", "sound");
-  const allOpen = study.route === "open";
-  $("route").textContent = allOpen ? "open" : "private";
-  $("route").className = allOpen ? "route-open" : "route-private";
+  // the route, again where things leave (audit F3)
+  const open = study.route === "open";
+  setRoute($("route"), open ? "open" : "private");
   const why = entries.flatMap((x) => x.about?.privateBecause ?? []);
-  $("routeWhy").textContent = allOpen ? "Every source is public domain or CC0, with its source named: what was learned may be shared." : why.length ? `Because ${[...new Set(why)].slice(0, 2).join("; ")}.` : "It stays on this computer.";
+  $("routeWhy").textContent = open ? "Every source is public domain or CC0, with its source named: what was learned may be shared." : why.length ? `Because ${[...new Set(why)].slice(0, 2).join("; ")}.` : "It stays on this computer.";
+  $("travels").textContent = `What travels: the study (${study.zones?.length ?? 0} zones${study.shape ? ", its shape model" : ""}, its words and Clair patch)${entries.length ? `; catalogue entries for ${entries.length} recording${entries.length === 1 ? "" : "s"}` : ""}. Recordings stay where they are.`;
   $("saveProbe").hidden = !probeWav;
 }
-
-const noteName = (n) => ["C", "C♯", "D", "E♭", "E", "F", "F♯", "G", "A♭", "A", "B♭", "B"][Math.round(n) % 12] + (Math.floor(Math.round(n) / 12) - 1);
 
 /** Set up the explorer for this study and draw. Without a shape model, the drawing is the study's most-heard zone. */
 function explore() {
@@ -168,19 +353,24 @@ function explore() {
   if (study.shape) {
     const n = $("exNote");
     n.min = String(study.range.low - 12); n.max = String(study.range.high + 12);
-    if (!n.dataset.set) { n.value = String(representativeZone(study).note); n.dataset.set = "1"; }
+    n.value = String(representativeZone(study).note);
     const fi = study.shape.fillIn;
     $("fillIn").textContent = fi?.rows.length ? `Tested on notes it never heard: the shape model's colour was ${fi.model} dB off on average, the study's blend ${fi.study} dB off.` : "";
   }
   draw();
 }
 for (const id of ["exNote", "exVel", "exTime"]) $(id).addEventListener("input", () => draw());
-$("useShape").addEventListener("change", async (e) => { await audio(); voice.post({ useShape: e.target.checked }); });
+$("useShape").addEventListener("change", async (e) => { await ensureVoice(); voice.post({ useShape: e.target.checked }); });
 
 function draw() {
-  const cv = $("harmonics"), g = cv.getContext("2d"), W = cv.width, H = cv.height;
+  const cv = $("harmonics");
+  let g = null;
+  try { g = cv.getContext?.("2d") ?? null; } catch { g = null; }
+  if (!g || !study) return;
+  const W = cv.width, H = cv.height;
   g.clearRect(0, 0, W, H);
-  const fg = getComputedStyle(document.body).color;
+  const css = getComputedStyle(cv), fg = getComputedStyle(document.body).color;
+  const accent = css.getPropertyValue("--es-accent").trim() || fg, noiseInk = css.getPropertyValue("--es-dim-breath").trim() || fg;
   let z = representativeZone(study), title = `harmonics at ${noteName(z.note)} (dB)`;
   if (study.shape) {
     const pitch = Number($("exNote").value), vel = Number($("exVel").value), t = Number($("exTime").value);
@@ -192,12 +382,13 @@ function draw() {
     z = { harm: Array.from(p.harm, (v) => v - top), attackDelta: Array.from(blend, (v, k) => v - btop - (p.harm[k] - top)), noise: Array.from(p.noise, (v) => v - top), noiseAttack: new Array(BANDS.length).fill(-120) };
     title = `${noteName(pitch)}, velocity ${vel}, ${t.toFixed(2)} s in: the shape model (filled), the study's blend (outline)`;
   }
+  cv.setAttribute("aria-label", `Harmonics and noise of ${study.name}: ${title}`);
   const top = 6, floor = -66, y = (d) => H - 18 - ((Math.max(floor, Math.min(top, d)) - floor) / (top - floor)) * (H - 30);
   const n = 40, bw = (W * 0.72) / n;
   g.font = "11px system-ui"; g.fillStyle = fg; g.fillText(title, 4, 12);
   for (let k = 0; k < n; k++) {
     const v = z.harm[k];
-    if (v > -110) { g.fillStyle = "#b4532a"; g.fillRect(4 + k * bw, y(v), bw - 2, H - 18 - y(v)); }
+    if (v > -110) { g.fillStyle = accent; g.fillRect(4 + k * bw, y(v), bw - 2, H - 18 - y(v)); }
     const a = v + (z.attackDelta[k] ?? 0);
     if (v > -110) { g.strokeStyle = fg; g.strokeRect(4 + k * bw, y(a), bw - 2, 1); }
     if ((k + 1) % 5 === 0 || k === 0) { g.fillStyle = fg; g.fillText(String(k + 1), 4 + k * bw, H - 4); }
@@ -206,23 +397,27 @@ function draw() {
   g.fillStyle = fg; g.fillText("noise per octave", x0, 12);
   for (let b = 0; b < nb; b++) {
     const v = z.noise[b], a = z.noiseAttack[b];
-    if (v > -110) { g.fillStyle = "#2a6db4"; g.fillRect(x0 + b * nbw, y(v), nbw - 2, H - 18 - y(v)); }
+    if (v > -110) { g.fillStyle = noiseInk; g.fillRect(x0 + b * nbw, y(v), nbw - 2, H - 18 - y(v)); }
     if (a > -110) { g.strokeStyle = fg; g.strokeRect(x0 + b * nbw, y(a), nbw - 2, 1); }
     g.fillStyle = fg; g.fillText(BANDS[b] >= 1000 ? `${BANDS[b] / 1000}k` : String(BANDS[b]), x0 + b * nbw, H - 4);
   }
 }
 
+/** Five stars in their own named group (the group says what is rated; each star says "3 of 5"). */
 function stars(id, on) {
   const box = $(id);
   box.querySelectorAll("button").forEach((b) => b.remove());
+  const now = study.ratings.find((r) => r.on === on)?.value ?? 0;
   for (let v = 1; v <= 5; v++) {
     const b = document.createElement("button");
-    b.textContent = "★".repeat(v); b.setAttribute("aria-label", `${v} of 5`); b.setAttribute("aria-pressed", "false");
+    b.className = "es-btn es-small";
+    b.textContent = "★".repeat(v); b.setAttribute("aria-label", `${v} of 5`); b.setAttribute("aria-pressed", String(v === now));
     b.onclick = () => {
       study.ratings = study.ratings.filter((r) => r.on !== on);
       study.ratings.push({ on, value: v, by: "you", at: new Date().toISOString() });
       entries = entries.map((x) => rate(x, on === "fit" ? "labels" : "sound", v));
       box.querySelectorAll("button").forEach((q, i) => q.setAttribute("aria-pressed", String(i + 1 === v)));
+      markChanged(true);
     };
     box.append(b);
   }
@@ -232,32 +427,60 @@ async function playBuffer(samples, sampleRate) {
   const ctx = await audio();
   const b = ctx.createBuffer(1, samples.length, sampleRate);
   b.copyToChannel(samples, 0);
-  const s = ctx.createBufferSource(); s.buffer = b; s.connect(ctx.destination); s.start();
+  try { playing?.stop(); } catch { /* ended */ }
+  const s = ctx.createBufferSource(); s.buffer = b; s.connect(ctx.destination); s.start(); playing = s;
 }
+$("hearPhrase").onclick = async () => { if (!study) return; await schedule(phraseFor(study)); say(`Playing a phrase on ${study.name}.`); };
+const hearDemo = async () => { if (!study) return; await schedule(articulationDemo(study)); say(`Playing ${study.name}'s articulations: soft to loud, slurred, staccato, a swell, a long note.`); };
+$("hearDemo").onclick = hearDemo; $("noSourceDemo").onclick = hearDemo;
+$("stopAll").onclick = () => { stopAll(); say("Stopped."); };
 $("hearSource").onclick = () => firstSource && playBuffer(firstSource.samples, firstSource.sampleRate);
 $("hearStudy").onclick = () => { if (!firstSource) return; const notes = sourceNotes(firstSource); playBuffer(renderStudy(study, notes, { sampleRate: firstSource.sampleRate, controls: currentControls() }), firstSource.sampleRate); };
-$("hearDemo").onclick = async () => { await audio(); voice.post({ schedule: eventsFor(articulationDemo(study)) }); };
 $("hearClair").onclick = async () => {
+  if (!study) return;
   const ctx = await audio();
   const { playClair } = await import("@enkerli/clair");
   const demo = articulationDemo(study).map(({ t, end, n, vel }) => ({ t, end, n, vel }));
   playClair(ctx, demo, { patch: study.clair });
 };
 
-/** Notes in the suite's shape → MIDI events with times, for the voice's own clock. */
-function eventsFor(notes) {
-  const ev = [];
-  for (const n of notes) {
-    if (n.legato !== undefined) ev.push({ t: n.t - 0.001, midi: [0xb0, 68, n.legato ? 127 : 0] });
-    if (!n.press) ev.push({ t: n.t - 0.001, midi: [0xb0, 11, 127] });
-    ev.push({ t: n.t, midi: [0x90, Math.round(n.n), n.vel ?? 100] });
-    ev.push({ t: n.end, midi: [0x80, Math.round(n.n), 0] });
-    for (const p of n.press ?? []) ev.push({ t: n.t + p.t, midi: [0xb0, 11, Math.round(p.v * 127)] });
+// ── The keys, on screen and on the computer's keyboard ──────────────────────
+
+function drawKeys() {
+  const box = $("keys"); box.replaceChildren();
+  for (let n = 48; n <= 72; n++) {
+    const b = document.createElement("button"), black = [1, 3, 6, 8, 10].includes(n % 12);
+    b.type = "button"; b.className = black ? "black" : ""; b.dataset.n = String(n);
+    b.setAttribute("aria-label", `${SPOKEN[n % 12]} ${Math.floor(n / 12) - 1}`);
+    if (n % 12 === 0) b.textContent = noteName(n);
+    const on = async () => { if (!study || b.classList.contains("down")) return; b.classList.add("down"); await ensureVoice(); send([0x90, n, 100]); };
+    const off = () => { if (!b.classList.contains("down")) return; b.classList.remove("down"); send([0x80, n, 0]); };
+    b.onpointerdown = (e) => { try { b.setPointerCapture?.(e?.pointerId); } catch { /* fine */ } return on(); };
+    b.onpointerup = off; b.onpointercancel = off;
+    b.onkeydown = (e) => { if ((e.key === " " || e.key === "Enter") && !e.repeat) { e.preventDefault(); on(); } };
+    b.onkeyup = (e) => { if (e.key === " " || e.key === "Enter") off(); };
+    b.onblur = off;
+    box.append(b);
   }
-  return ev.sort((a, b) => a.t - b.t);
 }
 
-// ── 3. Play it ───────────────────────────────────────────────────────────────
+const KEYS = { a: 0, w: 1, s: 2, e: 3, d: 4, f: 5, t: 6, g: 7, y: 8, h: 9, u: 10, j: 11, k: 12 };
+let octave = 0; const down = new Set();
+const typing = (el) => el?.closest?.("input:not([type=range]):not([type=checkbox]), select, textarea");
+addEventListener("keydown", async (e) => {
+  if (!study || e.repeat || e.metaKey || e.ctrlKey || e.altKey || typing(e.target)) return;
+  const key = e.key.toLowerCase();
+  if (key === "z") { octave = Math.max(-36, octave - 12); return; } if (key === "x") { octave = Math.min(36, octave + 12); return; }
+  if (!(key in KEYS)) return;
+  await ensureVoice(); const n = 60 + octave + KEYS[key]; down.add(key + n); send([0x90, n, 100]);
+});
+addEventListener("keyup", (e) => {
+  const key = e.key.toLowerCase();
+  if (!(key in KEYS)) return;
+  for (const d of [...down]) if (d.startsWith(key)) { down.delete(d); send([0x80, Number(d.slice(key.length)), 0]); }
+});
+
+// ── Play: the six controls ──────────────────────────────────────────────────
 
 const controlsBox = $("controls");
 for (const [k, c] of Object.entries(CONTROLS)) {
@@ -266,29 +489,20 @@ for (const [k, c] of Object.entries(CONTROLS)) {
   l.children[0].textContent = c.label; l.children[2].textContent = c.what;
   const input = l.querySelector("input");
   input.id = `ctl-${k}`;
-  input.oninput = async () => { await audio(); voice.post({ control: [k, Number(input.value)] }); };
+  input.setAttribute("aria-valuetext", valueText(0));
+  input.oninput = async () => {
+    const v = Number(input.value);
+    input.setAttribute("aria-valuetext", valueText(v));
+    if (study) { study.controls = currentControls(); markChanged(true); }
+    await ensureVoice(); voice.post({ control: [k, v] });
+  };
   input.ondblclick = () => { input.value = "0"; input.oninput(); };
   controlsBox.append(l);
 }
-const currentControls = () => Object.fromEntries(Object.keys(CONTROLS).map((k) => [k, Number($(`ctl-${k}`).value)]));
-$("legato").onchange = async (e) => { await audio(); voice.post({ legato: e.target.checked }); };
+const currentControls = () => Object.fromEntries(Object.keys(CONTROLS).map((k) => [k, Number($(`ctl-${k}`)?.value ?? 0)]));
+$("legato").onchange = async (e) => { await ensureVoice(); voice.post({ legato: e.target.checked }); };
 
-const KEYS = { a: 0, w: 1, s: 2, e: 3, d: 4, f: 5, t: 6, g: 7, y: 8, h: 9, u: 10, j: 11, k: 12 };
-let octave = 0; const down = new Set();
-addEventListener("keydown", async (e) => {
-  if (!study || e.repeat || e.target.closest("input, select, textarea")) return;
-  const key = e.key.toLowerCase();
-  if (key === "z") { octave -= 12; return; } if (key === "x") { octave += 12; return; }
-  if (!(key in KEYS)) return;
-  await audio(); const n = 60 + octave + KEYS[key]; down.add(key + n); send([0x90, n, 100]);
-});
-addEventListener("keyup", (e) => {
-  const key = e.key.toLowerCase();
-  if (!(key in KEYS)) return;
-  for (const d of [...down]) if (d.startsWith(key)) { down.delete(d); send([0x80, Number(d.slice(key.length)), 0]); }
-});
-
-// ── Devices: MIDI in and out, audio in ───────────────────────────────────────
+// ── Devices: MIDI in and out, audio in ──────────────────────────────────────
 
 $("midiAsk").onclick = async () => {
   try {
@@ -303,7 +517,9 @@ $("midiAsk").onclick = async () => {
     const ins = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === "audioinput");
     fill($("audioIn"), ins.map((d) => [d.deviceId, d.label || "Audio input"]));
   } catch { status("No access to an audio input, so a probe can't record."); }
-  $("probe").disabled = !($("midiOut").options.length && $("audioIn").options.length);
+  const ready = Boolean($("midiOut").options.length && $("audioIn").options.length);
+  $("probe").disabled = !ready; $("inputCheck").disabled = !ready;
+  showStatus();
 };
 function fill(sel, opts) { sel.replaceChildren(...opts.map(([v, t]) => Object.assign(document.createElement("option"), { value: v, textContent: t }))); sel.disabled = !opts.length; }
 function listenMidi() {
@@ -313,18 +529,19 @@ function listenMidi() {
       if (want && input.id !== want) return;
       if (!study) return;
       if ((m.data[0] & 0xf0) === 0xf0) return;
-      await audio(); send(Array.from(m.data));
+      await ensureVoice(); send(Array.from(m.data));
     };
   }
 }
 
-// ── Probe a synth: play the plan out, record what comes back ─────────────────
+// ── Probe a synth: play the plan out, record what comes back ────────────────
 
-$("probe").onclick = async () => {
+/** Play notes to the MIDI out while recording the audio in (after a 0.4 s lead). */
+async function recordWhile(notes, seconds, label) {
   const ctx = await audio();
   const out = midiAccess.outputs.get($("midiOut").value);
-  const [low, high, step] = $("probeRange").value.split(",").map(Number);
-  const plan = probePlan({ low, high, step, velocities: [45, 85, 120] });
+  const deviceName = $("audioIn").selectedOptions[0]?.textContent ?? "audio input";
+  showStatus(`Microphone · ${deviceName}`);
   const stream = await navigator.mediaDevices.getUserMedia({ audio: { deviceId: { exact: $("audioIn").value }, echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
   const src = ctx.createMediaStreamSource(stream);
   const rec = new AudioWorkletNode(ctx, "fieldwork-recorder");
@@ -333,31 +550,50 @@ $("probe").onclick = async () => {
   src.connect(rec);
   rec.port.postMessage({ on: true });
   const t0 = performance.now() + 400;
-  for (const n of plan.notes) {
-    const ch = 0x90, at = t0 + n.t * 1000;
-    out.send([ch, n.n, n.vel], at);
+  for (const n of notes) {
+    const at = t0 + n.t * 1000;
+    out.send([0x90, n.n, n.vel], at);
     for (const p of n.press ?? []) out.send([0xb0, 11, Math.round(p.v * 127)], at + p.t * 1000);
     out.send([0x80, n.n, 0], t0 + n.end * 1000);
     if (n.press) out.send([0xb0, 11, 127], t0 + n.end * 1000 + 50);
   }
-  const seconds = plan.seconds + 0.6;
-  for (let left = Math.ceil(seconds); left > 0; left--) { status(`Probing ${$("midiOut").selectedOptions[0].textContent}: ${left} s left…`); await new Promise((r) => setTimeout(r, 1000)); }
+  for (let left = Math.ceil(seconds); left > 0; left--) { $("status").textContent = `${label}: ${left} s left…`; await new Promise((r) => setTimeout(r, 1000)); }
   rec.port.postMessage({ on: false });
   stream.getTracks().forEach((t) => t.stop());
   src.disconnect();
-  const total = chunks.reduce((s, c) => s + c.length, 0), rawRec = new Float32Array(total);
-  let p = 0; for (const c of chunks) { rawRec.set(c, p); p += c.length; }
+  showStatus();
+  const total = chunks.reduce((s, c) => s + c.length, 0), raw = new Float32Array(total);
+  let p = 0; for (const c of chunks) { raw.set(c, p); p += c.length; }
+  return { raw, sr: ctx.sampleRate };
+}
+
+// one note first: is anything coming back, and how loud? (audit F3)
+$("inputCheck").onclick = async () => {
+  const { raw } = await recordWhile([{ t: 0, end: 0.8, n: 60, vel: 100 }], 1.6, "Checking the input");
+  let peak = 0; for (const v of raw) peak = Math.max(peak, Math.abs(v));
+  const dbfs = peak > 0 ? Math.max(-60, 20 * Math.log10(peak)) : -60;
+  $("inputLevel").value = dbfs;
+  const words = peak < 0.003 ? "Silent: check that the synth's sound reaches this input." : dbfs > -1 ? `Peak ${dbfs.toFixed(0)} dB: too hot, it may clip. Turn the synth or input down.` : dbfs < -40 ? `Peak ${dbfs.toFixed(0)} dB: very quiet. Turn the synth up if you can.` : `Peak ${dbfs.toFixed(0)} dB: good. Ready to probe.`;
+  $("inputLevelText").textContent = words;
+  say(`Input check: ${words}`);
+};
+
+$("probe").onclick = async () => {
+  const [low, high, step] = $("probeRange").value.split(",").map(Number);
+  const plan = probePlan({ low, high, step, velocities: [45, 85, 120] });
+  const synthName = $("midiOut").selectedOptions[0].textContent;
+  say(`Probing ${synthName}: about ${Math.ceil(plan.seconds)} s.`);
+  const { raw: rawRec, sr } = await recordWhile(plan.notes, plan.seconds + 0.6, `Probing ${synthName}`);
   // line the recording up with the plan: the first sound heard is the first note
-  const sr = ctx.sampleRate, lead = Math.round(0.4 * sr);
-  let onset = lead;
-  let peak = 0; for (const v of rawRec) peak = Math.max(peak, Math.abs(v));
+  const lead = Math.round(0.4 * sr);
+  let onset = lead, peak = 0;
+  for (const v of rawRec) peak = Math.max(peak, Math.abs(v));
   if (peak < 0.003) { status("The audio input stayed silent: check that the synth's sound reaches it."); return; }
   for (let i = 0; i < rawRec.length; i++) if (Math.abs(rawRec[i]) > peak * 0.05) { onset = i; break; }
   const shift = onset - Math.round(plan.notes[0].t * sr);
   const aligned = rawRec.subarray(Math.max(0, shift));
   status("Listening to the probe…");
   await new Promise((r) => setTimeout(r, 20));
-  const synthName = $("midiOut").selectedOptions[0].textContent;
   const d = declared();
   const fields = { kind: "probe", title: `${synthName}: probe`, licence: d.licence, source: { name: d.source.name ?? synthName, url: d.source.url }, about: { synth: synthName, ...(d.instrument ? { instrument: d.instrument } : {}), plan: "probe plan (default)" }, gathered: { by: "fieldwork page probe" } };
   const { route, reasons } = routeFor(fields);
@@ -367,40 +603,130 @@ $("probe").onclick = async () => {
   const learned = studyFromProbe(aligned, sr, plan, { id: item.id, title: item.title, licence: item.licence, route, synth: synthName, name: synthName });
   sources = learned.sources;
   probeWav = writeWav(aligned, sr); probePlanUsed = plan;
+  sourceKind = "probe";
   finishLearning(synthName);
 };
 
-// ── 4. Keep it ───────────────────────────────────────────────────────────────
+// ── Keep ────────────────────────────────────────────────────────────────────
 
-const slug = () => (study?.name ?? "study").replace(/[^\w\- ]+/g, "").trim().replace(/\s+/g, "-").toLowerCase();
-$("saveStudy").onclick = () => download(`${slug()}.study.json`, JSON.stringify({ ...study, controls: currentControls() }, null, 1), "application/json");
-$("saveEntries").onclick = () => download(`${slug()}.catalogue.jsonl`, entries.map((x) => JSON.stringify(x)).join("\n") + "\n", "application/x-ndjson");
+const studyForExport = () => ({ ...study, controls: currentControls() });
+function exportStudy() {
+  if (!study) return null;
+  const file = `${slug()}.study.json`;
+  download(file, JSON.stringify(studyForExport(), null, 1), "application/json");
+  markChanged(false);
+  const text = `${shell ? "Saved" : "Exported"} ${study.name} as ${file} · route ${study.route === "open" ? "open (CC0)" : "private (stays on this computer)"}`;
+  frame.confirm(text);
+  return { text };
+}
+$("saveStudy").onclick = () => exportStudy();
+$("saveEntries").onclick = () => { download(`${slug()}.catalogue.jsonl`, entries.map((x) => JSON.stringify(x)).join("\n") + "\n", "application/x-ndjson"); frame.confirm(`Exported ${entries.length} catalogue entr${entries.length === 1 ? "y" : "ies"} · ${slug()}.catalogue.jsonl`); };
 $("saveProbe").onclick = () => { if (!probeWav) return; download(`${slug()}.probe.wav`, probeWav, "audio/wav"); setTimeout(() => download(`${slug()}.probe.plan.json`, JSON.stringify(probePlanUsed), "application/json"), 400); };
 
-// ── What only some places can do ─────────────────────────────────────────────
+// ── Tabs: one step away ─────────────────────────────────────────────────────
+
+const TABS = [...document.querySelectorAll('#fieldwork [role="tab"]')];
+function showTab(tab, focus = false) {
+  for (const t of TABS) {
+    const on = t === tab;
+    t.setAttribute("aria-selected", String(on)); t.tabIndex = on ? 0 : -1;
+    $(t.getAttribute("aria-controls")).hidden = !on;
+  }
+  if (focus) tab.focus();
+  if (tab.id === "tab-heard") draw();
+}
+for (const t of TABS) {
+  t.onclick = () => showTab(t);
+  t.onkeydown = (e) => {
+    const i = TABS.indexOf(t), j = e.key === "ArrowRight" ? (i + 1) % TABS.length : e.key === "ArrowLeft" ? (i - 1 + TABS.length) % TABS.length : e.key === "Home" ? 0 : e.key === "End" ? TABS.length - 1 : -1;
+    if (j >= 0) { e.preventDefault(); showTab(TABS[j], true); }
+  };
+}
+
+// ── The Sound lab ───────────────────────────────────────────────────────────
+
+const lab = startLab({
+  $, frame, shell, env: env.lab ?? {}, audio, say, save: download,
+  getStudy: () => study, getControls: currentControls,
+  showLab: () => showTab($("tab-lab")),
+  /** A bred study's settings, put on the open study (Apply: undoable). */
+  applyControls(controls, name) {
+    if (!study) return;
+    const before = currentControls();
+    const put = (c) => { setSettings(c, { toVoice: true }); study.controls = currentControls(); markChanged(true); };
+    put(controls);
+    frame.confirm(`Applied ${name}'s settings to ${study.name} · Play and Hear a phrase use them now`, [{ label: "Undo", run: () => { put(before); say(`Put back ${study.name}'s settings.`); } }]);
+  },
+});
+
+// ── What only some places can do ────────────────────────────────────────────
 
 $("probeBox").hidden = !env.canProbe;
+$("midiInRow").hidden = !env.canProbe;
 if (env.openFiles) {
   // a shell's dialog, one file at a time: each sound joins those already brought, and the study is learned again
-  const picked = [];
-  $("files").hidden = true; $("chooseSound").hidden = false; $("startOver").hidden = false;
+  $("files").hidden = true; $("chooseSound").hidden = false;
   $("chooseSound").onclick = () => env.openFiles((file) => { picked.push(file); learnFromFiles([...picked]); });
-  $("startOver").onclick = () => { picked.length = 0; status("Bring a sound to start again."); };
 }
 if (env.keepInLibrary) {
   $("keepLibrary").hidden = false;
   $("keepLibrary").onclick = async () => {
     if (!study) return;
-    try { const name = await env.keepInLibrary(wrapStudy({ ...study, controls: currentControls() })); status(`Kept ${study.name} in the suite library${name ? ` as ${name}` : ""}.`); }
-    catch (e) { status(`Couldn't keep it in the suite library: ${e.message}.`); }
+    try {
+      const name = await env.keepInLibrary(wrapStudy(studyForExport()));
+      markChanged(false);
+      frame.confirm(`Saved ${study.name} in the suite library${name ? ` as ${name}` : ""} · a study, route ${study.route === "open" ? "open" : "private"}`);
+    } catch (e) { say(`Couldn't save it in the suite library: ${e.message}.`); }
   };
 }
 
-/** For a shell restoring its session: a study and the settings it was played with. */
-function setSettings(s = {}) {
-  for (const k of Object.keys(CONTROLS)) if (typeof s[k] === "number") $(`ctl-${k}`).value = String(s[k]);
-  if (typeof s.legato === "boolean") $("legato").checked = s.legato;
-  if (typeof s.useShape === "boolean") $("useShape").checked = s.useShape;
+/** For a shell restoring its session (and a study opened): the settings a study is played with. */
+function setSettings(s = {}, { toVoice = true } = {}) {
+  for (const k of Object.keys(CONTROLS)) {
+    const v = typeof s[k] === "number" ? s[k] : 0, input = $(`ctl-${k}`);
+    input.value = String(v); input.setAttribute("aria-valuetext", valueText(v));
+    if (toVoice) voice?.post({ control: [k, v] });
+  }
+  if (typeof s.legato === "boolean") { $("legato").checked = s.legato; if (toVoice) voice?.post({ legato: s.legato }); }
+  if (typeof s.useShape === "boolean") { $("useShape").checked = s.useShape; if (toVoice) voice?.post({ useShape: s.useShape }); }
 }
-return { openStudy, setSettings };
+
+// ── Start: what arrived from another piece, else the sample study ───────────
+
+drawKeys(); showDeclaredRoute(); fillChooser(); show();
+if (env.voiceNeedsContext === false) ensureVoice();
+const arrived = shell ? null : handoff.receive("fieldwork");
+const ready = (async () => {
+  if (arrived) await takeArrival(arrived);
+  if (!study && env.autoSample !== false && !(arrived && arrived.kind === "fieldwork-study")) await openSample();
+})();
+
+async function takeArrival(got) {
+  const text = await got.file.text();
+  if (got.kind === "fieldwork-study") {
+    let ok = false;
+    try { const j = JSON.parse(text); ok = await openStudy(j.envelope ? j.payload : j, { kind: "handoff" }); } catch { ok = false; }
+    frame.arrival(ok ? `From ${got.fromName}: ${got.name} · a study${got.detail ? ` · ${got.detail}` : ""}` : `From ${got.fromName}: ${got.name} didn't read as a study · nothing changed`);
+    return;
+  }
+  if (got.kind === "menagerie-preset") {
+    let p = null;
+    try { p = JSON.parse(text); } catch { p = null; }
+    if (!p || handoff.sniffKind(text) !== "menagerie-preset") { frame.arrival(`From ${got.fromName}: ${got.name} didn't read as a sound · nothing changed`); return; }
+    lab.receive(p, { from: got.fromName, arrival: true });
+    return;
+  }
+  if (got.kind === "audio") {
+    frame.arrival(`From ${got.fromName}: ${got.name} · a recording`, [{ label: "Learn a study from it", run: () => { showTab($("tab-bring")); learnFromFiles([{ name: got.filename, size: got.file.size, type: got.mime, arrayBuffer: () => got.file.arrayBuffer() }]); } }]);
+    return;
+  }
+  frame.arrival(`From ${got.fromName}: ${got.name} (${got.kind}) · Fieldwork can't read that · nothing changed`);
+}
+
+return {
+  openStudy, openSample, setSettings, ready, frame, lab, openFile,
+  showTab: (id) => showTab($(`tab-${id}`)),
+  /** The open study, and whether it changed since it was opened or saved (tests, a shell's session). */
+  study: () => study, changed: () => dirty,
+};
 }
