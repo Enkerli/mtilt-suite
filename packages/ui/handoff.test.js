@@ -48,6 +48,6 @@ describe("handoffs between pieces", () => {
     expect(sniffKind('{"format":"fieldwork-study","formatVersion":1}')).toBe("fieldwork-study");
     expect(sniffKind('{"format":"menagerie-preset","engine":"fm","params":{}}')).toBe("menagerie-preset");
     expect(sniffKind("MThd")).toBe("unknown");
-    expect(Object.keys(PIECES)).toEqual(["trace", "fieldwork", "menagerie", "practice"]);
+    expect(Object.keys(PIECES)).toEqual(["trace", "fieldwork", "menagerie", "practice", "swoop"]);
   });
 });
