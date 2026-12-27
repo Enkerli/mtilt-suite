@@ -332,20 +332,55 @@ when within 12 cents. `trace voices` prints them and writes `.chords.csv`:
 The names are right where the voices are: 5 of 7 in the close-harmony quartet, where the two misses come from
 a voice traced wrong, not from the naming.
 
+## The page
+
+*27 December 2026, branch `ux/trace-editor` (integration week; docs/UX_MODEL.md).* The page (apps/trace) opens as a
+plugin in the suite's frame, the same on the site, in the plug-in and in the app:
+
+- **Head**: Trace's icon and name, the open line ("Saxophone test line · 4.3 s · 3 phrases", a dot once it has
+  corrections), the source chooser (*Open a recording…*, *Test line*, and in the plug-in *Record the track*) and
+  *Continue with…*. **Status row**: on the site *Input · the file or test line*, *Output · this browser*; in the
+  plug-in *Input · the track* (with how many seconds it holds), *Output · passes audio through*, *Clock · host*.
+- **After a trace**: "3 phrases · from D4 to A5" with *Hear both* and *Review phrases*; then a playback strip
+  (*Recording / Trace / Both*, *Whole line / Selection*, *Loop*, *Play*, *Stop*, the range in seconds); the curve;
+  the **phrases** (number, start, end, length, span: Up and Down select one as the passage without correcting
+  anything, Enter plays it); and **Correct a passage**.
+- **Choosing a passage without dragging**: the curve's cursor owns its focus. Left and Right move it 10 ms
+  (Shift: 100 ms), Home and End go to the ends, Enter reads the time, hertz and pitch out once, `[` and `]` set
+  the start and end. The *Start* and *End* fields (seconds, with steppers and *from cursor* buttons) do the
+  same; so do two single taps on the curve, or a drag with Shift or *Drag to mark*. The page checks that the
+  start comes before the end and explains the 20 ms minimum (shorter marks are taken as stray taps).
+- **Correcting**: an octave lower or higher, nothing sounds, something sounds, or *This pitch* typed as hertz or
+  a note with cents ("A4 −15"). *Preview* loops the passage with 0.3 s either side and lets you switch
+  *Recording / Before / After* at the same place; *Apply to this line* keeps it, *Cancel* or Escape drops it;
+  *Undo* (or Ctrl/Cmd-Z) puts the line back and keeps the zoom. *Drag to mark* goes back off after Apply or
+  Undo unless pinned. *Learn settings for future lines* is separate, and names the settings in use.
+- **What it heard**, with a *Reference*: the semitone grid (with how often the line sits within 10 cents of an
+  equal-tempered note: a reading, not a grade), cents above a drone, or none. A test line's true pitch is drawn
+  wide and dashed, and labelled.
+- **Settings** (what it is, the range in hertz, *Trace again*, learned settings) sit in a disclosure after the
+  result. **Export** (MIDI, CSV, JSON, SVG, *Keep as a take* in the plug-in) and *Continue with…* (*Play this line
+  in Menagerie*, *Practise these bars in Practice*, as MPE MIDI) use the range chosen in the strip: the whole
+  line, or the selection cut to start at 0 s. Each confirms in the frame's foot with the file and its kind; in
+  the plug-in, *Continue with…* saves a file to open in the other piece.
+
+Tests: apps/trace/page.test.js (the audit's release test by keys and taps), apps/trace/editor.test.js,
+plugins/trace-dpf/page/page.test.mjs (the page in the plug-in).
+
 ## Corrections and learning
 
 - **Fixing a trace** (`src/hints.js`): mark a stretch and say what the line does there: a pitch, an octave lower
   or higher, nothing sounding, something sounding. The line is traced again with its evidence bent to that, so
   the fix joins the rest smoothly and the pitch inside it is still measured from the sound. On the sung line
   with a second voice, two pitch hints take YIN alone from 59 to 95% within 50 cents. The page and the plug-in
-  have it: Shift-drag on the line (or Mark), then the fix.
+  have it: choose a passage (see *The page*), say what it is there, preview, then *Apply to this line*.
 - **Profiles** (`src/learn.js`): a small JSON of settings for one kind of source, which anyone can read.
   *From material whose answer is known*, `trace train` tries the settings that matter (salience share, the
   threshold prior, the refinement's harmonics, the voicing guards), one at a time, keeping what traces the
   examples best: the benchmark, the noisier scenes, and folders of notes named by pitch, such as VCSL and VSCO
   2 CE (CC0). On eight VCSL tenor notes, the sax line and the sax over drums it moved two settings and gained a
   little (0.914 to 0.920), as expected where it is already near the top. *From corrections*, `trace learn` (and
-  *Learn from these fixes* on the page) moves one setting a step per kind of fix, writing each lesson in words:
+  *Learn settings for future lines* on the page) moves one setting a step per kind of fix, writing each lesson in words:
   an octave fixed narrows the range, a stretch marked silent makes voicing stricter, a pitch moved a few
   semitones (another voice taken for the line) gives the spectrum more weight.
 
