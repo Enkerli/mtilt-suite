@@ -113,6 +113,13 @@ input[type="radio"] { accent-color: var(--es-accent); }
   .es-link { min-height: 24px; } /* inline text-buttons clear the WCAG floor */
 }
 
+/* A file picker that looks like the button it is: <label class="es-btn es-file">Open a take…<input type="file"></label>.
+   The input covers the button unseen, so a drop, the keyboard and a screen reader still reach the real thing. */
+.es-file { position: relative; overflow: hidden; cursor: pointer; }
+.es-file input[type="file"] { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; font-size: 0; cursor: pointer; }
+.es-file input[type="file"]::file-selector-button { width: 100%; height: 100%; cursor: pointer; }
+.es-file:has(:focus-visible) { outline: var(--es-focus-ring); outline-offset: var(--es-focus-offset); }
+
 .es-control:focus-visible,
 .es-btn:focus-visible {
   outline: var(--es-focus-ring);
@@ -1206,6 +1213,7 @@ svg > .es-pg-held + text { fill: var(--es-bg-raised); }
   .es-tabs-bar .es-tab[aria-selected="true"] { background: var(--es-bg-sunken); }
   /* the page ends above the bar and scrolls focused controls clear of it (WCAG 2.2, 2.4.11) */
   :root:has(.es-tabs-bar:not([hidden])) { scroll-padding-bottom: calc(var(--es-tabs-bar-h) + 12px); }
+  :root:has(.mtf-foot):has(.es-tabs-bar:not([hidden])) { scroll-padding-bottom: calc(var(--es-tabs-bar-h) + 68px); }
   :root:has(.es-tabs-bar:not([hidden])) body { padding-bottom: var(--es-tabs-bar-h); }
   .mtf:has(.es-tabs-bar:not([hidden])) .mtf-foot { bottom: var(--es-tabs-bar-h); }
 }
@@ -1411,6 +1419,7 @@ button.es-ribbon-head:focus-visible { outline: var(--es-focus-ring); outline-off
   border: none; background: transparent; color: var(--es-fg-muted);
   cursor: pointer; font: inherit;
 }
+@media (pointer: coarse) { .es-transport-btn { min-width: 44px; min-height: 44px; } }
 .es-transport-btn + .es-transport-btn { border-left: 1px solid var(--es-border-strong); }
 .es-transport-btn:hover { background: var(--es-bg-sunken); color: var(--es-fg); }
 .es-transport-btn.es-active { background: var(--es-fg); color: var(--es-bg-raised); }

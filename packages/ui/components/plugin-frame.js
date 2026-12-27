@@ -105,6 +105,9 @@ const FRAME_CSS = `
 .mtf-arrival p { margin: 0; flex: 1 1 16rem; }
 .mtf-foot { position: sticky; bottom: 0; z-index: 15; display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; min-height: 44px;
   padding: 6px 14px; border-top: 1px solid var(--es-border); background: var(--es-bg-raised); }
+/* what Tab reaches scrolls clear of the head and the foot, which stay put over the page */
+:root:has(.mtf-foot) { scroll-padding: 84px 0 64px; }
+@media (max-width: 560px) { :root:has(.mtf-foot) { scroll-padding-top: 190px; } }
 .mtf-msg { margin: 0; flex: 1 1 16rem; font-size: var(--es-text-sm, .875rem); }
 .mtf-msg:empty::before { content: attr(data-idle); color: var(--es-fg-muted); }
 .mtf-actions { display: flex; flex-wrap: wrap; gap: 6px; }
