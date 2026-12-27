@@ -489,7 +489,14 @@ export function startPage(env) {
     if (playhead.on && ctx) { const t = playheadTime(); g.strokeStyle = acc; g.lineWidth = 2; g.beginPath(); g.moveTo(X(t), top); g.lineTo(X(t), H - bottom); g.stroke(); }
     if (hoverT != null) { g.strokeStyle = ink; g.globalAlpha = 0.4; g.lineWidth = 1; g.beginPath(); g.moveTo(X(hoverT), top); g.lineTo(X(hoverT), H - bottom); g.stroke(); g.globalAlpha = 1; }
   }
-  function showReadout(t = cursor) { if (curve) $("readout").textContent = `${t === cursor ? "Cursor" : "Pointer"} · ${cursorWords(curve, t, reference, truth)}`; }
+  function showReadout(t = cursor) {
+    if (!curve) return;
+    $("readout").textContent = `${t === cursor ? "Cursor" : "Pointer"} · ${cursorWords(curve, t, reference, truth)}`;
+    // the cursor as a slider: its time only, so a step says the time; hertz and pitch come with Enter
+    canvas.setAttribute("aria-valuemax", total().toFixed(3));
+    canvas.setAttribute("aria-valuenow", cursor.toFixed(3));
+    canvas.setAttribute("aria-valuetext", `${cursor.toFixed(2)} s`);
+  }
   const tAt = (clientX) => {
     const r = canvas.getBoundingClientRect(), l = geom?.left ?? 56, rr = geom?.right ?? 8;
     return Math.max(0, Math.min(total(), view.t0 + ((clientX - r.left - l) / Math.max(1, r.width - l - rr)) * (view.t1 - view.t0)));
@@ -714,11 +721,12 @@ export function startPage(env) {
       if (!$("pinMark").checked) setMarkMode(false);
       describe(); showPhrases(); showFixes(); showCurrent(); updateControls(); setContinue(); draw(); showReadout();
       const hear = () => { if (sel) play({ which: what, from: Math.max(0, sel.t0 - CONTEXT), to: Math.min(total(), sel.t1 + CONTEXT), loop: looping }); };
+      if (canvas.isConnected && document.activeElement?.closest?.("#editSection")) canvas.focus({ preventScroll: true });
       frame.confirm(`Applied to this line: ${hintWords(h)}`, [{ label: "Undo", run: undo }, { label: "Hear the passage", once: false, run: hear }]);
       rememberNow();
     };
     if (proposal && sameHint(proposal.hint, h)) commit(proposal.curve);
-    else compute(h, commit);
+    else { frame.say(`Applying ${hintWords(h)}…`); compute(h, commit); }
   }
   function undo() {
     const last = undoStack.pop();
@@ -727,6 +735,7 @@ export function startPage(env) {
     hints = last.hints; curve = last.curve;
     if (!$("pinMark").checked) setMarkMode(false);
     describe(); showPhrases(); showFixes(); showCurrent(); updateControls(); setContinue(); draw(); showReadout(); // the view stays as it was
+    if (document.activeElement === $("fixUndo")) canvas.focus({ preventScroll: true });
     frame.say(`Undid: ${last.label}`);
     rememberNow();
   }
