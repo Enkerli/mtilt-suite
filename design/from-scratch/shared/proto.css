@@ -95,15 +95,17 @@ kbd { font: 600 12px var(--es-font-mono); border: 1px solid var(--es-border-stro
 .sliders { display: grid; gap: 16px 24px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); }
 .vs { --track-h: 8px; --thumb: 16px; min-width: 0; position: relative; }
 @media (pointer: coarse), (max-width: 860px) { .vs { --track-h: 14px; --thumb: 24px; } }
-.vs-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px; min-height: var(--step); }
+.vs-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 6px; min-height: var(--step); }
 .vs-label { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .08em; color: var(--es-fg-2); overflow-wrap: break-word; min-width: 0; }
 .vs-valwrap { display: inline-flex; align-items: center; gap: 2px; flex: none; }
 .vs-step { position: relative; display: inline-grid; place-items: center; width: var(--step); height: var(--step); padding: 0; flex: none;
-  border: 1px solid var(--es-border-strong); border-radius: 6px; background: var(--es-bg-raised); color: var(--es-fg-2); font: 500 14px/1 var(--es-font-sans); cursor: pointer; }
-.vs-step:hover { background: var(--es-bg-sunken); color: var(--es-fg); }
+  border: 1px solid var(--es-border); border-radius: 6px; background: var(--es-bg-raised); color: var(--es-fg-muted); font: 400 13px/1 var(--es-font-sans); cursor: pointer; }
+/* Vane's stepper (apps/vane/index.html .stepper), on the suite's tokens: soft edge, muted glyph, ink on hover */
+.vs-step:hover { color: var(--es-fg); border-color: var(--es-fg-faint); }
 .vs-step::after { content: ""; position: absolute; inset: calc((44px - var(--step)) / -2); }
-.vs-val { box-sizing: content-box; min-height: 0; height: var(--step); line-height: var(--step); padding: 0 6px; border: 0; border-bottom: 1px dashed var(--es-fg-muted); border-radius: 6px 6px 0 0; background: transparent;
-  text-align: right; font: 500 14px var(--es-font-mono); color: var(--es-fg); }
+/* Vane's value (.val): mono 13 px, a dashed underline, rounded, at least 54 px wide, right-aligned */
+.vs-val { box-sizing: border-box; min-height: 0; min-width: 54px; height: var(--step); line-height: calc(var(--step) - 1px); padding: 0 6px; border: 0; border-bottom: 1px dashed var(--es-fg-faint); border-radius: 6px; background: transparent;
+  text-align: right; font: 400 13px var(--es-font-mono); font-variant-numeric: tabular-nums; color: var(--es-fg); }
 .vs-val:hover, .vs-val:focus { background: var(--es-bg-sunken); }
 .vs-track { position: relative; height: var(--track-h); border-radius: 999px; background: var(--es-bg-sunken); box-shadow: inset 0 0 0 1px var(--es-border-strong); cursor: ew-resize; touch-action: none; margin: 10px calc(var(--thumb) / 2) 6px; }
 .vs-track::before { content: ""; position: absolute; inset: -14px calc(var(--thumb) / -2); }

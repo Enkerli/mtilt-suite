@@ -58,7 +58,7 @@ export function createSlider(host, opts = {}) {
   /** The field is as wide as the longest value it will show, so nothing is ever cut off. */
   function sizeField() {
     const samples = [s.min, s.max, s.default, s.value, fromU(0.5), fromU(0.25), fromU(0.75)].map((v) => words(v).length);
-    val.style.width = `${Math.max(3, ...samples) + 0.5}ch`;
+    val.style.width = `calc(${Math.max(3, ...samples) + 0.5}ch + 12px)`;
   }
 
   function render() {

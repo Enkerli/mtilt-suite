@@ -37,7 +37,7 @@ export function createRange(host, opts = {}) {
     root.querySelectorAll(".es-range-thumb").forEach((t, i) => t.setAttribute("aria-label", `${s.label}, ${s.names[i].toLowerCase()}`));
     root.querySelectorAll(".vs-step").forEach((b) => b.setAttribute("aria-label", `${s.names[b.dataset.i]} ${b.dataset.d < 0 ? s.stepWords[0] : s.stepWords[1]}`));
     const longest = Math.max(...[s.min, s.max, ...s.values].map((v) => s.format(v).length));
-    fields.forEach((f, i) => { f.style.width = `${longest + 0.5}ch`; if (document.activeElement !== f) f.value = s.format(s.values[i]); });
+    fields.forEach((f, i) => { f.style.width = `calc(${longest + 0.5}ch + 12px)`; if (document.activeElement !== f) f.value = s.format(s.values[i]); });
   }
   function setEnd(i, v) {
     const vals = [...s.values];
