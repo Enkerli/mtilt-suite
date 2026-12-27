@@ -39,7 +39,7 @@ Where a row below depends on a decision, the decision's number is given.*
 | Piece | Its one job | Takes on | Gives away or shares |
 |---|---|---|---|
 | Menagerie | The suite's synth to play: 16 engines, MPE, breath, MTS-ESP | Vane's breath voice and sounds (decision 4); Clair as a family; Fieldwork studies as sounds | Breed and modelling go to the Lab; Morph stays as a play control, macros added after it (decision 2) |
-| Vane | The breath-first wind synth for the stage rig, until Menagerie takes it in | — | Its breath voice, wavetables, samples, stage settings and Clair panel move into Menagerie; it retires once nothing is lost (decision 4) |
+| Vane | The breath-first wind synth for the stage rig, until Menagerie takes it in | — | Its breath voice, wavetables, samples, stage settings, Clair panel and private physical models move into Menagerie; then it retires or stays on DPF as a focused piece for lower-spec devices (decision 4) |
 | Clair | An FM electric piano engine (`@enkerli/clair`) | Menagerie's flagship family (decision 14) | Its own app only on the Cardenza |
 | Swoop (branch) | Ribbons between pitches over a chord chart | The suite's PCS ring and chord dictionary | Sends its notes to Menagerie or Vane; its built-in Menagerie and Clair sounds are a fallback |
 | Twirl | Gesture loops; the first-sounds door | — | Frozen until playtests |
@@ -127,12 +127,14 @@ From the Claude Doc. One-way doors: 1 B, the Lab is "Lab", CLAP
 its first parameter (a play control), then Macro 1 to 4, Drift, Level; the Lab
 makes sounds and morph pairs. 3 A, one sound format for every voice. 4 C,
 Menagerie takes Vane in: Vane's breath voice, wavetables, samples, stage
-settings and Clair panel move into Menagerie, and Vane retires once nothing is
-lost (the stage rig moves to Menagerie, which then needs Vane's iPad and Pi
-builds). 5 B, Swoop is an instrument plus a MIDI-effect version (second code,
+settings, Clair panel and the private physical models (Frankensax,
+Silverwood, kept on their private route) move into Menagerie; only then does
+Vane retire, or move to DPF and stay as a focused piece for lower-spec
+devices, which Alex decides once everything is in (the stage rig moves to
+Menagerie, which then needs Vane's iPad and Pi builds). 5 B, Swoop is an instrument plus a MIDI-effect version (second code,
 proposed `aumi Swpm`). 6 later (MIDIcurator stays for now; its parts may still
 move). 7 A, keep the Workspace. 8 A, JUCE pieces move to DPF when next
-reworked (Vane is absorbed instead). 9 later (no TestFlight yet). 10 B, publish
+reworked (Vane moves only if it stays as a focused piece). 9 later (no TestFlight yet). 10 B, publish
 device apps as built, each release with Alex's yes at the time.
 
 Costly to reverse: 11 A, one design language, Menagerie first. 12 A, one pitch
@@ -159,10 +161,10 @@ built.
 |---|---|---|
 | 1. Land the integration week with the answers | On `ux/integration-week`: Practice ids back to `practise`, old-address redirect out, Trace's Play remembers, Menagerie keeps Morph plus macros, "Keep" everywhere, Continue with… through the library in plugins, the easy answers for the four pieces; Swoop joins with its answers and its MIDI-effect version; mtilt-suite merges, then enkerli-juce | Alex's "merge" |
 | 2. Split out the Lab; one pitch package | Page, plugin and app with the chosen codes, playing Menagerie's engines; Trace's pitch tracking as a package Fieldwork uses | — |
-| 3. Menagerie takes Vane in | Inventory of everything Vane has, each moved and checked; a preset converter; Vane retires only after Alex plays the stage rig on Menagerie | Alex's try of the stage rig |
+| 3. Menagerie takes Vane in | Inventory of everything Vane has, the private physical models Frankensax and Silverwood included (kept on their private route), each moved and checked; a preset converter; then Vane retires or moves to DPF as a focused piece for lower-spec devices | Alex's try of the stage rig on Menagerie, then his choice between retiring Vane and keeping it on DPF |
 | 4. The library grows up | One sound format with Clair as a family; lines that know their chords; the Take Player curating every kind of thing; MIDIcurator's parts moving one by one | — |
 | 5. One design language | The design channel's layouts, Menagerie first, then Swoop and Consort | The design channel |
-| 6. Installers for every platform | The Lab and Swoop (both versions) in; Cushion added to Linux and Windows; Vane and Vane FX out once step 3 ends; iPad through `ipad-install`; a card and download row per piece on mtilt.ca | Alex's "merge" per installers change |
+| 6. Installers for every platform | The Lab and Swoop (both versions) in; Cushion added to Linux and Windows; Vane and Vane FX out if step 3 retires them; iPad through `ipad-install`; a card and download row per piece on mtilt.ca | Alex's "merge" per installers change |
 
 Beside the steps: other JUCE pieces move to DPF as each is reworked; device
 releases wait on Alex's yes at the time; MIDIcurator's retirement comes back
