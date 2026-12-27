@@ -33,7 +33,7 @@
   .tr-phr .win { position: absolute; top: 0; bottom: 0; border: 2px solid var(--es-fg-2); border-radius: var(--es-radius-md); pointer-events: none; }
   .tr-keep { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; align-items: center; }
   .tr-insp { grid-area: insp; display: grid; gap: 12px; }
-  @media (min-width: 1000px) { .tr-insp { position: sticky; top: 120px; } }
+  @media (min-width: 1000px) { .tr-insp { position: sticky; top: 120px; max-height: calc(100vh - 190px); overflow: auto; } }
   .tr-insp fieldset.plain { border: 0; padding: 0; margin: 0; display: grid; gap: 8px; min-width: 0; }
   .tr-insp legend { font-size: 11px; letter-spacing: .16em; text-transform: uppercase; font-weight: 600; color: var(--es-fg-muted); margin-bottom: 6px; padding: 0; }
   .tr-fixes { display: flex; }

@@ -119,6 +119,7 @@ function draw() {
   // reference
   const ref = document.querySelector("#tr-ref input:checked").value;
   if (ref !== "none") {
+    const names = []; // labels wait until every line is drawn, then only those with room are written
     for (let m = Math.ceil(yr[0]); m <= Math.floor(yr[1]); m++) {
       const member = set.pcs.includes(((m % 12) + 12) % 12);
       if (ref === "set" && !member) continue;
@@ -127,9 +128,14 @@ function draw() {
       g.lineWidth = ((m % 12) + 12) % 12 === set.tonic ? 2 : 1;
       g.setLineDash(member ? [] : [2, 4]);
       g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke();
-      if (member || (yr[1] - yr[0]) < 30) { g.fillStyle = css("--es-fg-muted"); g.fillText(pitchWords(m), 6, y - 3); }
+      if (member || (yr[1] - yr[0]) < 30) names.push({ m, y, rank: ((m % 12) + 12) % 12 === set.tonic ? 0 : member ? 1 : 2 });
     }
     g.setLineDash([]);
+    // a name every 20 px at most: the tonic first, then the set's notes, then the rest
+    const kept = [];
+    for (const n of names.sort((a, b) => a.rank - b.rank || a.m - b.m)) if (kept.every((k) => Math.abs(k.y - n.y) >= 20)) kept.push(n);
+    g.fillStyle = css("--es-fg-muted");
+    for (const n of kept) g.fillText(pitchWords(n.m), 6, n.y - 3);
   }
   // passage
   if (passage) {
