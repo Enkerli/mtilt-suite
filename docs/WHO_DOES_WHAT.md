@@ -120,22 +120,52 @@ drop it and the uninstaller lists it as a retired name; the site address
 sends on to the Take Player; `midicurator-plugin` is archived, not deleted.
 Host projects using `aumi Mcur` open with the plugin missing.
 
+## Alex's answers (2026-12-27)
+
+From the Claude Doc. One-way doors: 1 B, the Lab is "Lab", CLAP
+`com.enkerli.lab`, AU `aumu MLab`, an instrument. 2 B, Menagerie keeps Morph as
+its first parameter (a play control), then Macro 1 to 4, Drift, Level; the Lab
+makes sounds and morph pairs. 3 A, one sound format for every voice. 4 C,
+Menagerie takes Vane in: Vane's breath voice, wavetables, samples, stage
+settings and Clair panel move into Menagerie, and Vane retires once nothing is
+lost (the stage rig moves to Menagerie, which then needs Vane's iPad and Pi
+builds). 5 B, Swoop is an instrument plus a MIDI-effect version (second code,
+proposed `aumi Swpm`). 6 later (MIDIcurator stays for now; its parts may still
+move). 7 A, keep the Workspace. 8 A, JUCE pieces move to DPF when next
+reworked (Vane is absorbed instead). 9 later (no TestFlight yet). 10 B, publish
+device apps as built, each release with Alex's yes at the time.
+
+Costly to reverse: 11 A, one design language, Menagerie first. 12 A, one pitch
+package from Trace's code. 13 A, the Take Player curates everything. 14 A,
+Clair is Menagerie's family. 15 A, lines know their chords. 16 B, Continue
+with… in plugins goes through the library. 17 B, "Keep" for anything kept.
+
+Easy answers that change what is built: Trace input meter (E5), cursor steps
+follow the zoom (E15), the set's pitch classes as reference (E14); Fieldwork
+asks twice before starting over (E17) and opens on a more representative study
+(E16, which one is open); Practice speaks turns aloud, labelled for screen
+readers (E20), a "from bar" field (E21), additions listed while trading too
+(E22), collapsible settings (E23); Menagerie's browser collapses (E6) and lists
+by function first, then engine and other groupings, with Fieldwork studies out
+of the way until adopted (E7); Swoop's light icon is the main one (E24), other
+sounds (E26, open), one sound for ribbons and pads (E27), host chords on by
+default (E28), board layouts to change now (E31, open). Everything else as
+built.
+
 ## Road to a full suite with installers
 
 | Step | What gets done | Waits on |
 |---|---|---|
-| 1. Settle the blocking doors | Decisions 1, 2, 3, 5 | Alex |
-| 2. Land the integration week | On `ux/integration-week`: Practice ids back to `practise` (Alex kept them), old-address redirect out, Trace's Play remembers the last choice; Swoop joins; mtilt-suite merges, then enkerli-juce | Alex's "merge" |
-| 3. Split the Lab out | Its own page, plugin and app playing Menagerie's engines; Menagerie's new parameter list; one pitch-tracking package for Trace and Fieldwork | Decisions 1, 2, 12 |
-| 4. One design language | The design channel's layouts, piece by piece | The design channel; decisions 11, 16, 17 |
-| 5. MIDIcurator's parts move, then it retires | As above | Decisions 6, 13 |
-| 6. Sounds everywhere | One sound format; Vane plays whole Menagerie sounds; Clair as a family | Decisions 3, 4, 14 |
-| 7. Installers for every platform | Mac suite package and per-piece installers (Swoop and Lab in, MIDIcurator out if retired); Linux and Windows the same, plus Cushion and Vane FX; iPad through TestFlight (`ipad-testflight.yml`); a card and download row per piece on mtilt.ca | Decision 9; App Store Connect admin key as three secrets |
+| 1. Land the integration week with the answers | On `ux/integration-week`: Practice ids back to `practise`, old-address redirect out, Trace's Play remembers, Menagerie keeps Morph plus macros, "Keep" everywhere, Continue with… through the library in plugins, the easy answers for the four pieces; Swoop joins with its answers and its MIDI-effect version; mtilt-suite merges, then enkerli-juce | Alex's "merge"; E16, E26, E31 |
+| 2. Split out the Lab; one pitch package | Page, plugin and app with the chosen codes, playing Menagerie's engines; Trace's pitch tracking as a package Fieldwork uses | — |
+| 3. Menagerie takes Vane in | Inventory of everything Vane has, each moved and checked; a preset converter; Vane retires only after Alex plays the stage rig on Menagerie | Alex's try of the stage rig |
+| 4. The library grows up | One sound format with Clair as a family; lines that know their chords; the Take Player curating every kind of thing; MIDIcurator's parts moving one by one | — |
+| 5. One design language | The design channel's layouts, Menagerie first, then Swoop and Consort | The design channel |
+| 6. Installers for every platform | The Lab and Swoop (both versions) in; Cushion added to Linux and Windows; Vane and Vane FX out once step 3 ends; iPad through `ipad-install`; a card and download row per piece on mtilt.ca | Alex's "merge" per installers change |
 
-Before step 7 ships, each piece is opened once in Logic Pro on the Mac, on the
-iPad and in Bitwig on Linux. Beside the steps: JUCE pieces move to DPF as each
-is next reworked (decision 8), Vane last; device releases wait on Alex
-(decision 10).
+Beside the steps: other JUCE pieces move to DPF as each is reworked; device
+releases wait on Alex's yes at the time; MIDIcurator's retirement comes back
+to Alex once its parts have moved.
 
 ## The local model
 
