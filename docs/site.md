@@ -132,15 +132,19 @@ Collect MIDI clips, hear their chords named, tag and search them, and make varia
 <!-- thread listen -->
 Sounds and pitch, learned by listening
 Bring a recording: hear what was learned from it, play it as a sound, follow its pitch without snapping it to a scale. Public-domain material and your own stay on separate routes.
-flow: **Fieldwork** gathers material and learns playable sound studies → **Menagerie** models a sound into presets on sixteen engines that morph and evolve → **Trace** follows a line's pitch, unquantized, and plays it back on a suite synth
+flow: **Fieldwork** gathers material and learns playable sound studies → the **Lab** makes sounds from a recording or a study, breeds them and pairs them for morphing → **Menagerie** plays them on sixteen engines → **Trace** follows a line's pitch, unquantized, and plays it back on a suite synth
 
 <!-- card fieldwork link=apps/fieldwork/ docs=https://github.com/Enkerli/mtilt-suite/blob/main/docs/FIELDWORK.md runs=web,mac,ipad,linux,windows,cli -->
 Fieldwork
 Gathers material on two routes kept apart: an open one (public domain and CC0 only, each item with its source) and a private one (your takes, ratings and plugin sound). Turns recordings into sound studies you can play, with attack, legato, swell and vibrato, explained in plain words.
 
+<!-- card lab link=apps/lab/ docs=https://github.com/Enkerli/mtilt-suite/blob/main/docs/LAB.md runs=web,mac,ipad,linux,windows -->
+Lab
+Makes sounds on Menagerie's sixteen engines: from a recording or a Fieldwork study (every engine tried, the closest four kept), by breeding a family you rate with stars, and as morph pairs with the steps between them. What it makes is an ordinary Menagerie sound, kept in your library or played in Menagerie.
+
 <!-- card menagerie link=apps/menagerie/ docs=https://github.com/Enkerli/mtilt-suite/blob/main/docs/MENAGERIE.md runs=web,mac,ipad,linux,windows,cli,fm1 -->
 Menagerie
-Sixteen synth engines behind one set of controls, from FM and additive to Karplus-Strong and wavefolding. Play any engine, model a recording into presets, morph from one engine's preset to another's, breed presets and let them drift. Also a built-in sound source in Vane, a firmware on the FM-1 and an app on the Cardenza.
+Sixteen synth engines behind one set of controls, from FM and additive to Karplus-Strong and wavefolding. Play any engine with MPE and breath, morph from one sound to another and let it drift; the sounds the Lab makes play here. Also a built-in sound source in Vane, a firmware on the FM-1 and an app on the Cardenza.
 
 <!-- card trace link=apps/trace/ docs=https://github.com/Enkerli/mtilt-suite/blob/main/docs/TRACE.md runs=web,mac,ipad,linux,windows,cli -->
 Trace
