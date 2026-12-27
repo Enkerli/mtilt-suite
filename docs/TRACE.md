@@ -359,9 +359,15 @@ plugin in the suite's frame, the same on the site, in the plug-in and in the app
   *Recording / Before / After* at the same place; *Apply to this line* keeps it, *Cancel* or Escape drops it;
   *Undo* (or Ctrl/Cmd-Z) puts the line back and keeps the zoom. *Drag to mark* goes back off after Apply or
   Undo unless pinned. *Learn settings for future lines* is separate, and names the settings in use.
-- **What it heard**, with a *Reference*: the semitone grid (with how often the line sits within 10 cents of an
-  equal-tempered note: a reading, not a grade), cents above a drone, or none. A test line's true pitch is drawn
-  wide and dashed, and labelled.
+- **What it heard**, with a *Reference*. By default it is **the set's pitch classes**: Trace has no key or scale
+  of its own, so the set is the pitch classes the line dwells on (each voiced frame counts for its nearest
+  equal-tempered class; a class holding at least 3% of the voiced time is in, so a passing glide or grace note is
+  not), listed from the one it dwells on most. The curve shows lines for those classes only, the most-dwelt one
+  stronger; the cursor reads the nearest note of the set and the cents from it; the words say how often the line
+  sits within 10 cents of one (a reading, not a grade). The musicker can type another set as note names
+  (*Set*: "D E F♯ A B") and go back with *From the line*; a new line brings its own set. The other references:
+  all twelve semitones (equal temperament), cents above a drone, or none. A test line's true pitch is drawn wide
+  and dashed, and labelled.
 - **Settings** (what it is, the range in hertz, *Trace again*, learned settings) sit in a disclosure after the
   result. **Export** (MIDI, CSV, JSON, SVG, *Keep as a take* in the plug-in) and *Continue with…* (*Play this line
   in Menagerie*, *Practise these bars in Practice*, as MPE MIDI) use the range chosen in the strip: the whole

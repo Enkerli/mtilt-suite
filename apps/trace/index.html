@@ -208,10 +208,16 @@
     <div class="words" id="words"></div>
     <div class="row">
       <label>Reference <select id="reference" class="es-control">
-        <option value="grid">Semitone grid (equal temperament)</option>
+        <option value="set" selected>The set's pitch classes</option>
+        <option value="grid">All twelve semitones (equal temperament)</option>
         <option value="drone">Cents above a drone</option>
         <option value="none">None (hertz only)</option>
       </select></label>
+      <span id="setBox" class="row">
+        <label>Set <input id="pcSet" type="text" class="es-control pitch" autocomplete="off" spellcheck="false" aria-describedby="setHelp"></label>
+        <button id="setFromLine" class="es-btn es-small" type="button">From the line</button>
+        <span id="setHelp" class="note">The pitch classes the line dwells on; type note names to read it against another set (D E F♯ A B).</span>
+      </span>
       <label id="droneBox" hidden>Drone <input id="drone" type="text" class="es-control pitch" value="D3" autocomplete="off" spellcheck="false"></label>
     </div>
   </section>

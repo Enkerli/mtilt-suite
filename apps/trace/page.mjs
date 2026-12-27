@@ -32,7 +32,8 @@ import { hzToMidi } from "../../packages/trace/src/dsp.js";
 import { scenes, render } from "../../packages/trace/src/bench.js";
 import { mountPluginFrame } from "../../packages/ui/components/plugin-frame.js";
 import { offer, receive } from "../../packages/ui/handoff.js";
-import { noteName, parsePitch, checkPassage, phrasesOf, phraseWords, cursorWords, sliceCurve, nearGrid, spanWords, hintWords, frameAt, MIN_PASSAGE } from "./editor.mjs";
+import { noteName, parsePitch, checkPassage, phrasesOf, phraseWords, cursorWords, sliceCurve, nearGrid, nearSet, spanWords, hintWords, frameAt, MIN_PASSAGE,
+  linePitchClasses, parsePitchClasses, pitchClassWords } from "./editor.mjs";
 
 export { noteName };
 
@@ -58,7 +59,9 @@ export function startPage(env) {
   // project, when it kept one, wins: see setHear below)
   let what = "both", span = "whole", looping = false, compare = "after";
   try { const w = globalThis.localStorage?.getItem("trace.hear"); if (HEAR.includes(w)) what = w; } catch { /* no storage: both */ }
-  let reference = { kind: "grid", midi: null };
+  // the reference the line is read against: by default the set's pitch classes, found in the line (auto) until
+  // the musicker types a set of their own
+  let reference = { kind: "set", midi: null, pcs: [], auto: true };
   let ctx = null, playing = [], playhead = { start: 0, from: 0, len: 0, loop: false, offset: 0, on: false };
   let lastPlay = null;
   let source = "none", trackSeconds = 0, capturing = false;
@@ -170,6 +173,7 @@ export function startPage(env) {
     stop();
     audio = a; truth = truthFn; lineName = name ?? a.name; source = from ?? "file";
     hints = []; undoStack = []; untouched = null; sel = null; tapStart = null; proposal = null; fixKind = null; cursor = 0;
+    reference = { ...reference, auto: true }; // a new line: its own set
     $("selStart").value = ""; $("selEnd").value = ""; $("selMsg").textContent = ""; $("compareRow").hidden = true; $("previewNote").textContent = "";
     setRadio("fixKind", "fix", ""); $("pitchRow").hidden = true; setSpan("whole");
     $("retrace").disabled = false;
@@ -212,6 +216,7 @@ export function startPage(env) {
     stop();
     curve = fromJson(json); truth = null; audio = null; untouched = null;
     hints = []; undoStack = []; sel = null; proposal = null; cursor = 0;
+    reference = { ...reference, auto: true };
     lineName = name; source = "kept";
     view = { t0: 0, t1: Math.max(0.5, total()) };
     setSpan("whole");
@@ -221,6 +226,7 @@ export function startPage(env) {
 
   // ── what it heard ──
   function describe() {
+    findSet();
     const rg = range(curve), vib = vibrato(curve), ph = phrasesOf(curve);
     const w = [];
     if (!rg) {
@@ -232,7 +238,10 @@ export function startPage(env) {
       w.push(`<p><b>${ph.length} phrase${ph.length === 1 ? "" : "s"}</b>, ${spn}, centred on ${noteName(rg.middle)}.</p>`);
       if (vib) w.push(`<p><b>Vibrato</b>, clearest from ${vib.t0.toFixed(1)} to ${vib.t1.toFixed(1)} s: ${vib.rate.toFixed(1)} times a second, about ±${vib.depth.toFixed(0)} cents.</p>`);
       else w.push("<p>No steady vibrato anywhere.</p>");
-      if (reference.kind === "grid") {
+      if (reference.kind === "set" && reference.pcs.length) {
+        const near = nearSet(curve, reference.pcs);
+        w.push(`<p>Against the set's pitch classes, <b>${pitchClassWords(reference.pcs)}</b>${reference.auto ? " (the ones this line dwells on)" : ""}: <b>${Math.round(near * 100)}%</b> of the time it sits within 10 cents of one of them, in equal temperament; the rest is movement between them, or another tuning. A reference, not a score.</p>`);
+      } else if (reference.kind === "grid") {
         const near = nearGrid(curve);
         w.push(`<p>Against the semitone grid: <b>${Math.round(near * 100)}%</b> of the time it sits within 10 cents of an equal-tempered note; the rest is movement between notes, or another tuning. A reference, not a score.</p>`);
       } else if (reference.kind === "drone") {
@@ -241,11 +250,31 @@ export function startPage(env) {
     }
     $("words").innerHTML = w.join("");
   }
+  // the set: found in the line (the pitch classes it dwells on) until the musicker types one; From the line goes back
+  function findSet() {
+    if (reference.auto && curve) reference.pcs = linePitchClasses(curve);
+    if (reference.auto || document.activeElement !== $("pcSet")) $("pcSet").value = pitchClassWords(reference.pcs);
+  }
+  const reread = () => { if (curve) { describe(); draw(); showReadout(); } };
   $("reference").onchange = () => {
     const k = $("reference").value;
     $("droneBox").hidden = k !== "drone";
-    reference = { kind: k, midi: parsePitch($("drone").value)?.midi ?? null };
-    if (curve) { describe(); draw(); showReadout(); }
+    $("setBox").hidden = k !== "set";
+    reference = { ...reference, kind: k, midi: parsePitch($("drone").value)?.midi ?? null };
+    reread();
+  };
+  $("pcSet").onchange = () => {
+    const pcs = parsePitchClasses($("pcSet").value);
+    if (!pcs) { $("pcSet").value = pitchClassWords(reference.pcs); frame.say("Type the set as note names, apart or with commas: D E F♯ A B, or c eb g."); return; }
+    reference = { ...reference, pcs, auto: false };
+    reread();
+    frame.say(`The reference is now the set ${pitchClassWords(pcs)}.`);
+  };
+  $("pcSet").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); $("pcSet").onchange(); } });
+  $("setFromLine").onclick = () => {
+    reference = { ...reference, auto: true };
+    reread();
+    frame.say(curve ? `The reference is the set this line dwells on: ${pitchClassWords(reference.pcs)}.` : "The set will come from the line once one is traced.");
   };
   $("drone").onchange = () => { reference.midi = parsePitch($("drone").value)?.midi ?? null; if (curve) { describe(); draw(); showReadout(); } };
 
@@ -431,11 +460,20 @@ export function startPage(env) {
     const dash = (d) => g.setLineDash?.(d);
     g.font = "12px system-ui, sans-serif"; g.textBaseline = "middle";
     const px = (H - top - bottom) / (hi - lo);
-    // the reference: semitones (labelled by note), or octaves labelled in hertz, or the drone's octaves (dashed)
+    // the reference: the set's pitch classes (labelled by note, the one the line dwells on most stronger), or
+    // semitones (labelled by note), or octaves labelled in hertz, or the drone's octaves (dashed)
+    let lastLabel = Infinity;
     for (let m = lo; m <= hi; m++) {
       const isC = ((m % 12) + 12) % 12 === 0;
       dash([]);
-      if (reference.kind === "grid") {
+      if (reference.kind === "set" && reference.pcs.length) {
+        const p = ((m % 12) + 12) % 12;
+        if (!reference.pcs.includes(p)) continue;
+        const home = p === reference.pcs[0];
+        g.strokeStyle = ink; g.globalAlpha = home ? 0.32 : 0.16; g.lineWidth = 1;
+        g.beginPath(); g.moveTo(left, Y(m)); g.lineTo(W - 8, Y(m)); g.stroke();
+        if (lastLabel - Y(m) >= 13) { g.globalAlpha = home ? 0.9 : 0.65; g.fillStyle = ink; g.fillText(noteName(m), 4, Y(m)); lastLabel = Y(m); }
+      } else if (reference.kind === "grid") {
         g.strokeStyle = ink; g.globalAlpha = isC ? 0.28 : 0.1; g.lineWidth = 1;
         g.beginPath(); g.moveTo(left, Y(m)); g.lineTo(W - 8, Y(m)); g.stroke();
         if (isC || px >= 13) { g.globalAlpha = isC ? 0.85 : 0.55; g.fillStyle = ink; g.fillText(noteName(m), 4, Y(m)); }

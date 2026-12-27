@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: CC0-1.0
 /**
  * Trace's editor, its parts without a page: the passage (start and end, checked), the phrases, a pitch typed
- * as hertz or as a note with cents, what the cursor reads, and a passage cut out of a curve for export.
+ * as hertz or as a note with cents, the set of pitch classes a line dwells on (the reference), what the cursor reads,
+ * and a passage cut out of a curve for export.
  * Free of the DOM, so they are tested in Node (editor.test.js); page.mjs puts them on screen.
  */
 import { runs } from "../../packages/trace/src/track.js";
@@ -80,10 +81,62 @@ export function phraseWords(p) {
 /** The frame nearest a time. */
 export const frameAt = (curve, t) => Math.max(0, Math.min(curve.t.length - 1, Math.round((t * curve.sampleRate) / curve.hop)));
 
+const pc = (n) => ((Math.round(n) % 12) + 12) % 12;
+/** A pitch class's name: 0 → "C", 6 → "F♯". */
+export const pcName = (p) => NAMES[pc(p)];
+
+/**
+ * The set of pitch classes a line dwells on, as the reference reads it: each voiced frame counts for its nearest
+ * equal-tempered pitch class, and a class that holds at least `minShare` of the voiced time is in the set (so a
+ * passing glide or a grace note is not). Listed from the class it dwells on most, then upwards: [2, 4, 6, 9, 11]
+ * for a line that sits on D, E, F♯, A and B. Empty when nothing is pitched. Nothing is rounded in the curve.
+ */
+export function linePitchClasses(curve, { minShare = 0.03 } = {}) {
+  const time = new Array(12).fill(0);
+  let n = 0;
+  for (const f of curve?.hz ?? []) if (f > 0) { time[pc(hzToMidi(f))]++; n++; }
+  if (!n) return [];
+  const home = time.indexOf(Math.max(...time));
+  const out = [];
+  for (let i = 0; i < 12; i++) { const p = (home + i) % 12; if (time[p] / n >= minShare) out.push(p); }
+  return out;
+}
+
+const PC_STEP = { c: 0, d: 2, e: 4, f: 5, g: 7, a: 9, b: 11 };
+/**
+ * Pitch classes as a musicker types them: note names with ♯/# or ♭/b, apart or with commas ("D E F# A B",
+ * "c, eb, g"). Returns them without repeats, in the order typed, or null when a name isn't one.
+ */
+export function parsePitchClasses(text) {
+  const words = String(text ?? "").trim().split(/[\s,;]+/).filter(Boolean);
+  if (!words.length) return null;
+  const out = [];
+  for (const w of words) {
+    const m = /^([a-g])([#♯b♭]?)$/i.exec(w);
+    if (!m) return null;
+    const p = pc(PC_STEP[m[1].toLowerCase()] + (m[2] === "#" || m[2] === "♯" ? 1 : m[2] ? -1 : 0));
+    if (!out.includes(p)) out.push(p);
+  }
+  return out;
+}
+/** "D E F♯ A B" */
+export const pitchClassWords = (pcs) => pcs.map(pcName).join(" ");
+
+/** The note of the set nearest a fractional MIDI pitch (a whole MIDI key), or null for an empty set. */
+export function nearestInSet(m, pcs) {
+  if (!pcs?.length) return null;
+  let best = null;
+  for (let n = Math.floor(m) - 6; n <= Math.ceil(m) + 6; n++) if (pcs.includes(pc(n)) && (best == null || Math.abs(m - n) < Math.abs(m - best))) best = n;
+  return best;
+}
+
+const centsWords = (c) => (c === 0 ? "exactly" : c > 0 ? `+${c} cents` : `−${-c} cents`);
+
 /**
  * What the cursor reads, as words: time, hertz, and the pitch against the chosen reference.
- * reference: { kind: "grid" } (nearest equal-tempered note and cents), { kind: "drone", midi } (cents above the
- * drone's pitch class, 0 to 1199), or { kind: "none" } (hertz only). truth: the test line's true pitch, if known.
+ * reference: { kind: "set", pcs } (the nearest note of the set's pitch classes, and cents), { kind: "grid" }
+ * (nearest equal-tempered note and cents), { kind: "drone", midi } (cents above the drone's pitch class, 0 to
+ * 1199), or { kind: "none" } (hertz only). truth: the test line's true pitch, if known.
  */
 export function cursorWords(curve, t, reference = { kind: "grid" }, truth = null) {
   const k = frameAt(curve, t), f = curve.hz[k];
@@ -92,8 +145,11 @@ export function cursorWords(curve, t, reference = { kind: "grid" }, truth = null
   const m = hzToMidi(f);
   let rel = "";
   if (reference.kind === "grid") {
-    const n = Math.round(m), c = Math.round((m - n) * 100);
-    rel = ` · ${noteName(n)} ${c === 0 ? "exactly" : c > 0 ? `+${c} cents` : `−${-c} cents`}`;
+    const n = Math.round(m);
+    rel = ` · ${noteName(n)} ${centsWords(Math.round((m - n) * 100))}`;
+  } else if (reference.kind === "set" && reference.pcs?.length) {
+    const n = nearestInSet(m, reference.pcs);
+    rel = ` · ${noteName(n)} ${centsWords(Math.round((m - n) * 100))}, nearest in the set`;
   } else if (reference.kind === "drone" && Number.isFinite(reference.midi)) {
     const c = ((Math.round((m - reference.midi) * 100) % 1200) + 1200) % 1200;
     rel = ` · ${c} cents above the drone's ${noteName(Math.round(reference.midi)).replace(/-?\d+$/, "")}`;
@@ -119,6 +175,14 @@ export function sliceCurve(curve, t0, t1) {
 export function nearGrid(curve, cents = 10) {
   let n = 0, near = 0;
   for (const f of curve.hz) if (f > 0) { n++; const m = hzToMidi(f); if (Math.abs(m - Math.round(m)) * 100 < cents) near++; }
+  return n ? near / n : null;
+}
+
+/** The share of voiced time within `cents` of a note of the set's pitch classes (a reading, not a grade). */
+export function nearSet(curve, pcs, cents = 10) {
+  if (!pcs?.length) return null;
+  let n = 0, near = 0;
+  for (const f of curve.hz) if (f > 0) { n++; const m = hzToMidi(f); if (Math.abs(m - nearestInSet(m, pcs)) * 100 < cents) near++; }
   return n ? near / n : null;
 }
 
