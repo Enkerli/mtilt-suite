@@ -32,7 +32,10 @@
     "./pcs-ring": "./components/pcs-ring.js",
     "./piano-roll": "./components/piano-roll.js",
     "./pitch-class-colors": "./components/pitch-class-colors.js",
-    "./pitch-grid": "./components/pitch-grid.js",
+    "./pitch-grid": {
+      "types": "./components/pitch-grid.d.ts",
+      "default": "./components/pitch-grid.js"
+    },
     "./playback": {
       "types": "./playback.d.ts",
       "default": "./playback.js"

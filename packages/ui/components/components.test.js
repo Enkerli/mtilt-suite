@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createPcsRing, maskToPcs, pcsToMask } from "./pcs-ring.js";
-import { createPitchGrid, layoutCells, minColumns } from "./pitch-grid.js";
+import { PAD_LAYOUTS, createPitchGrid, fitPads, layoutCells, minColumns } from "./pitch-grid.js";
 import { describeLanes } from "./rhythm-views.js";
 import { createPianoRoll, describeNotes, layoutNotes } from "./piano-roll.js";
 import { createSection } from "./section.js";
@@ -142,6 +142,124 @@ describe("pitch grid", () => {
       const have = new Set(cells.map((c) => c.midi)), lo = Math.min(...have), hi = Math.max(...have);
       for (let m = lo; m <= hi; m++) expect(have.has(m)).toBe(true);
     }
+  });
+
+  it("no pad layout skips a note, at its fewest columns and at every width it is fitted to", () => {
+    const major = [0, 2, 4, 5, 7, 9, 11];
+    const gaps = (L, cols) => {
+      const midi = new Set(layoutCells({ ...L, scale: L.inSet ? major : null, rows: 5, cols, baseMidi: 48 }).map((c) => c.midi)), missed = [];
+      for (let m = Math.min(...midi); m <= Math.max(...midi); m++) if (!midi.has(m) && (!L.inSet || major.includes(m % 12))) missed.push(m);
+      return missed;
+    };
+    for (const [id, L] of Object.entries(PAD_LAYOUTS)) {
+      expect(gaps(L, minColumns(L)), id).toEqual([]);
+      for (let w = 200; w <= 1300; w += 50) { const got = fitPads(id, w); expect(gaps(PAD_LAYOUTS[got.id], got.cols), `${id} at ${w}`).toEqual([]); }
+    }
+    const hex = { layout: "hex", rowStep: 4, colStep: 1 };
+    expect(gaps(hex, minColumns(hex))).toEqual([]); // its short rows count too
+    expect(gaps(hex, minColumns(hex) - 1)).not.toEqual([]);
+  });
+
+  it("pads keep 44 px by giving way to the next layout, and shrink before they scroll", () => {
+    expect(fitPads("chromatic-square", 320)).toMatchObject({ id: "chromatic-square", cols: 5 });
+    expect(fitPads("chromatic-square", 320).px).toBeGreaterThanOrEqual(55);
+    expect(fitPads("chromatic-square", 260).px).toBeLessThan(55); // shrunk, still over 44
+    expect(fitPads("chromatic-square", 230).id).toBe("exquis");
+    expect(fitPads("exquis", 170).id).toBe("scale-square");
+    for (const id of Object.keys(PAD_LAYOUTS)) for (let w = 160; w <= 1300; w += 10) expect(fitPads(id, w).px, `${id} at ${w}`).toBeGreaterThanOrEqual(44);
+    expect(fitPads("scale-hex", 1300).cols).toBe(12);
+    expect(fitPads("exquis", 100).px * 3).toBeLessThan(100); // too narrow for anything: smaller, not wider
+  });
+
+  describe("as a playing surface", () => {
+    const set = { tonic: 2, pcs: [2, 4, 6, 9, 11], name: "Major pentatonic" };
+    const make = (opts, width = 340) => {
+      const el = document.body.appendChild(document.createElement("div")), notes = [];
+      Object.defineProperty(el, "clientWidth", { configurable: true, get: () => width });
+      const grid = createPitchGrid(el, { pads: "chromatic-square", set, baseMidi: 48, onNote: (e) => notes.push(e), ...opts });
+      return { el, grid, notes, setWidth: (w) => { width = w; }, pad: (m) => el.querySelector(`[data-midi="${m}"]`), log: () => notes.splice(0).map((e) => `${e.type} ${e.pitch}`) };
+    };
+    const key = (type, k, more) => document.activeElement.dispatchEvent(new KeyboardEvent(type, { key: k, bubbles: true, cancelable: true, ...more }));
+    const pointer = (el, type, id = 1) => el.dispatchEvent(Object.assign(new MouseEvent(type, { bubbles: true, button: 0 }), { pointerId: id }));
+
+    it("marks the set by shape and words: the tonic, its notes, and the rest smaller, dashed and unnamed", () => {
+      const { el, pad } = make();
+      expect(el.querySelector("svg").getAttribute("aria-label")).toBe("Pads, Major pentatonic on D marked");
+      expect([50, 52, 51].map((m) => pad(m).getAttribute("aria-label"))).toEqual(["D3, the tonic", "E3, in the set", "E♭3, outside the set"]);
+      expect(pad(50).getAttribute("fill")).toBe("var(--es-accent)");
+      expect(pad(51).getAttribute("stroke-dasharray")).toBe("4 3");
+      const w = (m) => Number(pad(m).getAttribute("width"));
+      expect(w(51)).toBeLessThan(w(52));
+      expect(w(51)).toBeGreaterThanOrEqual(43.9);
+      expect(pad(52).nextElementSibling.textContent).toBe("E");
+      expect(pad(51).nextElementSibling.tagName.toLowerCase()).not.toBe("text");
+    });
+    it("fills its host and never asks to scroll", () => {
+      const { el, grid } = make();
+      expect(el.querySelector("svg").style.width).toBe("100%");
+      const box = el.querySelector("svg").getAttribute("viewBox").split(" ").map(Number);
+      expect(box[2]).toBeCloseTo(340);
+      expect(grid.layout).toMatchObject({ wanted: "chromatic-square", shown: "chromatic-square", cols: 5 });
+    });
+    it("says when another layout stands in", () => {
+      const onLayout = vi.fn(), { grid } = make({ onLayout }, 230);
+      expect(grid.layout.shown).toBe("exquis");
+      expect(onLayout.mock.lastCall[0].words).toBe("Chromatic square needs more room than there is here, so the pads show Exquis instead. Exquis: a semitone across, thirds up.");
+      grid.update({ pads: "scale-hex" });
+      expect(onLayout.mock.lastCall[0].words).toBe("Scale hex: the set’s notes in order, thirds of the set up.");
+    });
+    it("is one Tab stop, on the lowest tonic; arrows, Home and End move between pads", () => {
+      const { el, pad } = make();
+      const stops = () => [...el.querySelectorAll('[tabindex="0"]')].map((e) => Number(e.dataset.midi));
+      expect(stops()).toEqual([50]);
+      pad(50).focus();
+      const at = (k) => { key("keydown", k); expect(stops()).toEqual([Number(document.activeElement.dataset.midi)]); return stops()[0]; };
+      expect(at("ArrowRight")).toBe(51);
+      expect(at("ArrowUp")).toBe(56);
+      expect(at("ArrowDown")).toBe(51);
+      expect(at("Home")).toBe(48);
+      expect(at("ArrowLeft")).toBe(48); // the end of a row holds
+      expect(at("ArrowDown")).toBe(48);
+      expect(at("End")).toBe(72);
+      expect(el.querySelector(".es-pg-ring").getAttribute("d")).toMatch(/^M/);
+    });
+    it("up and down on a hexagonal grid come back to where they set out", () => {
+      const { pad } = make({ pads: "exquis" });
+      pad(50).focus();
+      for (const k of ["ArrowUp", "ArrowUp", "ArrowUp", "ArrowDown", "ArrowDown", "ArrowDown"]) key("keydown", k);
+      expect(document.activeElement.dataset.midi).toBe("50");
+    });
+    it("Space and Enter play for as long as they are held; leaving the pad ends its note", () => {
+      const { pad, log } = make();
+      pad(50).focus();
+      key("keydown", " "); key("keydown", " ", { repeat: true });
+      expect(log()).toEqual(["on 50"]);
+      expect(pad(50).classList.contains("es-pg-held")).toBe(true);
+      key("keyup", " ");
+      expect(log()).toEqual(["off 50"]);
+      key("keydown", "Enter"); key("keydown", "ArrowRight");
+      expect(log()).toEqual(["on 50", "off 50"]);
+      key("keydown", " "); document.activeElement.blur();
+      expect(log()).toEqual(["on 51", "off 51"]);
+    });
+    it("each finger holds its own pad, even when a new set redraws them", () => {
+      const { grid, pad, log, notes } = make();
+      pointer(pad(50), "pointerdown", 1); pointer(pad(54), "pointerdown", 2);
+      expect(new Set(notes.map((e) => e.id)).size).toBe(2);
+      grid.update({ set: { tonic: 0, pcs: [0, 4, 7] } });
+      expect(pad(54).classList.contains("es-pg-held")).toBe(true);
+      pointer(pad(50), "pointerup", 1); pointer(pad(50), "lostpointercapture", 1);
+      expect(log()).toEqual(["on 50", "on 54", "off 50"]);
+      grid.destroy(); expect(log()).toEqual(["off 54"]);
+    });
+    it("a screen reader's press, with no pointer or key, plays a short note", () => {
+      vi.useFakeTimers();
+      const { pad, log } = make();
+      pad(50).dispatchEvent(new MouseEvent("click", { bubbles: true }));
+      expect(log()).toEqual(["on 50"]);
+      vi.advanceTimersByTime(500); expect(log()).toEqual(["off 50"]);
+      vi.useRealTimers();
+    });
   });
 
   it("chord-scale role overlay styles cells by role + glyph, not colour alone (Q5)", () => {
