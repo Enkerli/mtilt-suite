@@ -556,9 +556,45 @@ describe("my additions, by keys", () => {
     expect(panel.state().additions).toEqual([]);
   });
 
-  it("hides the additions while trading phrases", () => {
+  it("lists the additions while trading phrases too: the notes of a turn that aren't in the line", () => {
+    $("bpm").value = "120"; $("bpm").dispatchEvent(new Event("input"));
     $("exchange").checked = true; $("exchange").dispatchEvent(new Event("change"));
-    expect(root.querySelector("#pr-adds").hidden).toBe(true);
+    $("phraseBars").value = "1"; $("phraseBars").dispatchEvent(new Event("change"));
+    $("lean").value = "0"; $("lean").dispatchEvent(new Event("input"));
+    expect(root.querySelector("#pr-adds").hidden).toBe(false);
+    expect($("add-empty").textContent).toMatch(/after each turn/);
+    const T0 = 0.15 + 2, bar = (k) => T0 + k * 2;
+    $("start").click();
+    for (let t = 0; t < bar(1); t += 0.05) at(t);                    // the call: E4, G4, C5
+    for (const [beat, pitch] of [[0, 64], [1, 67], [2, 72], [3, 74]]) { at(bar(1) + beat * 0.5); send(0x90, pitch, 90); at(bar(1) + beat * 0.5 + 0.3); send(0x80, pitch, 0); }
+    for (let t = bar(1) + 1.8; t < bar(2) + 0.1; t += 0.05) at(t); // the turn ends: the reply, and the list
+    const rows = [...root.querySelectorAll("#pr-add-list li")];
+    expect(rows.map((r) => [r.querySelector("b").textContent, r.querySelector("span").textContent])).toEqual([["D5", "beat 4 of bar 1"]]);
+    expect($("keep-mine").disabled).toBe(false);
+    rows[0].querySelector("[data-act=add]").click();                 // added to the line, while the trading goes on
+    expect(panel.state().line.notes.some((n) => n.pitch === 74 && n.start === 3)).toBe(true);
+    expect(panel.state().running).toBe(true);
+    expect(root.querySelectorAll("#pr-add-list li").length).toBe(0);
+    $("undo").click();
+    expect(panel.state().line.notes.some((n) => n.pitch === 74)).toBe(false);
+    $("along").checked = true; $("along").dispatchEvent(new Event("change"));   // the other way of playing starts afresh
+    expect(panel.state().additions).toEqual([]);
+  });
+
+  it("adds a ◆ tapped on the roll, and the list follows", () => {
+    $("bpm").value = "120"; $("bpm").dispatchEvent(new Event("input"));
+    $("start").click();
+    const line = panel.state().line;
+    playPass([...line.notes, { start: 3, len: 0.5, pitch: 74 }], 0, line);
+    expect(root.querySelectorAll("#pr-add-list li").length).toBe(1);
+    const g = $("grid");
+    g.getBoundingClientRect = () => ({ left: 0, top: 0, width: 600, height: 260 });
+    // the grid's own geometry (600 × 260 in jsdom): find the ◆ where draw() put it
+    const rows = (() => { const ps = [...line.notes.map((n) => n.pitch), 74]; let lo = Math.min(...ps) - 2, hi = Math.max(...ps) + 2; while (hi - lo < 12) { lo--; hi++; } return { lo, hi }; })();
+    const n = rows.hi - rows.lo + 1, rh = (260 - 20 - 4) / n, x = 36 + (3 / 16) * (600 - 36 - 6) + 4, y = 20 + (rows.hi - 74) * rh + rh / 2;
+    g.dispatchEvent(new MouseEvent("click", { clientX: x, clientY: y, bubbles: true }));
+    expect(panel.state().line.notes.some((n2) => n2.pitch === 74 && n2.start === 3)).toBe(true);
+    expect(root.querySelectorAll("#pr-add-list li").length).toBe(0);
   });
 });
 

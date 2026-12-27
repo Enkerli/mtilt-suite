@@ -293,7 +293,7 @@ export function mountPractice(root, { getTake = () => null, takeLabel = "The tak
   // ── State ──
   let line = null, start = null;
   const undo = [];
-  let history = [], playedPasses = [], lastRound = null;   // along: comparisons, oldest first, and the pass just ended
+  let history = [], playedPasses = [], lastRound = null;   // along: comparisons, oldest first; the pass (or the trading turn) just ended
   let session = [];                                       // every pass or exchange, for keeping: { at, line, you, partner, cc }
   let ctx = null, master = null, t0 = 0, timer = null, until = 0, running = false, countIn = 0;
   const open = new Map();                                 // notes held now: pitch → { start (absolute beats), vel }
@@ -596,6 +596,11 @@ export function mountPractice(root, { getTake = () => null, takeLabel = "The tak
     const cc = ccNow.filter((c) => c.start >= base - 0.2 && c.start < base + P).map((c) => ({ ...c, start: Math.max(0, c.start - base) }));
     const heardCall = call;
     lastTake = raw; lastCc = cc;
+    // My additions, trading too: the notes of your turn that aren't in the line's phrase (the line, not the call
+    // just heard, which may be a reply), to hear and add to the line one by one.
+    const placed = guides(raw);
+    lastRound = { notes: placed, cmp: comparePass({ ...line, notes: phraseOf(line), bars: P / line.beatsPerBar }, placed) };
+    addFocus = -1;
     const r = replyFor(raw, heardCall, exchangeSeed + k);
     firstReply = r; reply = r;
     exchanges.push({ call: heardCall.map((n) => ({ ...n })), take: raw, cc, first: r, reply: r, seed: exchangeSeed + k });
@@ -763,7 +768,8 @@ export function mountPractice(root, { getTake = () => null, takeLabel = "The tak
       const live = running && segNow >= 0 && segment(segNow) === "turn"
         ? heardNow.filter((n) => n.start >= base - 0.2).map((n) => ({ ...n, start: n.start - base })) : null;
       const callShown = running && segNow >= 0 && segment(segNow) === "reply" && exchanges.length ? exchanges.at(-1).call : call;
-      return { beats: P, ref: callShown, mine: live ?? lastTake ?? [], partner: running && segNow >= 0 && segment(segNow) === "turn" ? [] : reply, extras: new Set(), marks: [], live: [] };
+      return { beats: P, ref: callShown, mine: live ?? lastTake ?? [], partner: running && segNow >= 0 && segment(segNow) === "turn" ? [] : reply,
+        extras: live ? new Set() : new Set((lastRound?.cmp?.extras || []).map((e) => e.played)), marks: [], live: [] };
     }
     return { beats: L(), ref: line.notes, mine: lastRound?.notes || [], partner: [], extras: new Set((lastRound?.cmp?.extras || []).map((e) => e.played)), marks: lastRound?.cmp?.marks || [],
       live: running && segNow >= 0 ? heardNow.filter((n) => n.start >= segNow * L() - 0.2).map((n) => ({ ...n, start: n.start - segNow * L() })) : [] };
@@ -828,7 +834,7 @@ export function mountPractice(root, { getTake = () => null, takeLabel = "The tak
     });
     for (const n of s.live) box(n, C.mine, "fill", 0.45);
     // the addition in focus in My additions, ringed on the roll
-    const af = settings.mode === "along" && addFocus >= 0 && lastRound ? lastRound.notes[lastRound.cmp.extras[addFocus]?.played] : null;
+    const afAt = addFocus >= 0 && lastRound ? lastRound.cmp.extras[addFocus]?.played : null, af = s.extras.has(afAt) ? s.mine[afAt] : null;
     if (af) { g.setLineDash([4, 3]); box({ ...af, start: af.start - 0.08, len: af.len + 0.16 }, C.accent, "stroke"); g.setLineDash([]); }
     // The hearing in view: its notes ringed; the hint's note where it has been arriving.
     const h = !$.hearingBox.hidden ? heard[hearingAt] : null;
@@ -1075,14 +1081,15 @@ export function mountPractice(root, { getTake = () => null, takeLabel = "The tak
   $.grid.addEventListener("click", (e) => {
     if (!hit) return;
     const r = $.grid.getBoundingClientRect(), px = e.clientX - r.left, py = e.clientY - r.top;
-    if (settings.mode === "along" && lastRound) {
+    if (lastRound && hit.s.extras.size) {
       for (const xr of lastRound.cmp.extras) {
-        const n = lastRound.notes[xr.played], x0 = hit.x(n.start), x1 = Math.max(x0 + 10, hit.x(n.start + n.len)), y0 = hit.y(n.pitch);
+        // where it is drawn (trading: as played), and what is kept (as the guides heard it, as in the list)
+        const n = lastRound.notes[xr.played], d = hit.s.mine[xr.played] || n, x0 = hit.x(d.start), x1 = Math.max(x0 + 10, hit.x(d.start + d.len)), y0 = hit.y(d.pitch);
         if (px >= x0 - 4 && px <= x1 + 2 && py >= y0 - 2 && py <= y0 + hit.rh + 2) {
+          lastRound.cmp.extras = lastRound.cmp.extras.filter((y) => y !== xr);   // first, so the list follows
+          addFocus = -1;
           change(keepNote(line, n));
           $.say.textContent = `Kept your ${nameOf(n.pitch, kind())} on ${placeOf(n.start, line.beatsPerBar)} in the line.`;
-          lastRound.cmp.extras = lastRound.cmp.extras.filter((y) => y !== xr);
-          draw();
           return;
         }
       }
@@ -1108,14 +1115,16 @@ export function mountPractice(root, { getTake = () => null, takeLabel = "The tak
     // what belongs to the other way of playing is out of sight, not just greyed
     root.querySelector(`#${id("ex-opts")}`).hidden = !ex;
     root.querySelector(`#${id("along-opts")}`).hidden = ex;
-    root.querySelector(`#${id("adds")}`).hidden = ex;
+    $.addEmpty.textContent = ex
+      ? "Notes you play in your turn that aren't in the line are listed here after each turn, to hear and add one by one."
+      : "Notes you play that aren't in the line are listed here after each time round, to hear and add one by one.";
     $.local.hidden = !shell || running;
     showKeys();
     showWindow();
     showAdds();
     if (!running) showTurn();
     $.step.disabled = $.strength.disabled = $.pocket.disabled = !settings.beat;
-    $["keep-mine"].disabled = ex || !lastRound?.cmp?.extras?.length;
+    $["keep-mine"].disabled = !lastRound?.cmp?.extras?.length;
     $.undo.disabled = !undo.length;
     $.reset.disabled = line === start;
     $.keep.disabled = !session.length || running;
@@ -1172,8 +1181,8 @@ export function mountPractice(root, { getTake = () => null, takeLabel = "The tak
     loadLine();
     $.say.textContent = `${barsWord(takeFrom + 1, takeFrom + windowBars())} of ${getTake()?.title || "the take"} ${windowBars() === 1 ? "is" : "are"} the line now.`;
   }
-  /** My additions: the notes of my own from the last time round (along), by bar, beat and pitch, kept one by one. */
-  function additions() { return settings.mode === "along" && lastRound ? lastRound.cmp.extras.map((xr) => ({ xr, n: lastRound.notes[xr.played] })).filter((a) => a.n) : []; }
+  /** My additions: the notes of my own from the last time round (along) or the last turn (trading), by bar, beat and pitch, kept one by one. */
+  function additions() { return lastRound ? lastRound.cmp.extras.map((xr) => ({ xr, n: lastRound.notes[xr.played] })).filter((a) => a.n) : []; }
   function addOne(k) {
     const a = additions()[k];
     if (!a) return;
@@ -1271,7 +1280,7 @@ export function mountPractice(root, { getTake = () => null, takeLabel = "The tak
   $["use-take"].addEventListener("click", () => {
     if (!lastTake?.length) return;
     change(asLine(lastTake, "Your take"));
-    call = phraseOf(line); reply = []; firstReply = [];
+    call = phraseOf(line); reply = []; firstReply = []; lastRound = null;   // the take is the line: nothing of it is an addition now
     $.say.textContent = "Your take is the line now, as you played it. Undo brings the call back.";
     refresh();
   });
@@ -1279,7 +1288,7 @@ export function mountPractice(root, { getTake = () => null, takeLabel = "The tak
     if (!reply.length) return;
     end();
     change(asLine(reply, "The reply"));
-    call = phraseOf(line);
+    call = phraseOf(line); lastRound = null;
     $.say.textContent = "The reply is the call now.";
     begin();
   });

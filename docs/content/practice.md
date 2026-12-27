@@ -53,10 +53,14 @@ same on the site, in the plugin and in the apps. It is a *study* piece, with a v
 - **The computer keyboard is offered before Start** while no instrument has sent a note: *Play with the
   computer keyboard* turns it on and shows the keys (A to K, W E T Y U for the black keys, Z and X for the
   octave, Shift to accent).
-- **My additions**: after each time round (along), each note of your own is listed by pitch, bar and beat
-  (*D5 · beat 4 of bar 1*) with *Listen* and *Add to line*; the arrow keys move between rows, and the row in
-  focus is ringed on the roll. *Add them all to the line*, *Undo the last change to the line* and *Back to
-  the starting line* sit with the list. Tapping a ◆ on the roll still adds it, and the list follows.
+- **My additions**, in both ways of playing: after each time round (along), or after each of your turns
+  when trading phrases (since 27 December 2026), each note of your own is listed by pitch, bar and beat
+  (*D5 · beat 4 of bar 1*) with *Listen* and *Add to line*. Trading, a note of your own is one that isn't in
+  the line's phrase (the line, not the call just heard, which may be a reply), and adding it changes the line
+  while the trading goes on. The arrow keys move between rows, and the row in focus is ringed on the roll.
+  *Add them all to the line*, *Undo the last change to the line* and *Back to the starting line* sit with the
+  list. Tapping a ◆ on the roll still adds it, and the list follows. *Use my take* and *Trade from the reply*
+  make a new line, so the list starts afresh.
 - **Received from another piece**: a MIDI line handed on with *Continue with…* (from Trace, for example)
   opens as the line, with *From Trace: sax line · 4 bars at 120 BPM* above the panel and *Start* and
   *Choose other bars*. Anything else (a Fieldwork study, a Menagerie sound) is named, with the piece that
