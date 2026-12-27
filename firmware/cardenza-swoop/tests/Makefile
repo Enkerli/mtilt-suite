@@ -7,7 +7,7 @@ FLAGS = -std=c++17 -Wall -Wextra -DMENAGERIE_NO_STUDY=1 -I../main -I../../../pac
 all: host host-asan
 $(OUT):
 	mkdir -p $@
-host: host_test.cpp ../main/*.hpp ../main/charts.h | $(OUT)
-	$(CXX) $(FLAGS) -O1 $< -o $(OUT)/$@ && $(OUT)/$@
-host-asan: host_test.cpp ../main/*.hpp ../main/charts.h | $(OUT)
-	$(CXX) $(FLAGS) -O1 -g -fsanitize=address,undefined -fno-sanitize-recover $< -o $(OUT)/$@ && $(OUT)/$@
+host: host_test.cpp ../main/*.hpp ../main/charts.h ../main/charts.cpp | $(OUT)
+	$(CXX) $(FLAGS) -O1 $< ../main/charts.cpp -o $(OUT)/$@ && $(OUT)/$@
+host-asan: host_test.cpp ../main/*.hpp ../main/charts.h ../main/charts.cpp | $(OUT)
+	$(CXX) $(FLAGS) -O1 -g -fsanitize=address,undefined -fno-sanitize-recover $< ../main/charts.cpp -o $(OUT)/$@ && $(OUT)/$@

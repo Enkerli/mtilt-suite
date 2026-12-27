@@ -1,12 +1,12 @@
 #!/usr/bin/env node
 // SPDX-License-Identifier: CC0-1.0
-// Writes main/charts.h: Swoop's charts for the Cardenza, worked out by Swoop's own model (packages/swoop, on the
+// Writes main/charts.h and main/charts.cpp: Swoop's charts for the Cardenza, worked out by Swoop's own model (packages/swoop, on the
 // suite's chord dictionary), so the firmware carries no music theory of its own and plays exactly the page's ribbons.
 // Each pad: its symbol, root, bass, every ribbon's set (the suite's mask, C = 1) and each key row's targets (MIDI
 // notes, rising from left to right) with their names and degrees over the pad, in the 5×7 font's letters.
 //
 //   node firmware/cardenza-swoop/tools/make-charts.mjs           # write it
-//   node firmware/cardenza-swoop/tools/make-charts.mjs --check   # exit 1 if it is out of date (tests/charts.test.mjs)
+//   node firmware/cardenza-swoop/tools/make-charts.mjs --check   # exit 1 if either is out of date
 import { readFileSync, writeFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
 import * as S from "../../../packages/swoop/src/index.js";
@@ -32,19 +32,31 @@ export function rowTargets(m) {
 }
 const ascii = (s) => String(s).replaceAll("♭", "b").replaceAll("♯", "#").replaceAll("𝄫", "bb").replaceAll("𝄪", "x").replaceAll("∆", "maj").replaceAll("°", "dim").replaceAll("ø", "m7b5");
 
-export function chartsSource() {
-  const out = [];
-  out.push("// SPDX-License-Identifier: CC0-1.0");
-  out.push("// Made by tools/make-charts.mjs from packages/swoop (the suite's chord dictionary). Do not edit by hand.");
-  out.push("#pragma once");
-  out.push("#include <cstdint>");
-  out.push("namespace swoopcharts {");
-  out.push(`constexpr int kMaxPads = ${MAX_PADS}, kMaxTargets = ${MAX_TARGETS}, kRows = ${ROWS.length};`);
-  out.push("enum Row { kGuides = 0, kChord = 1, kPenta = 2, kTensions = 3, kNext = 4 };");
-  out.push("struct Ribbon { uint16_t mask; uint8_t count; uint8_t notes[kMaxTargets]; const char* names[kMaxTargets]; const char* degrees[kMaxTargets]; };");
-  out.push("struct Pad { const char* symbol; uint8_t root, bass; Ribbon rows[kRows]; uint8_t padNotes[8]; uint8_t padCount; };");
-  out.push("struct Chart { const char* name; uint8_t count; Pad pads[kMaxPads]; };");
-  out.push("constexpr Chart kCharts[] = {");
+/** The charts as two files: main/charts.h (the types, and the count) and main/charts.cpp (the data). The data is a
+ *  file of its own so that it stays in flash: linker.lf runs the rest of main from IRAM, its constants in DRAM. */
+export function chartsSources() {
+  const head = [
+    "// SPDX-License-Identifier: CC0-1.0",
+    "// Made by tools/make-charts.mjs from packages/swoop (the suite's chord dictionary). Do not edit by hand.",
+    "#pragma once",
+    "#include <cstdint>",
+    "namespace swoopcharts {",
+    `constexpr int kMaxPads = ${MAX_PADS}, kMaxTargets = ${MAX_TARGETS}, kRows = ${ROWS.length};`,
+    "enum Row { kGuides = 0, kChord = 1, kPenta = 2, kTensions = 3, kNext = 4 };",
+    "struct Ribbon { uint16_t mask; uint8_t count; uint8_t notes[kMaxTargets]; const char* names[kMaxTargets]; const char* degrees[kMaxTargets]; };",
+    "struct Pad { const char* symbol; uint8_t root, bass; Ribbon rows[kRows]; uint8_t padNotes[8]; uint8_t padCount; };",
+    "struct Chart { const char* name; uint8_t count; Pad pads[kMaxPads]; };",
+    `constexpr int kChartCount = ${Object.keys(CHARTS).length};`,
+    "extern const Chart kCharts[kChartCount];   // charts.cpp: in flash",
+    "}  // namespace swoopcharts",
+  ];
+  const body = [
+    "// SPDX-License-Identifier: CC0-1.0",
+    "// Made by tools/make-charts.mjs from packages/swoop (the suite's chord dictionary). Do not edit by hand.",
+    "#include \"charts.h\"",
+    "namespace swoopcharts {",
+    "const Chart kCharts[kChartCount] = {",
+  ];
   for (const [name, text] of Object.entries(CHARTS)) {
     const chords = S.parseChart(text);
     if (chords.length > MAX_PADS) throw new Error(`${name}: more than ${MAX_PADS} pads`);
@@ -61,17 +73,19 @@ export function chartsSource() {
       const pn = [36 + c.bass, ...S.bits(c.masks.guides).map((x) => x + 48 + (x < 4 ? 12 : 0))];
       return `    { "${ascii(c.symbol)}", ${c.root}, ${c.bass}, {\n      ${rows.join(",\n      ")} },\n      { ${pn.join(", ")} }, ${pn.length} }`;
     });
-    out.push(`  { "${name}", ${chords.length}, {\n${pads.join(",\n")} } },`);
+    body.push(`  { "${name}", ${chords.length}, {\n${pads.join(",\n")} } },`);
   }
-  out.push("};");
-  out.push("constexpr int kChartCount = sizeof(kCharts) / sizeof(kCharts[0]);");
-  out.push("}  // namespace swoopcharts");
-  return out.join("\n") + "\n";
+  body.push("};");
+  body.push("}  // namespace swoopcharts");
+  return { "charts.h": head.join("\n") + "\n", "charts.cpp": body.join("\n") + "\n" };
 }
 
 if (process.argv[1] && import.meta.filename === process.argv[1]) {
-  const file = join(import.meta.dirname, "../main/charts.h"), src = chartsSource();
-  if (process.argv.includes("--check")) {
-    if (!existsSync(file) || readFileSync(file, "utf8") !== src) { console.error(`${file} is out of date: run node firmware/cardenza-swoop/tools/make-charts.mjs`); process.exit(1); }
-  } else { writeFileSync(file, src); console.log("wrote", file, (src.length / 1024).toFixed(0) + " KB"); }
+  const check = process.argv.includes("--check");
+  for (const [name, src] of Object.entries(chartsSources())) {
+    const file = join(import.meta.dirname, "../main", name);
+    if (check) {
+      if (!existsSync(file) || readFileSync(file, "utf8") !== src) { console.error(`${file} is out of date: run node firmware/cardenza-swoop/tools/make-charts.mjs`); process.exit(1); }
+    } else { writeFileSync(file, src); console.log("wrote", file, (src.length / 1024).toFixed(0) + " KB"); }
+  }
 }

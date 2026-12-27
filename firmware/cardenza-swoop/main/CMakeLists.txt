@@ -4,9 +4,9 @@
 get_filename_component(suite "${CMAKE_CURRENT_LIST_DIR}/../../.." ABSOLUTE)
 
 if(CARDENZA_HAL_WEB)
-    set(menagerie_srcs "main.cpp")
+    set(menagerie_srcs "main.cpp" "charts.cpp")
 else()
-    set(menagerie_srcs "main.cpp" "fastmath.c")
+    set(menagerie_srcs "main.cpp" "charts.cpp" "fastmath.c")
 endif()
 idf_component_register(SRCS ${menagerie_srcs}
                        INCLUDE_DIRS "." "${CMAKE_CURRENT_LIST_DIR}/../../shared" "${suite}/packages/menagerie/cpp" "${suite}/packages/clair/cpp"
@@ -36,5 +36,5 @@ if(NOT CARDENZA_HAL_WEB)
         target_link_libraries(${COMPONENT_LIB} INTERFACE "-Wl,--wrap=${fn}")
     endforeach()
 endif()
-# As Clair's firmware, the engines run from IRAM (linker.lf: all of main), not from flash through the 16 KB
+# As Clair's firmware, the engines run from IRAM (linker.lf: main.cpp and fastmath.c; the charts stay in flash), not from flash through the 16 KB
 # instruction cache that both cores share: about 10% faster.
