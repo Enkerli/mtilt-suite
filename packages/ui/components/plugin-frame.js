@@ -99,7 +99,7 @@ const FRAME_CSS = `
 .mtf-level .v { min-width: 7ch; font-variant-numeric: tabular-nums; }
 .mtf-level.clip .v { color: var(--es-danger); font-weight: 700; }
 .mtf-body { flex: 1; width: 100%; max-width: 72rem; margin: 0 auto; padding: 14px clamp(10px, 2vw, 22px) 18px; box-sizing: border-box; min-width: 0; }
-.mtf-body * { min-width: 0; }
+:where(.mtf-body *) { min-width: 0; }
 .mtf-arrival { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; margin: 0 0 12px; padding: 8px 12px;
   border: 1px solid var(--es-accent); border-left-width: 6px; border-radius: var(--es-radius-md, 8px); background: var(--es-bg-raised); }
 .mtf-arrival p { margin: 0; flex: 1 1 16rem; }

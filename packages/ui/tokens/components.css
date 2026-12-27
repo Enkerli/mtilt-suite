@@ -107,7 +107,7 @@ input[type="radio"] { accent-color: var(--es-accent); }
    targets. Native checks/radios/ranges get real target boxes too (they
    default 13-16px, under even the WCAG 2.5.8 24px floor). */
 @media (pointer: coarse) {
-  .es-btn.es-small { min-height: 44px; min-width: 44px; }
+  .es-btn.es-small, .es-btn.es-file { min-height: 44px; min-width: 44px; }
   input[type="checkbox"], input[type="radio"] { width: 24px; height: 24px; }
   input[type="range"] { min-height: 44px; }
   .es-link { min-height: 24px; } /* inline text-buttons clear the WCAG floor */
@@ -115,7 +115,7 @@ input[type="radio"] { accent-color: var(--es-accent); }
 
 /* A file picker that looks like the button it is: <label class="es-btn es-file">Open a take…<input type="file"></label>.
    The input covers the button unseen, so a drop, the keyboard and a screen reader still reach the real thing. */
-.es-file { position: relative; overflow: hidden; cursor: pointer; }
+.es-file { position: relative; display: inline-flex; align-items: center; justify-content: center; overflow: hidden; cursor: pointer; }
 .es-file input[type="file"] { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; font-size: 0; cursor: pointer; }
 .es-file input[type="file"]::file-selector-button { width: 100%; height: 100%; cursor: pointer; }
 .es-file:has(:focus-visible) { outline: var(--es-focus-ring); outline-offset: var(--es-focus-offset); }
@@ -1419,7 +1419,6 @@ button.es-ribbon-head:focus-visible { outline: var(--es-focus-ring); outline-off
   border: none; background: transparent; color: var(--es-fg-muted);
   cursor: pointer; font: inherit;
 }
-@media (pointer: coarse) { .es-transport-btn { min-width: 44px; min-height: 44px; } }
 .es-transport-btn + .es-transport-btn { border-left: 1px solid var(--es-border-strong); }
 .es-transport-btn:hover { background: var(--es-bg-sunken); color: var(--es-fg); }
 .es-transport-btn.es-active { background: var(--es-fg); color: var(--es-bg-raised); }
