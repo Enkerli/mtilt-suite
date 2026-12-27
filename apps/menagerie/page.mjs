@@ -710,6 +710,7 @@ function showMorph(p, t) {
 }
 function resetMorph() {
   plan = null;
+  if (held) { held = false; for (const n of [55, 60, 64]) midi([0x80, n, 0]); $("holdChord").textContent = "Hold a chord"; $("holdChord").setAttribute("aria-pressed", "false"); }
   for (const id of ["morphT", "holdChord", "morphToPlay", "stopMorph"]) $(id).disabled = true;
   $("morphT").value = 0; showT();
   $("nameB").textContent = "Choose one"; $("morphTarget").value = "";
