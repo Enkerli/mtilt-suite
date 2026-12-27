@@ -2,17 +2,16 @@
 /**
  * Inline token-sync check (design audit 2026-07-19, D4/F5 — generalized).
  *
- * Vane inlines its --vn-* literals on purpose (the file ships at three
- * relative depths, so a <link> to tokens.css breaks silently — see the
- * comment block in apps/vane/index.html). The convergence pass synced those
- * literals byte-for-byte to the es tokens and left a comment contract
- * ("if tokens.css changes, re-sync"). This script turns that comment into a
- * machine check: it fails when any mapped literal drifts from tokens.css.
+ * Vane's page is one committed file (it ships at three relative depths, so a
+ * <link> to tokens.css breaks silently). It carries the tokens themselves, put
+ * there by apps/vane/inline-shared.mjs, whose own --check says whether that copy
+ * is current. Its older --vn-* names are aliases of the es tokens; this checks
+ * that each still points at the token the map names, and that any written as a
+ * plain value still matches it.
  *
- * Vane inlines --vn-* literals in its single-file HTML; PitchFold and
- * DrawnQurve inline PAPER/PAPER_DARK objects in design/tokens.jsx (SVG
- * attrs need raw hex). All three carried "re-sync by hand" comment
- * contracts; this checks every one against tokens.css.
+ * PitchFold and DrawnQurve inline PAPER/PAPER_DARK objects in design/tokens.jsx
+ * (SVG attrs need raw hex) under a "re-sync by hand" comment contract; this
+ * checks every one against tokens.css.
  *
  * Run:  node packages/ui/tools/inline-token-sync.mjs
  * (alongside the contrast audit — both are wired as `npm run audit-ui`).
@@ -26,7 +25,7 @@ const tokensCss = readFileSync(join(here, "..", "tokens", "tokens.css"), "utf8")
 const vaneHtml = readFileSync(join(here, "..", "..", "..", "apps", "vane", "index.html"), "utf8");
 
 // The documented mapping (apps/vane/index.html comment block):
-// vn-panel2 and vn-field both fold into es-bg-sunken; muted-2 is fg-faint.
+// vn-panel2 and vn-field both fold into es-bg-sunken; muted-2 draws edges, so it takes the 3:1 border.
 const MAP = {
   "--vn-bg": "--es-bg",
   "--vn-panel": "--es-bg-raised",
@@ -37,7 +36,7 @@ const MAP = {
   "--vn-text": "--es-fg",
   "--vn-text-2": "--es-fg-2",
   "--vn-muted": "--es-fg-muted",
-  "--vn-muted-2": "--es-fg-faint",
+  "--vn-muted-2": "--es-border-strong",
   "--vn-breath": "--es-dim-breath",
   "--vn-breath-tint": "--es-dim-breath-tint",
   "--vn-expr": "--es-dim-expr",
@@ -107,12 +106,12 @@ const esLight = themePairs(tokensCss, "light");
 const esDark = themePairs(tokensCss, "dark");
 assertNonEmpty("tokens.css light", esLight);
 assertNonEmpty("tokens.css dark", esDark);
-// Vane: only its <style> blocks (skip scripts/markup); dark restates a subset.
-const vaneCss = [...vaneHtml.matchAll(/<style>([\s\S]*?)<\/style>/g)].map((m) => m[1]).join("\n");
+// Vane: only its own <style> blocks (skip scripts/markup and the inlined shared parts); dark restates a subset.
+const vaneOwn = vaneHtml.replace(/<!-- shared parts,[\s\S]*?<!-- \/shared parts -->/, "");
+const vaneCss = [...vaneOwn.matchAll(/<style>([\s\S]*?)<\/style>/g)].map((m) => m[1]).join("\n");
 const vnLight = themePairs(vaneCss, "light");
 const vnDark = themePairs(vaneCss, "dark");
 assertNonEmpty("Vane light", vnLight);
-assertNonEmpty("Vane dark", vnDark);
 
 let fail = 0;
 const check = (theme, vn, es) => {
@@ -121,7 +120,7 @@ const check = (theme, vn, es) => {
     if (v === undefined) continue; // dark restates only a subset — fine
     const e = es.get(esName) ?? esLight.get(esName); // dark falls back to light for invariants
     if (e === undefined) { console.log(`?? ${theme} ${esName} missing from tokens.css`); fail++; continue; }
-    const same = v.toLowerCase() === e.toLowerCase();
+    const same = v === `var(${esName})` || v.toLowerCase() === e.toLowerCase();
     console.log(`${same ? "ok " : "DRIFT"} ${theme.padEnd(5)} ${vnName} = ${v} ${same ? "==" : "!="} ${esName} = ${e}`);
     if (!same) fail++;
   }
