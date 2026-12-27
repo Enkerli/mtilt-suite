@@ -1,0 +1,5 @@
+# Clair's synth and the folder (both inlined into main.cpp) run from IRAM: no flash cache misses in the audio loop.
+[mapping:pitchfold_main]
+archive: libmain.a
+entries:
+    * (noflash)

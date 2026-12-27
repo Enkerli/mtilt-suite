@@ -20,7 +20,7 @@
  * to build a slug from somewhere else.
  */
 import { execFileSync } from "node:child_process";
-import { existsSync, rmSync, mkdirSync, cpSync, copyFileSync, readFileSync } from "node:fs";
+import { existsSync, rmSync, mkdirSync, cpSync, copyFileSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -69,6 +69,25 @@ const MANIFEST = [
   // build.mjs writes one self-contained index.html; it is rebuilt here so the site never serves a stale copy.
   { slug: "breath-router",    title: "Breath Router",        kind: "built-file",  script: join(ROOT, "examples", "breath-router", "build.mjs"),
     file: join(ROOT, "examples", "breath-router", "index.html") },
+  // Practise: the practice partner (docs/PRACTICE.md), the same page its plugin embeds (plugins/practise-dpf).
+  // build.mjs writes one self-contained dist/index.html (the panel, the player's styles and MIDI reader, Web MIDI).
+  { slug: "practise",         title: "Practise",             kind: "built-file",  script: join(ROOT, "apps", "practise", "build.mjs"),
+    file: join(ROOT, "apps", "practise", "dist", "index.html") },
+  // Fieldwork, Menagerie and Trace: plain ES-module pages that import the packages by relative path (the plugins
+  // bundle the same page). "bundle" runs esbuild on each entry (the page, its AudioWorklet, its Worker) into the
+  // app's folder, keeping file names so `new URL("./worklet.js", import.meta.url)` still finds them, and copies
+  // index.html with its import map removed (the bundle carries what it pointed at). `copy` lists files the page
+  // fetches by a path from the repo root; they land at the same path under docs/, so the page finds them there.
+  { slug: "fieldwork",        title: "Fieldwork",            kind: "bundle", dir: join(ROOT, "apps", "fieldwork"),
+    entries: ["app.js", "worklet.js"], copy: ["packages/fieldwork/examples/clair-air-choir.study.json"] },
+  { slug: "menagerie",        title: "Menagerie",            kind: "bundle", dir: join(ROOT, "apps", "menagerie"),
+    entries: ["page.js", "worklet.js", "work.js"] },
+  { slug: "trace",            title: "Trace",                kind: "bundle", dir: join(ROOT, "apps", "trace"),
+    entries: ["app.js"] },
+  // Write a role: a lesson page (docs/ROLES.md). Consort's engine and one role as text; it hands the role to Consort
+  // in the address (../arranger/#role=…). Page only, no plugin twin.
+  { slug: "write-a-role",     title: "Write a role",         kind: "bundle", dir: join(ROOT, "apps", "write-a-role"),
+    entries: ["app.js"] },
 ];
 
 // Per-machine source overrides for the external apps.
@@ -121,6 +140,27 @@ function build(app) {
       mkdirSync(dest, { recursive: true });
       copyFileSync(src, join(dest, "index.html"));
       break;
+    case "bundle": {
+      rmSync(dest, { recursive: true, force: true });
+      mkdirSync(dest, { recursive: true });
+      run("npx", ["esbuild", ...app.entries.map((e) => join(src, e)), "--bundle", "--format=esm", "--minify",
+        "--entry-names=[name]", `--outdir=${dest}`], ROOT);
+      // The page's own links into the repo (the tokens stylesheet, its tab icon) are copied beside it.
+      const html = readFileSync(join(src, "index.html"), "utf8")
+        .replace(/<script type="importmap">[\s\S]*?<\/script>\s*/, "")
+        .replace(/href="\.\.\/\.\.\/([^"]+)"/g, (_, rel) => {
+          const name = rel.split("/").pop();
+          copyFileSync(join(ROOT, rel), join(dest, name));
+          return `href="${name}"`;
+        });
+      writeFileSync(join(dest, "index.html"), html);
+      for (const rel of app.copy ?? []) {
+        const to = join(ROOT, "docs", rel);
+        mkdirSync(dirname(to), { recursive: true });
+        copyFileSync(join(ROOT, rel), to);
+      }
+      break;
+    }
     default:
       throw new Error(`unknown kind: ${app.kind}`);
   }

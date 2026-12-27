@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>MTILT — Music Tech: Inclusive Learning &amp; Teaching</title>
-<meta name="description" content="Public Domain tools for playing with music: breath and wind controllers, gestures you draw, takes you keep after the fact, rhythm, chords to a full section, and a workspace where they meet. Webapps, plugins for macOS, iPadOS, Linux and Windows, and a firmware for a small synth.">
+<meta name="description" content="Free tools for playing with music, most of them public domain: breath and wind controllers, gestures you draw, takes you keep after the fact, rhythm, chords to a full section, and a workspace where they meet. Webapps, plugins for macOS, iPadOS, Linux and Windows, and a firmware for a small synth.">
 <link rel="stylesheet" href="style.css">
 <link rel="icon" href="favicon.ico" sizes="32x32">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
@@ -21,6 +21,7 @@
     <a href="apps/first-sounds/">First sounds</a>
     <a href="#wind">Tools</a>
     <a href="#download">Download</a>
+    <a href="cardenza.html">Cardenza</a>
     <a href="doc.html?p=suite-guide">Start here</a>
     <a href="doc.html?p=the-story">The story</a>
     <a href="doc.html?p=platforms">Where they run</a>
@@ -31,13 +32,14 @@
 
 <header class="hero"><div class="wrap">
   <p class="eyebrow">MTILT · Music Tech: Inclusive Learning &amp; Teaching</p>
-  <h1>Play <strong>with</strong> music using Public Domain tools. Explore breath, gesture, rhythms, chords, tunings, and expressive sounds</h1>
-  <p class="lede">Playing <em>with</em> music is a unique experience. It’s about trying things, listening in new ways, noticing what you can’t really describe. MTILT starts from what you hear and do, and explains after. It doesn’t take staff notation as the shape of music, or the piano keyboard as the shape of pitch. The tools below work together in threads, and since all of them are in the Public Domain, you’re free to do <strong>whatever you want</strong> with them.</p>
+  <h1>Play <strong>with</strong> music using free, open tools. Explore breath, gesture, rhythms, chords, tunings, and expressive sounds</h1>
+  <p class="lede">Playing <em>with</em> music is a unique experience. It’s about trying things, listening in new ways, noticing what you can’t really describe. MTILT starts from what you hear and do, and explains after. It doesn’t take staff notation as the shape of music, or the piano keyboard as the shape of pitch. The tools below work together in threads. Their own code is in the Public Domain, so you’re free to do <strong>whatever you want</strong> with it. Flue and a few firmwares are under the GPL, and the plugins also hold other people’s code under its own licences: <a href="doc.html?p=licences">Licences</a> has the details.</p>
   <div class="cta">
     <a class="btn primary" href="apps/first-sounds/">New here? Make your first sounds →</a>
     <a class="btn" href="doc.html?p=the-story">Read the story</a>
     <a class="btn" href="#wind">Browse the tools</a>
     <a class="btn" href="doc.html?p=platforms">Where each tool runs</a>
+    <a class="btn" href="cardenza.html">Apps for the Cardenza</a>
   </div>
 </div></header>
 
@@ -49,6 +51,7 @@
   <a href="#takes">Takes: keep what you played, listen back</a>
   <a href="#rhythm">Rhythm and grooves</a>
   <a href="#chords">Chords to a section</a>
+  <a href="#listen">Sounds and pitch, learned by listening</a>
   <a href="#meet">Where they meet</a>
   <a href="#download">Download and install</a>
   <a href="#side-quests">Side quests and supporting work</a>
@@ -174,7 +177,7 @@
 <section class="thread" id="rhythm"><div class="wrap">
   <h2>Rhythm and grooves</h2>
   <p class="sub">Patterns you can type or tap in, and grooves that learn from what you play.</p>
-  <p class="flow"><strong>Serpe</strong> types or hears rhythms in UPI (the notation the FM-1’s arpeggiator reads) → <strong>GloriArp</strong> learns a groove from your playing and plays it over new chords, drums on channel 10</p>
+  <p class="flow"><strong>Serpe</strong> types or hears rhythms in UPI (the notation the FM-1’s arpeggiator reads) → <strong>GloriArp</strong> learns a groove from your playing and plays it over new chords, drums on channel 10 → <strong>Practise</strong> plays along with you, or trades phrases with you over a chart</p>
   <div class="apps">
 
     <article class="card">
@@ -194,6 +197,16 @@
         <p>Learns a pattern from what you play (comping, bass, melody or drums) and plays new takes of it over any chords. Or replays the bars just heard, or a saved style. Tap to play memorized chords from pads; a chord on the chord channel switches the groove at once.</p>
         <p class="runs"><span>Runs on:</span> Mac · iPad · Linux · Workspace module · command line</p>
         <div class="card-links"><a class="chip open" data-app="gloriarp" href="https://github.com/Enkerli/mtilt-suite/blob/main/docs/GLORIARP.md">About the plugin ↗</a></div>
+      </div>
+    </article>
+
+    <article class="card">
+      <div class="shot shot-icon"><img class="ok" src="assets/icons/practise.svg" alt=""></div>
+      <div class="card-body">
+        <div class="card-head"><img src="assets/icons/practise.svg" alt=""><h3>Practise</h3></div>
+        <p>A practice partner. Play a line, a bass line, comping or a groove along with it, or trade phrases with a partner that answers what you play, from a starter, a chart you write, one of your takes or a MIDI file. Nothing is scored: what you play is kept as you played it, and the line can follow you.</p>
+        <p class="runs"><span>Runs on:</span> browser · Mac · iPad · Linux · Windows</p>
+        <div class="card-links"><a class="chip open" data-app="practise" href="apps/practise/">Open app ↗</a><a class="chip" href="doc.html?p=practise">Docs</a></div>
       </div>
     </article>
 
@@ -220,7 +233,7 @@
       <div class="shot"><img src="assets/screenshots/arranger.png" alt="Consort"><span class="ph">Consort</span></div>
       <div class="card-body">
         <div class="card-head"><img src="assets/icons/arranger.svg" alt=""><h3>Consort</h3></div>
-        <p>Chords, then a melody, then five saxes, a barbershop quartet, a choir, or lines against it. Pick the version you like at each step, and your picks teach it your taste. Reads a trad tune’s mode and harmonizes in it. Each voicing says why it sounds the way it does. Every version saves as MIDI as soon as it’s made; also a plugin and a Mac app that play it with your DAW.</p>
+        <p>Chords, then a melody, then five saxes, a barbershop quartet, a choir, or lines against it. Pick the version you like at each step, and your picks teach it your taste. Reads a trad tune’s mode and harmonizes in it. Each voicing says why it sounds the way it does. Every version saves as MIDI as soon as it’s made; also a plugin and a Mac app that play it with your DAW. What a part does is a small text file: <a href="apps/write-a-role/">write one</a>.</p>
         <p class="runs"><span>Runs on:</span> browser · Mac · iPad · Linux · command line</p>
         <div class="card-links"><a class="chip open" data-app="arranger" href="apps/arranger/">Open app ↗</a><a class="chip" href="doc.html?p=big-bets">Docs</a></div>
       </div>
@@ -242,6 +255,45 @@
         <p>Collect MIDI clips, hear their chords named, tag and search them, and make variations. Its Suite library panel brings in takes as clips and sends learned styles to GloriArp.</p>
         <p class="runs"><span>Runs on:</span> browser · Mac · iPad · Linux · Windows</p>
         <div class="card-links"><a class="chip open" data-app="midicurator" href="apps/midicurator/">Open app ↗</a></div>
+      </div>
+    </article>
+
+  </div>
+</div></section>
+
+<section class="thread" id="listen"><div class="wrap">
+  <h2>Sounds and pitch, learned by listening</h2>
+  <p class="sub">Bring a recording: hear what was learned from it, play it as a sound, follow its pitch without snapping it to a scale. Public-domain material and your own stay on separate routes.</p>
+  <p class="flow"><strong>Fieldwork</strong> gathers material and learns playable sound studies → <strong>Menagerie</strong> models a sound into presets on sixteen engines that morph and evolve → <strong>Trace</strong> follows a line's pitch, unquantized, and plays it back on a suite synth</p>
+  <div class="apps">
+
+    <article class="card">
+      <div class="shot shot-icon"><img class="ok" src="assets/icons/fieldwork.svg" alt=""></div>
+      <div class="card-body">
+        <div class="card-head"><img src="assets/icons/fieldwork.svg" alt=""><h3>Fieldwork</h3></div>
+        <p>Gathers material on two routes kept apart: an open one (public domain and CC0 only, each item with its source) and a private one (your takes, ratings and plugin sound). Turns recordings into sound studies you can play, with attack, legato, swell and vibrato, explained in plain words.</p>
+        <p class="runs"><span>Runs on:</span> browser · Mac · iPad · Linux · Windows · command line</p>
+        <div class="card-links"><a class="chip open" data-app="fieldwork" href="apps/fieldwork/">Open app ↗</a><a class="chip" href="https://github.com/Enkerli/mtilt-suite/blob/main/docs/FIELDWORK.md">Docs</a></div>
+      </div>
+    </article>
+
+    <article class="card">
+      <div class="shot shot-icon"><img class="ok" src="assets/icons/menagerie.svg" alt=""></div>
+      <div class="card-body">
+        <div class="card-head"><img src="assets/icons/menagerie.svg" alt=""><h3>Menagerie</h3></div>
+        <p>Sixteen synth engines behind one set of controls, from FM and additive to Karplus-Strong and wavefolding. Play any engine, model a recording into presets, morph from one engine's preset to another's, breed presets and let them drift. Also a built-in sound source in Vane, a firmware on the FM-1 and an app on the Cardenza.</p>
+        <p class="runs"><span>Runs on:</span> browser · Mac · iPad · Linux · Windows · command line · FM-1</p>
+        <div class="card-links"><a class="chip open" data-app="menagerie" href="apps/menagerie/">Open app ↗</a><a class="chip" href="https://github.com/Enkerli/mtilt-suite/blob/main/docs/MENAGERIE.md">Docs</a></div>
+      </div>
+    </article>
+
+    <article class="card">
+      <div class="shot shot-icon"><img class="ok" src="assets/icons/trace.svg" alt=""></div>
+      <div class="card-body">
+        <div class="card-head"><img src="assets/icons/trace.svg" alt=""><h3>Trace</h3></div>
+        <p>Turns a recording of a voice, a bass, a sax or a synth lead into a continuous pitch curve, never rounded to a scale: every scoop, glide and vibrato stays. Saves it as CSV, JSON, MIDI with bends or MPE, plays it on Clair or a suite synth, and keeps it as a take.</p>
+        <p class="runs"><span>Runs on:</span> browser · Mac · iPad · Linux · Windows · command line</p>
+        <div class="card-links"><a class="chip open" data-app="trace" href="apps/trace/">Open app ↗</a><a class="chip" href="https://github.com/Enkerli/mtilt-suite/blob/main/docs/TRACE.md">Docs</a></div>
       </div>
     </article>
 
@@ -271,6 +323,16 @@
         <p>One folder every piece reads and writes: takes, progressions, styles, your choices. Shared between the apps on an iPad, mirrored between devices through iCloud Drive, movable to another drive. Nothing is ever written over; edits and the trash are notes kept beside each item.</p>
         <p class="runs"><span>Runs on:</span> Mac · iPad · Linux · Windows · command line</p>
         <div class="card-links"><a class="chip open" data-app="library" href="doc.html?p=library-guide">Open page ↗</a><a class="chip" href="https://github.com/Enkerli/mtilt-suite/blob/main/docs/LIBRARY_SPEC.md">Docs</a></div>
+      </div>
+    </article>
+
+    <article class="card">
+      <div class="shot"><img src="assets/screenshots/cardenza.png" alt="Apps for the Cardenza"><span class="ph">Apps for the Cardenza</span></div>
+      <div class="card-body">
+        <div class="card-head"><img src="assets/icons/cardenza.svg" alt=""><h3>Apps for the Cardenza</h3></div>
+        <p>Eleven pieces of the suite on 203 Systems’ pocket synth, with its keys, screen and speaker: Clair, Menagerie, Vane, Cushion, GloriArp, Serpe, ProgGenie, Consort, PitchFold, Exquisite Fingerings and the Take Player. Each shares its sound or its logic with the piece on your computer; install them over USB, or try them in the browser first.</p>
+        <p class="runs"><span>Runs on:</span> Cardenza</p>
+        <div class="card-links"><a class="chip open" data-app="cardenza" href="cardenza.html">Open page ↗</a></div>
       </div>
     </article>
 
@@ -307,6 +369,7 @@
     <a class="doc" href="doc.html?p=suite-guide"><b>Start Here — A Guide to the Suite</b><span>Doors into every tool: hear something now, explore rhythm, keep what you played, plug in a keyboard. No theory needed, no fixed order.</span></a>
     <a class="doc" href="doc.html?p=the-story"><b>The Suite</b><span>A plain-language tour of the whole family — what it is and how the pieces fit together.</span></a>
     <a class="doc" href="doc.html?p=platforms"><b>Where Each Tool Runs</b><span>Browser, Mac, iPad, Linux, Windows, the Workspace, the command line: one table, piece by piece, with the gaps named.</span></a>
+    <a class="doc" href="doc.html?p=licences"><b>Licences</b><span>What each piece's licence is, the other people's code inside the plugins, and the public-domain sounds and scores the suite uses.</span></a>
     <a class="doc" href="doc.html?p=library-guide"><b>The Shared Library</b><span>Takes, progressions and styles kept in one place every piece can read: where it is, what is private, how to tidy it.</span></a>
     <a class="doc" href="doc.html?p=control-plane"><b>Connecting &amp; Automating the Tools</b><span>The command line, tool-to-tool messages, keyboard &amp; MIDI shortcuts, and the workspace.</span></a>
   </div>
@@ -319,6 +382,7 @@
     <a class="doc" href="doc.html?p=big-bets"><b>Arranging, Tuning and a Warm Room</b><span>How Consort turns one line into a section, how each chord is tuned as one harmonic series, and Cushion’s room: what to tweak, and how to play with them.</span></a>
     <a class="doc" href="doc.html?p=arranging-examples"><b>Arrangements from Lead Sheets</b><span>Four public-domain tunes arranged for saxes, a barbershop quartet and a choir, as scores, with a comparison against Bach.</span></a>
     <a class="doc" href="doc.html?p=harmonize"><b>Chords for a Melody</b><span>A melody in, chords suggested under it in versions, contemporary (colour, Lydian) or functional, each chord with its reasons; the one you pick goes to the arranger.</span></a>
+    <a class="doc" href="doc.html?p=practise"><b>Practise: a Practice Partner</b><span>Play along with a line, or trade phrases with a partner that answers what you play: how it plays, why nothing is scored, and what isn't done yet.</span></a>
   </div>
   <h3 class="docgroup">Plans, people and tests</h3>
   <div class="docs">
@@ -338,7 +402,7 @@
 </main>
 
 <footer><div class="wrap">
-  MTILT · All these tools are Public Domain. ProgGenie uses transition statistics derived from the Impro-Visor imaginary-book corpus (GPL) without publishing the leadsheets. · <a href="https://github.com/Enkerli/mtilt-suite">github.com/Enkerli/mtilt-suite</a>
+  MTILT · The tools’ own code is Public Domain, except Flue and a few firmwares (GPL-3.0); the plugins also hold other people’s code under its own licences (<a href="doc.html?p=licences">Licences</a>). ProgGenie uses transition statistics derived from the Impro-Visor imaginary-book corpus (GPL) without publishing the leadsheets. · <a href="https://github.com/Enkerli/mtilt-suite">github.com/Enkerli/mtilt-suite</a>
 </div></footer>
 
 </body>

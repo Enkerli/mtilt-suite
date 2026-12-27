@@ -3,7 +3,7 @@
 // device; the slow work (matching a recording, building a bridge) runs in a worker built into the page; files come
 // through the shell's dialogs. The session (the preset, drift and a morph) comes back when the page opens.
 import { startPage } from "../../../apps/menagerie/page.mjs";
-import { createShell, b64ToBytes, workletMessages, unwirePreset } from "./shell.mjs";
+import { createShell, b64ToBytes, workletMessages, unwirePreset, libraryFileName } from "./shell.mjs";
 
 const bridge = (window.__ENKERLI__ ??= {});
 const shell = createShell(bridge);
@@ -40,11 +40,31 @@ const page = startPage({
   },
   pickFile(patterns, fn) { onFile = fn; shell.send("enkerliOpenFile", { patterns }); },
   midi: false, // the host's MIDI (or the app's MIDI inputs) reach the engines directly
+  // kept sounds go to the suite library folder, where every piece of the suite finds them
+  library: {
+    async list() {
+      const r = await shell.ask("enkerliLibraryList", { kinds: ["preset", "patch"], formats: ["menagerie-preset"] }, "enkerliLibrary");
+      return (r.items || []).map((i) => ({ id: i.id, title: i.title, facets: i.facets || {}, file: i.file }));
+    },
+    async load(entry) {
+      const r = await shell.ask("enkerliLibraryLoad", { file: entry.file }, "enkerliLibraryItem", (m) => m.file === entry.file);
+      if (r.error || !r.text) throw new Error(r.error || "nothing in that file");
+      return JSON.parse(r.text);
+    },
+    async save(item) {
+      const file = libraryFileName(item.title, item.id);
+      return shell.ask("enkerliLibrarySave", { file, text: JSON.stringify(item) }, "enkerliLibrarySaved", (m) => m.file === file);
+    },
+  },
+  last: null, // the host's project keeps the sound (the session)
 });
+
+// what a Sounds browser (and the tests) reach the page by
+window.__MENAGERIE_PAGE__ = page;
 
 // Downloads are save dialogs here.
 const saveButton = document.getElementById("save");
-if (saveButton) saveButton.textContent = "Save preset…";
+if (saveButton) saveButton.textContent = "Save as a file…";
 
 // The session: what the host kept with its project. The sound is already playing it; the page shows it.
 // The page asks first and starts its sound after, so what it sends on starting is the session's own preset.

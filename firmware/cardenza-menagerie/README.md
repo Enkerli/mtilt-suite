@@ -29,6 +29,10 @@ USB MIDI: notes, CC1 mod, CC2 or CC11 and channel pressure as pressure, bend; CC
 (the page's order, 0 subtractive to 14 Clair), program change the engine's preset. With an SD
 card, the engine, preset, octave, velocity and drift are kept in `/sdcard/Apps/menagerie/Settings/app.cfg`.
 
+USB audio: the Cardenza is an audio device on the computer, stereo 16-bit at 44.1 kHz. The computer records what
+it plays (only that), and what the computer plays comes out of the speaker with it, at the computer's volume. The
+title line says USB AUDIO while either stream runs.
+
 ## Voices, and what it takes to fit
 
 Each sound runs on both cores: two hosts of the same engine, one rendered by the audio task on core 1 and one by a

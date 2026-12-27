@@ -40,6 +40,12 @@ At most four keys are read at once (the key matrix): a chord key, two melody key
 and goes into the history like the keys. With an SD card, the key, mode, tempo, sound and taste are kept in
 `/sdcard/Apps/consort/Settings/app.cfg`.
 
+## USB audio
+
+The Cardenza is an audio device on the computer (CardenzaHAL's USB Audio 2.0, stereo 16-bit at 44.1 kHz). The
+computer records what the firmware plays, and only that; what the computer plays comes out of the speaker with it, at
+the computer's volume (`firmware/shared/UsbAudio.hpp`, called on every block).
+
 ## Build
 
 From this folder (`firmware/cardenza-consort` in mtilt-suite; the HAL is the submodule `components/CardenzaHAL`):

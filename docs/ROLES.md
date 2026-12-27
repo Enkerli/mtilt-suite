@@ -90,8 +90,8 @@ These four must give the same notes as today's code (golden tests), before anyth
 - `parallel` with `scale: diatonic` counts `interval` as a degree number (-3 a third below), in the page's key (or
   the mode chosen for the roles; see below).
   Éthiopiques uses a chromatic octave for now: the tizita set as an allowed set is not built yet.
-- Not yet built: `pattern` with `reset: section`, and `degrees` `from: root`. A role can be imported through
-  `readRole` and `applyRoles(..., { extra })`, but the page has no button for it yet.
+- Not yet built: `pattern` with `reset: section`, and `degrees` `from: root`. Roles open and
+  save as files in Consort (below).
 
 ## Turlutte roles and mode scales (2026-12-06, `consort/mode-roles`)
 
@@ -119,14 +119,33 @@ Still to come from the same study (the turlutte sketches, judged by ear first):
 - turlutte syllables as lyric events;
 - a mouthreel role for an independent voice.
 
+## Roles as files in Consort (2026-12-24, `consort/role-files`)
+
+In Consort, **Section → More → Roles as files**:
+
+- **Open a role…** reads a role file (`.json`) and offers it to every part, under **Your roles**. The page's own
+  **Open…** takes one too. A mistake is said with its field, and nothing is opened.
+- **Save as a file** saves any role, shipped or yours: a shipped role is a good one to start from.
+- **Take it away** removes one of yours. Parts that played it go back to being voiced with the melody; Undo brings it back.
+
+Opening a file with the `id` of one of your roles replaces it, so you can edit, open and listen again. A file with a
+shipped role's `id` gets `-mine` added, so the shipped role stays what it is. A session holds up to 24.
+
+The session keeps your roles whole (`ownRoles` in the settings), so it plays the same on another device. A profile
+carries the ones its parts use. An older Consort ignores them and voices those parts with the melody.
+
+**Write a role** (`apps/write-a-role`) is a short lesson in the browser: a fixed tune whose bass plays the role you type,
+with a reason for every note, played by Consort's own engine. **Use it in Consort** passes the role in the address
+(`apps/arranger/#role=…`, the part after `#` is never sent to the server).
+
 ## Where it lives
 
 - `packages/arrange/src/roles/`:
   - `schema.ts`: types and validation, with errors that give the field's path;
   - `realize.ts`: rhythm, then duration, then pitch;
   - `library.ts`: the shipped roles (plain objects, so a file can hold one just as well).
-- The page lists the library's roles per part, as today. A role can also be imported or exported as a file
-  (the start of recipes as artifacts).
+- The page lists the library's roles per part, as today. A role can also be opened and saved as a file
+  (`apps/arranger/src/roles.js`; the start of recipes as artifacts).
 - The validator of Phase B will measure a role's output (onset Jaccard with the lead, leaps, density). Those
   are the same numbers the sliders (voice movement, rhythmic independence, texture density) will steer.
 

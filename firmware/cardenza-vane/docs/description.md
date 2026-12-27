@@ -15,3 +15,5 @@ Vane turns the Cardenza into a wind instrument: a physical model of a reed, a co
 
 ## Get started
 Press z for C3 and play the letter keys: a semitone to the right, a fourth up a row. Pick a sound with 1 to 6 and a breath with 7 to 0; hold tab to swell. Press ctrl, then a letter key, to change the model; ctrl again to play.
+
+**USB audio.** The Cardenza is an audio device on your computer: record it straight into your DAW, and play the computer through its speaker.

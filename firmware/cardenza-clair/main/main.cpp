@@ -43,6 +43,8 @@
 
 #include "Clair.hpp"
 #include "font5x7.h"
+#include "UsbAudio.hpp"
+#include "CardTask.hpp"
 
 namespace {
 
@@ -178,6 +180,7 @@ void AudioTask(void*)
         if (permille > g_peakLoadPermille.load(std::memory_order_relaxed)) g_peakLoadPermille.store(permille, std::memory_order_relaxed);
         g_voices.store(g_synth->liveCount(), std::memory_order_relaxed);
 
+        cardenza::UsbAudioExchange(pcm, sizeof(pcm) / (2 * sizeof(int16_t)));   // the computer records it, and plays along
         std::size_t written = 0;
         i2s_channel_write(tx, pcm, sizeof(pcm), &written, portMAX_DELAY);
     }
@@ -404,13 +407,13 @@ extern "C" void app_main()
         ESP_LOGE(kTag, "HAL init incomplete: system=%d keyboard=%d audio=%d display=%d", report.system, report.keyboard,
                  report.audio, report.display);
     if (!report.system) return;
-    // USB: MIDI (and the system channel); no audio or keyboard classes, which Clair does not use.
+    // USB: MIDI (and the system channel) and audio (firmware/shared/UsbAudio.hpp); no keyboard classes.
     USB::Config usb;
     usb.product = "Clair";
-    usb.audio = false;
+    usb.audio = true;           // the computer records the Cardenza, and can play through its speaker
     usb.keyboard = false;
     usb.consumer = false;
-    if (!USB::Init(usb)) ESP_LOGW(kTag, "USB not started (no USB MIDI)");
+    if (!USB::Init(usb)) ESP_LOGW(kTag, "USB not started (no USB MIDI or audio)");
 
     const esp_app_desc_t* app = esp_app_get_description();
 
@@ -466,6 +469,7 @@ extern "C" void app_main()
                      g_peakLoadPermille.load() / 10, g_peakLoadPermille.load() % 10, g_voices.load());
             g_peakLoadPermille.store(0);
         }
+        cardenza::KeepCardTaskAwake();   // around CardenzaHAL's card task freeze (firmware/shared/CardTask.hpp)
         pacer.Wait();
     }
 }

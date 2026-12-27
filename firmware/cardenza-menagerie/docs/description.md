@@ -6,6 +6,7 @@ Menagerie turns the Cardenza into fifteen synths in one: subtractive, FM, additi
 - Drift: a held sound wanders slowly around its settings
 - Play on the keys as an isomorphic grid: every chord and scale has the same shape in any key
 - USB MIDI in: pressure, mod and bend; bank select picks the engine, program change the preset
+- USB audio: record the Cardenza straight into your computer, and play the computer through its speaker
 - Public domain (CC0), sound and code alike
 
 ## Needs

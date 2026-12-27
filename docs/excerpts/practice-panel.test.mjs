@@ -331,7 +331,7 @@ describe("passing a bar round the band (after Motifs Relay)", () => {
     expect($("say").textContent).toMatch(/Bar 3 is your call now: the bass over G7/);
   });
   it("lets the band play bar 4 when there is one: the keys lead with the take's rhythm, the bass from C", async () => {
-    const { bandBar } = await import("../../plugins/takeplayer-dpf/page/practice-band.mjs");
+    const { bandBar } = await import("../../plugins/practise-dpf/page/practice-band.mjs");
     fresh({ band: bandBar });
     expect(root.querySelector("#pr-relayBand").checked).toBe(true);
     val("relayNext", "G7"); val("relayLast", "Cmaj7");
@@ -363,7 +363,7 @@ describe("passing a bar round the band (after Motifs Relay)", () => {
 describe("replies from a score-line model", () => {
   it("offers the models it's given, and the model writes the reply's ending", async () => {
     const { readFileSync } = await import("node:fs");
-    const { practiceModel } = await import("../../plugins/takeplayer-dpf/page/practice-model.mjs");
+    const { practiceModel } = await import("../../plugins/practise-dpf/page/practice-model.mjs");
     const json = readFileSync(`${__dirname}/../../packages/learner/src/fixtures/score-lines-tiny.json`, "utf8");
     root.remove();
     root = document.createElement("div");

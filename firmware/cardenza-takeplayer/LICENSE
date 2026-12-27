@@ -1,0 +1,9 @@
+SPDX-License-Identifier: CC0-1.0
+
+To the extent possible under law, all rights in this firmware and the code it builds from this repository,
+the Take Player's take reader (plugins/takeplayer-dpf/core/TakeFile.hpp), the JSON reader it uses
+(plugins/consort-dpf/core/Json.hpp), Clair (packages/clair) and the sample takes built in
+(docs/excerpts/samples/Takes), have been waived under CC0 1.0 Universal:
+https://creativecommons.org/publicdomain/zero/1.0/
+
+No warranty is provided. CardenzaHAL is 203 Systems' and is used as a component, not copied; it keeps its own terms.

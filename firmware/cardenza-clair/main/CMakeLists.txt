@@ -3,7 +3,7 @@
 get_filename_component(clair_cpp "${CMAKE_CURRENT_LIST_DIR}/../../../packages/clair/cpp" ABSOLUTE)
 
 # Without REQUIRES, main depends on every component, CardenzaHAL included (whatever its folder is called).
-idf_component_register(SRCS "main.cpp" INCLUDE_DIRS "." "${clair_cpp}" LDFRAGMENTS "linker.lf")
+idf_component_register(SRCS "main.cpp" INCLUDE_DIRS "." "${CMAKE_CURRENT_LIST_DIR}/../../shared" "${clair_cpp}" LDFRAGMENTS "linker.lf")
 
 # The ESP32-S3's FPU is single precision: the synth runs in float, its constants too (GCC; the web build's clang
 # keeps double constants, which WebAssembly runs natively). -O2 for the audio loop whatever the build's level.

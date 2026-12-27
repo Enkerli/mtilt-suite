@@ -13,13 +13,14 @@
 
 <!-- meta -->
 title: MTILT — Music Tech: Inclusive Learning & Teaching
-description: Public Domain tools for playing with music: breath and wind controllers, gestures you draw, takes you keep after the fact, rhythm, chords to a full section, and a workspace where they meet. Webapps, plugins for macOS, iPadOS, Linux and Windows, and a firmware for a small synth.
+description: Free tools for playing with music, most of them public domain: breath and wind controllers, gestures you draw, takes you keep after the fact, rhythm, chords to a full section, and a workspace where they meet. Webapps, plugins for macOS, iPadOS, Linux and Windows, and a firmware for a small synth.
 
 <!-- nav -->
 brand: MTILT
 link: First sounds -> apps/first-sounds/
 link: Tools -> #wind
 link: Download -> #download
+link: Cardenza -> cardenza.html
 link: Start here -> doc.html?p=suite-guide
 link: The story -> doc.html?p=the-story
 link: Where they run -> doc.html?p=platforms
@@ -28,15 +29,16 @@ link: GitHub -> https://github.com/Enkerli/mtilt-suite
 
 <!-- hero -->
 eyebrow: MTILT · Music Tech: Inclusive Learning & Teaching
-heading: Play **with** music using Public Domain tools. Explore breath, gesture, rhythms, chords, tunings, and expressive sounds
+heading: Play **with** music using free, open tools. Explore breath, gesture, rhythms, chords, tunings, and expressive sounds
 cta: [New here? Make your first sounds →](apps/first-sounds/) primary
 cta: [Read the story](doc.html?p=the-story)
 cta: [Browse the tools](#wind)
 cta: [Where each tool runs](doc.html?p=platforms)
+cta: [Apps for the Cardenza](cardenza.html)
 
 Playing *with* music is a unique experience. It’s about trying things, listening in new ways, noticing what you can’t really describe.
 MTILT starts from what you hear and do, and explains after. It doesn’t take staff notation as the shape of music, or the piano keyboard as the shape of pitch.
-The tools below work together in threads, and since all of them are in the Public Domain, you’re free to do **whatever you want** with them.
+The tools below work together in threads. Their own code is in the Public Domain, so you’re free to do **whatever you want** with it. Flue and a few firmwares are under the GPL, and the plugins also hold other people’s code under its own licences: [Licences](doc.html?p=licences) has the details.
 
 <!-- thread wind -->
 Breath and wind
@@ -92,7 +94,7 @@ Short recordings made with these tools: the notes and the breath that were playe
 <!-- thread rhythm -->
 Rhythm and grooves
 Patterns you can type or tap in, and grooves that learn from what you play.
-flow: **Serpe** types or hears rhythms in UPI (the notation the FM-1’s arpeggiator reads) → **GloriArp** learns a groove from your playing and plays it over new chords, drums on channel 10
+flow: **Serpe** types or hears rhythms in UPI (the notation the FM-1’s arpeggiator reads) → **GloriArp** learns a groove from your playing and plays it over new chords, drums on channel 10 → **Practise** plays along with you, or trades phrases with you over a chart
 
 <!-- card serpe link=apps/serpe/ runs=web,mac,ipad,linux,windows,module,cli -->
 Serpe
@@ -101,6 +103,10 @@ Explore rhythmic patterns and morph them: type them in UPI, or tap them in and l
 <!-- card gloriarp link=https://github.com/Enkerli/mtilt-suite/blob/main/docs/GLORIARP.md kind=plugin runs=mac,ipad,linux,module,cli -->
 GloriArp
 Learns a pattern from what you play (comping, bass, melody or drums) and plays new takes of it over any chords. Or replays the bars just heard, or a saved style. Tap to play memorized chords from pads; a chord on the chord channel switches the groove at once.
+
+<!-- card practise link=apps/practise/ docs=practise runs=web,mac,ipad,linux,windows -->
+Practise
+A practice partner. Play a line, a bass line, comping or a groove along with it, or trade phrases with a partner that answers what you play, from a starter, a chart you write, one of your takes or a MIDI file. Nothing is scored: what you play is kept as you played it, and the line can follow you.
 
 <!-- thread chords -->
 Chords to a section
@@ -113,7 +119,7 @@ Generate jazz chord progressions, edit them on a leadsheet, play (with) them, un
 
 <!-- card arranger link=apps/arranger/ docs=big-bets runs=web,mac,ipad,linux,cli -->
 Consort
-Chords, then a melody, then five saxes, a barbershop quartet, a choir, or lines against it. Pick the version you like at each step, and your picks teach it your taste. Reads a trad tune’s mode and harmonizes in it. Each voicing says why it sounds the way it does. Every version saves as MIDI as soon as it’s made; also a plugin and a Mac app that play it with your DAW.
+Chords, then a melody, then five saxes, a barbershop quartet, a choir, or lines against it. Pick the version you like at each step, and your picks teach it your taste. Reads a trad tune’s mode and harmonizes in it. Each voicing says why it sounds the way it does. Every version saves as MIDI as soon as it’s made; also a plugin and a Mac app that play it with your DAW. What a part does is a small text file: [write one](apps/write-a-role/).
 
 <!-- card melgen link=https://github.com/Enkerli/MelGen kind=repo -->
 MelGen
@@ -122,6 +128,23 @@ A melody plugin for iPad and Mac (AUv3): type a leadsheet, and Apple’s on-devi
 <!-- card midicurator link=apps/midicurator/ runs=web,mac,ipad,linux,windows -->
 MIDIcurator
 Collect MIDI clips, hear their chords named, tag and search them, and make variations. Its Suite library panel brings in takes as clips and sends learned styles to GloriArp.
+
+<!-- thread listen -->
+Sounds and pitch, learned by listening
+Bring a recording: hear what was learned from it, play it as a sound, follow its pitch without snapping it to a scale. Public-domain material and your own stay on separate routes.
+flow: **Fieldwork** gathers material and learns playable sound studies → **Menagerie** models a sound into presets on sixteen engines that morph and evolve → **Trace** follows a line's pitch, unquantized, and plays it back on a suite synth
+
+<!-- card fieldwork link=apps/fieldwork/ docs=https://github.com/Enkerli/mtilt-suite/blob/main/docs/FIELDWORK.md runs=web,mac,ipad,linux,windows,cli -->
+Fieldwork
+Gathers material on two routes kept apart: an open one (public domain and CC0 only, each item with its source) and a private one (your takes, ratings and plugin sound). Turns recordings into sound studies you can play, with attack, legato, swell and vibrato, explained in plain words.
+
+<!-- card menagerie link=apps/menagerie/ docs=https://github.com/Enkerli/mtilt-suite/blob/main/docs/MENAGERIE.md runs=web,mac,ipad,linux,windows,cli,fm1 -->
+Menagerie
+Sixteen synth engines behind one set of controls, from FM and additive to Karplus-Strong and wavefolding. Play any engine, model a recording into presets, morph from one engine's preset to another's, breed presets and let them drift. Also a built-in sound source in Vane, a firmware on the FM-1 and an app on the Cardenza.
+
+<!-- card trace link=apps/trace/ docs=https://github.com/Enkerli/mtilt-suite/blob/main/docs/TRACE.md runs=web,mac,ipad,linux,windows,cli -->
+Trace
+Turns a recording of a voice, a bass, a sax or a synth lead into a continuous pitch curve, never rounded to a scale: every scoop, glide and vibrato stays. Saves it as CSV, JSON, MIDI with bends or MPE, plays it on Clair or a suite synth, and keeps it as a take.
 
 <!-- thread meet -->
 Where they meet
@@ -135,6 +158,10 @@ Put the modules you want on one page and wire them: a progression into GloriArp 
 <!-- card library link=doc.html?p=library-guide kind=page docs=https://github.com/Enkerli/mtilt-suite/blob/main/docs/LIBRARY_SPEC.md runs=mac,ipad,linux,windows,cli -->
 The shared library
 One folder every piece reads and writes: takes, progressions, styles, your choices. Shared between the apps on an iPad, mirrored between devices through iCloud Drive, movable to another drive. Nothing is ever written over; edits and the trash are notes kept beside each item.
+
+<!-- card cardenza link=cardenza.html kind=page runs=cardenza -->
+Apps for the Cardenza
+Eleven pieces of the suite on 203 Systems’ pocket synth, with its keys, screen and speaker: Clair, Menagerie, Vane, Cushion, GloriArp, Serpe, ProgGenie, Consort, PitchFold, Exquisite Fingerings and the Take Player. Each shares its sound or its logic with the piece on your computer; install them over USB, or try them in the browser first.
 
 <!-- download id=download base=https://mtilt.ca/downloads/ -->
 Download and install
@@ -204,6 +231,10 @@ A plain-language tour of the whole family — what it is and how the pieces fit 
 Where Each Tool Runs
 Browser, Mac, iPad, Linux, Windows, the Workspace, the command line: one table, piece by piece, with the gaps named.
 
+<!-- doclink licences page=licences -->
+Licences
+What each piece's licence is, the other people's code inside the plugins, and the public-domain sounds and scores the suite uses.
+
 <!-- doclink library-guide page=library-guide -->
 The Shared Library
 Takes, progressions and styles kept in one place every piece can read: where it is, what is private, how to tidy it.
@@ -243,6 +274,10 @@ Four public-domain tunes arranged for saxes, a barbershop quartet and a choir, a
 Chords for a Melody
 A melody in, chords suggested under it in versions, contemporary (colour, Lydian) or functional, each chord with its reasons; the one you pick goes to the arranger.
 
+<!-- doclink practise page=practise -->
+Practise: a Practice Partner
+Play along with a line, or trade phrases with a partner that answers what you play: how it plays, why nothing is scored, and what isn't done yet.
+
 <!-- docgroup -->
 Plans, people and tests
 
@@ -270,11 +305,66 @@ The research before the plan: small learners, one per musical dimension, taught 
 Architecture
 The code: data model, theory modules, the three runtimes.
 
+<!-- cardenza base=https://stage.203.io/ profile=u/pke9ngqd guide=https://cardenza.203.io/ -->
+<!-- THE CARDENZA PAGE (docs/cardenza.html). The intro and groups are here, in
+     English and French (keys ending in _fr). Each `port` block is one card:
+     its name, summary, description, version, licence, community code and
+     screens come from docs/cardenza/<id>/ (copied from the firmware's own 203
+     store listing by tools/sync-cardenza.mjs), its French text from
+     docs/cardenza/<id>/description.fr.md. Attributes: icon= (assets/icons/),
+     suite= (the piece on this site), branch= (when its firmware isn't on main yet; none now).
+     {n} is the number of ports. This note sits inside the block so the doclink above keeps only its own lines. -->
+
+title: MTILT on the Cardenza
+title_fr: MTILT sur le Cardenza
+eyebrow: MTILT · On the Cardenza
+eyebrow_fr: MTILT · Sur le Cardenza
+heading: Suite pieces you can carry: **{n} apps** for 203 Systems’ Cardenza
+heading_fr: Des pièces de la suite à emporter : **{n} applications** pour le Cardenza de 203 Systems
+lede: The Cardenza is a pocket synth with a keyboard, a screen and a speaker. These apps put pieces of the MTILT suite on it, each one sharing its sound or its logic with the piece on your computer. All of them are published in the 203 community, where you install them over USB from the 203 Launcher or try them first in the browser.
+lede_fr: Le Cardenza est un synthé de poche avec un clavier, un écran et un haut-parleur. Ces applications y mettent des pièces de la suite MTILT, chacune partageant son son ou sa logique avec la pièce sur votre ordinateur. Elles sont toutes publiées dans la communauté 203, où vous les installez par USB depuis le 203 Launcher ou les essayez d’abord dans le navigateur.
+cta: All {n} on 203 ↗
+cta_fr: Les {n} sur 203 ↗
+guide: What is the Cardenza? ↗
+guide_fr: Qu’est-ce que le Cardenza? ↗
+back: ← Back to the tools
+back_fr: ← Retour aux outils
+note: **Installing.** Each card’s first button opens the app’s page in the 203 community. There, **Install over USB** puts it on a Cardenza connected to the computer, and **Play in the simulator** runs it in the browser with no device. The 203 site may ask you to sign in to install. Version, licence and community code are those of the published listing; the code finds the app by name in the 203 Launcher’s store.
+note_fr: **Pour installer.** Le premier bouton de chaque carte ouvre la page de l’application dans la communauté 203. De là, **Install over USB** l’installe sur un Cardenza branché à l’ordinateur, et **Play in the simulator** la fait tourner dans le navigateur, sans appareil. Le site de 203 peut vous demander de vous connecter pour installer. La version, la licence et le code communautaire sont ceux de la fiche publiée; le code retrouve l’application dans la boutique du 203 Launcher.
+not: Not made or endorsed by 203 Systems. Cardenza is theirs.
+not_fr: Ni fait ni approuvé par 203 Systems. Cardenza leur appartient.
+
+<!-- cgroup sounds -->
+en: Sounds to play | Synths and a room, from the suite’s own engines.
+fr: Des sons à jouer | Des synthés et une salle, tirés des moteurs mêmes de la suite.
+
+<!-- port clair -->
+<!-- port menagerie icon=menagerie -->
+<!-- port vane icon=vane suite=apps/vane/ -->
+<!-- port cushion icon=cushion suite=index.html#wind -->
+
+<!-- cgroup patterns -->
+en: Rhythm, chords and parts | Patterns that learn, grow and harmonize, with every note out over USB MIDI.
+fr: Rythmes, accords et parties | Des motifs qui apprennent, grandissent et harmonisent, chaque note sortant en MIDI USB.
+
+<!-- port gloriarp icon=gloriarp suite=index.html#rhythm -->
+<!-- port serpe icon=serpe suite=apps/serpe/ -->
+<!-- port proggenie icon=proggenie suite=apps/proggenie/ -->
+<!-- port consort icon=arranger suite=apps/arranger/ -->
+<!-- port pitchfold icon=pitchfold suite=apps/pitchfold/ -->
+<!-- port exquisite icon=exquisite-fingerings suite=apps/exquisite/ -->
+
+<!-- cgroup takes -->
+en: Takes | What you kept with the suite, played back on the device.
+fr: Prises | Ce que vous avez gardé avec la suite, rejoué sur l’appareil.
+
+<!-- port takeplayer icon=takeplayer suite=excerpts/lab.html -->
+
 <!-- note -->
 **Where things run.** Cards marked “Open app” are live builds served from this site, built from source in the [mtilt-suite repo](https://github.com/Enkerli/mtilt-suite) on every change; most plugins show the same page. The MIDI ones need Chrome or Edge, and most don’t work in a browser on iPad (Twirl does). Each card says where else a piece runs; [Where each tool runs](doc.html?p=platforms) has the whole table. Nothing here has an account or a server: everything works offline once installed.
 
 <!-- footer -->
-MTILT · All these tools are Public Domain. ProgGenie uses transition statistics derived from the Impro-Visor imaginary-book corpus (GPL) without publishing the leadsheets. · [github.com/Enkerli/mtilt-suite](https://github.com/Enkerli/mtilt-suite)
+MTILT · The tools’ own code is Public Domain, except Flue and a few firmwares (GPL-3.0); the plugins also hold other people’s code under its own licences ([Licences](doc.html?p=licences)). ProgGenie uses transition statistics derived from the Impro-Visor imaginary-book corpus (GPL) without publishing the leadsheets. · [github.com/Enkerli/mtilt-suite](https://github.com/Enkerli/mtilt-suite)
 
 <!-- page the-story -->
 
@@ -1105,8 +1195,9 @@ you, that's a bug worth reporting, not a fact of life.
 *Words this guide introduced — chord, chord progression, MIDI, MIDI
 file, DAW, plugin, standalone, bus, groove, pattern/onset, scale — live
 in the [glossary](https://github.com/Enkerli/mtilt-suite/blob/main/docs/GLOSSARY.md) with the suite's more technical
-vocabulary. Everything in the suite is Public Domain: use it, change it,
-share it, no permission needed.*
+vocabulary. The suite's own code is Public Domain: use it, change it,
+share it, no permission needed. Flue and a few firmwares are GPL-3.0, and
+[Licences](doc.html?p=licences) has the rest.*
 
 <!-- page control-plane -->
 
@@ -1539,6 +1630,8 @@ The plugin runs a **validation ladder** on every change (from the plugin repo):
 
 <!-- page platforms src=PLATFORMS.md -->
 
+<!-- page licences src=LICENCES.md -->
+
 <!-- page library-guide src=LIBRARY_GUIDE.md -->
 
 <!-- page roadmap src=ROADMAP.md -->
@@ -1555,6 +1648,9 @@ The plugin runs a **validation ladder** on every change (from the plugin repo):
 
 <!-- page harmonize src=HARMONIZE.md -->
 (This page's body is docs/HARMONIZE.md, read by build-site: edit that file, not this block.)
+
+<!-- page practise src=PRACTICE.md -->
+(This page's body is docs/PRACTICE.md, read by build-site: edit that file, not this block.)
 
 <!-- page small-local-model src=SMALL_LOCAL_MODEL.md -->
 (This page's body is docs/SMALL_LOCAL_MODEL.md, read by build-site: edit that file, not this block.)

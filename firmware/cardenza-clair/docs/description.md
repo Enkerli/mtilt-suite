@@ -14,3 +14,5 @@ Clair turns the Cardenza into a bright FM electric piano you can play anywhere: 
 
 ## Get started
 Press z for C3, then play up the rows; 1 to 6 change the sound. Every key is explained in its tutorial.
+
+**USB audio.** The Cardenza is an audio device on your computer: record it straight into your DAW, and play the computer through its speaker.

@@ -23,6 +23,7 @@
 
 #include "Room.h"
 #include "WindCore.h"
+#include "UsbAudio.hpp"
 
 namespace sound {
 
@@ -270,6 +271,7 @@ void RoomTask(void*)
         const int peakPermille = static_cast<int>(peak * 1000);
         if (peakPermille > g_peakPermille.load(std::memory_order_relaxed)) g_peakPermille.store(peakPermille, std::memory_order_relaxed);
 
+        cardenza::UsbAudioExchange(pcm, sizeof(pcm) / (2 * sizeof(int16_t)));   // the computer records it, and plays along
         std::size_t written = 0;
         i2s_channel_write(tx, pcm, sizeof(pcm), &written, portMAX_DELAY);
     }

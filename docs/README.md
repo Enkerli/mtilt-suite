@@ -12,6 +12,7 @@ on it is written in [site.md](site.md) and built with `npm run build-site`.*
 | The [site](https://enkerli.github.io/mtilt-suite/) | Every tool, grouped by what you do with it, with a link to open it |
 | [Start here](https://enkerli.github.io/mtilt-suite/doc.html?p=suite-guide) (the suite guide, in [site.md](site.md)) | Doors into the tools, no theory needed |
 | [PLATFORMS.md](PLATFORMS.md) | Which piece runs in a browser, on a Mac, iPad, Linux or Windows, in the Workspace, on the command line |
+| [LICENCES.md](LICENCES.md) | Every licence in the suite: each piece's own, the other people's code inside the builds, the public-domain material used, what stays private (on the site as Licences) |
 | [LIBRARY_GUIDE.md](LIBRARY_GUIDE.md) | The shared library and takes, in plain words |
 | [TAKES.md](TAKES.md) | Takes in full: Keep, which pieces keep takes, where they go, who reads them, curation, export and transfer |
 | [GLOSSARY.md](GLOSSARY.md) | The suite's words |

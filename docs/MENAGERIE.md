@@ -132,6 +132,21 @@ Alex asked (Dec 23, later): make Menagerie a flexible synth patch player with al
 
 What needs ears: how breath feels as loudness (the curve is breath to the power 1.5), the default glide times, whether 4 ms smoothing is too slow for fast MPE vibrato, and which presets want different voice counts or modes.
 
+## A synth you play first
+
+Alex (Dec 24, on the suite review): "Let's make Menagerie into a usable synth plugin similar to Vane before we dig a lot deeper into modeling sounds." Branch `menagerie/playable`. The page, the app and the plugin share one page ([`apps/menagerie/page.mjs`](../apps/menagerie/page.mjs)):
+
+- **It opens on a sound.** The last one played (the host's project keeps it in the plugin), or Clair's *Clearwater* the first time. A stage shows its name, its kind (keys, bass, pad…), its engine, how it plays and whether it is open or private, with the keys under it. Previous and next step through every sound.
+- **A few main controls.** Each engine's three or four settings that change it most sit on the stage, with the engine's own words for their two ends ([`src/sounds.js`](../packages/menagerie/src/sounds.js), `MAIN_CONTROLS`). Every setting is one tab away, in *All settings*; both move together.
+- **Undo and Redo** (Ctrl or Cmd Z, Shift for Redo) walk back through every change and every sound chosen; a drag is one step. A dot after the name says the sound changed since it was chosen.
+- **Keep** puts the sound in the suite library as a `preset` item (`menagerie-preset`, app `menagerie`), where the plugin and the app list it under *Yours*; in a browser, the browser's own storage keeps it. Kept sounds that held a recording keep its description, not its samples. *Save as a file* is still there.
+- **Morph and Breed start from the sound playing.** *Morph to…* chooses where to go; the slider sits on the stage (the mod wheel moves it too). *Breed from this* starts a family; *Breed with* brings any other sound in; *Keep the family* keeps every member at once, sharing a `family` facet (and its name and generation) so the library can show them together.
+- **A recording is the way in for a sound you bring.** Drop it anywhere on the page (or use *From a recording*): every engine is tried and the closest one plays at once, with *Play it*, *Keep* and *Breed from it* on each.
+- **Hear it with a take.** A recorded take plays through the sound on the stage: the Vane takes in `docs/excerpts` (Dio Smoothie on breath, the two Exquelsh takes in MPE; [`apps/menagerie/make-takes.mjs`](../apps/menagerie/make-takes.mjs) writes them), or any MIDI file. Changing the sound mid-take keeps its place: the new sound gets the held notes, bends, pressure and controllers where the take is ([`src/takes.js`](../packages/menagerie/src/takes.js)). The Menagerie auditions page made from Alex's takes on Dec 24 did the same offline, 49 sounds side by side.
+- **Choosing a sound** is a menu by kind for now. The suite's shared Sounds browser (the library's information architecture, its own task) will replace it: `startPage()` returns `sounds()` (every sound: id, name, kind, engine, how made, route) and `choose(id)` for it to plug into, and `refreshLibrary()` when another piece keeps a sound.
+
+What needs ears and eyes: whether the main controls are the right three or four for each engine, whether Clearwater is the right first sound, the stage's layout in a host's window, and switching sounds mid-take (the new sound starts its notes where the take is, so a long attack starts over).
+
 ## Trying it
 
 From the repository's top folder:
@@ -153,7 +168,8 @@ Presets go to `~/Music/MTILT/Menagerie/presets/open` or `…/private`. The page:
 ## Not done yet
 
 - **Native: done in this branch, not yet played.** `packages/menagerie/cpp` is a header-only C++ port, checked sample for sample against the JS. On it: the Menagerie plugin and app (`plugins/menagerie-dpf`: CLAP, VST3, AU, standalone; Mac Apple Silicon, Linux, Windows, iPad, all built on CI), a Cardenza app (`firmware/cardenza-menagerie`, fifteen engines with drift), a separate FM-1 firmware (mvane-yard's `menagerie/fm1` branch: seven engines in C, Karplus-Strong down to 25 Hz there), and a Vane sound source (Vane's `menagerie/first-slice`: fourteen engines with a preset, a morph toward a second preset, drift and a level; its panel is on Vane's page here). Nobody has played any of them in a host or on a device yet.
-- **The page in a real browser.** Its worklet and worker run in a stand-in in Node; it hasn't been opened in Brave yet.
+- **The page in a real browser.** Its worklet and worker run in a stand-in in Node, and the plugin's page in a test DOM; it hasn't been opened in Brave yet.
+- **Sounds you rate.** Stars on kept sounds and favourites on built-in ones wait for the shared Sounds browser and its one rating.
 - **The expressive player on the boards.** The Cardenza app and the FM-1 firmware still play plain MIDI through the simpler host; the player's sixteen voices per engine are more than their memory allows as it stands.
 - **The matcher's reach.** Fits are "same family" on real recordings, not "sounds alike". Next: modes and peaks read from the recording, hybrid attacks, a guesser trained on each engine's renders to start the search (as on Vane's `local-model/from-research`), and fits across more notes and loudnesses at once.
 - **Patterns from the open corpus.** The pattern side reads MIDI files with licence flags; reading Fieldwork's `symbolic.jsonl` and PDMX lines directly, and morphing with the score-lines model's own sense of a line, come next.

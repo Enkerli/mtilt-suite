@@ -80,9 +80,10 @@ export function inherit(parents) {
 /**
  * A preset as a suite library item (LIBRARY_SPEC §13: a `preset` item, format
  * menagerie-preset, app menagerie). Items written before 2026-12-24 say
- * `patch`; @enkerli/library's isPresetItem still reads them as presets.
+ * `patch`; @enkerli/library's isPresetItem and unwrapPreset here still read them as presets.
+ * extra: { tags, facets } added to the item's own (a bred family's members share a `family` facet).
  */
-export function wrapPreset(preset, { savedAt = new Date().toISOString() } = {}) {
+export function wrapPreset(preset, { savedAt = new Date().toISOString(), tags = [], facets = {} } = {}) {
   const open = preset.route === "open";
   const voices = preset.play?.voices;
   return {
@@ -95,8 +96,8 @@ export function wrapPreset(preset, { savedAt = new Date().toISOString() } = {}) 
       license: open ? "CC0-1.0" : "NOASSERTION",
     },
     facets: { piece: "menagerie", presetId: preset.id, engine: preset.engine, made: madeFacet(preset.lineage?.op), route: preset.route,
-      ...(voices ? { voices: voices > 1 ? "poly" : "mono" } : {}), ...(preset.fit ? { fit: Math.round(preset.fit.distance * 10) / 10 } : {}), ...(open ? {} : { localOnly: true }) },
-    tags: ["menagerie", preset.engine, preset.route],
+      ...(voices ? { voices: voices > 1 ? "poly" : "mono" } : {}), ...(preset.fit ? { fit: Math.round(preset.fit.distance * 10) / 10 } : {}), ...(open ? {} : { localOnly: true }), ...facets },
+    tags: [...new Set(["menagerie", preset.engine, preset.route, ...tags])],
     payload: preset,
   };
 }
@@ -104,6 +105,13 @@ export function wrapPreset(preset, { savedAt = new Date().toISOString() } = {}) 
 /** The library's word for how a preset came to be (MADE in @enkerli/library): Menagerie's "made" is "saved". */
 function madeFacet(op) {
   return !op || op === "made" ? "saved" : op;
+}
+
+/** The preset inside a library item (either kind) or a preset file as it is; null when it is neither. */
+export function unwrapPreset(x) {
+  if (!x || typeof x !== "object") return null;
+  if (x.envelope === "enkerli-library-item") return x.format === PRESET_FORMAT && (x.kind === "preset" || x.kind === "patch") && isPreset(x.payload) ? x.payload : null;
+  return isPreset(x) ? x : null;
 }
 
 export const isPreset = (x) => x && x.format === PRESET_FORMAT && typeof x.engine === "string" && x.params;

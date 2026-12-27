@@ -3,8 +3,9 @@
  * two versions, and the trace grouped by phrase with a sentence for each group. Words first, numbers on
  * demand: the numbers stay in the meters and the trace's rows.
  */
-import { shapeOf, shapeHeadline, spiceMetrics, voiceLeadingSummary, leadIndex, ROLE_WORDS } from "@enkerli/arrange";
+import { shapeOf, shapeHeadline, spiceMetrics, voiceLeadingSummary, leadIndex } from "@enkerli/arrange";
 import { TECHNIQUE_CHOICES } from "./settings.js";
+import { roleName } from "./roles.js";
 
 /** Each voicing technique's name on the page ("drop 2"), for the trace's sentences and the comparisons. */
 export const TECH_WORDS = Object.fromEntries(Object.values(TECHNIQUE_CHOICES).flat());
@@ -17,10 +18,10 @@ export const techWord = (t) => TECH_WORDS[t] ?? t;
 const pc = (x) => `${Math.round(x * 100)}%`;
 
 /** What the parts with a role (not voiced) do, in words, for a headline: "Baritone: walking bass". */
-export function roleLines(parts, roles = {}) {
+export function roleLines(parts, roles = {}, own = []) {
   if (!parts) return [];
   const li = leadIndex(parts);
-  return parts.filter((p, i) => i !== li && roles[p.id] && roles[p.id] !== "voiced").map((p) => `${p.name}: ${ROLE_WORDS[roles[p.id]] ?? roles[p.id]}`);
+  return parts.filter((p, i) => i !== li && roles[p.id] && roles[p.id] !== "voiced").map((p) => `${p.name}: ${roleName(roles[p.id], own)}`);
 }
 
 /** A version's shape and a measure of its planing (when its candidates are still there; a restored session's aren't). */

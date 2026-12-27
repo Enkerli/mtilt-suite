@@ -5,7 +5,7 @@
  *
  *   Consort    the arranging engine (packages/consort-engine) on the score's melody and the chords read from
  *              all its notes, in each of the engine's four textures (SATB, barbershop, sax soli, two counter-lines)
- *   Practise   Take Player's replies and gap fills (plugins/takeplayer-dpf/page/practice-model.mjs) to each
+ *   Practise   Practise's replies and gap fills (plugins/practise-dpf/page/practice-model.mjs) to each
  *              four-bar phrase of the melody, as lead and as bass, from a score-line model
  *   GloriArp   its line analysis (packages/learner lineanalysis) on the melody and bass, and lines from the
  *              score-line model (playScoreLines, GloriArp's "Lines from public-domain scores") over the chords
@@ -24,7 +24,7 @@ import { nameChord } from "../packages/trace/src/chords.js";
 import { generate, validateVersion } from "../packages/consort-engine/src/index.ts";
 import { analyzeLine, describeAnalysis } from "../packages/learner/src/lineanalysis.ts";
 import { readScoreModel, playScoreLines } from "../packages/learner/src/scoremodel.ts";
-import { practiceModel } from "../plugins/takeplayer-dpf/page/practice-model.mjs";
+import { practiceModel } from "../plugins/practise-dpf/page/practice-model.mjs";
 
 const ASCII = ["C", "Db", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"];
 const TPB = 480, TQ = 12; // Consort's ticks a beat; the learner's twelfths of a quarter

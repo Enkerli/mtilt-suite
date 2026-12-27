@@ -43,3 +43,14 @@ describe("Menagerie's page and its shell", () => {
     expect(Array.from(b64ToBytes(bytesToB64(b)))).toEqual([0, 1, 254, 255]);
   });
 });
+
+describe("library file names", () => {
+  it("follow the suite's rules, as every shell checks them (packages/library/native/vectors.json)", async () => {
+    const { readFileSync } = await import("node:fs");
+    const { join } = await import("node:path");
+    const { libraryFileName } = await import("./shell.mjs");
+    const v = JSON.parse(readFileSync(join(import.meta.dirname, "../../../packages/library/native/vectors.json"), "utf8"));
+    for (const c of v.itemFileNames) expect(libraryFileName(c.title, c.id, "model")).toBe(c.file);
+    expect(libraryFileName("", "abc")).toBe("sound-abc.json");
+  });
+});

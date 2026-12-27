@@ -1,8 +1,13 @@
-# Practise with a partner (Take Player)
+# Practise: a practice partner
 
-A practice space inside the Take Player: a musicker plays a line, a bass line, a comping pattern or a
-groove shown on a grid, at a tempo they set, and can exchange phrases with a partner that answers what
-they play. First prototype, 2026-12-21, on branch `practice/partner`; the same day, what fits from
+Practise (a working name) is a piece of the MTILT Suite of its own: a musicker plays a line, a bass line, a
+comping pattern or a groove shown on a grid, at a tempo they set, and can exchange phrases with a partner that
+answers what they play. It runs as a plugin (CLAP, VST3, AU, LV2), an app on the Mac, Windows and Linux, an
+iPad app with its AUv3, and a page in a browser ([apps/practise](../apps/practise), on the site). Dedicated to
+the public domain (CC0 1.0).
+
+It began as a panel inside the Take Player and became a piece of its own on 2026-12-24: hidden behind a button
+there, nobody found it, and it has nothing to do with playing takes in particular. First prototype, 2026-12-21, on branch `practice/partner`; the same day, what fits from
 Motifs Exchange 0.4 (Alex's browser practice companion, CC0) was brought in: its conversation loop,
 colours, hearings, guides, taught feel, charts and rhythms, and breath capture. Then, from Motifs Relay 0.5
 (built on Exchange, also CC0): passing a bar round the band, what should stay, borrowed endings and a
@@ -31,8 +36,10 @@ So:
 
 ## How it plays
 
-- **Start from** the take that's open in the player (its first four bars, the first part, its chords from
-  markers, the chord channel or the notes, as the chord lane reads them), one of four starters (a melody
+- **Start from** one of your takes (*Choose one of your takes…*, in the plugin and the app: any piece's take
+  with notes, a GloriArp take or a line from the library) or a MIDI file (*Open a MIDI file…*): its first
+  four bars, the first part, its chords from markers, the chord channel or the notes, as the chord lane reads
+  them. Or one of four starters (a melody
   over C Am F G, a bass line over Dm7 G7 Cmaj7, comping on the off-beats, a groove), or **a call you
   write**: a chart of one to four bars (`Dm7 | G7 | Cmaj7 | A7`, `Dm7 G7 | Cmaj7`) for melody, bass,
   comping or drums, plain or on a Serpe rhythm (`E(3,8)`, `10010010`, `tresillo`, read by `@enkerli/upi`).
@@ -92,12 +99,11 @@ note sits above the chord's root (drums: a degree from the kit piece).
   step later, round the bar. **Fill gaps** adds up to two short melody notes where there's room (from the
   score-line model, when one is chosen under *Reply with*) and lands an unprotected last note on a chord
   tone. **Guide chords** play quietly under bars 1 to 3.
-- **The band plays bar 4** (on by default in the Take Player): keys, bass and drums from the band layer
+- **The band plays bar 4** (on by default): keys, bass and drums from the band layer
   (`docs/BAND.md`) play the last bar together. The part closest to your take leads with its rhythm (keys
   for a melody or comping, the bass for a bassline, the kick for a groove), and the others listen to it
   as the band always does (`BarRequest.heard`), then voice-lead, place roots and anticipate the next
-  chord. The melody stays the relay's own. Off, bar 4 is Relay's own fixed ensemble. The browser lab
-  page has no band (it loads the suite's TypeScript only through the Take Player's build).
+  chord. The melody stays the relay's own. Off, bar 4 is Relay's own fixed ensemble.
 - **A vocabulary**: *Remember this take* keeps a named bar (up to 48), with its chords, the kept note
   and its breath. **Borrow an ending** gives bar 4 the second half of the most similar other take
   (loudness by sixteenth, then contour). *Save the vocabulary…* and *Open a vocabulary…* use Relay's
@@ -119,10 +125,10 @@ local model the same way.
 
 ## Where the notes come from
 
-- The plugin and the app: every note and breath controller (CC2) coming into the Take Player
-  (core/HeardNotes.hpp, copied on the audio thread, stamped on the wall clock, sent to the page as
-  `takePlayerHeard`). MIDI still passes through untouched.
-- A browser (docs/excerpts/lab.html): Web MIDI where the browser has it (Brave, Chrome, Edge).
+- The plugin and the app: every note and breath controller (CC2) coming into Practise
+  (plugins/practise-dpf/core/HeardNotes.hpp, copied on the audio thread, stamped on the wall clock, sent to
+  the page as `practiseHeard`). MIDI still passes through untouched.
+- A browser (apps/practise): Web MIDI where the browser has it (Brave, Chrome, Edge).
 - Listening is through MIDI. The computer keyboard (A to K, W E T Y U for the black keys, Z and X for
   octaves, Shift for an accent) is heard only with *Computer keyboard too* ticked, for trying it without
   an instrument.
@@ -141,8 +147,7 @@ The roll is always there. Two more views can be shown under it, each with its ow
   comes. Playing, the note due now is lit, the next one ringed with a dashed line, and what you're holding
   gets a dot in your colour. *With each chord's scale* (on by default) lights the scale of the chord
   sounding now, its root in another colour, as Exquis shows its scale; the line's notes are then outlined.
-  Tap a cell to hear it. It's offered where player.js is on the page (the Take
-  Player, the lab page). The player's own grid, upright, uses the same Exquis and square shapes.
+  Tap a cell to hear it. Practise's page carries player.js for it, in every form. The player's own grid, upright, uses the same Exquis and square shapes.
 - **On a Grand Staff**: treble and bass staves joined by a brace, with clefs, time signature, noteheads
   and accidentals drawn from Bravura's outlines (Steinberg, SIL Open Font License; the paths are in
   `docs/excerpts/staff-glyphs.mjs`, the licence beside them), so it looks the same everywhere. Notes from
@@ -159,16 +164,18 @@ The roll is always there. Two more views can be shown under it, each with its ow
 |---|---|
 | `docs/excerpts/practice.mjs` | the pure part: chords and scales, charts, calls, guides, marks, hearings, the hint, the line following, the reply, the taught feel, the MIDI file |
 | `docs/excerpts/practice-panel.mjs` | the panel: controls, clock, sound, grid, input |
-| `plugins/takeplayer-dpf/core/HeardNotes.hpp` | notes and breath in, for the page |
-| `plugins/takeplayer-dpf/page/main.mjs` | *Practise…* in the Take Player, and keeping a practice as a take |
-| `plugins/takeplayer-dpf/page/practice-model.mjs` | replies and gap fills from a score-line model |
+| `apps/practise/` | the page around the panel, the same in a browser (`app.js`) and in the plugin: a MIDI file or a take to start from; `build.mjs` makes it one file |
+| `plugins/practise-dpf/` | the plugin and the apps ([its README](../plugins/practise-dpf/README.md)): `core/PractiseCore.hpp` (the session, the library, the takes folders), `core/HeardNotes.hpp` (notes and breath in) |
+| `plugins/practise-dpf/page/main.mjs` | the shell for the page: your takes, the dialogs, the models, the band, keeping a practice as a take |
+| `plugins/practise-dpf/page/practice-model.mjs` | replies and gap fills from a score-line model |
+| `plugins/practise-dpf/page/practice-band.mjs` | the band under the relay |
 
 ## Not done yet, said plainly
 
-- **Nobody has played it yet**, in a host, in the app or in a browser. The tests drive it with a pretend
+- **Nobody has played it yet**, in a host, in the apps, on an iPad or in a browser. The tests drive it with a pretend
   audio clock; the timing against a real controller and a real host is untested.
 - **The practice sound is the page's own**, out of the computer's output, not through the host's mixer or
-  MIDI out, even with *Play through the host* on. The partner's notes don't go to the host yet.
+  MIDI out: the plugin's output is silent. The partner's notes don't go to the host yet.
 - **Nobody has heard the model's replies** with a real trained model: the tests use the learner's tiny
   test model, which proves the plumbing, not the music.
 - **Expression**: velocities and breath (CC2) are kept; bends and pressure aren't read yet.
@@ -176,12 +183,15 @@ The roll is always there. Two more views can be shown under it, each with its ow
   (the grid shows the relay in four bands instead), browser storage of the feel beside the vocabulary,
   and its Workspace bus. The band plays bar 4 at its default Funk feel, energy and Follow; no controls
   for them in Practise yet, and no band under the exchange itself.
-- **From Motifs Exchange, not brought in**: the backing trio, the pads, MIDI import of a call (the Take
-  Player opens takes and MIDI files already), the exchanges archive as JSON, turning a take into a Motifs
+- **From Motifs Exchange, not brought in**: the backing trio, the pads, MIDI import of a call as such (a MIDI
+  file or a take can be the line), the exchanges archive as JSON, turning a take into a Motifs
   Band profile (the band's own *Teach the band* takes a kept practice's MIDI), and the Workspace
-  SuiteBus link (the Take Player hears notes through its host instead). Its local Motifs model isn't
+  SuiteBus link (Practise hears notes through its host instead). Its local Motifs model isn't
   here: GloriArp's score-line model takes that place, when one is in the library.
 - The host's tempo isn't followed: the practice has its own tempo slider.
-- Lines from the library (GloriArp's kept lines) can be practised by opening them in the player first.
-- To try it in a browser, serve the repository's folder (not only docs/excerpts: the page reads
-  packages/upi) and open `docs/excerpts/lab.html`.
+- In a browser, there is no library: a take comes in as its MIDI file, and the score-line models aren't
+  offered (the chord scale answers).
+- The settings, the taught feel and a kept vocabulary are the plugin's state, so a project opens on its own
+  practice; a new project starts from this computer's last practice.
+- To try it in a browser, open it on the site (apps/practise/), or build it (`node apps/practise/build.mjs`)
+  and open `apps/practise/dist/index.html`.

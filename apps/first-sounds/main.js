@@ -322,7 +322,8 @@ stage.addEventListener("pointercancel", pointerEnd);
 
 /* Keyboard: everything the pointer does. */
 let spaceDown = false;
-stage.addEventListener("focus", () => { cursorShown = true; });
+// the keyboard cursor shows only when the sheet was reached by keyboard, not after a touch or click
+stage.addEventListener("focus", () => { try { cursorShown = stage.matches(":focus-visible"); } catch { cursorShown = false; } });
 stage.addEventListener("keydown", async (e) => {
   const step = e.shiftKey ? 3 : 1, dy = 1 / ROWS, dx = 0.04;
   const k = e.key;

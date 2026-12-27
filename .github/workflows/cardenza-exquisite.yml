@@ -1,0 +1,44 @@
+# Exquisite Fingerings' Cardenza firmware (firmware/cardenza-exquisite): built in ESP-IDF 5.3.5's container, as Clair's
+# firmware's own workflow does (firmware/cardenza-clair/.github/workflows/firmware.yml, which runs only from a
+# repository's root). Builds only: publishing to the 203 community is a step taken by hand (203cli publish).
+name: cardenza-exquisite
+on:
+  push:
+    paths: [ "firmware/cardenza-exquisite/**", "packages/learner/cpp/**", "apps/exquisite-fingerings/cpp/**",
+             "packages/clair/cpp/**", "firmware/shared/**",
+             "firmware/cardenza-clair/components/CardenzaHAL", ".github/workflows/cardenza-exquisite.yml" ]
+  pull_request:
+    paths: [ "firmware/cardenza-exquisite/**", "packages/learner/cpp/**", "apps/exquisite-fingerings/cpp/**",
+             "packages/clair/cpp/**", "firmware/shared/**",
+             "firmware/cardenza-clair/components/CardenzaHAL", ".github/workflows/cardenza-exquisite.yml" ]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  firmware:
+    runs-on: ubuntu-latest
+    container: espressif/idf:v5.3.5
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262   # v4
+        with:
+          persist-credentials: false
+      - name: CardenzaHAL (Clair's submodule, shared)
+        shell: bash
+        run: |
+          git config --global --add safe.directory '*'    # the container's user does not own the checkout
+          git submodule update --init --recursive firmware/cardenza-clair/components/CardenzaHAL
+      - name: Build
+        shell: bash
+        working-directory: firmware/cardenza-exquisite
+        run: |
+          . "$IDF_PATH/export.sh" > /dev/null
+          idf.py set-target esp32s3
+          idf.py build
+          idf.py size | tail -20
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02   # v4
+        with:
+          name: cardenza-exquisite
+          path: |
+            firmware/cardenza-exquisite/build/exquisite.bin
+            firmware/cardenza-exquisite/build/exquisite.elf

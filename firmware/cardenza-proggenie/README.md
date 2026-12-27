@@ -51,6 +51,12 @@ Voice leading: **strict** moves each voice the least from the chord before (Tymo
 USB MIDI: every chord and bass note goes out on channel 1; notes in play Clair. With an SD card, the settings, seed,
 tempo and sound are kept in `/sdcard/Apps/proggenie/Settings/app.cfg`.
 
+## USB audio
+
+The Cardenza is an audio device on the computer (CardenzaHAL's USB Audio 2.0, stereo 16-bit at 44.1 kHz). The
+computer records what the firmware plays, and only that; what the computer plays comes out of the speaker with it, at
+the computer's volume (`firmware/shared/UsbAudio.hpp`, called on every block).
+
 ## Build
 
 From this folder (`firmware/cardenza-proggenie` in mtilt-suite; the HAL is the submodule `components/CardenzaHAL`):

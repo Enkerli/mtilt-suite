@@ -15,7 +15,11 @@
  * second kind by register, keeping each voice on the note nearest its last.
  */
 
-/** Notes per track: [{ track, name, channel, notes: [{ t0, t1, midi, b0, b1 }] }] (seconds, tempo map followed; b0, b1 in quarter notes). */
+/**
+ * Notes per track: [{ track, name, channel, notes: [{ t0, t1, midi, b0, b1 }] }] (seconds, tempo map followed; b0, b1 in quarter notes).
+ * The array also carries the first time and key signatures, when the file has them:
+ * .meter { num, den, quarters } (quarters: the bar's length in quarter notes) and .key { sharps, minor }.
+ */
 export function readScoreMidi(bytes) {
   const b = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
   const u32 = (i) => ((b[i] << 24) | (b[i + 1] << 16) | (b[i + 2] << 8) | b[i + 3]) >>> 0;
@@ -25,6 +29,7 @@ export function readScoreMidi(bytes) {
   if (division & 0x8000) throw new Error("SMPTE time isn't read");
   const tempos = []; // [tick, µs per quarter]
   const raw = [];
+  let meter = null, key = null;
   let p = 8 + u32(4);
   for (let n = 0; n < ntracks && p < b.length; n++) {
     if (String.fromCharCode(...b.subarray(p, p + 4)) !== "MTrk") throw new Error("bad track");
@@ -39,6 +44,8 @@ export function readScoreMidi(bytes) {
       if (st === 0xff) {
         const type = b[i++], len = vlq();
         if (type === 0x51) tempos.push([tick, (b[i] << 16) | (b[i + 1] << 8) | b[i + 2]]);
+        if (type === 0x58 && len >= 2 && (!meter || tick < meter.tick)) meter = { tick, num: b[i], den: 2 ** b[i + 1] };
+        if (type === 0x59 && len >= 2 && (!key || tick < key.tick)) key = { tick, sharps: (b[i] << 24) >> 24, minor: b[i + 1] === 1 };
         if ((type === 0x03 || type === 0x04) && !name) name = new TextDecoder().decode(b.subarray(i, i + len));
         i += len; continue;
       }
@@ -75,6 +82,8 @@ export function readScoreMidi(bytes) {
     }
     if (notes.length) out.push({ track, name: name.replace(/\0/g, "").trim(), channel, notes: notes.sort((x, y) => x.t0 - y.t0 || x.midi - y.midi) });
   }
+  if (meter) out.meter = { num: meter.num, den: meter.den, quarters: (meter.num * 4) / meter.den };
+  if (key) out.key = { sharps: key.sharps, minor: key.minor };
   return out;
 }
 

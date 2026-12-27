@@ -351,6 +351,28 @@
       "page": "https://commons.wikimedia.org/wiki/File:Daisy_Bell_sung_by_Edward_M._Favor.ogg",
       "where": "mac",
       "note": "Solo voice with accompaniment, through an 1894 horn: a hard, noisy case for the mono tracker."
+    },
+    {
+      "id": "harmonized-cc0",
+      "title": "A harmonized corpus: 864 lines from the CC0 Mutopia pieces (113 single lines, 751 top lines), each with three functional and three contemporary chord versions and Consort's arrangements in four textures (3,456 MIDI files)",
+      "kind": "score",
+      "for": [
+        "consort:stress",
+        "harmonize:stress",
+        "trace:ensemble",
+        "vane:render",
+        "frankensax:render"
+      ],
+      "licence": "CC0-1.0",
+      "evidence": "Made here from mutopia-cc0 (every source piece CC0, evidence per piece in that item's mutopia.csv and repeated per line in index.json) by tools/harmonize-corpus.mjs on 2026-12-24. The chords and arrangements are the suite's own output.",
+      "file": "test-corpus/harmonized-cc0.tar.gz",
+      "fetch": {
+        "how": "archive",
+        "file": "test-corpus/harmonized-cc0.tar.gz",
+        "to": "build/harmonized-cc0"
+      },
+      "where": "here",
+      "made": "First 8 bars of each line. Chords from packages/harmonize (functional for SATB, barbershop and counterlines; contemporary for sax soli). Arrangements from packages/consort-engine fixtures, the line moved by octaves into the lead's range and any note still outside folded in (counted per texture). MIDI files carry the chords as markers and CC2 breath, ready for Vane or Frankensax. WindCore renders are not stored: make them with the test (docs/STRESS_TESTS.md)."
     }
   ],
   "leftOut": [

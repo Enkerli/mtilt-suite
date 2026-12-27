@@ -16,6 +16,7 @@ var PAGES = {
   "history":         "ProgGenie — History & Roadmap",
   "big-bets":        "Arranging, Tuning and a Warm Room",
   "platforms":       "Where Each Tool Runs",
+  "licences":        "Licences",
   "library-guide":   "The Shared Library",
   "roadmap":         "Roadmap, Wishlist and Backlog",
   "personas":        "Who It's For: Six Personas",
@@ -23,6 +24,7 @@ var PAGES = {
   "mtilt-model":     "The MTILT Model: a Plan",
   "arranging-examples": "Arrangements from Lead Sheets",
   "harmonize":       "Chords for a Melody",
+  "practise":        "Practise: a Practice Partner",
   "small-local-model": "A Small Local Model for the Suite",
   "twirl-guide":     "Twirl — Guide",
   "twirl-guide-fr":  "Twirl — Guide (français)"

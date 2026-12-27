@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Practise · MTILT Suite</title>
+<!--
+  Practise (a working name): a practice partner. This page runs in a browser (app.js: Web MIDI and MIDI files)
+  and, built into one file, in the plugin and the app (plugins/practise-dpf/WebUI/build.mjs: the shell, the
+  library's takes and models). The panel itself is docs/excerpts/practice-panel.mjs; the player's styles give
+  it its colours, and the player's script its grid views and its MIDI file reader. The build scripts put what the
+  links and scripts below point at into the page itself. Dedicated to the public domain (CC0 1.0), like the rest
+  of the MTILT Suite.
+-->
+<link rel="stylesheet" href="../../docs/excerpts/player.css">
+<link rel="icon" type="image/svg+xml" href="../../packages/ui/icons/practise.svg">
+<style>
+body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--sans); }
+.lab { max-width: 980px; margin: 0 auto; padding: 16px 16px 24px; }
+.lab h1 { font-family: var(--sans); font-size: 26px; margin: 4px 0 4px; display: flex; align-items: center; gap: 10px; }
+.lab h1 img { width: 34px; height: 34px; }
+.lab p { color: var(--ink2); margin: 0 0 12px; }
+.lab h2 { font-family: var(--sans); font-size: 19px; margin: 18px 0 4px; }
+.lab button { font: 600 14px var(--sans); border-radius: 999px; padding: 8px 16px; border: 1px solid var(--border-strong); background: var(--bg); color: var(--ink); cursor: pointer; min-height: 40px; }
+.lab button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
+.lab select { font: inherit; min-height: 36px; padding: 4px 8px; border-radius: 8px; border: 1px solid var(--border-strong); background: var(--bg); color: var(--ink); }
+.lab-hint { font-size: 13px; color: var(--muted); }
+.lab-hint code { font-family: var(--mono); font-size: 12px; }
+.lab .lab-chip { min-height: 32px; padding: 4px 12px; font-size: 13px; font-weight: 500; }
+.lab .lab-chip[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
+.lab [hidden] { display: none !important; }
+.lab :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.from { background: var(--raised); border: 1px solid var(--border); border-radius: 12px; padding: 10px 14px; margin: 12px 0 0; }
+.from .row { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin: 6px 0; }
+.from h2 { margin-top: 2px; font-size: 17px; }
+.from-list { list-style: none; margin: 6px 0 0; padding: 0; max-height: 260px; overflow: auto; border-top: 1px solid var(--border); }
+.from-list li { border-bottom: 1px solid var(--border); }
+.from-list button { all: unset; box-sizing: border-box; display: block; width: 100%; padding: 8px 6px; cursor: pointer; border-radius: 6px; }
+.from-list button:hover, .from-list button[aria-current="true"] { background: var(--sunken); }
+.from-list button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.from-list b { display: block; color: var(--ink); font-weight: 600; }
+.from-list span { color: var(--muted); font-size: 13px; }
+</style>
+</head>
+<body>
+<div class="lab">
+  <h1><img src="../../packages/ui/icons/practise.svg" alt="" id="pr-icon">Practise</h1>
+  <p>Play a line, a bass line, comping or a groove along with it, or trade phrases with a partner that answers what you play. Nothing is scored: what you play is kept as you played it, and the line can follow you.</p>
+  <section class="from" aria-labelledby="from-h">
+    <h2 id="from-h">Start from your own music</h2>
+    <p class="lab-hint" id="from-why">The starters and a chart you write are in the panel below. To practise something of your own, open a MIDI file (its first four bars, its chords from markers, a chord channel or the notes).</p>
+    <div class="row">
+      <button type="button" id="from-file">Open a MIDI file…</button>
+      <input id="from-input" type="file" accept=".mid,.midi,audio/midi" hidden>
+      <button type="button" id="from-look" hidden>Choose one of your takes…</button>
+    </div>
+    <p class="lab-hint" id="from-say" role="status"></p>
+    <ul class="from-list" id="from-list" aria-label="Your takes with notes" hidden></ul>
+  </section>
+  <div id="practice-box"></div>
+</div>
+<script src="../../docs/excerpts/chords.js"></script>
+<script src="../../docs/excerpts/player.js"></script>
+<script type="module" src="app.js"></script>
+</body>
+</html>
