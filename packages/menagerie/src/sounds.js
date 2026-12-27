@@ -11,6 +11,7 @@
  */
 import { ENGINES, getEngine } from "./engines/index.js";
 import { playFor } from "./play.js";
+import { makePreset } from "./preset.js";
 
 export const SOUND_KINDS = ["Keys", "Bass", "Lead", "Pad", "Brass", "Wind", "Voice", "Pluck", "Bell", "Mallet", "Organ", "Texture"];
 
@@ -81,3 +82,45 @@ export function builtinSounds() {
 
 /** The sound the first visit opens on: a warm electric piano that answers touch and needs no breath controller. */
 export const FIRST_SOUND = { engine: "clair", preset: "Clearwater" };
+
+// ── Families: how the Sounds browser groups them ──────────────────────────────
+
+/**
+ * The families the Sounds browser shows, in order: the musicker's own kept sounds first, then Clair's sounds and
+ * Fieldwork studies as families of their own (Clair is the suite's electric piano; a study is a sound learned from
+ * a recording), then the kinds (keys, bass, lead…).
+ */
+export const FAMILIES = ["Yours", "Clair", "Fieldwork studies", ...SOUND_KINDS];
+
+/** A sound's family: { engine, kind, kept } as the page lists sounds. A kept study stays with the studies. */
+export function familyOf(s) {
+  if (s.engine === "study") return "Fieldwork studies";
+  if (s.kept) return "Yours";
+  if (s.engine === "clair") return "Clair";
+  return SOUND_KINDS.includes(s.kind) ? s.kind : "Texture";
+}
+
+/**
+ * A Fieldwork study (packages/fieldwork: format fieldwork-study, as a file or a library item) as a sound on
+ * Menagerie's study engine: the study rides along as the preset's asset, its six controls are the preset's
+ * settings, its sources and route are the study's. Throws, with words a musicker can read, when it can't play.
+ */
+export function studyPreset(x, { id } = {}) {
+  const s = x?.envelope === "enkerli-library-item" ? x.payload : x;
+  if (!s || s.format !== "fieldwork-study") throw new Error("it isn't a Fieldwork study");
+  if (!Array.isArray(s.zones) || !s.zones.length) throw new Error("the study has no notes to play from");
+  const seen = new Set(), sources = [];
+  for (const f of s.learnedFrom ?? []) {
+    const name = f.title ?? f.id ?? "recording", key = `${f.id ?? ""}|${name}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    sources.push({ name, licence: f.licence ?? s.licence ?? "NOASSERTION", route: f.route ?? (s.route === "open" ? "open" : "private"), ...(f.id ? { evidence: `Fieldwork catalogue entry ${f.id}` } : {}) });
+  }
+  const controls = s.controls ?? {};
+  return makePreset({
+    engine: "study", name: s.name ?? "Fieldwork study", ...(id ? { id } : {}),
+    params: Object.fromEntries(Object.entries(controls).filter(([, v]) => Number.isFinite(v))),
+    sources, route: s.route === "open" ? "open" : "private",
+    assets: { study: s }, lineage: { op: "studied", parents: [] },
+  });
+}

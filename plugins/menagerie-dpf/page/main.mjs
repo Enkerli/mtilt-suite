@@ -6,6 +6,8 @@ import { startPage } from "../../../apps/menagerie/page.mjs";
 import { createShell, b64ToBytes, workletMessages, unwirePreset, libraryFileName } from "./shell.mjs";
 
 const bridge = (window.__ENKERLI__ ??= {});
+// the frame (packages/ui/components/plugin-frame.js) reads this: no links to other pages here, handoffs save files
+window.__ENKERLI_SHELL__ = true;
 const shell = createShell(bridge);
 
 let onFile = null;
@@ -43,8 +45,9 @@ const page = startPage({
   // kept sounds go to the suite library folder, where every piece of the suite finds them
   library: {
     async list() {
-      const r = await shell.ask("enkerliLibraryList", { kinds: ["preset", "patch"], formats: ["menagerie-preset"] }, "enkerliLibrary");
-      return (r.items || []).map((i) => ({ id: i.id, title: i.title, facets: i.facets || {}, file: i.file }));
+      // Menagerie's own sounds, and Fieldwork's studies, which play as study sounds
+      const r = await shell.ask("enkerliLibraryList", { kinds: ["preset", "patch"], formats: ["menagerie-preset", "fieldwork-study"] }, "enkerliLibrary");
+      return (r.items || []).map((i) => ({ id: i.id, title: i.title, facets: i.facets || {}, format: i.format, file: i.file }));
     },
     async load(entry) {
       const r = await shell.ask("enkerliLibraryLoad", { file: entry.file }, "enkerliLibraryItem", (m) => m.file === entry.file);
@@ -64,7 +67,7 @@ window.__MENAGERIE_PAGE__ = page;
 
 // Downloads are save dialogs here.
 const saveButton = document.getElementById("save");
-if (saveButton) saveButton.textContent = "Save as a file…";
+if (saveButton) saveButton.textContent = "Export sound file…";
 
 // The session: what the host kept with its project. The sound is already playing it; the page shows it.
 // The page asks first and starts its sound after, so what it sends on starting is the session's own preset.

@@ -1166,6 +1166,11 @@ select.es-control option { background: var(--es-bg-raised); color: var(--es-fg);
 .pb-row.active { border-color: var(--es-border-strong); background: var(--es-bg-raised); }
 .pb-list:focus-visible .pb-row.active { outline: var(--es-focus-ring); outline-offset: -2px; }
 .pb-row.cur { border-color: var(--es-accent); }
+.pb-grp { display: block; }
+.pb-grp + .pb-grp { margin-top: 6px; }
+.pb-ghead { position: sticky; top: -4px; z-index: 1; padding: 6px 10px 4px; background: var(--es-bg); font-size: 10px; letter-spacing: 0.13em;
+  text-transform: uppercase; font-weight: 700; color: var(--es-fg-muted); border-bottom: 1px solid var(--es-border); }
+.pb-sub { list-style: none; margin: 0; padding: 0; }
 .pb-name { font-weight: 500; font-size: var(--es-text-md); overflow-wrap: anywhere; }
 .pb-name mark { background: color-mix(in srgb, var(--es-dim-bend) 32%, transparent); color: inherit; border-radius: 3px; }
 .pb-fav, .pb-stars, .pb-r.on, .pb-star.on { color: var(--es-dim-bend); }
