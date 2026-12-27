@@ -51,6 +51,7 @@ function addStyles() {
 .pr label { font-size: 13px; color: var(--ink2); display: inline-flex; gap: 6px; align-items: center; }
 .pr input[type=range] { width: 140px; accent-color: var(--accent); }
 .pr input[type=checkbox], .pr input[type=radio] { width: 18px; height: 18px; accent-color: var(--accent); }
+.pr input[type=number] { font: inherit; width: 5.5ch; min-height: 36px; padding: 4px 8px; border-radius: 8px; border: 1px solid var(--border-strong); background: var(--bg); color: var(--ink); }
 .pr input[type=text] { font: inherit; min-height: 36px; padding: 4px 10px; border-radius: 8px; border: 1px solid var(--border-strong); background: var(--bg); color: var(--ink); }
 .pr output { font: 600 14px var(--mono); color: var(--ink); min-width: 3.5ch; }
 .pr-iso, .pr-staff { width: 100%; display: block; margin-top: 8px; border-radius: 10px; background: var(--vp-plot); border: 1px solid var(--border); }
@@ -63,7 +64,8 @@ function addStyles() {
 .pr-hearing p { margin: 0; flex: 1 1 260px; }
 .pr-lean { display: inline-grid; grid-template-columns: auto 140px auto; gap: 6px; align-items: center; font-size: 12px; color: var(--muted); }
 .pr details { margin-top: 8px; border-top: 1px solid var(--border); padding-top: 6px; }
-.pr summary { cursor: pointer; font: 600 14px var(--sans); color: var(--ink); }
+.pr summary { cursor: pointer; font: 600 14px var(--sans); color: var(--ink); min-height: 32px; padding: 6px 0; box-sizing: border-box; }
+.pr summary:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
 .pr .pr-key { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--muted); }
 .pr .pr-sw { display: inline-block; width: 18px; height: 10px; border-radius: 3px; }
 .pr .lab-chip { min-height: 32px; padding: 4px 12px; font-size: 13px; font-weight: 500; }
@@ -126,8 +128,11 @@ export function mountPractice(root, { getTake = () => null, takeLabel = "The tak
     role: "lead", chart: "Dm7 | G7 | Cmaj7 | A7", rhythm: "", replyWith: "scale",
     showGrid: false, gridLayout: "exquis", gridPlace: "side", gridScale: true, showStaff: false, keyboard: false,
     relaySolo: "bass", relayShift: false, relayFill: false, relayBorrow: false, relayBed: false, relayBand: true, keepVocabulary: false,
-    announceTurns: true, speakTurns: false, ...read("tp-practice", {}),
+    announceTurns: true, speakTurns: true, speakChosen: false, sections: {}, ...read("tp-practice", {}),
   };
+  // Turns are spoken aloud by default (Alex, 2026-12-27). Settings kept before then hold speakTurns: false only
+  // because that was the default; it stays off only for a musicker who turned it off themselves.
+  if (!settings.speakChosen) settings.speakTurns = true;
   if (!STEPS.some(([v]) => v === settings.step)) settings.step = "0.5";
   const keep = () => write("tp-practice", settings);
   let feel = (() => { try { return loadFeel(read("tp-practice-feel", emptyFeel())); } catch { return emptyFeel(); } })();
@@ -181,16 +186,21 @@ export function mountPractice(root, { getTake = () => null, takeLabel = "The tak
   $.pulse = el("span", { class: "pr-pulse", id: id("pulse"), "aria-hidden": "true" });
   $.turn = el("div", { class: "pr-turn", id: id("turn"), "data-phase": "ready" }, $.pulse, $.turnText);
   $.turnSay = el("p", { class: "pr-sr", id: id("turn-say"), "aria-live": "assertive" });
+  // Spoken turns: the computer's voice (speechSynthesis) says Listen, Your turn or Reply as the turn changes.
+  // Where there is no voice (some plugin windows), the turn goes to the screen reader instead, and the note says so.
+  $.speakNote = el("p", { class: "lab-hint", id: id("speak-note") });
   $.local = el("p", { class: "lab-hint pr-local", id: id("local"), hidden: true,
     text: "Local preview · own tempo: the sound comes from this window, not from the host's track, and the tempo is its own, not the host's." });
   $.keysHint = el("div", { class: "pr-keys-hint", id: id("keys-hint"), hidden: true },
     el("span", { text: "No instrument has sent a note yet." }), button("use-keys", "Play with the computer keyboard"));
   $.keysHelp = el("p", { class: "lab-hint", id: id("keys-help"), hidden: true,
     text: "Computer keyboard: A to K play, W E T Y U are the black keys, Z and X change the octave, Shift accents." });
-  // The bars of an imported take that make the line: four at a time, moved along the take.
+  // The bars of an imported take that make the line: up to four, from the bar the musicker types (bounded by the
+  // take's bars). Earlier and Later step four bars at a time and change the same field.
+  $.fromBar = el("input", { type: "number", id: id("from-bar"), min: "1", max: "1", step: "1", value: "1", inputmode: "numeric", "aria-describedby": id("window-text") });
   $.windowText = el("span", { id: id("window-text") });
   $.window = el("div", { class: "row pr-window", id: id("window"), role: "group", "aria-label": "Which bars of the take", hidden: true },
-    $.windowText, button("bars-back", "‹ Earlier bars"), button("bars-on", "Later bars ›"), button("bars-hear", "Hear these bars"));
+    $.fromBarLabel = el("label", {}, "From bar", $.fromBar), $.windowText, button("bars-back", "‹ Earlier bars"), button("bars-on", "Later bars ›"), button("bars-hear", "Hear these bars"));
   $.addList = el("ul", { class: "pr-adds", id: id("add-list"), "aria-label": "My additions, by bar, beat and pitch" });
   $.addEmpty = el("p", { class: "lab-hint", id: id("add-empty"), text: "Notes you play that aren't in the line are listed here after each time round, to hear and add one by one." });
   const choice = (input, title, line) => el("label", { class: "pr-choice" }, input, el("span", {}, el("b", { text: title }), el("span", { text: line })));
@@ -209,16 +219,19 @@ export function mountPractice(root, { getTake = () => null, takeLabel = "The tak
           el("label", {}, "Chords", text("chart", settings.chart, "Dm7 | G7 | Cmaj7 | A7", "Chords")),
           el("label", {}, "Rhythm", text("rhythm", settings.rhythm, "E(3,8)", "Rhythm, as a Serpe pattern")), button("write-call", "Write the call")))),
     $.transport = el("div", { class: "pr-transport", id: id("transport") }, $.start, $.turn,
-      el("label", {}, "Tempo", $.bpm, $.bpmOut), check("click", "Click", settings.click)),
+      el("label", {}, "Tempo", $.bpm, $.bpmOut), check("click", "Click", settings.click),
+      check("speakTurns", "Say each turn aloud", settings.speakTurns)),
     $.turnSay, $.local, $.keysHint,
     el("div", { class: "row" }, $.input, check("keyboard", "Computer keyboard too", settings.keyboard, "Off: only MIDI is heard. On: A to K play, with W E T Y U for the black keys, Z and X for the octave, Shift for an accent")),
     $.keysHelp,
-    el("div", { class: "row", id: id("along-opts") }, check("hearLine", "Hear the line as I play", settings.hearLine), check("follow", "Let the line follow my changes", settings.follow)),
-    el("div", { id: id("ex-opts"), class: "row" },
-      select("phraseBars", "Phrase", [["0", "the whole line"], ["1", "1 bar"], ["2", "2 bars"]], settings.phraseBars),
-      check("iStart", "I'll start", settings.iStart), check("keepTrading", "Keep trading", settings.keepTrading),
-      select("replyWith", "Reply with", [["scale", "the chord scale"]], "scale"),
-      el("span", { class: "pr-lean" }, el("span", { text: "Echo" }), $.lean, el("span", { text: "Wander" }))),
+    // The settings of the way of playing chosen, in a section of their own (open until closed), like the rest.
+    el("details", { id: id("mode-set"), open: true }, $.modeSum = el("summary", { text: "Play-along settings" }),
+      el("div", { class: "row", id: id("along-opts") }, check("hearLine", "Hear the line as I play", settings.hearLine), check("follow", "Let the line follow my changes", settings.follow)),
+      el("div", { id: id("ex-opts"), class: "row" },
+        select("phraseBars", "Phrase", [["0", "the whole line"], ["1", "1 bar"], ["2", "2 bars"]], settings.phraseBars),
+        check("iStart", "I'll start", settings.iStart), check("keepTrading", "Keep trading", settings.keepTrading),
+        select("replyWith", "Reply with", [["scale", "the chord scale"]], "scale"),
+        el("span", { class: "pr-lean" }, el("span", { text: "Echo" }), $.lean, el("span", { text: "Wander" })))),
     $.views = el("div", { class: "pr-views", id: id("views") }, $.grid, $.iso),
     el("div", { class: "row", "aria-hidden": "true" },
       el("span", { class: "pr-key" }, el("span", { class: "pr-sw", style: "background: var(--vp-note)" }), "the line, or the call"),
@@ -271,17 +284,27 @@ export function mountPractice(root, { getTake = () => null, takeLabel = "The tak
       el("div", { class: "row" }, el("label", {}, "If your notes sit late or early on the grid, move this", $.offset, $.offsetOut),
         check("hearMine", "Sound the notes I play here (off when your instrument makes its own sound)", settings.hearMine)),
       el("div", { class: "row" },
-        check("announceTurns", "Announce each turn to a screen reader", settings.announceTurns, "Says Listen, Your turn or Reply once, when the turn changes"),
-        check("speakTurns", "Speak each turn aloud", settings.speakTurns, "The computer's voice says the turn as it changes, over the music"))),
+        check("announceTurns", "Announce each turn to a screen reader", settings.announceTurns, "Says Listen, Your turn or Reply once, when the turn changes")),
+      $.speakNote),
   );
   root.append(panel);
   $.source.setAttribute("aria-labelledby", id("from-h"));
+  // The two ways a turn is told are switches, each described by the note on the voice.
+  for (const k of ["speakTurns", "announceTurns"]) { $[k].setAttribute("role", "switch"); $[k].setAttribute("aria-describedby", id("speak-note")); }
   if (startExtras) panel.querySelector(`#${id("from-row")}`).after(...[].concat(startExtras));
+  // The settings come in collapsible sections (<details>, opened and closed from the keyboard with Enter or
+  // Space on the heading); each stays open or closed as the musicker left it.
+  if (!settings.sections || typeof settings.sections !== "object") settings.sections = {};
+  for (const d of panel.querySelectorAll("details[id]")) {
+    const k = d.id.slice(3);
+    if (typeof settings.sections[k] === "boolean") d.open = settings.sections[k];
+    d.addEventListener("toggle", () => { if (settings.sections[k] !== d.open) { settings.sections[k] = d.open; keep(); } });
+  }
 
   // ── State ──
   let line = null, start = null;
   const undo = [];
-  let history = [], playedPasses = [], lastRound = null;   // along: comparisons, oldest first, and the pass just ended
+  let history = [], playedPasses = [], lastRound = null;   // along: comparisons, oldest first; the pass (or the trading turn) just ended
   let session = [];                                       // every pass or exchange, for keeping: { at, line, you, partner, cc }
   let ctx = null, master = null, t0 = 0, timer = null, until = 0, running = false, countIn = 0;
   const open = new Map();                                 // notes held now: pitch → { start (absolute beats), vel }
@@ -319,8 +342,8 @@ export function mountPractice(root, { getTake = () => null, takeLabel = "The tak
       const drums = midi.notes.every((n) => n.ch === 9);
       const shape = { bpm: midi.bpm, beatsPerBar: midi.meter?.numerator || 4, part: midi.parts?.length ? 0 : null };
       takeTotal = takeBarCount(midi.notes, shape);
-      takeFrom = Math.max(0, Math.min(takeFrom, takeTotal - 4));
-      const l = lineFromTake(midi.notes, { ...shape, bars: 4, chordSpans: lane?.spans || [], drums, title: t.title || "The take", fromBar: takeFrom });
+      takeFrom = Math.max(0, Math.min(takeFrom, takeTotal - 1));
+      const l = lineFromTake(midi.notes, { ...shape, bars: windowBars(), chordSpans: lane?.spans || [], drums, title: t.title || "The take", fromBar: takeFrom });
       if (midi.bpm > 0) setTempo(Math.round(midi.bpm));
       setLine(l || starterLine("melody"));
     } else if (settings.source === "written") {
@@ -507,10 +530,33 @@ export function mountPractice(root, { getTake = () => null, takeLabel = "The tak
     turnKey = t.key;
     if (!everRan && t.phase === "ready") return;   // nothing to announce when nothing has started
     const words = t.phase === "ready" ? "Stopped" : t.text;
-    if (settings.announceTurns) { $.turnSay.textContent = ""; $.turnSay.textContent = words; }
-    if (settings.speakTurns && globalThis.speechSynthesis && globalThis.SpeechSynthesisUtterance) {
-      try { speechSynthesis.cancel(); speechSynthesis.speak(new SpeechSynthesisUtterance(WORD[t.phase] === "Ready" ? "Stopped" : WORD[t.phase])); } catch { /* no voice here */ }
-    }
+    const aloud = settings.speakTurns && speak(t.phase === "ready" ? "Stopped" : WORD[t.phase]);
+    // With no voice to speak with, a turn meant to be said aloud goes to the screen reader instead.
+    if (settings.announceTurns || (settings.speakTurns && !aloud)) { $.turnSay.textContent = ""; $.turnSay.textContent = words; }
+  }
+  // ── The computer's voice, where the page has one ──
+  let voiceGone = false;                                  // the voice failed once (no synthesis in this window)
+  const hasVoice = () => !voiceGone && !!(globalThis.speechSynthesis && globalThis.SpeechSynthesisUtterance);
+  /** Says a turn's word aloud, over the music, cutting off the last one. False when there is no voice here. */
+  function speak(words) {
+    if (!hasVoice()) return false;
+    try {
+      const u = new SpeechSynthesisUtterance(words);
+      u.lang = document.documentElement.lang || "en";
+      u.rate = 1.1;
+      u.onerror = (e) => { if (["synthesis-unavailable", "synthesis-failed", "audio-hardware", "not-allowed"].includes(e?.error)) { voiceGone = true; showVoice(); } };
+      speechSynthesis.cancel();
+      speechSynthesis.speak(u);
+      return true;
+    } catch { voiceGone = true; showVoice(); return false; }
+  }
+  /** The note under the turn switches: what saying a turn aloud does here, or that this window has no voice. */
+  function showVoice() {
+    const text = hasVoice()
+      ? "Said aloud: the computer's voice says Listen, Your turn or Reply as the turn changes, over the music. Announced: a screen reader says the same words, with the bar."
+      : "This window has no voice to speak with, so each turn goes to a screen reader instead, and shows beside Start.";
+    $.speakNote.textContent = text;
+    $.speakTurns.parentElement.title = text;
   }
 
   // Along: the line loops; each pass is looked at when it ends.
@@ -561,6 +607,11 @@ export function mountPractice(root, { getTake = () => null, takeLabel = "The tak
     const cc = ccNow.filter((c) => c.start >= base - 0.2 && c.start < base + P).map((c) => ({ ...c, start: Math.max(0, c.start - base) }));
     const heardCall = call;
     lastTake = raw; lastCc = cc;
+    // My additions, trading too: the notes of your turn that aren't in the line's phrase (the line, not the call
+    // just heard, which may be a reply), to hear and add to the line one by one.
+    const placed = guides(raw);
+    lastRound = { notes: placed, cmp: comparePass({ ...line, notes: phraseOf(line), bars: P / line.beatsPerBar }, placed) };
+    addFocus = -1;
     const r = replyFor(raw, heardCall, exchangeSeed + k);
     firstReply = r; reply = r;
     exchanges.push({ call: heardCall.map((n) => ({ ...n })), take: raw, cc, first: r, reply: r, seed: exchangeSeed + k });
@@ -728,7 +779,8 @@ export function mountPractice(root, { getTake = () => null, takeLabel = "The tak
       const live = running && segNow >= 0 && segment(segNow) === "turn"
         ? heardNow.filter((n) => n.start >= base - 0.2).map((n) => ({ ...n, start: n.start - base })) : null;
       const callShown = running && segNow >= 0 && segment(segNow) === "reply" && exchanges.length ? exchanges.at(-1).call : call;
-      return { beats: P, ref: callShown, mine: live ?? lastTake ?? [], partner: running && segNow >= 0 && segment(segNow) === "turn" ? [] : reply, extras: new Set(), marks: [], live: [] };
+      return { beats: P, ref: callShown, mine: live ?? lastTake ?? [], partner: running && segNow >= 0 && segment(segNow) === "turn" ? [] : reply,
+        extras: live ? new Set() : new Set((lastRound?.cmp?.extras || []).map((e) => e.played)), marks: [], live: [] };
     }
     return { beats: L(), ref: line.notes, mine: lastRound?.notes || [], partner: [], extras: new Set((lastRound?.cmp?.extras || []).map((e) => e.played)), marks: lastRound?.cmp?.marks || [],
       live: running && segNow >= 0 ? heardNow.filter((n) => n.start >= segNow * L() - 0.2).map((n) => ({ ...n, start: n.start - segNow * L() })) : [] };
@@ -793,7 +845,7 @@ export function mountPractice(root, { getTake = () => null, takeLabel = "The tak
     });
     for (const n of s.live) box(n, C.mine, "fill", 0.45);
     // the addition in focus in My additions, ringed on the roll
-    const af = settings.mode === "along" && addFocus >= 0 && lastRound ? lastRound.notes[lastRound.cmp.extras[addFocus]?.played] : null;
+    const afAt = addFocus >= 0 && lastRound ? lastRound.cmp.extras[addFocus]?.played : null, af = s.extras.has(afAt) ? s.mine[afAt] : null;
     if (af) { g.setLineDash([4, 3]); box({ ...af, start: af.start - 0.08, len: af.len + 0.16 }, C.accent, "stroke"); g.setLineDash([]); }
     // The hearing in view: its notes ringed; the hint's note where it has been arriving.
     const h = !$.hearingBox.hidden ? heard[hearingAt] : null;
@@ -1040,14 +1092,15 @@ export function mountPractice(root, { getTake = () => null, takeLabel = "The tak
   $.grid.addEventListener("click", (e) => {
     if (!hit) return;
     const r = $.grid.getBoundingClientRect(), px = e.clientX - r.left, py = e.clientY - r.top;
-    if (settings.mode === "along" && lastRound) {
+    if (lastRound && hit.s.extras.size) {
       for (const xr of lastRound.cmp.extras) {
-        const n = lastRound.notes[xr.played], x0 = hit.x(n.start), x1 = Math.max(x0 + 10, hit.x(n.start + n.len)), y0 = hit.y(n.pitch);
+        // where it is drawn (trading: as played), and what is kept (as the guides heard it, as in the list)
+        const n = lastRound.notes[xr.played], d = hit.s.mine[xr.played] || n, x0 = hit.x(d.start), x1 = Math.max(x0 + 10, hit.x(d.start + d.len)), y0 = hit.y(d.pitch);
         if (px >= x0 - 4 && px <= x1 + 2 && py >= y0 - 2 && py <= y0 + hit.rh + 2) {
+          lastRound.cmp.extras = lastRound.cmp.extras.filter((y) => y !== xr);   // first, so the list follows
+          addFocus = -1;
           change(keepNote(line, n));
           $.say.textContent = `Kept your ${nameOf(n.pitch, kind())} on ${placeOf(n.start, line.beatsPerBar)} in the line.`;
-          lastRound.cmp.extras = lastRound.cmp.extras.filter((y) => y !== xr);
-          draw();
           return;
         }
       }
@@ -1073,14 +1126,17 @@ export function mountPractice(root, { getTake = () => null, takeLabel = "The tak
     // what belongs to the other way of playing is out of sight, not just greyed
     root.querySelector(`#${id("ex-opts")}`).hidden = !ex;
     root.querySelector(`#${id("along-opts")}`).hidden = ex;
-    root.querySelector(`#${id("adds")}`).hidden = ex;
+    $.modeSum.textContent = ex ? "Trading settings" : "Play-along settings";
+    $.addEmpty.textContent = ex
+      ? "Notes you play in your turn that aren't in the line are listed here after each turn, to hear and add one by one."
+      : "Notes you play that aren't in the line are listed here after each time round, to hear and add one by one.";
     $.local.hidden = !shell || running;
     showKeys();
     showWindow();
     showAdds();
     if (!running) showTurn();
     $.step.disabled = $.strength.disabled = $.pocket.disabled = !settings.beat;
-    $["keep-mine"].disabled = ex || !lastRound?.cmp?.extras?.length;
+    $["keep-mine"].disabled = !lastRound?.cmp?.extras?.length;
     $.undo.disabled = !undo.length;
     $.reset.disabled = line === start;
     $.keep.disabled = !session.length || running;
@@ -1111,27 +1167,34 @@ export function mountPractice(root, { getTake = () => null, takeLabel = "The tak
     $.keysHint.hidden = noteSeen || hostSeen || !!settings.keyboard;
     $.keysHelp.hidden = !settings.keyboard;
   }
-  /** Which bars of an imported take make the line, and the way to move along it. */
+  /** How many bars of the take the line holds: four, or fewer near the take's end. */
+  const windowBars = () => Math.max(1, Math.min(4, takeTotal - takeFrom));
+  const barsWord = (a, b) => (a === b ? `Bar ${a}` : `Bars ${a}–${b}`);
+  /** Which bars of an imported take make the line: the From bar field, and steps of four along the take. */
   function showWindow() {
     const on = settings.source === "take" && takeTotal > 0;
     $.window.hidden = !on;
     if (!on) return;
-    const last = Math.min(takeFrom + 4, takeTotal);
-    $.windowText.textContent = takeTotal <= 4 ? `The take's ${takeTotal} bar${takeTotal === 1 ? "" : "s"}` : `Bars ${takeFrom + 1}–${last} of ${takeTotal}`;
+    const last = takeFrom + windowBars();
+    $.fromBarLabel.hidden = takeTotal <= 1;
+    $.fromBar.max = String(takeTotal);
+    if (document.activeElement !== $.fromBar || Number($.fromBar.value) !== takeFrom + 1) $.fromBar.value = String(takeFrom + 1);
+    $.windowText.textContent = takeTotal <= 1 ? "The take's one bar" : `of ${takeTotal} · ${barsWord(takeFrom + 1, last).toLowerCase()} make the line`;
     $["bars-back"].hidden = $["bars-on"].hidden = takeTotal <= 4;
     $["bars-back"].disabled = takeFrom <= 0;
     $["bars-on"].disabled = takeFrom + 4 >= takeTotal;
   }
+  /** Starts the line at bar `to` + 1 of the take (bounded by its bars); says which bars are the line now. */
   function moveWindow(to) {
-    const next = Math.max(0, Math.min(to, takeTotal - 4));
-    if (next === takeFrom) return;
+    const next = Math.max(0, Math.min(Math.round(Number(to)) || 0, takeTotal - 1));
+    if (next === takeFrom) { showWindow(); return; }
     takeFrom = next;
     end();
     loadLine();
-    $.say.textContent = `Bars ${takeFrom + 1} to ${Math.min(takeFrom + 4, takeTotal)} of ${getTake()?.title || "the take"} are the line now.`;
+    $.say.textContent = `${barsWord(takeFrom + 1, takeFrom + windowBars())} of ${getTake()?.title || "the take"} ${windowBars() === 1 ? "is" : "are"} the line now.`;
   }
-  /** My additions: the notes of my own from the last time round (along), by bar, beat and pitch, kept one by one. */
-  function additions() { return settings.mode === "along" && lastRound ? lastRound.cmp.extras.map((xr) => ({ xr, n: lastRound.notes[xr.played] })).filter((a) => a.n) : []; }
+  /** My additions: the notes of my own from the last time round (along) or the last turn (trading), by bar, beat and pitch, kept one by one. */
+  function additions() { return lastRound ? lastRound.cmp.extras.map((xr) => ({ xr, n: lastRound.notes[xr.played] })).filter((a) => a.n) : []; }
   function addOne(k) {
     const a = additions()[k];
     if (!a) return;
@@ -1168,10 +1231,14 @@ export function mountPractice(root, { getTake = () => null, takeLabel = "The tak
   const on = (k, f, ev = "change") => $[k].addEventListener(ev, f);
   $.start.addEventListener("click", () => (running ? end() : begin()));
   $["use-keys"].addEventListener("click", () => { settings.keyboard = true; $.keyboard.checked = true; keep(); showInputs(); refresh(); $.start.focus(); });
+  // The field takes effect once the number is in (Enter, or leaving the field), not at each digit typed.
+  $.fromBar.addEventListener("change", () => moveWindow(Number($.fromBar.value) - 1));
+  $.fromBar.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); moveWindow(Number($.fromBar.value) - 1); } });
   $["bars-back"].addEventListener("click", () => moveWindow(takeFrom - 4));
   $["bars-on"].addEventListener("click", () => moveWindow(takeFrom + 4));
   $["bars-hear"].addEventListener("click", () => audition(line.notes, "line"));
-  for (const k of ["announceTurns", "speakTurns"]) on(k, () => { settings[k] = $[k].checked; keep(); });
+  on("announceTurns", () => { settings.announceTurns = $.announceTurns.checked; keep(); });
+  on("speakTurns", () => { settings.speakTurns = $.speakTurns.checked; settings.speakChosen = true; keep(); if (!settings.speakTurns) try { globalThis.speechSynthesis?.cancel(); } catch {} });
   on("source", () => { settings.source = $.source.value; keep(); end(); loadLine(); });
   on("bpm", () => {
     const b = ctx && running ? beatAt(ctx.currentTime) : 0;
@@ -1225,7 +1292,7 @@ export function mountPractice(root, { getTake = () => null, takeLabel = "The tak
   $["use-take"].addEventListener("click", () => {
     if (!lastTake?.length) return;
     change(asLine(lastTake, "Your take"));
-    call = phraseOf(line); reply = []; firstReply = [];
+    call = phraseOf(line); reply = []; firstReply = []; lastRound = null;   // the take is the line: nothing of it is an addition now
     $.say.textContent = "Your take is the line now, as you played it. Undo brings the call back.";
     refresh();
   });
@@ -1233,7 +1300,7 @@ export function mountPractice(root, { getTake = () => null, takeLabel = "The tak
     if (!reply.length) return;
     end();
     change(asLine(reply, "The reply"));
-    call = phraseOf(line);
+    call = phraseOf(line); lastRound = null;
     $.say.textContent = "The reply is the call now.";
     begin();
   });
@@ -1553,6 +1620,7 @@ export function mountPractice(root, { getTake = () => null, takeLabel = "The tak
   lookForModels();
 
   vocabReady = true;
+  showVoice();
   loadLine();
   showInputs();
   relayRefresh();
@@ -1566,12 +1634,12 @@ export function mountPractice(root, { getTake = () => null, takeLabel = "The tak
     },
     /** For tests: the line now, the panel's settings and what an exchange holds. */
     state: () => ({ line, settings: { ...settings }, running, rounds: session.length, call, reply, firstReply, lastTake, lastCc, heard, exchanges: exchanges.length, feel, lastRound, relay: relayShown, vocab, models: scoreModels.length,
-      turn: { phase: $.turn.dataset.phase, text: $.turnText.textContent }, takeWindow: { from: takeFrom, total: takeTotal }, additions: additions().map((a) => a.n) }),
+      turn: { phase: $.turn.dataset.phase, text: $.turnText.textContent }, takeWindow: { from: takeFrom, total: takeTotal, bars: windowBars() }, additions: additions().map((a) => a.n) }),
     /** The session as one MIDI file (the line or the calls, you, the replies), or null before anything was played. */
     sessionMidi,
     /** The facts the frame shows (title, bars, tempo, changed, input). */
     summary: () => summary(),
-    /** Moves the window of an imported take to start at bar `n` (from 1). */
+    /** Starts the line at bar `n` of an imported take (from 1), as the From bar field does. */
     takeBarsFrom(n) { moveWindow(Number(n) - 1); },
     /** Looks again for score-line models (after the library changed). */
     lookForModels,
@@ -1579,7 +1647,7 @@ export function mountPractice(root, { getTake = () => null, takeLabel = "The tak
     useTake({ fromBar = 1 } = {}) { settings.source = "take"; $.source.value = "take"; takeFrom = Math.max(0, fromBar - 1); keep(); end(); loadLine(); },
     /** Starts or stops, as the Start button does. */
     toggle() { $.start.click(); },
-    /** Focus the window's controls (to choose other bars of an imported take). */
-    focusBars() { $.window.querySelector("button:not([hidden]):not(:disabled)")?.focus(); },
+    /** Focus the From bar field (to choose other bars of an imported take). */
+    focusBars() { ($.fromBarLabel.hidden ? $["bars-hear"] : $.fromBar).focus(); },
   };
 }

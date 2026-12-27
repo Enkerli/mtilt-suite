@@ -1,5 +1,5 @@
 /*
- * Practice on DPF (a working name): a practice partner. A musicker plays a line, a bass line, a comping
+ * Practice on DPF: a practice partner. A musicker plays a line, a bass line, a comping
  * pattern or a groove at a tempo they set, along with it or trading phrases with a partner that answers
  * what they play (docs/PRACTICE.md). The partner, the clock and the sound are the page (page/, around
  * docs/excerpts/practice-panel.mjs); the native side (core/PracticeCore.hpp) hears the notes coming in

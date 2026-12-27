@@ -1,6 +1,6 @@
 # Practice (plugin and app)
 
-Practice (a working name) is a practice partner. A musicker plays a line, a bass line, a comping pattern or a
+Practice is a practice partner. A musicker plays a line, a bass line, a comping pattern or a
 groove at a tempo they set, along with it or trading phrases with a partner that answers what they play.
 Nothing is scored: what you play is kept as you played it, one quiet hint at most, and the line can follow you.
 The guide to the piece, with why it looks the way it does, is [docs/PRACTICE.md](../../docs/PRACTICE.md).

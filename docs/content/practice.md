@@ -30,24 +30,43 @@ same on the site, in the plugin and in the apps. It is a *study* piece, with a v
 - **Two big choices first**: *Play along* or *Trade phrases*. What belongs to the other way is out of
   sight: the trading controls (phrase length, *I'll start*, *Keep trading*, *Reply with*, *Echo* to
   *Wander*) only when trading; *Hear the line as I play* and *Let the line follow my changes* only when
-  playing along.
+  playing along. They sit in their own section, *Trading settings* or *Play-along settings*, open to begin
+  with.
+- **Settings in collapsible sections** (since 27 December 2026): every group of settings is a section that
+  opens and closes from its heading (a `<details>` and its `<summary>`: Enter or Space from the keyboard),
+  never tabs and never always open: the way of playing's settings, *Guides*, *Also show the line*, *Teach
+  this feel*, *Pass it round the band*, and *Timing, sound and turns*. Each stays open or closed as the
+  musicker left it, with the other settings.
 - **Start from** holds the starters, *Open a MIDI file…*, *Choose one of your takes…* (in the plugin and
-  the apps) and *Write a call*, together. An imported take shows which bars make the line (*Bars 1–4 of
-  12*), with *‹ Earlier bars*, *Later bars ›* (four at a time) and *Hear these bars*; the roll shows them
-  before Start.
+  the apps) and *Write a call*, together. An imported take is moved through with **From bar** (since 27
+  December 2026), a number field: type any bar of the take (bounded by its bar count, *of 12*) and the line
+  is up to four bars from there (*bars 6–9 make the line*; fewer near the end, so no empty bars). It takes
+  effect on Enter or on leaving the field, not at each digit. *‹ Earlier bars* and *Later bars ›* step four
+  bars and change the same field; *Hear these bars* plays them, and the roll shows them before Start. A line
+  received from another piece offers *Choose other bars*, which goes to the field.
 - **The turn, always in view**: beside Start (44 px), a sticky bar under the frame's head says what is
   happening in words: *Count in · 3*, *Listen · 2 bars left*, *Your turn · bar 1 of 2*, *Reply · 1 bar
   left*, *Play along · bar 2 of 4*, then *Stopped*. A dot pulses on each beat, ringed on the bar's first
-  (it changes without motion when the system asks for reduced motion). Each phase is announced once to a
-  screen reader, never each bar; *Announce each turn to a screen reader* and *Speak each turn aloud* (the
-  computer's voice, off by default) are separate choices under *Timing, sound and turns*.
+  (it changes without motion when the system asks for reduced motion).
+- **Turns said aloud** (since 27 December 2026): the computer's voice says *Count in*, *Listen*, *Your
+  turn*, *Reply*, *Play along* and *Stopped*, once per phase, never each bar, over the music. It is on by
+  default, from the switch *Say each turn aloud* beside Start. *Announce each turn to a screen reader* (under
+  *Timing, sound and turns*) sends the same words, with the bar, to a screen reader; both are switches, and
+  the note under them says what each does. Where the window has no voice (a plugin window without speech, a
+  browser without `speechSynthesis`, or a voice that fails), a turn meant to be said aloud goes to the screen
+  reader instead, and the note says so. A musicker who turns the voice off keeps it off; settings kept before
+  then, where off was only the default, turn it on.
 - **The computer keyboard is offered before Start** while no instrument has sent a note: *Play with the
   computer keyboard* turns it on and shows the keys (A to K, W E T Y U for the black keys, Z and X for the
   octave, Shift to accent).
-- **My additions**: after each time round (along), each note of your own is listed by pitch, bar and beat
-  (*D5 · beat 4 of bar 1*) with *Listen* and *Add to line*; the arrow keys move between rows, and the row in
-  focus is ringed on the roll. *Add them all to the line*, *Undo the last change to the line* and *Back to
-  the starting line* sit with the list. Tapping a ◆ on the roll still adds it, and the list follows.
+- **My additions**, in both ways of playing: after each time round (along), or after each of your turns
+  when trading phrases (since 27 December 2026), each note of your own is listed by pitch, bar and beat
+  (*D5 · beat 4 of bar 1*) with *Listen* and *Add to line*. Trading, a note of your own is one that isn't in
+  the line's phrase (the line, not the call just heard, which may be a reply), and adding it changes the line
+  while the trading goes on. The arrow keys move between rows, and the row in focus is ringed on the roll.
+  *Add them all to the line*, *Undo the last change to the line* and *Back to the starting line* sit with the
+  list. Tapping a ◆ on the roll still adds it, and the list follows. *Use my take* and *Trade from the reply*
+  make a new line, so the list starts afresh.
 - **Received from another piece**: a MIDI line handed on with *Continue with…* (from Trace, for example)
   opens as the line, with *From Trace: sax line · 4 bars at 120 BPM* above the panel and *Start* and
   *Choose other bars*. Anything else (a Fieldwork study, a Menagerie sound) is named, with the piece that
@@ -82,9 +101,9 @@ So:
 ## How it plays
 
 - **Start from** one of your takes (*Choose one of your takes…*, in the plugin and the app: any piece's take
-  with notes, a GloriArp take or a line from the library) or a MIDI file (*Open a MIDI file…*): its first
-  four bars, the first part, its chords from markers, the chord channel or the notes, as the chord lane reads
-  them; *Earlier* and *Later* move the four bars along the take. Or one of four starters (a melody
+  with notes, a GloriArp take or a line from the library) or a MIDI file (*Open a MIDI file…*): up to
+  four bars from the bar in *From bar* (the first, to begin with), the first part, its chords from markers,
+  the chord channel or the notes, as the chord lane reads them. Or one of four starters (a melody
   over C Am F G, a bass line over Dm7 G7 Cmaj7, comping on the off-beats, a groove), or **a call you
   write**: a chart of one to four bars (`Dm7 | G7 | Cmaj7 | A7`, `Dm7 G7 | Cmaj7`) for melody, bass,
   comping or drums, plain or on a Serpe rhythm (`E(3,8)`, `10010010`, `tresillo`, read by `@enkerli/upi`).
@@ -240,6 +259,10 @@ the line*):
 - The settings, the taught feel and a kept vocabulary are the plugin's state, so a project opens on its own
   practice; a new project starts from this computer's last practice.
 - Not yet tried in a browser or a host since the frame and the turn indicator (27 December 2026): only in
-  tests (vitest with jsdom) and a headless load of both built pages.
+  tests (vitest with jsdom) and a headless load of both built pages. The same goes for the spoken turns,
+  the From bar field, My additions while trading and the collapsible sections (also 27 December).
+- **Whether each plugin window has a voice is unchecked**: the tests use a pretend `speechSynthesis`. A
+  window without one (a web view built without speech, or with no voices installed) falls back to the screen
+  reader, as described above, but which of the Mac, iPad, Windows and Linux web views speak is not known.
 - To try it in a browser, open it on the site (apps/practice/), or build it (`node apps/practice/build.mjs`)
   and open `apps/practice/dist/index.html`.
