@@ -40,6 +40,12 @@
   .mz-keys button.down { background: var(--es-accent); color: var(--es-accent-fg); }
   .mz-ctl { display: grid; gap: 8px; }
   .mz-opts { margin-top: 12px; justify-content: space-between; }
+  /* the playing surface comes first, its choice of surface under it, so a phone opens on the pads (Alex, 27 December) */
+  .mz-surfbar { margin-top: 10px; }
+  @media (max-width: 599px) {
+    .mz-voice { padding-block: 10px; } .mz-voice .eyebrow { margin-bottom: 2px; } #mz-how { display: none; }
+    .mz-play > header { margin-bottom: 8px; }
+  }
   .mz-padbar { margin-top: 10px; gap: 8px 16px; } .mz-padbar .note { margin: 0; flex: 1 1 16rem; }
   .mz-meters { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--es-border-soft); }
 
@@ -66,14 +72,16 @@
     <header>
       <h2 id="h-play">Play</h2>
       <div id="mz-set"></div>
+    </header>
+    <div id="mz-surface" class="mz-surface pads"></div>
+    <div class="row mz-surfbar">
       <fieldset class="seg" id="mz-mode"><legend>Playing surface</legend>
         <label><input type="radio" name="surf" value="pads" checked>Pads</label>
         <label><input type="radio" name="surf" value="ribbons">Ribbons</label>
         <label><input type="radio" name="surf" value="keys">Keys</label>
         <label><input type="radio" name="surf" value="controller">My controller</label>
       </fieldset>
-    </header>
-    <div id="mz-surface" class="mz-surface pads"></div>
+    </div>
     <div class="mz-opts row" id="mz-ribbon-opts" hidden>
       <fieldset class="seg" id="mz-bend"><legend>Side motion</legend>
         <label><input type="radio" name="bend" value="1" checked>Bends ± 1</label>
