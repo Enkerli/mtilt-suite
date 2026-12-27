@@ -49,14 +49,14 @@ export function createSetPicker(host, { set, onChange = () => {}, label = "Set",
   btn.onclick = () => { dlg.showModal?.() ?? dlg.setAttribute("open", ""); };
 
   function paint() {
-    btn.innerHTML = `<span class="eyebrow">${label}</span> <b>${setWords(cur)}</b> <span class="num note">${setMembers(cur)}</span>`;
-    btn.setAttribute("aria-label", `${label}: ${setWords(cur)}, ${setMembers(cur)}. Change`);
+    btn.innerHTML = `<span class="eyebrow">${label}</span> <b>${setWords(cur)}</b> <code class="pcs-num">PCS ${cur.mask} ↗</code>`;
+    btn.setAttribute("aria-label", `${label}: ${setWords(cur)}, ${setMembers(cur)}, set number ${cur.mask}. Change`);
     named.value = cur.id ?? "own";
     tonic.value = String(cur.tonic);
-    dlg.querySelector(".words").textContent = `${setWords(cur)}${cur.term ? ` (${cur.term})` : ""}: ${setMembers(cur)}`;
+    dlg.querySelector(".words").textContent = `${setWords(cur)}${cur.term ? ` (${cur.term})` : ""}: ${setMembers(cur)} · set number ${cur.mask}`;
     ring.update({ pcs: cur.pcs, root: cur.tonic });
   }
   function set_(s) { cur = s; paint(); onChange(s); }
   paint();
-  return { get set() { return cur; }, update(s) { cur = s; paint(); } };
+  return { get set() { return cur; }, update(s) { cur = s; paint(); }, open() { btn.click(); } };
 }

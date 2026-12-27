@@ -12,21 +12,23 @@ export const PC_NAMES = ["C", "C♯", "D", "E♭", "E", "F", "F♯", "G", "A♭"
 
 /** Sets a musicker can pick by name; `pcs` are relative to the tonic. */
 export const NAMED_SETS = [
-  { id: "maj-pent", name: "Major pentatonic", term: "5 notes, no half steps", pcs: [0, 2, 4, 7, 9] },
-  { id: "min-pent", name: "Minor pentatonic", term: "5 notes", pcs: [0, 3, 5, 7, 10] },
-  { id: "blues", name: "Blues", term: "minor pentatonic with the flat fifth", pcs: [0, 3, 5, 6, 7, 10] },
-  { id: "dorian", name: "Dorian", term: "minor with a raised sixth", pcs: [0, 2, 3, 5, 7, 9, 10] },
-  { id: "major", name: "Major", term: "Ionian", pcs: [0, 2, 4, 5, 7, 9, 11] },
-  { id: "harm-min", name: "Harmonic minor", term: "minor with a raised seventh", pcs: [0, 2, 3, 5, 7, 8, 11] },
-  { id: "whole", name: "Whole tone", term: "6 equal steps", pcs: [0, 2, 4, 6, 8, 10] },
-  { id: "all", name: "All twelve", term: "chromatic", pcs: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11] },
+  { id: "maj-pent", name: "Major pentatonic", short: "maj. pent.", term: "5 notes, no half steps", pcs: [0, 2, 4, 7, 9] },
+  { id: "min-pent", name: "Minor pentatonic", short: "min. pent.", term: "5 notes", pcs: [0, 3, 5, 7, 10] },
+  { id: "blues", name: "Blues", short: "blues", term: "minor pentatonic with the flat fifth", pcs: [0, 3, 5, 6, 7, 10] },
+  { id: "dorian", name: "Dorian", short: "dorian", term: "minor with a raised sixth", pcs: [0, 2, 3, 5, 7, 9, 10] },
+  { id: "major", name: "Major", short: "major", term: "Ionian", pcs: [0, 2, 4, 5, 7, 9, 11] },
+  { id: "harm-min", name: "Harmonic minor", short: "harm. min.", term: "minor with a raised seventh", pcs: [0, 2, 3, 5, 7, 8, 11] },
+  { id: "whole", name: "Whole tone", short: "whole tone", term: "6 equal steps", pcs: [0, 2, 4, 6, 8, 10] },
+  { id: "all", name: "All twelve", short: "all 12", term: "chromatic", pcs: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11] },
 ];
 
-/** A set in use: a tonic pitch class and the absolute pitch classes it holds. */
+/** A set in use: a tonic pitch class and the absolute pitch classes it holds, with its number (`mask`: the suite's
+ *  PCS number, C = 1 … B = 2048, as Swoop and PickPCS show it). */
 export function makeSet(tonic = 2, rel = NAMED_SETS[0].pcs, id = null) {
   const pcs = [...new Set(rel.map((p) => (((p + tonic) % 12) + 12) % 12))].sort((a, b) => a - b);
   const named = id ? NAMED_SETS.find((s) => s.id === id) : NAMED_SETS.find((s) => sameRel(s.pcs, rel));
-  return { tonic, pcs, rel: [...rel], id: named?.id ?? null, name: named?.name ?? "Your own set", term: named?.term ?? "" };
+  const mask = pcs.reduce((m, p) => m | (1 << p), 0);
+  return { tonic, pcs, rel: [...rel], id: named?.id ?? null, name: named?.name ?? "Your own set", short: named?.short ?? "own set", term: named?.term ?? "", mask };
 }
 const sameRel = (a, b) => a.length === b.length && a.every((x, i) => x === [...b].sort((p, q) => p - q)[i]);
 
