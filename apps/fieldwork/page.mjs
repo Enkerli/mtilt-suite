@@ -645,7 +645,7 @@ function exportStudy() {
   const file = `${slug()}.study.json`;
   download(file, JSON.stringify(studyForExport(), null, 1), "application/json");
   markChanged(false);
-  const text = `${shell ? "Saved" : "Exported"} ${study.name} as ${file} · route ${study.route === "open" ? "open (CC0)" : "private (stays on this computer)"}`;
+  const text = `Exported ${study.name} as ${file} · route ${study.route === "open" ? "open (CC0)" : "private (stays on this computer)"}`;
   frame.confirm(text);
   return { text };
 }
@@ -705,8 +705,8 @@ if (env.keepInLibrary) {
     try {
       const name = await env.keepInLibrary(wrapStudy(studyForExport()));
       markChanged(false);
-      frame.confirm(`Saved ${study.name} in the suite library${name ? ` as ${name}` : ""} · a study, route ${study.route === "open" ? "open" : "private"}`);
-    } catch (e) { say(`Couldn't save it in the suite library: ${e.message}.`); }
+      frame.confirm(`Kept ${study.name} in the suite library${name ? ` as ${name}` : ""} · a study, route ${study.route === "open" ? "open" : "private"}`);
+    } catch (e) { say(`Couldn't keep it in the suite library: ${e.message}.`); }
   };
 }
 
@@ -756,7 +756,7 @@ async function takeArrival(got) {
 return {
   openStudy, openSample, setSettings, ready, frame, lab, openFile,
   showTab: (id) => showTab($(`tab-${id}`)),
-  /** The open study, and whether it changed since it was opened or saved (tests, a shell's session). */
+  /** The open study, and whether it changed since it was opened, kept or exported (tests, a shell's session). */
   study: () => study, changed: () => dirty,
 };
 }

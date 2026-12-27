@@ -188,6 +188,18 @@ describe("Fieldwork's page in the plugin", () => {
     expect(Number($("ctl-brightness").value)).toBeCloseTo(0.4, 5);
   });
 
+  it("keeps the study in the suite library, in the word for anything kept", async () => {
+    expect($("keepLibrary").hidden).toBe(false);
+    expect($("keepLibrary").textContent).toBe("Keep the study in the suite library");
+    sent.length = 0;
+    $("keepLibrary").click();
+    await tick(0);
+    const lib = wire().find((m) => m.id === "enkerliLibrarySave");
+    expect(JSON.parse(lib.payload.text)).toMatchObject({ envelope: "enkerli-library-item", format: "fieldwork-study" });
+    window.__ENKERLI__.receive("enkerliLibrarySaved", { file: lib.payload.file, ok: true });
+    await tick(5);
+    expect(document.querySelector(".mtf-msg").textContent).toMatch(/^Kept VSCO Solo Violin in the suite library as .* · a study, route open$/);
+  });
   it("asks twice before Start over clears the study, and the ask times out", async () => {
     vi.useFakeTimers();
     try {
@@ -203,7 +215,7 @@ describe("Fieldwork's page in the plugin", () => {
     expect(page.study()).toBeNull();
     expect($("hearPhrase").disabled).toBe(true);
     expect($("startOver").textContent).toBe("Start over");
-    expect(document.querySelector(".mtf-msg").textContent).toMatch(/^Cleared VSCO Solo Violin, with changes not kept/);
+    expect(document.querySelector(".mtf-msg").textContent).toMatch(/^Cleared VSCO Solo Violin · bring a sound, or open the sample study/);   // just kept: no changes lost
     const again = [...document.querySelectorAll(".mtf-actions button")].find((b) => b.textContent === "Open the sample study");
     again.click();
     await tick(10);
