@@ -153,7 +153,7 @@ The icon is `packages/ui/icons/fieldwork.svg`: one sound gathered into two route
 
 | File | What |
 |---|---|
-| `analyze.js` | Listening: level, YIN pitch, 40 harmonics and eight noise bands every 5 ms; finding notes, legato moves and new attacks |
+| `analyze.js` | Listening: level, YIN pitch (the suite's pitch package, `packages/pitch`, shared with Trace), 40 harmonics and eight noise bands every 5 ms; finding notes, legato moves and new attacks |
 | `study.js` | A study from listened recordings: zones, envelope, brightness against loudness, vibrato, scoop, glide, inharmonicity |
 | `voice.js` | The voice that plays a study (harmonics plus noise, every articulation), offline or in an AudioWorklet; the articulation demo |
 | `words.js` | A study in words (sound design lessons) and as a Clair patch |

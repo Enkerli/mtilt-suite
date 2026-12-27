@@ -30,7 +30,9 @@ makes octave mistakes rarer.
 
 ## How it listens
 
-Three passes, all plain JavaScript with no library (`src/track.js`, `src/viterbi.js`, `src/dsp.js`):
+Three passes, all plain JavaScript with no library. Since 2026-12-27 they live in the suite's one pitch package,
+`packages/pitch` (`src/track.js`, `src/viterbi.js`, `src/dsp.js`), which Fieldwork listens with too; Trace's
+`src/track.js` and `src/dsp.js` pass them on:
 
 1. **Candidates** (probabilistic YIN, after Mauch and Dixon's pYIN, 2014). Every hop, YIN's normalised
    difference (de Cheveigné and Kawahara, 2002) is read at 100 thresholds, each weighted by a beta
