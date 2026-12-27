@@ -19,6 +19,7 @@ function js(ops) {
     if (name === "focus") l = S.focusLane(l, +a);
     else if (name === "toggle") l = S.toggleLane(l, +a);
     else if (name === "swap") l = S.swapLanes(l, +a, +b);
+    else if (name === "move") l = S.moveLane(l, +a, +b);
     else if (name === "all") l = S.showAll(l);
     else if (name === "unpack") l = S.unpackLayout(+a, +b);
     const x = S.layout(l), p = S.packLayout(x);
@@ -38,6 +39,7 @@ describe.skipIf(!cc)("swoop_layout.h", () => {
     ["swap:3:0", "focus:1", "swap:1:3", "all"],
     ["toggle:0", "toggle:1", "toggle:2", "focus:3"],
     ["unpack:57:4", "unpack:0:15", "unpack:228:9", "unpack:255:0"],
+    ["move:2:-1", "move:0:-1", "toggle:1", "move:3:-1", "move:3:-1", "move:0:1", "move:0:5"],
   ]) {
     it(`agrees with the page's model: ${ops.join(" ")}`, () => {
       expect(norm(c(ops))).toEqual(norm(js(ops)));

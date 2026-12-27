@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: CC0-1.0 */
 /* Swoop's board layout in C, for the firmwares (the Cardenza's in C++, the FM-1's in C): the same rules as
- * packages/swoop/src/index.js (layout, focusLane, toggleLane, swapLanes, showAll, rowsFor, stopsFor, packLayout),
+ * packages/swoop/src/index.js (layout, focusLane, toggleLane, moveLane, swapLanes, showAll, rowsFor, stopsFor, packLayout),
  * so the page, the plugin and the devices keep one model. Copied into each firmware by its tools/make-charts.mjs;
  * edit it here.
  *
@@ -72,6 +72,16 @@ static inline void sw_layout_swap(sw_layout_t *l, int a, int b)
     for (i = 0; i < SW_LAYOUT_LANES; i++) { if (l->order[i] == a) ia = i; if (l->order[i] == b) ib = i; }
     if (ia < 0 || ib < 0) return;
     t = l->order[ia]; l->order[ia] = l->order[ib]; l->order[ib] = t;
+}
+
+/** Move a lane `by` places among the shown ones (-1: earlier), past hidden ones, as far as the ends (moveLane's). */
+static inline void sw_layout_move(sw_layout_t *l, int lane, int by)
+{
+    int shown[SW_LAYOUT_LANES], n = sw_layout_shown(l, shown), i, at = -1, to;
+    for (i = 0; i < n; i++) if (shown[i] == lane) at = i;
+    to = at + by;
+    if (at < 0 || to < 0 || to >= n) return;
+    sw_layout_swap(l, lane, shown[to]);
 }
 
 static inline void sw_layout_show_all(sw_layout_t *l) { l->hidden = 0; }
