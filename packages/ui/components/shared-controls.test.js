@@ -59,6 +59,13 @@ describe("slider with steppers", () => {
     expect(after("Backspace")).toBe(20);
     expect(key(track, " ").defaultPrevented).toBe(false); // Space stays the page's play key
   });
+  it("onReset takes the place of setting the default, for an engine that keeps its own", () => {
+    const onReset = vi.fn(), { s, track, onChange } = make({ default: 20, onReset });
+    key(track, "Backspace");
+    expect(onReset).toHaveBeenCalledWith(20);
+    expect(s.value).toBe(50);
+    expect(onChange).not.toHaveBeenCalled();
+  });
   it("whole numbers always move by one, even where a hundredth of the track would round to nothing", () => {
     const { s, track, more } = make({ min: 1, max: 8, step: null, value: 4, curve: "int" });
     key(track, "ArrowRight"); expect(s.value).toBe(5);
