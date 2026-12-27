@@ -2,15 +2,14 @@
 /**
  * Menagerie, laid out from scratch as an instrument (design/from-scratch/README.md, "Menagerie").
  *
- * What a musicker meets: the sound's name on the display, its four strongest settings as knobs, and the set
- * surface where the piano used to be, so the first touch makes sound. The sound library sits beside it, grouped
+ * What a musicker meets: the sound's name in Vane's title pill, its four strongest settings as Vane's labelled
+ * sliders, and Swoop's ribbons where the piano used to be, so the first touch makes sound. The sound library sits beside it, grouped
  * by family, Clair first among the built-in families, Fieldwork studies playable as sounds. Morph and breed are
  * gone from here (the decisions list: they move to the sound lab); wander stays, because it is played.
  *
  * Real engines: the sound is packages/menagerie through apps/menagerie/worklet.js, played as MPE by the surface.
  */
 import { mountPluginFrame } from "../../../packages/ui/components/plugin-frame.js";
-import { createKnob } from "../../../packages/ui/components/knob.js";
 import { createPitchGrid } from "../../../packages/ui/components/pitch-grid.js";
 import { getEngine } from "../../../packages/menagerie/src/engines/index.js";
 import { makePreset } from "../../../packages/menagerie/src/preset.js";
@@ -18,7 +17,8 @@ import { builtinSounds, mainControls, FAMILIES, familyOf, studyPreset } from "..
 import { playFor, normalizePlay } from "../../../packages/menagerie/src/play.js";
 import { TUNINGS, builtinTuning } from "../../../packages/menagerie/src/tunings.js";
 import { openVoice, createMpe, phraseEvents } from "../shared/audio.js";
-import { createSurface } from "../shared/surface.js";
+import { createRibbons } from "../shared/ribbon.js";
+import { createSlider } from "../shared/slider.js";
 import { STUDIES } from "../shared/studies.js";
 import { createSetPicker } from "../shared/set-picker.js";
 import { makeSet, membersBetween, nearestInSet, pitchWords, PC_NAMES } from "../shared/set.js";
@@ -28,7 +28,7 @@ const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&
 const DIMS = ["var(--es-dim-expr)", "var(--es-dim-pressure)", "var(--es-dim-slide)", "var(--es-dim-breath)"];
 const YOURS_KEY = "fs.menagerie.yours";
 
-const frame = mountPluginFrame({ app: "menagerie", idle: "Touch a lane, or focus the surface and press A S D F G, to play." });
+const frame = mountPluginFrame({ app: "menagerie", idle: "Touch a ribbon, or Tab to one and hold Space, to play." });
 frame.setStatus({ input: "Touch and computer keys", output: "Sound starts at your first touch", clock: "Own" });
 
 // ── the sounds ─────────────────────────────────────────────────────────────
@@ -63,6 +63,7 @@ async function choose(s, { record = true, audition = false } = {}) {
   if (voice) { voice.load(preset, wanderOpts()); voice.play(normalizePlay(preset.play ?? playFor(preset))); }
   if (audition && voice) previewNote();
   frame.setCurrent({ label: s.label, detail: s.family, changed: false });
+  $("mz-dot").hidden = true;
 }
 
 // ── the display, the knobs, all settings ───────────────────────────────────
@@ -78,36 +79,46 @@ function paint() {
   $("mz-name").textContent = s.label;
   $("mz-how").textContent = howWords(p);
   $("mz-engine").textContent = `${e.name}'s four strongest settings`;
-  // knobs
+  $("mz-engine-chip").textContent = e.name;
+  // the four strongest settings: Vane's sliders, each in the colour of a dimension, with its own words for its ends
+  shapeSliders.clear();
   const host = $("mz-knobs");
   host.replaceChildren();
   mainControls(p.engine).forEach((q, i) => {
     const cell = document.createElement("div");
     host.append(cell);
-    createKnob(cell, {
-      min: q.min, max: q.max, step: (q.max - q.min) / 200, value: p.params[q.id], default: q.def,
-      label: q.label ?? q.id, hue: DIMS[i % DIMS.length],
-      format: (v) => (q.ends ? `${Math.round(((v - q.min) / (q.max - q.min)) * 100)}%` : fmt(v)),
-      onChange: (v) => setParam(q.id, v),
-    });
+    shapeSliders.set(q.id, createSlider(cell, sliderOpts(q, p, DIMS[i % DIMS.length])));
   });
-  // every setting
+  // every setting, the same control, in the engine's groups
+  allSliders.clear();
   const all = $("mz-all");
-  all.innerHTML = e.params.filter((q) => !q.choices).map((q) => `<label class="slider">${esc(q.label ?? q.id)}<input type="range" data-id="${q.id}" min="${q.min}" max="${q.max}" step="${(q.max - q.min) / 200}" value="${p.params[q.id]}"><output>${fmt(p.params[q.id])}</output></label>`).join("");
-  all.querySelectorAll("input").forEach((inp) => { inp.oninput = () => { inp.nextElementSibling.textContent = fmt(Number(inp.value)); setParam(inp.dataset.id, Number(inp.value), false); }; });
+  all.replaceChildren();
+  e.params.filter((q) => !q.choices).forEach((q) => {
+    const cell = document.createElement("div");
+    all.append(cell);
+    allSliders.set(q.id, createSlider(cell, { ...sliderOpts(q, p, "var(--es-accent)"), compact: true }));
+  });
   // how it plays
   const play = normalizePlay(p.play ?? playFor(p));
   document.querySelector(`#mz-pmode input[value="${play.mode}"]`).checked = true;
-  setRange("mz-glide", play.glide, (v) => `${v.toFixed(2)} s`);
-  setRange("mz-presstone", play.pressTone, pct);
-  setRange("mz-timbretone", play.timbreTone, pct);
+  playSliders.glide.update({ value: play.glide, default: play.glide });
+  playSliders.pressTone.update({ value: play.pressTone, default: play.pressTone });
+  playSliders.timbreTone.update({ value: play.timbreTone, default: play.timbreTone });
   listMarks();
+}
+const shapeSliders = new Map(), allSliders = new Map();
+function sliderOpts(q, p, hue) {
+  return {
+    label: q.label ?? q.id, min: q.min, max: q.max, value: p.params[q.id], default: q.def, hue,
+    curve: q.curve === "exp" ? "exp" : q.curve === "int" ? "int" : "lin", ends: q.ends ?? null, percent: !!q.ends,
+    onChange: (v) => setParam(q.id, v),
+  };
 }
 const fmt = (v) => (Math.abs(v) >= 100 ? Math.round(v) : Math.abs(v) >= 10 ? v.toFixed(1) : v.toFixed(2));
 const pct = (v) => `${Math.round(v * 100)}%`;
-function setRange(id, v, f) { $(id).value = v; $(id).nextElementSibling.textContent = f(v); }
 let paramTimer = null;
 function setParam(id, v, repaintAll = true) {
+  if (current.preset.params[id] === v) return;
   if (!paramTimer) history.push({ sound: current.sound, preset: structuredClone(current.preset) });
   clearTimeout(paramTimer);
   paramTimer = setTimeout(() => { paramTimer = null; }, 600);
@@ -115,7 +126,8 @@ function setParam(id, v, repaintAll = true) {
   voice?.params({ ...current.preset.params });
   $("mz-undo").disabled = false;
   frame.setCurrent({ label: current.sound.label, detail: current.sound.family, changed: true });
-  if (repaintAll) { const inp = $("mz-all").querySelector(`[data-id="${id}"]`); if (inp) { inp.value = v; inp.nextElementSibling.textContent = fmt(v); } }
+  $("mz-dot").hidden = false;
+  if (repaintAll) { shapeSliders.get(id)?.update({ value: v }); allSliders.get(id)?.update({ value: v }); }
 }
 $("mz-undo").onclick = () => {
   const h = history.pop();
@@ -134,7 +146,7 @@ function renderList() {
   const q = $("mz-search").value.trim().toLowerCase(), fam = famSel.value;
   const shown = sounds.filter((s) => (!fam || s.family === fam) && (!q || `${s.label} ${s.sub} ${s.family}`.toLowerCase().includes(q)));
   const groups = FAMILIES.filter((f) => shown.some((s) => s.family === f));
-  $("mz-list").innerHTML = groups.map((f) => `<h3 id="g-${f.replace(/\W/g, "")}">${esc(f)}</h3><ul class="list" aria-labelledby="g-${f.replace(/\W/g, "")}">${shown.filter((s) => s.family === f).map((s) => `<li><button type="button" data-id="${esc(s.id)}"><span>${esc(s.label)}</span>${s.breath ? '<span class="badge">breath</span>' : "<span></span>"}<small>${esc(s.sub)}</small></button></li>`).join("")}</ul>`).join("") || `<p class="note">No sound matches “${esc(q)}”.</p>`;
+  $("mz-list").innerHTML = groups.map((f) => `<h3 class="group-head" id="g-${f.replace(/\W/g, "")}">${esc(f)}</h3><ul class="list" aria-labelledby="g-${f.replace(/\W/g, "")}">${shown.filter((s) => s.family === f).map((s) => `<li><button type="button" data-id="${esc(s.id)}"><span>${esc(s.label)}</span>${s.breath ? '<span class="badge"><span class="dot" style="--c:var(--es-dim-breath)"></span> breath</span>' : "<span></span>"}<small>${esc(s.sub)}</small></button></li>`).join("")}</ul>`).join("") || `<p class="note">No sound matches “${esc(q)}”.</p>`;
   $("mz-count").textContent = `${shown.length} of ${sounds.length}`;
   listMarks();
 }
@@ -215,25 +227,31 @@ function scope() {
 
 // meters
 function meters({ press, slide, bend, breath }) {
-  const w = (id, v) => { if (v != null) $(id).style.width = `${Math.round(Math.max(0, Math.min(1, v)) * 100)}%`; };
+  const w = (id, v) => { if (v == null) return; const x = Math.round(Math.max(0, Math.min(1, v)) * 100); $(id).style.width = `${x}%`; $(id.replace("m-", "o-")).textContent = String(x); };
   w("m-press", press); w("m-slide", slide); w("m-bend", bend); w("m-breath", breath);
 }
 
 // ── the set and the surface ───────────────────────────────────────────────
 let set = makeSet(2, [0, 2, 4, 7, 9], "maj-pent");
-const picker = createSetPicker($("mz-set"), { set, onChange: (s) => { set = s; drawSurface(); } });
-let surface = null, mode = "ribbons", snap = "lean";
-const lanesFor = () => (innerWidth < 600 ? 2 : 3);
+const picker = createSetPicker($("mz-set"), { set, onChange: (s) => { set = s; if (mode === "ribbons" && surface) surface.update({ ribbons: ribbonsFor() }); else drawSurface(); } });
+let surface = null, mode = "ribbons", bend = 1;
+/** Three ribbons over the set, low to high, each a register; the higher, the freer (Swoop's stabilities). */
+const ribbonsFor = () => [
+  { name: "Low", set, low: 43, high: 60, stability: 85 },
+  { name: "Middle", set, low: 55, high: 72, stability: 55 },
+  { name: "High", set, low: 67, high: 84, stability: 25 },
+];
 function drawSurface() {
   const host = $("mz-surface");
   host.className = `mz-surface ${mode}`;
+  $("mz-ribbon-opts").hidden = mode !== "ribbons";
   surface = null;
   if (mode === "ribbons") {
-    surface = createSurface(host, { set, lanes: lanesFor(), low: innerWidth < 600 ? 55 : 50, span: 12, step: 12, snap, label: "Menagerie lanes", onNote: handle });
+    surface = createRibbons(host, { ribbons: ribbonsFor(), bend, label: "Menagerie ribbons", onNote: handle, onHead: () => picker.open() });
   } else if (mode === "pads") {
     const roles = new Map(set.pcs.map((pc) => [pc, pc === set.tonic ? "chord" : "scale"]));
     let lastPointer = 0;
-    createPitchGrid(host, { layout: "hex", rows: innerWidth < 600 ? 5 : 6, cols: innerWidth < 600 ? 6 : 9, baseMidi: 48, rowStep: 5, colStep: 2, roles, cellSize: 44,
+    createPitchGrid(host, { layout: "hex", rows: innerWidth < 600 ? 5 : 6, cols: innerWidth < 600 ? 6 : 9, baseMidi: 48, rowStep: 5, colStep: 2, roles, cellSize: 56,
       onTap: (cell) => { if (performance.now() - lastPointer < 400) return; handle({ type: "on", id: "pad-key", pitch: cell.midi, press: 0.6, timbre: 0.5 }); setTimeout(() => handle({ type: "off", id: "pad-key", pitch: cell.midi }), 400); } });
     const svg = host.querySelector("svg");
     svg.setAttribute("aria-label", `Pads, ${set.name} on ${PC_NAMES[set.tonic]} marked`);
@@ -242,7 +260,7 @@ function drawSurface() {
     svg.addEventListener("pointerup", up); svg.addEventListener("pointerleave", up); svg.addEventListener("pointercancel", up);
   } else if (mode === "keys") {
     const lo = 60, hi = innerWidth < 600 ? 72 : 84, whites = [];
-    host.innerHTML = `<div class="mz-keys" role="group" aria-label="Keys, ${PC_NAMES[lo % 12]}4 to ${PC_NAMES[hi % 12]}${Math.floor(hi / 12) - 1}"></div><p class="note">Keys are here for those who want them. Set notes carry a dot.</p>`;
+    host.innerHTML = `<div class="mz-keys" role="group" aria-label="Keys, ${PC_NAMES[lo % 12]}4 to ${PC_NAMES[hi % 12]}${Math.floor(hi / 12) - 1}"></div><p class="note" style="margin-top:8px">Keys are here for those who want them. Set notes carry a dot.</p>`;
     const row = host.firstElementChild;
     for (let m = lo; m <= hi; m++) {
       const black = [1, 3, 6, 8, 10].includes(m % 12), b = document.createElement("button");
@@ -258,14 +276,14 @@ function drawSurface() {
     row.addEventListener("keydown", (e) => { const b = e.target.closest("button"); if (b && (e.key === " " || e.key === "Enter") && !e.repeat) { e.preventDefault(); handle({ type: "on", id: "key-k", pitch: Number(b.dataset.midi), press: 0.6, timbre: 0.5 }); } });
     row.addEventListener("keyup", (e) => { if (e.key === " " || e.key === "Enter") handle({ type: "off", id: "key-k", pitch: 0 }); });
   } else {
-    host.innerHTML = `<div class="mz-ctl"><p><b>Play from your controller.</b> Menagerie listens on every MIDI input: MPE, breath (CC2), pressure and slide each move their meter below.</p><p class="note" id="mz-devs">Looking for MIDI inputs…</p></div>`;
+    host.innerHTML = `<div class="mz-ctl well"><p><b>Play from your controller.</b> Menagerie listens on every MIDI input: MPE, breath (CC2), pressure and slide each move their meter below.</p><p class="note" id="mz-devs">Looking for MIDI inputs…</p></div>`;
     listenToMidi();
   }
 }
-document.querySelectorAll("#mz-snap input").forEach((r) => (r.onchange = () => { snap = r.value; surface?.update({ snap }); }));
+document.querySelectorAll("#mz-bend input").forEach((r) => (r.onchange = () => { bend = Number(r.value); surface?.update({ bend }); }));
 document.querySelectorAll("#mz-mode input").forEach((r) => (r.onchange = () => { mode = r.value; drawSurface(); }));
 let lastW = innerWidth;
-addEventListener("resize", () => { if ((innerWidth < 600) !== (lastW < 600)) drawSurface(); lastW = innerWidth; });
+addEventListener("resize", () => { if (mode !== "ribbons" && (innerWidth < 600) !== (lastW < 600)) drawSurface(); lastW = innerWidth; });
 
 // MIDI in (where the browser has it)
 let midiNames = [];
@@ -310,14 +328,18 @@ $("mz-keep-wander").onclick = () => {
   });
   voice?.report();
 };
+const playSliders = {
+  glide: createSlider($("mz-glide"), { label: "Glide", min: 0, max: 0.6, step: 0.01, value: 0, format: (v) => `${v.toFixed(2)} s`, ends: ["jumps", "slides"], hue: "var(--es-dim-bend)", onChange: () => sendPlay() }),
+  pressTone: createSlider($("mz-presstone"), { label: "Pressure opens it", min: 0, max: 1, step: 0.01, value: 1, format: pct, ends: ["not at all", "fully"], hue: "var(--es-dim-pressure)", onChange: () => sendPlay() }),
+  timbreTone: createSlider($("mz-timbretone"), { label: "Slide moves it", min: 0, max: 1, step: 0.01, value: 1, format: pct, ends: ["not at all", "fully"], hue: "var(--es-dim-slide)", onChange: () => sendPlay() }),
+};
 function sendPlay() {
-  const p = normalizePlay({ ...(current.preset.play ?? playFor(current.preset)), mode: document.querySelector("#mz-pmode input:checked").value, glide: Number($("mz-glide").value), pressTone: Number($("mz-presstone").value), timbreTone: Number($("mz-timbretone").value) });
+  const p = normalizePlay({ ...(current.preset.play ?? playFor(current.preset)), mode: document.querySelector("#mz-pmode input:checked").value, glide: playSliders.glide.value, pressTone: playSliders.pressTone.value, timbreTone: playSliders.timbreTone.value });
   current.preset.play = p;
   voice?.play(p);
   $("mz-how").textContent = howWords(current.preset);
 }
 document.querySelectorAll("#mz-pmode input").forEach((r) => (r.onchange = sendPlay));
-for (const [id, f] of [["mz-glide", (v) => `${v.toFixed(2)} s`], ["mz-presstone", pct], ["mz-timbretone", pct]]) $(id).oninput = () => { $(id).nextElementSibling.textContent = f(Number($(id).value)); sendPlay(); };
 $("mz-tuning").innerHTML = TUNINGS.map((t) => `<option value="${t.id}">${esc(t.name)}</option>`).join("");
 function sendTuning() { const t = builtinTuning($("mz-tuning").value); voice?.tuning({ name: t.pitches ? t.name : "", pitches: t.pitches, followMts: true }); }
 $("mz-tuning").onchange = () => { sendTuning(); frame.say(`Tuning: ${TUNINGS.find((t) => t.id === $("mz-tuning").value).name}.`); };

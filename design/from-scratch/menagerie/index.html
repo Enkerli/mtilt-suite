@@ -4,86 +4,69 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Menagerie · from-scratch layout · MTILT Suite</title>
+<link rel="stylesheet" href="../../../packages/ui/fonts.css">
 <link rel="stylesheet" href="../../../packages/ui/tokens/tokens.css">
 <link rel="stylesheet" href="../shared/proto.css">
 <style>
   /* SPDX-License-Identifier: CC0-1.0 */
-  /* Menagerie, rebuilt as an instrument: the voice and its shape on top, the set surface in the middle where the
-     piano used to be, the sound library beside it. Layout only here; parts are in ../shared/proto.css. */
+  /* Menagerie as an instrument, in the suite's own look: Vane's title pill and sliders on top, Swoop's ribbons
+     where the piano used to be, the sound library beside them. Parts are in ../shared/proto.css. */
   .mz { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); grid-template-areas: "voice" "play" "shape" "sounds" "more"; }
-  @media (min-width: 760px) { .mz { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); grid-template-areas: "voice shape" "play play" "sounds sounds" "more more"; } }
-  @media (min-width: 1180px) { .mz { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr) minmax(17rem, 21rem); grid-template-areas: "voice shape sounds" "play play sounds" "more more sounds"; align-items: start; } }
-  .mz-voice { grid-area: voice; } .mz-shape { grid-area: shape; } .mz-play { grid-area: play; } .mz-sounds { grid-area: sounds; } .mz-more { grid-area: more; }
+  @media (min-width: 820px) { .mz { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: "voice shape" "play play" "sounds sounds" "more more"; } }
+  @media (min-width: 1240px) { .mz { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(18rem, 22rem); grid-template-areas: "voice shape sounds" "play play sounds" "more more sounds"; align-items: start; } }
+  .mz-voice { grid-area: voice; display: grid; gap: 12px; align-content: start; } .mz-shape { grid-area: shape; } .mz-play { grid-area: play; } .mz-sounds { grid-area: sounds; } .mz-more { grid-area: more; }
 
-  /* the display: ink on paper in the light theme, a sunken well in the dark one (Menagerie's own) */
-  .mz-voice { --d-bg: var(--es-fg); --d-fg: var(--es-bg); background: var(--d-bg); color: var(--d-fg); border-color: var(--d-bg); display: grid; gap: 6px; align-content: start; }
-  :root[data-theme="dark"] .mz-voice { --d-bg: var(--es-bg-sunken); --d-fg: var(--es-fg); border-color: var(--es-border-strong); }
-  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .mz-voice { --d-bg: var(--es-bg-sunken); --d-fg: var(--es-fg); border-color: var(--es-border-strong); } }
-  .mz-voice .eyebrow, .mz-voice .note { color: color-mix(in srgb, var(--d-fg) 82%, var(--d-bg)); }
-  .mz-voice h2 { margin: 0; font-size: clamp(1.5rem, 4vw, 2.2rem); line-height: 1.05; overflow-wrap: anywhere; }
-  .mz-voice canvas { width: 100%; height: 48px; display: block; color: var(--d-fg); }
-  .mz-voice .row button { background: transparent; color: var(--d-fg); border-color: color-mix(in srgb, var(--d-fg) 60%, var(--d-bg)); }
-  .mz-voice .row button.primary { background: var(--d-fg); color: var(--d-bg); border-color: var(--d-fg); }
-  .mz-step { display: flex; gap: 4px; }
-  .mz-step button { min-width: 44px; }
+  .mz-voice .pnav { justify-self: start; }
+  .mz-scope { height: 96px; padding: 0; overflow: hidden; position: relative; }
+  .mz-scope canvas { width: 100%; height: 100%; display: block; color: var(--es-accent); }
+  .mz-scope .chip { position: absolute; top: 8px; right: 10px; min-height: 26px; font-size: 11px; background: color-mix(in srgb, var(--es-bg-raised) 85%, transparent); }
 
-  .mz-play { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-areas: "head" "surf" "opts" "meters"; }
-  .mz-play > header { grid-area: head; align-items: center; } .mz-surface { grid-area: surf; } .mz-opts { grid-area: opts; margin-top: 10px; } .mz-meters { grid-area: meters; }
-  @media (min-width: 1000px) { .mz-play { grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "head opts" "surf surf" "meters meters"; column-gap: 14px; } .mz-opts { margin: 0 0 10px; justify-content: flex-end; } }
-  .mz-play .set-chip { display: inline-flex; gap: 6px; align-items: baseline; flex-wrap: wrap; text-align: left; min-height: 44px; }
-  .mz-surface { margin-top: 4px; }
-  .mz-surface.ribbons { --sf-lane-h: clamp(58px, 9vh, 84px); }
-  .mz-pads svg { width: 100%; height: auto; max-height: 320px; display: block; }
-  .mz-keys { display: flex; height: 110px; position: relative; touch-action: none; user-select: none; }
-  .mz-keys button { flex: 1 1 0; min-width: 0; border-radius: 0 0 6px 6px; padding: 0; height: 100%; display: flex; align-items: flex-end; justify-content: center; font-size: 10px; }
+  .mz-shape .wander { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--es-border-soft); }
+
+  .mz-surface.ribbons { --rb-h: clamp(300px, 46vh, 460px); }
+  .mz-pads svg { width: 100%; height: auto; max-height: 360px; display: block; }
+  .mz-keys { display: flex; height: 150px; position: relative; touch-action: none; user-select: none; }
+  .fs .mz-keys button { flex: 1 1 0; min-width: 0; border-radius: 0 0 10px 10px; padding: 0 0 8px; height: 100%; display: flex; align-items: flex-end; justify-content: center; font-size: 14px; color: var(--es-fg-2); }
   .mz-keys button + button { margin-left: -1px; }
-  .mz-keys button.black { position: absolute; height: 62%; z-index: 2; background: var(--es-fg); color: var(--es-bg); border-color: var(--es-fg); }
-  .mz-keys button.down { background: var(--es-accent); color: var(--es-accent-fg); }
-  .mz-ctl { padding: 12px; border: 1px dashed var(--es-border-strong); border-radius: var(--es-radius-md, 8px); display: grid; gap: 8px; }
-  .mz-meters { margin-top: 10px; }
+  .fs .mz-keys button.black { position: absolute; height: 62%; z-index: 2; background: var(--es-fg); color: var(--es-bg); border-color: var(--es-fg); }
+  .fs .mz-keys button.down { background: var(--es-accent); color: var(--es-accent-fg); }
+  .mz-ctl { display: grid; gap: 8px; }
+  .mz-opts { margin-top: 12px; justify-content: space-between; }
+  .mz-meters { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--es-border-soft); }
 
-  .mz-shape .knobs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  @media (min-width: 480px) { .mz-shape .knobs { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
-  .mz-shape .wander { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--es-border); }
-
-  .mz-sounds { display: grid; gap: 8px; align-content: start; }
-  @media (min-width: 1180px) { .mz-sounds { position: sticky; top: 120px; max-height: calc(100vh - 180px); grid-template-rows: auto auto minmax(0, 1fr); } }
+  .mz-sounds { display: grid; gap: 10px; align-content: start; }
+  @media (min-width: 1240px) { .mz-sounds { position: sticky; top: 132px; max-height: calc(100vh - 196px); grid-template-rows: auto auto minmax(0, 1fr); } }
   .mz-sounds .filters { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; }
-  .mz-list { overflow: auto; max-height: 26rem; padding-right: 2px; }
-  @media (min-width: 1180px) { .mz-list { max-height: none; } }
-  .mz-list h3 { font-size: var(--es-text-xs, .75rem); letter-spacing: .1em; text-transform: uppercase; color: var(--es-fg-muted); margin: 10px 4px 4px; }
-  .mz-list h3:first-child { margin-top: 0; }
-
-  .mz-more .grid2 { display: grid; gap: 8px 16px; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); }
-  .mz-more label.slider { display: grid; grid-template-columns: minmax(7rem, 9rem) minmax(0, 1fr) 4.5rem; gap: 8px; align-items: center; font-size: var(--es-text-sm, .875rem); }
-  .mz-more output { font: 500 var(--es-text-xs, .75rem) var(--es-font-mono, ui-monospace, monospace); text-align: right; }
+  .mz-list { overflow: auto; max-height: 30rem; margin: 0 -6px; padding: 0 6px; }
+  @media (min-width: 1240px) { .mz-list { max-height: none; } }
 </style>
 </head>
 <body>
 <div class="fs mz">
   <section class="card mz-voice" aria-labelledby="mz-name">
     <p class="eyebrow" id="mz-family">Clair · electric piano</p>
-    <h2 id="mz-name">Clair: Clearwater</h2>
-    <p class="note" id="mz-how">Touch a lane below to hear it.</p>
-    <canvas id="mz-scope" width="600" height="96" aria-hidden="true"></canvas>
+    <div class="pnav" role="group" aria-label="The sound">
+      <button type="button" id="mz-prev" aria-label="Previous sound">‹</button>
+      <h3 class="pn-name" id="mz-name">Clair: Clearwater</h3>
+      <span class="pn-dot" id="mz-dot" hidden title="Changed since you chose it" role="img" aria-label="changed"></span>
+      <button type="button" id="mz-next" aria-label="Next sound">›</button>
+    </div>
+    <p class="note" id="mz-how">Touch a ribbon below to hear it.</p>
+    <div class="well mz-scope"><canvas id="mz-scope" width="600" height="96" aria-hidden="true"></canvas><span class="chip" id="mz-engine-chip">Clair</span></div>
     <div class="row">
-      <div class="mz-step" role="group" aria-label="Step through sounds">
-        <button type="button" id="mz-prev" aria-label="Previous sound">‹</button>
-        <button type="button" id="mz-next" aria-label="Next sound">›</button>
-      </div>
       <button type="button" id="mz-phrase" class="primary big">▶ Hear a phrase</button>
-      <button type="button" id="mz-save">Save sound</button>
-      <button type="button" id="mz-undo" disabled>Undo</button>
+      <button type="button" id="mz-save" class="big">Save sound</button>
+      <button type="button" id="mz-undo" class="big quiet" disabled>Undo</button>
     </div>
   </section>
 
   <section class="card mz-shape" aria-labelledby="h-shape">
     <header><h2 id="h-shape">Shape</h2><span class="note" id="mz-engine">The four settings that change this sound most</span></header>
-    <div class="knobs" id="mz-knobs"></div>
+    <div class="sliders" id="mz-knobs"></div>
     <div class="wander">
-      <label class="labelled"><input type="checkbox" id="mz-wander"> <b>Let it wander</b></label>
+      <label class="labelled"><input type="checkbox" id="mz-wander"> Let it wander</label>
       <label class="labelled">How far <select id="mz-wander-far"><option value="0.15">A little</option><option value="0.3" selected>Some</option><option value="0.6">A lot</option></select></label>
-      <button type="button" id="mz-keep-wander" disabled>Make where it wandered the sound</button>
+      <button type="button" id="mz-keep-wander" disabled>Keep where it wandered</button>
     </div>
   </section>
 
@@ -91,31 +74,32 @@
     <header>
       <h2 id="h-play">Play</h2>
       <div id="mz-set"></div>
-    </header>
-    <div id="mz-surface" class="mz-surface ribbons"></div>
-    <div class="mz-opts row">
-        <fieldset class="seg" id="mz-snap"><legend>Where a touch lands</legend>
-        <label><input type="radio" name="snap" value="free">Free pitch</label>
-        <label><input type="radio" name="snap" value="lean" checked>Lands on the set</label>
-        <label><input type="radio" name="snap" value="set">Set notes only</label>
-        </fieldset>
-        <fieldset class="seg" id="mz-mode"><legend>Playing surface</legend>
-        <label><input type="radio" name="surf" value="ribbons" checked>Lanes</label>
+      <fieldset class="seg" id="mz-mode"><legend>Playing surface</legend>
+        <label><input type="radio" name="surf" value="ribbons" checked>Ribbons</label>
         <label><input type="radio" name="surf" value="pads">Pads</label>
         <label><input type="radio" name="surf" value="keys">Keys</label>
         <label><input type="radio" name="surf" value="controller">My controller</label>
-        </fieldset>
+      </fieldset>
+    </header>
+    <div id="mz-surface" class="mz-surface ribbons"></div>
+    <div class="mz-opts row" id="mz-ribbon-opts">
+      <fieldset class="seg" id="mz-bend"><legend>Side motion</legend>
+        <label><input type="radio" name="bend" value="1" checked>Bends ± 1</label>
+        <label><input type="radio" name="bend" value="2">Bends ± 2</label>
+        <label><input type="radio" name="bend" value="0">Tone only</label>
+      </fieldset>
+      <p class="note">Up and down: pitch, held still at each note by its stability. Sideways: bend and brightness.</p>
     </div>
     <div class="meters mz-meters" role="group" aria-label="What your playing sends">
-      <div class="meter" style="--c: var(--es-dim-pressure)"><span>Pressure</span><b><i id="m-press"></i></b></div>
-      <div class="meter" style="--c: var(--es-dim-slide)"><span>Slide</span><b><i id="m-slide"></i></b></div>
-      <div class="meter" style="--c: var(--es-dim-bend)"><span>Bend</span><b><i id="m-bend"></i></b></div>
-      <div class="meter" style="--c: var(--es-dim-breath)"><span>Breath</span><b><i id="m-breath"></i></b></div>
+      <div class="meter" style="--c: var(--es-dim-pressure)"><span>Pressure</span><b><i id="m-press"></i></b><output id="o-press" class="num">0</output></div>
+      <div class="meter" style="--c: var(--es-dim-slide)"><span>Slide</span><b><i id="m-slide"></i></b><output id="o-slide" class="num">0</output></div>
+      <div class="meter" style="--c: var(--es-dim-bend)"><span>Bend</span><b><i id="m-bend"></i></b><output id="o-bend" class="num">0</output></div>
+      <div class="meter" style="--c: var(--es-dim-breath)"><span>Breath</span><b><i id="m-breath"></i></b><output id="o-breath" class="num">0</output></div>
     </div>
   </section>
 
   <section class="card mz-sounds" aria-labelledby="h-sounds">
-    <header style="margin:0"><h2 id="h-sounds">Sounds</h2><span class="note" id="mz-count"></span></header>
+    <header style="margin:0"><h2 id="h-sounds">Sounds</h2><span class="note num" id="mz-count"></span></header>
     <div class="filters">
       <label class="sr-only" for="mz-search">Find a sound</label>
       <input type="search" id="mz-search" placeholder="Find a sound">
@@ -131,23 +115,21 @@
       <button type="button" role="tab" id="t-how" aria-controls="p-how" aria-selected="false" tabindex="-1">How it plays</button>
       <button type="button" role="tab" id="t-tune" aria-controls="p-tune" aria-selected="false" tabindex="-1">Tuning</button>
     </div>
-    <div role="tabpanel" id="p-all" aria-labelledby="t-all" class="card"><div class="grid2" id="mz-all"></div></div>
+    <div role="tabpanel" id="p-all" aria-labelledby="t-all" class="card"><div class="sliders" id="mz-all"></div></div>
     <div role="tabpanel" id="p-how" aria-labelledby="t-how" class="card" hidden>
-      <div class="grid2">
+      <div class="sliders">
         <fieldset class="seg" id="mz-pmode"><legend>Voices</legend>
           <label><input type="radio" name="pmode" value="poly" checked>Chords</label>
           <label><input type="radio" name="pmode" value="mono">One note</label>
           <label><input type="radio" name="pmode" value="legato">One note, slurred</label>
         </fieldset>
-        <label class="slider">Glide <input type="range" id="mz-glide" min="0" max="0.6" step="0.01" value="0"><output for="mz-glide">0 s</output></label>
-        <label class="slider">Pressure opens it <input type="range" id="mz-presstone" min="0" max="1" step="0.01" value="1"><output for="mz-presstone">100%</output></label>
-        <label class="slider">Slide moves it <input type="range" id="mz-timbretone" min="0" max="1" step="0.01" value="1"><output for="mz-timbretone">100%</output></label>
+        <div id="mz-glide"></div><div id="mz-presstone"></div><div id="mz-timbretone"></div>
       </div>
     </div>
     <div role="tabpanel" id="p-tune" aria-labelledby="t-tune" class="card" hidden>
-      <div class="grid2">
+      <div class="row" style="align-items:flex-start;gap:14px 24px">
         <label class="labelled">Tuning <select id="mz-tuning"></select></label>
-        <p class="note">The set decides which notes the surface marks; the tuning decides how high each one sounds. In a plugin, tuning software (MTS-ESP) takes over when it is running.</p>
+        <p class="note" style="flex:1 1 18rem">The set decides which notes the ribbons offer; the tuning decides how high each one sounds. In a plugin, tuning software (MTS-ESP) takes over when it is running.</p>
       </div>
     </div>
   </section>
