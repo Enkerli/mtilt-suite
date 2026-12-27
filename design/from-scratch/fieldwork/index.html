@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Fieldwork · from-scratch layout · MTILT Suite</title>
+<link rel="stylesheet" href="../../../packages/ui/fonts.css">
 <link rel="stylesheet" href="../../../packages/ui/tokens/tokens.css">
 <link rel="stylesheet" href="../shared/proto.css">
 <style>
@@ -19,45 +20,44 @@
   @media (max-width: 1239px) { .fw-cat { display: none; } }
 
   .fw-head { display: grid; gap: 6px; }
-  .fw-head h2 { margin: 0; font-size: clamp(1.5rem, 4vw, 2.1rem); line-height: 1.05; }
-  .fw-head .lesson { margin: 0; color: var(--es-fg-2); max-width: 62ch; }
+  .fw-head .lesson { margin: 0; color: var(--es-fg-2); max-width: 62ch; font-size: 16px; }
 
-  .fw-map { position: relative; height: 128px; margin: 8px 0 0; border-bottom: 2px solid var(--es-border-strong); }
-  .fw-map button { position: absolute; bottom: 0; transform: translateX(-50%); width: 34px; min-height: 0 !important; padding: 0 !important;
-    border-radius: 6px 6px 0 0; border-bottom: 0; display: flex; align-items: flex-start; justify-content: center; font: 600 10px/1.2 var(--es-font-mono, ui-monospace, monospace); padding-top: 3px !important;
-    background: color-mix(in srgb, var(--es-accent) 18%, var(--es-bg-raised)); color: var(--es-fg); }
-  .fw-map button[aria-pressed=true] { background: var(--es-accent); color: var(--es-accent-fg); border-color: var(--es-accent); }
-  .fw-axis { display: flex; justify-content: space-between; font: 500 var(--es-text-xs, .75rem) var(--es-font-mono, ui-monospace, monospace); color: var(--es-fg-muted); margin-top: 3px; }
+  .fw-map { position: relative; height: 150px; margin: 4px 0 0; border-bottom: 2px solid var(--es-border-strong); }
+  .fs .fw-map button { position: absolute; bottom: 0; transform: translateX(-50%); width: 40px; min-height: 0; padding: 5px 0 0;
+    border-radius: 12px 12px 0 0; border-bottom: 0; display: flex; align-items: flex-start; justify-content: center; font: 600 12px/1.15 var(--es-font-mono);
+    background: var(--es-dim-expr-tint); color: var(--es-fg); border-color: var(--es-dim-expr); }
+  :root[data-theme="dark"] .fs .fw-map button { background: color-mix(in srgb, var(--es-dim-expr) 26%, var(--es-bg-raised)); }
+  .fs .fw-map button[aria-pressed=true] { background: var(--es-accent); color: var(--es-accent-fg); border-color: var(--es-accent); }
+  .fw-axis { display: flex; justify-content: space-between; font: 500 12px var(--es-font-mono); color: var(--es-fg-muted); margin-top: 4px; }
 
   .fw-portrait { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 1fr); gap: 12px; align-items: end; }
-  .fw-bars { display: flex; align-items: flex-end; gap: 2px; height: 120px; border-bottom: 1px solid var(--es-border-strong); }
-  .fw-bars i { flex: 1 1 0; min-width: 2px; background: var(--c, var(--es-accent)); border-radius: 2px 2px 0 0; }
-  .fw-portrait figcaption { font-size: var(--es-text-xs, .75rem); color: var(--es-fg-muted); margin-top: 4px; }
+  .fw-bars { display: flex; align-items: flex-end; gap: 2px; height: 120px; padding: 8px 8px 0; background: var(--es-bg-sunken); border-radius: var(--es-radius-md) var(--es-radius-md) 0 0; border-bottom: 1px solid var(--es-border-strong); }
+  .fw-bars i { flex: 1 1 0; min-width: 2px; background: var(--c, var(--es-dim-expr)); border-radius: 3px 3px 0 0; }
+  .fw-portrait figcaption { font-size: 12px; color: var(--es-fg-muted); margin-top: 6px; }
 
-  .fw-play { --sf-lane-h: 64px; }
-  .fw-knobs .knobs { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  @media (min-width: 560px) { .fw-knobs .knobs { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+  .fw-play { --rb-h: 300px; }
 
   .fw-prov dl { display: grid; gap: 8px; margin: 0; }
-  .fw-prov dt { font-size: var(--es-text-xs, .75rem); color: var(--es-fg-muted); font-weight: 600; }
-  .fw-prov dd { margin: 0; overflow-wrap: anywhere; }
-  .route { display: inline-flex; gap: 6px; align-items: center; font-weight: 700; padding: 2px 10px; border-radius: 999px; border: 2px solid currentColor; }
-  .route.open { color: var(--es-accent); }
-  .route.private { color: var(--es-dim-pressure); }
-  .fw-src { max-height: 12rem; overflow: auto; font: 500 var(--es-text-xs, .75rem)/1.5 var(--es-font-mono, ui-monospace, monospace); color: var(--es-fg-2); margin: 0; padding-left: 1.1rem; }
+  .fw-prov dl { gap: 14px; }
+  .fw-prov dt { font-size: 11px; letter-spacing: .16em; text-transform: uppercase; color: var(--es-fg-muted); font-weight: 600; margin-bottom: 3px; }
+  .fw-prov dd { margin: 0; overflow-wrap: anywhere; font-size: 15px; }
+  .route { display: inline-flex; gap: 6px; align-items: center; font-weight: 700; min-height: 30px; padding: 0 12px; border-radius: 999px; border: 1.5px solid currentColor; font-size: 13px; }
+  .route.open { color: var(--es-accent); background: color-mix(in srgb, var(--es-accent) 10%, transparent); }
+  .route.private { color: var(--es-danger); background: color-mix(in srgb, var(--es-dim-pressure) 14%, transparent); }
+  .fw-src { max-height: 12rem; overflow: auto; font: 500 12px/1.6 var(--es-font-mono); color: var(--es-fg-2); margin: 0; padding-left: 1.2rem; }
 
   .steps { list-style: none; margin: 0 0 12px; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; counter-reset: s; }
   .steps li { counter-increment: s; }
   .steps button { display: inline-flex; gap: 6px; align-items: center; }
-  .steps button::before { content: counter(s); display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; border: 1px solid var(--es-border-strong); font-size: 12px; }
-  .steps button[aria-current=step] { border-color: var(--es-accent); }
-  .steps button[aria-current=step]::before { background: var(--es-accent); color: var(--es-accent-fg); border-color: var(--es-accent); }
+  .steps button::before { content: counter(s); display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; border: 1px solid var(--es-border-strong); font-size: 12px; }
+  .fs .steps button[aria-current=step] { border-color: var(--es-fg); color: var(--es-fg); }
+  .steps button[aria-current=step]::before { background: var(--es-fg); color: var(--es-bg); border-color: var(--es-fg); }
   .words { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
-  .words li { border-left: 3px solid var(--es-border-strong); padding-left: 10px; }
-  .words b { display: block; }
+  .words li { background: var(--es-bg-sunken); border-radius: var(--es-radius-md); padding: 12px 14px; font-size: 15px; }
+  .words b { display: block; margin-bottom: 2px; }
   .lab-ab { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) minmax(0, 1fr); gap: 8px; align-items: center; }
   .lab-kids { display: grid; grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr)); gap: 6px; margin-top: 10px; }
-  .lab-kids button { min-height: 56px; }
+  .fs .lab-kids button { min-height: 64px; border-radius: var(--es-radius-md); }
 </style>
 </head>
 <body>
@@ -71,7 +71,7 @@
   <article class="fw-spec" aria-labelledby="fw-name">
     <section class="card fw-head">
       <p class="eyebrow" id="fw-kind"></p>
-      <h2 id="fw-name"></h2>
+      <h2 id="fw-name" class="big-name"></h2>
       <p class="lesson" id="fw-lesson"></p>
       <div class="row">
         <button type="button" id="fw-phrase" class="primary big">▶ Hear a phrase</button>
@@ -93,13 +93,13 @@
     </section>
 
     <section class="card fw-play" aria-labelledby="h-playst">
-      <header><h2 id="h-playst">Play the study</h2><span class="note">A study plays whole notes: it can't slide yet.</span></header>
+      <header><h2 id="h-playst">Play the study</h2><span class="note">A study plays whole notes, so these ribbons hold every note still.</span></header>
       <div id="fw-surface"></div>
     </section>
 
     <section class="card fw-knobs" aria-labelledby="h-shape">
-      <header><h2 id="h-shape">Shape it</h2><span class="note">0 is as it was heard</span></header>
-      <div class="knobs" id="fw-knobs"></div>
+      <header><h2 id="h-shape">Shape it</h2><span class="note">The middle is as it was heard; double-click a control to go back there</span></header>
+      <div class="sliders" id="fw-knobs"></div>
     </section>
   </article>
 
@@ -134,13 +134,13 @@
     </div>
     <div role="tabpanel" id="p-lab" aria-labelledby="t-lab" class="card" hidden>
       <p class="note" style="margin-bottom:10px">Morph and breed make new sounds from old ones, so they live here now, beside the studies. Layout only in this prototype.</p>
-      <h3 style="margin:0 0 6px;font-size:1rem">Morph</h3>
+      <h3 style="margin:0 0 8px">Morph</h3>
       <div class="lab-ab">
         <label class="labelled">From <select disabled><option>This study</option></select></label>
         <input type="range" aria-label="From this study to the other sound" disabled>
         <label class="labelled">To <select disabled><option>Clair: Clearwater</option></select></label>
       </div>
-      <h3 style="margin:14px 0 6px;font-size:1rem">Breed a family</h3>
+      <h3 style="margin:16px 0 8px">Breed a family</h3>
       <div class="lab-kids" id="fw-kids"></div>
       <div class="row" style="margin-top:8px"><button type="button" disabled>Next generation</button><button type="button" disabled>Save the family</button></div>
     </div>

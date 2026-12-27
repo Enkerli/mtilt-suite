@@ -11,15 +11,16 @@
  * Real studies: packages/fieldwork/examples, played on Menagerie's study engine through the shared worklet.
  */
 import { mountPluginFrame } from "../../../packages/ui/components/plugin-frame.js";
-import { createKnob } from "../../../packages/ui/components/knob.js";
+import { createSlider } from "../shared/slider.js";
 import { studyPreset } from "../../../packages/menagerie/src/sounds.js";
 import { openVoice, createMpe, phraseEvents } from "../shared/audio.js";
-import { createSurface } from "../shared/surface.js";
+import { createRibbons } from "../shared/ribbon.js";
 import { STUDIES } from "../shared/studies.js";
 import { makeSet, pitchWords } from "../shared/set.js";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const CONTROL_ENDS = { brightness: ["darker", "brighter"], breath: ["less noise", "more noise"], attack: ["shorter", "longer"], release: ["shorter", "longer"], vibrato: ["none", "twice as deep"], stretch: ["less", "bell-like"] };
 const CONTROL_HUES = ["var(--es-dim-expr)", "var(--es-dim-breath)", "var(--es-dim-pressure)", "var(--es-dim-pressure)", "var(--es-dim-slide)", "var(--es-dim-bend)"];
 
 const frame = mountPluginFrame({ app: "fieldwork", idle: "Hear a phrase, or choose a note it heard." });
@@ -63,14 +64,23 @@ function paint() {
   portrait();
   // play surface across its range
   const low = Math.max(24, Math.round(s.range.low)), span = Math.min(24, Math.max(12, Math.round(s.range.high - s.range.low)));
-  createSurface($("fw-surface"), { set: makeSet(0, [...Array(12).keys()], "all"), lanes: innerWidth < 600 ? 2 : 2, low, span: innerWidth < 600 ? 12 : span, step: innerWidth < 600 ? 12 : span, snap: "set", showNames: true, label: `Play ${s.name}`, onNote: handle });
+  // two ribbons across the range it was heard in, every semitone a target, held still (a study can't slide yet)
+  const all12 = makeSet(0, [...Array(12).keys()], "all"), mid = Math.round((s.range.low + s.range.high) / 2);
+  createRibbons($("fw-surface"), {
+    ribbons: [
+      { name: "Lower", tag: `${pitchWords(low, { cents: false })} up`, set: all12, low: Math.max(low, mid - 12), high: mid, stability: 100 },
+      { name: "Upper", tag: `to ${pitchWords(Math.min(low + span, mid + 12), { cents: false })}`, set: all12, low: mid, high: Math.min(low + span, mid + 12), stability: 100, colour: 3 },
+    ],
+    bend: 0, showStability: false, label: `Play ${s.name}`, onNote: handle,
+  });
   // the six controls
   const host = $("fw-knobs");
   host.replaceChildren();
   Object.keys(s.controls).forEach((k, i) => {
     const cell = document.createElement("div");
     host.append(cell);
-    createKnob(cell, { min: -1, max: 1, step: 0.01, value: preset.params[k] ?? 0, default: 0, label: k[0].toUpperCase() + k.slice(1), hue: CONTROL_HUES[i % CONTROL_HUES.length],
+    createSlider(cell, { min: -1, max: 1, step: 0.01, value: preset.params[k] ?? 0, default: 0, label: k[0].toUpperCase() + k.slice(1), hue: CONTROL_HUES[i % CONTROL_HUES.length],
+      ends: CONTROL_ENDS[k] ?? null, bipolar: true,
       format: (v) => (Math.abs(v) < 0.005 ? "as heard" : `${v > 0 ? "+" : "−"}${Math.round(Math.abs(v) * 100)}`),
       onChange: (v) => { preset.params[k] = v; voice?.params({ ...preset.params }); frame.setCurrent({ label: s.name, detail: `${s.zones.length} notes heard`, changed: true }); } });
   });
