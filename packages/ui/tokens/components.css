@@ -7,8 +7,8 @@
 /* Hidden means hidden: a component's own display (a flex row, a grid) never brings
    back something a page hid. Under the suite's roots, and on the shared controls
    wherever they stand. */
-:is(.es-app, .mtf, .es-slider, .es-range, .es-seg, .es-tabs, .es-title, .es-toggle, .es-meter, .es-ribbons, .es-piano-roll-bar, .es-chords) [hidden],
-:is(.es-slider, .es-range, .es-seg, .es-tabs, .es-title, .es-toggle, .es-meter, .es-ribbons, .es-piano-roll-bar, .es-chords)[hidden] { display: none !important; }
+:is(.es-app, .mtf, .es-slider, .es-range, .es-seg, .es-tabs, .es-title, .es-toggle, .es-meter, .es-ribbons, .es-piano-roll-bar, .es-chords, .es-set, .es-card) [hidden],
+:is(.es-slider, .es-range, .es-seg, .es-tabs, .es-title, .es-toggle, .es-meter, .es-ribbons, .es-piano-roll-bar, .es-chords, .es-set, .es-card)[hidden] { display: none !important; }
 
 .es-app {
   min-height: 100vh;
@@ -61,22 +61,30 @@
 
 .es-btn {
   cursor: pointer;
+  font-size: 0.875rem;
+  font-weight: 600;
+  border-radius: 999px;
   transition: background var(--es-motion-fast), color var(--es-motion-fast);
 }
 .es-btn:hover { background: var(--es-bg-sunken); }
+/* Ink, not the piece's accent: the accent is kept for what is a piece's own (packages/ui/DESIGN.md). */
 .es-btn.es-primary {
-  background: var(--es-accent);
-  color: var(--es-accent-fg);
-  border-color: var(--es-accent);
+  background: var(--es-fg);
+  color: var(--es-bg);
+  border-color: var(--es-fg);
 }
+.es-btn.es-big { min-height: 44px; padding: 0 var(--es-space-4); }
+.es-btn.es-quiet { border-color: transparent; background: transparent; }
+.es-btn.es-quiet:hover { background: var(--es-bg-sunken); }
 /* State that shows (DESIGN.md: visibility of state): a pressed toggle or a checked radio button looks
    pressed in every app, and a disabled control looks unavailable. Apps may restyle either, never drop it. */
 .es-btn[aria-pressed="true"],
 .es-btn[aria-checked="true"] {
-  background: var(--es-accent);
-  color: var(--es-accent-fg);
-  border-color: var(--es-accent);
+  background: var(--es-fg);
+  color: var(--es-bg);
+  border-color: var(--es-fg);
 }
+.es-btn:is(.es-primary, [aria-pressed="true"], [aria-checked="true"]):hover { background: var(--es-fg-2); }
 .es-btn:disabled,
 .es-control:disabled {
   opacity: 0.45;
@@ -84,7 +92,7 @@
 }
 .es-btn:disabled:hover { background: var(--es-bg-raised); }
 .es-btn[aria-pressed="true"]:disabled:hover,
-.es-btn.es-primary:disabled:hover { background: var(--es-accent); }
+.es-btn.es-primary:disabled:hover { background: var(--es-fg); }
 input[type="range"],
 input[type="checkbox"],
 input[type="radio"] { accent-color: var(--es-accent); }
@@ -119,6 +127,45 @@ input[type="radio"] { accent-color: var(--es-accent); }
   color: var(--es-fg-muted);
   font-weight: 600;
 }
+
+/* ── The parts a page is laid out with ───────────────────────────────── */
+.es-card { background: var(--es-bg-raised); border: 1px solid var(--es-border); border-radius: var(--es-radius-lg); padding: 14px 16px; min-width: 0; }
+.es-card > header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; margin: 0 0 10px; }
+.es-card :is(h2, h3) { margin: 0; font-size: 1rem; font-weight: 700; }
+.es-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; min-width: 0; }
+.es-note { margin: 0; font-size: var(--es-text-sm); line-height: 1.45; color: var(--es-fg-muted); }
+/* a label and the menu, file or field it names */
+.es-field { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 0.875rem; min-width: 0; max-width: 100%; }
+.es-field > :is(select, input) { max-width: 100%; min-width: 0; font-size: 0.875rem; }
+select.es-control, input.es-control { font-size: 0.875rem; }
+/* what shows live, and a sentence while it is empty */
+.es-well { background: var(--es-bg-sunken); border: 1px solid var(--es-border); border-radius: var(--es-radius-md); color: var(--es-fg-2); min-width: 0; }
+.es-empty { display: grid; place-items: center; margin: 0; padding: 12px; text-align: center; font-size: var(--es-text-sm); color: var(--es-fg-muted); }
+.es-chip { display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px; border: 1px solid var(--es-border); border-radius: 999px; background: var(--es-bg-raised); font-size: var(--es-text-sm); color: var(--es-fg-2); }
+/* a row of a list: the current one has the piece's accent, as an edge and a bar as well as a colour */
+.es-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.es-list-row { box-sizing: border-box; display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; padding: 6px 12px; border: 1px solid var(--es-border);
+  border-radius: var(--es-radius-sm); background: var(--es-bg-raised); color: var(--es-fg); font: inherit; font-size: 0.875rem; text-align: left; }
+button.es-list-row { cursor: pointer; }
+button.es-list-row:hover { background: var(--es-bg-sunken); }
+.es-list-row:is([aria-current="true"], [aria-selected="true"]) { border-color: var(--es-accent); box-shadow: inset 4px 0 0 var(--es-accent); font-weight: 600; }
+.es-list-row:focus-visible { outline: var(--es-focus-ring); outline-offset: -3px; }
+.es-dialog { box-sizing: border-box; width: min(34rem, calc(100vw - 24px)); max-height: calc(100vh - 24px); overflow: auto; padding: 18px; border: 1px solid var(--es-border-strong);
+  border-radius: var(--es-radius-lg); background: var(--es-bg-raised); color: var(--es-fg); font-family: var(--es-font-sans); font-size: 0.875rem; }
+.es-dialog::backdrop { background: rgb(0 0 0 / 0.4); }
+.es-dialog h2 { margin: 0 0 6px; font-size: 1.125rem; }
+
+/* ── The set a piece plays in (components/set-pill.js) ───────────────── */
+.es-set { display: inline-flex; max-width: 100%; }
+.es-set-btn { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; min-height: var(--es-ctl-h); padding: 5px 14px; border: 1px solid var(--es-border-strong);
+  border-radius: 999px; background: var(--es-bg-raised); color: var(--es-fg); font: 600 0.875rem/1.4 var(--es-font-sans); text-align: left; cursor: pointer; }
+.es-set-btn:hover { background: var(--es-bg-sunken); }
+.es-set-btn:focus-visible { outline: var(--es-focus-ring); outline-offset: var(--es-focus-offset); }
+.es-set-btn:disabled { color: var(--es-fg-faint); border-color: var(--es-border); cursor: default; }
+.es-set-num { font: 500 0.75rem var(--es-font-mono); color: var(--es-fg-muted); }
+.es-set-body { display: flex; flex-wrap: wrap; gap: 14px 18px; margin: 12px 0; }
+.es-set-body > :last-child { display: grid; gap: 10px; align-content: start; flex: 1 1 11rem; }
+.es-set-ring svg { max-width: 100%; }
 
 /* Tabular numbers for anything musical-numeric */
 .es-num {
