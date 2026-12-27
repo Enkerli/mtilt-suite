@@ -60,3 +60,13 @@ describe("families and studies", () => {
     expect(() => studyPreset({ engine: "fm", params: {} })).toThrow(/isn't a Fieldwork study/);
   });
 });
+
+describe("the macros, as the plugin gives them to a host", () => {
+  it("are MAIN_CONTROLS in order, word for word with the plugin's table (Macro 1 to 4)", () => {
+    const core = readFileSync(join(import.meta.dirname, "../../../plugins/menagerie-dpf/core/MenagerieCore.hpp"), "utf8");
+    const table = core.slice(core.indexOf("kMacroTable"), core.indexOf("};", core.indexOf("kMacroTable")));
+    const rows = [...table.matchAll(/\{ ("[^}]*") \}/g)].map((m) => JSON.parse(`[${m[1]}]`));
+    expect(Object.fromEntries(rows.map(([engine, ...ids]) => [engine, ids]))).toEqual(MAIN_CONTROLS);
+    expect(rows.map((r) => r[0])).toEqual(ENGINES.map((e) => e.id));
+  });
+});

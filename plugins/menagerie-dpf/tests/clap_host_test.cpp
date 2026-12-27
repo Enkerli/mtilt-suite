@@ -1,5 +1,5 @@
 // A minimal CLAP host for Menagerie (bin/Menagerie.clap), with the page closed, as when a project opens: its
-// identity, its ports and its one parameter (the morph), a first sound before any preset, and a preset kept
+// identity, its ports and its seven parameters (Morph, Macro 1-4, Drift, Level), a first sound before any preset, and a preset kept
 // with the project that plays from the host's MIDI and comes back when the project is saved. The harness is the Take Player's (GloriArp's, Consort's).
 //
 // Build and run: make -C tests clap
@@ -206,8 +206,14 @@ int main(int argc, char** argv)
     CHECK(st != nullptr, "state extension");
     auto* params = (const clap_plugin_params_t*) s.p->get_extension(s.p, CLAP_EXT_PARAMS);
     clap_param_info_t pi {};
-    CHECK(params && params->count(s.p) == 1 && params->get_info(s.p, 0, &pi) && ! std::strcmp(pi.name, "Morph")
-          && (pi.flags & CLAP_PARAM_IS_AUTOMATABLE), "one parameter, the morph, automatable");
+    // the order is for good (a host keeps automation by index): Morph first, the four macros, Drift, Level
+    static const char* const kNames[] = { "Morph", "Macro 1", "Macro 2", "Macro 3", "Macro 4", "Drift", "Level" };
+    CHECK(params && params->count(s.p) == 7, "seven parameters");
+    for (uint32_t i = 0; params && i < 7; ++i)
+        CHECK(params->get_info(s.p, i, &pi) && ! std::strcmp(pi.name, kNames[i]) && (pi.flags & CLAP_PARAM_IS_AUTOMATABLE),
+              "parameter %u is %s, automatable (got %s)", i, kNames[i], pi.name);
+    if (params && params->get_info(s.p, 6, &pi))
+        CHECK(pi.min_value == -60 && pi.max_value == 6 && pi.default_value == 0, "Level runs from -60 to +6 dB, at 0");
 
     // The Mac's window: only on the Mac code path built on Linux (`make glue`), whose page is a stand-in.
     auto* gui = (const clap_plugin_gui_t*) s.p->get_extension(s.p, CLAP_EXT_GUI);

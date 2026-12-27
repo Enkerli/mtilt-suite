@@ -12,6 +12,7 @@
  *                           menagerieT { t }                       where the morph stands (0–1)
  *   drift                   menagerieDrift { drift: { width, rate } | null }
  *                           menagerieReport                        → menagerieWandered { engine, params }
+ *   the output              menagerieLevel { db }                  after the sound's trim (−60 dB is silence)
  *   playing                 menagerieMidi { bytes } / menagerieSchedule { events: [{ t, bytes }] } / menagerieStop
  *   how it plays            menageriePlay { play }                 the patch's: voices, mode, glide, what pressure, the
  *                                                                  timbre slide, the wheel and breath do (play.js)
@@ -22,7 +23,10 @@
  *   files                   enkerliSaveFile { name, b64 } / enkerliOpenFile { patterns } → fileOpened { name, b64 }
  *   the suite library       enkerliLibraryList / Load / Save       (LibraryMessages.hpp, as every DPF shell)
  *
- * And back from the audio thread, through idle(): menagerieT { t } when the mod wheel moves a morph.
+ * And back from the audio thread, through idle(): menagerieT { t } when the mod wheel or the host moves a morph, and
+ * what the host's parameters moved (Morph, Macro 1–4, Drift, Level, in that order: see "The host's parameters"):
+ * menagerieMacroMoved { index, u }, menagerieDriftMoved { drift }, menagerieLevelMoved { db }. A macro moved by the
+ * host changes the sound's setting on the audio thread; the preset the session keeps follows (foldHostMoves).
  *
  * Every sound plays through the expressive Player (packages/menagerie/cpp/MenageriePlayer.hpp): per-note MPE, breath,
  * legato and glide, the pedal, and a tuning: an MTS-ESP master's when there is one (MENAGERIE_MTS, the plugin and
@@ -203,6 +207,62 @@ inline Json rigJson(const mg::Rig& r)
     return o;
 }
 
+// ── The host's parameters ───────────────────────────────────────────────────
+//
+// In this order, for good (a host keeps automation by index): Morph, Macro 1 to 4, Drift, Level.
+//   Morph     where a morph stands (0–1); moves a morph when one plays
+//   Macro k   the sound's k-th main control (the page's k-th knob), as 0–1 over that setting's range
+//   Drift     0: still; above 0, the sound wanders, as far as 0.3 of each setting's range at 1 (the page's How far)
+//   Level     the output, in dB (−60 is silence), after the sound's own trim
+
+enum HostParam { kParamMorph, kParamMacro1, kParamMacro2, kParamMacro3, kParamMacro4, kParamDrift, kParamLevel, kParamCount };
+inline constexpr int kMacros = 4;
+inline constexpr double kDriftWidthAtOne = 0.3;
+inline constexpr double kLevelMin = -60, kLevelMax = 6;
+
+/**
+ * Each engine's main controls, the macros, in order: packages/menagerie/src/sounds.js MAIN_CONTROLS, word for word
+ * (packages/menagerie/src/sounds.test.js reads this table and checks that the two agree).
+ */
+inline const char* const kMacroTable[][kMacros + 1] = {
+    { "subtractive", "cutoff", "resonance", "envAmount", "release" },
+    { "fm", "l2", "d2", "feedback", "release" },
+    { "additive", "tilt", "oddEven", "formant", "shimmer" },
+    { "wavetable", "position", "sweep", "unison", "cutoff" },
+    { "wavesequence", "rate", "glide", "cutoff", "release" },
+    { "vector", "x", "y", "cutoff", "release" },
+    { "phasedist", "dcw", "detune", "line2", "release" },
+    { "wavefold", "fold", "symmetry", "foldEnv", "gate" },
+    { "formant", "vowel", "buzz", "breathy", "vibrato" },
+    { "karplus", "bright", "t60", "pick", "body" },
+    { "modal", "bright", "t60", "hardness", "bow" },
+    { "waveguide", "breath", "noise", "stiffness", "loss" },
+    { "pcm", "start", "cutoff", "attack", "release" },
+    { "granular", "position", "size", "density", "pitchJitter" },
+    { "clair", "bell", "strike", "decay", "shimmer" },
+    { "study", "brightness", "breath", "attack", "release" },
+};
+
+/** The setting Macro k (0–3) moves on an engine: its index in the engine's settings, or -1. As sounds.js mainControls
+ *  does, a control the engine lacks, or one with named steps, is skipped, and the next one takes its place. */
+inline int macroParam(int engine, int k)
+{
+    if (engine < 0 || engine >= mg::kEngineCount || k < 0 || k >= kMacros) return -1;
+    const mg::EngineInfo& e = mg::kEngines[engine];
+    for (const auto& row : kMacroTable)
+    {
+        if (std::strcmp(row[0], e.id) != 0) continue;
+        int n = 0;
+        for (int j = 1; j <= kMacros; ++j)
+            for (int i = 0; i < e.paramCount; ++i)
+                if (std::strcmp(e.params[i].id, row[j]) == 0 && e.params[i].choices == nullptr) { if (n++ == k) return i; break; }
+        return -1;
+    }
+    return -1;
+}
+
+inline double levelGain(double db) { return db <= kLevelMin ? 0.0 : std::pow(10.0, db / 20); }
+
 /** Where a key sounds: an MTS-ESP master's tuning when one is there (and followed), else the page's table. */
 struct CoreTuner : mg::Tuner
 {
@@ -291,10 +351,11 @@ public:
 
     // ── The session the host keeps ──────────────────────────────────────────
 
-    std::string presetText() const { const std::lock_guard<std::mutex> lock(fMutex); return fPresetText; }
+    std::string presetText() { foldHostMoves(); const std::lock_guard<std::mutex> lock(fMutex); return fPresetText; }
 
-    std::string sessionText() const
+    std::string sessionText()
     {
+        foldHostMoves();
         const std::lock_guard<std::mutex> lock(fMutex);
         Json o = Json::object();
         if (fDriftWidth > 0) { Json d = Json::object(); d.set("width", Json::number(fDriftWidth)); d.set("rate", Json::number(fDriftRate)); o.set("drift", d); }
@@ -304,6 +365,7 @@ public:
         o.set("play", playJson(fPlay));
         o.set("rig", rigJson(fRig));
         o.set("tuning", tuningJson());
+        o.set("level", Json::number(std::round(fLevelDb.load() * 100) / 100));
         return o.dump();
     }
 
@@ -322,6 +384,7 @@ public:
         if (o.get("plan").isObject()) loadPlan(o.get("plan"), t);
         if (o.get("play").isObject()) setPlay(o.get("play"));
         setDrift(o.get("drift"));
+        if (o.get("level").isNumber()) setLevel(o.get("level").asNumber());
     }
 
     // ── The page's messages (the page's thread) ──────────────────────────────
@@ -353,6 +416,7 @@ public:
             if (fShown.morph) return true;
             Ev e {}; e.kind = Ev::kParams;
             readParams(fShown.engine, p.get("params"), e.params);
+            noteMacros(fShown.engine, e.params);
             fRing.push(e);
             remember(p.get("params"));
             if (fDriftWidth > 0) { Ev d {}; d.kind = Ev::kDrift; d.width = fDriftWidth; d.rate = fDriftRate; fRing.push(d); }
@@ -366,6 +430,7 @@ public:
         }
         if (id == "menagerieT") { setT(p.number("t", 0)); return true; }
         if (id == "menagerieDrift") { setDrift(p.get("drift")); return true; }
+        if (id == "menagerieLevel") { setLevel(p.number("db", 0)); return true; }
         if (id == "menagerieReport") { fReportWanted.store(true); return true; }
         if (id == "menagerieMidi") { push(0, p.get("bytes").items()); return true; }
         if (id == "menagerieSchedule")
@@ -401,6 +466,27 @@ public:
     void idle(Shell& shell)
     {
         collect();
+        foldHostMoves();
+        // what the host's parameters moved, for the page's knobs, wander and level
+        for (uint32_t bits = fMacroShow.exchange(0), k = 0; k < uint32_t(kMacros); ++k)
+            if (bits & (1u << k))
+            {
+                Json o = Json::object(); o.set("index", Json::number(k)); o.set("u", Json::number(fMacroNow[k].load()));
+                shell.emit("menagerieMacroMoved", o.dump());
+            }
+        if (fDriftShow.exchange(false))
+        {
+            Json o = Json::object();
+            const std::lock_guard<std::mutex> lock(fMutex);
+            if (fDriftWidth > 0) { Json d = Json::object(); d.set("width", Json::number(fDriftWidth)); d.set("rate", Json::number(fDriftRate)); o.set("drift", d); }
+            else o.set("drift", Json());
+            shell.emit("menagerieDriftMoved", o.dump());
+        }
+        if (fLevelShow.exchange(false))
+        {
+            Json o = Json::object(); o.set("db", Json::number(fLevelDb.load()));
+            shell.emit("menagerieLevelMoved", o.dump());
+        }
 #ifdef MENAGERIE_MTS
         // an MTS-ESP master coming or going, or changing its scale: the page shows which tuning plays
         if (++fIdleCount % 15 == 0)
@@ -437,6 +523,70 @@ public:
         if (fCur && fCur->morph) { fCur->player.setT(t); fT.store(t); fTMoved.store(true); }
     }
     double morphPlace() const { return fT.load(); }
+
+    /** Macro k (0–3) from the host, on the audio thread: the current sound's k-th main control, at u (0–1) of its range.
+     *  As with the morph, the host's first word is its default, not a move; a morph doesn't take macros. */
+    void setMacroFromHost(int k, double u)
+    {
+        if (k < 0 || k >= kMacros) return;
+        u = std::max(0.0, std::min(1.0, u));
+        if (fHostMacro[k] < 0) { fHostMacro[k] = u; return; }
+        if (std::fabs(u - fHostMacro[k]) < 1e-6) return;
+        fHostMacro[k] = u;
+        if (fCur == nullptr || fCur->morph) return;
+        const int i = macroParam(fCur->engine, k);
+        if (i < 0) return;
+        mg::real p[mg::kMaxParams];
+        std::memcpy(p, fCur->host.params(), sizeof p);
+        p[i] = mg::fromUnit(mg::kEngines[fCur->engine].params[i], u);
+        fCur->host.setParams(p);
+        if (fDriftOn) startDrift(fPendingWidth, fPendingRate);   // it wanders around the new setting
+        fMacroNow[k].store(u);
+        fMacroEngine.store(fCur->engine);
+        fMacroFold.fetch_or(1u << k);
+        fMacroShow.fetch_or(1u << k);
+    }
+
+    /** Drift from the host (0–1), on the audio thread: 0 keeps the sound still; above 0 it wanders, as far as
+     *  kDriftWidthAtOne at 1, at the rate the page set. The host's first word, if it is the default (0), isn't a move. */
+    void setDriftFromHost(double d)
+    {
+        d = std::max(0.0, std::min(1.0, d));
+        if (fHostDrift < 0) { fHostDrift = d; if (d == 0) return; }
+        else if (std::fabs(d - fHostDrift) < 1e-6) return;
+        fHostDrift = d;
+        const double w = d * kDriftWidthAtOne;
+        if (fPendingRate <= 0) fPendingRate = 0.3;
+        fPendingDrift = w > 0; fPendingWidth = w;
+        if (w <= 0) fDriftOn = false;
+        else if (fDriftOn) fDrift.setWidth(w);
+        else startDrift(w, fPendingRate);
+        fDriftNow.store(d);
+        fDriftFold.store(true);
+        fDriftShow.store(true);
+    }
+
+    /** Level from the host, in dB, on the audio thread. The host's first word, if it is the default (0 dB), isn't a move. */
+    void setLevelFromHost(double db)
+    {
+        db = std::max(kLevelMin, std::min(kLevelMax, db));
+        if (! fHostLevelSet) { fHostLevelSet = true; fHostLevel = db; if (db == 0) return; }
+        else if (std::fabs(db - fHostLevel) < 1e-6) return;
+        fHostLevel = db;
+        fLevelDb.store(db);
+        fLevelShow.store(true);
+    }
+
+    /** What a host parameter reads now, whoever moved it last (the host, the page or a new sound). */
+    double hostValue(int index) const
+    {
+        if (index == kParamMorph) return fT.load();
+        if (index >= kParamMacro1 && index <= kParamMacro4) return fMacroNow[index - kParamMacro1].load();
+        if (index == kParamDrift) return fDriftNow.load();
+        if (index == kParamLevel) return fLevelDb.load();
+        return 0;
+    }
+    double level() const { return fLevelDb.load(); }
 
     static std::string plainName(std::string name)
     {
@@ -531,7 +681,7 @@ public:
             fReportReady.store(true, std::memory_order_release);
         }
         // worklet.js: half level, the preset's trim, and a soft limit
-        const double g = 0.5 * (s.morph ? 1.0 : s.gain);
+        const double g = 0.5 * (s.morph ? 1.0 : s.gain) * levelGain(fLevelDb.load(std::memory_order_relaxed));
         for (uint32_t i = 0; i < frames; ++i) { const double v = L[i] * g; L[i] = float(v / std::sqrt(1 + v * v)); }
         fNow += frames;
         if (R != nullptr && R != L) std::memcpy(R, L, frames * sizeof(float));
@@ -635,6 +785,8 @@ private:
         const double gain = std::pow(10.0, preset.number("level", 0) / 20);
         const std::string assetsKey = preset.get("assets").dump();
         const mg::Play play = playFor(engine, preset);
+        noteMacros(engine, params);
+        fMacroFold.store(0);   // a host move before this sound belongs to the one before
         if (! fShown.morph && fShown.engine == engine && fShown.assetsKey == assetsKey)
         {
             Ev e {}; e.kind = Ev::kParams; std::memcpy(e.params, params, sizeof params); e.gain = gain;
@@ -799,7 +951,57 @@ private:
             const std::lock_guard<std::mutex> lock(fMutex);
             fDriftWidth = e.width; fDriftRate = e.rate;
         }
+        fDriftNow.store(std::min(1.0, e.width / kDriftWidthAtOne));
+        fDriftFold.store(false);
         fRing.push(e);
+    }
+
+    /** The page's level (dB), or the session's. */
+    void setLevel(double db) { fLevelDb.store(std::isfinite(db) ? std::max(kLevelMin, std::min(kLevelMax, db)) : 0.0); }
+
+    /** Where the macros stand on a sound (for the host to read). The page's thread. */
+    void noteMacros(int engine, const double* params)
+    {
+        const mg::EngineInfo& e = mg::kEngines[engine];
+        for (int k = 0; k < kMacros; ++k)
+        {
+            const int i = macroParam(engine, k);
+            fMacroNow[k].store(i >= 0 ? double(mg::toUnit(e.params[i], params[i])) : 0.5);
+        }
+    }
+
+    /** The host's moves become the session's: the preset's settings and the drift. The page's thread (or the host's,
+     *  asking for the state); the audio thread only sets the flags and values these read. */
+    void foldHostMoves()
+    {
+        const uint32_t bits = fMacroFold.exchange(0);
+        const bool drift = fDriftFold.exchange(false);
+        if (! bits && ! drift) return;
+        const std::lock_guard<std::mutex> lock(fMutex);
+        if (drift)
+        {
+            fDriftWidth = std::round(fDriftNow.load() * kDriftWidthAtOne * 1e6) / 1e6;
+            if (fDriftRate <= 0) fDriftRate = 0.3;
+        }
+        if (! bits || fPresetText.empty()) return;
+        bool ok = false;
+        Json p = Json::parse(fPresetText, &ok);
+        if (! ok || ! p.isObject()) return;
+        const int engine = mg::engineIndex(p.text("engine").c_str());
+        if (engine < 0 || engine != fMacroEngine.load()) return;
+        const mg::EngineInfo& e = mg::kEngines[engine];
+        Json params = Json::object();
+        const Json& was = p.get("params");
+        if (was.isObject()) params = was;
+        else if (was.isArray()) for (int i = 0; i < e.paramCount && i < int(was.size()); ++i) params.set(e.params[i].id, was[size_t(i)]);
+        for (int k = 0; k < kMacros; ++k)
+            if (bits & (1u << k))
+            {
+                const int i = macroParam(engine, k);
+                if (i >= 0) params.set(e.params[i].id, Json::number(double(mg::fromUnit(e.params[i], fMacroNow[k].load()))));
+            }
+        p.set("params", params);
+        fPresetText = p.dump();
     }
 
     /** New settings are the preset's from now on (the host keeps them with the project). */
@@ -864,6 +1066,12 @@ private:
     Ring fRing;
     std::atomic<double> fT { 0 };
     std::atomic<bool> fTMoved { false }, fReportWanted { false }, fReportReady { false };
+    // the host's parameters: where each stands, and what the host moved that the session and the page should hear
+    std::atomic<double> fMacroNow[kMacros] { { 0.5 }, { 0.5 }, { 0.5 }, { 0.5 } };
+    std::atomic<double> fDriftNow { 0 }, fLevelDb { 0 };
+    std::atomic<int> fMacroEngine { -1 };
+    std::atomic<uint32_t> fMacroFold { 0 }, fMacroShow { 0 };
+    std::atomic<bool> fDriftFold { false }, fDriftShow { false }, fLevelShow { false };
     double fReport[mg::kMaxParams] {};
     int fReportEngine = 0;
 
@@ -872,7 +1080,8 @@ private:
     mg::Drift fDrift;
     bool fDriftOn = false, fPendingDrift = false;
     double fPendingWidth = 0, fPendingRate = 0.3;
-    double fHostT = -1;
+    double fHostT = -1, fHostMacro[kMacros] { -1, -1, -1, -1 }, fHostDrift = -1, fHostLevel = 0;
+    bool fHostLevelSet = false;
     Ev fSched[kMaxScheduled];
     uint32_t fScheduled = 0;
     uint64_t fNow = 0;
