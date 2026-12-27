@@ -164,7 +164,8 @@ function build(app) {
       // The page's own links into the repo (the tokens stylesheet, its tab icon) are copied beside it.
       const html = readFileSync(join(src, "index.html"), "utf8")
         .replace(/<script type="importmap">[\s\S]*?<\/script>\s*/, "")
-        .replace(/href="\.\.\/\.\.\/([^"]+)"/g, (_, rel) => {
+        .replace('href="../../packages/ui/fonts.css"', 'href="../../fonts/fonts.css"') // the site's own copy, one for every page
+        .replace(/href="\.\.\/\.\.\/(?!fonts\/)([^"]+)"/g, (_, rel) => {
           const name = rel.split("/").pop();
           copyFileSync(join(ROOT, rel), join(dest, name));
           return `href="${name}"`;
