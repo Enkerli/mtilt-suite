@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import csv
 import json
+import ssl
 import sys
 import time
 import urllib.parse
@@ -35,6 +36,23 @@ ENDPOINT = "https://query.wikidata.org/sparql"
 AGENT = "score-tools/0.1 (python urllib; one batch at a time)"
 # composer, songwriter, musician, pianist, organist, conductor, guitarist, singer, violinist
 OCCUPATIONS = ["Q36834", "Q753110", "Q639669", "Q486748", "Q765778", "Q158852", "Q855091", "Q177220", "Q1259917"]
+
+
+def tls() -> ssl.SSLContext:
+    """Certificates for HTTPS: certifi's bundle when it is installed (python.org's Python on a Mac ships none of its
+    own until "Install Certificates.command" runs), otherwise the system's."""
+    try:
+        import certifi  # noqa: PLC0415
+        return ssl.create_default_context(cafile=certifi.where())
+    except ImportError:
+        return ssl.create_default_context()
+
+
+CONTEXT = tls()
+CERT_HELP = """This Python can't check Wikidata's certificate, so nothing was looked up.
+Either of these fixes it, then run deaths.py again:
+  build/lines-venv/bin/pip install certifi
+  or open "Install Certificates.command" in your Python's folder in /Applications."""
 
 
 def yes(row: dict, key: str) -> bool:
@@ -71,7 +89,7 @@ def query(labels: list[str]) -> list[dict]:
 }}"""
     url = ENDPOINT + "?" + urllib.parse.urlencode({"query": sparql, "format": "json"})
     req = urllib.request.Request(url, headers={"User-Agent": AGENT, "Accept": "application/sparql-results+json"})
-    with urllib.request.urlopen(req, timeout=60) as r:
+    with urllib.request.urlopen(req, timeout=60, context=CONTEXT) as r:
         data = json.load(r)
     out = []
     for b in data["results"]["bindings"]:
@@ -110,18 +128,32 @@ def main() -> None:
     asked = [n for n, c in names.most_common() if c >= least]
     print(f"{sum(names.values())} scores name a composer the list doesn't know ({len(names)} names); looking up the {len(asked)} named on {least} or more.")
     rows: list[dict] = []
+    answered = failed = 0
     for i in range(0, len(asked), batch):
         part = asked[i:i + batch]
         for attempt in range(3):
             try:
                 rows += query(part)
+                answered += 1
                 break
             except Exception as e:  # noqa: BLE001
+                if "CERTIFICATE_VERIFY_FAILED" in str(e):
+                    sys.exit(CERT_HELP)
                 if attempt == 2:
+                    failed += 1
                     print(f"  batch {i // batch + 1} failed: {e}")
-                time.sleep(5 * (attempt + 1))
+                    # Nothing has worked yet: stop rather than ask thousands of names into the void.
+                    if not answered and failed >= 2:
+                        sys.exit("The first batches all failed, so the lookup stopped. Check the connection to "
+                                 "query.wikidata.org and run deaths.py again.")
+                else:
+                    time.sleep(5 * (attempt + 1))
         print(f"  {min(i + batch, len(asked))}/{len(asked)} names asked", flush=True)
         time.sleep(1)
+    if not answered:
+        sys.exit("No batch was answered, so deaths.json was left as it was. Check the connection to query.wikidata.org.")
+    if failed:
+        print(f"{failed} of {answered + failed} batches failed; their names stay out. Running it again asks them all again.")
     found = decide(rows)
     table_out = {normalize(label).strip(): {"name": label, **d} for label, d in found.items()}
     out.parent.mkdir(parents=True, exist_ok=True)
