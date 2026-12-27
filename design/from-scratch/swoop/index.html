@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Swoop · on the shared ribbons · MTILT Suite</title>
+<link rel="stylesheet" href="../../../packages/ui/fonts.css">
+<link rel="stylesheet" href="../../../packages/ui/tokens/tokens.css">
+<link rel="stylesheet" href="../shared/proto.css">
+<script type="module" src="../shared/audit.js"></script>
+<style>
+  /* SPDX-License-Identifier: CC0-1.0 */
+  /* Swoop on the shared ribbons (shared/ribbon.js), keeping what is Swoop's own: its four ribbon colours (Swoop
+     0.2's pairs, light then dark, from apps/swoop/page.mjs on swoop/first-slice) and its swoops, drawn through the
+     ribbons' backdrop hook from the same geometry as Swoop's page. Everything else is the shared part: ticks,
+     names where they fit, the window for crowded sets, the keys. Only Swoop's page draws these. */
+  .sw { display: grid; gap: 12px; }
+  .sw-chart { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .sw-chart .pad { min-width: 76px; min-height: 56px; border-radius: 14px; display: grid; place-items: center; line-height: 1.1; }
+  .sw-chart .pad small { font-size: 11px; font-weight: 500; color: var(--es-fg-muted); }
+  .sw-chart .pad[aria-pressed="true"] small { color: inherit; opacity: .8; }
+  .sw-board { --rb-h: clamp(340px, 58vh, 560px); }
+  /* Swoop's look: a ribbon is its colour pair, the swoops and ticks in its ink, a held note inverted */
+  .rb.own-look { --c-bg: var(--rb-bg); --c-fg: var(--rb-fg); background: var(--c-bg); color: var(--c-fg); border-color: transparent; border-radius: 20px; }
+  :root[data-theme="dark"] .rb.own-look { --c-bg: var(--rb-bg-dark); --c-fg: var(--rb-fg-dark); }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .rb.own-look { --c-bg: var(--rb-bg-dark); --c-fg: var(--rb-fg-dark); } }
+  .rb.own-look .rb-head { background: transparent; border-bottom-color: color-mix(in srgb, var(--c-fg) 25%, transparent); color: inherit; }
+  .rb.own-look .rb-head code { color: inherit; opacity: .8; }
+  .rb.own-look .rb-tick { background: color-mix(in srgb, var(--c-fg) 10%, transparent); }
+  .rb.own-look .rb-tick::after, .rb.own-look .rb-tick.tonic::after { background: var(--c-fg); }
+  .rb.own-look .rb-pill { background: var(--c-bg); color: var(--c-fg); border: 1.4px solid var(--c-fg); }
+  .rb.own-look .rb-pill small { color: inherit; opacity: .8; }
+  .rb.own-look .rb-pill.hit, .rb.own-look .rb-pill.kbd, .rb.own-look .rb-pill.ghost { background: var(--c-fg); color: var(--c-bg); border-color: var(--c-fg); }
+  .rb.own-look .rb-tick.hit::after, .rb.own-look .rb-tick.kbd::after { background: var(--c-fg); }
+  .rb.own-look .rb-finger { background: #202329; border-color: #fff; box-shadow: 0 0 0 10px #ffffff66; }
+  .rb.own-look .rb-more { color: inherit; opacity: .75; }
+  .rb.own-look .rb-backdrop { color: var(--c-fg); }
+  .rb.own-look .rb-stab { color: inherit; }
+  .rb.own-look .rb-stab input { accent-color: var(--c-fg); }
+</style>
+</head>
+<body>
+<div class="fs sw">
+  <section class="card" aria-labelledby="h-chart">
+    <header><h2 id="h-chart">Chart</h2><span class="note">Pads change the chord (keys 1 to 4). The ribbons follow.</span></header>
+    <div class="sw-chart" id="sw-chart" role="group" aria-label="Chords"></div>
+  </section>
+  <section class="card" aria-labelledby="h-rb">
+    <header><h2 id="h-rb">Ribbons</h2><span class="note">Touch and slide, or Tab to a ribbon and hold Space; the swoops show the way between notes.</span></header>
+    <div class="sw-board" id="sw-board"></div>
+  </section>
+  <p class="note">A page of the design prototypes: Swoop stays its own piece with its own icon, plugins and installer. Its playing surface here is the suite's shared ribbons, with Swoop's colours and swoops passed in through the ribbons' look and backdrop hooks.</p>
+</div>
+<script type="module" src="./swoop.js"></script>
+</body>
+</html>
