@@ -10,6 +10,8 @@ export interface LeadsheetEditorOptions {
   editable?: boolean;
   /** Which reading leads: degrees, or chord names. */
   display?: "functional" | "absolute";
+  /** False, with "absolute": names only, for a page that doesn't know the key. */
+  degrees?: boolean;
   activeIndex?: number;
   onChange?: ((progression: object) => void) | null;
   [more: string]: unknown;
