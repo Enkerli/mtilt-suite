@@ -21,10 +21,13 @@ the public domain ([CC0 1.0](LICENSE)), like the rest of the MTILT Suite.
   build), a synth lead to start (Menagerie's Hollow lead), any of Menagerie's engines (Clair's included), played by
   Menagerie's own core ([`core/SwoopCore.hpp`](core/SwoopCore.hpp) holds one `MenagerieCore`), sample for sample
   what the page plays in a browser. Swoop MIDI has none.
-- **MPE out.** Every finger is a member channel (lower zone, ±48 semitones) with its own bend, brightness (CC74) and
+- **MPE out.** The line, and every finger alongside it (or every finger, in *A note per finger*), is a member channel (lower zone, ±48 semitones) with its own bend, brightness (CC74) and
   pressure, on the plugin's MIDI output; the pads too, if asked.
 - **The host's chords in.** Notes held on the plugin's MIDI input are heard as a chord (the suite's detector names
   it) and become the pad: *Follow the host's chords* is on from the start. They are neither played nor passed on.
+- **One line**, as built: fingers on the ribbons share one voice (the latest leads); *A note per finger* plays every
+  finger. **Ribbons alongside the line** (one or two, in *Ribbons…*) add notes that sound with the line, their own or
+  following it by steps in their set. Both kept with the session.
 - **Ribbons…** shows only the ribbons a musicker plays (one, to focus on it) in the order that suits their gestures
   (packages/swoop's layout), kept with the session.
 - **The suite's frame.** The page sits in the plugin frame (`packages/ui/components/plugin-frame.js`): the chart and
