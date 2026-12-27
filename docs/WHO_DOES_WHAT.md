@@ -149,14 +149,15 @@ readers (E20), a "from bar" field (E21), additions listed while trading too
 by function first, then engine and other groupings, with Fieldwork studies out
 of the way until adopted (E7); Swoop's light icon is the main one (E24), a synth
 lead for now (E26), one sound for ribbons and pads (E27), host chords on by
-default (E28), board layouts to change now (E31, open). Everything else as
+default (E28), board layouts as built
+but adaptable: focus on one row, hide or reorder rows (E31). Everything else as
 built.
 
 ## Road to a full suite with installers
 
 | Step | What gets done | Waits on |
 |---|---|---|
-| 1. Land the integration week with the answers | On `ux/integration-week`: Practice ids back to `practise`, old-address redirect out, Trace's Play remembers, Menagerie keeps Morph plus macros, "Keep" everywhere, Continue with… through the library in plugins, the easy answers for the four pieces; Swoop joins with its answers and its MIDI-effect version; mtilt-suite merges, then enkerli-juce | Alex's "merge"; E16, E26, E31 |
+| 1. Land the integration week with the answers | On `ux/integration-week`: Practice ids back to `practise`, old-address redirect out, Trace's Play remembers, Menagerie keeps Morph plus macros, "Keep" everywhere, Continue with… through the library in plugins, the easy answers for the four pieces; Swoop joins with its answers and its MIDI-effect version; mtilt-suite merges, then enkerli-juce | Alex's "merge" |
 | 2. Split out the Lab; one pitch package | Page, plugin and app with the chosen codes, playing Menagerie's engines; Trace's pitch tracking as a package Fieldwork uses | — |
 | 3. Menagerie takes Vane in | Inventory of everything Vane has, each moved and checked; a preset converter; Vane retires only after Alex plays the stage rig on Menagerie | Alex's try of the stage rig |
 | 4. The library grows up | One sound format with Clair as a family; lines that know their chords; the Take Player curating every kind of thing; MIDIcurator's parts moving one by one | — |
