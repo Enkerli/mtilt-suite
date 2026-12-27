@@ -3,7 +3,8 @@
  * Practice, laid out from scratch around the turn (design/from-scratch/README.md, "Practice").
  *
  * The ring is the clock: one arc per bar, coloured by whose turn it is (the line or call, yours, the reply),
- * with the phase in words in the middle, large enough to read from across a room, and Start right under it. The
+ * with the phase in words in the middle, large enough to read from across a room, and the suite's transport under it
+ * (reverse, ping-pong, forward: the direction is how the line plays each round; your turn always runs forward). The
  * line runs as a lane beside the ring, pitch up and time across, with no keyboard drawn on its side. You play on
  * the set surface; with the chord's scale shown, its marks follow the chords. What you played is listed by bar
  * and beat, as played (unquantized), to keep or leave.
@@ -12,6 +13,8 @@
  * starterLine, answer); the sound is Menagerie's Clair through the shared worklet.
  */
 import { mountPluginFrame } from "../../../packages/ui/components/plugin-frame.js";
+import { createTransport, bindPlayKey } from "../../../packages/ui/components/transport.js";
+import { initialPlayState, playReducer, isPlaying } from "../../../packages/ui/playback.js";
 import { makePreset } from "../../../packages/menagerie/src/preset.js";
 import { getEngine } from "../../../packages/menagerie/src/engines/index.js";
 import { STARTERS, starterLine, answer, placeOf, chordAt, parseChord, chordScale } from "../../../docs/excerpts/practice.mjs";
@@ -23,8 +26,8 @@ const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const COL = { line: "--es-dim-expr", you: "--es-dim-pressure", reply: "--es-dim-slide", count: "--es-border-strong" };
 
-const frame = mountPluginFrame({ app: "practice", idle: "Choose how to practise, then press Start." });
-frame.setStatus({ input: "Touch and computer keys", output: "Sound starts with Start", clock: "Own, 92 BPM" });
+const frame = mountPluginFrame({ app: "practice", idle: "Choose how to practise, then press play: forward, reversed or ping-pong." });
+frame.setStatus({ input: "Touch and computer keys", output: "Sound starts when you press play", clock: "Own, 92 BPM" });
 
 // the way in, in the head
 const slot = document.createElement("div");
@@ -91,7 +94,7 @@ function drawLane(beat = null) {
   g.font = `500 13px ${css("--es-font-mono")}`;
   for (let b = 0; b <= pl.beats; b += BPB()) { g.strokeStyle = css("--es-border-strong"); g.lineWidth = 1; g.beginPath(); g.moveTo(X(b) + 0.5, 0); g.lineTo(X(b) + 0.5, h); g.stroke(); }
   // which line notes sound where in the cycle
-  const shown = mode === "along" ? line.notes.map((n) => ({ ...n })) : line.notes.filter((n) => n.start < 2 * BPB()).map((n) => ({ ...n }));
+  const shown = lineFor(curCycle);
   const chordsShown = mode === "along" ? line.chords : line.chords.filter((c) => c.start < 2 * BPB());
   for (const c of chordsShown) { g.fillStyle = css("--es-fg-2"); g.fillText(c.name, X(c.start) + 4, 12); }
   // the line's set as quiet lines (the first chord's scale), named on the left
@@ -110,6 +113,7 @@ function drawLane(beat = null) {
 new ResizeObserver(() => drawLane()).observe(cv);
 
 // ── sound and clock ───────────────────────────────────────────────────────
+let curCycle = 0, direction = "forward", pstate = initialPlayState();
 let countIn = 0, voice = null, mpe = null, running = false, t0 = 0, timer = 0, scheduled = new Set(), lastPhase = "", cycleN = 0;
 const bpm = () => Math.max(40, Math.min(200, Number($("pr-bpm").value) || 92));
 const spb = () => 60 / bpm();
@@ -127,9 +131,18 @@ function position() {
   const b = beatsIn - count, L = plan().beats;
   return { count: false, beat: b % L, cycle: Math.floor(b / L), raw: beatsIn };
 }
-function cycleNotes() {
-  if (mode === "along") return line.notes.map((n) => ({ ...n, role: "line" }));
-  return [...line.notes.filter((n) => n.start < 2 * BPB()).map((n) => ({ ...n, role: "line" })), ...reply.map((n) => ({ ...n, role: "reply" }))];
+/** The line as it plays in a given round: as written going forward; turned around (its last note first) going in
+ *  reverse, and on every second round in ping-pong. Only the line turns: the count-in, your turn, the reply and the
+ *  chords keep going forward. */
+function lineFor(cycle = 0) {
+  const span = mode === "along" ? plan().beats : 2 * BPB();
+  const base = mode === "along" ? line.notes : line.notes.filter((n) => n.start < 2 * BPB());
+  const back = direction === "reverse" || (direction === "pingpong" && cycle % 2 === 1);
+  return back ? base.map((n) => ({ ...n, start: Math.max(0, span - n.start - n.len) })) : base.map((n) => ({ ...n }));
+}
+function cycleNotes(cycle = 0) {
+  const ln = lineFor(cycle).map((n) => ({ ...n, role: "line" }));
+  return mode === "along" ? ln : [...ln, ...reply.map((n) => ({ ...n, role: "reply" }))];
 }
 function tick() {
   const pos = position(), pl = plan(), now = voice.ctx.currentTime, count = countIn;
@@ -143,7 +156,7 @@ function tick() {
   }
   if (!pos.count) {
     for (const cyc of [pos.cycle, pos.cycle + 1]) {
-      for (const [i, n] of cycleNotes().entries()) {
+      for (const [i, n] of cycleNotes(cyc).entries()) {
         const at = beatAt(cyc, n.start), key = `n${cyc}:${n.role}:${i}`;
         if (at < now - 0.08 || at > now + ahead || scheduled.has(key)) continue;
         scheduled.add(key);
@@ -165,6 +178,7 @@ function tick() {
   }
   if (mode === "along" && pos.cycle > (tick.lastCycle ?? 0)) { endPass(); }
   tick.lastCycle = pos.cycle ?? 0;
+  curCycle = pos.cycle ?? 0;
   $("pr-where").textContent = `bar ${barIn} of ${barsOf} · beat ${Math.floor(pos.beat % BPB()) + 1}`;
   drawRing(pos);
   drawLane(pos.count ? null : pos.beat);
@@ -173,18 +187,26 @@ function tick() {
 async function start() {
   await ensureVoice();
   running = true; scheduled.clear(); cycleN = 0; countIn = $("pr-count").checked ? BPB() : 0; lastPhase = ""; tick.lastCycle = 0; mine = []; passMine = []; reply = mode === "trade" ? [] : reply;
-  t0 = voice.ctx.currentTime + 0.15;
-  $("pr-start").textContent = "■ Stop";
+  t0 = voice.ctx.currentTime + 0.15; curCycle = 0;
+  setPlaying(true);
   frame.setStatus({ input: "Touch and computer keys", output: { text: voice.outputWords, on: true }, clock: `Own, ${bpm()} BPM` });
   timer = setInterval(tick, 40);
 }
 function stop() {
   running = false; clearInterval(timer); voice?.stop(); mpe?.allOff();
-  $("pr-start").textContent = "▶ Start"; $("pr-phase").textContent = "Stopped"; $("pr-where").textContent = "Press Start to go again";
+  setPlaying(false); curCycle = 0; $("pr-phase").textContent = "Paused"; $("pr-where").textContent = "Press play to go again from the count-in";
   drawRing(); drawLane();
 }
-$("pr-start").onclick = () => (running ? stop() : start());
-const nudge = (d) => { $("pr-bpm").value = bpm() + d; frame.setStatus({ input: "Touch and computer keys", output: voice ? voice.outputWords : "Sound starts with Start", clock: `Own, ${bpm()} BPM` }); };
+// The suite's transport: the lit direction plays and pauses, another direction changes how the line plays.
+const transport = createTransport($("pr-transport"), {
+  directions: ["reverse", "pingpong", "forward"], direction, state: pstate, loop: null, clock: null, label: "Play the line",
+  onDirection: (d) => { direction = d; transport.update({ direction }); drawLane(); frame.say(d === "forward" ? "The line plays as written." : d === "reverse" ? "The line plays turned around, last note first. Your turn still runs forward." : "The line plays as written, then turned around, round after round."); },
+  onToggle: () => toggle(),
+});
+function setPlaying(on) { if (isPlaying(pstate) !== on) { pstate = playReducer(pstate, { type: "toggle" }); transport.update({ state: pstate }); } }
+function toggle() { if (running) stop(); else start().catch((e) => { setPlaying(false); frame.say(`No sound: ${e.message}`); }); }
+bindPlayKey(() => toggle());
+const nudge = (d) => { $("pr-bpm").value = bpm() + d; frame.setStatus({ input: "Touch and computer keys", output: voice ? voice.outputWords : "Sound starts when you press play", clock: `Own, ${bpm()} BPM` }); };
 $("pr-slower").onclick = () => nudge(-4); $("pr-faster").onclick = () => nudge(4);
 
 // ── what you play ─────────────────────────────────────────────────────────

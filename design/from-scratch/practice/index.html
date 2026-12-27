@@ -11,9 +11,9 @@
 <style>
   /* SPDX-License-Identifier: CC0-1.0 */
   /* Practice, rebuilt around the turn: a ring you can read across the room says whose turn it is and where in
-     the bar you are, Start beside it; the line as a lane beside the ring; your surface under it; what you added,
+     the bar you are, the transport beside it; the line as a lane beside the ring; your surface under it; what you added,
      listed. Settings stay in closed sections. */
-  /* Play first on a phone: the turn and Start, the line, your ribbons, what you played, then the settings. On a
+  /* Play first on a phone: the turn and the transport, the line, your ribbons, what you played, then the settings. On a
      desktop, two columns: the turn on the left with the settings under it, the line, your part and what you played
      on the right. The page fills the window down to the frame's foot, the turn card and your ribbons taking what
      is left, so no column ends early and no empty band is left at the bottom. The page's order is the Tab order. */
@@ -53,7 +53,9 @@
   .tempo { background: var(--es-bg-sunken); border-radius: 999px; padding: 3px; border: 1px solid var(--es-border-soft); }
   .tempo input { width: 4rem; text-align: center; border: 0; background: transparent; font: 600 18px var(--es-font-mono); min-height: var(--ctl-h); color: var(--es-fg); }
   .tempo .note { padding-right: 10px; }
-  .pr-start { min-width: 11rem; }
+  /* the suite's transport at its big size: 56 px segments, the main control of the page */
+  .pr-transport .es-transport-btn { min-width: 56px; min-height: 56px; }
+  .pr-transport .es-transport-btn svg { width: 22px; height: 22px; }
 
   .pr-lane canvas { display: block; width: 100%; height: clamp(160px, 26vh, 240px); }
   .pr-you { --rb-h: clamp(300px, 44vh, 420px); }
@@ -70,12 +72,12 @@
       <svg id="pr-ring" viewBox="0 0 240 240" aria-hidden="true"></svg>
       <div class="mid">
         <p class="phase" id="pr-phase" aria-live="polite">Ready</p>
-        <p class="where" id="pr-where">Press Start</p>
+        <p class="where" id="pr-where">Press play</p>
         <div class="beats" id="pr-beats" aria-hidden="true"></div>
       </div>
     </div>
     <div class="legend" id="pr-legend"></div>
-    <button type="button" id="pr-start" class="btn primary huge pr-start">▶ Start</button>
+    <div id="pr-transport" class="pr-transport"></div>
     <div class="row" style="justify-content:center">
       <div class="tempo" role="group" aria-label="Tempo">
         <button type="button" id="pr-slower" class="btn icon quiet" aria-label="Slower">−</button>
