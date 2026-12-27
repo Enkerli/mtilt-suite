@@ -80,6 +80,14 @@
   <div id="pads" style="max-width:560px"></div>
   <p class="note" id="pads-words" style="margin-top:8px"></p>
 
+  <h3>Chord pads</h3>
+  <p class="note">Press a pad, or its number key from anywhere on the page. One Tab stop; the arrows move between pads and Space plays. No sound on this page.</p>
+  <div id="chords"></div>
+  <div class="es-eyebrow" style="margin:12px 0 var(--es-space-2)">long names, without number keys, none chosen</div>
+  <div id="chords-long"></div>
+  <div class="es-eyebrow" style="margin:12px 0 var(--es-space-2)">disabled</div>
+  <div id="chords-off" style="max-width:360px; margin-bottom:var(--es-space-4)"></div>
+
   <h3>Piano roll with note functions</h3>
   <p class="note">What each note does in the chord of its bar. The high C is held over the bar line: outside G7, then the root of C. The switch turns the marks off.</p>
   <div id="roll-roles" style="max-width:640px"></div>
@@ -273,6 +281,7 @@
   import { createMeter } from "../../packages/ui/components/meter.js";
   import { createRibbons } from "../../packages/ui/components/ribbons.js";
   import { PAD_LAYOUTS } from "../../packages/ui/components/pitch-grid.js";
+  import { createChordPads } from "../../packages/ui/components/chord-pads.js";
   import { createToggle } from "../../packages/ui/components/toggle.js";
   import { createRangeSlider, midiName, semitoneSpan } from "../../packages/ui/components/range-slider.js";
   import { PITCH_CLASS_COLORS } from "../../packages/ui/components/pitch-class-colors.js";
@@ -449,6 +458,15 @@
     onToggle: (pc, on) => { const pcs = ring.pcs; on ? pcs.add(pc) : pcs.delete(pc); ring.update({ pcs }); grid.update({ highlight: pcs }); },
   });
   grid.update({ highlight: ring.pcs });
+  const CHART = ["Cmaj7", "Am7", "Dm7", "G7"];
+  createChordPads(document.getElementById("chords"), {
+    chords: CHART, value: 0,
+    onChoose: (i) => { document.getElementById("controls-said").textContent = `Chord: ${CHART[i]}`; },
+  });
+  createChordPads(document.getElementById("chords-long"), {
+    label: "Long chord names", numberKeys: false, chords: ["F♯m7♭5", "B7♯9", "Em(maj7)", "A13/C♯", "G♯°7", "E9sus4"],
+  });
+  createChordPads(document.getElementById("chords-off"), { label: "Chords, disabled", numberKeys: false, chords: ["Fm7", "B♭7"], value: 1, disabled: true });
   const n = (startBeat, lengthBeats, pitch, velocity = 90) => ({ startBeat, lengthBeats, pitch, velocity });
   createPianoRoll(document.getElementById("roll-roles"), {
     chords: [{ symbol: "Dm7", rootPc: 2, pcs: [2, 5, 9, 0] }, { symbol: "G7", rootPc: 7, pcs: [7, 11, 2, 5] }, { symbol: "Cmaj7", rootPc: 0, pcs: [0, 4, 7, 11] }, null],
