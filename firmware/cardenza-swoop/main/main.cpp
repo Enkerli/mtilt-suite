@@ -108,7 +108,8 @@ struct Sound
     int voices = kPolyphony;            // both hosts together
     int cap[2] = {kPolyphony / 2, kPolyphony / 2};  // core 1's host, core 0's
     float gain = 0.5f;
-    int8_t hostOf[16][128];             // the host each held note went to, by channel (-1: none): MPE notes can share a key
+    uint16_t heldOn[128], onSecond[128];  // by note, a bit per channel: held, and gone to core 0's host (MPE notes can
+                                          // share a key; bits, not a table per channel: internal RAM is tight)
     int held[2] = {0, 0};               // notes held on each host
     Sound() { forget(); }
     bool split() const { return cap[1] > 0; }
@@ -147,17 +148,19 @@ struct Sound
         {
             const int note = d[1] & 0x7F, ch = d[0] & 0x0F;
             const bool on = kind == 0x90 && d[2] > 0;
-            int h = hostOf[ch][note];
+            const uint16_t bit = static_cast<uint16_t>(1u << ch);
+            int h = (heldOn[note] & bit) ? ((onSecond[note] & bit) ? 1 : 0) : -1;
             if (on && h < 0)
             {
                 h = split() && held[1] * cap[0] <= held[0] * cap[1] ? 1 : 0;  // the emptier host, for its size
                 ++held[h];
-                hostOf[ch][note] = static_cast<int8_t>(h);
+                heldOn[note] |= bit;
+                if (h) onSecond[note] |= bit; else onSecond[note] &= static_cast<uint16_t>(~bit);
             }
             else if (!on && h >= 0)
             {
                 --held[h];
-                hostOf[ch][note] = -1;
+                heldOn[note] &= static_cast<uint16_t>(~bit);
             }
             if (h >= 0) { host[h].midi(d, size); return; }
         }
@@ -167,7 +170,7 @@ struct Sound
     void allOff() { for (auto& h : host) h.allOff(); forget(); }
     bool anySound() const { return host[0].anySound() || (split() && host[1].anySound()); }
 private:
-    void forget() { for (auto& row : hostOf) std::fill(std::begin(row), std::end(row), static_cast<int8_t>(-1)); held[0] = held[1] = 0; }
+    void forget() { std::fill(std::begin(heldOn), std::end(heldOn), uint16_t{0}); held[0] = held[1] = 0; }
 };
 
 struct Event

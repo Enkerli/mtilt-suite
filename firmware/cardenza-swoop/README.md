@@ -4,6 +4,9 @@ Swoop (the suite's ribbon instrument, `packages/swoop`, `apps/swoop`, `plugins/s
 Systems Cardenza (鸣片), on [CardenzaHAL](https://github.com/203-Systems/CardenzaHAL). A prototype: built by CI, **not
 yet played on a Cardenza**, and not published on the 203 community (that is for Alex to decide).
 
+Its store listing waits as `203.draft.json`: renamed `203.json` when it is published, it gets a card on the site's
+Cardenza page (a `port swoop` block in `docs/site.md`, then `npm run sync-cardenza`), which the site's checks then ask for.
+
 ## Playing it on keys
 
 The page's ribbons are continuous; the Cardenza has keys, and reads at most four held at once. So each key row is a
