@@ -244,18 +244,51 @@ const ribbonsFor = () => [
   { name: "Middle", set, low: 55, high: 72, stability: 55 },
   { name: "High", set, low: 67, high: 84, stability: 25 },
 ];
+let padsWidth = 0;
+/** In the set or not, told by shape and words as well as tone: a pad outside the set is smaller, with a dashed
+ *  edge and no name on it; a pad in the set is full size with its name; the tonic is filled. */
+function markPads(host) {
+  const svg = host.querySelector("svg");
+  svg.style.width = "100%"; svg.style.height = "auto";
+  for (const shape of svg.querySelectorAll("[data-midi]")) {
+    const m = Number(shape.dataset.midi), pc = m % 12, name = `${PC_NAMES[pc]}${Math.floor(m / 12) - 1}`;
+    const inSet = set.pcs.includes(pc), label = shape.nextElementSibling;
+    if (inSet) {
+      shape.setAttribute("stroke-width", "2");
+      shape.setAttribute("aria-label", pc === set.tonic ? `${name}, the tonic` : `${name}, in the set`);
+    } else {
+      const pts = shape.getAttribute("points").split(" ").map((p) => p.split(",").map(Number));
+      const cx = pts.reduce((a, p) => a + p[0], 0) / pts.length, cy = pts.reduce((a, p) => a + p[1], 0) / pts.length;
+      shape.setAttribute("points", pts.map(([x, y]) => `${cx + (x - cx) * 0.8},${cy + (y - cy) * 0.8}`).join(" "));
+      shape.setAttribute("stroke-dasharray", "4 3");
+      shape.setAttribute("stroke", "var(--es-border-strong)");
+      shape.setAttribute("aria-label", `${name}, outside the set`);
+      if (label?.tagName?.toLowerCase() === "text") label.textContent = "";
+    }
+  }
+}
 function drawSurface() {
   const host = $("mz-surface");
   host.className = `mz-surface ${mode}`;
   $("mz-ribbon-opts").hidden = mode !== "ribbons";
+  // Pads and keys send a fixed touch, so the meters only show for ribbons and a controller, where they move.
+  document.querySelector(".mz-meters").hidden = mode === "pads" || mode === "keys";
   surface = null;
   if (mode === "ribbons") {
     surface = createRibbons(host, { ribbons: ribbonsFor(), bend, label: "Menagerie ribbons", onNote: handle, onHead: () => picker.open() });
   } else if (mode === "pads") {
     const roles = new Map(set.pcs.map((pc) => [pc, pc === set.tonic ? "chord" : "scale"]));
     let lastPointer = 0;
-    createPitchGrid(host, { layout: "hex", rows: innerWidth < 600 ? 5 : 6, cols: innerWidth < 600 ? 6 : 9, baseMidi: 48, rowStep: 5, colStep: 2, roles, cellSize: 56,
+    // Pads fill the well: as many columns as fit at about 72 px a step (64 on a phone), never fewer than four,
+    // so each pad is about 50 px or more across (an out-of-set pad 44 or so) and grows with the well.
+    const wide = host.clientWidth || Math.min(innerWidth - 60, 900);
+    const cols = Math.max(4, Math.min(12, Math.round(wide / (wide < 600 ? 64 : 76)) - 1));
+    const rows = 5;
+    createPitchGrid(host, { layout: "hex", rows, cols, baseMidi: 48, rowStep: 5, colStep: 2, roles, cellSize: 64,
       onTap: (cell) => { if (performance.now() - lastPointer < 400) return; handle({ type: "on", id: "pad-key", pitch: cell.midi, press: 0.6, timbre: 0.5 }); setTimeout(() => handle({ type: "off", id: "pad-key", pitch: cell.midi }), 400); } });
+    padsWidth = wide;
+    markPads(host);
+    host.insertAdjacentHTML("beforeend", `<p class="note" style="margin-top:8px">${set.name} on ${PC_NAMES[set.tonic]}: its notes are full-size pads with their names, ${PC_NAMES[set.tonic]} filled; other notes are smaller, dashed and unnamed.</p>`);
     const svg = host.querySelector("svg");
     svg.setAttribute("aria-label", `Pads, ${set.name} on ${PC_NAMES[set.tonic]} marked`);
     svg.addEventListener("pointerdown", (e) => { const c = e.target.closest("[data-midi]"); if (!c) return; lastPointer = performance.now(); handle({ type: "on", id: `pad${e.pointerId}`, pitch: Number(c.dataset.midi), press: 0.6, timbre: 0.5 }); });
@@ -286,7 +319,11 @@ function drawSurface() {
 document.querySelectorAll("#mz-bend input").forEach((r) => (r.onchange = () => { bend = Number(r.value); surface?.update({ bend }); }));
 document.querySelectorAll("#mz-mode input").forEach((r) => (r.onchange = () => { mode = r.value; drawSurface(); }));
 let lastW = innerWidth;
-addEventListener("resize", () => { if (mode !== "ribbons" && (innerWidth < 600) !== (lastW < 600)) drawSurface(); lastW = innerWidth; });
+addEventListener("resize", () => {
+  const w = $("mz-surface").clientWidth;
+  if ((mode === "pads" && Math.abs(w - padsWidth) > 60) || (mode === "keys" && (innerWidth < 600) !== (lastW < 600))) drawSurface();
+  lastW = innerWidth;
+});
 
 // MIDI in (where the browser has it)
 let midiNames = [];
