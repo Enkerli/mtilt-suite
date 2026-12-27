@@ -21,7 +21,7 @@ import { makeSet, pitchWords } from "../shared/set.js";
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const CONTROL_ENDS = { brightness: ["darker", "brighter"], breath: ["less noise", "more noise"], attack: ["shorter", "longer"], release: ["shorter", "longer"], vibrato: ["none", "twice as deep"], stretch: ["less", "bell-like"] };
-const CONTROL_HUES = ["var(--es-dim-expr)", "var(--es-dim-breath)", "var(--es-dim-pressure)", "var(--es-dim-pressure)", "var(--es-dim-slide)", "var(--es-dim-bend)"];
+const CONTROL_HUES = ["var(--ink-expr)", "var(--ink-breath)", "var(--ink-pressure)", "var(--ink-pressure)", "var(--ink-slide)", "var(--ink-bend)"];
 
 const frame = mountPluginFrame({ app: "fieldwork", idle: "Hear a phrase, or choose a note it heard." });
 frame.setStatus({ input: "Study file", output: "Sound starts when you press Hear", clock: "Own" });
@@ -56,10 +56,12 @@ function paint() {
   $("fw-lesson").textContent = s.words?.[0]?.lesson ?? "";
   $("fw-heard").textContent = `${s.zones.length} notes, ${pitchWords(s.range.low, { cents: false })} to ${pitchWords(s.range.high, { cents: false })}`;
   // catalogue
-  $("fw-cat").innerHTML = STUDIES.map((x) => `<li><button type="button" data-file="${x.file}" aria-current="${x.file === $("fw-pick").value}"><span>${esc(x.name)}</span><span></span><small>${x.file.startsWith("vsco") ? "From recordings" : "From a Clair probe"}</small></button></li>`).join("");
+  $("fw-cat").innerHTML = STUDIES.map((x) => `<li><button type="button" class="list-row" data-file="${x.file}" aria-current="${x.file === $("fw-pick").value}"><span>${esc(x.name)}</span><span></span><small>${x.file.startsWith("vsco") ? "From recordings" : "From a Clair probe"}</small></button></li>`).join("");
   // map: each note it learned from, at the pitch it heard
   const lo = s.range.low - 2, hi = s.range.high + 2, levels = s.zones.map((z) => z.levelDb), lmin = Math.min(...levels), lmax = Math.max(...levels);
-  $("fw-map").innerHTML = s.zones.map((z, i) => `<button type="button" data-i="${i}" aria-pressed="${i === zone}" style="left:${((z.pitch - lo) / (hi - lo)) * 100}%;height:${36 + ((z.levelDb - lmin) / Math.max(1, lmax - lmin)) * 84}px" aria-label="${pitchWords(z.pitch)}, heard in ${z.notes} recording${z.notes === 1 ? "" : "s"}, ${Math.round(z.levelDb)} dB">${pitchWords(z.note, { cents: false }).replace(/(\D+)(\d)/, "$1<br>$2")}</button>`).join("");
+  const order = s.zones.map((z, i) => i).sort((a, b) => s.zones[a].pitch - s.zones[b].pitch);
+  $("fw-line").innerHTML = s.zones.map((z, i) => `<i data-i="${i}" style="left:${((z.pitch - lo) / (hi - lo)) * 100}%"${i === zone ? ' class="on"' : ""}></i>`).join("");
+  $("fw-map").innerHTML = order.map((i) => { const z = s.zones[i]; return `<button type="button" class="fw-note" data-i="${i}" aria-pressed="${i === zone}" aria-label="${pitchWords(z.pitch)}, heard in ${z.notes} recording${z.notes === 1 ? "" : "s"}, ${Math.round(z.levelDb)} dB"><span>${pitchWords(z.note, { cents: false })}</span><i style="--lv:${Math.round(15 + ((z.levelDb - lmin) / Math.max(1, lmax - lmin)) * 85)}%"></i></button>`; }).join("");
   $("fw-lo").textContent = pitchWords(lo, { cents: false }); $("fw-hi").textContent = pitchWords(hi, { cents: false });
   portrait();
   // play surface across its range
@@ -69,7 +71,7 @@ function paint() {
   createRibbons($("fw-surface"), {
     ribbons: [
       { name: "Lower", tag: `${pitchWords(low, { cents: false })} up`, set: all12, low: Math.max(low, mid - 12), high: mid, stability: 100 },
-      { name: "Upper", tag: `to ${pitchWords(Math.min(low + span, mid + 12), { cents: false })}`, set: all12, low: mid, high: Math.min(low + span, mid + 12), stability: 100, colour: 3 },
+      { name: "Upper", tag: `to ${pitchWords(Math.min(low + span, mid + 12), { cents: false })}`, set: all12, low: mid, high: Math.min(low + span, mid + 12), stability: 100 },
     ],
     bend: 0, showStability: false, label: `Play ${s.name}`, onNote: handle,
   });
@@ -104,6 +106,7 @@ function portrait() {
   $("fw-noise").innerHTML = z.noise.map((v) => `<i style="height:${Math.max(1, ((Math.max(fl, v) - fl) / (ntop - fl)) * 100)}%"></i>`).join("");
   $("fw-harm-cap").textContent = `Harmonics of ${pitchWords(z.pitch)}, the first 40`;
   for (const b of $("fw-map").querySelectorAll("button")) b.setAttribute("aria-pressed", String(Number(b.dataset.i) === zone));
+  for (const t of $("fw-line").querySelectorAll("i")) t.classList.toggle("on", Number(t.dataset.i) === zone);
   const strongest = z.harm.map((v, i) => [v, i + 1]).sort((a, b) => b[0] - a[0]).slice(0, 3).map((x) => x[1]);
   $("fw-portrait-words").textContent = `${pitchWords(z.pitch)}: strongest harmonics ${strongest.join(", ")}.`;
 }
@@ -159,7 +162,7 @@ function pickTab(t) { for (const x of tabs) { const on = x === t; x.setAttribute
 tabs.forEach((t, i) => { t.onclick = () => pickTab(t); t.onkeydown = (e) => { if (e.key === "ArrowRight" || e.key === "ArrowLeft") { const n = tabs[(i + (e.key === "ArrowRight" ? 1 : -1) + tabs.length) % tabs.length]; n.focus(); pickTab(n); } }; });
 $("fw-new").onclick = () => { pickTab($("t-make")); $("t-make").focus(); };
 const STEPS = [
-  `<p>Bring recordings of one instrument, one note per file is best, or probe a synth through MIDI and an audio input.</p><div class="row"><label class="labelled">Recordings <input type="file" accept="audio/*" multiple disabled></label><button type="button" disabled>Probe a synth…</button></div><p class="note">Prototype: the steps are laid out; the shipped page does the work.</p>`,
+  `<p>Bring recordings of one instrument, one note per file is best, or probe a synth through MIDI and an audio input.</p><div class="row"><label class="labelled">Recordings <input type="file" accept="audio/*" multiple disabled></label><button type="button" class="btn" disabled>Probe a synth…</button></div><p class="note">Prototype: the steps are laid out; the shipped page does the work.</p>`,
   `<p>Say where the sound comes from before anything else: the licence and the source decide whether the study may be shared (open) or stays on this device (private).</p><div class="row"><label class="labelled">Licence <select disabled><option>CC0-1.0</option></select></label><label class="labelled">Source <input type="text" disabled placeholder="Where you found it"></label></div>`,
   `<p>Fieldwork listens to each note: its harmonics, its noise, how it starts and fades, its vibrato.</p>`,
   `<p>Hear the study beside the recordings, note by note, and see how close it came.</p>`,
@@ -168,7 +171,7 @@ const STEPS = [
 const stepBtns = [...$("fw-steps").querySelectorAll("button")];
 stepBtns.forEach((b, i) => (b.onclick = () => { stepBtns.forEach((x, j) => (j === i ? x.setAttribute("aria-current", "step") : x.removeAttribute("aria-current"))); $("fw-step").innerHTML = STEPS[i]; }));
 $("fw-step").innerHTML = STEPS[0];
-$("fw-kids").innerHTML = Array.from({ length: 6 }, (_, i) => `<button type="button" disabled>Child ${i + 1}</button>`).join("");
+$("fw-kids").innerHTML = Array.from({ length: 6 }, (_, i) => `<button type="button" class="btn" disabled>Child ${i + 1}</button>`).join("");
 const proto = (t) => () => frame.confirm(`${t} (prototype: nothing is saved).`);
 $("fw-save").onclick = () => frame.confirm(`Saved “${study.name}” in the suite library · study · ${study.route} route (prototype: nothing is saved).`, [{ label: "Play it in Menagerie", run: () => frame.say("Prototype: Menagerie would open it as a study sound.") }]);
 $("fw-export").onclick = proto(`“${study?.name}.study.json” would be saved`);

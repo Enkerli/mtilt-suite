@@ -7,6 +7,7 @@
 <link rel="stylesheet" href="../../../packages/ui/fonts.css">
 <link rel="stylesheet" href="../../../packages/ui/tokens/tokens.css">
 <link rel="stylesheet" href="../shared/proto.css">
+<script type="module" src="../shared/audit.js"></script>
 <style>
   /* SPDX-License-Identifier: CC0-1.0 */
   /* Fieldwork, rebuilt as a field notebook: the catalogue of studies on one side, the study itself in the middle
@@ -20,19 +21,27 @@
   @media (max-width: 1239px) { .fw-cat { display: none; } }
 
   .fw-head { display: grid; gap: 6px; }
-  .fw-head .lesson { margin: 0; color: var(--es-fg-2); max-width: 62ch; font-size: 16px; }
+  .fw-head .lesson { margin: 0; color: var(--es-fg-2); max-width: 62ch; font-size: 15px; }
 
-  .fw-map { position: relative; height: 150px; margin: 4px 0 0; border-bottom: 2px solid var(--es-border-strong); }
-  .fs .fw-map button { position: absolute; bottom: 0; transform: translateX(-50%); width: 40px; min-height: 0; padding: 5px 0 0;
-    border-radius: 12px 12px 0 0; border-bottom: 0; display: flex; align-items: flex-start; justify-content: center; font: 600 12px/1.15 var(--es-font-mono);
-    background: var(--es-dim-expr-tint); color: var(--es-fg); border-color: var(--es-dim-expr); }
-  :root[data-theme="dark"] .fs .fw-map button { background: color-mix(in srgb, var(--es-dim-expr) 26%, var(--es-bg-raised)); }
-  .fs .fw-map button[aria-pressed=true] { background: var(--es-accent); color: var(--es-accent-fg); border-color: var(--es-accent); }
-  .fw-axis { display: flex; justify-content: space-between; font: 500 12px var(--es-font-mono); color: var(--es-fg-muted); margin-top: 4px; }
+  /* where it was heard: a pitch line with a tick at each note it learned from, then the same notes as equal buttons in
+     pitch order, each with a bar for how loud it was heard (buttons never overlap, however close the pitches) */
+  .fw-line { position: relative; height: 28px; margin: 4px 8px 0; border-bottom: 2px solid var(--es-border-strong); }
+  .fw-line i { position: absolute; bottom: 0; width: 2px; height: 16px; transform: translateX(-50%); background: var(--es-fg-muted); border-radius: 1px; }
+  .fw-line i.on { height: 26px; width: 3px; background: var(--es-fg); }
+  .fw-axis { display: flex; justify-content: space-between; font: 500 12px var(--es-font-mono); color: var(--es-fg-muted); margin: 4px 8px 10px; }
+  .fw-map { display: grid; grid-template-columns: repeat(auto-fill, minmax(52px, 1fr)); gap: 6px; }
+  .fw-note { display: grid; grid-template-rows: auto 6px; gap: 6px; align-content: center; justify-items: stretch; min-height: 52px; padding: 6px 8px; border-radius: var(--es-radius-sm);
+    border: 1px solid var(--es-border-strong); background: var(--es-bg-raised); color: var(--es-fg); font: 600 13px var(--es-font-mono); cursor: pointer; }
+  .fw-note:hover { background: var(--es-bg-sunken); }
+  .fw-note i { display: block; height: 6px; border-radius: 3px; background: var(--es-bg-sunken); box-shadow: inset 0 0 0 1px var(--es-border-strong); overflow: hidden; }
+  .fw-note i::after { content: ""; display: block; height: 100%; width: var(--lv); background: var(--ink-expr); }
+  .fw-note[aria-pressed="true"] { background: var(--es-fg); color: var(--es-bg-raised); border-color: var(--es-fg); }
+  .fw-note[aria-pressed="true"] i { background: color-mix(in srgb, var(--es-bg-raised) 30%, transparent); }
+  .fw-note[aria-pressed="true"] i::after { background: var(--es-bg-raised); }
 
   .fw-portrait { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 1fr); gap: 12px; align-items: end; }
   .fw-bars { display: flex; align-items: flex-end; gap: 2px; height: 120px; padding: 8px 8px 0; background: var(--es-bg-sunken); border-radius: var(--es-radius-md) var(--es-radius-md) 0 0; border-bottom: 1px solid var(--es-border-strong); }
-  .fw-bars i { flex: 1 1 0; min-width: 2px; background: var(--c, var(--es-dim-expr)); border-radius: 3px 3px 0 0; }
+  .fw-bars i { flex: 1 1 0; min-width: 2px; background: var(--c, var(--ink-expr)); border-radius: 3px 3px 0 0; }
   .fw-portrait figcaption { font-size: 12px; color: var(--es-fg-muted); margin-top: 6px; }
 
   .fw-play { --rb-h: 300px; }
@@ -40,24 +49,24 @@
   .fw-prov dl { display: grid; gap: 8px; margin: 0; }
   .fw-prov dl { gap: 14px; }
   .fw-prov dt { font-size: 11px; letter-spacing: .16em; text-transform: uppercase; color: var(--es-fg-muted); font-weight: 600; margin-bottom: 3px; }
-  .fw-prov dd { margin: 0; overflow-wrap: anywhere; font-size: 15px; }
+  .fw-prov dd { margin: 0; overflow-wrap: anywhere; font-size: 14px; }
   .route { display: inline-flex; gap: 6px; align-items: center; font-weight: 700; min-height: 30px; padding: 0 12px; border-radius: 999px; border: 1.5px solid currentColor; font-size: 13px; }
-  .route.open { color: var(--es-accent); background: color-mix(in srgb, var(--es-accent) 10%, transparent); }
+  .route.open { color: var(--es-fg); background: var(--es-bg-sunken); }
   .route.private { color: var(--es-danger); background: color-mix(in srgb, var(--es-dim-pressure) 14%, transparent); }
   .fw-src { max-height: 12rem; overflow: auto; font: 500 12px/1.6 var(--es-font-mono); color: var(--es-fg-2); margin: 0; padding-left: 1.2rem; }
 
   .steps { list-style: none; margin: 0 0 12px; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; counter-reset: s; }
   .steps li { counter-increment: s; }
-  .steps button { display: inline-flex; gap: 6px; align-items: center; }
+  .steps .btn { gap: 8px; }
   .steps button::before { content: counter(s); display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; border: 1px solid var(--es-border-strong); font-size: 12px; }
-  .fs .steps button[aria-current=step] { border-color: var(--es-fg); color: var(--es-fg); }
+  .steps .btn[aria-current=step] { border-color: var(--es-fg); color: var(--es-fg); }
   .steps button[aria-current=step]::before { background: var(--es-fg); color: var(--es-bg); border-color: var(--es-fg); }
   .words { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
-  .words li { background: var(--es-bg-sunken); border-radius: var(--es-radius-md); padding: 12px 14px; font-size: 15px; }
+  .words li { background: var(--es-bg-sunken); border-radius: var(--es-radius-md); padding: 12px 14px; font-size: 14px; }
   .words b { display: block; margin-bottom: 2px; }
   .lab-ab { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) minmax(0, 1fr); gap: 8px; align-items: center; }
   .lab-kids { display: grid; grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr)); gap: 6px; margin-top: 10px; }
-  .fs .lab-kids button { min-height: 64px; border-radius: var(--es-radius-md); }
+  .lab-kids .btn { min-height: 64px; border-radius: var(--es-radius-md); }
 </style>
 </head>
 <body>
@@ -65,7 +74,7 @@
   <nav class="card fw-cat" aria-labelledby="h-cat">
     <header><h2 id="h-cat">Studies</h2></header>
     <ul class="list" id="fw-cat"></ul>
-    <button type="button" id="fw-new" style="margin-top:10px;width:100%">+ Make a new study</button>
+    <button type="button" class="btn" id="fw-new" style="margin-top:10px;width:100%">+ Make a new study</button>
   </nav>
 
   <article class="fw-spec" aria-labelledby="fw-name">
@@ -74,20 +83,21 @@
       <h2 id="fw-name" class="big-name"></h2>
       <p class="lesson" id="fw-lesson"></p>
       <div class="row">
-        <button type="button" id="fw-phrase" class="primary big">▶ Hear a phrase</button>
-        <button type="button" id="fw-soft">Hear it softly, then loudly</button>
-        <button type="button" id="fw-compare" disabled aria-describedby="fw-compare-why">Compare with the recordings</button>
+        <button type="button" id="fw-phrase" class="btn primary big">▶ Hear a phrase</button>
+        <button type="button" class="btn" id="fw-soft">Hear it softly, then loudly</button>
+        <button type="button" class="btn" id="fw-compare" disabled aria-describedby="fw-compare-why">Compare with the recordings</button>
         <span class="note" id="fw-compare-why">The recordings it learned from aren't in this browser.</span>
       </div>
     </section>
 
     <section class="card" aria-labelledby="h-map">
       <header><h2 id="h-map">Where it was heard</h2><span class="note" id="fw-heard"></span></header>
-      <div class="fw-map" id="fw-map" role="group" aria-labelledby="h-map"></div>
+      <div class="fw-line" id="fw-line" aria-hidden="true"></div>
       <div class="fw-axis" aria-hidden="true"><span id="fw-lo"></span><span id="fw-hi"></span></div>
+      <div class="fw-map" id="fw-map" role="group" aria-labelledby="h-map"></div>
       <figure class="fw-portrait" style="margin:14px 0 0">
         <div><div class="fw-bars" id="fw-harm" aria-hidden="true"></div><figcaption id="fw-harm-cap">Harmonics</figcaption></div>
-        <div><div class="fw-bars" id="fw-noise" aria-hidden="true" style="--c: var(--es-dim-breath)"></div><figcaption>Noise</figcaption></div>
+        <div><div class="fw-bars" id="fw-noise" aria-hidden="true" style="--c: var(--ink-breath)"></div><figcaption>Noise</figcaption></div>
       </figure>
       <p class="sr-only" id="fw-portrait-words" aria-live="polite"></p>
     </section>
@@ -98,7 +108,7 @@
     </section>
 
     <section class="card fw-knobs" aria-labelledby="h-shape">
-      <header><h2 id="h-shape">Shape it</h2><span class="note">The middle is as it was heard; double-click a control to go back there</span></header>
+      <header><h2 id="h-shape">Shape it</h2><span class="note">The middle is as it was heard; Backspace, or the control’s menu (right-click, long press), goes back there</span></header>
       <div class="sliders" id="fw-knobs"></div>
     </section>
   </article>
@@ -116,19 +126,19 @@
 
   <section class="fw-more" aria-label="Working with the study">
     <div class="tabs" role="tablist" aria-label="Work">
-      <button type="button" role="tab" id="t-words" aria-controls="p-words" aria-selected="true">What it heard</button>
-      <button type="button" role="tab" id="t-make" aria-controls="p-make" aria-selected="false" tabindex="-1">Make a study</button>
-      <button type="button" role="tab" id="t-lab" aria-controls="p-lab" aria-selected="false" tabindex="-1">Sound lab</button>
-      <button type="button" role="tab" id="t-keep" aria-controls="p-keep" aria-selected="false" tabindex="-1">Keep</button>
+      <button type="button" class="tab" role="tab" id="t-words" aria-controls="p-words" aria-selected="true">What it heard</button>
+      <button type="button" class="tab" role="tab" id="t-make" aria-controls="p-make" aria-selected="false" tabindex="-1">Make a study</button>
+      <button type="button" class="tab" role="tab" id="t-lab" aria-controls="p-lab" aria-selected="false" tabindex="-1">Sound lab</button>
+      <button type="button" class="tab" role="tab" id="t-keep" aria-controls="p-keep" aria-selected="false" tabindex="-1">Keep</button>
     </div>
     <div role="tabpanel" id="p-words" aria-labelledby="t-words" class="card"><ul class="words" id="fw-words"></ul></div>
     <div role="tabpanel" id="p-make" aria-labelledby="t-make" class="card" hidden>
       <ol class="steps" id="fw-steps">
-        <li><button type="button" aria-current="step">Bring a sound</button></li>
-        <li><button type="button">Say where it comes from</button></li>
-        <li><button type="button">Listen</button></li>
-        <li><button type="button">Check it</button></li>
-        <li><button type="button">Keep it</button></li>
+        <li><button type="button" class="btn" aria-current="step">Bring a sound</button></li>
+        <li><button type="button" class="btn">Say where it comes from</button></li>
+        <li><button type="button" class="btn">Listen</button></li>
+        <li><button type="button" class="btn">Check it</button></li>
+        <li><button type="button" class="btn">Keep it</button></li>
       </ol>
       <div id="fw-step"></div>
     </div>
@@ -142,13 +152,13 @@
       </div>
       <h3 style="margin:16px 0 8px">Breed a family</h3>
       <div class="lab-kids" id="fw-kids"></div>
-      <div class="row" style="margin-top:8px"><button type="button" disabled>Next generation</button><button type="button" disabled>Save the family</button></div>
+      <div class="row" style="margin-top:8px"><button type="button" class="btn" disabled>Next generation</button><button type="button" class="btn" disabled>Save the family</button></div>
     </div>
     <div role="tabpanel" id="p-keep" aria-labelledby="t-keep" class="card" hidden>
       <div class="row">
-        <button type="button" class="primary" id="fw-save">Save the study in the suite library</button>
-        <button type="button" id="fw-export">Export the study</button>
-        <button type="button" id="fw-entries">Export catalogue entries</button>
+        <button type="button" class="btn primary" id="fw-save">Save the study in the suite library</button>
+        <button type="button" class="btn" id="fw-export">Export the study</button>
+        <button type="button" class="btn" id="fw-entries">Export catalogue entries</button>
       </div>
     </div>
   </section>
