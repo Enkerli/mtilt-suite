@@ -340,7 +340,10 @@ plugin in the suite's frame, the same on the site, in the plug-in and in the app
 - **Head**: Trace's icon and name, the open line ("Saxophone test line · 4.3 s · 3 phrases", a dot once it has
   corrections), the source chooser (*Open a recording…*, *Test line*, and in the plug-in *Record the track*) and
   *Continue with…*. **Status row**: on the site *Input · the file or test line*, *Output · this browser*; in the
-  plug-in *Input · the track* (with how many seconds it holds), *Output · passes audio through*, *Clock · host*.
+  plug-in *Input · the track* (with how many seconds it holds), then *Level*, a meter of what reaches the plug-in
+  (the RMS as a bar, the peak as a tick and in words, "clip" at 0 dBFS; measured by `core/TraceCore.hpp` on the
+  audio thread and sent at most 20 times a second while it moves), *Output · passes audio through*, *Clock · host*.
+  The site opens files and test lines only, so it has no input to meter.
 - **After a trace**: "3 phrases · from D4 to A5" with *Hear both* and *Review phrases*; then a playback strip
   (*Recording / Trace / Both*, which opens on what the musicker chose last, kept in the browser and, in the
   plug-in, with the host's project; *Whole line / Selection*, *Loop*, *Play*, *Stop*, the range in seconds); the curve;

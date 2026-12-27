@@ -118,7 +118,7 @@ protected:
         fCore.handleWire(msg, std::strlen(msg), *this);
     }
 
-    void pageIdle() override {}
+    void pageIdle() override { fCore.idle(*this); } // the input level, for the status row
 
     void emit(const char* const id, const std::string& payloadJson) override
     {

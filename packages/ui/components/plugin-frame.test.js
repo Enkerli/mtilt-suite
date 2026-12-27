@@ -38,6 +38,30 @@ describe("the plugin frame", () => {
     expect(f.root.dataset.context).toBe("shell");
   });
 
+  it("shows an input meter beside Input, in words as well as a bar, kept when the status changes", () => {
+    const f = mountPluginFrame({ app: "trace", shell: true });
+    f.setStatus({ input: "The track", output: "Passes audio through", clock: "Host" });
+    f.setLevel({ peak: -12.4, rms: -21 });
+    const items = () => [...f.status.querySelectorAll(".it")].map((n) => n.textContent);
+    expect(items()).toEqual(["InputThe track", "Level−12 dB", "OutputPasses audio through", "ClockHost"]);
+    const m = f.status.querySelector("[role=meter]");
+    expect(m.getAttribute("aria-label")).toBe("Input level");
+    expect(m.getAttribute("aria-valuenow")).toBe("-12");
+    expect(m.getAttribute("aria-valuetext")).toBe("peak −12 dB");
+    expect(m.querySelector(".pk").style.left).toBe(`${((60 - 12.4) / 60) * 100}%`);
+    expect(m.querySelector(".rms").style.width).toBe(`${(39 / 60) * 100}%`);
+    f.setStatus({ input: "The track · recording", output: "Passes audio through" });
+    expect(items()[1]).toBe("Level−12 dB");
+    f.setLevel({ peak: 0, rms: -3 });
+    expect(m.textContent).toBe("Level0 dB, clip");
+    expect(m.classList.contains("clip")).toBe(true);
+    f.setLevel({ peak: -100, rms: -100 });
+    expect(m.getAttribute("aria-valuetext")).toBe("silent");
+    expect(m.getAttribute("aria-valuenow")).toBe("-60");
+    f.setLevel(null);
+    expect(f.status.querySelector("[role=meter]")).toBe(null);
+  });
+
   it("confirms with the thing and its destination, and offers the next action", () => {
     const f = mountPluginFrame({ app: "fieldwork", shell: false });
     let opened = 0;

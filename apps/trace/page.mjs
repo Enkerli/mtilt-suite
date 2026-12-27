@@ -885,6 +885,8 @@ export function startPage(env) {
     setHear(v) { setHear(v, { keep: false }); },
     get hear() { return what; },
     openAudio: (a) => useAudio(a, null, "The track", "track"),
+    /** The shell's word on what reaches the plug-in: { peak, rms } in dBFS, shown beside Input (core/TraceCore.hpp). */
+    setInputLevel(l) { frame.setLevel(l); },
     /** The shell's word on the plug-in's recording: how long it is (0: none yet). */
     setTrackSeconds(s) { trackSeconds = s || 0; showStatus(); },
     get curve() { return curve; },

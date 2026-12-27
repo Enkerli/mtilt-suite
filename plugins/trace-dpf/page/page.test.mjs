@@ -43,6 +43,13 @@ describe("Trace's page in the plugin", () => {
     expect($("chooseSound").hidden).toBe(false);
     expect(statusRow()).toEqual(["InputThe track · press Record the track", "OutputPasses audio through", "ClockHost"]);
   });
+  it("shows the input level the plug-in measures beside Input", () => {
+    window.__ENKERLI__.receive("traceLevel", { peak: -18.2, rms: -26 });
+    expect(statusRow()).toEqual(["InputThe track · press Record the track", "Level−18 dB", "OutputPasses audio through", "ClockHost"]);
+    expect(document.querySelector(".mtf-status [role=meter]").getAttribute("aria-valuetext")).toBe("peak −18 dB");
+    window.__ENKERLI__.receive("traceLevel", { peak: -100, rms: -100 });
+    expect(statusRow()[1]).toBe("Levelsilent");
+  });
   it("takes back the track the plug-in holds, says how long it is, and traces it", async () => {
     window.__ENKERLI__.receive("traceSession", { curve: "", takeSeconds: 2 });
     expect(statusRow()[0]).toBe("InputThe track · 2.0 s recorded");

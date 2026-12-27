@@ -34,4 +34,5 @@ with its default (built) and the alternatives.
 - Fieldwork's Sound lab can be heard on the site only; in the plugin and app it saves and hands sounds on but
   can't play Menagerie's engines (see the decisions list).
 - Menagerie voices inside Vane, Clair as one family with Menagerie: proposals only (notes in the decisions list).
-- Trace shows no input level in the plugin (TraceCore sends none yet).
+- Trace's input level in the plugin (TraceCore's `traceLevel`, the frame's meter beside Input) is built and tested
+  on Linux (the core plain, under ASan and TSan, and the built CLAP in a minimal host); not yet seen in a real host.

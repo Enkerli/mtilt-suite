@@ -12,6 +12,10 @@
  *                           traceSendTake                      the last recording again → traceTake
  *                           traceTake { sampleRate, frames, index, count, b64 }   the recording, mono,
  *                                                              32-bit float, in pieces of 10 seconds
+ *   the input level         traceLevel { peak, rms }           (from idle(), at most 20 times a second, and
+ *                                                              only when it moves): what reaches the plug-in,
+ *                                                              in dBFS (-100 for silence), peak and RMS since
+ *                                                              the last report, for the status row's meter
  *   files                   enkerliSaveFile { name, b64 }      a save dialog (CSV, JSON, MIDI, SVG)
  *                           enkerliOpenFile { patterns }       → fileOpened { name, b64 } (a recording)
  *   the suite library       enkerliLibraryList / Load / Save   (LibraryMessages.hpp, as every DPF shell)
@@ -21,7 +25,8 @@
  *
  * Messages arrive on the page's thread; render() runs on the audio thread and never allocates, locks or
  * waits: the recording buffer is made on the page's thread before recording starts, and the audio thread
- * only writes into it while a flag says so.
+ * only writes into it while a flag says so. The input level is two lock-free atomics the audio thread raises
+ * (peak) or adds to (squares, frames) and the page's thread takes in idle().
  */
 #ifndef TRACE_CORE_HPP_INCLUDED
 #define TRACE_CORE_HPP_INCLUDED
@@ -60,6 +65,10 @@ public:
     static constexpr double kMaxSeconds = 300.0;
     /** Seconds of audio per traceTake message. */
     static constexpr double kPieceSeconds = 10.0;
+    /** The quietest level reported, in dBFS: anything below reads as silence. */
+    static constexpr double kFloorDb = -100.0;
+    /** The shortest time between two traceLevel messages. */
+    static constexpr std::chrono::milliseconds kLevelEvery { 50 };
 
     explicit TraceCore(double sampleRate = 48000) : fRate(sampleRate) {}
 
@@ -88,6 +97,9 @@ public:
             o.set("listening", Json::boolean(listening()));
             o.set("sampleRate", Json::number(fRate));
             shell.emit("traceSession", o.dump());
+            // a page that has just opened: forget what came while none was open, and send it the next level
+            double peak, rms; takeLevel(peak, rms);
+            fSentPeak = fSentRms = 1;
             return true;
         }
         if (id == "traceRemember") { restoreCurve(p.text("state")); return true; }
@@ -177,6 +189,45 @@ public:
         }
     }
 
+    // ── The input level (the page's thread) ──────────────────────────────────
+
+    /** Linear amplitude to dBFS, floored at kFloorDb. */
+    static double toDb(double a) { return a > 0 ? std::max(kFloorDb, 20.0 * std::log10(a)) : kFloorDb; }
+
+    /** What reached the plug-in since the last call, in dBFS: { peak, rms }; resets the measure. */
+    void takeLevel(double& peakDb, double& rmsDb)
+    {
+        const float peak = fPeak.exchange(0.f);
+        const double squares = fSquares.exchange(0.0);
+        const uint32_t frames = fFrames.exchange(0);
+        double rms = frames > 0 ? std::sqrt(std::max(0.0, squares) / double(frames)) : 0.0;
+        if (rms > double(peak)) rms = double(peak); // the two are taken one after the other: keep them in order
+        peakDb = std::round(toDb(peak) * 10) / 10;
+        rmsDb = std::round(toDb(rms) * 10) / 10;
+    }
+
+    /** Send traceLevel if the level moved by half a decibel or more since the last one (silence: once). */
+    void sendLevel(Shell& shell)
+    {
+        double peak, rms;
+        takeLevel(peak, rms);
+        if (std::fabs(peak - fSentPeak) < 0.5 && std::fabs(rms - fSentRms) < 0.5) return;
+        fSentPeak = peak; fSentRms = rms;
+        Json o = Json::object();
+        o.set("peak", Json::number(peak));
+        o.set("rms", Json::number(rms));
+        shell.emit("traceLevel", o.dump());
+    }
+
+    /** The page's thread, every few milliseconds while the page is open: the level, at most every kLevelEvery. */
+    void idle(Shell& shell)
+    {
+        const auto now = std::chrono::steady_clock::now();
+        if (now - fLevelAt < kLevelEvery) return;
+        fLevelAt = now;
+        sendLevel(shell);
+    }
+
     static std::string plainName(std::string name)
     {
         for (char& c : name) if (c == '/' || c == '\\' || c == ':' || c == '\0') c = '-';
@@ -194,9 +245,10 @@ public:
 
     // ── The audio thread ─────────────────────────────────────────────────────
 
-    /** Pass the block through (inL/inR may equal outL/outR) and, while listening, record its mono mix. */
+    /** Pass the block through (inL/inR may equal outL/outR), measure its level and, while listening, record its mono mix. */
     void render(const float* inL, const float* inR, float* outL, float* outR, uint32_t frames)
     {
+        measure(inL, inR, frames);
         // fWriting and fArmed are sequentially consistent (the default): the page's thread stores fArmed then
         // reads fWriting, this thread stores fWriting then reads fArmed, so one of them always sees the other.
         if (fArmed.load())
@@ -220,6 +272,26 @@ public:
     }
 
 private:
+    /** The audio thread: raise the peak, add the block's squares (the mean of both channels) and frames. */
+    void measure(const float* inL, const float* inR, uint32_t frames)
+    {
+        if (inL == nullptr || frames == 0) return;
+        float peak = 0.f;
+        double squares = 0.0;
+        for (uint32_t i = 0; i < frames; ++i)
+        {
+            const float l = inL[i], r = inR ? inR[i] : l;
+            peak = std::max(peak, std::max(std::fabs(l), std::fabs(r)));
+            squares += 0.5 * (double(l) * l + double(r) * r);
+        }
+        if (! std::isfinite(peak) || ! std::isfinite(squares)) return; // a broken block says nothing about the level
+        float was = fPeak.load(std::memory_order_relaxed);
+        while (peak > was && ! fPeak.compare_exchange_weak(was, peak, std::memory_order_relaxed)) {}
+        double sum = fSquares.load(std::memory_order_relaxed);
+        while (! fSquares.compare_exchange_weak(sum, sum + squares, std::memory_order_relaxed)) {}
+        fFrames.fetch_add(frames, std::memory_order_relaxed);
+    }
+
     double fRate = 48000, fBufferRate = 48000;
     std::vector<float> fBuffer;                 // written by the audio thread only while fArmed
     std::atomic<size_t> fWritten { 0 };
@@ -228,6 +300,14 @@ private:
     std::vector<float> fTake;
     double fTakeRate = 0;
     std::string fCurve;
+
+    std::atomic<float> fPeak { 0.f };           // raised by the audio thread, taken by takeLevel()
+    std::atomic<double> fSquares { 0.0 };
+    std::atomic<uint32_t> fFrames { 0 };
+    static_assert(std::atomic<float>::is_always_lock_free && std::atomic<double>::is_always_lock_free,
+                  "the level's atomics must be lock-free on the audio thread");
+    double fSentPeak = 1, fSentRms = 1;         // the last traceLevel sent (1: none yet, so the first is sent)
+    std::chrono::steady_clock::time_point fLevelAt {};
 };
 
 } // namespace traceplug
