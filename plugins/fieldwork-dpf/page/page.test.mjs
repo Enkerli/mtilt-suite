@@ -4,7 +4,7 @@
 // is none, plays it at once (Hear a phrase, the keys), says plainly that the study has no source recording, and
 // carries the Sound lab: a sound from Menagerie becomes a parent to breed from, and results leave as files or
 // library items in the shell's words (core/FieldworkCore.hpp, LibraryMessages.hpp).
-import { describe, it, expect, beforeAll } from "vitest";
+import { describe, it, expect, beforeAll, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -188,12 +188,25 @@ describe("Fieldwork's page in the plugin", () => {
     expect(Number($("ctl-brightness").value)).toBeCloseTo(0.4, 5);
   });
 
-  it("clears the study on Start over, with Undo", () => {
-    $("startOver").click();
+  it("asks twice before Start over clears the study, and the ask times out", async () => {
+    vi.useFakeTimers();
+    try {
+      $("startOver").click();
+      expect(page.study().name).toBe("VSCO Solo Violin");   // armed, nothing cleared
+      expect($("startOver").textContent).toBe("Press again to start over");
+      expect(document.querySelector(".mtf-msg").textContent).toMatch(/Press Start over again within 4 seconds to clear VSCO Solo Violin/);
+      vi.advanceTimersByTime(4100);
+      expect($("startOver").textContent).toBe("Start over");
+      expect(page.study().name).toBe("VSCO Solo Violin");
+      $("startOver").click(); $("startOver").click();
+    } finally { vi.useRealTimers(); }
     expect(page.study()).toBeNull();
     expect($("hearPhrase").disabled).toBe(true);
-    expect(document.querySelector(".mtf-msg").textContent).toMatch(/Cleared VSCO Solo Violin, with changes not saved/);
-    document.querySelector(".mtf-actions button").click();
+    expect($("startOver").textContent).toBe("Start over");
+    expect(document.querySelector(".mtf-msg").textContent).toMatch(/^Cleared VSCO Solo Violin, with changes not kept/);
+    const again = [...document.querySelectorAll(".mtf-actions button")].find((b) => b.textContent === "Open the sample study");
+    again.click();
+    await tick(10);
     expect(page.study().name).toBe("VSCO Solo Violin");
     expect($("hearPhrase").disabled).toBe(false);
   });

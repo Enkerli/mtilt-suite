@@ -54,6 +54,9 @@ export function phraseFor(study, { legato = false } = {}) {
   return notes;
 }
 
+/** How long Start over stays armed after its first press. */
+export const START_OVER_ARMED_MS = 4000;
+
 /** How the sample study opens: the solo violin, slurred, so its legato and vibrato are heard from the first phrase. */
 export const SAMPLE_SETTINGS = { legato: true };
 
@@ -294,27 +297,31 @@ async function openSample() {
 }
 $("sample").onclick = () => openSample();
 
-// Start over: the study goes, with Undo (it stays in memory until the page closes), the suite's idiom for a recoverable clear.
-let picked = [];
+// Start over asks twice (Alex's answer E17): the first press arms it ("Press again to start over") for a few seconds,
+// the second clears the study and what it was learned from. Leaving it alone, or moving away, disarms it.
+let picked = [], startOverTimer = null;
+function disarmStartOver() {
+  clearTimeout(startOverTimer); startOverTimer = null;
+  $("startOver").textContent = "Start over"; $("startOver").classList.remove("armed");
+}
 $("startOver").onclick = () => {
   if (!study) { picked = []; say("Nothing to clear: bring a sound to start."); return; }
-  const was = { study, sources, entries, probeWav, probePlanUsed, firstSource, sourceKind, dirty, controls: currentControls(), picked: [...picked] };
+  if (!startOverTimer) {
+    $("startOver").textContent = "Press again to start over"; $("startOver").classList.add("armed");
+    startOverTimer = setTimeout(() => { disarmStartOver(); say("Start over cancelled: nothing was cleared."); }, START_OVER_ARMED_MS);
+    say(`Press Start over again within ${START_OVER_ARMED_MS / 1000} seconds to clear ${study.name}${dirty ? " and its changes not kept" : ""}.`);
+    return;
+  }
+  disarmStartOver();
+  const was = study.name, changes = dirty;
   const idx = studies.findIndex((x) => x.study === study);
-  const entry = idx >= 0 ? studies.splice(idx, 1)[0] : null;
+  if (idx >= 0) studies.splice(idx, 1);
   voice?.post({ stop: true });
   study = null; sources = []; entries = []; probeWav = null; firstSource = null; picked = []; dirty = false;
   fillChooser(); show();
-  frame.confirm(`Cleared ${was.study.name}${was.dirty ? ", with changes not saved" : ""} · bring a sound to start again`, [{
-    label: "Undo", run: () => {
-      if (entry) studies.splice(Math.min(idx, studies.length), 0, entry);
-      ({ sources, entries, probeWav, probePlanUsed, firstSource, sourceKind } = was);
-      picked = was.picked; study = was.study; study.controls = was.controls;
-      setSettings(was.controls, { toVoice: true }); voice?.post({ study });
-      dirty = was.dirty; fillChooser(entry?.id); show();
-      say(`Put back ${study.name}.`);
-    },
-  }]);
+  frame.confirm(`Cleared ${was}${changes ? ", with changes not kept" : ""} · bring a sound, or open the sample study, to start again`, [{ label: "Open the sample study", run: () => openSample() }]);
 };
+$("startOver").addEventListener("blur", () => { if (startOverTimer) disarmStartOver(); });
 
 // ── The deck and What it heard ──────────────────────────────────────────────
 
