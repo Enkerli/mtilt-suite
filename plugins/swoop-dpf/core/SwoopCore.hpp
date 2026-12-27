@@ -1,0 +1,234 @@
+// SPDX-License-Identifier: CC0-1.0
+/*
+ * Swoop's native side, without DPF (so tests/core_test.cpp can run it on its own).
+ *
+ * The page (apps/swoop) turns fingers, a pen or the keyboard into MPE; this side plays that MPE in two of the suite's
+ * own voices and sends it on to the host:
+ *
+ *   two sounds    "lead" (the ribbons) and "pad" (the pads), each a MenagerieCore (plugins/menagerie-dpf/core): any of
+ *                 Menagerie's engines, Clair's included, played through its expressive player (MPE, bends of ±48),
+ *                 sample for sample what the page's worklet plays in a browser
+ *   MPE out       whatever the page sends out reaches the plugin's MIDI output, on the audio thread, in order
+ *   the host's    notes held on the plugin's MIDI input are heard as a chord (a pitch-class mask and the lowest
+ *   chords        note), which the page can follow; they are not played
+ *   the session   the page's own JSON (the chart, its sets, the ribbons' stability, the sounds and levels), kept with
+ *                 the host's project
+ *
+ * Messages, in the suite's "enkerli {id, payload}" wire:
+ *
+ *   swoopSound { part, id, payload }   a MenagerieCore message for that part (menageriePreset, menagerieMidi, menagerieStop…)
+ *   swoopOut { bytes }                 a message for the MIDI output
+ *   swoopLevel { part, level }         a part's level, 0–1
+ *   swoopHello                         → swoopSession { session }
+ *   swoopKeep { session }              the page's session, to keep
+ *   and back, from idle():             swoopHeard { mask, bass } when the chord held on the input changes
+ *
+ * Messages arrive on the page's thread; render() runs on the audio thread and never allocates, locks or waits.
+ */
+#ifndef SWOOP_CORE_HPP_INCLUDED
+#define SWOOP_CORE_HPP_INCLUDED
+
+#include "../../menagerie-dpf/core/MenagerieCore.hpp"
+
+#include <array>
+#include <atomic>
+#include <cstring>
+#include <memory>
+#include <mutex>
+#include <string>
+
+namespace swoopplug {
+
+using enkerli::Json;
+using menagerieplug::HostMidi;
+using menagerieplug::Shell;
+
+/** One MIDI message for the output: up to three bytes. */
+struct OutMidi { uint8_t d[3] {}; uint8_t n = 0; };
+
+/** One writer (the page's thread), one reader (the audio thread). */
+template <typename T, uint32_t N>
+struct Spsc
+{
+    T buf[N];
+    std::atomic<uint32_t> head { 0 }, tail { 0 };
+    bool push(const T& e)
+    {
+        const uint32_t h = head.load(std::memory_order_relaxed), nh = (h + 1) % N;
+        if (nh == tail.load(std::memory_order_acquire)) return false;
+        buf[h] = e; head.store(nh, std::memory_order_release); return true;
+    }
+    bool pop(T& e)
+    {
+        const uint32_t t = tail.load(std::memory_order_relaxed);
+        if (t == head.load(std::memory_order_acquire)) return false;
+        e = buf[t]; tail.store((t + 1) % N, std::memory_order_release); return true;
+    }
+};
+
+class SwoopCore
+{
+public:
+    explicit SwoopCore(double sampleRate = 48000)
+        : fLead(new menagerieplug::MenagerieCore(sampleRate)), fPad(new menagerieplug::MenagerieCore(sampleRate))
+    {
+        fLevel[0].store(0.7f); fLevel[1].store(0.45f);
+    }
+
+    void setSampleRate(double sr) { fLead->setSampleRate(sr); fPad->setSampleRate(sr); }
+
+    std::string sessionText() const { const std::lock_guard<std::mutex> lock(fMutex); return fSession; }
+    void restoreSession(const std::string& text)
+    {
+        bool ok = false;
+        const Json o = Json::parse(text, &ok);
+        if (! ok || ! o.isObject()) return;
+        { const std::lock_guard<std::mutex> lock(fMutex); fSession = text; }
+        const Json lv = o.get("level");
+        if (lv.isObject()) { setLevel(0, lv.number("lead", 0.7)); setLevel(1, lv.number("pad", 0.45)); }
+    }
+
+    menagerieplug::MenagerieCore& part(int i) { return i == 0 ? *fLead : *fPad; }
+
+    // ── The page's messages (the page's thread) ──────────────────────────────
+
+    bool handle(const std::string& id, const Json& p, Shell& shell)
+    {
+        if (id == "swoopSound")
+        {
+            const int which = p.text("part", "lead") == "pad" ? 1 : 0;
+            return part(which).handle(p.text("id"), p.get("payload"), shell);
+        }
+        if (id == "swoopOut")
+        {
+            const auto bytes = p.get("bytes").items();
+            if (bytes.empty() || bytes.size() > 3) return true;
+            OutMidi m;
+            m.n = uint8_t(bytes.size());
+            for (size_t i = 0; i < bytes.size(); ++i) m.d[i] = uint8_t(int(bytes[i].asNumber()) & 0xff);
+            if (m.d[0] < 0x80 || m.d[0] >= 0xf0) return true;   // channel messages only: nothing else is the page's to send
+            if (! fOut.push(m)) fOutDropped.fetch_add(1);
+            return true;
+        }
+        if (id == "swoopLevel") { setLevel(p.text("part", "lead") == "pad" ? 1 : 0, p.number("level", 0.7)); return true; }
+        if (id == "swoopKeep")
+        {
+            const std::string text = p.get("session").dump();
+            { const std::lock_guard<std::mutex> lock(fMutex); fSession = text; }
+            return true;
+        }
+        if (id == "swoopHello")
+        {
+            Json o = Json::object();
+            bool ok = false;
+            const std::string s = sessionText();
+            o.set("session", s.empty() ? Json() : Json::parse(s, &ok));
+            o.set("hostChords", Json::boolean(true));
+            shell.emit("swoopSession", o.dump());
+            fShownMask = -1;   // say what the input holds again, for a page that just opened
+            return true;
+        }
+        // the library and files: as Menagerie's page asks them (either part answers the same)
+        return fLead->handle(id, p, shell);
+    }
+
+    bool handleWire(const char* msg, size_t length, Shell& shell)
+    {
+        static const char prefix[] = "enkerli ";
+        const size_t n = sizeof prefix - 1;
+        if (length < n || std::memcmp(msg, prefix, n) != 0) return false;
+        bool ok = false;
+        const Json m = Json::parse(msg + n, length - n, &ok);
+        if (! ok || ! m.get("id").isString()) return false;
+        return handle(m.get("id").asString(), m.get("payload"), shell);
+    }
+
+    /** The page's thread, now and then: the chord held on the input, once it has settled, and the sounds' own news. */
+    void idle(Shell& shell)
+    {
+        fLead->idle(shell);
+        fPad->idle(shell);
+        const int mask = fHeldMask.load(std::memory_order_acquire), bass = fHeldBass.load(std::memory_order_acquire);
+        const int key = (mask << 7) | (bass & 127);
+        if (key != fSeen) { fSeen = key; fSteady = 0; return; }   // wait for a chord to settle (fingers land apart)
+        if (++fSteady < 2 || key == fShownMask) return;
+        fShownMask = key;
+        if (mask == 0) return;   // letting go keeps the chord, as a pad does
+        Json o = Json::object();
+        o.set("mask", Json::number(mask));
+        o.set("bass", Json::number(bass));
+        shell.emit("swoopHeard", o.dump());
+    }
+
+    // ── The audio thread ─────────────────────────────────────────────────────
+
+    /**
+     * A block: the host's notes heard as a chord, both sounds into L and R (mono, copied), and the page's MPE out
+     * through `write(frame, data, size)` (returns false when the host takes no more this block).
+     */
+    template <typename Write>
+    void render(float* L, float* R, uint32_t frames, const HostMidi* in, uint32_t inCount, Write&& write)
+    {
+        for (uint32_t i = 0; i < inCount; ++i) hear(in[i].data, in[i].size);
+        const float a = curve(fLevel[0].load(std::memory_order_relaxed)), b = curve(fLevel[1].load(std::memory_order_relaxed));
+        for (uint32_t at = 0; at < frames; at += kMaxFrames)
+        {
+            const uint32_t n = std::min<uint32_t>(frames - at, kMaxFrames);
+            fLead->render(fA.data(), nullptr, n, nullptr, 0);
+            fPad->render(fB.data(), nullptr, n, nullptr, 0);
+            for (uint32_t i = 0; i < n; ++i) L[at + i] = fA[i] * a + fB[i] * b;
+        }
+        if (R && R != L) std::memcpy(R, L, frames * sizeof(float));
+        // Whatever doesn't fit this block waits for the next, in order.
+        if (fWaiting.n == 0) fOut.pop(fWaiting);
+        while (fWaiting.n)
+        {
+            if (! write(0, fWaiting.d, fWaiting.n)) break;
+            fWaiting.n = 0;
+            fOut.pop(fWaiting);
+        }
+    }
+
+    /** For tests and the host's display: the chord held on the input (a mask) and messages dropped (the ring full). */
+    int heldMask() const { return fHeldMask.load(); }
+    uint32_t outDropped() const { return fOutDropped.load(); }
+
+    static constexpr uint32_t kMaxFrames = 4096;
+
+private:
+    std::unique_ptr<menagerieplug::MenagerieCore> fLead, fPad;
+    std::atomic<float> fLevel[2];
+    Spsc<OutMidi, 4096> fOut;
+    OutMidi fWaiting;
+    std::atomic<uint32_t> fOutDropped { 0 };
+    std::array<float, kMaxFrames> fA {}, fB {};
+
+    // the host's chord: notes held per channel and key, the mask and lowest note from them
+    std::array<uint8_t, 128> fHeld {};
+    std::atomic<int> fHeldMask { 0 }, fHeldBass { 0 };
+    int fSeen = 0, fSteady = 0, fShownMask = -1;
+
+    mutable std::mutex fMutex;
+    std::string fSession;
+
+    void setLevel(int i, double v) { fLevel[i].store(float(std::max(0.0, std::min(1.0, v)))); }
+    static float curve(float v) { return v * v * 1.6f; }   // as the page's gain in a browser (apps/swoop/app.js)
+
+    void hear(const uint8_t* d, uint32_t size)
+    {
+        if (size < 1) return;
+        const int kind = d[0] & 0xf0;
+        if (kind == 0x90 && size >= 3 && d[2] > 0) { if (fHeld[d[1] & 127] < 255) fHeld[d[1] & 127]++; }
+        else if ((kind == 0x80 && size >= 2) || (kind == 0x90 && size >= 3 && d[2] == 0)) { if (fHeld[d[1] & 127]) fHeld[d[1] & 127]--; }
+        else if (kind == 0xb0 && size >= 3 && (d[1] == 123 || d[1] == 120)) fHeld.fill(0);
+        else return;
+        int mask = 0, bass = -1;
+        for (int k = 0; k < 128; ++k) if (fHeld[k]) { mask |= 1 << (k % 12); if (bass < 0) bass = k % 12; }
+        fHeldMask.store(mask, std::memory_order_release);
+        fHeldBass.store(bass < 0 ? 0 : bass, std::memory_order_release);
+    }
+};
+
+} // namespace swoopplug
+
+#endif
