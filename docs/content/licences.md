@@ -163,7 +163,9 @@ route**, and each item records where its licence was read and when
 - [PDMX](https://arxiv.org/abs/2409.10831): MuseScore scores their uploaders
   marked public domain or CC0, published as a dataset under CC BY 4.0. An
   uploader's mark isn't proof, so a score is kept only when its composer died
-  in 1950 or earlier, or it is traditional.
+  in 1950 or earlier, or it is traditional. Two opt-in routes widen it (tools/scores/README.md): scores
+  their uploaders composed and dedicated CC0 (source `pdmx-own`), and composers
+  whose death by 1950 Wikidata (CC0) confirms under that exact name.
 - [The Mutopia Project](https://www.mutopiaproject.org)'s pieces whose own file
   says CC0 (915 pieces). Its pieces under CC BY or CC BY-SA are left out.
 - [OpenScore String Quartets](https://github.com/OpenScore/StringQuartets) and

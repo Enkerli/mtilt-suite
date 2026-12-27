@@ -15,6 +15,30 @@ traditional. It also drops scores whose own file disagrees with their page's
 licence, and duplicate arrangements. `build/scores/kept.csv` lists every
 score with the reason it was kept or left out.
 
+### Widening it (2026-12-27)
+
+On Alex's Mac (Dec 27), the filter kept 13,465 of PDMX's 77,354 unique scores without a licence conflict (17%):
+8,158 marked Public Domain and 5,307 marked CC0. Two opt-in routes add more, under the same open licence:
+
+- **The uploaders' own pieces** (`extract.py … originals=1`): scores marked CC0 and `is_original`, so dedicated by
+  the person who wrote them. 6,749 unique scores on Dec 27. They go in as source `pdmx-own`, credited like PDMX.
+  A name that Wikidata knows as a musician who died after 1950, or under which anyone is undated, keeps a score out
+  even when it says "original", since that usually means a cover.
+- **More composers** (`deaths.py`, then `extract.py … deaths=build/scores/deaths.json`): the composer names the list
+  doesn't know are looked up on Wikidata (CC0). A name is kept only when everyone Wikidata has under that exact name,
+  as a composer, songwriter or musician, died in 1950 or earlier. Only the names are sent; it says how many scores
+  they add.
+
+```
+cd /Users/alex/Documents/Coding/mtilt-suite
+build/lines-venv/bin/python tools/scores/deaths.py build/pdmx
+build/lines-venv/bin/python tools/scores/extract.py build/pdmx originals=1 deaths=build/scores/deaths.json
+build/lines-venv/bin/python tools/scores/train.py open=1 name="Scores, open (PDMX widened, Lieder, Mutopia)"
+```
+
+Scores marked with the Public Domain Mark and naming no known composer stay out: that is where arrangements of
+songs still under copyright gather.
+
 ## What the model learns
 
 Each note, from the notes before it, in three steps (`spec.py`): when the next
