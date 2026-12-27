@@ -433,11 +433,68 @@ describe("the turn, always in view beside Start", () => {
     $("start").click(); look();
     expect(said.at(-1)).toBe("Stopped");
     $("announceTurns").checked = false; $("announceTurns").dispatchEvent(new Event("change"));
+    $("speakTurns").checked = false; $("speakTurns").dispatchEvent(new Event("change"));   // no voice here: said aloud would reach the screen reader
     $("turn-say").textContent = "";
     $("start").click();
     for (let t = 9; t < 9 + T0 + 5; t += 0.1) at(t);
     expect($("turn-say").textContent).toBe("");                   // nothing announced…
     expect(turn()).toMatch(/^(Listen|Your turn)/);                 // …while the words beside Start still follow
+  });
+
+  it("says each turn aloud by default, from a switch labelled for a screen reader", () => {
+    const spoken = [];
+    globalThis.SpeechSynthesisUtterance = class { constructor(t) { this.text = t; } };
+    globalThis.speechSynthesis = { speak: (u) => spoken.push(u.text), cancel() {} };
+    try {
+      root.remove(); root = document.createElement("div"); document.body.append(root);
+      panel = mountPractice(root, { store: { getItem: () => null, setItem() {} } });
+      const sw = $("speakTurns");
+      expect(sw.checked).toBe(true);                                // on by default
+      expect(sw.getAttribute("role")).toBe("switch");
+      expect(sw.closest("label").textContent).toBe("Say each turn aloud");
+      expect(sw.closest("#pr-transport")).not.toBe(null);           // beside Start, not tucked away
+      expect(document.getElementById(sw.getAttribute("aria-describedby")).textContent).toMatch(/^Said aloud: the computer's voice says Listen, Your turn or Reply/);
+      trade(2);
+      $("start").click();
+      for (let t = 0.5; t < T0 + 7.5; t += 0.1) at(t);
+      expect(spoken).toEqual(["Count in", "Listen", "Your turn"]); // once per phase, in plain words
+      expect($("turn-say").textContent).toBe("Your turn · bar 1 of 2");   // and the screen reader still hears it
+      $("start").click();
+      expect(spoken.at(-1)).toBe("Stopped");
+      sw.checked = false; sw.dispatchEvent(new Event("change"));
+      const before = spoken.length;
+      $("start").click();
+      for (let t = 9; t < 9 + T0 + 5; t += 0.1) at(t);
+      expect(spoken.length).toBe(before);                           // off: silent
+    } finally { delete globalThis.speechSynthesis; delete globalThis.SpeechSynthesisUtterance; }
+  });
+
+  it("keeps a musicker's own choice to stay quiet, but turns the old default on", () => {
+    const mount = (kept) => {
+      root.remove(); root = document.createElement("div"); document.body.append(root);
+      const m = new Map([["tp-practice", JSON.stringify(kept)]]);
+      panel = mountPractice(root, { store: { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, v) } });
+    };
+    mount({ speakTurns: false });                                    // kept when off was only the default
+    expect($("speakTurns").checked).toBe(true);
+    mount({ speakTurns: false, speakChosen: true });                 // turned off by the musicker
+    expect($("speakTurns").checked).toBe(false);
+  });
+
+  it("with no voice (a plugin window), falls back to the screen reader and says so", () => {
+    expect(globalThis.speechSynthesis).toBe(undefined);
+    expect($("speak-note").textContent).toBe("This window has no voice to speak with, so each turn goes to a screen reader instead, and shows beside Start.");
+    $("announceTurns").checked = false; $("announceTurns").dispatchEvent(new Event("change"));
+    trade(2);
+    $("start").click();
+    for (let t = 0.5; t < T0 + 0.5; t += 0.1) at(t);
+    expect($("turn-say").textContent).toBe("Listen · 2 bars left");  // said aloud is on, so the screen reader hears it
+    $("start").click();
+    $("speakTurns").checked = false; $("speakTurns").dispatchEvent(new Event("change"));
+    $("turn-say").textContent = "";
+    $("start").click();
+    for (let t = 9; t < 9 + T0 + 0.5; t += 0.1) at(t);
+    expect($("turn-say").textContent).toBe("");                     // both off: nothing told
   });
 
   it("pulses on each beat, ringed on the first of the bar", () => {

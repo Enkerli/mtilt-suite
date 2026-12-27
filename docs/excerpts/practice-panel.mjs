@@ -126,8 +126,11 @@ export function mountPractice(root, { getTake = () => null, takeLabel = "The tak
     role: "lead", chart: "Dm7 | G7 | Cmaj7 | A7", rhythm: "", replyWith: "scale",
     showGrid: false, gridLayout: "exquis", gridPlace: "side", gridScale: true, showStaff: false, keyboard: false,
     relaySolo: "bass", relayShift: false, relayFill: false, relayBorrow: false, relayBed: false, relayBand: true, keepVocabulary: false,
-    announceTurns: true, speakTurns: false, ...read("tp-practice", {}),
+    announceTurns: true, speakTurns: true, speakChosen: false, ...read("tp-practice", {}),
   };
+  // Turns are spoken aloud by default (Alex, 2026-12-27). Settings kept before then hold speakTurns: false only
+  // because that was the default; it stays off only for a musicker who turned it off themselves.
+  if (!settings.speakChosen) settings.speakTurns = true;
   if (!STEPS.some(([v]) => v === settings.step)) settings.step = "0.5";
   const keep = () => write("tp-practice", settings);
   let feel = (() => { try { return loadFeel(read("tp-practice-feel", emptyFeel())); } catch { return emptyFeel(); } })();
@@ -181,6 +184,9 @@ export function mountPractice(root, { getTake = () => null, takeLabel = "The tak
   $.pulse = el("span", { class: "pr-pulse", id: id("pulse"), "aria-hidden": "true" });
   $.turn = el("div", { class: "pr-turn", id: id("turn"), "data-phase": "ready" }, $.pulse, $.turnText);
   $.turnSay = el("p", { class: "pr-sr", id: id("turn-say"), "aria-live": "assertive" });
+  // Spoken turns: the computer's voice (speechSynthesis) says Listen, Your turn or Reply as the turn changes.
+  // Where there is no voice (some plugin windows), the turn goes to the screen reader instead, and the note says so.
+  $.speakNote = el("p", { class: "lab-hint", id: id("speak-note") });
   $.local = el("p", { class: "lab-hint pr-local", id: id("local"), hidden: true,
     text: "Local preview · own tempo: the sound comes from this window, not from the host's track, and the tempo is its own, not the host's." });
   $.keysHint = el("div", { class: "pr-keys-hint", id: id("keys-hint"), hidden: true },
@@ -209,7 +215,8 @@ export function mountPractice(root, { getTake = () => null, takeLabel = "The tak
           el("label", {}, "Chords", text("chart", settings.chart, "Dm7 | G7 | Cmaj7 | A7", "Chords")),
           el("label", {}, "Rhythm", text("rhythm", settings.rhythm, "E(3,8)", "Rhythm, as a Serpe pattern")), button("write-call", "Write the call")))),
     $.transport = el("div", { class: "pr-transport", id: id("transport") }, $.start, $.turn,
-      el("label", {}, "Tempo", $.bpm, $.bpmOut), check("click", "Click", settings.click)),
+      el("label", {}, "Tempo", $.bpm, $.bpmOut), check("click", "Click", settings.click),
+      check("speakTurns", "Say each turn aloud", settings.speakTurns)),
     $.turnSay, $.local, $.keysHint,
     el("div", { class: "row" }, $.input, check("keyboard", "Computer keyboard too", settings.keyboard, "Off: only MIDI is heard. On: A to K play, with W E T Y U for the black keys, Z and X for the octave, Shift for an accent")),
     $.keysHelp,
@@ -271,11 +278,13 @@ export function mountPractice(root, { getTake = () => null, takeLabel = "The tak
       el("div", { class: "row" }, el("label", {}, "If your notes sit late or early on the grid, move this", $.offset, $.offsetOut),
         check("hearMine", "Sound the notes I play here (off when your instrument makes its own sound)", settings.hearMine)),
       el("div", { class: "row" },
-        check("announceTurns", "Announce each turn to a screen reader", settings.announceTurns, "Says Listen, Your turn or Reply once, when the turn changes"),
-        check("speakTurns", "Speak each turn aloud", settings.speakTurns, "The computer's voice says the turn as it changes, over the music"))),
+        check("announceTurns", "Announce each turn to a screen reader", settings.announceTurns, "Says Listen, Your turn or Reply once, when the turn changes")),
+      $.speakNote),
   );
   root.append(panel);
   $.source.setAttribute("aria-labelledby", id("from-h"));
+  // The two ways a turn is told are switches, each described by the note on the voice.
+  for (const k of ["speakTurns", "announceTurns"]) { $[k].setAttribute("role", "switch"); $[k].setAttribute("aria-describedby", id("speak-note")); }
   if (startExtras) panel.querySelector(`#${id("from-row")}`).after(...[].concat(startExtras));
 
   // ── State ──
@@ -507,10 +516,33 @@ export function mountPractice(root, { getTake = () => null, takeLabel = "The tak
     turnKey = t.key;
     if (!everRan && t.phase === "ready") return;   // nothing to announce when nothing has started
     const words = t.phase === "ready" ? "Stopped" : t.text;
-    if (settings.announceTurns) { $.turnSay.textContent = ""; $.turnSay.textContent = words; }
-    if (settings.speakTurns && globalThis.speechSynthesis && globalThis.SpeechSynthesisUtterance) {
-      try { speechSynthesis.cancel(); speechSynthesis.speak(new SpeechSynthesisUtterance(WORD[t.phase] === "Ready" ? "Stopped" : WORD[t.phase])); } catch { /* no voice here */ }
-    }
+    const aloud = settings.speakTurns && speak(t.phase === "ready" ? "Stopped" : WORD[t.phase]);
+    // With no voice to speak with, a turn meant to be said aloud goes to the screen reader instead.
+    if (settings.announceTurns || (settings.speakTurns && !aloud)) { $.turnSay.textContent = ""; $.turnSay.textContent = words; }
+  }
+  // ── The computer's voice, where the page has one ──
+  let voiceGone = false;                                  // the voice failed once (no synthesis in this window)
+  const hasVoice = () => !voiceGone && !!(globalThis.speechSynthesis && globalThis.SpeechSynthesisUtterance);
+  /** Says a turn's word aloud, over the music, cutting off the last one. False when there is no voice here. */
+  function speak(words) {
+    if (!hasVoice()) return false;
+    try {
+      const u = new SpeechSynthesisUtterance(words);
+      u.lang = document.documentElement.lang || "en";
+      u.rate = 1.1;
+      u.onerror = (e) => { if (["synthesis-unavailable", "synthesis-failed", "audio-hardware", "not-allowed"].includes(e?.error)) { voiceGone = true; showVoice(); } };
+      speechSynthesis.cancel();
+      speechSynthesis.speak(u);
+      return true;
+    } catch { voiceGone = true; showVoice(); return false; }
+  }
+  /** The note under the turn switches: what saying a turn aloud does here, or that this window has no voice. */
+  function showVoice() {
+    const text = hasVoice()
+      ? "Said aloud: the computer's voice says Listen, Your turn or Reply as the turn changes, over the music. Announced: a screen reader says the same words, with the bar."
+      : "This window has no voice to speak with, so each turn goes to a screen reader instead, and shows beside Start.";
+    $.speakNote.textContent = text;
+    $.speakTurns.parentElement.title = text;
   }
 
   // Along: the line loops; each pass is looked at when it ends.
@@ -1171,7 +1203,8 @@ export function mountPractice(root, { getTake = () => null, takeLabel = "The tak
   $["bars-back"].addEventListener("click", () => moveWindow(takeFrom - 4));
   $["bars-on"].addEventListener("click", () => moveWindow(takeFrom + 4));
   $["bars-hear"].addEventListener("click", () => audition(line.notes, "line"));
-  for (const k of ["announceTurns", "speakTurns"]) on(k, () => { settings[k] = $[k].checked; keep(); });
+  on("announceTurns", () => { settings.announceTurns = $.announceTurns.checked; keep(); });
+  on("speakTurns", () => { settings.speakTurns = $.speakTurns.checked; settings.speakChosen = true; keep(); if (!settings.speakTurns) try { globalThis.speechSynthesis?.cancel(); } catch {} });
   on("source", () => { settings.source = $.source.value; keep(); end(); loadLine(); });
   on("bpm", () => {
     const b = ctx && running ? beatAt(ctx.currentTime) : 0;
@@ -1553,6 +1586,7 @@ export function mountPractice(root, { getTake = () => null, takeLabel = "The tak
   lookForModels();
 
   vocabReady = true;
+  showVoice();
   loadLine();
   showInputs();
   relayRefresh();

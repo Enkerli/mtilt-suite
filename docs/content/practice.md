@@ -38,9 +38,15 @@ same on the site, in the plugin and in the apps. It is a *study* piece, with a v
 - **The turn, always in view**: beside Start (44 px), a sticky bar under the frame's head says what is
   happening in words: *Count in · 3*, *Listen · 2 bars left*, *Your turn · bar 1 of 2*, *Reply · 1 bar
   left*, *Play along · bar 2 of 4*, then *Stopped*. A dot pulses on each beat, ringed on the bar's first
-  (it changes without motion when the system asks for reduced motion). Each phase is announced once to a
-  screen reader, never each bar; *Announce each turn to a screen reader* and *Speak each turn aloud* (the
-  computer's voice, off by default) are separate choices under *Timing, sound and turns*.
+  (it changes without motion when the system asks for reduced motion).
+- **Turns said aloud** (since 27 December 2026): the computer's voice says *Count in*, *Listen*, *Your
+  turn*, *Reply*, *Play along* and *Stopped*, once per phase, never each bar, over the music. It is on by
+  default, from the switch *Say each turn aloud* beside Start. *Announce each turn to a screen reader* (under
+  *Timing, sound and turns*) sends the same words, with the bar, to a screen reader; both are switches, and
+  the note under them says what each does. Where the window has no voice (a plugin window without speech, a
+  browser without `speechSynthesis`, or a voice that fails), a turn meant to be said aloud goes to the screen
+  reader instead, and the note says so. A musicker who turns the voice off keeps it off; settings kept before
+  then, where off was only the default, turn it on.
 - **The computer keyboard is offered before Start** while no instrument has sent a note: *Play with the
   computer keyboard* turns it on and shows the keys (A to K, W E T Y U for the black keys, Z and X for the
   octave, Shift to accent).
