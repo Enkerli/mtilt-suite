@@ -3,7 +3,7 @@
 // Swoop's page as a musicker meets it: pads from a chart, a ribbon held with the keyboard (and its MPE), a set
 // changed on the PCS ring, the host's chords leading, the ribbons focused and reordered, the session kept; and
 // Swoop's MPE heard through Menagerie's own player, as the plugin and the worklet play it.
-import { describe, it, expect, beforeAll, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeAll, beforeEach } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { Player } from "../../packages/menagerie/src/player.js";
@@ -217,6 +217,26 @@ describe("Swoop's page", () => {
     expect(id("msg").textContent).toContain("1 other markers left out");
     id("go").click();
     expect(document.querySelectorAll("nav button").length).toBe(3);
+  });
+});
+
+describe("when the sound can't start", () => {
+  it("says so on the page, and the next touch tries again", async () => {
+    const quiet = vi.spyOn(console, "error").mockImplementation(() => {});
+    let tries = 0;
+    const r = rig();
+    const connect = r.env.connect;
+    r.env.connect = async (part) => { if (++tries === 1) throw new Error("refused"); return connect(part); };
+    startPage(r.env);
+    const pad = document.querySelector("nav button");
+    pad.click(); await tick(30);
+    expect(document.body.textContent).toContain("Swoop's sound couldn't start");
+    expect(r.posted.lead).toEqual([]);
+    pad.click(); await tick(30);
+    expect(tries).toBe(2);
+    expect(r.posted.lead[0].preset).toBeTruthy();
+    expect(r.posted.lead.some((m) => m.midi && (m.midi[0] & 0xf0) === 0x90)).toBe(true);
+    quiet.mockRestore();
   });
 });
 
