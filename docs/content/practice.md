@@ -259,6 +259,10 @@ the line*):
 - The settings, the taught feel and a kept vocabulary are the plugin's state, so a project opens on its own
   practice; a new project starts from this computer's last practice.
 - Not yet tried in a browser or a host since the frame and the turn indicator (27 December 2026): only in
-  tests (vitest with jsdom) and a headless load of both built pages.
+  tests (vitest with jsdom) and a headless load of both built pages. The same goes for the spoken turns,
+  the From bar field, My additions while trading and the collapsible sections (also 27 December).
+- **Whether each plugin window has a voice is unchecked**: the tests use a pretend `speechSynthesis`. A
+  window without one (a web view built without speech, or with no voices installed) falls back to the screen
+  reader, as described above, but which of the Mac, iPad, Windows and Linux web views speak is not known.
 - To try it in a browser, open it on the site (apps/practice/), or build it (`node apps/practice/build.mjs`)
   and open `apps/practice/dist/index.html`.
