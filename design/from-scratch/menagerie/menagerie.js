@@ -247,7 +247,9 @@ const ribbonsFor = () => [
 let padsWidth = 0;
 /** In the set or not, told by shape and words as well as tone: a pad outside the set is smaller, with a dashed
  *  edge and no name on it; a pad in the set is full size with its name; the tonic is filled. */
-function markPads(host) {
+function markPads(host, padPx = 64) {
+  // a pad outside the set draws smaller (80 %), but never under 44 px, the touch minimum
+  const k = Math.min(1, Math.max(0.8, 44 / padPx)), e = (1 - k) / 2;
   const svg = host.querySelector("svg");
   svg.style.width = "100%"; svg.style.height = "auto";
   for (const shape of svg.querySelectorAll("[data-midi]")) {
@@ -260,11 +262,11 @@ function markPads(host) {
       if (shape.hasAttribute("points")) {
         const pts = shape.getAttribute("points").split(" ").map((p) => p.split(",").map(Number));
         const cx = pts.reduce((a, p) => a + p[0], 0) / pts.length, cy = pts.reduce((a, p) => a + p[1], 0) / pts.length;
-        shape.setAttribute("points", pts.map(([x, y]) => `${cx + (x - cx) * 0.8},${cy + (y - cy) * 0.8}`).join(" "));
+        shape.setAttribute("points", pts.map(([x, y]) => `${cx + (x - cx) * k},${cy + (y - cy) * k}`).join(" "));
       } else {
         const [x, y, w, h] = ["x", "y", "width", "height"].map((k) => Number(shape.getAttribute(k)));
-        shape.setAttribute("x", x + w * 0.1); shape.setAttribute("y", y + h * 0.1);
-        shape.setAttribute("width", w * 0.8); shape.setAttribute("height", h * 0.8);
+        shape.setAttribute("x", x + w * e); shape.setAttribute("y", y + h * e);
+        shape.setAttribute("width", w * k); shape.setAttribute("height", h * k);
       }
       shape.setAttribute("stroke-dasharray", "4 3");
       shape.setAttribute("stroke", "var(--es-border-strong)");
@@ -276,17 +278,23 @@ function markPads(host) {
 /** Two pad layouts, remembered per musicker: a square grid, chromatic rows a fourth apart (the first-open
  *  default, perhaps easier for someone new), and Exquis's default hex, a semitone along a row, a minor third
  *  up-left and a major third up-right. */
-// Pad layouts, on one rule: no layout skips a note between rows. Each row has at least as many pads as the step to
-// the next row (minColumns), so a narrow well keeps the columns and scrolls sideways inside itself instead.
-// Chromatic layouts give every semitone; scale layouts give every note of the set, one degree per pad, as a
-// ribbon lays out its targets. Pads stay 55 px or more.
+// Pad layouts, on two rules. No layout skips a note between rows: each row has at least as many pads as the step to
+// the next row (minColumns). And a playing surface never scrolls: pads are 55 px where they fit and shrink to 44 px
+// (the suite's touch minimum) to keep those columns; where even 44 px won't fit, the pads open on the next layout
+// that does, in this order, and say so under the grid. Chromatic layouts give every semitone; scale layouts give
+// every note of the set, one degree per pad, as a ribbon lays out its targets.
 const PAD_LAYOUTS = {
   square: { name: "Chromatic square", hint: "rows a fourth apart", grid: { layout: "square", rowStep: 5, colStep: 1 }, fill: 0.92 },
   exquis: { name: "Exquis", hint: "a semitone across, thirds up", grid: { layout: "exquis", diagonals: [3, 4] }, fill: 0.95 },
   scale: { name: "Scale square", hint: "the set's notes in order, rows three notes apart", grid: { layout: "square", rowStep: 3, colStep: 1 }, scale: true, fill: 0.92 },
   scalehex: { name: "Scale hex", hint: "the set's notes in order, thirds of the set up", grid: { layout: "exquis", diagonals: [2, 3] }, scale: true, fill: 0.95 },
 };
-const MARGIN = 0.1, PAD_MIN = 55;
+const MARGIN = 0.1, PAD_BEST = 55, PAD_MIN = 44;
+/** The pad size a layout gets in a well this wide (at most 55 px), or 0 if its fewest columns don't fit at 44 px. */
+function padFit(L, wide) {
+  const need = minColumns(L.grid), px = (L.fill * wide) / (need + 2 * MARGIN);
+  return px >= PAD_MIN ? Math.min(PAD_BEST, px) : 0;
+}
 let padLayout = (() => { try { return localStorage.getItem("mtilt.menagerie.padLayout"); } catch { return null; } })();
 if (!PAD_LAYOUTS[padLayout]) padLayout = "square";
 let controllerSeen = false;
@@ -307,20 +315,22 @@ function drawSurface() {
     // so each pad is 55 px or more across and grows with the well.
     const wide = host.clientWidth || Math.min(innerWidth - 60, 900);
     // ...and no pad under 55 px, so a pad outside the set (drawn at 80 %) keeps 44 px.
-    const L = PAD_LAYOUTS[padLayout];
-    const need = minColumns(L.grid), fit = Math.min(12, Math.round(wide / (wide < 600 ? 64 : 76)), Math.floor((L.fill * wide) / PAD_MIN - 2 * MARGIN));
+    // the layout chosen, or the first after it (in order) whose fewest columns fit at 44 px
+    const order = Object.keys(PAD_LAYOUTS), from = order.indexOf(padLayout);
+    const shown = [...order.slice(from), ...order.slice(0, from)].find((id) => padFit(PAD_LAYOUTS[id], wide)) ?? order[order.length - 1];
+    const L = PAD_LAYOUTS[shown], fallback = shown !== padLayout ? PAD_LAYOUTS[padLayout] : null;
+    const need = minColumns(L.grid), fit = Math.min(12, Math.round(wide / (wide < 600 ? 64 : 76)), Math.floor((L.fill * wide) / PAD_BEST - 2 * MARGIN));
     const cols = Math.max(need, fit), rows = 5;
-    host.innerHTML = '<div class="mz-padscroll"></div>';
+    host.innerHTML = '<div class="mz-padgrid"></div>';
     const scroller = host.firstElementChild;
     createPitchGrid(scroller, { ...L.grid, ...(L.scale ? { scale: set.pcs } : {}), rows, cols, baseMidi: 48, roles, cellSize: 64, margin: MARGIN,
       onTap: (cell) => { if (performance.now() - lastPointer < 400) return; handle({ type: "on", id: "pad-key", pitch: cell.midi, press: 0.6, timbre: 0.5 }); setTimeout(() => handle({ type: "off", id: "pad-key", pitch: cell.midi }), 400); } });
     padsWidth = wide;
-    markPads(host);
-    // the fewest columns that skip nothing, at 55 px a pad: wider than the well, the pads scroll inside it
-    const minW = Math.ceil((PAD_MIN * (cols + 2 * MARGIN)) / L.fill), psvg = scroller.querySelector("svg");
-    psvg.style.minWidth = `${minW}px`;
-    if (minW > wide) psvg.style.touchAction = "pan-x"; // only a grid wider than its well lets a sideways swipe scroll it
-    host.insertAdjacentHTML("beforeend", `<div class="row mz-padbar"><fieldset class="seg" id="mz-padlayout"><legend>Pad layout</legend>${Object.entries(PAD_LAYOUTS).map(([id, l]) => `<label title="${l.hint}"><input type="radio" name="padlayout" value="${id}" aria-describedby="mz-padhint"${id === padLayout ? " checked" : ""}>${l.name}</label>`).join("")}</fieldset><p class="note" id="mz-padhint">${L.name}: ${L.hint}. ${L.scale ? `Every pad is a note of ${set.name.toLowerCase()} on ${PC_NAMES[set.tonic]}, ${PC_NAMES[set.tonic]} filled.` : `${set.name} on ${PC_NAMES[set.tonic]}: its notes are full-size pads with their names, ${PC_NAMES[set.tonic]} filled; other notes are smaller, dashed and unnamed.`}</p></div>`);
+    const padPx = (L.fill * wide) / (cols + 2 * MARGIN);
+    markPads(host, padPx);
+    host.dataset.padPx = String(Math.round(padPx));
+    host.dataset.padLayout = shown;
+    host.insertAdjacentHTML("beforeend", `<div class="row mz-padbar"><fieldset class="seg" id="mz-padlayout"><legend>Pad layout</legend>${Object.entries(PAD_LAYOUTS).map(([id, l]) => `<label title="${l.hint}"><input type="radio" name="padlayout" value="${id}" aria-describedby="mz-padhint"${id === padLayout ? " checked" : ""}>${l.name}</label>`).join("")}</fieldset><p class="note" id="mz-padhint">${fallback ? `${fallback.name} needs more room than this screen has, so the pads show ${L.name} instead. ` : ""}${L.name}: ${L.hint}. ${L.scale ? `Every pad is a note of ${set.name.toLowerCase()} on ${PC_NAMES[set.tonic]}, ${PC_NAMES[set.tonic]} filled.` : `${set.name} on ${PC_NAMES[set.tonic]}: its notes are full-size pads with their names, ${PC_NAMES[set.tonic]} filled; other notes are smaller, dashed and unnamed.`}</p></div>`);
     host.querySelectorAll("#mz-padlayout input").forEach((r) => (r.onchange = () => {
       padLayout = r.value;
       try { localStorage.setItem("mtilt.menagerie.padLayout", padLayout); } catch { /* private mode */ }

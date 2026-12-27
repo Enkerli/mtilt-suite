@@ -33,8 +33,6 @@
   .mz-surface.ribbons { --rb-h: clamp(300px, 46vh, 460px); }
   .mz-surface.pads { display: block; }
   .mz-surface.pads svg { width: 100%; height: auto; display: block; touch-action: none; }
-  /* when the fewest columns that skip no note are wider than the well, the pads scroll sideways inside it */
-  .mz-padscroll { overflow-x: auto; overscroll-behavior-x: contain; }
   .mz-keys { display: flex; height: 150px; position: relative; touch-action: none; user-select: none; }
   .mz-keys button { border: 1px solid var(--es-border-strong); background: var(--es-bg-raised); cursor: pointer; flex: 1 1 0; min-width: 0; border-radius: 0 0 10px 10px; padding: 0 0 8px; height: 100%; display: flex; align-items: flex-end; justify-content: center; font-size: 14px; color: var(--es-fg-2); }
   .mz-keys button + button { margin-left: -1px; }
