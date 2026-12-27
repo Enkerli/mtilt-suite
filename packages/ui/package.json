@@ -66,6 +66,10 @@
       "types": "./components/range-slider.d.ts",
       "default": "./components/range-slider.js"
     },
+    "./react-parts": {
+      "types": "./react-parts.d.ts",
+      "default": "./react-parts.js"
+    },
     "./rhythm-views": "./components/rhythm-views.js",
     "./section": "./components/section.js",
     "./segmented": {
