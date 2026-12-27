@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: CC0-1.0
-// Swoop's core on its own (core/SwoopCore.hpp): the page's MPE plays in both of the suite's voices and goes out in
-// order; the host's held notes are heard as a chord once they settle; levels and the session are kept; the page's
-// thread and the audio thread run at once without a lock (TSan, in `make core-tsan`).
+// Swoop's core on its own (core/SwoopCore.hpp): the page's MPE plays in its one sound (the ribbons and the pads on
+// channels of their own) and goes out in order; the host's held notes are heard as a chord once they settle, neither
+// played nor passed on; the level and the session are kept; as Swoop MIDI it has no sound; the page's thread and the
+// audio thread run at once without a lock (TSan, in `make core-tsan`).
 //
 // Build and run: make -C tests   (plain, ASan/UBSan, TSan)
 #include "../core/SwoopCore.hpp"
@@ -58,17 +59,15 @@ int main()
 {
     TestShell sh;
     swoopplug::SwoopCore c(48000);
-    const std::string lead = "{\"engine\":\"vector\",\"name\":\"Vector: Breathing reed\",\"params\":{},\"level\":0}";
-    const std::string pad = "{\"engine\":\"clair\",\"name\":\"Clair: Air Choir\",\"params\":{},\"level\":0}";
+    const std::string lead = "{\"engine\":\"subtractive\",\"name\":\"Subtractive: Hollow lead\",\"params\":{},\"level\":0}";
 
     std::puts("silence before anything plays, every sample written");
     Block b = render(c, 512);
     CHECK(b.peak == 0.f, "silent (peak %g)", b.peak);
 
-    std::puts("both sounds load, the page's MPE plays in each");
-    CHECK(send(c, sh, "{\"id\":\"swoopSound\",\"payload\":{\"part\":\"lead\",\"id\":\"menageriePreset\",\"payload\":{\"preset\":" + lead + "}}}"), "lead preset");
-    CHECK(send(c, sh, "{\"id\":\"swoopSound\",\"payload\":{\"part\":\"pad\",\"id\":\"menageriePreset\",\"payload\":{\"preset\":" + pad + "}}}"), "pad preset");
-    CHECK(sh.count("menagerieLoaded") == 2, "both loaded (%d)", sh.count("menagerieLoaded"));
+    std::puts("the sound loads, the page's MPE plays in it: the ribbons and the pads");
+    CHECK(send(c, sh, "{\"id\":\"swoopSound\",\"payload\":{\"id\":\"menageriePreset\",\"payload\":{\"preset\":" + lead + "}}}"), "the lead's preset");
+    CHECK(sh.count("menagerieLoaded") == 1, "loaded (%d)", sh.count("menagerieLoaded"));
     render(c, 256);   // the new sounds are taken up
     CHECK(send(c, sh, "{\"id\":\"swoopSound\",\"payload\":{\"part\":\"lead\",\"id\":\"menagerieMidi\",\"payload\":{\"bytes\":" + bytes({0x91, 65, 92}) + "}}}"), "a ribbon note");
     float lp = 0; for (int i = 0; i < 20; ++i) lp = std::max(lp, render(c, 512).peak);
@@ -77,19 +76,17 @@ int main()
     CHECK(send(c, sh, "{\"id\":\"swoopSound\",\"payload\":{\"part\":\"lead\",\"id\":\"menagerieMidi\",\"payload\":{\"bytes\":" + bytes({0xe1, 0x2b, 0x45}) + "}}}"), "a bend");
     lp = 0; for (int i = 0; i < 6; ++i) lp = std::max(lp, render(c, 512).peak);
     CHECK(lp > 0.005f, "and bends (peak %g)", lp);
+    // an older page's part "pad" reaches the same sound
     CHECK(send(c, sh, "{\"id\":\"swoopSound\",\"payload\":{\"part\":\"pad\",\"id\":\"menagerieMidi\",\"payload\":{\"bytes\":" + bytes({0x92, 48, 65}) + "}}}"), "a pad note");
     float pp = 0; for (int i = 0; i < 10; ++i) pp = std::max(pp, render(c, 512).peak);
-    CHECK(pp > 0.005f, "the pad sounds too (peak %g)", pp);
+    CHECK(pp > 0.005f, "the pad sounds in the same sound (peak %g)", pp);
 
-    std::puts("levels: the ribbons silent at 0");
-    send(c, sh, "{\"id\":\"swoopSound\",\"payload\":{\"part\":\"pad\",\"id\":\"menagerieStop\",\"payload\":null}}");
-    CHECK(send(c, sh, "{\"id\":\"swoopLevel\",\"payload\":{\"part\":\"lead\",\"level\":0}}"), "level");
-    send(c, sh, "{\"id\":\"swoopLevel\",\"payload\":{\"part\":\"pad\",\"level\":0}}");
+    std::puts("the level: silent at 0");
+    CHECK(send(c, sh, "{\"id\":\"swoopLevel\",\"payload\":{\"level\":0}}"), "level");
     render(c, 512);
     b = render(c, 512);
-    CHECK(b.peak < 1e-6f, "silent at level 0, the pad's tail too (peak %g)", b.peak);
-    send(c, sh, "{\"id\":\"swoopLevel\",\"payload\":{\"part\":\"pad\",\"level\":0.45}}");
-    send(c, sh, "{\"id\":\"swoopLevel\",\"payload\":{\"part\":\"lead\",\"level\":0.7}}");
+    CHECK(b.peak < 1e-6f, "silent at level 0 (peak %g)", b.peak);
+    send(c, sh, "{\"id\":\"swoopLevel\",\"payload\":{\"level\":0.7}}");
     send(c, sh, "{\"id\":\"swoopSound\",\"payload\":{\"part\":\"lead\",\"id\":\"menagerieStop\",\"payload\":null}}");
 
     std::puts("MPE out: in order, channel messages only, waiting when the host takes no more");
@@ -122,16 +119,37 @@ int main()
     c4.idle(sh); c4.idle(sh); c4.idle(sh);
     CHECK(c4.heldMask() == 0 && sh.count("swoopHeard") == 1, "letting go keeps the chord shown");
 
-    std::puts("the session: kept, given back, levels restored");
-    CHECK(send(c, sh, "{\"id\":\"swoopKeep\",\"payload\":{\"session\":{\"chart\":\"Dm7 | G7\",\"level\":{\"lead\":0.3,\"pad\":0.1}}}}"), "keep");
+    std::puts("the session: kept, given back, the level restored");
+    CHECK(send(c, sh, "{\"id\":\"swoopKeep\",\"payload\":{\"session\":{\"chart\":\"Dm7 | G7\",\"level\":0.3,\"layout\":{\"order\":[2,0,1,3],\"hidden\":[3]}}}}"), "keep");
     CHECK(c.sessionText().find("Dm7 | G7") != std::string::npos, "kept");
     send(c, sh, "{\"id\":\"swoopHello\",\"payload\":null}");
     CHECK(sh.last("swoopSession").find("Dm7 | G7") != std::string::npos, "given back on hello: %s", sh.last("swoopSession").c_str());
+    CHECK(sh.last("swoopSession").find("\"layout\":{\"order\":[2,0,1,3]") != std::string::npos, "with its layout");
+    CHECK(sh.last("swoopSession").find("\"midiOnly\":false") != std::string::npos, "an instrument");
     swoopplug::SwoopCore c2(44100);
     c2.restoreSession(c.sessionText());
     CHECK(c2.sessionText() == c.sessionText(), "restored as saved");
     c2.restoreSession("not json");
     CHECK(c2.sessionText() == c.sessionText(), "a broken session changes nothing");
+
+    std::puts("Swoop MIDI: no sound, the page's MPE out, the host's chord heard and not passed on");
+    {
+        swoopplug::SwoopCore m(48000, true);
+        TestShell s5;
+        CHECK(m.midiOnly(), "built as the MIDI effect");
+        send(m, s5, "{\"id\":\"swoopSound\",\"payload\":{\"id\":\"menageriePreset\",\"payload\":{\"preset\":" + lead + "}}}");
+        send(m, s5, "{\"id\":\"swoopSound\",\"payload\":{\"id\":\"menagerieMidi\",\"payload\":{\"bytes\":" + bytes({0x91, 65, 92}) + "}}}");
+        CHECK(s5.count("menagerieLoaded") == 0, "no sound loaded");
+        send(m, s5, "{\"id\":\"swoopOut\",\"payload\":{\"bytes\":" + bytes({0x91, 65, 92}) + "}}");
+        Block mb = render(m, 512, { { 0, g, 3 }, { 1, b3, 3 }, { 2, d, 3 } });
+        CHECK(mb.peak == 0.f, "silence, every sample written (peak %g)", mb.peak);
+        CHECK(mb.out.size() == 1 && mb.out[0][0] == 0x91 && mb.out[0][1] == 65, "only the page's note out (%zu)", mb.out.size());
+        uint32_t written = 0;
+        m.render(nullptr, nullptr, 256, nullptr, 0, [&](uint32_t, const uint8_t*, uint8_t) { ++written; return true; });
+        CHECK(written == 0, "and no outputs at all is fine");
+        send(m, s5, "{\"id\":\"swoopHello\",\"payload\":null}");
+        CHECK(s5.last("swoopSession").find("\"midiOnly\":true") != std::string::npos, "it tells the page: %s", s5.last("swoopSession").c_str());
+    }
 
     std::puts("the page's thread and the audio thread at once");
     {

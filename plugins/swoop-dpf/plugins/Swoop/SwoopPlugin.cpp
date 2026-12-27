@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: CC0-1.0
 /*
- * Swoop on DPF (DistrhoPluginInfo.h says what it is).
+ * Swoop on DPF (DistrhoPluginInfo.h says what it is). Swoop MIDI, the MIDI-effect version, is this same file built
+ * with ../SwoopMIDI's DistrhoPluginInfo.h, which sets SWOOP_MIDI_ONLY: no sound of its own, its notes out as MPE.
  *
  * A thin shell around core/SwoopCore.hpp: this file connects it to DPF (the host's MIDI, the
  * output, the state) and to the page (Consort's ConsortPage class: DPF's web view on Linux and Windows,
@@ -15,6 +16,10 @@
 #include "SwoopShared.hpp"
 
 #include "../../core/SwoopCore.hpp"
+
+#ifndef SWOOP_MIDI_ONLY
+#define SWOOP_MIDI_ONLY 0
+#endif
 
 #include <atomic>
 #include <cstring>
@@ -32,7 +37,7 @@ class SwoopPlugin : public Plugin,
 public:
     SwoopPlugin()
         : Plugin(0, 0, 1), // no parameters, no programs, one state: the session
-          fCoreOwned(new swoopplug::SwoopCore(getSampleRate())),
+          fCoreOwned(new swoopplug::SwoopCore(getSampleRate(), SWOOP_MIDI_ONLY != 0)),
           fCore(*fCoreOwned),
           fAlive(std::make_shared<SwoopPlugin*>(this))
     {
@@ -48,13 +53,24 @@ public:
     }
 
 protected:
+#if SWOOP_MIDI_ONLY
+    const char* getLabel() const override { return "SwoopMIDI"; }
+    const char* getDescription() const override
+    {
+        return "Swoop as a MIDI effect: four ribbons that follow a chord chart, played between their targets with fingers, "
+               "a pen or the keyboard, out as MPE for the instrument after it. No sound of its own. The chords held on the "
+               "track's MIDI become its pad and aren't passed on.";
+    }
+#else
     const char* getLabel() const override { return "Swoop"; }
     const char* getDescription() const override
     {
         return "Four ribbons that follow a chord chart: guide tones, a pentatonic set, tensions and the next chord's tones, "
-               "played between their targets with fingers, a pen or the keyboard. Its own sounds are Menagerie's and Clair's; "
-               "its gestures go out as MPE for any other instrument, and it can follow the chords held on a host's track.";
+               "played between their targets with fingers, a pen or the keyboard. Its sound is one of Menagerie's (a synth "
+               "lead to start); its gestures also go out as MPE for any other instrument, and the chords held on a host's "
+               "track become its pad.";
     }
+#endif
     const char* getMaker() const override { return "Enkerli"; }
     const char* getHomePage() const override { return "https://mtilt.ca/apps/swoop/"; }
     const char* getLicense() const override { return "https://creativecommons.org/publicdomain/zero/1.0/"; }
@@ -89,7 +105,15 @@ protected:
         uint32_t n = 0;
         for (uint32_t i = 0; i < inCount && n < kMaxIn; ++i)
             fIn[n++] = { in[i].frame, in[i].size > MidiEvent::kDataSize ? in[i].dataExt : in[i].data, in[i].size };
-        fCore.render(outputs[0], outputs[1], frames, fIn, n, [this](uint32_t frame, const uint8_t* data, uint8_t size) {
+#if DISTRHO_PLUGIN_NUM_OUTPUTS >= 2
+        float* const L = outputs[0];
+        float* const R = outputs[1];
+#else
+        (void)outputs;
+        float* const L = nullptr;   // a MIDI effect: no audio at all
+        float* const R = nullptr;
+#endif
+        fCore.render(L, R, frames, fIn, n, [this](uint32_t frame, const uint8_t* data, uint8_t size) {
             MidiEvent ev {};
             ev.frame = frame; ev.size = size;
             std::memcpy(ev.data, data, size);

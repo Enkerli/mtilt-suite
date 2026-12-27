@@ -2,24 +2,29 @@
 /*
  * Swoop's native side, without DPF (so tests/core_test.cpp can run it on its own).
  *
- * The page (apps/swoop) turns fingers, a pen or the keyboard into MPE; this side plays that MPE in two of the suite's
+ * The page (apps/swoop) turns fingers, a pen or the keyboard into MPE; this side plays that MPE in one of the suite's
  * own voices and sends it on to the host:
  *
- *   two sounds    "lead" (the ribbons) and "pad" (the pads), each a MenagerieCore (plugins/menagerie-dpf/core): any of
- *                 Menagerie's engines, Clair's included, played through its expressive player (MPE, bends of ±48),
- *                 sample for sample what the page's worklet plays in a browser
+ *   one sound     for the ribbons and the pads alike (Alex, 2026-12-27: one sound, lighter on the CPU than the two it
+ *                 had), a MenagerieCore (plugins/menagerie-dpf/core): any of Menagerie's engines, Clair's included,
+ *                 played through its expressive player (MPE, bends of ±48), sample for sample what the page's worklet
+ *                 plays in a browser. The page gives the ribbons and the pads channels of their own.
  *   MPE out       whatever the page sends out reaches the plugin's MIDI output, on the audio thread, in order
  *   the host's    notes held on the plugin's MIDI input are heard as a chord (a pitch-class mask and the lowest
- *   chords        note), which the page can follow; they are not played
- *   the session   the page's own JSON (the chart, its sets, the ribbons' stability, the sounds and levels), kept with
- *                 the host's project
+ *   chords        note), which the page follows (it becomes the pad); they are neither played nor passed on
+ *   the session   the page's own JSON (the chart, its sets, the ribbons' stability and layout, the sound and its
+ *                 level), kept with the host's project
+ *
+ * Built with midiOnly (Swoop MIDI, the MIDI-effect version), it has no sound: it renders nothing, ignores the page's
+ * sound messages, and says so to the page (swoopSession's midiOnly), which then shows no sound to choose.
  *
  * Messages, in the suite's "enkerli {id, payload}" wire:
  *
- *   swoopSound { part, id, payload }   a MenagerieCore message for that part (menageriePreset, menagerieMidi, menagerieStop…)
+ *   swoopSound { id, payload }         a MenagerieCore message for the sound (menageriePreset, menagerieMidi,
+ *                                      menagerieStop…); a `part`, from older pages, is ignored
  *   swoopOut { bytes }                 a message for the MIDI output
- *   swoopLevel { part, level }         a part's level, 0–1
- *   swoopHello                         → swoopSession { session }
+ *   swoopLevel { level }               the sound's level, 0–1
+ *   swoopHello                         → swoopSession { session, hostChords, midiOnly }
  *   swoopKeep { session }              the page's session, to keep
  *   and back, from idle():             swoopHeard { mask, bass } when the chord held on the input changes
  *
@@ -69,13 +74,14 @@ struct Spsc
 class SwoopCore
 {
 public:
-    explicit SwoopCore(double sampleRate = 48000)
-        : fLead(new menagerieplug::MenagerieCore(sampleRate)), fPad(new menagerieplug::MenagerieCore(sampleRate))
+    explicit SwoopCore(double sampleRate = 48000, bool midiOnly = false)
+        : fSound(new menagerieplug::MenagerieCore(sampleRate)), fMidiOnly(midiOnly)
     {
-        fLevel[0].store(0.7f); fLevel[1].store(0.45f);
+        fLevel.store(0.7f);
     }
 
-    void setSampleRate(double sr) { fLead->setSampleRate(sr); fPad->setSampleRate(sr); }
+    void setSampleRate(double sr) { fSound->setSampleRate(sr); }
+    bool midiOnly() const { return fMidiOnly; }
 
     std::string sessionText() const { const std::lock_guard<std::mutex> lock(fMutex); return fSession; }
     void restoreSession(const std::string& text)
@@ -85,10 +91,11 @@ public:
         if (! ok || ! o.isObject()) return;
         { const std::lock_guard<std::mutex> lock(fMutex); fSession = text; }
         const Json lv = o.get("level");
-        if (lv.isObject()) { setLevel(0, lv.number("lead", 0.7)); setLevel(1, lv.number("pad", 0.45)); }
+        if (lv.isNumber()) setLevel(lv.asNumber());
+        else if (lv.isObject()) setLevel(lv.number("lead", 0.7));   // a session from before the one sound
     }
 
-    menagerieplug::MenagerieCore& part(int i) { return i == 0 ? *fLead : *fPad; }
+    menagerieplug::MenagerieCore& sound() { return *fSound; }
 
     // ── The page's messages (the page's thread) ──────────────────────────────
 
@@ -96,8 +103,8 @@ public:
     {
         if (id == "swoopSound")
         {
-            const int which = p.text("part", "lead") == "pad" ? 1 : 0;
-            return part(which).handle(p.text("id"), p.get("payload"), shell);
+            if (fMidiOnly) return true;   // no sound of its own
+            return fSound->handle(p.text("id"), p.get("payload"), shell);
         }
         if (id == "swoopOut")
         {
@@ -110,7 +117,7 @@ public:
             if (! fOut.push(m)) fOutDropped.fetch_add(1);
             return true;
         }
-        if (id == "swoopLevel") { setLevel(p.text("part", "lead") == "pad" ? 1 : 0, p.number("level", 0.7)); return true; }
+        if (id == "swoopLevel") { setLevel(p.number("level", 0.7)); return true; }
         if (id == "swoopKeep")
         {
             const std::string text = p.get("session").dump();
@@ -124,12 +131,13 @@ public:
             const std::string s = sessionText();
             o.set("session", s.empty() ? Json() : Json::parse(s, &ok));
             o.set("hostChords", Json::boolean(true));
+            o.set("midiOnly", Json::boolean(fMidiOnly));
             shell.emit("swoopSession", o.dump());
             fShownMask = -1;   // say what the input holds again, for a page that just opened
             return true;
         }
-        // the library and files: as Menagerie's page asks them (either part answers the same)
-        return fLead->handle(id, p, shell);
+        // the library and files: as Menagerie's page asks them
+        return fSound->handle(id, p, shell);
     }
 
     bool handleWire(const char* msg, size_t length, Shell& shell)
@@ -146,8 +154,7 @@ public:
     /** The page's thread, now and then: the chord held on the input, once it has settled, and the sounds' own news. */
     void idle(Shell& shell)
     {
-        fLead->idle(shell);
-        fPad->idle(shell);
+        if (! fMidiOnly) fSound->idle(shell);
         const int mask = fHeldMask.load(std::memory_order_acquire), bass = fHeldBass.load(std::memory_order_acquire);
         const int key = (mask << 7) | (bass & 127);
         if (key != fSeen) { fSeen = key; fSteady = 0; return; }   // wait for a chord to settle (fingers land apart)
@@ -163,22 +170,26 @@ public:
     // ── The audio thread ─────────────────────────────────────────────────────
 
     /**
-     * A block: the host's notes heard as a chord, both sounds into L and R (mono, copied), and the page's MPE out
-     * through `write(frame, data, size)` (returns false when the host takes no more this block).
+     * A block: the host's notes heard as a chord, the sound into L and R (mono, copied; silence when midiOnly, and
+     * nothing at all when L is null, a MIDI effect with no outputs), and the page's MPE out through
+     * `write(frame, data, size)` (returns false when the host takes no more this block).
      */
     template <typename Write>
     void render(float* L, float* R, uint32_t frames, const HostMidi* in, uint32_t inCount, Write&& write)
     {
         for (uint32_t i = 0; i < inCount; ++i) hear(in[i].data, in[i].size);
-        const float a = curve(fLevel[0].load(std::memory_order_relaxed)), b = curve(fLevel[1].load(std::memory_order_relaxed));
-        for (uint32_t at = 0; at < frames; at += kMaxFrames)
+        if (L && fMidiOnly) std::memset(L, 0, frames * sizeof(float));
+        else if (L)
         {
-            const uint32_t n = std::min<uint32_t>(frames - at, kMaxFrames);
-            fLead->render(fA.data(), nullptr, n, nullptr, 0);
-            fPad->render(fB.data(), nullptr, n, nullptr, 0);
-            for (uint32_t i = 0; i < n; ++i) L[at + i] = fA[i] * a + fB[i] * b;
+            const float a = curve(fLevel.load(std::memory_order_relaxed));
+            for (uint32_t at = 0; at < frames; at += kMaxFrames)
+            {
+                const uint32_t n = std::min<uint32_t>(frames - at, kMaxFrames);
+                fSound->render(fA.data(), nullptr, n, nullptr, 0);
+                for (uint32_t i = 0; i < n; ++i) L[at + i] = fA[i] * a;
+            }
         }
-        if (R && R != L) std::memcpy(R, L, frames * sizeof(float));
+        if (L && R && R != L) std::memcpy(R, L, frames * sizeof(float));
         // Whatever doesn't fit this block waits for the next, in order.
         if (fWaiting.n == 0) fOut.pop(fWaiting);
         while (fWaiting.n)
@@ -196,12 +207,13 @@ public:
     static constexpr uint32_t kMaxFrames = 4096;
 
 private:
-    std::unique_ptr<menagerieplug::MenagerieCore> fLead, fPad;
-    std::atomic<float> fLevel[2];
+    std::unique_ptr<menagerieplug::MenagerieCore> fSound;
+    const bool fMidiOnly;
+    std::atomic<float> fLevel;
     Spsc<OutMidi, 4096> fOut;
     OutMidi fWaiting;
     std::atomic<uint32_t> fOutDropped { 0 };
-    std::array<float, kMaxFrames> fA {}, fB {};
+    std::array<float, kMaxFrames> fA {};
 
     // the host's chord: notes held per channel and key, the mask and lowest note from them
     std::array<uint8_t, 128> fHeld {};
@@ -211,7 +223,7 @@ private:
     mutable std::mutex fMutex;
     std::string fSession;
 
-    void setLevel(int i, double v) { fLevel[i].store(float(std::max(0.0, std::min(1.0, v)))); }
+    void setLevel(double v) { fLevel.store(float(std::max(0.0, std::min(1.0, v)))); }
     static float curve(float v) { return v * v * 1.6f; }   // as the page's gain in a browser (apps/swoop/app.js)
 
     void hear(const uint8_t* d, uint32_t size)
