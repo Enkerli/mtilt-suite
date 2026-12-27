@@ -78,8 +78,8 @@ describe("played notes as MIDI", () => {
 
 describe("one-file pages", () => {
   it("carry the suite's stylesheets and one copy of each font", () => {
-    const html = inlineStyles('<link rel="stylesheet" href="../../packages/ui/fonts.css"><link rel="stylesheet" href="../../packages/ui/tokens/tokens.css">');
-    expect(html).not.toContain("<link");
+    const html = inlineStyles('<!-- from a checkout only: x --><script src="audit.js"></script><!-- /from a checkout only --><link rel="stylesheet" href="../../packages/ui/fonts.css"><link rel="stylesheet" href="../../packages/ui/tokens/tokens.css">');
+    expect(html).not.toMatch(/<link|audit\.js/);
     expect(html.match(/@font-face\{/g)).toHaveLength(2);
     expect(html.match(/data:font/g)).toHaveLength(2);
     expect(() => inlineStyles("<p>")).toThrow(/tokens/);

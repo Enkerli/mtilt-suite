@@ -4,6 +4,9 @@
 //
 //   html = inlineStyles(html);   // every <link rel="stylesheet" href="../../packages/ui/…">, in place
 //
+// It also drops what a page loads only when it is opened from a checkout: anything between the comments
+// "from a checkout only" and "/from a checkout only" (the width readout, packages/ui/audit.js).
+//
 // fonts.css comes with its fonts as data, about 100 KB: Inter Tight for words and JetBrains Mono for numbers, the two
 // the suite uses. Each is one variable font, so one copy serves every weight.
 import { readFileSync } from "node:fs";
@@ -25,8 +28,10 @@ export function fontsAsData() {
     + `src:url(data:font/woff2;base64,${f.data}) format('woff2');unicode-range:${f.range}}`).join("\n");
 }
 
+export const forPublishing = (html) => html.replace(/<!-- from a checkout only[\s\S]*?<!-- \/from a checkout only -->\n?/g, "");
+
 export function inlineStyles(html) {
-  const out = html.replace(/<link rel="stylesheet" href="(?:\.\.\/)+packages\/ui\/([^"]+\.css)"\s*\/?>/g, (_, file) => {
+  const out = forPublishing(html).replace(/<link rel="stylesheet" href="(?:\.\.\/)+packages\/ui\/([^"]+\.css)"\s*\/?>/g, (_, file) => {
     const css = file === "fonts.css" ? fontsAsData() : readFileSync(join(ui, file), "utf8");
     return `<style>\n${css.replaceAll("</style", "<\\/style")}\n</style>`;
   });

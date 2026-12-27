@@ -19,6 +19,7 @@
  * source path, e.g. { "pitchfold": "/Users/you/code/PitchFold/Source/WebUI" },
  * to build a slug from somewhere else.
  */
+import { forPublishing } from "../packages/ui/tools/inline-styles.mjs";
 import { execFileSync } from "node:child_process";
 import { existsSync, rmSync, mkdirSync, cpSync, copyFileSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
@@ -162,7 +163,7 @@ function build(app) {
       run("npx", ["esbuild", ...app.entries.map((e) => join(src, e)), "--bundle", "--format=esm", "--minify",
         "--entry-names=[name]", `--outdir=${dest}`], ROOT);
       // The page's own links into the repo (the tokens stylesheet, its tab icon) are copied beside it.
-      const html = readFileSync(join(src, "index.html"), "utf8")
+      const html = forPublishing(readFileSync(join(src, "index.html"), "utf8"))
         .replace(/<script type="importmap">[\s\S]*?<\/script>\s*/, "")
         .replace('href="../../packages/ui/fonts.css"', 'href="../../fonts/fonts.css"') // the site's own copy, one for every page
         .replace(/href="\.\.\/\.\.\/(?!fonts\/)([^"]+)"/g, (_, rel) => {
