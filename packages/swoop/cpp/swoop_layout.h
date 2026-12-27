@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: CC0-1.0 */
 /* Swoop's board layout in C, for the firmwares (the Cardenza's in C++, the FM-1's in C): the same rules as
  * packages/swoop/src/index.js (layout, focusLane, toggleLane, moveLane, swapLanes, showAll, rowsFor, stopsFor, packLayout),
- * so the page, the plugin and the devices keep one model. Copied into each firmware by its tools/make-charts.mjs;
- * edit it here.
+ * so the page, the plugin and the devices keep one model. The Cardenza's firmware builds it from here; mvane yard's
+ * swoop/tools/make-charts.mjs copies it for the FM-1. Edit it here.
  *
  * A layout is which ribbons show and in what order. Lanes: 0 guides, 1 penta, 2 tensions, 3 next (the page's four
  * ribbons). The default is the board as built: all four, in that order. */
