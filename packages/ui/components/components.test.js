@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createPcsRing, maskToPcs, pcsToMask } from "./pcs-ring.js";
-import { createPitchGrid, layoutCells } from "./pitch-grid.js";
+import { createPitchGrid, layoutCells, minColumns } from "./pitch-grid.js";
 import { describeLanes } from "./rhythm-views.js";
 import { createPianoRoll, describeNotes, layoutNotes } from "./piano-roll.js";
 import { createSection } from "./section.js";
@@ -93,6 +93,23 @@ describe("pitch grid", () => {
     expect(at(2, 3).midi - base.midi).toBe(1); // East semitone
   });
 
+  it("exquis layout: E +1, NW +3, NE +4 from every row, rows a fifth apart every two", () => {
+    const cells = layoutCells({ layout: "exquis", rows: 5, cols: 6, baseMidi: 48 });
+    const at = (r, c) => cells.find((x) => x.row === r && x.col === c);
+    expect(cells.filter((c) => c.row === 4)).toHaveLength(6); // bottom row the long one
+    expect(cells.filter((c) => c.row === 3)).toHaveLength(5);
+    expect(at(4, 0).midi).toBe(48);
+    for (const c of cells) {
+      const right = cells.find((d) => d.row === c.row && Math.abs(d.x - (c.x + 1)) < 1e-9);
+      const ne = cells.find((d) => d.row === c.row - 1 && Math.abs(d.x - (c.x + 0.5)) < 1e-9);
+      const nw = cells.find((d) => d.row === c.row - 1 && Math.abs(d.x - (c.x - 0.5)) < 1e-9);
+      if (right) expect(right.midi - c.midi).toBe(1);
+      if (ne) expect(ne.midi - c.midi).toBe(4);
+      if (nw) expect(nw.midi - c.midi).toBe(3);
+    }
+    expect(at(2, 0).midi - at(4, 0).midi).toBe(7);
+  });
+
   it("square Q5 geometry: chromatic rows in fourths, 5×5 spans two octaves", () => {
     const cells = layoutCells({ layout: "square", rows: 5, cols: 5, baseMidi: 48, rowStep: 5, colStep: 1 });
     const at = (r, c) => cells.find((x) => x.row === r && x.col === c);
@@ -100,6 +117,31 @@ describe("pitch grid", () => {
     expect(at(2, 1).midi - at(2, 0).midi).toBe(1); // a column right = a semitone
     const span = Math.max(...cells.map((c) => c.midi)) - Math.min(...cells.map((c) => c.midi));
     expect(span).toBe(24); // two octaves
+  });
+
+  it("scale-based grids: the next pad is the next degree, rows a fixed number of degrees apart", () => {
+    const major = [0, 2, 4, 5, 7, 9, 11];
+    const sq = layoutCells({ layout: "square", rows: 3, cols: 3, baseMidi: 48, rowStep: 3, colStep: 1, scale: major });
+    const at = (cells, r, c) => cells.find((x) => x.row === r && x.col === c);
+    expect([0, 1, 2].map((c) => at(sq, 2, c).midi)).toEqual([48, 50, 52]); // C D E
+    expect([0, 1, 2].map((c) => at(sq, 1, c).midi)).toEqual([53, 55, 57]); // F G A: three degrees up
+    expect(sq.every((c) => major.includes(c.pc))).toBe(true);
+    const hex = layoutCells({ layout: "exquis", rows: 3, cols: 4, baseMidi: 49, diagonals: [2, 3], scale: major });
+    expect(at(hex, 2, 0).midi).toBe(50); // the lowest scale note at or above C♯3 is D3
+    expect(at(hex, 1, 0).midi).toBe(55); // up-right: three degrees (D to G)
+  });
+
+  it("minColumns: no note between rows is skipped", () => {
+    expect(minColumns({ layout: "square", rowStep: 5, colStep: 1 })).toBe(5);
+    expect(minColumns({ layout: "exquis", diagonals: [3, 4] })).toBe(4);
+    expect(minColumns({ layout: "square", rowStep: 3, colStep: 1 })).toBe(3);
+    expect(minColumns({ layout: "exquis", diagonals: [2, 3] })).toBe(3);
+    // and with that many columns, every semitone from the lowest pad to the highest is on the grid
+    for (const [o, n] of [[{ layout: "square", rowStep: 5, colStep: 1 }, 5], [{ layout: "exquis", diagonals: [3, 4] }, 4]]) {
+      const cells = layoutCells({ ...o, rows: 5, cols: n, baseMidi: 48 });
+      const have = new Set(cells.map((c) => c.midi)), lo = Math.min(...have), hi = Math.max(...have);
+      for (let m = lo; m <= hi; m++) expect(have.has(m)).toBe(true);
+    }
   });
 
   it("chord-scale role overlay styles cells by role + glyph, not colour alone (Q5)", () => {
