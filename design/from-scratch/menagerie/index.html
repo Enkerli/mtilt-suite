@@ -27,7 +27,9 @@
   .mz-step { display: flex; gap: 4px; }
   .mz-step button { min-width: 44px; }
 
-  .mz-play header { align-items: center; }
+  .mz-play { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-areas: "head" "surf" "opts" "meters"; }
+  .mz-play > header { grid-area: head; align-items: center; } .mz-surface { grid-area: surf; } .mz-opts { grid-area: opts; margin-top: 10px; } .mz-meters { grid-area: meters; }
+  @media (min-width: 1000px) { .mz-play { grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "head opts" "surf surf" "meters meters"; column-gap: 14px; } .mz-opts { margin: 0 0 10px; justify-content: flex-end; } }
   .mz-play .set-chip { display: inline-flex; gap: 6px; align-items: baseline; flex-wrap: wrap; text-align: left; min-height: 44px; }
   .mz-surface { margin-top: 4px; }
   .mz-surface.ribbons { --sf-lane-h: clamp(58px, 9vh, 84px); }
@@ -89,19 +91,21 @@
     <header>
       <h2 id="h-play">Play</h2>
       <div id="mz-set"></div>
-      <fieldset class="seg" id="mz-snap"><legend>Where a touch lands</legend>
+    </header>
+    <div id="mz-surface" class="mz-surface ribbons"></div>
+    <div class="mz-opts row">
+        <fieldset class="seg" id="mz-snap"><legend>Where a touch lands</legend>
         <label><input type="radio" name="snap" value="free">Free pitch</label>
         <label><input type="radio" name="snap" value="lean" checked>Lands on the set</label>
         <label><input type="radio" name="snap" value="set">Set notes only</label>
-      </fieldset>
-      <fieldset class="seg" id="mz-mode"><legend>Playing surface</legend>
+        </fieldset>
+        <fieldset class="seg" id="mz-mode"><legend>Playing surface</legend>
         <label><input type="radio" name="surf" value="ribbons" checked>Lanes</label>
         <label><input type="radio" name="surf" value="pads">Pads</label>
         <label><input type="radio" name="surf" value="keys">Keys</label>
         <label><input type="radio" name="surf" value="controller">My controller</label>
-      </fieldset>
-    </header>
-    <div id="mz-surface" class="mz-surface ribbons"></div>
+        </fieldset>
+    </div>
     <div class="meters mz-meters" role="group" aria-label="What your playing sends">
       <div class="meter" style="--c: var(--es-dim-pressure)"><span>Pressure</span><b><i id="m-press"></i></b></div>
       <div class="meter" style="--c: var(--es-dim-slide)"><span>Slide</span><b><i id="m-slide"></i></b></div>

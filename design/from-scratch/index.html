@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Four layouts from scratch</title>
+<meta name="claude:search" content="A click-through of four music software layouts, Menagerie, Trace, Fieldwork and Practice, each shown working at phone and desktop width side by side. Each has a short note on what changed and why, and the page ends with a list of open design decisions. Paper-and-ink look, like a design review board.">
+<link rel="stylesheet" href="../../packages/ui/tokens/tokens.css">
+<style>
+  /* SPDX-License-Identifier: CC0-1.0 */
+  *, *::before, *::after { box-sizing: border-box; min-width: 0; }
+  body { margin: 0; background: var(--es-bg); color: var(--es-fg); font: 16px/1.55 var(--es-font-sans, Inter, system-ui, sans-serif); overflow-x: clip; }
+  .wrap { max-width: 1440px; margin: 0 auto; padding: 18px clamp(12px, 3vw, 32px) 40px; }
+  h1 { font-size: clamp(1.8rem, 4vw, 2.6rem); line-height: 1.05; margin: 0 0 6px; }
+  .lede { margin: 0 0 16px; color: var(--es-fg-2); max-width: 70ch; }
+  nav { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 14px; }
+  nav a { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; border: 1px solid var(--es-border-strong); border-radius: 999px;
+    color: var(--es-fg); text-decoration: none; font-weight: 700; background: var(--es-bg-raised); }
+  nav a { --c: var(--cl); }
+  :root[data-theme=dark] nav a { --c: var(--cd); }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme=light]) nav a { --c: var(--cd); } }
+  nav a::before { content: ""; width: 12px; height: 12px; border-radius: 50%; background: var(--c); }
+  nav a[aria-current=page] { background: var(--c); color: #fff; border-color: var(--c); }
+  nav a[aria-current=page]::before { background: #fff; }
+  :root[data-theme=dark] nav a[aria-current=page] { color: #14130f; }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme=light]) nav a[aria-current=page] { color: #14130f; } }
+  nav a:focus-visible, button:focus-visible, a:focus-visible { outline: 2px solid var(--es-focus-ring); outline-offset: 2px; }
+
+  .stage { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); align-items: start; }
+  @media (min-width: 1100px) { .stage { grid-template-columns: auto minmax(0, 1fr); } }
+  .widths { display: none; gap: 2px; padding: 2px; border: 1px solid var(--es-border-strong); border-radius: 8px; background: var(--es-bg-raised); margin-bottom: 10px; width: max-content; }
+  .widths button { font: inherit; font-weight: 600; min-height: 40px; padding: 0 12px; border: 0; border-radius: 6px; background: none; color: var(--es-fg-2); cursor: pointer; }
+  .widths button[aria-pressed=true] { background: var(--es-fg); color: var(--es-bg); }
+  @media (max-width: 1099px) { .widths { display: inline-flex; } .stage[data-show=phone] .desk, .stage[data-show=desk] .phone { display: none; } }
+  figure { margin: 0; }
+  figcaption { font-size: .8rem; font-weight: 700; color: var(--es-fg-muted); margin: 0 0 6px; display: flex; gap: 10px; justify-content: space-between; flex-wrap: wrap; }
+  figcaption a { color: var(--es-fg-2); }
+  .dev { position: relative; overflow: hidden; border: 1px solid var(--es-border-strong); border-radius: 18px; background: var(--es-bg-raised); box-shadow: var(--es-shadow); }
+  .dev iframe { position: absolute; top: 0; left: 0; border: 0; transform-origin: 0 0; background: var(--es-bg); }
+  .phone .dev { width: min(100%, 360px); }
+  .desk .dev { width: 100%; }
+
+  .why { display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr); margin-top: 18px; }
+  @media (min-width: 900px) { .why { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); } }
+  .card { background: var(--es-bg-raised); border: 1px solid var(--es-border); border-radius: 12px; padding: 14px 16px; }
+  .card h2 { font-size: 1.15rem; margin: 0 0 8px; }
+  .card ul { margin: 0; padding-left: 1.1rem; display: grid; gap: 6px; }
+  .tag { display: inline-block; font-size: .75rem; font-weight: 700; padding: 0 8px; border-radius: 999px; border: 1px solid var(--es-border-strong); color: var(--es-fg-2); margin-left: 6px; vertical-align: middle; }
+  .decide { margin-top: 18px; }
+  .decide ol { margin: 0; padding-left: 1.3rem; display: grid; gap: 10px; }
+  .decide li b { display: block; }
+  .muted { color: var(--es-fg-muted); font-size: .9rem; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Four layouts from scratch</h1>
+  <p class="lede">Menagerie, Trace, Fieldwork and Practice laid out again from what each is for, in the suite's frame and paper and ink. No piano keyboard by default: all four share a playing surface of free pitch marked with a pitch-class set. Each page below works and makes sound with the suite's own code; touch inside one to play.</p>
+  <nav aria-label="Pieces" id="nav"></nav>
+
+  <div class="widths" role="group" aria-label="Width to show">
+    <button type="button" data-show="phone" aria-pressed="true">Phone width</button>
+    <button type="button" data-show="desk" aria-pressed="false">Desktop width</button>
+  </div>
+  <section class="stage" id="stage" data-show="phone" aria-label="The layout at two widths">
+    <figure class="phone"><figcaption><span>Phone · 390 px</span></figcaption><div class="dev" id="dev-phone"></div></figure>
+    <figure class="desk"><figcaption><span>Desktop · 1280 px</span><a id="solo" href="#">Open this layout on its own</a></figcaption><div class="dev" id="dev-desk"></div></figure>
+  </section>
+
+  <section class="why">
+    <div class="card"><h2 id="why-h"></h2><ul id="why"></ul></div>
+    <div class="card"><h2>Shared by all four: the set surface</h2>
+      <ul>
+        <li>Lanes of continuous pitch marked with the set's members: across is pitch, never rounded unless asked; up is the slide; pressure where the device reports it.</li>
+        <li>A touch can land free, land on the set and then slide (the default), or play set notes only.</li>
+        <li>Full keyboard use: the home row plays the set; while a key is held, arrows slide; with none held, arrows move an announced cursor and Space plays.</li>
+        <li>The set is one button naming it, opening the suite's pitch-class ring.</li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="card decide" aria-labelledby="dec-h">
+    <h2 id="dec-h">Decisions only you can make</h2>
+    <ol id="decide"></ol>
+    <p class="muted" style="margin-top:12px">Not checked by anyone yet: no page was opened in a real browser, host or screen reader. Each was run in a simulated page to check that it loads, that keys and the main buttons work and that every button has a name. Nothing was heard.</p>
+  </section>
+</div>
+<script>
+{
+  const BASE = "./";
+  const P = [
+    { id: "menagerie", name: "Menagerie", c: "#5a3cc4", cd: "#aa9bff", h: "Menagerie: an instrument, not a document", why: [
+      "The voice and its four strongest settings sit on top; the set surface takes the place of the two octaves of piano keys, and the first touch on it starts the sound.",
+      "Morph is gone from Menagerie, as you chose: it moves to the sound lab. Wander stays, because it is played.",
+      "The sound library is a column beside the instrument on wide screens, grouped by family, Clair first among the built-in families, Fieldwork studies playable as sounds.",
+      "Pads (the suite's hex grid, set marked), keys and \u201cmy controller\u201d are choices, not the default. Meters show pressure, slide, bend and breath in the dimension colours." ] },
+    { id: "trace", name: "Trace", c: "#7d5c0f", cd: "#dcb551", h: "Trace: an editor", why: [
+      "One transport replaces the playback strip, summary and boxes; the line is the stage, full width.",
+      "Reference lines come from the set: the pitch classes behind the line, or every semitone, or none. The readout gives cents from the nearest set member, so unquantized pitch stays readable.",
+      "Phrases become a strip under the stage that shows where the view is and marks a phrase as the passage in one tap.",
+      "The correction form becomes an inspector beside the stage. Every stage gesture has a key and a field: arrows, [ and ], Enter, R." ] },
+    { id: "fieldwork", name: "Fieldwork", c: "#1d6a4d", cd: "#6fcf9f", h: "Fieldwork: a field notebook", why: [
+      "The study is the page: a phrase to hear first, then the notes it learned from, each at the pitch it actually heard, with that note's harmonics and noise.",
+      "Where it comes from (route, licence, recordings, credits) stays in view beside the study, because it decides where a study may go.",
+      "You can play the study on the set surface and shape it with its six controls, right under its portrait.",
+      "Making a study becomes five steps; the sound lab (morph, breed) is laid out here as a tab, waiting on the decision below." ] },
+    { id: "practice", name: "Practice", c: "#6a3f8e", cd: "#c8a2e8", h: "Practice: the turn first", why: [
+      "A ring that reads across the room is the clock: an arc per bar coloured by whose turn it is, the phase in words in the middle, Start right under it.",
+      "The line runs as a lane beside the ring, pitch up and time across, with nothing drawn like a keyboard.",
+      "You play on the set surface, whose marks can follow the chord's scale; MIDI and the computer keys still work.",
+      "What you played is listed by bar and beat as you played it, to keep or add to the line. Settings stay in closed sections." ] },
+  ];
+  const D = [
+    ["The set surface as the suite's default.", "Lanes of free pitch replace the piano keyboard in all four, with keys kept as a choice in Menagerie. Should keys stay available at all, and should the surface go into packages/ui for Vane, Swoop and the rest?"],
+    ["Where a touch lands by default.", "Built: it lands on the nearest set note, then slides freely. The other choices are free pitch from the first touch, or set notes only."],
+    ["How the lanes are spaced.", "Built: each lane an octave above the last. Lanes a fourth or a fifth apart would put more notes under one hand, as on a string instrument."],
+    ["The sound lab: its own piece, or a Menagerie companion?", "You marked \u201cChange\u201d on the sound lab without a letter (B: its own piece, C: a Menagerie companion). It sits in Fieldwork as a tab here until you choose."],
+    ["Trace's reference lines by default.", "Built: the set's pitch classes. This changes T4 in the decisions list, which had the semitone grid as its default."],
+    ["Practice's clock.", "Built: the ring. The other choice is a strip of bars across the top, which takes less height on a phone."],
+  ];
+  const $ = (s) => document.querySelector(s);
+  $("#nav").innerHTML = P.map((p) => `<a href="#${p.id}" style="--cl:${p.c};--cd:${p.cd}">${p.name}</a>`).join("");
+  $("#decide").innerHTML = D.map(([a, b]) => `<li><b>${a}</b>${b}</li>`).join("");
+  const frames = { phone: { w: 390, h: 844, host: $("#dev-phone") }, desk: { w: 1280, h: 860, host: $("#dev-desk") } };
+  for (const f of Object.values(frames)) { f.ifr = document.createElement("iframe"); f.ifr.setAttribute("allow", "autoplay; midi"); f.ifr.width = f.w; f.ifr.height = f.h; f.ifr.style.width = f.w + "px"; f.ifr.style.height = f.h + "px"; f.host.append(f.ifr); }
+  function fit() {
+    for (const f of Object.values(frames)) {
+      const w = f.host.clientWidth || f.w, s = Math.min(1, w / f.w);
+      f.ifr.style.transform = `scale(${s})`;
+      f.host.style.height = Math.round(Math.min(f.h, f.w === 390 ? 844 : 860) * s) + "px";
+    }
+  }
+  const ro = new ResizeObserver(fit); ro.observe($("#dev-phone")); ro.observe($("#dev-desk"));
+  function show() {
+    const p = P.find((x) => "#" + x.id === location.hash) ?? P[0];
+    for (const a of document.querySelectorAll("#nav a")) { if (a.getAttribute("href") === "#" + p.id) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); }
+    const src = `${BASE}${p.id}/index.html`;
+    for (const f of Object.values(frames)) { if (f.ifr.dataset.src !== src) { f.ifr.dataset.src = src; f.ifr.src = src; } f.ifr.title = `${p.name}, ${f.w} pixels wide`; }
+    $("#solo").href = src;
+    $("#why-h").textContent = p.h;
+    $("#why").innerHTML = p.why.map((t) => `<li>${t}</li>`).join("");
+    document.title = `${p.name} · Four layouts from scratch`;
+    fit();
+  }
+  addEventListener("hashchange", show);
+  for (const b of document.querySelectorAll(".widths button")) b.onclick = () => { $("#stage").dataset.show = b.dataset.show; for (const x of document.querySelectorAll(".widths button")) x.setAttribute("aria-pressed", String(x === b)); fit(); };
+  show();
+}
+</script>
+</body>
+</html>
