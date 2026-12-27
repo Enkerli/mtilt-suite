@@ -37,6 +37,7 @@ async function freshPage(item) {
   await new Promise((r) => setTimeout(r, 30));
   return page;
 }
+const soundName = () => document.querySelector("#title .es-title-name").textContent.trim();
 const arrival = () => document.querySelector(".mtf-arrival p")?.textContent ?? "";
 const arrivalButtons = () => [...document.querySelectorAll(".mtf-arrival button")];
 
@@ -78,15 +79,15 @@ describe("Menagerie on the site", () => {
   it("takes a sound from Fieldwork's sound lab, with Undo back to the sound before", async () => {
     const preset = { format: "menagerie-preset", name: "Bred bell 3", engine: "fm", params: { r2: 3.5 }, level: 0, id: "bred3", route: "open", sources: [] };
     await freshPage({ from: "fieldwork", kind: "menagerie-preset", name: "Bred bell 3", filename: "bred-bell-3.preset.json", mime: "application/json", text: JSON.stringify(preset) });
-    expect(document.getElementById("soundName").textContent).toBe("Bred bell 3");
+    expect(soundName()).toBe("Bred bell 3");
     expect(arrival()).toBe("From Fieldwork: Bred bell 3 · a sound. Clair: Clearwater is one Undo away.");
     arrivalButtons()[0].click();
-    expect(document.getElementById("soundName").textContent).toBe("Clair: Clearwater");
+    expect(soundName()).toBe("Clair: Clearwater");
   });
 
   it("plays a Fieldwork study as a study sound", async () => {
     await freshPage({ from: "fieldwork", kind: "fieldwork-study", name: "Clair, Air Choir", filename: "air-choir.study.json", mime: "application/json", text: studyText });
-    expect(document.getElementById("soundName").textContent).toBe("Clair, Air Choir");
+    expect(soundName()).toBe("Clair, Air Choir");
     expect(document.getElementById("soundFamily").textContent).toBe("Experiment from Fieldwork");
     expect(document.getElementById("soundMeta").textContent).toMatch(/Fieldwork study · studied · open route/);
     expect(arrival()).toMatch(/a Fieldwork study, playing as a study sound/);
@@ -95,7 +96,7 @@ describe("Menagerie on the site", () => {
   it("says plainly when a study can't play, offers Fieldwork, and keeps the sound", async () => {
     const empty = JSON.stringify({ format: "fieldwork-study", name: "Nothing yet", zones: [] });
     await freshPage({ from: "fieldwork", kind: "fieldwork-study", name: "Nothing yet", filename: "nothing.study.json", mime: "application/json", text: empty });
-    expect(document.getElementById("soundName").textContent).toBe("Clair: Clearwater");
+    expect(soundName()).toBe("Clair: Clearwater");
     expect(arrival()).toBe("From Fieldwork: Nothing yet · a Fieldwork study, but the study has no notes to play from. The sound is still Clair: Clearwater.");
     arrivalButtons().find((b) => b.textContent === "Open it in Fieldwork").click();
     expect(globalThis.open.mock.calls[0][0]).toMatch(/\/apps\/fieldwork\/#handoff=/);
