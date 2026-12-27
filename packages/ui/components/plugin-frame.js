@@ -32,6 +32,14 @@ export const FRAME_PIECES = Object.freeze({
   fieldwork: { name: "Fieldwork", kind: "Sound studies", side: "study", icon: "fieldwork" },
   practice: { name: "Practice", kind: "Practice partner", side: "study", icon: "practice" },
   swoop: { name: "Swoop", kind: "Ribbon instrument", side: "play", icon: "swoop" },
+  vane: { name: "Vane", kind: "Wind synthesizer", side: "play", icon: "vane" },
+  drawnqurve: { name: "DrawnQurve", kind: "Drawn curves", side: "play", icon: "drawnqurve" },
+  pitchfold: { name: "PitchFold", kind: "Pitch folder", side: "play", icon: "pitchfold" },
+  twirl: { name: "Twirl", kind: "Gesture instrument", side: "play", icon: "twirl" },
+  takeplayer: { name: "Take Player", kind: "Takes", side: "play", icon: "takeplayer" },
+  flue: { name: "Flue", kind: "Breath controller", side: "play", icon: "flue" },
+  "first-sounds": { name: "First sounds", kind: "A first lesson", side: "study", icon: "mtilt" },
+  "write-a-role": { name: "Write a role", kind: "A lesson with Consort", side: "study", icon: "consort" },
 });
 
 const SIDE_WORD = { play: "Play", study: "Study" };
