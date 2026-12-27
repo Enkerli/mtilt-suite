@@ -51,8 +51,10 @@ Dedicated to the public domain ([CC0 1.0](LICENSE)), like the rest of the MTILT 
 | `WebUI/index.html` | the page built into one file by `WebUI/build.mjs` (through apps/practice/build.mjs), committed; CI checks it is current |
 | `apple/` | Mac and iPad, through enkerli-dpf's glue and clap-wrapper, as the Take Player |
 
-Identity, which never changes once a project has saved it: CLAP `com.enkerli.practice`, AU `aumu` `Prct` `Enke`
-(an instrument, as the Take Player: a track that hears MIDI and has an output), bundle id `com.enkerli.practice`.
+Identity, which never changes once a project has saved it: CLAP `com.enkerli.practise`, LV2
+`https://enkerli.com/plugins/Practise`, AU `aumu` `Prct` `Enke` (an instrument, as the Take Player: a track that hears
+MIDI and has an output), bundle id `com.enkerli.practise`, page origin `https://practise.plugin/`, library app and
+take piece `practise`. These keep the old spelling on purpose (Alex, 2026-12-27): only the names you see say Practice.
 The icon is `packages/ui/icons/practice.svg` (made by `packages/ui/tools/make-icons.mjs`; Alex picked C, *round
 and round*, of three drafts on 2026-12-24; A and B stay in `packages/ui/tools/icon-drafts/`), rounded with clear corners in
 `Resources/icon.png` (the Mac app) and full-bleed in the iPad's asset catalogue, both written by

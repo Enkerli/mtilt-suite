@@ -35,12 +35,12 @@ export function practicePlan(bytes, title, parts, when = new Date()) {
   const folder = `${folderStamp(when)} ${title.replace(/:\s*/g, " - ").replace(/[\\/*?"<>|]/g, "-").slice(0, 120)}`;
   const file = `${folder}.mid`;
   const lanes = parts.map((name, i) => ({ id: `part-${i + 1}`, kind: "notes", name, track: i + 1 }));
-  const take = { format: "mtilt-take", formatVersion: 1, piece: "practice", title, when: when.toISOString(), keep: { reach: "everything" }, files: { midi: file }, lanes };
+  const take = { format: "mtilt-take", formatVersion: 1, piece: "practise", title, when: when.toISOString(), keep: { reach: "everything" }, files: { midi: file }, lanes };
   const item = {
-    envelope: "enkerli-library-item", envelopeVersion: 1, id: `practice-${fileId(file, bytes)}`, kind: "clip", format: "mtilt-take", formatVersion: 1,
-    title, creator: "user", app: "practice", savedAt: when.toISOString(),
-    provenance: { license: "NOASSERTION", generator: { app: "practice" } },
-    facets: { piece: "practice", lanes: "notes", localOnly: true }, tags: ["take", "practice"],
+    envelope: "enkerli-library-item", envelopeVersion: 1, id: `practise-${fileId(file, bytes)}`, kind: "clip", format: "mtilt-take", formatVersion: 1,
+    title, creator: "user", app: "practise", savedAt: when.toISOString(),
+    provenance: { license: "NOASSERTION", generator: { app: "practise" } },
+    facets: { piece: "practise", lanes: "notes", localOnly: true }, tags: ["take", "practice"],
     payload: { folder, take },
   };
   return { piece: "Practice", folder, files: [{ name: file, data: bytes }, { name: `${folder}.json`, data: new TextEncoder().encode(JSON.stringify(take, null, 2) + "\n") }], itemText: JSON.stringify(item) };

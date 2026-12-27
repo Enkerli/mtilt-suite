@@ -38,7 +38,7 @@ drawnqurve · pickpcs · chord-dictionary · exquisite · style-gallery ·
 twirl · arranger · breath-router · first-sounds · practice · fieldwork ·
 menagerie · trace · write-a-role
 — see GLOSSARY.md for what each one is (breath-router is
-`examples/breath-router`, the page Flue's panel is made from; first-sounds is `apps/first-sounds`, the first run for the doodler that the site's "New here?" door opens; practice is `apps/practice`, Practice in a browser (the old address apps/practise/ sends on to it), built into one file by its build.mjs, as its plugin embeds it; write-a-role is `apps/write-a-role`, a lesson: a bass role for Consort as text, heard as it is changed; fieldwork, menagerie and trace are
+`examples/breath-router`, the page Flue's panel is made from; first-sounds is `apps/first-sounds`, the first run for the doodler that the site's "New here?" door opens; practice is `apps/practice`, Practice in a browser, built into one file by its build.mjs, as its plugin embeds it; write-a-role is `apps/write-a-role`, a lesson: a bass role for Consort as text, heard as it is changed; fieldwork, menagerie and trace are
 bundled by esbuild from the same page their plugins embed). Five of them (serpe, pitchfold,
 vane, drawnqurve, workspace) are the same code their plugins embed, and
 proggenie and midicurator are embedded whole by theirs. A thirteenth app

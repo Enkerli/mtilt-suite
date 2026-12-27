@@ -19,8 +19,8 @@
 
 #define DISTRHO_PLUGIN_BRAND   "Enkerli"
 #define DISTRHO_PLUGIN_NAME    "Practice"
-#define DISTRHO_PLUGIN_URI     "https://enkerli.com/plugins/Practice"
-#define DISTRHO_PLUGIN_CLAP_ID "com.enkerli.practice"
+#define DISTRHO_PLUGIN_URI     "https://enkerli.com/plugins/Practise"
+#define DISTRHO_PLUGIN_CLAP_ID "com.enkerli.practise"
 
 // AU subtype Prct, manufacturer Enke: checked unused by the other suite pieces (this repository's DPF
 // headers and enkerli-juce's tools/suite-build: Arrg, GlAr, TkPl, Fldw, Mnag, Trce, Flue, Mcur, Prst, Pqf1,

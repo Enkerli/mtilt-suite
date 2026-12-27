@@ -73,8 +73,6 @@ const MANIFEST = [
   // build.mjs writes one self-contained dist/index.html (the panel, the player's styles and MIDI reader, Web MIDI).
   { slug: "practice",         title: "Practice",             kind: "built-file",  script: join(ROOT, "apps", "practice", "build.mjs"),
     file: join(ROOT, "apps", "practice", "dist", "index.html") },
-  // Its address until 2026-12-27 (spelled "practise"): a page that sends on to apps/practice/, keeping any #handoff.
-  { slug: "practise",         title: "Practice (old address)", kind: "redirect", to: "../practice/" },
   // Fieldwork, Menagerie and Trace: plain ES-module pages that import the packages by relative path (the plugins
   // bundle the same page). "bundle" runs esbuild on each entry (the page, its AudioWorklet, its Worker) into the
   // app's folder, keeping file names so `new URL("./worklet.js", import.meta.url)` still finds them, and copies

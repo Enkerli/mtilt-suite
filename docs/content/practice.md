@@ -54,8 +54,9 @@ same on the site, in the plugin and in the apps. It is a *study* piece, with a v
   reads it, and changes nothing.
 - Messages (what was kept, what changed in the line) appear in the frame's foot, once.
 
-The old addresses still work: `apps/practise/` sends on to `apps/practice/` (keeping a handed-on line), and
-`doc.html?p=practise` opens this page.
+The page's address is `apps/practice/`. The old `apps/practise/` address and `doc.html?p=practise` are gone (Alex,
+2026-12-27). The plugin's identity (CLAP `com.enkerli.practise`, bundle id, LV2 URI, library app id) keeps the old
+spelling so that saved projects and kept takes still open; only the names you see say Practice.
 
 ## Why it looks the way it does
 
