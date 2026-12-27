@@ -18,8 +18,10 @@ Where a row below depends on a decision, the decision's number is given.*
   Lab (makes sounds) → Menagerie and Vane (play them, as peers or merged into
   one synth: decision 4) → Swoop, the Cardenza and the FM-1 play the same
   sounds. That is one path in, not the only one: Menagerie stands on its own.
-- **Notes flow over chords:** ProgGenie writes the progressions; GloriArp,
-  Consort, Practice and Swoop play over them.
+- **Notes flow over chords, then into a synth:** ProgGenie writes the
+  progressions; GloriArp, Consort, Practice and Swoop make parts over them and
+  send their notes to Menagerie or Vane. The simple sounds built into those
+  pieces are a fallback, not their main voice.
 - **Everything kept lands in the Take Player**, which becomes the one place to
   listen, rate, tag, cut and share (decision 13).
 - **MIDIcurator retires** once its eleven parts live elsewhere; four already
@@ -35,7 +37,7 @@ Where a row below depends on a decision, the decision's number is given.*
 | Menagerie | The suite's synth to play: 16 engines, MPE, breath, MTS-ESP | Clair as a family; Fieldwork studies as sounds | Breed, modelling and morph go to the Lab (Alex's pick); its parameter list changes (decision 2) |
 | Vane | The breath-first wind synth for the stage rig | The same sounds as Menagerie, as its peer or merged with it (decision 4: peers, Menagerie absorbs Vane, or Vane absorbs Menagerie) | Keeps its own Clair panel |
 | Clair | An FM electric piano engine (`@enkerli/clair`) | Menagerie's flagship family (decision 14) | Its own app only on the Cardenza |
-| Swoop (branch) | Ribbons between pitches over a chord chart | The suite's PCS ring and chord dictionary | Sounds from Menagerie and Clair |
+| Swoop (branch) | Ribbons between pitches over a chord chart | The suite's PCS ring and chord dictionary | Sends its notes to Menagerie or Vane; its built-in Menagerie and Clair sounds are a fallback |
 | Twirl | Gesture loops; the first-sounds door | — | Frozen until playtests |
 | DrawnQurve | Drawn curves that drive notes, pitch or CC | Later: shaping lines | — |
 | Flue | Cleans breath-controller MIDI | — | Its panel is the Breath Router page |
@@ -46,11 +48,11 @@ Where a row below depends on a decision, the decision's number is given.*
 | Piece | Its one job | Takes on | Gives away or shares |
 |---|---|---|---|
 | ProgGenie | Writes and voices progressions | The one source of progressions, read by name | MIDIcurator's own progression maker goes |
-| GloriArp | A part over chords, learned or from a style | From MIDIcurator: realize a clip on new chords, styles from clips, gesture extraction | Its engine plays inside Practice's band |
-| Consort | Arranges a tune into parts | Reading progressions, styles and lines from the library | — |
+| GloriArp | A part over chords, learned or from a style | From MIDIcurator: realize a clip on new chords, styles from clips, gesture extraction | Its notes go to Menagerie or Vane, its built-in sound a fallback; its engine also plays inside Practice's band |
+| Consort | Arranges a tune into parts | Reading progressions, styles and lines from the library | Its parts go to Menagerie or Vane; Clair only as a fallback |
 | Serpe | Rhythm patterns in UPI | — | Feeds Consort's roles and GloriArp's loop |
 | PitchFold | Folds pitches into a pitch-class set | Owning the PCS logic as a live effect | Its set picker becomes the shared PCS ring |
-| Practice | Play along or trade phrases | From MIDIcurator: fewer- and more-notes versions of a part | — |
+| Practice | Play along or trade phrases | From MIDIcurator: fewer- and more-notes versions of a part | Its partner's notes go to Menagerie or Vane; its own sound a fallback |
 | Workspace | Modules on one bus, to try combinations | — | Overlaps Continue with… (decision 7); the only browser home of GloriArp and RND Companion |
 
 ### Pieces that listen, learn and keep
