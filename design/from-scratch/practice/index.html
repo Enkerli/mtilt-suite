@@ -7,15 +7,22 @@
 <link rel="stylesheet" href="../../../packages/ui/fonts.css">
 <link rel="stylesheet" href="../../../packages/ui/tokens/tokens.css">
 <link rel="stylesheet" href="../shared/proto.css">
+<script type="module" src="../shared/audit.js"></script>
 <style>
   /* SPDX-License-Identifier: CC0-1.0 */
   /* Practice, rebuilt around the turn: a ring you can read across the room says whose turn it is and where in
      the bar you are, Start beside it; the line as a lane beside the ring; your surface under it; what you added,
      listed. Settings stay in closed sections. */
-  .pr { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); grid-template-areas: "turn" "you" "lane" "heard" "set"; }
-  @media (min-width: 900px) { .pr { grid-template-columns: minmax(17rem, 22rem) minmax(0, 1fr); grid-template-areas: "turn lane" "turn you" "set heard"; align-items: start; } }
-  .pr-turn { grid-area: turn; display: grid; gap: 10px; justify-items: center; text-align: center; }
-  .pr-lane { grid-area: lane; } .pr-you { grid-area: you; } .pr-heard { grid-area: heard; } .pr-set { grid-area: set; display: grid; gap: 8px; }
+  /* two columns that don't share row heights, so neither leaves a blank band under the other; on a phone they
+     stack in the same order as the page reads, for the eye and for Tab alike */
+  .pr { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); }
+  .pr-left, .pr-right { display: contents; }
+  @media (min-width: 900px) {
+    .pr { grid-template-columns: minmax(17rem, 22rem) minmax(0, 1fr); align-items: start; }
+    .pr-left, .pr-right { display: grid; gap: 12px; align-content: start; min-width: 0; }
+  }
+  .pr-turn { display: grid; gap: 10px; justify-items: center; text-align: center; }
+  .pr-set { display: grid; gap: 8px; }
 
   .ring { position: relative; width: min(100%, 300px); aspect-ratio: 1; }
   .ring svg { width: 100%; height: 100%; display: block; }
@@ -31,19 +38,20 @@
   .legend span.dash::before { background: repeating-linear-gradient(90deg, var(--c) 0 4px, transparent 4px 6px); }
   .tempo { display: inline-flex; align-items: center; gap: 4px; }
   .tempo { background: var(--es-bg-sunken); border-radius: 999px; padding: 3px; border: 1px solid var(--es-border-soft); }
-  .fs .tempo input { width: 4rem; text-align: center; border: 0; background: transparent; font: 600 18px var(--es-font-mono); }
+  .tempo input { width: 4rem; text-align: center; border: 0; background: transparent; font: 600 18px var(--es-font-mono); min-height: var(--ctl-h); color: var(--es-fg); }
   .tempo .note { padding-right: 10px; }
-  .fs .pr-start { min-width: 11rem; min-height: 56px; font-size: 18px; }
+  .pr-start { min-width: 11rem; }
 
   .pr-lane canvas { display: block; width: 100%; height: clamp(160px, 26vh, 240px); }
   .pr-you { --rb-h: clamp(300px, 44vh, 420px); }
   .pr-lane .well { padding: 6px; }
-  .pr-heard .list button { grid-template-columns: 1fr auto; }
+  .pr-heard .item { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 12px; align-items: center; padding: 6px 10px; min-height: 48px; border-bottom: 1px solid var(--es-border-soft); }
   .pr-heard .acts { display: flex; gap: 4px; }
 </style>
 </head>
 <body>
 <div class="fs pr">
+  <div class="pr-left">
   <section class="card pr-turn" aria-labelledby="h-turn">
     <h2 id="h-turn" class="sr-only">The turn</h2>
     <div class="ring">
@@ -55,35 +63,18 @@
       </div>
     </div>
     <div class="legend" id="pr-legend"></div>
-    <button type="button" id="pr-start" class="primary pr-start">▶ Start</button>
+    <button type="button" id="pr-start" class="btn primary huge pr-start">▶ Start</button>
     <div class="row" style="justify-content:center">
       <div class="tempo" role="group" aria-label="Tempo">
-        <button type="button" id="pr-slower" class="round quiet" aria-label="Slower">−</button>
+        <button type="button" id="pr-slower" class="btn icon quiet" aria-label="Slower">−</button>
         <label class="sr-only" for="pr-bpm">Beats per minute</label>
         <input type="number" id="pr-bpm" min="40" max="200" value="92" inputmode="numeric">
-        <button type="button" id="pr-faster" class="round quiet" aria-label="Faster">+</button>
+        <button type="button" id="pr-faster" class="btn icon quiet" aria-label="Faster">+</button>
         <span class="note">BPM</span>
       </div>
       <label class="labelled"><input type="checkbox" id="pr-count" checked> Count in</label>
     </div>
   </section>
-
-  <section class="card pr-lane" aria-labelledby="h-lane">
-    <header><h2 id="h-lane">The line</h2><span class="note" id="pr-line-name"></span></header>
-    <div class="well"><canvas id="pr-canvas" role="img" aria-label="The line and your notes over the loop"></canvas></div>
-    <p class="note" style="margin-top:6px">Nothing is scored. Notes you play are kept as you played them, between the lines too.</p>
-  </section>
-
-  <section class="card pr-you" aria-labelledby="h-you">
-    <header><h2 id="h-you">Your part</h2><span class="note">Swoop's ribbons, following the chords. Tab to one and hold Space, or touch it.</span></header>
-    <div id="pr-surface"></div>
-  </section>
-
-  <section class="card pr-heard" aria-labelledby="h-heard">
-    <header><h2 id="h-heard">Heard from you</h2><button type="button" id="pr-keep-all" disabled>Keep all</button></header>
-    <ul class="list" id="pr-heard"><li class="note" style="padding:6px 10px">What you play appears here, by bar and beat, after each time round.</li></ul>
-  </section>
-
   <div class="pr-set">
     <details class="sect"><summary>The line and the chords</summary><div>
       <label class="labelled">Start from <select id="pr-starter"></select></label>
@@ -97,6 +88,25 @@
       <label class="labelled"><input type="checkbox" id="pr-announce" checked> Screen readers announce each turn</label>
       <label class="labelled"><input type="checkbox" id="pr-speak"> The computer says each turn aloud</label>
     </div></details>
+  </div>
+  </div>
+
+  <div class="pr-right">
+  <section class="card pr-lane" aria-labelledby="h-lane">
+    <header><h2 id="h-lane">The line</h2><span class="note" id="pr-line-name"></span></header>
+    <div class="well"><canvas id="pr-canvas" role="img" aria-label="The line and your notes over the loop"></canvas></div>
+    <p class="note" style="margin-top:6px">Nothing is scored. Notes you play are kept as you played them, between the lines too.</p>
+  </section>
+
+  <section class="card pr-you" aria-labelledby="h-you">
+    <header><h2 id="h-you">Your part</h2><span class="note">Ribbons that follow the chords. Tab to one and hold Space, or touch it.</span></header>
+    <div id="pr-surface"></div>
+  </section>
+
+  <section class="card pr-heard" aria-labelledby="h-heard">
+    <header><h2 id="h-heard">Heard from you</h2><button type="button" class="btn" id="pr-keep-all" disabled>Keep all</button></header>
+    <ul class="list" id="pr-heard"><li class="note" style="padding:6px 10px">What you play appears here, by bar and beat, after each time round.</li></ul>
+  </section>
   </div>
 </div>
 <script type="module" src="./practice.js"></script>

@@ -219,7 +219,7 @@ function endPass() {
 let heard = [];
 function listHeard(ns, when) {
   heard = ns.map((n) => ({ ...n }));
-  $("pr-heard").innerHTML = heard.map((n, i) => `<li><div class="item"><span><b>${pitchWords(n.pitch)}</b> on ${placeOf(n.start, BPB())}</span><span class="acts"><button type="button" data-i="${i}" data-act="keep">Keep</button>${mode === "along" ? `<button type="button" data-i="${i}" data-act="add">Add to line</button>` : ""}</span></div></li>`).join("") || `<li class="note" style="padding:6px 10px">Nothing played ${when}.</li>`;
+  $("pr-heard").innerHTML = heard.map((n, i) => `<li><div class="item"><span><b>${pitchWords(n.pitch)}</b> on ${placeOf(n.start, BPB())}</span><span class="acts"><button type="button" class="btn" data-i="${i}" data-act="keep">Keep</button>${mode === "along" ? `<button type="button" class="btn" data-i="${i}" data-act="add">Add to line</button>` : ""}</span></div></li>`).join("") || `<li class="note" style="padding:6px 10px">Nothing played ${when}.</li>`;
   $("pr-keep-all").disabled = !heard.length;
 }
 $("pr-heard").addEventListener("click", (e) => {
@@ -235,7 +235,7 @@ $("pr-heard").addEventListener("click", (e) => {
 });
 $("pr-keep-all").onclick = () => frame.confirm(`Kept ${heard.length} notes as a take · in this browser · MIDI with bends (prototype: nothing is saved).`, [{ label: "Open in Take Player", run: () => frame.say("Prototype: the Take Player would open on it.") }]);
 
-// Swoop's four ribbons, following the chords: guide tones, chord tones, the chord's scale, the next chord's tones
+// Four ribbons, following the chords (the lanes Swoop offers): guide tones, chord tones, the chord's scale, the next chord's tones
 let chordShown = "";
 const stab = [100, 80, 30, 80];
 const setOf = (root, pcs) => makeSet(root, pcs.map((p) => (p - root + 12) % 12));
@@ -244,11 +244,11 @@ function ribbonsFor(span) {
   const i = Math.max(0, line.chords.indexOf(span)), nextSpan = line.chords[(i + 1) % Math.max(1, line.chords.length)];
   const n = parseChord(nextSpan?.name) ?? c;
   const third = c.tones.find((t) => [3, 4].includes((t - c.root + 12) % 12)), seventh = c.tones.find((t) => [10, 11, 9].includes((t - c.root + 12) % 12));
-  const guides = [third, seventh].filter((t) => t != null);
+  const guides = [third, seventh].filter((t) => t != null), gpc = guides.map((t) => ((t % 12) + 12) % 12);
   return [
     { name: "Guides", tag: c.name, set: setOf(c.root, guides.length ? guides : [c.root]), low: 55, high: 79, stability: stab[0] },
-    { name: "Chord", tag: c.name, set: setOf(c.root, c.tones), low: 55, high: 79, stability: stab[1] },
-    { name: "Scale", tag: c.name, set: setOf(c.root, chordScale(c)), low: 55, high: 79, stability: stab[2] },
+    { name: "Chord", tag: c.name, set: setOf(c.root, c.tones), low: 55, high: 79, stability: stab[1], guides: gpc },
+    { name: "Scale", tag: c.name, set: setOf(c.root, chordScale(c)), low: 55, high: 79, stability: stab[2], guides: gpc },
     { name: `→ ${n.name}`, tag: "next", set: setOf(n.root, n.tones), low: 55, high: 79, stability: stab[3] },
   ];
 }
