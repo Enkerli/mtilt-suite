@@ -69,10 +69,12 @@ const MANIFEST = [
   // build.mjs writes one self-contained index.html; it is rebuilt here so the site never serves a stale copy.
   { slug: "breath-router",    title: "Breath Router",        kind: "built-file",  script: join(ROOT, "examples", "breath-router", "build.mjs"),
     file: join(ROOT, "examples", "breath-router", "index.html") },
-  // Practise: the practice partner (docs/PRACTICE.md), the same page its plugin embeds (plugins/practise-dpf).
+  // Practice: the practice partner (docs/PRACTICE.md), the same page its plugin embeds (plugins/practice-dpf).
   // build.mjs writes one self-contained dist/index.html (the panel, the player's styles and MIDI reader, Web MIDI).
-  { slug: "practise",         title: "Practise",             kind: "built-file",  script: join(ROOT, "apps", "practise", "build.mjs"),
-    file: join(ROOT, "apps", "practise", "dist", "index.html") },
+  { slug: "practice",         title: "Practice",             kind: "built-file",  script: join(ROOT, "apps", "practice", "build.mjs"),
+    file: join(ROOT, "apps", "practice", "dist", "index.html") },
+  // Its address until 2026-12-27 (spelled "practise"): a page that sends on to apps/practice/, keeping any #handoff.
+  { slug: "practise",         title: "Practice (old address)", kind: "redirect", to: "../practice/" },
   // Fieldwork, Menagerie and Trace: plain ES-module pages that import the packages by relative path (the plugins
   // bundle the same page). "bundle" runs esbuild on each entry (the page, its AudioWorklet, its Worker) into the
   // app's folder, keeping file names so `new URL("./worklet.js", import.meta.url)` still finds them, and copies
@@ -89,6 +91,18 @@ const MANIFEST = [
   { slug: "write-a-role",     title: "Write a role",         kind: "bundle", dir: join(ROOT, "apps", "write-a-role"),
     entries: ["app.js"] },
 ];
+
+/** An old address's page: sends on to `to` (relative), keeping ?query and #hash; a link if scripts are off. */
+function redirectPage(to, title = "Moved") {
+  const href = JSON.stringify(to);
+  return `<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>${title}</title>
+<meta http-equiv="refresh" content="0; url=${to}">
+<link rel="canonical" href="${to}">
+<script>location.replace(${href} + location.search + location.hash);</script>
+</head><body><p>This page has moved: <a href="${to}">${to}</a>.</p></body></html>
+`;
+}
 
 // Per-machine source overrides for the external apps.
 let overrides = {};
@@ -159,6 +173,12 @@ function build(app) {
         mkdirSync(dirname(to), { recursive: true });
         copyFileSync(join(ROOT, rel), to);
       }
+      break;
+    }
+    case "redirect": { // an old address: a tiny page that sends on, keeping the query and the hash
+      rmSync(dest, { recursive: true, force: true });
+      mkdirSync(dest, { recursive: true });
+      writeFileSync(join(dest, "index.html"), redirectPage(app.to, app.title));
       break;
     }
     default:

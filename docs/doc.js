@@ -24,15 +24,18 @@ var PAGES = {
   "mtilt-model":     "The MTILT Model: a Plan",
   "arranging-examples": "Arrangements from Lead Sheets",
   "harmonize":       "Chords for a Melody",
-  "practise":        "Practise: a Practice Partner",
+  "practice":        "Practice: a Practice Partner",
   "small-local-model": "A Small Local Model for the Suite",
   "twirl-guide":     "Twirl — Guide",
   "twirl-guide-fr":  "Twirl — Guide (français)"
 };
 // A page in another language than English (its site.md marker says lang=…)
 var LANGS = { "twirl-guide-fr": "fr" };
+// Old page ids that still open the page they became (practise: Practice's page until 2026-12-27).
+var ALIASES = { "practise": "practice" };
 var prose = document.getElementById("prose");
 var p = new URLSearchParams(location.search).get("p") || "the-story";
+if (ALIASES.hasOwnProperty(p)) p = ALIASES[p];
 if (!PAGES.hasOwnProperty(p)) p = "the-story";
 document.documentElement.lang = LANGS[p] || "en";
 

@@ -48,7 +48,7 @@ not exist. *Notes* says anything unusual.
 | **Trace** (unquantized pitch tracking) | ✓ `apps/trace` | ✓ | ✓ | ✓ | ✓ | – | `trace`: a file to a curve, `voices` (ensembles and their chords), `train`, `learn`, `bench` | DPF. An effect (`aufx`) that records its track on request; keeps a line as a take for the Take Player; sends MPE to Menagerie, Vane or Clair |
 | **Excerpts** | ✓ `excerpts/` | – | – | – | – | – | `tools/player-kit` | Pages, one per excerpt |
 | **Serpe** (rhythm) | ✓ `apps/serpe` | ✓ | ✓ | ✓ | ✓ | Pattern (UPI), Pattern Transforms, Pattern Player, Rhythm Analysis | `msuite upi`, `msuite pattern` | |
-| **Practise** (a practice partner) | ✓ `apps/practise` (Web MIDI in Brave, Chrome, Edge) | ✓ | ✓ | ✓ | ✓ (CLAP, VST3, app) | – | – | DPF, CC0. Began inside the Take Player (2026-12-24). An instrument (`aumu`) that hears MIDI; its sound is the page's own for now |
+| **Practice** (a practice partner) | ✓ `apps/practice` (Web MIDI in Brave, Chrome, Edge) | ✓ | ✓ | ✓ | ✓ (CLAP, VST3, app) | – | – | DPF, CC0. Began inside the Take Player (2026-12-24). An instrument (`aumu`) that hears MIDI; its sound is the page's own for now |
 | **GloriArp** (grooves) | – (the plugin's page) | ✓ | ✓ | ✓ | ✓ | GloriArp | `msuite accompany`, `msuite style`, `msuite drums` | DPF |
 | **ProgGenie** (Progression Studio) | ✓ `apps/proggenie` | ✓ | ✓ | ✓ | ✓ | Progression | `msuite generate`, `msuite smf` | |
 | **Consort** (arranging) | ✓ `apps/arranger` | ✓ | ✓ | ✓ | ✓ | – | `msuite arrange`, `melody`, `counter`, `chords` | DPF |

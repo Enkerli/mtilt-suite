@@ -1,9 +1,9 @@
-# Practise: a practice partner
+# Practice: a practice partner
 
-Practise (a working name) is a piece of the MTILT Suite of its own: a musicker plays a line, a bass line, a
+Practice (a working name) is a piece of the MTILT Suite of its own: a musicker plays a line, a bass line, a
 comping pattern or a groove shown on a grid, at a tempo they set, and can exchange phrases with a partner that
 answers what they play. It runs as a plugin (CLAP, VST3, AU, LV2), an app on the Mac, Windows and Linux, an
-iPad app with its AUv3, and a page in a browser ([apps/practise](https://github.com/Enkerli/mtilt-suite/blob/main/apps/practise), on the site). Dedicated to
+iPad app with its AUv3, and a page in a browser ([apps/practice](https://github.com/Enkerli/mtilt-suite/blob/main/apps/practice), on the site). Dedicated to
 the public domain (CC0 1.0).
 
 It began as a panel inside the Take Player and became a piece of its own on 2026-12-24: hidden behind a button
@@ -125,10 +125,10 @@ local model the same way.
 
 ## Where the notes come from
 
-- The plugin and the app: every note and breath controller (CC2) coming into Practise
-  (plugins/practise-dpf/core/HeardNotes.hpp, copied on the audio thread, stamped on the wall clock, sent to
-  the page as `practiseHeard`). MIDI still passes through untouched.
-- A browser (apps/practise): Web MIDI where the browser has it (Brave, Chrome, Edge).
+- The plugin and the app: every note and breath controller (CC2) coming into Practice
+  (plugins/practice-dpf/core/HeardNotes.hpp, copied on the audio thread, stamped on the wall clock, sent to
+  the page as `practiceHeard`). MIDI still passes through untouched.
+- A browser (apps/practice): Web MIDI where the browser has it (Brave, Chrome, Edge).
 - Listening is through MIDI. The computer keyboard (A to K, W E T Y U for the black keys, Z and X for
   octaves, Shift for an accent) is heard only with *Computer keyboard too* ticked, for trying it without
   an instrument.
@@ -147,7 +147,7 @@ The roll is always there. Two more views can be shown under it, each with its ow
   comes. Playing, the note due now is lit, the next one ringed with a dashed line, and what you're holding
   gets a dot in your colour. *With each chord's scale* (on by default) lights the scale of the chord
   sounding now, its root in another colour, as Exquis shows its scale; the line's notes are then outlined.
-  Tap a cell to hear it. Practise's page carries player.js for it, in every form. The player's own grid, upright, uses the same Exquis and square shapes.
+  Tap a cell to hear it. Practice's page carries player.js for it, in every form. The player's own grid, upright, uses the same Exquis and square shapes.
 - **On a Grand Staff**: treble and bass staves joined by a brace, with clefs, time signature, noteheads
   and accidentals drawn from Bravura's outlines (Steinberg, SIL Open Font License; the paths are in
   `docs/excerpts/staff-glyphs.mjs`, the licence beside them), so it looks the same everywhere. Notes from
@@ -164,11 +164,11 @@ The roll is always there. Two more views can be shown under it, each with its ow
 |---|---|
 | `docs/excerpts/practice.mjs` | the pure part: chords and scales, charts, calls, guides, marks, hearings, the hint, the line following, the reply, the taught feel, the MIDI file |
 | `docs/excerpts/practice-panel.mjs` | the panel: controls, clock, sound, grid, input |
-| `apps/practise/` | the page around the panel, the same in a browser (`app.js`) and in the plugin: a MIDI file or a take to start from; `build.mjs` makes it one file |
-| `plugins/practise-dpf/` | the plugin and the apps ([its README](https://github.com/Enkerli/mtilt-suite/blob/main/plugins/practise-dpf/README.md)): `core/PractiseCore.hpp` (the session, the library, the takes folders), `core/HeardNotes.hpp` (notes and breath in) |
-| `plugins/practise-dpf/page/main.mjs` | the shell for the page: your takes, the dialogs, the models, the band, keeping a practice as a take |
-| `plugins/practise-dpf/page/practice-model.mjs` | replies and gap fills from a score-line model |
-| `plugins/practise-dpf/page/practice-band.mjs` | the band under the relay |
+| `apps/practice/` | the page around the panel, the same in a browser (`app.js`) and in the plugin: a MIDI file or a take to start from; `build.mjs` makes it one file |
+| `plugins/practice-dpf/` | the plugin and the apps ([its README](https://github.com/Enkerli/mtilt-suite/blob/main/plugins/practice-dpf/README.md)): `core/PracticeCore.hpp` (the session, the library, the takes folders), `core/HeardNotes.hpp` (notes and breath in) |
+| `plugins/practice-dpf/page/main.mjs` | the shell for the page: your takes, the dialogs, the models, the band, keeping a practice as a take |
+| `plugins/practice-dpf/page/practice-model.mjs` | replies and gap fills from a score-line model |
+| `plugins/practice-dpf/page/practice-band.mjs` | the band under the relay |
 
 ## Not done yet, said plainly
 
@@ -182,16 +182,16 @@ The roll is always there. Two more views can be shown under it, each with its ow
 - **From Motifs Relay, not brought in**: its composed examples and MP3, the separate four-panel view
   (the grid shows the relay in four bands instead), browser storage of the feel beside the vocabulary,
   and its Workspace bus. The band plays bar 4 at its default Funk feel, energy and Follow; no controls
-  for them in Practise yet, and no band under the exchange itself.
+  for them in Practice yet, and no band under the exchange itself.
 - **From Motifs Exchange, not brought in**: the backing trio, the pads, MIDI import of a call as such (a MIDI
   file or a take can be the line), the exchanges archive as JSON, turning a take into a Motifs
   Band profile (the band's own *Teach the band* takes a kept practice's MIDI), and the Workspace
-  SuiteBus link (Practise hears notes through its host instead). Its local Motifs model isn't
+  SuiteBus link (Practice hears notes through its host instead). Its local Motifs model isn't
   here: GloriArp's score-line model takes that place, when one is in the library.
 - The host's tempo isn't followed: the practice has its own tempo slider.
 - In a browser, there is no library: a take comes in as its MIDI file, and the score-line models aren't
   offered (the chord scale answers).
 - The settings, the taught feel and a kept vocabulary are the plugin's state, so a project opens on its own
   practice; a new project starts from this computer's last practice.
-- To try it in a browser, open it on the site (apps/practise/), or build it (`node apps/practise/build.mjs`)
-  and open `apps/practise/dist/index.html`.
+- To try it in a browser, open it on the site (apps/practice/), or build it (`node apps/practice/build.mjs`)
+  and open `apps/practice/dist/index.html`.
