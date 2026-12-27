@@ -1,9 +1,9 @@
-# Practise: a practice partner
+# Practice: a practice partner
 
-Practise (a working name) is a piece of the MTILT Suite of its own: a musicker plays a line, a bass line, a
+Practice (spelled "Practise" until 27 December 2026: the piece's name is the noun) is a piece of the MTILT Suite of its own: a musicker plays a line, a bass line, a
 comping pattern or a groove shown on a grid, at a tempo they set, and can exchange phrases with a partner that
 answers what they play. It runs as a plugin (CLAP, VST3, AU, LV2), an app on the Mac, Windows and Linux, an
-iPad app with its AUv3, and a page in a browser ([apps/practise](../apps/practise), on the site). Dedicated to
+iPad app with its AUv3, and a page in a browser ([apps/practice](../apps/practice), on the site). Dedicated to
 the public domain (CC0 1.0).
 
 It began as a panel inside the Take Player and became a piece of its own on 2026-12-24: hidden behind a button
@@ -12,6 +12,70 @@ Motifs Exchange 0.4 (Alex's browser practice companion, CC0) was brought in: its
 colours, hearings, guides, taught feel, charts and rhythms, and breath capture. Then, from Motifs Relay 0.5
 (built on Exchange, also CC0): passing a bar round the band, what should stay, borrowed endings and a
 vocabulary of remembered takes. Replies and gap fills can come from GloriArp's score-line model.
+
+## On screen (since 27 December 2026)
+
+Practice sits in the suite's plugin frame (`packages/ui/components/plugin-frame.js`, docs/UX_MODEL.md), the
+same on the site, in the plugin and in the apps. It is a *study* piece, with a violet accent.
+
+- **The head** names what is open: the line (a starter, a take or file, the call you wrote), its bars, the
+  tempo and the way of playing, with a dot once the line has changed since it was chosen. *Continue with…*
+  offers the practice (the line, what you played and the replies) to Menagerie as MIDI: a new tab on the
+  site, a `.mid` file in the plugin.
+- **The status row** says only what the page can observe. On the site: *Input · Web MIDI (the port) or
+  Computer keys*, *Output · This browser*, *Clock · Own tempo · 84 BPM*. In the plugin and the apps:
+  *Input · Host MIDI* (and *notes seen* once some come), *Output · Local preview · this window, not the
+  host*, *Clock · Own tempo, not the host's*. Before Start the plugin also says it plainly, beside Start:
+  *Local preview · own tempo*. The sound is the page's own, not the host track's (see What isn't done).
+- **Two big choices first**: *Play along* or *Trade phrases*. What belongs to the other way is out of
+  sight: the trading controls (phrase length, *I'll start*, *Keep trading*, *Reply with*, *Echo* to
+  *Wander*) only when trading; *Hear the line as I play* and *Let the line follow my changes* only when
+  playing along. They sit in their own section, *Trading settings* or *Play-along settings*, open to begin
+  with.
+- **Settings in collapsible sections** (since 27 December 2026): every group of settings is a section that
+  opens and closes from its heading (a `<details>` and its `<summary>`: Enter or Space from the keyboard),
+  never tabs and never always open: the way of playing's settings, *Guides*, *Also show the line*, *Teach
+  this feel*, *Pass it round the band*, and *Timing, sound and turns*. Each stays open or closed as the
+  musicker left it, with the other settings.
+- **Start from** holds the starters, *Open a MIDI file…*, *Choose one of your takes…* (in the plugin and
+  the apps) and *Write a call*, together. An imported take is moved through with **From bar** (since 27
+  December 2026), a number field: type any bar of the take (bounded by its bar count, *of 12*) and the line
+  is up to four bars from there (*bars 6–9 make the line*; fewer near the end, so no empty bars). It takes
+  effect on Enter or on leaving the field, not at each digit. *‹ Earlier bars* and *Later bars ›* step four
+  bars and change the same field; *Hear these bars* plays them, and the roll shows them before Start. A line
+  received from another piece offers *Choose other bars*, which goes to the field.
+- **The turn, always in view**: beside Start (44 px), a sticky bar under the frame's head says what is
+  happening in words: *Count in · 3*, *Listen · 2 bars left*, *Your turn · bar 1 of 2*, *Reply · 1 bar
+  left*, *Play along · bar 2 of 4*, then *Stopped*. A dot pulses on each beat, ringed on the bar's first
+  (it changes without motion when the system asks for reduced motion).
+- **Turns said aloud** (since 27 December 2026): the computer's voice says *Count in*, *Listen*, *Your
+  turn*, *Reply*, *Play along* and *Stopped*, once per phase, never each bar, over the music. It is on by
+  default, from the switch *Say each turn aloud* beside Start. *Announce each turn to a screen reader* (under
+  *Timing, sound and turns*) sends the same words, with the bar, to a screen reader; both are switches, and
+  the note under them says what each does. Where the window has no voice (a plugin window without speech, a
+  browser without `speechSynthesis`, or a voice that fails), a turn meant to be said aloud goes to the screen
+  reader instead, and the note says so. A musicker who turns the voice off keeps it off; settings kept before
+  then, where off was only the default, turn it on.
+- **The computer keyboard is offered before Start** while no instrument has sent a note: *Play with the
+  computer keyboard* turns it on and shows the keys (A to K, W E T Y U for the black keys, Z and X for the
+  octave, Shift to accent).
+- **My additions**, in both ways of playing: after each time round (along), or after each of your turns
+  when trading phrases (since 27 December 2026), each note of your own is listed by pitch, bar and beat
+  (*D5 · beat 4 of bar 1*) with *Listen* and *Add to line*. Trading, a note of your own is one that isn't in
+  the line's phrase (the line, not the call just heard, which may be a reply), and adding it changes the line
+  while the trading goes on. The arrow keys move between rows, and the row in focus is ringed on the roll.
+  *Add them all to the line*, *Undo the last change to the line* and *Back to the starting line* sit with the
+  list. Tapping a ◆ on the roll still adds it, and the list follows. *Use my take* and *Trade from the reply*
+  make a new line, so the list starts afresh.
+- **Received from another piece**: a MIDI line handed on with *Continue with…* (from Trace, for example)
+  opens as the line, with *From Trace: sax line · 4 bars at 120 BPM* above the panel and *Start* and
+  *Choose other bars*. Anything else (a Fieldwork study, a Menagerie sound) is named, with the piece that
+  reads it, and changes nothing.
+- Messages (what was kept, what changed in the line) appear in the frame's foot, once.
+
+The page's address is `apps/practice/`. The old `apps/practise/` address and `doc.html?p=practise` are gone (Alex,
+2026-12-27). The plugin's identity (CLAP `com.enkerli.practise`, bundle id, LV2 URI, library app id) keeps the old
+spelling so that saved projects and kept takes still open; only the names you see say Practice.
 
 ## Why it looks the way it does
 
@@ -23,8 +87,8 @@ musicker and the model.
 So:
 
 - **Nothing is scored.** No points, streaks, percentages or red notes. A note of one's own is marked
-  with a ◆ in a neutral colour and can be kept in the line with a tap (or *Keep my own notes from the
-  last pass*, from the keyboard). A note of the line left unplayed is "open": there whenever it's wanted.
+  with a ◆ in a neutral colour and listed under *My additions*, where each can be heard and added to the
+  line by itself, from the keyboard (or with a tap on the roll). A note of the line left unplayed is "open": there whenever it's wanted.
 - **One quiet hint at most**, and only for something that keeps happening: the same note arriving early
   (or late), the same way, in two of the last three passes. Leaning both ways is feel, and says nothing.
   The hint names the place in plain words and offers keeping it as an option. With *Snap to the beat* on,
@@ -37,16 +101,16 @@ So:
 ## How it plays
 
 - **Start from** one of your takes (*Choose one of your takes…*, in the plugin and the app: any piece's take
-  with notes, a GloriArp take or a line from the library) or a MIDI file (*Open a MIDI file…*): its first
-  four bars, the first part, its chords from markers, the chord channel or the notes, as the chord lane reads
-  them. Or one of four starters (a melody
+  with notes, a GloriArp take or a line from the library) or a MIDI file (*Open a MIDI file…*): up to
+  four bars from the bar in *From bar* (the first, to begin with), the first part, its chords from markers,
+  the chord channel or the notes, as the chord lane reads them. Or one of four starters (a melody
   over C Am F G, a bass line over Dm7 G7 Cmaj7, comping on the off-beats, a groove), or **a call you
   write**: a chart of one to four bars (`Dm7 | G7 | Cmaj7 | A7`, `Dm7 G7 | Cmaj7`) for melody, bass,
   comping or drums, plain or on a Serpe rhythm (`E(3,8)`, `10010010`, `tresillo`, read by `@enkerli/upi`).
-- **Along with the line**: one bar of count-in, then the line loops; *Hear the line as I play* and *Click*
+- **Play along**: one bar of count-in, then the line loops; *Hear the line as I play* and *Click*
   each toggle. After each pass, what was played sits on the grid beside the line, and the line can follow
   (above).
-- **Exchange phrases**, Motifs Exchange's conversation: a bar's count-in, **the call**, **your turn**, then
+- **Trade phrases**, Motifs Exchange's conversation: a bar's count-in, **the call**, **your turn**, then
   **the reply**. *I'll start* goes from the count straight to your turn. *Keep trading* makes the reply the
   next call, heard once, as the reply. **Silence ends the exchange**, and nothing from that turn is kept.
   The phrase is the whole line, or its first bar or two. One control, from *Echo* to *Wander*, says how
@@ -75,7 +139,7 @@ So:
 - **Teach this feel**, a separate, deliberate choice: from the last take, running averages of where each
   attack sits against its step, how hard and how long, per role and place in the bar, per subdivision
   (drums per kit piece). Never pitches, never the chart. Replies lean toward it, and the beat can use it.
-  It is Motifs Exchange's own format (`motifs-exchange-1`): *Save the feel…* and *Open a feel…* move it
+  It is Motifs Exchange's own format (`motifs-exchange-1`): *Export the feel…* and *Open a feel…* move it
   between the two, and between days. Kept in the page's storage until forgotten.
 - **Keep this practice as a take**: one MIDI file with three parts (the line or the calls, you with your
   breath, the replies) and the chords as markers, brought into the library like any take: private
@@ -106,7 +170,7 @@ note sits above the chord's root (drums: a degree from the kit piece).
   chord. The melody stays the relay's own. Off, bar 4 is Relay's own fixed ensemble.
 - **A vocabulary**: *Remember this take* keeps a named bar (up to 48), with its chords, the kept note
   and its breath. **Borrow an ending** gives bar 4 the second half of the most similar other take
-  (loudness by sixteenth, then contour). *Save the vocabulary…* and *Open a vocabulary…* use Relay's
+  (loudness by sixteenth, then contour). *Export the vocabulary…* and *Open a vocabulary…* use Relay's
   own format (`motifs-relay/1`), so the two share it; opening merges, checks every phrase first and skips
   ones already there. It lasts until the page closes unless *Keep my vocabulary on this computer* is on
   (it can hold your notes and breath).
@@ -125,17 +189,18 @@ local model the same way.
 
 ## Where the notes come from
 
-- The plugin and the app: every note and breath controller (CC2) coming into Practise
-  (plugins/practise-dpf/core/HeardNotes.hpp, copied on the audio thread, stamped on the wall clock, sent to
-  the page as `practiseHeard`). MIDI still passes through untouched.
-- A browser (apps/practise): Web MIDI where the browser has it (Brave, Chrome, Edge).
+- The plugin and the app: every note and breath controller (CC2) coming into Practice
+  (plugins/practice-dpf/core/HeardNotes.hpp, copied on the audio thread, stamped on the wall clock, sent to
+  the page as `practiceHeard`). MIDI still passes through untouched.
+- A browser (apps/practice): Web MIDI where the browser has it (Brave, Chrome, Edge).
 - Listening is through MIDI. The computer keyboard (A to K, W E T Y U for the black keys, Z and X for
   octaves, Shift for an accent) is heard only with *Computer keyboard too* ticked, for trying it without
   an instrument.
 
 ## Seeing the line: the roll, the grid, the Grand Staff
 
-The roll is always there. Two more views can be shown under it, each with its own tick box:
+The roll is always there. Two more views can be shown under it, each with its own tick box (under *Also show
+the line*):
 
 - **On the grid**: the player's own grid view (player.js's isomorphic layouts: Exquis in thirds, the
   harmonic table, Wicki-Hayden, a square grid in fourths), so the line takes the shape it has under your
@@ -147,7 +212,7 @@ The roll is always there. Two more views can be shown under it, each with its ow
   comes. Playing, the note due now is lit, the next one ringed with a dashed line, and what you're holding
   gets a dot in your colour. *With each chord's scale* (on by default) lights the scale of the chord
   sounding now, its root in another colour, as Exquis shows its scale; the line's notes are then outlined.
-  Tap a cell to hear it. Practise's page carries player.js for it, in every form. The player's own grid, upright, uses the same Exquis and square shapes.
+  Tap a cell to hear it. Practice's page carries player.js for it, in every form. The player's own grid, upright, uses the same Exquis and square shapes.
 - **On a Grand Staff**: treble and bass staves joined by a brace, with clefs, time signature, noteheads
   and accidentals drawn from Bravura's outlines (Steinberg, SIL Open Font License; the paths are in
   `docs/excerpts/staff-glyphs.mjs`, the licence beside them), so it looks the same everywhere. Notes from
@@ -163,12 +228,12 @@ The roll is always there. Two more views can be shown under it, each with its ow
 | | |
 |---|---|
 | `docs/excerpts/practice.mjs` | the pure part: chords and scales, charts, calls, guides, marks, hearings, the hint, the line following, the reply, the taught feel, the MIDI file |
-| `docs/excerpts/practice-panel.mjs` | the panel: controls, clock, sound, grid, input |
-| `apps/practise/` | the page around the panel, the same in a browser (`app.js`) and in the plugin: a MIDI file or a take to start from; `build.mjs` makes it one file |
-| `plugins/practise-dpf/` | the plugin and the apps ([its README](../plugins/practise-dpf/README.md)): `core/PractiseCore.hpp` (the session, the library, the takes folders), `core/HeardNotes.hpp` (notes and breath in) |
-| `plugins/practise-dpf/page/main.mjs` | the shell for the page: your takes, the dialogs, the models, the band, keeping a practice as a take |
-| `plugins/practise-dpf/page/practice-model.mjs` | replies and gap fills from a score-line model |
-| `plugins/practise-dpf/page/practice-band.mjs` | the band under the relay |
+| `docs/excerpts/practice-panel.mjs` | the panel: the two choices, Start from, the turn beside Start, my additions, clock, sound, grid, input |
+| `apps/practice/` | the page around the panel, the same in a browser (`app.js`) and in the plugin: the plugin frame, its status row and Continue with…, a MIDI file or a take to start from, a line received from another piece; `build.mjs` makes it one file |
+| `plugins/practice-dpf/` | the plugin and the apps ([its README](../plugins/practice-dpf/README.md)): `core/PracticeCore.hpp` (the session, the library, the takes folders), `core/HeardNotes.hpp` (notes and breath in) |
+| `plugins/practice-dpf/page/main.mjs` | the shell for the page: your takes, the dialogs, the models, the band, keeping a practice as a take |
+| `plugins/practice-dpf/page/practice-model.mjs` | replies and gap fills from a score-line model |
+| `plugins/practice-dpf/page/practice-band.mjs` | the band under the relay |
 
 ## Not done yet, said plainly
 
@@ -182,16 +247,22 @@ The roll is always there. Two more views can be shown under it, each with its ow
 - **From Motifs Relay, not brought in**: its composed examples and MP3, the separate four-panel view
   (the grid shows the relay in four bands instead), browser storage of the feel beside the vocabulary,
   and its Workspace bus. The band plays bar 4 at its default Funk feel, energy and Follow; no controls
-  for them in Practise yet, and no band under the exchange itself.
+  for them in Practice yet, and no band under the exchange itself.
 - **From Motifs Exchange, not brought in**: the backing trio, the pads, MIDI import of a call as such (a MIDI
   file or a take can be the line), the exchanges archive as JSON, turning a take into a Motifs
   Band profile (the band's own *Teach the band* takes a kept practice's MIDI), and the Workspace
-  SuiteBus link (Practise hears notes through its host instead). Its local Motifs model isn't
+  SuiteBus link (Practice hears notes through its host instead). Its local Motifs model isn't
   here: GloriArp's score-line model takes that place, when one is in the library.
 - The host's tempo isn't followed: the practice has its own tempo slider.
 - In a browser, there is no library: a take comes in as its MIDI file, and the score-line models aren't
   offered (the chord scale answers).
 - The settings, the taught feel and a kept vocabulary are the plugin's state, so a project opens on its own
   practice; a new project starts from this computer's last practice.
-- To try it in a browser, open it on the site (apps/practise/), or build it (`node apps/practise/build.mjs`)
-  and open `apps/practise/dist/index.html`.
+- Not yet tried in a browser or a host since the frame and the turn indicator (27 December 2026): only in
+  tests (vitest with jsdom) and a headless load of both built pages. The same goes for the spoken turns,
+  the From bar field, My additions while trading and the collapsible sections (also 27 December).
+- **Whether each plugin window has a voice is unchecked**: the tests use a pretend `speechSynthesis`. A
+  window without one (a web view built without speech, or with no voices installed) falls back to the screen
+  reader, as described above, but which of the Mac, iPad, Windows and Linux web views speak is not known.
+- To try it in a browser, open it on the site (apps/practice/), or build it (`node apps/practice/build.mjs`)
+  and open `apps/practice/dist/index.html`.

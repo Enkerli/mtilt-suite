@@ -179,7 +179,7 @@ ${dot(790, 316, 92, RAISED, ACCENT.expr, 30)}
 ${dot(788, 708, 30, INK)}
   </g>`),
 
-  // Menagerie (working name) — a menagerie: four tiles, four kinds of sound (sine, saw, square, a struck
+  // Menagerie — a menagerie: four tiles, four kinds of sound (sine, saw, square, a struck
   // decay), one in the accent. Alex picked B, *four tiles*, of three drafts (2026-12-23); A and C stay in tools/icon-drafts/.
   menagerie: tile(`
   <g stroke="${INK}" stroke-width="14">
@@ -192,23 +192,39 @@ ${dot(788, 708, 30, INK)}
   <path d="M 568 424 L 660 304 L 660 424 L 752 304" fill="none" stroke="${INK}" stroke-width="20" stroke-linecap="round" stroke-linejoin="round"/>
   <path d="M 272 720 L 272 600 L 364 600 L 364 720 L 456 720 L 456 600" fill="none" stroke="${INK}" stroke-width="20" stroke-linecap="round" stroke-linejoin="round"/>
   <path d="M 568 660 C 590 580 606 580 622 660 C 638 720 650 720 662 660 C 674 620 684 620 694 660 C 704 690 714 690 724 660 L 752 660" fill="none" stroke="${RAISED}" stroke-width="20" stroke-linecap="round"/>`),
-  // Trace (working name) — not snapped: the steps a quantizer would draw, faint, and the line as it was
+  // Trace — not snapped: the steps a quantizer would draw, faint, and the line as it was
   // really played weaving through them, the pen at its tip in the bend accent. Alex picked C of three (2026-12-23).
   trace: tile(`
   <path d="M 176 668 L 336 668 L 336 572 L 512 572 L 512 428 L 688 428 L 688 380 L 848 380" fill="none" stroke="#cfc7b8" stroke-width="18" stroke-linecap="round" stroke-linejoin="round"/>
   <path d="M 176 700 C 260 700 280 640 336 620 C 392 600 440 600 480 560 C 520 520 540 440 600 420 C 640 406 652 446 680 446 C 708 446 716 362 744 362 C 772 362 780 420 808 420 C 830 420 838 392 848 390" fill="none" stroke="${INK}" stroke-width="30" stroke-linecap="round" stroke-linejoin="round"/>
 ${dot(848, 390, 40, ACCENT.bend, INK, 16)}`),
 
-  // Practise (working name) — round and round: one turn yours (ink), one the partner's (the accent, the reply's
+  // Practice — round and round: one turn yours (ink), one the partner's (the accent, the reply's
   // purple in the panel), each ending where the other starts. Alex picked C of three drafts (2026-12-24); A and B
   // stay in tools/icon-drafts/.
-  practise: tile(`
+  practice: tile(`
   <path d="M 268 448 C 300 300 420 224 540 232 C 660 240 744 316 764 400" fill="none" stroke="${INK}" stroke-width="32" stroke-linecap="round"/>
   <polygon points="720,384 772,452 812,376" fill="${INK}"/>
   <path d="M 756 576 C 724 724 604 800 484 792 C 364 784 280 708 260 624" fill="none" stroke="${ACCENT.slide}" stroke-width="32" stroke-linecap="round"/>
   <polygon points="304,640 252,572 212,648" fill="${ACCENT.slide}"/>
 ${dot(540, 232, 40, RAISED)}
 ${dot(484, 792, 40, ACCENT.slide)}`),
+
+  // Swoop (2026-12-27) — three ribbons sweeping up, Alex's own drawing (Swoop 0.2's 44-pixel bar icon, scaled
+  // onto the suite's tile). Two versions, as he asked. The light one is Swoop's icon (Alex, 2026-12-27, E24): the
+  // suite's paper tile, his three hues deepened to hold ≥3:1 on paper, used for the app, the plugin, the site and
+  // the frame. The dark one is his, kept beside it: the ink tile and his three pastel hues (swoop-dark.svg).
+  swoop: tile(`
+  <path d="M 196 557 C 489 557 467 219 805 219" fill="none" stroke="#c4513b" stroke-width="90" stroke-linecap="round"/>
+  <path d="M 196 715 C 489 715 467 377 805 377" fill="none" stroke="#55861b" stroke-width="90" stroke-linecap="round"/>
+  <path d="M 196 873 C 489 873 467 535 805 535" fill="none" stroke="#6a5cd3" stroke-width="90" stroke-linecap="round"/>`),
+  "swoop-dark": `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <rect x="16" y="16" width="992" height="992" rx="208" fill="#202329"/>
+  <path d="M 196 557 C 489 557 467 219 805 219" fill="none" stroke="#ffc0ab" stroke-width="90" stroke-linecap="round"/>
+  <path d="M 196 715 C 489 715 467 377 805 377" fill="none" stroke="#dfff81" stroke-width="90" stroke-linecap="round"/>
+  <path d="M 196 873 C 489 873 467 535 805 535" fill="none" stroke="#ada6ff" stroke-width="90" stroke-linecap="round"/>
+</svg>
+`,
 
   // Style gallery — the palette itself.
   "style-gallery": tile(`
@@ -236,8 +252,8 @@ ${dot(858, 512, 56, ACCENT.vel)}`),
   <path d="M 356 420 C 480 420 500 640 668 640" fill="none" stroke="${INK}" stroke-width="18" stroke-linecap="round" stroke-dasharray="2 40"/>
   <path d="M 668 640 C 700 560 728 560 758 640 C 788 720 816 720 848 640" fill="none" stroke="${INK}" stroke-width="24" stroke-linecap="round"/>
 ${dot(512, 530, 60, ACCENT.vel)}`),
-  // Practise drafts (2026-12-24). Alex picked C (round and round), above; A and B are kept here.
-  "practise-a": tile(`
+  // Practice drafts (2026-12-24). Alex picked C (round and round), above; A and B are kept here.
+  "practice-a": tile(`
   <polyline points="200,400 296,336 392,392 488,300" fill="none" stroke="${INK}" stroke-width="24" stroke-linecap="round" stroke-linejoin="round"/>
 ${dot(200, 400, 40, RAISED)}
 ${dot(296, 336, 40, RAISED)}
@@ -252,7 +268,7 @@ ${dot(728, 644, 40, ACCENT.slide)}
 ${dot(824, 700, 40, ACCENT.slide)}`),
   // B — your own note: the line's notes, one of them left open (a ring) and a note of your own above it, the ◆
   // the panel marks your notes with, in your colour (ochre). Nothing is scored.
-  "practise-b": tile(`
+  "practice-b": tile(`
   <polyline points="208,640 352,548 496,592 640,500 784,420" fill="none" stroke="#cfc7b8" stroke-width="18" stroke-linecap="round" stroke-linejoin="round"/>
 ${dot(208, 640, 46, RAISED)}
 ${dot(352, 548, 46, RAISED)}

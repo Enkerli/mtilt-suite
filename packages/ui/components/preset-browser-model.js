@@ -151,3 +151,20 @@ export function stepFrom(list, currentId, delta) {
 /** Whether any filter is on (a set is a place, not a filter). */
 export const isFiltering = (state) =>
   !!fold(state.q) || !!state.favOnly || !!state.minRating || Object.values(state.sel ?? {}).some((s) => s && s.size);
+
+/**
+ * Presets in groups, for a browser that shows them under headings (a piece's families, say): each preset goes under
+ * its first value of `key` ("Other" when it has none); groups come in `order`, then any others by name; the list's
+ * own order is kept inside each group. Returns [{ value, label, presets }].
+ */
+export function groupsOf(list, { key, order = [], labels = {}, other = "Other" } = {}) {
+  const map = new Map();
+  for (const p of list) {
+    const v = valuesOf(p, key)[0] ?? other;
+    if (!map.has(v)) map.set(v, []);
+    map.get(v).push(p);
+  }
+  const rank = (v) => { const i = order.indexOf(v); return i < 0 ? order.length : i; };
+  return [...map.keys()].sort((a, b) => rank(a) - rank(b) || String(a).localeCompare(String(b)))
+    .map((value) => ({ value, label: labels[value] ?? String(value), presets: map.get(value) }));
+}

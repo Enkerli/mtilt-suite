@@ -154,7 +154,14 @@ A library on disk is: `library-index.json` (array of envelopes with
   `drumModel`, `hits`. Written by `@enkerli/learner` `wrapGroove`, from
   GloriArp's Keep on beats; read by GloriArp (`readGroove`, `grooveNotes`)
   and Serpe, which opens it as a poly pattern) ·
-  `control-map` · `style-model` (what a learner keeps of a
+  `control-map` · a copy carried to another piece in a plugin or an app
+  (2026-12-27, Alex's decision 16): format `mtilt-handoff`, filed under the
+  kind of what it carries (`clip` for MIDI, `preset` for a sound or a study),
+  payload `{ to, from, kind, name, detail, filename, mime, b64 | text }`,
+  facets `handoffTo`, `handoffFrom`, `carries`, `localOnly: true`, and
+  `handoffTaken: true` once the receiving piece opened it; tags `handoff` and
+  `for <piece>`. Written and read by `packages/ui/handoff.js` (`keepFor`,
+  `arrivals`) · `style-model` (what a learner keeps of a
   style: statistics about the playing, never the source clips. Two
   formats so far: `enkerli.learner`, the Learner plugin's model of bar
   cells and transitions, and `gloriarp-style-model`, GloriArp's per-slot

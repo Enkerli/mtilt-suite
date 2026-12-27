@@ -12,6 +12,7 @@
     "./first-run": "./components/first-run.js",
     "./fonts.css": "./fonts.css",
     "./global-cluster": "./components/global-cluster.js",
+    "./handoff": "./handoff.js",
     "./icons/*": "./icons/*",
     "./keyboard": {
       "types": "./keyboard.d.ts",
@@ -28,14 +29,15 @@
       "default": "./naming.js"
     },
     "./pcs-ring": "./components/pcs-ring.js",
-    "./playhead": "./components/playhead.js",
+    "./piano-roll": "./components/piano-roll.js",
+    "./pitch-class-colors": "./components/pitch-class-colors.js",
+    "./pitch-grid": "./components/pitch-grid.js",
     "./playback": {
       "types": "./playback.d.ts",
       "default": "./playback.js"
     },
-    "./piano-roll": "./components/piano-roll.js",
-    "./pitch-class-colors": "./components/pitch-class-colors.js",
-    "./pitch-grid": "./components/pitch-grid.js",
+    "./playhead": "./components/playhead.js",
+    "./plugin-frame": "./components/plugin-frame.js",
     "./prefs": {
       "types": "./prefs.d.ts",
       "default": "./prefs.js"
@@ -76,7 +78,8 @@
     "keyboard.js",
     "keyboard.d.ts",
     "playback.js",
-    "playback.d.ts"
+    "playback.d.ts",
+    "handoff.js"
   ],
   "dependencies": {
     "@enkerli/theory": "*",

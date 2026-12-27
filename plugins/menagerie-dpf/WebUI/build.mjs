@@ -45,12 +45,11 @@ let html = readFileSync(join(monorepo, "apps/menagerie/index.html"), "utf8");
 const cut = (re, what) => { if (!re.test(html)) throw new Error(`apps/menagerie/index.html has no ${what}`); html = html.replace(re, ""); };
 html = html.replace(/<script type="importmap">[\s\S]*?<\/script>\s*/, "");   // none yet; harmless if one comes
 cut(/<script type="module" src="\.\/page\.js"><\/script>\s*/, "page.js script");
-cut(/<link rel="icon"[^>]*>\s*/, "icon link");
+html = html.replace(/<link rel="icon"[^>]*>\s*/, "");   // none now: the frame draws the icon inline
 if (!html.includes('<link rel="stylesheet" href="../../packages/ui/tokens/tokens.css">')) throw new Error("no tokens.css link");
 html = html.replace('<link rel="stylesheet" href="../../packages/ui/tokens/tokens.css">', () => `<style>\n${tokens}\n</style>`);
-// the bar's icon, inline (no files beside the page here)
-const icon = readFileSync(join(monorepo, "packages/ui/icons/menagerie.svg"));
-html = html.replaceAll('src="../../packages/ui/icons/menagerie.svg"', () => `src="data:image/svg+xml;base64,${icon.toString("base64")}"`);
+// the icon: the frame (packages/ui/components/plugin-frame.js) draws it inline; nothing may point at a file
+if (html.includes("packages/ui/icons/")) throw new Error("the page still points at an icon file");
 html = html.replace("<head>", () => "<head>" + prelude);
 html = html.replace("</body>", () => `<script>${app}</script>\n</body>`);
 if (/<script[^>]*type="module"/.test(html)) throw new Error("module script in the page");

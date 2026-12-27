@@ -13,7 +13,7 @@ Run on 2026-12-23. Each section says how to run it again.
 - **Notes:** three CC0 electric basses (Karoryfer), VCSL's tenor saxophone, VSCO 2 CE's flute, trumpet and
   solo violin, all CC0.
 
-## Consort, Take Player's Practise, GloriArp (MIDI)
+## Consort, Take Player's Practice, GloriArp (MIDI)
 
 `tools/corpus-midi-stress.mjs` reads each score's melody (its highest line), its bass (its lowest) and a chord
 every half bar from all its notes, then runs, on the first eight bars:
@@ -24,9 +24,9 @@ every half bar from all its notes, then runs, on the first eight bars:
 | Consort, barbershop | 964 | 373 | 43 ms |
 | Consort, sax soli | 964 | 45 | 22 ms |
 | Consort, two counter-lines | 964 | 0 | 1.0 s |
-| Practise, reply as lead (each four-bar phrase) | 1,800 | 0 | 2 ms |
-| Practise, reply as bass | 1,800 | 5, fixed | 2 ms |
-| Practise, gap fills | 1,800 | 0 | 2 ms |
+| Practice, reply as lead (each four-bar phrase) | 1,800 | 0 | 2 ms |
+| Practice, reply as bass | 1,800 | 5, fixed | 2 ms |
+| Practice, gap fills | 1,800 | 0 | 2 ms |
 | GloriArp, lines from the score-line model, melody and bass | 1,928 | 0 | 4 ms |
 | GloriArp, line analysis, melody and bass | 1,699 | 0 | under 1 ms |
 
@@ -41,7 +41,7 @@ What it found:
   still leaves 161 of 362 (SATB) and 346 of 926 (barbershop) too wide for it. Ideas for Consort: say which
   notes are out of range as invalid input, or offer the octave move itself. Counter-lines and sax soli, with
   wider ranges, nearly always work.
-- **Practise answered as bass with notes past MIDI 127** when the take was high (a melody played in the bass
+- **Practice answered as bass with notes past MIDI 127** when the take was high (a melody played in the bass
   role) and the reply leaned toward it: the score-line model started its line on the take's first note, outside
   the part's range. Fixed in `packages/learner/src/scoremodel.ts` (the note is moved by octaves into range),
   which GloriArp shares.

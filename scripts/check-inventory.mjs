@@ -64,7 +64,9 @@ check("cli commands", commands.length, claimed(/## `msuite` CLI \((\d+) commands
 //    is what CI deploys. (2026-10-24: INVENTORY listed rnd-companion, which was
 //    never deployed, and couldn't know about twirl.)
 const syncSrc = read("scripts/sync-apps.mjs");
-const slugs = [...syncSrc.slice(syncSrc.indexOf("const MANIFEST")).matchAll(/\{\s*slug:\s*"([a-z0-9-]+)"/g)].map((m) => m[1]);
+// An entry of kind "redirect" is an old address that sends on to an app, not an app of its own.
+const slugs = [...syncSrc.slice(syncSrc.indexOf("const MANIFEST")).matchAll(/\{\s*slug:\s*"([a-z0-9-]+)"[^}\n]*/g)]
+  .filter((m) => !/kind:\s*"redirect"/.test(m[0])).map((m) => m[1]);
 check("webapps on Pages", slugs.length, claimed(/## Webapps \((\d+),/, "webapp"), `MANIFEST slugs: ${slugs.join(", ")}`);
 // The list is the paragraph under the heading, up to the "—" that starts the prose.
 const webappSection = (inventory.split("## Webapps")[1] || "");

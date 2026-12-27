@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Practice · MTILT Suite</title>
+<!--
+  Practice: a practice partner, in the suite's plugin frame (packages/ui/components/plugin-frame.js). This page runs in a browser (app.js: Web MIDI and MIDI files)
+  and, built into one file, in the plugin and the app (plugins/practice-dpf/WebUI/build.mjs: the shell, the
+  library's takes and models). The panel itself is docs/excerpts/practice-panel.mjs; the player's styles give
+  it its colours, and the player's script its grid views and its MIDI file reader. The build scripts put what the
+  links and scripts below point at into the page itself. Dedicated to the public domain (CC0 1.0), like the rest
+  of the MTILT Suite.
+-->
+<link rel="stylesheet" href="../../docs/excerpts/player.css">
+<link rel="stylesheet" href="../../packages/ui/tokens/tokens.css">
+<link rel="icon" type="image/svg+xml" href="../../packages/ui/icons/practice.svg">
+<style>
+body { margin: 0; background: var(--es-bg, var(--bg)); color: var(--es-fg, var(--ink)); font-family: var(--es-font-sans, var(--sans)); }
+/* In the frame the panel takes the suite's paper and ink and Practice's accent (the frame's), so the theme
+   chosen in Display and play reaches it; the roll keeps the player's note colours, set for each theme here. */
+.mtf { --bg: var(--es-bg); --raised: var(--es-bg-raised); --sunken: var(--es-bg-sunken); --ink: var(--es-fg); --ink2: var(--es-fg-2);
+  --muted: var(--es-fg-muted); --border: var(--es-border); --border-strong: var(--es-border-strong); --accent: var(--es-accent); --accent-fg: var(--es-accent-fg);
+  --vp-plot: var(--es-bg-raised); --vp-grid: var(--es-border); --sans: var(--es-font-sans); --mono: var(--es-font-mono); }
+:root[data-theme="dark"] .mtf { --vp-note: #6fb7b0; --vp-note2: #9da2e0; --vp-cc: #e0b04f; --vp-cell: #3a342b; --vp-cell-now: #3f6a96; }
+:root[data-theme="light"] .mtf { --vp-note: #2f6c70; --vp-note2: #5b5f9e; --vp-cc: #a8661a; --vp-cell: #e6e0d4; --vp-cell-now: #9fbfe0; }
+.lab { max-width: 980px; margin: 0 auto; padding: 0; }
+.lab p { color: var(--ink2); margin: 0 0 12px; }
+.lab h2 { font-family: var(--sans); font-size: 19px; margin: 18px 0 4px; }
+.lab button { font: 600 14px var(--sans); border-radius: 999px; padding: 8px 16px; border: 1px solid var(--border-strong); background: var(--bg); color: var(--ink); cursor: pointer; min-height: 40px; }
+.lab button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
+.lab button:disabled { opacity: .55; cursor: default; }
+.lab select { font: inherit; min-height: 36px; padding: 4px 8px; border-radius: 8px; border: 1px solid var(--border-strong); background: var(--bg); color: var(--ink); max-width: 100%; }
+.lab-hint { font-size: 13px; color: var(--muted); }
+.lab-hint code { font-family: var(--mono); font-size: 12px; }
+.lab .lab-chip { min-height: 32px; padding: 4px 12px; font-size: 13px; font-weight: 500; }
+.lab .lab-chip[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
+.lab [hidden] { display: none !important; }
+.lab :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.from { display: contents; }
+.from .row { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin: 0; }
+.from-say:empty { display: none; }
+.from-say { margin: 4px 0 !important; }
+.from-list { list-style: none; margin: 6px 0 0; padding: 0; max-height: 260px; overflow: auto; border-top: 1px solid var(--border); }
+.from-list li { border-bottom: 1px solid var(--border); }
+.from-list button { all: unset; box-sizing: border-box; display: block; width: 100%; padding: 8px 6px; min-height: 44px; cursor: pointer; border-radius: 6px; }
+.from-list button:hover, .from-list button[aria-current="true"] { background: var(--sunken); }
+.from-list button:focus-visible { outline: 3px solid var(--accent); outline-offset: -3px; }
+.from-list b { display: block; color: var(--ink); font-weight: 600; }
+.from-list span { color: var(--muted); font-size: 13px; }
+</style>
+</head>
+<body>
+<div class="lab">
+  <!-- What to start from beyond the panel's starters and the call you write: the page's own (a MIDI file; your
+       takes where there is a shell). page.mjs puts it in the panel's "Start from" group. -->
+  <div class="from" id="from">
+    <div class="row">
+      <button type="button" id="from-file">Open a MIDI file…</button>
+      <input id="from-input" type="file" accept=".mid,.midi,audio/midi" hidden>
+      <button type="button" id="from-look" hidden>Choose one of your takes…</button>
+    </div>
+    <p class="lab-hint from-say" id="from-say"></p>
+    <ul class="from-list" id="from-list" aria-label="Your takes with notes" hidden></ul>
+  </div>
+  <div id="practice-box"></div>
+</div>
+<script src="../../docs/excerpts/chords.js"></script>
+<script src="../../docs/excerpts/player.js"></script>
+<script type="module" src="app.js"></script>
+</body>
+</html>

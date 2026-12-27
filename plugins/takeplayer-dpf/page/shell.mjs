@@ -79,7 +79,7 @@ export function createShell(bridge, { timeoutMs = 20000 } = {}) {
       }
       return out;
     },
-    /** The score-line models GloriArp keeps in the library (style-model, score-line-model), for Practise: [{ title, text }]. */
+    /** The score-line models GloriArp keeps in the library (style-model, score-line-model), for Practice: [{ title, text }]. */
     async libraryScoreModels() {
       const list = await ask("enkerliLibraryList", { formats: ["score-line-model"] }, "enkerliLibrary");
       const out = [];

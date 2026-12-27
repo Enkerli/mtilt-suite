@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Fieldwork · MTILT Suite</title>
+<!-- SPDX-License-Identifier: CC0-1.0 -->
 <link rel="stylesheet" href="../../packages/ui/tokens/tokens.css">
 <link rel="icon" type="image/svg+xml" href="../../packages/ui/icons/fieldwork.svg">
 <script type="importmap">
@@ -13,91 +14,103 @@
 } }
 </script>
 <style>
-  :root { color-scheme: light dark; }
-  body { font-family: var(--es-font-sans, system-ui, sans-serif); margin: 0; line-height: 1.45; background: Canvas; color: CanvasText; }
-  header, main { max-width: 64rem; margin: 0 auto; padding: 1rem 1.25rem; }
-  header p { margin: .25rem 0 0; max-width: 46rem; }
-  h1 { margin: 0; font-size: 1.6rem; }
-  h2 { font-size: 1.15rem; margin: 0 0 .5rem; }
-  section { border: 1px solid color-mix(in srgb, CanvasText 20%, transparent); border-radius: .75rem; padding: 1rem; margin: 0 0 1rem; }
+  /* Fieldwork in the suite's frame (packages/ui/components/plugin-frame.js): paper & ink tokens, the frame's accent. */
+  body { margin: 0; line-height: 1.45; background: var(--es-bg); color: var(--es-fg); font-family: var(--es-font-sans, system-ui, sans-serif); }
+  h2 { font-size: 1.1rem; margin: 0 0 .5rem; }
+  h3 { font-size: 1rem; margin: 1rem 0 .4rem; }
   .row { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin: .5rem 0; }
-  button, select, input[type=text], input[type=url] { font: inherit; min-height: 2.25rem; padding: .25rem .75rem; border-radius: .5rem; border: 1px solid color-mix(in srgb, CanvasText 35%, transparent); background: Field; color: FieldText; }
-  button { cursor: pointer; background: ButtonFace; color: ButtonText; }
-  button.primary { background: #b4532a; color: #fff; border-color: #b4532a; }
-  button:focus-visible, select:focus-visible, input:focus-visible { outline: 3px solid #2a6db4; outline-offset: 2px; }
-  #drop { border: 2px dashed color-mix(in srgb, CanvasText 35%, transparent); border-radius: .75rem; padding: 1.25rem; text-align: center; }
-  #drop.over { background: color-mix(in srgb, #b4532a 12%, transparent); }
+  .note { font-size: var(--es-text-sm, .875rem); color: var(--es-fg-muted); }
+  input[type=text], input[type=url], input[type=number], select { font: inherit; min-height: 32px; padding: .2rem .5rem; border-radius: var(--es-radius-sm, 6px);
+    border: 1px solid var(--es-border-strong); background: var(--es-bg-raised); color: var(--es-fg); }
+  label { display: inline-flex; flex-wrap: wrap; gap: .35rem; align-items: center; }
+  /* the deck: the study, a phrase to hear it with, the keys (the first screen) */
+  .deck { border: 1px solid var(--es-border); border-radius: var(--es-radius-lg, 12px); background: var(--es-bg-raised); padding: .75rem 1rem; margin: 0 0 .75rem; }
+  .deck-summary { margin: 0 0 .25rem; }
+  .transport { margin: .4rem 0; }
+  .route { display: inline-block; font: 600 var(--es-text-xs, .75rem)/1.6 var(--es-font-mono, monospace); text-transform: uppercase; letter-spacing: .06em;
+    border: 1px solid var(--es-border-strong); border-radius: 999px; padding: 0 .55rem; }
+  .route.open::before { content: "● "; }
+  .route.private::before { content: "◐ "; }
+  .keys { display: flex; flex-wrap: wrap; gap: 2px; margin: .5rem 0 .25rem; }
+  .keys button { min-width: 2rem; min-height: 4.2rem; padding: 0 0 .25rem; display: flex; align-items: flex-end; justify-content: center; font-size: .7rem;
+    border-radius: 0 0 var(--es-radius-sm, 6px) var(--es-radius-sm, 6px); border: 1px solid var(--es-border-strong); background: var(--es-bg); color: var(--es-fg); cursor: pointer; }
+  .keys button.black { background: var(--es-fg); color: var(--es-bg); min-height: 3rem; }
+  .keys button.down { background: var(--es-accent); color: var(--es-accent-fg); }
+  /* tabs: one step away */
+  [role=tablist] { display: flex; flex-wrap: wrap; gap: 4px; border-bottom: 1px solid var(--es-border); margin: 0 0 .75rem; }
+  [role=tab] { font: inherit; font-weight: 600; min-height: 44px; padding: 0 .9rem; border: 1px solid transparent; border-bottom: 0; border-radius: var(--es-radius-md, 8px) var(--es-radius-md, 8px) 0 0;
+    background: none; color: var(--es-fg-2); cursor: pointer; }
+  [role=tab][aria-selected=true] { background: var(--es-bg-raised); border-color: var(--es-border); color: var(--es-fg); box-shadow: inset 0 3px 0 var(--es-accent); }
+  [role=tabpanel] { padding: 0 .1rem 1rem; }
   .controls { display: grid; grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr)); gap: .5rem 1rem; }
   .controls label { display: grid; gap: .1rem; font-size: .9rem; }
-  .controls small { opacity: .75; }
-  canvas { width: 100%; height: 180px; border-radius: .5rem; background: color-mix(in srgb, CanvasText 5%, transparent); }
+  .controls small { color: var(--es-fg-muted); }
+  canvas { width: 100%; height: 180px; border-radius: var(--es-radius-md, 8px); background: var(--es-bg-sunken); }
   .words p { margin: .35rem 0; }
   .words b { text-transform: capitalize; }
-  .try { opacity: .8; font-size: .92rem; }
-  .stars button { min-width: 2.4rem; }
-  .stars button[aria-pressed=true] { background: #b4532a; color: #fff; }
-  .note { font-size: .9rem; opacity: .8; }
-  .route-open { color: #2b7a3d; } .route-private { color: #8a4b12; }
-  kbd { font-family: var(--es-font-mono, monospace); border: 1px solid; border-radius: .25rem; padding: 0 .3rem; font-size: .85em; }
+  .try { color: var(--es-fg-2); font-size: .92rem; }
+  .stars { gap: .25rem; }
+  .stars .lbl { margin-right: .25rem; }
+  .stars button { min-width: 2.2rem; }
+  #drop { border: 2px dashed var(--es-border-strong); border-radius: var(--es-radius-lg, 12px); padding: 1rem; }
+  #drop.over { background: var(--es-bg-sunken); }
+  details { border: 1px solid var(--es-border); border-radius: var(--es-radius-md, 8px); padding: .4rem .75rem; margin: .6rem 0; }
+  summary { cursor: pointer; font-weight: 600; min-height: 32px; }
+  meter { width: 10rem; height: 1rem; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr)); gap: .75rem; margin: .5rem 0; }
+  .card { border: 1px solid var(--es-border); border-radius: var(--es-radius-md, 8px); padding: .6rem .7rem; background: var(--es-bg-raised); }
+  .card p { margin: .2rem 0; font-size: .9rem; }
+  .card .row { margin: .35rem 0 0; gap: .35rem; }
+  .card h4 { margin: 0; font-size: .95rem; overflow-wrap: anywhere; }
+  .lab-parent { padding: .5rem .75rem; border-left: 4px solid var(--es-accent); background: var(--es-bg-sunken); border-radius: var(--es-radius-sm, 6px); }
+  kbd { font-family: var(--es-font-mono, monospace); border: 1px solid var(--es-border-strong); border-radius: .25rem; padding: 0 .3rem; font-size: .85em; }
+  #startOver.armed { border-color: var(--es-danger, var(--es-accent)); font-weight: 600; }
   [hidden] { display: none !important; }
 </style>
 </head>
 <body>
-<header>
-  <h1>Fieldwork</h1>
-  <p>Bring a sound: a sample, a recording, a synth you play it. Fieldwork listens, learns a playable study of it (its harmonics, noise, envelope, articulations) and tells you what it heard in words you can use on any synth. What it gathers goes into one of two catalogues: an <strong>open</strong> one, public domain only, and a <strong>private</strong> one that stays on this computer.</p>
-</header>
-<main>
-  <section aria-labelledby="h-bring">
-    <h2 id="h-bring">1. Bring a sound</h2>
-    <div id="drop">
-      <p>Drop audio files here (WAV, AIFF, MP3, FLAC… one note each or a phrase), or</p>
-      <div class="row" style="justify-content:center">
-        <input id="files" type="file" accept="audio/*" multiple aria-label="Choose audio files">
-        <button id="chooseSound" class="primary" hidden>Choose a sound…</button>
-        <button id="startOver" hidden>Start over</button>
-      </div>
-      <p class="note">A note name and dynamic in a file name (<code>Flute_C4_ff.wav</code>) are read as the note and its loudness.</p>
-      <p class="note">Or open a study you kept: <input id="studyFile" type="file" accept=".json,application/json" aria-label="Open a study file"> <button id="sample">Try a sample study (Clair, Air Choir)</button></p>
+<div id="fieldwork">
+  <!-- the study's deck: what is open, hear it, play it (the first screen) -->
+  <section class="deck" id="deck" aria-labelledby="h-deck">
+    <h2 id="h-deck" class="sr-only">The study</h2>
+    <p class="deck-summary" id="summary">No study open yet.</p>
+    <div class="row transport mtf-transport" role="group" aria-label="Hear the study">
+      <button id="hearPhrase" class="es-btn es-primary" disabled>▶ Hear a phrase</button>
+      <button id="hearDemo" class="es-btn" disabled>Hear its articulations</button>
+      <button id="hearClair" class="es-btn" disabled>Hear it as Clair</button>
+      <button id="stopAll" class="es-btn">■ Stop</button>
     </div>
-    <details>
-      <summary>Where the sound comes from (decides its route)</summary>
-      <div class="row">
-        <label>Licence <select id="licence">
-          <option value="NOASSERTION">Unknown, or not public domain</option>
-          <option value="CC0-1.0">CC0 (dedicated to the public domain)</option>
-          <option value="public-domain">Public domain</option>
-          <option value="PDM-1.0">Public Domain Mark</option>
-        </select></label>
-        <label>Source <input id="sourceName" type="text" placeholder="who made or published it"></label>
-        <label>Page <input id="sourceUrl" type="url" placeholder="https://… where the licence is stated"></label>
-        <label>Instrument <input id="instrument" type="text" placeholder="flute, voice, a synth…"></label>
-      </div>
-      <p class="note">Open needs all of it: a public-domain licence, a source, and a page or note that shows the licence. Otherwise the sound stays private, which is fine for learning your own model.</p>
-    </details>
-
-    <div id="probeBox">
-    <h3 style="font-size:1rem">Or probe a synth</h3>
-    <p class="note">Fieldwork plays a set of notes (low to high, soft to loud, staccato, a slurred line, a swell) to a synth through a MIDI output, and records what comes back on an audio input. On a Mac, an IAC bus to your host and a loopback audio device (or the interface's own input) work. Use Brave, which has WebMIDI.</p>
-    <div class="row">
-      <button id="midiAsk">Find MIDI and audio devices</button>
-      <label>MIDI out <select id="midiOut" disabled></select></label>
-      <label>Audio in <select id="audioIn" disabled></select></label>
-      <label>Range <select id="probeRange">
-        <option value="36,84,12">C2 to C6, every octave</option>
-        <option value="48,72,6">C3 to C5, every tritone</option>
-        <option value="60,60,12">C4 only</option>
-      </select></label>
-      <button id="probe" disabled>Probe it</button>
+    <div class="row" id="sourceRow">
+      <span>Source: <span class="route" id="sourceRoute">none</span> <span id="sourceLine"></span></span>
+      <button id="hearSource" class="es-btn" hidden>Hear the source</button>
+      <button id="hearStudy" class="es-btn" hidden>Compare: the study on the source's notes</button>
+      <span id="noSource" hidden>This study has no source recording. <button id="noSourceDemo" class="es-btn es-small">Hear its articulations instead</button></span>
+      <span id="check" class="note"></span>
+      <span id="credits" class="note"></span>
     </div>
-    </div>
-    <p id="status" role="status" aria-live="polite"></p>
+    <div class="keys" id="keys" role="group" aria-label="Keys, C3 to C5"></div>
+    <p class="note">Computer keys <kbd>A</kbd> to <kbd>K</kbd> play from C4 (<kbd>W E T Y U</kbd> the sharps, <kbd>Z</kbd>/<kbd>X</kbd> an octave down or up), or any MIDI keyboard or wind controller: CC2 breath or CC11 expression swells it, CC1 adds vibrato, CC74 brightness, CC68 slurs.</p>
   </section>
 
-  <section id="studyBox" aria-labelledby="h-study" hidden>
-    <h2 id="h-study">2. What it heard</h2>
-    <p id="summary"></p>
-    <canvas id="harmonics" width="960" height="180" aria-label="Harmonics and noise of the study"></canvas>
+  <div role="tablist" aria-label="Fieldwork">
+    <button role="tab" id="tab-play" aria-controls="panel-play" aria-selected="true">Play</button>
+    <button role="tab" id="tab-heard" aria-controls="panel-heard" aria-selected="false" tabindex="-1">What it heard</button>
+    <button role="tab" id="tab-bring" aria-controls="panel-bring" aria-selected="false" tabindex="-1">Bring a sound</button>
+    <button role="tab" id="tab-lab" aria-controls="panel-lab" aria-selected="false" tabindex="-1">Sound lab</button>
+    <button role="tab" id="tab-keep" aria-controls="panel-keep" aria-selected="false" tabindex="-1">Keep</button>
+  </div>
+
+  <section role="tabpanel" id="panel-play" aria-labelledby="tab-play">
+    <p class="note">Six controls move the study from what was heard. Double-click a slider to put it back.</p>
+    <div class="controls" id="controls"></div>
+    <div class="row">
+      <label><input type="checkbox" id="legato"> Slur (legato): glide between held notes without a new attack</label>
+      <label id="midiInRow">MIDI in <select id="midiIn"><option value="">All inputs</option></select></label>
+    </div>
+  </section>
+
+  <section role="tabpanel" id="panel-heard" aria-labelledby="tab-heard" hidden>
+    <canvas id="harmonics" width="960" height="180" role="img" aria-label="Harmonics and noise of the study"></canvas>
     <p class="note" id="legend">Bars: each harmonic's level in the body of the note (filled) and at the attack (outline). Bands on the right: noise per octave.</p>
     <fieldset id="explore" hidden>
       <legend>Between the notes it heard</legend>
@@ -110,40 +123,124 @@
       <p class="note" id="fillIn"></p>
       <label><input type="checkbox" id="useShape" checked> Play the colour from the shape model (off: from the study's heard notes)</label>
     </fieldset>
-    <div class="row">
-      <button id="hearSource">Hear the source</button>
-      <button id="hearStudy" class="primary">Hear the study</button>
-      <button id="hearDemo">Hear its articulations</button>
-      <button id="hearClair">Hear it as Clair</button>
-      <span id="check"></span>
-    </div>
     <div class="words" id="words"></div>
-    <div class="row stars" id="rateClose" aria-label="How close does the study sound to the source?">How close does it sound? </div>
-    <div class="row stars" id="rateSound" aria-label="How much do you like the sound itself?">How much do you like the sound? </div>
+    <div class="row stars" id="rateClose" role="group" aria-label="How close the study sounds to its source, 1 to 5 stars"><span class="lbl" aria-hidden="true">How close does it sound to the source?</span></div>
+    <div class="row stars" id="rateSound" role="group" aria-label="How much you like the sound itself, 1 to 5 stars"><span class="lbl" aria-hidden="true">How much do you like the sound?</span></div>
   </section>
 
-  <section id="playBox" aria-labelledby="h-play" hidden>
-    <h2 id="h-play">3. Play it</h2>
-    <p class="note">Keys <kbd>A</kbd> to <kbd>K</kbd> play from C4 (<kbd>W E T Y U</kbd> the sharps, <kbd>Z</kbd>/<kbd>X</kbd> an octave down or up), or any MIDI keyboard or wind controller: CC2 breath or CC11 expression swells it, CC1 adds vibrato, CC74 brightness, CC68 slurs.</p>
-    <div class="row">
-      <label><input type="checkbox" id="legato"> Slur (legato): glide between held notes without a new attack</label>
-      <label>MIDI in <select id="midiIn"><option value="">All inputs</option></select></label>
+  <section role="tabpanel" id="panel-bring" aria-labelledby="tab-bring" hidden>
+    <p>Bring a sound: a sample, a recording, a synth you play. Fieldwork listens, learns a playable study of it (its harmonics, noise, envelope, articulations) and tells you what it heard in words you can use on any synth. What it gathers goes one of two routes: <strong>open</strong>, public domain only, or <strong>private</strong>, which stays on this computer.</p>
+    <details id="provenance" open>
+      <summary>Where the sound comes from: set this first (route now <span class="route private" id="declaredRoute">private</span>)</summary>
+      <div class="row">
+        <label>Licence <select id="licence">
+          <option value="NOASSERTION">Unknown, or not public domain</option>
+          <option value="CC0-1.0">CC0 (dedicated to the public domain)</option>
+          <option value="public-domain">Public domain</option>
+          <option value="PDM-1.0">Public Domain Mark</option>
+        </select></label>
+        <label>Source <input id="sourceName" type="text" placeholder="who made or published it"></label>
+        <label>Page <input id="sourceUrl" type="url" placeholder="https://… where the licence is stated"></label>
+        <label>Instrument <input id="instrument" type="text" placeholder="flute, voice, a synth…"></label>
+      </div>
+      <p class="note">Open needs all of it: a public-domain licence, a source, and a page or note that shows the licence. Otherwise the sound stays private, which is fine for learning your own model. A study keeps the route of its sources; nothing private becomes open.</p>
+    </details>
+    <div id="drop">
+      <p>Drop audio files here (WAV, AIFF, MP3, FLAC… one note each or a phrase), or choose them:</p>
+      <div class="row">
+        <input id="files" type="file" accept="audio/*" multiple aria-label="Choose audio files to learn a study from">
+        <button id="chooseSound" class="es-btn es-primary" hidden>Choose a sound…</button>
+        <button id="sample" class="es-btn">Open the sample study (a solo violin)</button>
+        <button id="startOver" class="es-btn">Start over</button>
+      </div>
+      <p class="note">A note name and dynamic in a file name (<code>Flute_C4_ff.wav</code>) are read as the note and its loudness.</p>
     </div>
-    <div class="controls" id="controls"></div>
+
+    <details id="probeBox">
+      <summary>Or probe a synth (MIDI out, audio in)</summary>
+      <p class="note">Fieldwork plays a set of notes (low to high, soft to loud, staccato, a slurred line, a swell) to a synth through a MIDI output, and records what comes back on an audio input. On a Mac, an IAC bus to your host and a loopback audio device (or the interface's own input) work. Use Brave, which has WebMIDI.</p>
+      <div class="row">
+        <button id="midiAsk" class="es-btn">Find MIDI and audio devices</button>
+        <label>MIDI out <select id="midiOut" disabled></select></label>
+        <label>Audio in <select id="audioIn" disabled></select></label>
+      </div>
+      <div class="row">
+        <button id="inputCheck" class="es-btn" disabled>Check the input with one note</button>
+        <meter id="inputLevel" min="-60" max="0" low="-40" high="-6" optimum="-18" value="-60" aria-label="Level of the check note"></meter>
+        <span id="inputLevelText" class="note">Not checked yet.</span>
+      </div>
+      <div class="row">
+        <label>Range <select id="probeRange">
+          <option value="36,84,12">C2 to C6, every octave</option>
+          <option value="48,72,6">C3 to C5, every tritone</option>
+          <option value="60,60,12">C4 only</option>
+        </select></label>
+        <button id="probe" class="es-btn es-primary" disabled>Probe it</button>
+      </div>
+    </details>
+    <p id="status" class="note"></p>
   </section>
 
-  <section id="keepBox" aria-labelledby="h-keep" hidden>
-    <h2 id="h-keep">4. Keep it</h2>
-    <p>Route: <strong id="route"></strong> <span id="routeWhy" class="note"></span></p>
+  <section role="tabpanel" id="panel-lab" aria-labelledby="tab-lab" hidden>
+    <p>New sounds from old ones, on Menagerie's engines. Everything made here is an ordinary Menagerie sound: play it in Menagerie, save it as a file or keep it in your library. A sound made from a private recording stays private.</p>
+    <p class="note" id="labHearing"></p>
+
+    <h3 id="h-match">Make sounds from a recording</h3>
+    <p class="note">One note, held, works best. Every engine is tried; the closest four get longer to settle. What you bring stays private unless you say it is public domain or CC0 and why.</p>
     <div class="row">
-      <button id="saveStudy" class="primary">Download the study</button>
-      <button id="saveEntries">Download catalogue entries</button>
-      <button id="saveProbe" hidden>Download the probe recording</button>
-      <button id="keepLibrary" hidden>Keep it in the suite library</button>
+      <input type="file" id="labAudio" accept="audio/*" aria-label="Choose a recording to make sounds from">
+      <button id="labChoose" class="es-btn" hidden>Choose a recording…</button>
+      <label>Note (MIDI number, empty to guess) <input type="number" id="labNote" min="0" max="127" style="width:6rem"></label>
+      <label>Effort <select id="labBudget"><option value="60">quick</option><option value="140" selected>good</option><option value="300">thorough</option></select></label>
     </div>
-    <p class="note">On a computer, <code>fieldwork gather folder</code> adds downloaded probes and sounds to the catalogues in <code>~/Music/MTILT/Fieldwork</code>; the command line's <code>export</code> writes the training sets.</p>
+    <div class="row">
+      <label><input type="checkbox" id="labIsOpen"> This recording is public domain or CC0</label>
+      <label>Source <input type="text" id="labSrcName" placeholder="e.g. VSCO 2 CE"></label>
+      <label>Why I believe it <input type="text" id="labSrcEvidence" placeholder="e.g. its LICENSE says CC0 1.0"></label>
+      <span>Route: <span class="route private" id="labRoute">private</span></span>
+    </div>
+    <div class="row">
+      <button id="labMatch" class="es-btn es-primary">Make sounds from it</button>
+      <button id="labMatchStudy" class="es-btn" disabled>Match this study on the engines</button>
+      <button id="labCancel" class="es-btn" hidden>Stop matching</button>
+    </div>
+    <progress id="labProgress" max="1" value="0" hidden aria-label="Matching"></progress>
+    <p class="note" id="labMatchStatus"></p>
+    <div class="cards" id="labMatches" role="list" aria-label="Sounds made from the recording"></div>
+
+    <h3 id="h-breed">Breed a family</h3>
+    <p class="note">A family starts from one sound: this study, a sound from Menagerie, or any card above. Rate each member (one to five stars) and ask for the next generation: the ones you like most stay, the rest are their children.</p>
+    <p class="lab-parent" id="labParent">Parent: none yet.</p>
+    <div class="row">
+      <button id="labFromStudy" class="es-btn" disabled>Start a family from this study</button>
+      <button id="labFromParent" class="es-btn es-primary" hidden>Start a family from it</button>
+      <label>Open a Menagerie sound <input type="file" id="labOpen" accept=".json,application/json"></label>
+      <button id="labNextGen" class="es-btn" disabled>Next generation</button>
+      <button id="labKeepFamily" class="es-btn" disabled>Keep the family</button>
+    </div>
+    <p class="note" id="labFamilyStatus"></p>
+    <div class="cards" id="labFamily" role="list" aria-label="The family"></div>
   </section>
-</main>
+
+  <section role="tabpanel" id="panel-keep" aria-labelledby="tab-keep" hidden>
+    <p>Route: <span class="route" id="route">none</span> <span id="routeWhy" class="note"></span></p>
+    <p class="note" id="travels"></p>
+    <div class="row">
+      <button id="saveStudy" class="es-btn es-primary">Export the study</button>
+      <button id="saveEntries" class="es-btn">Export catalogue entries</button>
+      <button id="saveProbe" class="es-btn" hidden>Export the probe recording</button>
+      <button id="keepLibrary" class="es-btn" hidden>Keep the study in the suite library</button>
+    </div>
+    <p class="note">On a computer, <code>fieldwork gather folder</code> adds exported probes and sounds to the catalogues in <code>~/Music/MTILT/Fieldwork</code>; the command line's <code>export</code> writes the training sets.</p>
+  </section>
+
+  <!-- the frame's chooser: which study is open (moved into the frame's head slot) -->
+  <div id="studySlot">
+    <label>Study <select id="studyPick"></select></label>
+    <button id="openStudyBtn" class="es-btn">Open…</button>
+    <input id="studyFile" type="file" accept=".json,application/json" aria-label="Open a study file" hidden>
+  </div>
+</div>
 <script type="module" src="app.js"></script>
 </body>
 </html>

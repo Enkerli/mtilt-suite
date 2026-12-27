@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   parseChord, chordScale, nearestIn, snapNotes, starterLine, comparePass, nextHint, adoptions, adopt, keepNote,
-  echoPhrase, answer, stepBy, lineFromTake, placeOf, practiceSmf, loopBeats, STARTERS,
+  echoPhrase, answer, stepBy, lineFromTake, takeBarCount, placeOf, practiceSmf, loopBeats, STARTERS,
   roleOf, parseChart, simpleCall, rhythmCall, hearings, emptyFeel, teachFeel, loadFeel, describeFeel, expressFeel, guide,
   relayCells, relayBar, relaySignature, closestTake, borrowEnding, guideChords, vocabularyEntry, fromVocabulary, readVocabulary, mergeVocabulary, vocabularyJson,
 } from "./practice.mjs";
@@ -194,6 +194,13 @@ describe("seeds", () => {
     const l = lineFromTake(notes, { bpm: 120, bars: 2, chordSpans: [{ t: 2, end: 4, name: "C" }, { t: 4, end: 6, name: "G" }] });
     expect(l.notes.map((n) => n.start)).toEqual([0.2, 1.4]);         // bar 2 starts at 2 s (beat 4)
     expect(l.chords).toEqual([{ start: 0, len: 4, name: "C" }, { start: 4, len: 4, name: "G" }]);
+  });
+  it("moves the window along the take, and counts its bars", () => {
+    const notes = [{ t: 2.1, end: 2.4, n: 60, vel: 90, part: 0 }, { t: 2.7, end: 3, n: 62, vel: 90, part: 0 }, { t: 9, end: 9.5, n: 64, vel: 90, part: 0 }];
+    expect(takeBarCount(notes, { bpm: 120 })).toBe(4);                // bars 2 to 5 of the file: the first note's bar to the last's
+    const later = lineFromTake(notes, { bpm: 120, bars: 2, fromBar: 3 });
+    expect(later.notes).toEqual([{ start: 2, len: 1, pitch: 64, vel: 90 }]);   // its bar 4 is the file's bar 5, from 8 s
+    expect(takeBarCount([], { bpm: 120 })).toBe(0);
   });
   it("says where a beat is in plain words", () => {
     expect(placeOf(0)).toBe("beat 1 of bar 1");

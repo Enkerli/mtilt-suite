@@ -52,6 +52,7 @@ on it is written in [site.md](site.md) and built with `npm run build-site`.*
 | [../CLAUDE.md](../CLAUDE.md), [../BUILD.md](../BUILD.md), [../CONVENTIONS.md](../CONVENTIONS.md) | House rules, every build command, conventions |
 | [INVENTORY.md](INVENTORY.md) | Every tool, package, command and module, one line each (checked by `npm run check-inventory`) |
 | [SUITE_MAP.md](SUITE_MAP.md) | How the pieces fit together, with their plugin codes |
+| [WHO_DOES_WHAT.md](WHO_DOES_WHAT.md) | One job per piece, the overlaps and who keeps each, where MIDIcurator's parts go, and the road to installers (12-27) |
 | [ECOSYSTEM.md](ECOSYSTEM.md) | What each piece makes, takes and learns; a shared vocabulary for lines, motifs, patterns and grooves; four integration directions (plan, 12-21) |
 | [WORDS.md](WORDS.md) | Words for curating material (cheesy, muddy, sombre…), said or compared in a setting |
 | [LIBRARY_SPEC.md](LIBRARY_SPEC.md) | The library and take formats, in full |

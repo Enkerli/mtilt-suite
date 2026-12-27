@@ -4,70 +4,292 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Menagerie · MTILT Suite</title>
-<link rel="icon" type="image/svg+xml" href="menagerie.svg">
 <link rel="stylesheet" href="tokens.css">
 <style>
-  :root { color-scheme: light dark; }
-  body { font-family: var(--es-font-sans, system-ui, sans-serif); margin: 0; line-height: 1.45; background: Canvas; color: CanvasText; }
-  header, main { max-width: 66rem; margin: 0 auto; padding: 1rem 1.25rem; }
-  header p { margin: .25rem 0 0; max-width: 48rem; }
-  h1 { margin: 0; font-size: 1.6rem; }
-  h2 { font-size: 1.15rem; margin: 0 0 .5rem; }
-  h3 { font-size: 1rem; margin: .75rem 0 .25rem; text-transform: capitalize; }
-  section { border: 1px solid color-mix(in srgb, CanvasText 20%, transparent); border-radius: .75rem; padding: 1rem; margin: 0 0 1rem; }
-  .row { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin: .5rem 0; }
-  button, select, input[type=text], input[type=number] { font: inherit; min-height: 2.25rem; padding: .25rem .75rem; border-radius: .5rem; border: 1px solid color-mix(in srgb, CanvasText 35%, transparent); background: Field; color: FieldText; }
-  button { cursor: pointer; background: ButtonFace; color: ButtonText; }
-  button.primary { background: #b4532a; color: #fff; border-color: #b4532a; }
-  button:focus-visible, select:focus-visible, input:focus-visible { outline: 3px solid #2a6db4; outline-offset: 2px; }
+  /* SPDX-License-Identifier: CC0-1.0 */
+  /* Menagerie's page inside the suite's frame (packages/ui/components/plugin-frame.js): paper and ink tokens, the
+     frame's accent (Menagerie indigo), nothing hard-coded. The display is ink on paper in the light theme and a
+     sunken well in the dark one. */
+  .mg { --mg-line: var(--es-border-strong); --mg-soft: var(--es-border); --mg-disp-bg: var(--es-fg); --mg-disp-fg: var(--es-bg); }
+  :root[data-theme="dark"] .mg { --mg-disp-bg: var(--es-bg-sunken); --mg-disp-fg: var(--es-fg); }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .mg { --mg-disp-bg: var(--es-bg-sunken); --mg-disp-fg: var(--es-fg); } }
+  .mg, .mg-slot { line-height: 1.45; }
+  .mg *, .mg-slot * { box-sizing: border-box; }
+  .mg :is(button, select, input[type=text], input[type=number]), .mg-slot :is(button, select) {
+    font: inherit; min-height: 32px; padding: .2rem .7rem; border-radius: var(--es-radius-md, 8px); border: 1px solid var(--mg-line, var(--es-border-strong));
+    background: var(--es-bg-raised); color: var(--es-fg); max-width: 100%; }
+  .mg button, .mg-slot button { cursor: pointer; }
+  .mg button:disabled, .mg-slot button:disabled { color: var(--es-fg-faint); cursor: default; }
+  .mg button.primary, .mg-slot button.primary { background: var(--es-accent); color: var(--es-accent-fg); border-color: var(--es-accent); font-weight: 600; }
+  .mg input[type=range] { accent-color: var(--es-accent); min-height: 24px; }
+  .mg input[type=file] { max-width: 100%; }
+  .mg-note { font-size: var(--es-text-sm, .875rem); color: var(--es-fg-muted); margin: .2rem 0; }
+  .mg-eyebrow { font-size: 10px; letter-spacing: .13em; text-transform: uppercase; font-weight: 700; color: var(--es-fg-muted); }
+  .mg .sr-only, .mg-slot .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .mg .row { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin: .4rem 0; }
+
+  /* in the frame's head: previous, the sound menu, next; then the transport */
+  .mg-slot { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; min-width: 0; }
+  .mg-chooser { display: flex; gap: 4px; align-items: center; min-width: 0; }
+  .mg-chooser button { min-width: 44px; min-height: 44px; font-size: 1.1rem; padding: 0; }
+  .mg-chooser select { min-height: 44px; width: 13rem; max-width: 100%; min-width: 0; }
+  /* the display names the sound in full; the head keeps its name, its detail only where there is room */
+  @media (max-width: 1200px) { .mtf[data-app="menagerie"] .mtf-cur-detail { display: none; } }
+  .mg-slot .mtf-transport { display: flex; gap: 6px; }
+  .mg-slot .mtf-transport button { min-height: 44px; min-width: 44px; }
+
+  /* the rack: the player, and the sounds beside it on a wide screen */
+  .mg-rack { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  @media (min-width: 900px) { .mg-rack { grid-template-columns: minmax(0, 1.65fr) minmax(16rem, 1fr); align-items: start; } }
+  .mg-player { display: grid; gap: 10px; min-width: 0; }
+
+  /* the display: the sound's name, family and engine, where it came from, and its shape or its output */
+  .mg-display { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between;
+    background: var(--mg-disp-bg); color: var(--mg-disp-fg); border: 1px solid var(--mg-line); border-radius: var(--es-radius-lg, 12px); padding: 10px 14px; }
+  .mg-plate { display: grid; gap: 2px; flex: 1 1 16rem; min-width: 0; }
+  .mg-plate .mg-eyebrow { color: color-mix(in srgb, var(--mg-disp-fg) 88%, var(--mg-disp-bg)); }
+  .mg-name { margin: 0; font-size: clamp(1.35rem, 3.2vw, 1.9rem); line-height: 1.1; overflow-wrap: anywhere; font-weight: 700; }
+  .mg-meta { margin: 0; font-size: var(--es-text-sm, .875rem); color: color-mix(in srgb, var(--mg-disp-fg) 88%, var(--mg-disp-bg)); }
+  .mg-changed { font-size: var(--es-text-xs, .75rem); font-weight: 600; margin-left: .5rem; padding: 0 .45rem; border-radius: 999px;
+    border: 1px solid currentColor; vertical-align: middle; white-space: nowrap; }
+  .mg-changed[hidden] { display: none; }
+  .mg-scope { display: grid; gap: 2px; justify-items: end; flex: 0 1 15rem; min-width: 8rem; }
+  .mg-scope canvas { width: 100%; height: 56px; display: block; color: var(--mg-disp-fg); }
+  .mg-scope span { font: 500 var(--es-text-xs, .75rem)/1.3 var(--es-font-mono, ui-monospace, monospace); color: color-mix(in srgb, var(--mg-disp-fg) 88%, var(--mg-disp-bg)); }
+
+  .mg-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .mg-actions button { min-height: 44px; }
+
+  /* the main controls, as knobs: the dial draws the range input under it and turns by dragging up and down;
+     the input is the control that keys and screen readers use */
+  .mg-knobs { display: grid; grid-template-columns: repeat(auto-fit, minmax(7.5rem, 1fr)); gap: 8px; }
+  .mg-knob { display: grid; justify-items: center; gap: 2px; padding: 8px 8px 6px; background: var(--es-bg-raised); border: 1px solid var(--mg-soft);
+    border-radius: var(--es-radius-lg, 12px); }
+  .mg-knob:focus-within { border-color: var(--es-accent); }
+  .mg-dial { position: relative; width: 52px; height: 52px; touch-action: none; cursor: ns-resize; user-select: none; }
+  .mg-dial svg { width: 100%; height: 100%; display: block; }
+  .mg-dial .well { fill: none; stroke: var(--mg-line); stroke-width: 4; stroke-linecap: round; }
+  .mg-dial .arc { fill: none; stroke: var(--es-accent); stroke-width: 5; stroke-linecap: round; }
+  .mg-dial .val { position: absolute; inset: 0; display: grid; place-items: center; font: 600 var(--es-text-xs, .75rem)/1 var(--es-font-mono, ui-monospace, monospace); color: var(--es-fg-2); }
+  .mg-knob label { font-weight: 600; font-size: var(--es-text-sm, .875rem); text-align: center; }
+  .mg-knob input[type=range] { width: 100%; }
+  .mg-knob .ends { display: flex; justify-content: space-between; gap: 4px; width: 100%; font-size: var(--es-text-xs, .75rem); color: var(--es-fg-muted); }
+
+  /* playing it: the morph from this sound to another, and letting it wander (side by side on a wide screen) */
+  .mg-perform { display: grid; gap: 8px 16px; padding: 8px 10px; border: 1px solid var(--mg-soft); border-radius: var(--es-radius-lg, 12px); background: var(--es-bg-sunken); }
+  @media (min-width: 900px) { .mg-perform { grid-template-columns: minmax(0, 1.6fr) minmax(11rem, 1fr); } }
+  .mg-morph { display: grid; gap: 2px; min-width: 0; }
+  .mg-morph .row { margin: 0; gap: 6px; }
+  .mg-morph select { flex: 1 1 9rem; min-width: 0; width: 12rem; }
+  .mg-morph output { font: 600 var(--es-text-sm, .875rem) var(--es-font-mono, ui-monospace, monospace); min-width: 3.5em; }
+  .mg-morph-line { display: grid; grid-template-columns: minmax(0, max-content) minmax(5rem, 1fr) minmax(0, max-content); gap: 8px; align-items: center; }
+  .mg-morph-line input[type=range] { width: 100%; min-height: 44px; }
+  .mg-morph .ends { font-size: var(--es-text-sm, .875rem); font-weight: 600; overflow-wrap: anywhere; max-width: 9rem; }
+  .mg-morph .mg-note:empty { display: none; }
+  .mg-wander { display: flex; flex-wrap: wrap; gap: 0 14px; align-items: center; align-content: start; }
+  .mg-wander label { display: inline-flex; gap: .4rem; align-items: center; min-height: 40px; }
+  .mg-wander .mg-toggle { font-weight: 600; }
+  .mg-wander input[type=range] { width: 6.5rem; }
+  .mg-wander input[type=checkbox] { width: 22px; height: 22px; accent-color: var(--es-accent); }
+  .mg-side { display: grid; gap: 4px; align-content: start; min-width: 0; }
+  .mg-side output { font: 600 var(--es-text-sm, .875rem) var(--es-font-mono, ui-monospace, monospace); }
+  .mg-macro-n { font-size: 10px; letter-spacing: .08em; text-transform: uppercase; color: var(--es-fg-muted); }
+
+  /* the keys: white keys in a row, black ones over them */
+  .keys { position: relative; display: flex; height: 92px; margin: 2px 0 0; user-select: none; touch-action: none; }
+  .keys button { position: relative; flex: 1 1 0; min-width: 24px; height: 100%; padding: 0 0 4px; margin: 0; border-radius: 0 0 6px 6px;
+    background: var(--es-bg-raised); color: var(--es-fg-muted); border: 1px solid var(--mg-line); display: flex; align-items: flex-end; justify-content: center;
+    font-size: 10px; min-height: 0; }
+  .keys button + button { margin-left: -1px; }
+  .keys button.black { position: absolute; top: 0; height: 58%; z-index: 2; background: var(--es-fg); color: var(--es-bg); border-color: var(--es-fg); transform: translateX(-50%); }
+  .keys button.down { background: var(--es-accent); color: var(--es-accent-fg); border-color: var(--es-accent); }
+  .keys button:focus-visible { z-index: 3; }
+
+  .take { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; border-top: 1px dashed var(--mg-soft); padding-top: 8px; }
+  .take label { display: inline-flex; gap: .4rem; align-items: center; flex-wrap: wrap; min-width: 0; max-width: 100%; }
+  .take select { flex: 1 1 12rem; min-width: 0; width: 18rem; max-width: 100%; }
+  .take button { min-height: 44px; }
+  .take .mg-note { flex-basis: 100%; }
+  body.dragging .mg-player { outline: 3px dashed var(--es-accent); outline-offset: 4px; }
+
+  /* the sounds: the suite's preset browser, by what each is for first */
+  .mg-browser { display: grid; gap: 6px; min-width: 0; }
+  .mg-browser .pb { max-height: min(36rem, 72vh); }
+  .mg-browser .pb-sets, .mg-browser .pb-now { display: none; }
+  .mg-browser .pb-list { min-height: 12rem; }
+  .mg-browser-head { display: flex; justify-content: flex-end; }
+  .mg-browser-head button { min-height: 44px; }
+  .mg-browser-body { display: grid; gap: 6px; min-width: 0; }
+  .mg-browser-body[hidden] { display: none; }
+  .mg-groupby { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; font-size: var(--es-text-sm, .875rem); }
+  /* the sounds folded away: the player takes the width, the panel keeps only its button */
+  @media (min-width: 900px) { .mg-rack.sounds-hidden { grid-template-columns: minmax(0, 1fr) auto; } }
+  .mg-experiments { border-top: 1px dashed var(--mg-soft); padding-top: 6px; }
+  .mg-experiments > button { min-height: 44px; width: 100%; text-align: left; }
+  .mg-experiments > button::before { content: "▸ "; }
+  .mg-experiments > button[aria-expanded=true]::before { content: "▾ "; }
+  .mg-experiments ul { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 4px; }
+  .mg-experiments li { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+  .mg-experiments li button { min-height: 44px; }
+  .mg-experiments li button[aria-current=true] { border-color: var(--es-accent); font-weight: 600; }
+
+  .mg-lab { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; margin: 14px 0 0; padding: 8px 12px; border: 1px solid var(--mg-soft);
+    border-left: 4px solid var(--es-accent); border-radius: var(--es-radius-md, 8px); background: var(--es-bg-raised); }
+  .mg-lab p { margin: 0; flex: 1 1 18rem; }
+  .mg-lab button { min-height: 44px; }
+
+  /* one step away: the rest */
+  .tabs { display: flex; flex-wrap: wrap; gap: .25rem; border-bottom: 1px solid var(--mg-soft); margin-top: 14px; }
+  .mg .tabs [role=tab] { border: 0; border-bottom: 3px solid transparent; border-radius: 0; background: none; padding-inline: .8rem; min-height: 44px; }
+  .mg .tabs [role=tab][aria-selected=true] { border-bottom-color: var(--es-accent); font-weight: 600; }
+  [role=tabpanel] { padding: 1rem 0 2rem; }
+  [role=tabpanel] h3 { font-size: 1rem; margin: 1rem 0 .25rem; text-transform: capitalize; }
   .controls { display: grid; grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr)); gap: .5rem 1rem; }
   .controls label { display: grid; gap: .1rem; font-size: .9rem; }
-  .controls small { opacity: .75; }
-  .keys { display: flex; gap: 2px; flex-wrap: wrap; }
-  .keys button { min-width: 2.2rem; min-height: 4rem; padding: 0; border-radius: .3rem; }
-  .keys button.black { background: #333; color: #eee; min-height: 3rem; }
-  .keys button.down { background: #b4532a; color: #fff; }
-  .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: .75rem; }
-  .card { border: 1px solid color-mix(in srgb, CanvasText 20%, transparent); border-radius: .6rem; padding: .6rem; }
-  .card p { margin: .2rem 0; font-size: .9rem; }
-  .stars button { min-width: 2.1rem; padding: 0; }
-  .stars button[aria-pressed=true] { background: #b4532a; color: #fff; }
-  .note { font-size: .9rem; opacity: .8; }
-  .route-open { color: #2b7a3d; } .route-private { color: #8a4b12; }
-  progress { width: 100%; }
-  .sr { position: absolute; left: -9999px; }
+  .controls small { color: var(--es-fg-muted); }
+
+  @media (max-width: 560px) {
+    .mg-chooser { flex: 1 1 100%; }
+    .mg-chooser select { flex: 1 1 auto; width: auto; }
+    .mg-scope { flex-basis: 100%; justify-items: stretch; }
+    .mg-morph .ends { max-width: 6rem; }
+    .take label { flex-basis: 100%; }
+  }
+  @media (prefers-reduced-motion: reduce) { .mg * { transition: none !important; animation: none !important; } }
 </style>
 </head>
 <body>
-<header>
-  <h1>Menagerie</h1>
-  <p>Sixteen ways of making a sound, one keyboard. Model a recording into presets on every engine, morph from any sound to any other (even across engines), breed the ones you like, or let a held sound wander. Working name.</p>
-  <p class="note">Keys: <kbd>A</kbd> to <kbd>K</kbd> play, <kbd>W E T Y U</kbd> the black keys, <kbd>Z</kbd> and <kbd>X</kbd> move an octave. A MIDI keyboard works too (Brave or another Chromium browser): MPE, breath (CC2), the sustain pedal and the mod wheel, which moves a morph.</p>
-</header>
-<main>
-  <section aria-labelledby="h-play">
-    <h2 id="h-play">Play</h2>
+<div class="mg-slot" id="chooser">
+  <div class="mg-chooser" role="group" aria-label="Choose a sound">
+    <button type="button" id="prev" aria-label="Previous sound">‹</button>
+    <label class="sr-only" for="sound">Sound</label>
+    <select id="sound"></select>
+    <button type="button" id="next" aria-label="Next sound">›</button>
+  </div>
+  <div class="mtf-transport" role="group" aria-label="Sound on and off">
+    <button type="button" id="start" class="primary">Start sound</button>
+    <button type="button" id="panic">Stop all</button>
+  </div>
+</div>
+
+<div class="mg" id="mg">
+  <div class="mg-rack">
+    <section class="mg-player" aria-label="The sound you're playing">
+      <div class="mg-display">
+        <div class="mg-plate">
+          <span class="mg-eyebrow" id="soundFamily">Playing</span>
+          <h1 class="mg-name"><span id="soundName">Menagerie</span><span class="mg-changed" id="unsaved" title="Changed since you chose it" hidden>changed</span></h1>
+          <p class="mg-meta" id="soundMeta"></p>
+        </div>
+        <div class="mg-scope">
+          <canvas id="scope" width="300" height="70" aria-hidden="true"></canvas>
+          <span id="scopeWords">Shape of a note</span>
+        </div>
+      </div>
+
+      <div class="mg-actions">
+        <button type="button" id="phrase" class="primary">▶ Play a phrase</button>
+        <button type="button" id="keep">Keep sound</button>
+        <button type="button" id="undo" disabled title="Ctrl Z">Undo</button>
+        <button type="button" id="redo" disabled title="Ctrl Shift Z">Redo</button>
+      </div>
+
+      <div class="mg-knobs" id="macros" role="group" aria-label="Main controls"></div>
+
+      <div class="mg-perform">
+        <div class="mg-morph" id="morphStrip" role="group" aria-labelledby="morphHead">
+          <div class="row">
+            <span class="mg-eyebrow" id="morphHead">Morph</span>
+            <label for="morphTarget">to</label>
+            <select id="morphTarget"></select>
+            <output id="morphOut" for="morphT">0%</output>
+          </div>
+          <div class="mg-morph-line">
+            <span class="ends" id="nameA">This sound</span>
+            <label class="sr-only" for="morphT">Morph amount</label>
+            <input type="range" id="morphT" min="0" max="1" step="0.01" value="0" disabled>
+            <span class="ends" id="nameB">Choose one</span>
+          </div>
+          <div class="row">
+            <button type="button" id="morphToPlay" disabled>Make this point the sound</button>
+            <button type="button" id="holdChord" disabled aria-pressed="false">Hold a chord</button>
+            <button type="button" id="stopMorph" disabled>Stop morphing</button>
+          </div>
+          <p class="mg-note" id="morphStatus"></p>
+        </div>
+        <div class="mg-side">
+          <div class="mg-wander" role="group" aria-label="Let it wander">
+            <label class="mg-toggle"><input type="checkbox" id="drift"> Let it wander</label>
+            <label>How far <input type="range" id="driftWidth" min="0.01" max="0.3" step="0.01" value="0.08"></label>
+            <label>How fast <input type="range" id="driftRate" min="0.05" max="2" step="0.05" value="0.3"></label>
+            <button type="button" id="keepDrift">Take where it wandered</button>
+          </div>
+          <div class="mg-wander">
+            <label class="mg-toggle">Level <input type="range" id="level" min="-60" max="6" step="0.5" value="0"></label>
+            <output id="levelOut" for="level">0.0 dB</output>
+          </div>
+        </div>
+      </div>
+
+      <div class="keys" id="keys" role="group" aria-label="On-screen keyboard"></div>
+      <p class="mg-note">Computer keys <kbd>A</kbd>–<kbd>K</kbd> play (<kbd>W E T Y U</kbd> the black keys), <kbd>Z</kbd> <kbd>X</kbd> an octave. MIDI plays MPE, breath (CC2), the pedal and the mod wheel, which moves a morph. <span id="midiStatus"></span></p>
+
+      <div class="take" role="group" aria-label="Hear it with a recorded take">
+        <label for="take">Hear it with</label>
+        <select id="take"></select>
+        <button type="button" id="takePlay">Play the take</button>
+        <label>Open a MIDI take <input type="file" id="takeFile" accept=".mid,.midi"></label>
+        <span class="mg-note" id="takeStatus"></span>
+      </div>
+    </section>
+
+    <aside class="mg-browser" aria-label="Sounds">
+      <div class="mg-browser-head">
+        <button type="button" id="soundsToggle" aria-expanded="true" aria-controls="soundsBody">Hide the sounds</button>
+      </div>
+      <div class="mg-browser-body" id="soundsBody">
+        <label class="mg-groupby">Group by <select id="groupBy">
+          <option value="function">What it's for</option>
+          <option value="kind">Kind</option>
+          <option value="engine">Engine</option>
+        </select></label>
+        <div id="browser"></div>
+        <div class="mg-experiments" id="experimentsBox" hidden>
+          <button type="button" id="experimentsToggle" aria-expanded="false" aria-controls="experiments">Experiments from Fieldwork <span id="experimentsN"></span></button>
+          <div id="experiments" hidden>
+            <p class="mg-note">Studies made in Fieldwork that aren't among your sounds yet. Play one; keep it to add it to your sounds, under what it's for.</p>
+            <ul id="experimentsList"></ul>
+          </div>
+        </div>
+        <p class="mg-note">The arrows play each sound as they reach it; hold <kbd>B</kbd> to hear the one before.</p>
+      </div>
+    </aside>
+  </div>
+
+  <div class="mg-lab">
+    <p>Breeding new sounds, and making them from a recording, happen in Fieldwork's sound lab. What it makes comes back here as an ordinary sound.</p>
+    <button type="button" id="toLab">Make new sounds in Fieldwork's sound lab</button>
+  </div>
+
+  <div class="tabs" role="tablist" aria-label="More">
+    <button type="button" role="tab" id="tab-settings" aria-controls="panel-settings" aria-selected="true">All settings</button>
+    <button type="button" role="tab" id="tab-perform" aria-controls="panel-perform" aria-selected="false" tabindex="-1">How it plays</button>
+  </div>
+
+  <section role="tabpanel" id="panel-settings" aria-labelledby="tab-settings">
+    <p class="mg-note" id="about"></p>
+    <div id="settings"></div>
+    <h3>As a file</h3>
     <div class="row">
-      <button id="start" class="primary">Start sound</button>
-      <label>Engine <select id="engine"></select></label>
-      <label>Preset <select id="preset"></select></label>
-      <button id="phrase">Play a phrase</button>
-      <button id="panic">Stop all</button>
+      <button type="button" id="save">Export sound file</button>
+      <label for="open">Open a sound file</label>
+      <input type="file" id="open" accept=".json,application/json" aria-describedby="openHelp">
     </div>
-    <div class="row">
-      <label><input type="checkbox" id="drift"> Let it wander</label>
-      <label>How far <input type="range" id="driftWidth" min="0.01" max="0.3" step="0.01" value="0.08"></label>
-      <label>How fast <input type="range" id="driftRate" min="0.05" max="2" step="0.05" value="0.3"></label>
-      <button id="keepDrift">Keep where it wandered</button>
-    </div>
-    <div class="keys" id="keys" role="group" aria-label="On-screen keyboard"></div>
-    <p class="note" id="about"></p>
-    <p class="note" id="midiStatus"></p>
+    <p class="mg-note" id="openHelp">Menagerie sound files (.preset.json) and Fieldwork studies (.json). Anything else is named, and the sound stays as it is.</p>
   </section>
 
-  <section aria-labelledby="h-perform">
-    <h2 id="h-perform">How it plays</h2>
-    <p class="note">Each preset comes with its own way of playing, kept when you save it. Your controller's settings stay when the preset changes.</p>
+  <section role="tabpanel" id="panel-perform" aria-labelledby="tab-perform" hidden>
+    <p class="mg-note">Each sound comes with its own way of playing, kept with it. Your controller's settings stay when the sound changes.</p>
     <h3>This sound</h3>
     <div class="controls" id="playControls">
       <label>Mode <select id="pMode">
@@ -102,66 +324,9 @@
       <label>Open a Scala file <input type="file" id="scala" accept=".scl"></label>
       <label id="mtsRow" hidden><input type="checkbox" id="followMts" checked> Follow an MTS-ESP master when one is running</label>
     </div>
-    <p class="note" id="tuningStatus" aria-live="polite"></p>
+    <p class="mg-note" id="tuningStatus" aria-live="polite"></p>
   </section>
-
-  <section aria-labelledby="h-settings">
-    <h2 id="h-settings">Settings</h2>
-    <div id="settings"></div>
-    <div class="row">
-      <button id="save">Save preset</button>
-      <label>Open a preset <input type="file" id="open" accept=".json"></label>
-    </div>
-  </section>
-
-  <section aria-labelledby="h-morph">
-    <h2 id="h-morph">Morph</h2>
-    <p class="note">Keep two sounds, then move between them. Across engines, the second engine first learns to sound like the first (a few seconds), so the change has no seam.</p>
-    <div class="row">
-      <button id="keepA">Keep this as A</button> <span id="nameA" class="note">A: none yet</span>
-      <button id="keepB">Keep this as B</button> <span id="nameB" class="note">B: none yet</span>
-      <button id="buildMorph" class="primary">Build the morph</button>
-    </div>
-    <div class="row">
-      <label for="morphT">A to B</label>
-      <input type="range" id="morphT" min="0" max="1" step="0.01" value="0" style="flex:1" disabled>
-      <output id="morphOut">0%</output>
-      <button id="holdChord" disabled>Hold a chord</button>
-      <button id="morphToPlay" disabled>Play this point as a preset</button>
-    </div>
-    <p class="note" id="morphStatus" aria-live="polite"></p>
-  </section>
-
-  <section aria-labelledby="h-breed">
-    <h2 id="h-breed">Breed</h2>
-    <p class="note">Start a family from the sound you're playing, rate each one (one to five stars), and ask for the next generation. The ones you like most stay; the rest are their children.</p>
-    <div class="row">
-      <button id="family" class="primary">Start a family from this sound</button>
-      <button id="addToFamily">Add this sound to the family</button>
-      <button id="nextGen" disabled>Next generation</button>
-    </div>
-    <div class="cards" id="cards"></div>
-  </section>
-
-  <section aria-labelledby="h-model">
-    <h2 id="h-model">Model a recording</h2>
-    <p class="note">One note, held, works best. Every engine is tried; the closest four get longer to settle. What you load stays private unless you say it is public domain or CC0 and why.</p>
-    <div class="row">
-      <input type="file" id="audio" accept="audio/*">
-      <label>Note (MIDI number, empty to guess) <input type="number" id="note" min="0" max="127" style="width:6rem"></label>
-      <label>Effort <select id="budget"><option value="60">quick</option><option value="140" selected>good</option><option value="300">thorough</option></select></label>
-    </div>
-    <div class="row">
-      <label><input type="checkbox" id="isOpen"> This recording is public domain or CC0</label>
-      <label>Source <input type="text" id="srcName" placeholder="e.g. VSCO 2 CE"></label>
-      <label>Why I believe it <input type="text" id="srcEvidence" placeholder="e.g. its LICENSE says CC0 1.0"></label>
-      <button id="match" class="primary">Model it</button>
-    </div>
-    <progress id="matchProgress" max="1" value="0" hidden></progress>
-    <p class="note" id="matchStatus" aria-live="polite"></p>
-    <div class="cards" id="matches"></div>
-  </section>
-</main>
+</div>
 <script type="module" src="./page.js"></script>
 </body>
 </html>

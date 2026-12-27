@@ -5,7 +5,7 @@
  *
  *   Consort    the arranging engine (packages/consort-engine) on the score's melody and the chords read from
  *              all its notes, in each of the engine's four textures (SATB, barbershop, sax soli, two counter-lines)
- *   Practise   Practise's replies and gap fills (plugins/practise-dpf/page/practice-model.mjs) to each
+ *   Practice   Practice's replies and gap fills (plugins/practice-dpf/page/practice-model.mjs) to each
  *              four-bar phrase of the melody, as lead and as bass, from a score-line model
  *   GloriArp   its line analysis (packages/learner lineanalysis) on the melody and bass, and lines from the
  *              score-line model (playScoreLines, GloriArp's "Lines from public-domain scores") over the chords
@@ -24,7 +24,7 @@ import { nameChord } from "../packages/trace/src/chords.js";
 import { generate, validateVersion } from "../packages/consort-engine/src/index.ts";
 import { analyzeLine, describeAnalysis } from "../packages/learner/src/lineanalysis.ts";
 import { readScoreModel, playScoreLines } from "../packages/learner/src/scoremodel.ts";
-import { practiceModel } from "../plugins/practise-dpf/page/practice-model.mjs";
+import { practiceModel } from "../plugins/practice-dpf/page/practice-model.mjs";
 
 const ASCII = ["C", "Db", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"];
 const TPB = 480, TQ = 12; // Consort's ticks a beat; the learner's twelfths of a quarter
@@ -103,19 +103,19 @@ export function stressFile(bytes, { file = "", consortFixtures = {}, model = nul
 
   if (model) {
     const read = readScoreModel(typeof model === "string" ? JSON.parse(model) : model);
-    // Practise: replies to each four-bar phrase, as lead and bass, and gap fills
+    // Practice: replies to each four-bar phrase, as lead and bass, and gap fills
     const pm = practiceModel(model, "stress");
     for (let at = 0; at + 16 <= p.beats + 1e-9; at += 16) {
       const take = p.melody.filter((n) => n.start >= at && n.start < at + 16).map((n) => ({ ...n, start: n.start - at }));
       const call = p.melody.filter((n) => n.start >= at + 16 && n.start < at + 32).map((n) => ({ ...n, start: n.start - at - 16 }));
       const chords = p.chords.filter((c) => c.start >= at && c.start < at + 16).map((c) => ({ ...c, start: c.start - at }));
       if (!take.length || !chords.length) continue;
-      for (const role of ["lead", "bass"]) run("Practise", `reply as ${role}`, () => {
+      for (const role of ["lead", "bass"]) run("Practice", `reply as ${role}`, () => {
         const r = pm.reply({ take, call, chords, beats: 16, role, lean: 0.5, seed: 3 });
         if (!r || !r.length) return "no reply";
         return okNotes(r, 16) || "a note out of range or time";
       });
-      run("Practise", "fill gaps", () => {
+      run("Practice", "fill gaps", () => {
         const r = pm.fill({ chords, onsets: take.map((n) => n.start), beats: 16, seed: 5, most: 3 });
         return okNotes(r, 16) || "a note out of range or time";
       });
@@ -157,5 +157,5 @@ export function summarise(reports) {
   return out;
 }
 
-/** A score-line model's JSON (Practise and GloriArp each read it themselves). */
+/** A score-line model's JSON (Practice and GloriArp each read it themselves). */
 export const loadModel = (path) => JSON.parse(readFileSync(path, "utf8"));

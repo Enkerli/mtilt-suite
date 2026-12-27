@@ -47,3 +47,10 @@ export function voiceMessages(m) {
 
 /** A library file name for a study item: the shell never replaces a file, so the id makes it new. */
 export const libraryFileFor = (item) => `fieldwork-study-${item.id}.json`;
+
+/** A library file name for a Sound lab preset (Menagerie's own naming: a slug of its title and the start of its id). */
+export function presetFileFor(item) {
+  const slug = String(item.title ?? "sound").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60) || "sound";
+  return `${slug}-${String(item.id).replace(/[^A-Za-z0-9]/g, "").slice(0, 8)}.json`;
+}

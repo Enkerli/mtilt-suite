@@ -49,6 +49,8 @@ export interface PresetBrowserOptions<P extends PresetBrowserPreset = PresetBrow
   loadOnMove?: boolean;
   compact?: boolean;
   emptyHint?: string;
+  /** Show the list under headings: each preset under its first value of `key`, groups in `order` then by name. */
+  groupBy?: { key: string; order?: string[]; labels?: Record<string, string>; other?: string };
   /** More words to offer while adding one (lexicon terms). */
   suggestWords?: string[];
   describeTerm?: (word: string) => PresetBrowserTerm | null;
