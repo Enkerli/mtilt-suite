@@ -38,8 +38,8 @@ Where a row below depends on a decision, the decision's number is given.*
 
 | Piece | Its one job | Takes on | Gives away or shares |
 |---|---|---|---|
-| Menagerie | The suite's synth to play: 16 engines, MPE, breath, MTS-ESP | Clair as a family; Fieldwork studies as sounds | Breed, modelling and morph go to the Lab (Alex's pick); its parameter list changes (decision 2) |
-| Vane | The breath-first wind synth for the stage rig | The same sounds as Menagerie, as its peer or merged with it (decision 4: peers, Menagerie absorbs Vane, or Vane absorbs Menagerie) | Keeps its own Clair panel |
+| Menagerie | The suite's synth to play: 16 engines, MPE, breath, MTS-ESP | Vane's breath voice and sounds (decision 4); Clair as a family; Fieldwork studies as sounds | Breed and modelling go to the Lab; Morph stays as a play control, macros added after it (decision 2) |
+| Vane | The breath-first wind synth for the stage rig, until Menagerie takes it in | — | Its breath voice, wavetables, samples, stage settings and Clair panel move into Menagerie; it retires once nothing is lost (decision 4) |
 | Clair | An FM electric piano engine (`@enkerli/clair`) | Menagerie's flagship family (decision 14) | Its own app only on the Cardenza |
 | Swoop (branch) | Ribbons between pitches over a chord chart | The suite's PCS ring and chord dictionary | Sends its notes to Menagerie or Vane; its built-in Menagerie and Clair sounds are a fallback |
 | Twirl | Gesture loops; the first-sounds door | — | Frozen until playtests |
