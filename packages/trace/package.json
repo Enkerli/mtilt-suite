@@ -12,5 +12,8 @@
   },
   "scripts": {
     "test": "vitest run"
+  },
+  "dependencies": {
+    "@enkerli/pitch": "*"
   }
 }

@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: CC0-1.0
 // Fieldwork's page, in the suite's frame (docs/UX_MODEL.md): the study you can play first (its name in the head,
 // Hear a phrase and the keys on the first screen), then one step away in tabs: Play (its six controls), What it
-// heard, Bring a sound (files, a probe of a synth), the Sound lab (lab.mjs: sounds from a recording on Menagerie's
-// engines, and breeding), and Keep.
+// heard, Bring a sound (files, a probe of a synth), and Keep. Making sounds on Menagerie's engines (from a
+// recording, breeding, morph pairs) is the Lab's, a piece of its own since 2026-12-27 (apps/lab): Continue with
+// the Lab carries the study there.
 //
 // The same page runs in a browser (app.js: the voice in an AudioWorklet, downloads, WebMIDI probes) and inside the
 // plugin and app (plugins/fieldwork-dpf/page/main.mjs: the voice in C++, played through the host, files through
@@ -15,7 +16,6 @@
 //   openFiles(onFile)?                              the shell's open dialog, where a file input can't be used
 //   keepInLibrary(item)?                            a study into the suite library (only a shell can write there)
 //   autoSample                                      false: don't open the sample study at once (the shell waits for its session)
-//   lab: { worker(), makeVoice(ac)?, keepPreset(item)?, pickFile(patterns, fn)?, where }   the Sound lab's (lab.mjs)
 import { listen, learnStudy, representativeZone } from "../../packages/fieldwork/src/study.js";
 import { renderStudy, articulationDemo, CONTROLS } from "../../packages/fieldwork/src/voice.js";
 import { explainStudy, toClair } from "../../packages/fieldwork/src/words.js";
@@ -28,7 +28,6 @@ import { BANDS } from "../../packages/fieldwork/src/analyze.js";
 import { withShapeModel, predictShape, zoneShape, fillInCheck } from "../../packages/fieldwork/src/articulate.js";
 import { mountPluginFrame } from "../../packages/ui/components/plugin-frame.js";
 import * as handoff from "../../packages/ui/handoff.js";
-import { startLab } from "./lab.mjs";
 
 const NAMES = ["C", "C♯", "D", "E♭", "E", "F", "F♯", "G", "A♭", "A", "B♭", "B"];
 const SPOKEN = ["C", "C sharp", "D", "E flat", "E", "F", "F sharp", "G", "A flat", "A", "B flat", "B"];
@@ -113,7 +112,7 @@ function syncVoice() {
 }
 const send = (midi) => voice?.post({ midi });
 async function schedule(notes) { await ensureVoice(); voice.post({ stop: true }); voice.post({ schedule: eventsFor(notes) }); }
-function stopAll() { voice?.post({ stop: true }); try { playing?.stop(); } catch { /* already ended */ } playing = null; lab.stop(); }
+function stopAll() { voice?.post({ stop: true }); try { playing?.stop(); } catch { /* already ended */ } playing = null; }
 
 // ── The frame: the study in the head, where sound comes from, Continue with… ─
 
@@ -137,6 +136,13 @@ frame.setContinue([
     shellNote: env.handoffs ? "Kept in the suite library; Menagerie offers it when it next opens" : "Saves a study file to open in Menagerie",
     unavailable: () => (study ? null : "Open or learn a study first"),
     run: () => handoff.offer("menagerie", { from: "fieldwork", kind: "fieldwork-study", name: study.name, detail: `${studyDetail()} · ${study.route === "open" ? "open" : "private"}`, filename: `${slug()}.study.json`, mime: "application/json", text: JSON.stringify(studyForExport()) }, { saveFile, library: env.handoffs ?? null }),
+  },
+  {
+    label: "Make sounds from this study in the Lab", note: "A copy opens there: match it on Menagerie's engines, breed from it",
+    shellLabel: env.handoffs ? "Keep this study for the Lab" : "Export this study for the Lab…",
+    shellNote: env.handoffs ? "Kept in the suite library; the Lab offers it when it next opens" : "Saves a study file to open in the Lab",
+    unavailable: () => (study ? null : "Open or learn a study first"),
+    run: () => handoff.offer("lab", { from: "fieldwork", kind: "fieldwork-study", name: study.name, detail: `${studyDetail()} · ${study.route === "open" ? "open" : "private"}`, filename: `${slug()}.study.json`, mime: "application/json", text: JSON.stringify(studyForExport()) }, { saveFile, library: env.handoffs ?? null }),
   },
   {
     label: "Export the study", note: "A .study.json file, with its route", shellLabel: "Export the study…",
@@ -175,7 +181,7 @@ async function openFile(f, text) {
     try { const j = JSON.parse(text); return await openStudy(j.envelope ? j.payload : j); } catch (e) { say(`${f.name} didn't open: ${e.message}`); return false; }
   }
   if (kind === "menagerie-preset") {
-    frame.confirm(`${f.name} is a Menagerie sound, not a study · nothing changed`, [{ label: "Breed from it in the Sound lab", run: () => { lab.receive(JSON.parse(text), { from: f.name }); } }]);
+    frame.confirm(`${f.name} is a Menagerie sound, not a study · nothing changed · the Lab breeds from sounds`);
     return false;
   }
   say(`${f.name} isn't a Fieldwork study (it reads as ${kind === "unknown" ? "something else" : kind}) · nothing changed.`);
@@ -330,7 +336,7 @@ function show() {
   const has = Boolean(study);
   for (const id of ["hearPhrase", "hearDemo", "hearClair", "saveStudy"]) $(id).disabled = !has;
   $("saveEntries").disabled = !entries.length;
-  showCurrent(); showStatus(); lab.studyChanged(study);
+  showCurrent(); showStatus();
   if (!has) {
     $("summary").textContent = "No study open. Open the sample study, open a study file, or bring a sound.";
     for (const id of ["hearSource", "hearStudy", "noSource"]) $(id).hidden = true;
@@ -674,22 +680,6 @@ for (const t of TABS) {
   };
 }
 
-// ── The Sound lab ───────────────────────────────────────────────────────────
-
-const lab = startLab({
-  $, frame, shell, env: env.lab ?? {}, audio, say, save: download,
-  getStudy: () => study, getControls: currentControls,
-  showLab: () => showTab($("tab-lab")),
-  /** A bred study's settings, put on the open study (Apply: undoable). */
-  applyControls(controls, name) {
-    if (!study) return;
-    const before = currentControls();
-    const put = (c) => { setSettings(c, { toVoice: true }); study.controls = currentControls(); markChanged(true); };
-    put(controls);
-    frame.confirm(`Applied ${name}'s settings to ${study.name} · Play and Hear a phrase use them now`, [{ label: "Undo", run: () => { put(before); say(`Put back ${study.name}'s settings.`); } }]);
-  },
-});
-
 // ── What only some places can do ────────────────────────────────────────────
 
 $("probeBox").hidden = !env.canProbe;
@@ -740,13 +730,6 @@ async function takeArrival(got) {
     frame.arrival(ok ? `From ${got.fromName}: ${got.name} · a study${got.detail ? ` · ${got.detail}` : ""}` : `From ${got.fromName}: ${got.name} didn't read as a study · nothing changed`);
     return;
   }
-  if (got.kind === "menagerie-preset") {
-    let p = null;
-    try { p = JSON.parse(text); } catch { p = null; }
-    if (!p || handoff.sniffKind(text) !== "menagerie-preset") { frame.arrival(`From ${got.fromName}: ${got.name} didn't read as a sound · nothing changed`); return; }
-    lab.receive(p, { from: got.fromName, arrival: true });
-    return;
-  }
   if (got.kind === "audio") {
     frame.arrival(`From ${got.fromName}: ${got.name} · a recording`, [{ label: "Learn a study from it", run: () => { showTab($("tab-bring")); learnFromFiles([{ name: got.filename, size: got.file.size, type: got.mime, arrayBuffer: () => got.file.arrayBuffer() }]); } }]);
     return;
@@ -755,7 +738,7 @@ async function takeArrival(got) {
 }
 
 return {
-  openStudy, openSample, setSettings, ready, frame, lab, openFile,
+  openStudy, openSample, setSettings, ready, frame, openFile,
   /** In a plugin or an app, once its session is in: offer what another piece left for Fieldwork in the suite library. */
   checkArrivals: () => handoff.arrivals("fieldwork", { library: env.handoffs ?? null, frame, take: (got) => takeArrival(got) }),
   showTab: (id) => showTab($(`tab-${id}`)),
