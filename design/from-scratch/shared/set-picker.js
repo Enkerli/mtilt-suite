@@ -9,7 +9,7 @@ import { NAMED_SETS, PC_NAMES, makeSet, setWords, setMembers } from "./set.js";
 
 let n = 0;
 
-export function createSetPicker(host, { set, onChange = () => {}, label = "Set" } = {}) {
+export function createSetPicker(host, { set, onChange = () => {}, label = "Set", title = "The set you play in", hint = "The surface marks these notes; you can still play between them." } = {}) {
   const id = `sp${++n}`;
   let cur = set;
   const btn = document.createElement("button");
@@ -20,8 +20,8 @@ export function createSetPicker(host, { set, onChange = () => {}, label = "Set" 
   dlg.className = "fs-dialog fs";
   dlg.setAttribute("aria-labelledby", `${id}-h`);
   dlg.innerHTML = `
-    <h2 id="${id}-h" style="margin:0 0 4px;font-size:1.1rem">The set you play in</h2>
-    <p class="note" style="margin-bottom:10px">Touch the ring to add or take out a pitch class. The surface marks these notes; you can still play between them.</p>
+    <h2 id="${id}-h" style="margin:0 0 4px;font-size:1.1rem">${title}</h2>
+    <p class="note" style="margin-bottom:10px">Touch the ring to add or take out a pitch class. ${hint}</p>
     <div class="row" style="align-items:flex-start;gap:14px">
       <div class="ring"></div>
       <div style="display:grid;gap:10px;flex:1 1 12rem">

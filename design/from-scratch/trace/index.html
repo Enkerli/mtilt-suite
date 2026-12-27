@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Trace · from-scratch layout · MTILT Suite</title>
+<link rel="stylesheet" href="../../../packages/ui/tokens/tokens.css">
+<link rel="stylesheet" href="../shared/proto.css">
+<style>
+  /* SPDX-License-Identifier: CC0-1.0 */
+  /* Trace, rebuilt as an editor: one transport, the line as the stage, phrases as a strip under it, and an
+     inspector that changes with what is chosen. Layout only here; parts are in ../shared/proto.css. */
+  .tr { display: grid; gap: 10px; grid-template-columns: minmax(0, 1fr); grid-template-areas: "bar" "stage" "strip" "insp" "heard"; }
+  @media (min-width: 1000px) { .tr { grid-template-columns: minmax(0, 1fr) minmax(19rem, 24rem); grid-template-areas: "bar bar" "stage insp" "strip insp" "heard insp"; align-items: start; } }
+  .tr-bar { grid-area: bar; display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; padding: 8px 10px; }
+  .tr-bar .sep { width: 1px; align-self: stretch; background: var(--es-border); }
+  @media (max-width: 640px) { .tr-bar .sep { display: none; } }
+  .tr-stage { grid-area: stage; padding: 0; overflow: hidden; position: relative; }
+  .tr-stage canvas { display: block; width: 100%; height: clamp(220px, 42vh, 440px); touch-action: none; cursor: text; }
+  .tr-stage canvas:focus-visible { outline: 3px solid var(--es-focus-ring, var(--es-accent)); outline-offset: -3px; }
+  .tr-read { position: absolute; left: 8px; bottom: 6px; font: 600 var(--es-text-xs, .75rem)/1.3 var(--es-font-mono, ui-monospace, monospace); color: var(--es-fg-2);
+    background: color-mix(in srgb, var(--es-bg-raised) 88%, transparent); border: 1px solid var(--es-border); border-radius: 6px; padding: 2px 6px; pointer-events: none; }
+  .tr-zoom { position: absolute; right: 6px; top: 6px; display: flex; gap: 4px; }
+  .tr-zoom button { min-width: 36px; background: color-mix(in srgb, var(--es-bg-raised) 92%, transparent); }
+  .tr-strip { grid-area: strip; }
+  .tr-phr { position: relative; height: 44px; border-radius: var(--es-radius-md, 8px); background: var(--es-bg-sunken); border: 1px solid var(--es-border); }
+  .tr-phr button { position: absolute; top: 4px; bottom: 4px; min-height: 0 !important; padding: 0 4px !important; font: 600 11px/1 var(--es-font-mono, ui-monospace, monospace);
+    border-radius: 6px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .tr-phr button[aria-pressed=true] { background: var(--es-accent); color: var(--es-accent-fg); border-color: var(--es-accent); }
+  .tr-phr .win { position: absolute; top: 0; bottom: 0; border: 2px solid var(--es-fg-2); border-radius: 6px; pointer-events: none; }
+  .tr-keep { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; align-items: center; }
+  .tr-insp { grid-area: insp; display: grid; gap: 10px; }
+  @media (min-width: 1000px) { .tr-insp { position: sticky; top: 120px; } }
+  .tr-insp fieldset.plain { border: 0; padding: 0; margin: 0; display: grid; gap: 6px; }
+  .tr-insp legend { font-weight: 700; font-size: var(--es-text-sm, .875rem); margin-bottom: 4px; padding: 0; }
+  .tr-span { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 6px; align-items: center; }
+  .tr-span input { width: 100%; }
+  .tr-fixes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+  .tr-fixes button[aria-pressed=true] { background: var(--es-accent); color: var(--es-accent-fg); border-color: var(--es-accent); }
+  .tr-heard { grid-area: heard; }
+  .tr-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr)); gap: 10px; margin: 0; }
+  .tr-facts div { display: grid; gap: 2px; }
+  .tr-facts dt { font-size: var(--es-text-xs, .75rem); color: var(--es-fg-muted); font-weight: 600; }
+  .tr-facts dd { margin: 0; font: 600 var(--es-text-md, 1rem) var(--es-font-mono, ui-monospace, monospace); }
+  .tr .empty { color: var(--es-fg-muted); }
+</style>
+</head>
+<body>
+<div class="fs tr">
+  <div class="card tr-bar" role="toolbar" aria-label="Hear the line">
+    <button type="button" id="tr-play" class="primary big">▶ Hear</button>
+    <button type="button" id="tr-stop" class="big">■ Stop</button>
+    <fieldset class="seg" id="tr-what"><legend>What to hear</legend>
+      <label><input type="radio" name="what" value="sound">Recording</label>
+      <label><input type="radio" name="what" value="trace">Trace</label>
+      <label><input type="radio" name="what" value="both" checked>Both</label>
+    </fieldset>
+    <label class="labelled"><input type="checkbox" id="tr-only"> Only the passage</label>
+    <label class="labelled"><input type="checkbox" id="tr-loop"> Loop</label>
+    <span class="sep" aria-hidden="true"></span>
+    <fieldset class="seg" id="tr-ref"><legend>Reference lines</legend>
+      <label><input type="radio" name="ref" value="set" checked>The set</label>
+      <label><input type="radio" name="ref" value="grid">Every semitone</label>
+      <label><input type="radio" name="ref" value="none">None</label>
+    </fieldset>
+    <div id="tr-set"></div>
+  </div>
+
+  <section class="card tr-stage" aria-labelledby="h-line">
+    <h2 id="h-line" class="sr-only">The line</h2>
+    <canvas id="tr-canvas" tabindex="0" role="application" aria-roledescription="pitch line"
+      aria-label="The traced line. Left and right move the cursor (Shift: farther), [ and ] mark the passage, Enter hears it, R reads the cursor."></canvas>
+    <div class="tr-zoom" role="group" aria-label="Zoom">
+      <button type="button" id="tr-zout" aria-label="Zoom out">−</button>
+      <button type="button" id="tr-zin" aria-label="Zoom in">+</button>
+      <button type="button" id="tr-zall">Whole line</button>
+    </div>
+    <p class="tr-read" id="tr-read" aria-hidden="true"></p>
+    <p class="sr-only" id="tr-live" aria-live="polite"></p>
+  </section>
+
+  <section class="tr-strip" aria-labelledby="h-phr">
+    <div class="row" style="justify-content:space-between;margin-bottom:4px"><h2 id="h-phr" style="font-size:var(--es-text-sm,.875rem);margin:0">Phrases</h2><span class="note" id="tr-phr-n"></span></div>
+    <div class="tr-phr" id="tr-phr" role="group" aria-labelledby="h-phr"></div>
+    <div class="tr-keep">
+      <button type="button" id="tr-keep">Keep as a take</button>
+      <button type="button" id="tr-export">Export MPE MIDI</button>
+      <span class="note">Both carry the whole line; Continue with… carries the passage.</span>
+    </div>
+  </section>
+
+  <aside class="tr-insp" aria-label="Inspector">
+    <section class="card" aria-labelledby="h-pass">
+      <header><h2 id="h-pass">Correct a passage</h2><span class="badge" id="tr-state">Nothing marked</span></header>
+      <fieldset class="plain"><legend>Passage</legend>
+        <div class="tr-span"><label for="tr-t0">Start</label><input type="number" id="tr-t0" step="0.01" min="0" inputmode="decimal"><button type="button" id="tr-t0c">From cursor</button></div>
+        <div class="tr-span"><label for="tr-t1">End</label><input type="number" id="tr-t1" step="0.01" min="0" inputmode="decimal"><button type="button" id="tr-t1c">From cursor</button></div>
+        <p class="note">Or press [ and ] on the line, or choose a phrase.</p>
+      </fieldset>
+      <fieldset class="plain" style="margin-top:10px"><legend>What sounds there?</legend>
+        <div class="tr-fixes" id="tr-fixes">
+          <button type="button" data-fix="down" aria-pressed="false">An octave lower</button>
+          <button type="button" data-fix="up" aria-pressed="false">An octave higher</button>
+          <button type="button" data-fix="silent" aria-pressed="false">Nothing</button>
+          <button type="button" data-fix="fill" aria-pressed="false">A note (fill the gap)</button>
+          <button type="button" data-fix="pitch" aria-pressed="false">This pitch…</button>
+        </div>
+        <label class="labelled" id="tr-pitch-row" hidden>Pitch <input type="text" id="tr-pitch" placeholder="A4, A4 −15, 440 Hz" size="12"></label>
+      </fieldset>
+      <div class="row" style="margin-top:10px">
+        <button type="button" id="tr-preview" disabled>Hear the change</button>
+        <button type="button" id="tr-apply" class="primary" disabled>Apply to this line</button>
+        <button type="button" id="tr-undo" disabled>Undo</button>
+      </div>
+    </section>
+    <details class="sect">
+      <summary>Tracking settings</summary>
+      <div>
+        <label class="labelled">What is it? <select id="tr-preset"><option value="any">Any line</option><option value="voice">Voice</option><option value="sax">Saxophone</option><option value="bass">Bass</option><option value="lead">Synth lead</option></select></label>
+        <button type="button" id="tr-retrace">Trace again</button>
+      </div>
+    </details>
+  </aside>
+
+  <section class="card tr-heard" aria-labelledby="h-heard">
+    <header><h2 id="h-heard">What it heard</h2><span class="note" id="tr-took"></span></header>
+    <dl class="tr-facts" id="tr-facts"></dl>
+  </section>
+</div>
+<script type="module" src="./trace.js"></script>
+</body>
+</html>
