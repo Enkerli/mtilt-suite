@@ -2,7 +2,7 @@
 /**
  * Trace, laid out from scratch as an editor (design/from-scratch/README.md, "Trace").
  *
- * One transport at the top; the traced line as the stage, drawn as unquantized pitch over time against the set's
+ * The suite's transport at the top (createTransport: reverse, ping-pong, forward); the traced line as the stage, drawn as unquantized pitch over time against the set's
  * pitch classes (or every semitone, or nothing), with no piano strip beside it; the phrases as a strip under the
  * stage that doubles as navigation; an inspector that corrects the marked passage. Everything a pointer does on
  * the stage has a key and a field: the cursor moves with arrows, [ and ] mark the passage, R reads the cursor.
@@ -15,17 +15,20 @@ import { scenes, render } from "../../../packages/trace/src/bench.js";
 import { track, asMidi } from "../../../packages/trace/src/track.js";
 import { vibrato } from "../../../packages/trace/src/describe.js";
 import { parsePitch } from "../../../apps/trace/editor.mjs";
+import { createTransport, bindPlayKey } from "../../../packages/ui/components/transport.js";
+import { initialPlayState, playReducer, isPlaying } from "../../../packages/ui/playback.js";
 import { createSetPicker } from "../shared/set-picker.js";
+import { createRange } from "../shared/range.js";
 import { makeSet, membersBetween, nearestInSet, pitchWords, hz, PC_NAMES } from "../shared/set.js";
 
 const $ = (id) => document.getElementById(id);
-const frame = mountPluginFrame({ app: "trace", idle: "Press Hear, or focus the line and use the arrow keys." });
+const frame = mountPluginFrame({ app: "trace", idle: "Press the lit direction to hear, or focus the line and use the arrow keys." });
 
 // head slot: which line
 const slot = document.createElement("div");
 slot.className = "fs row tight";
 slot.innerHTML = `<label class="sr-only" for="tr-line">Line</label><select id="tr-line"></select>
-  <label class="es-btn" style="display:inline-flex;align-items:center;min-height:44px;padding:0 .8rem;border:1px solid var(--es-border-strong);border-radius:8px;cursor:pointer">Open a recording…<input type="file" id="tr-file" accept="audio/*" class="sr-only"></label>`;
+  <label class="btn">Open a recording…<input type="file" id="tr-file" accept="audio/*" class="sr-only"></label>`;
 frame.slot.append(slot);
 const SC = scenes().filter((s) => ["sax", "voice", "bass", "lead-saw"].includes(s.id));
 $("tr-line").innerHTML = SC.map((s) => `<option value="${s.id}">${s.label.replace(/ \(.*\)$/, "")} test line</option>`).join("");
@@ -50,6 +53,7 @@ function load(a, preset) {
     const voiced = [...pitch].filter((m) => m === m).sort((p, q) => p - q);
     yr = voiced.length ? [Math.floor(voiced[Math.floor(voiced.length * 0.02)]) - 3, Math.ceil(voiced[Math.floor(voiced.length * 0.98)]) + 3] : [48, 72];
     view = [0, a.x.length / a.sampleRate];
+    range.update({ max: Math.max(0.05, a.x.length / a.sampleRate), values: [0, 0] });
     cursor = 0; passage = null; undo.length = 0; candidate = null;
     $("tr-took").textContent = `Traced in ${Math.round(performance.now() - t0)} ms`;
     frame.setCurrent({ label: a.name, detail: `${view[1].toFixed(1)} s`, changed: false });
@@ -130,9 +134,9 @@ function draw() {
   // passage
   if (passage) {
     const a = X(passage[0], w), b = X(passage[1], w);
-    g.fillStyle = css("--es-accent") + "22";
+    g.fillStyle = css("--es-fg") + "14";
     g.fillRect(a, 0, b - a, h);
-    g.strokeStyle = css("--es-accent"); g.lineWidth = 2;
+    g.strokeStyle = css("--es-fg-2"); g.lineWidth = 2;
     for (const x of [a, b]) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke(); }
   }
   // the line, then a change waiting to be applied
@@ -182,7 +186,7 @@ cv.addEventListener("keydown", (e) => {
   if (e.key === "ArrowRight" || e.key === "ArrowLeft") { e.preventDefault(); cursor = Math.max(0, Math.min(total(), cursor + (e.key === "ArrowRight" ? big : -big))); follow(); draw(); }
   else if (e.key === "[") { setPassage(cursor, passage ? Math.max(cursor + 0.02, passage[1]) : Math.min(total(), cursor + 0.5)); }
   else if (e.key === "]") { setPassage(passage ? Math.min(passage[0], cursor - 0.02) : Math.max(0, cursor - 0.5), cursor); }
-  else if (e.key === "Enter") { e.preventDefault(); play(true); }
+  else if (e.key === "Enter") { e.preventDefault(); hear(true); }
   else if (e.key.toLowerCase() === "r") { $("tr-live").textContent = ""; $("tr-live").textContent = readWords(); }
 });
 function follow() { const span = view[1] - view[0]; if (cursor < view[0] || cursor > view[1]) { view = [Math.max(0, cursor - span / 2), Math.max(0, cursor - span / 2) + span]; } }
@@ -198,15 +202,17 @@ function setPassage(a, b, say = true) {
   if (b - a < 0.02) return;
   passage = [a, b];
   candidate = null;
-  $("tr-t0").value = a.toFixed(2); $("tr-t1").value = b.toFixed(2);
+  range.update({ max: Math.max(0.05, total()), values: [a, b] });
   inspector(); draw(); strip();
   if (say) announcePassage();
 }
 const announcePassage = () => frame.say(`Passage ${passage[0].toFixed(2)} to ${passage[1].toFixed(2)} s marked. Choose what sounds there.`);
-$("tr-t0").onchange = $("tr-t1").onchange = () => setPassage(Number($("tr-t0").value), Number($("tr-t1").value));
+const range = createRange($("tr-range"), { label: "Passage", min: 0, max: 1, step: 0.01, values: [0, 0], names: ["Start", "End"],
+  format: (v) => `${v.toFixed(2)} s`, parse: (t) => Number(String(t).replace(",", ".").replace(/s$/, "")),
+  onChange: (a, b) => { if (!passage || Math.abs(a - passage[0]) > 1e-6 || Math.abs(b - passage[1]) > 1e-6) setPassage(a, b, false); } });
 $("tr-t0c").onclick = () => setPassage(cursor, passage?.[1] ?? cursor + 0.5);
 $("tr-t1c").onclick = () => setPassage(passage?.[0] ?? cursor - 0.5, cursor);
-for (const b of $("tr-fixes").querySelectorAll("button")) b.onclick = () => { fix = b.dataset.fix; for (const x of $("tr-fixes").querySelectorAll("button")) x.setAttribute("aria-pressed", String(x === b)); $("tr-pitch-row").hidden = fix !== "pitch"; if (fix === "pitch") $("tr-pitch").focus(); propose(); };
+for (const r of $("tr-fixes").querySelectorAll("input")) r.onchange = () => { fix = r.value; $("tr-pitch-row").hidden = fix !== "pitch"; if (fix === "pitch") $("tr-pitch").focus(); propose(); };
 $("tr-pitch").oninput = propose;
 function propose() {
   candidate = null;
@@ -229,7 +235,7 @@ function inspector() {
   $("tr-state").textContent = !passage ? "Nothing marked" : candidate ? "Change waiting" : `${(passage[1] - passage[0]).toFixed(2)} s marked`;
   $("tr-preview").disabled = !candidate; $("tr-apply").disabled = !candidate; $("tr-undo").disabled = !undo.length;
 }
-$("tr-preview").onclick = () => play(true, candidate);
+$("tr-preview").onclick = () => hear(true, candidate);
 $("tr-apply").onclick = () => {
   undo.push(pitch); pitch = candidate; candidate = null;
   const what = { down: "an octave lower", up: "an octave higher", silent: "nothing sounds", pitch: `this pitch, ${$("tr-pitch").value}`, fill: "a note fills the gap" }[fix];
@@ -243,7 +249,7 @@ $("tr-undo").onclick = () => { if (!undo.length) return; pitch = undo.pop(); can
 function strip() {
   const ps = phrases(), host = $("tr-phr"), tt = total();
   $("tr-phr-n").textContent = `${ps.length} traced`;
-  host.innerHTML = ps.map((p) => `<button type="button" data-n="${p.n}" style="left:${(p.t0 / tt) * 100}%;width:max(28px, ${((p.t1 - p.t0) / tt) * 100}%)" aria-label="${phraseWords(p)}" aria-pressed="${passage && Math.abs(passage[0] - p.t0) < 0.01 && Math.abs(passage[1] - p.t1) < 0.01}">${p.n}</button>`).join("") +
+  host.innerHTML = ps.map((p) => `<button type="button" class="tr-pill" data-n="${p.n}" style="left:${(p.t0 / tt) * 100}%;width:max(28px, ${((p.t1 - p.t0) / tt) * 100}%)" aria-label="${phraseWords(p)}" aria-pressed="${passage && Math.abs(passage[0] - p.t0) < 0.01 && Math.abs(passage[1] - p.t1) < 0.01}">${p.n}</button>`).join("") +
     `<span class="win" aria-hidden="true" style="left:${(view[0] / tt) * 100}%;width:${((view[1] - view[0]) / tt) * 100}%"></span>`;
   host.querySelectorAll("button").forEach((b) => {
     b.onclick = () => { const p = ps[Number(b.dataset.n) - 1]; cursor = p.t0; const pad = (p.t1 - p.t0) * 0.25; view = [Math.max(0, p.t0 - pad), Math.min(tt, p.t1 + pad)]; setPassage(p.t0, p.t1, false); frame.say(`${phraseWords(p)}. Marked as the passage.`); };
@@ -269,17 +275,19 @@ function facts() {
 function refresh() { draw(); strip(); facts(); inspector(); }
 document.querySelectorAll("#tr-ref input").forEach((r) => (r.onchange = draw));
 
-// ── hearing it ────────────────────────────────────────────────────────────
-let ctx = null, playing = [], raf = 0;
-/** The suite's transport (packages/ui/components/transport.js): the lit segment and the word say the state. */
-function transport(on) {
-  const t = $("tr-transport");
-  t.dataset.status = on ? "playing" : "stopped";
-  $("tr-play").classList.toggle("es-active", on); $("tr-stop").classList.toggle("es-active", !on);
-  $("tr-play").setAttribute("aria-pressed", String(on));
-  $("tr-word").textContent = on ? "Playing" : "Stopped";
-}
-function stop() { for (const n of playing) { try { n.stop(); } catch { /* already stopped */ } } playing = []; cancelAnimationFrame(raf); playhead = null; transport(false); draw(); }
+// ── hearing it: the suite's transport; the lit direction plays and pauses, another direction changes it ──
+let ctx = null, playing = [], raf = 0, endTimer = 0, direction = "forward", pstate = initialPlayState();
+const transport = createTransport($("tr-transport"), {
+  directions: ["reverse", "pingpong", "forward"], direction, state: pstate, loop: null, clock: null, label: "Hear the line",
+  onDirection: (d) => { direction = d; transport.update({ direction }); if (isPlaying(pstate)) play(); },
+  onToggle: () => toggle(),
+});
+function setPlaying(on) { if (isPlaying(pstate) !== on) { pstate = playReducer(pstate, { type: "toggle" }); transport.update({ state: pstate }); } }
+function toggle() { if (isPlaying(pstate)) { setPlaying(false); stop(); frame.say("Paused."); } else { setPlaying(true); play(); } }
+bindPlayKey(() => toggle());
+/** Hear from a key or a button outside the transport (Enter on the line, Hear the change): the transport shows it. */
+function hear(passageOnly, src) { setPlaying(true); play(passageOnly, src); }
+function stop() { clearTimeout(endTimer); for (const n of playing) { try { n.stop(); } catch { /* already stopped */ } } playing = []; cancelAnimationFrame(raf); playhead = null; draw(); }
 function play(passageOnly = $("tr-only").checked, src = pitch) {
   if (!audio) return;
   stop();
@@ -287,10 +295,15 @@ function play(passageOnly = $("tr-only").checked, src = pitch) {
   ctx.resume?.();
   const what = document.querySelector("#tr-what input:checked").value;
   const [a, b] = passageOnly && passage ? passage : [0, total()];
-  const at = ctx.currentTime + 0.05, dur = b - a, loop = $("tr-loop").checked;
+  const one = b - a, cycle = direction === "pingpong" ? 2 * one : one, loop = $("tr-loop").checked, at = ctx.currentTime + 0.05;
   if (what !== "trace") {
-    const buf = ctx.createBuffer(1, Math.max(1, Math.round(dur * audio.sampleRate)), audio.sampleRate);
-    buf.copyToChannel(audio.x.subarray(Math.round(a * audio.sampleRate), Math.round(b * audio.sampleRate)), 0);
+    const sr = audio.sampleRate, fwd = audio.x.subarray(Math.round(a * sr), Math.round(b * sr)), n = Math.max(1, fwd.length);
+    const data = new Float32Array(direction === "pingpong" ? 2 * n : n);
+    if (direction === "forward") data.set(fwd);
+    else if (direction === "reverse") for (let i = 0; i < n; i++) data[i] = fwd[n - 1 - i] ?? 0;
+    else { data.set(fwd); for (let i = 0; i < n; i++) data[n + i] = fwd[n - 1 - i] ?? 0; }
+    const buf = ctx.createBuffer(1, data.length, sr);
+    buf.copyToChannel(data, 0);
     const s = ctx.createBufferSource(), gn = ctx.createGain();
     gn.gain.value = what === "both" ? 0.6 : 0.9;
     s.buffer = buf; s.loop = loop; s.connect(gn).connect(ctx.destination); s.start(at); playing.push(s);
@@ -299,24 +312,26 @@ function play(passageOnly = $("tr-only").checked, src = pitch) {
     const o = ctx.createOscillator(), f = ctx.createBiquadFilter(), gn = ctx.createGain();
     o.type = "triangle"; f.type = "lowpass"; f.frequency.value = 2400; gn.gain.value = 0;
     o.connect(f).connect(gn).connect(ctx.destination);
+    const ks = [];
+    for (let k = Math.round(a / step); k < Math.round(b / step) && k < src.length; k++) ks.push(k);
+    const order = direction === "forward" ? ks : direction === "reverse" ? [...ks].reverse() : [...ks, ...[...ks].reverse()];
     const reps = loop ? 8 : 1;
     for (let r = 0; r < reps; r++) {
-      for (let k = Math.round(a / step); k < Math.round(b / step) && k < src.length; k++) {
-        const t = at + r * dur + (k * step - a), m = src[k];
+      order.forEach((k, j) => {
+        const t = at + r * cycle + j * step, m = src[k];
         if (m === m) { o.frequency.setValueAtTime(hz(m), t); gn.gain.setTargetAtTime(what === "both" ? 0.14 : 0.22, t, 0.01); } else gn.gain.setTargetAtTime(0, t, 0.01);
-      }
+      });
     }
-    gn.gain.setTargetAtTime(0, at + reps * dur, 0.02);
-    o.start(at); o.stop(at + reps * dur + 0.2); playing.push(o);
+    gn.gain.setTargetAtTime(0, at + reps * cycle, 0.02);
+    o.start(at); o.stop(at + reps * cycle + 0.2); playing.push(o);
   }
-  transport(true);
-  if (!loop) setTimeout(() => { if (playing.length) transport(false); }, (dur + 0.1) * 1000);
-  const tick = () => { const e = ctx.currentTime - at; if (e > dur && !loop) { playhead = null; draw(); return; } playhead = a + (((e % dur) + dur) % dur); draw(); raf = requestAnimationFrame(tick); };
+  if (!loop) endTimer = setTimeout(() => { setPlaying(false); stop(); }, (cycle + 0.1) * 1000);
+  const where = (e) => { const p = ((e % cycle) + cycle) % cycle; return direction === "forward" ? a + p : direction === "reverse" ? b - p : p < one ? a + p : b - (p - one); };
+  const tick = () => { const e = ctx.currentTime - at; if (e > cycle && !loop) { playhead = null; draw(); return; } playhead = where(Math.max(0, e)); draw(); raf = requestAnimationFrame(tick); };
   if (!matchMedia("(prefers-reduced-motion: reduce)").matches) raf = requestAnimationFrame(tick);
-  frame.say(`Hearing ${what === "both" ? "the recording and the trace" : what === "sound" ? "the recording" : "the trace"}, ${a.toFixed(2)} to ${b.toFixed(2)} s${loop ? ", looping" : ""}.`);
+  const dirWords = { forward: "", reverse: ", backwards", pingpong: ", there and back" }[direction];
+  frame.say(`Hearing ${what === "both" ? "the recording and the trace" : what === "sound" ? "the recording" : "the trace"}, ${a.toFixed(2)} to ${b.toFixed(2)} s${dirWords}${loop ? ", looping" : ""}.`);
 }
-$("tr-play").onclick = () => play();
-$("tr-stop").onclick = () => { stop(); frame.say("Stopped."); };
 
 // ── keeping and handing on ────────────────────────────────────────────────
 $("tr-keep").onclick = () => frame.confirm(`Kept ${total().toFixed(1)} s as a take · in this browser · MIDI with bends (prototype: nothing is saved).`, [{ label: "Open in Take Player", run: () => frame.say("Prototype: the Take Player would open on it.") }]);

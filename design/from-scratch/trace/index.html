@@ -7,65 +7,49 @@
 <link rel="stylesheet" href="../../../packages/ui/fonts.css">
 <link rel="stylesheet" href="../../../packages/ui/tokens/tokens.css">
 <link rel="stylesheet" href="../shared/proto.css">
+<script type="importmap">{ "imports": { "@enkerli/theory": "../shared/theory-shim.js" } }</script>
+<script type="module" src="../shared/audit.js"></script>
 <style>
   /* SPDX-License-Identifier: CC0-1.0 */
-  /* Trace, rebuilt as an editor: one transport, the line as the stage, phrases as a strip under it, and an
-     inspector that changes with what is chosen. Layout only here; parts are in ../shared/proto.css. */
-  .tr { display: grid; gap: 10px; grid-template-columns: minmax(0, 1fr); grid-template-areas: "bar" "stage" "strip" "insp" "heard"; }
+  /* Trace as an editor, built to the design language: the suite's transport with its directions, the line as the
+     stage with its readout and zoom in a bar above it (nothing floats over the line), phrases as a strip under it,
+     and an inspector with one main action. Parts are in ../shared/proto.css; the line keeps Trace's accent. */
+  .tr { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); grid-template-areas: "bar" "stage" "strip" "insp" "heard"; }
   @media (min-width: 1000px) { .tr { grid-template-columns: minmax(0, 1fr) minmax(19rem, 24rem); grid-template-areas: "bar bar" "stage insp" "strip insp" "heard insp"; align-items: start; } }
   .tr-bar { grid-area: bar; display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; padding: 10px 14px; }
-  /* the suite's transport: segments, the lit one in ink, a dot and a word for the state */
-  .fs .es-transport-seg { border-radius: 999px; }
-  .fs .es-transport-btn { border: 0; border-radius: 0; min-height: 44px; min-width: 52px; font-size: 18px; background: transparent; color: var(--es-fg-muted); padding: 0 14px; }
-  .fs .es-transport-btn + .es-transport-btn { border-left: 1px solid var(--es-border-strong); }
-  .fs .es-transport-btn.es-active, .fs .es-transport-btn.es-active:hover { background: var(--es-fg); color: var(--es-bg); }
-  .es-transport-word { font-weight: 600; font-size: 14px; }
   .tr-bar .sep { width: 1px; align-self: stretch; background: var(--es-border); }
   @media (max-width: 640px) { .tr-bar .sep { display: none; } }
-  .tr-stage { grid-area: stage; padding: 6px; overflow: hidden; position: relative; }
+  .tr-stage { grid-area: stage; display: grid; gap: 8px; }
+  .tr-view { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; }
+  .tr-read { margin: 0; font: 500 13px/1.3 var(--es-font-mono); color: var(--es-fg); min-height: var(--ctl-h); display: flex; align-items: center; overflow-wrap: anywhere; }
   .tr-stage .well { padding: 0; overflow: hidden; }
   .tr-stage canvas { display: block; width: 100%; height: clamp(220px, 42vh, 440px); touch-action: none; cursor: text; }
-  .tr-stage canvas:focus-visible { outline: 3px solid var(--es-focus-ring, var(--es-accent)); outline-offset: -3px; }
-  .tr-read { position: absolute; left: 16px; bottom: 14px; font: 500 13px/1.3 var(--es-font-mono); color: var(--es-fg);
-    background: color-mix(in srgb, var(--es-bg-raised) 85%, transparent); backdrop-filter: blur(4px); border: 1px solid var(--es-border); border-radius: 999px; padding: 4px 12px; pointer-events: none; }
-  .tr-zoom { position: absolute; right: 16px; top: 14px; display: flex; gap: 4px; }
-  .fs .tr-zoom button { background: color-mix(in srgb, var(--es-bg-raised) 88%, transparent); backdrop-filter: blur(4px); }
+  .tr-stage canvas:focus-visible { outline: 3px solid var(--es-fg); outline-offset: -3px; }
   .tr-strip { grid-area: strip; }
   .tr-phr { position: relative; height: 52px; border-radius: var(--es-radius-md); background: var(--es-bg-sunken); border: 1px solid var(--es-border-soft); }
-  .fs .tr-phr button { position: absolute; top: 5px; bottom: 5px; min-height: 0; padding: 0 6px; font: 600 12px/1 var(--es-font-mono);
-    border-radius: 999px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; border-color: var(--es-dim-bend); background: var(--es-dim-bend-tint); color: var(--es-fg); }
-  :root[data-theme="dark"] .fs .tr-phr button { background: color-mix(in srgb, var(--es-dim-bend) 26%, var(--es-bg-raised)); }
-  .fs .tr-phr button[aria-pressed=true] { background: var(--es-fg); color: var(--es-bg); border-color: var(--es-fg); }
-  .tr-phr .win { position: absolute; top: 0; bottom: 0; border: 2px solid var(--es-accent); border-radius: var(--es-radius-md); pointer-events: none; }
-  .tr-keep { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; align-items: center; }
-  .tr-insp { grid-area: insp; display: grid; gap: 10px; }
+  .tr-pill { position: absolute; top: 6px; bottom: 6px; padding: 0 6px; font: 600 12px/1 var(--es-font-mono); border-radius: 999px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+    border: 1px solid var(--es-border-strong); background: var(--es-bg-raised); color: var(--es-fg); cursor: pointer; }
+  .tr-pill[aria-pressed="true"] { background: var(--es-fg); color: var(--es-bg-raised); border-color: var(--es-fg); }
+  .tr-phr .win { position: absolute; top: 0; bottom: 0; border: 2px solid var(--es-fg-2); border-radius: var(--es-radius-md); pointer-events: none; }
+  .tr-keep { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; align-items: center; }
+  .tr-insp { grid-area: insp; display: grid; gap: 12px; }
   @media (min-width: 1000px) { .tr-insp { position: sticky; top: 120px; } }
-  .tr-insp fieldset.plain { border: 0; padding: 0; margin: 0; display: grid; gap: 6px; }
+  .tr-insp fieldset.plain { border: 0; padding: 0; margin: 0; display: grid; gap: 8px; min-width: 0; }
   .tr-insp legend { font-size: 11px; letter-spacing: .16em; text-transform: uppercase; font-weight: 600; color: var(--es-fg-muted); margin-bottom: 6px; padding: 0; }
-  .tr-span label { font-weight: 600; font-size: 14px; }
-  .tr-span { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 6px; align-items: center; }
-  .tr-span input { width: 100%; }
-  .tr-fixes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
-  .fs .tr-fixes button { border-radius: var(--es-radius-sm); min-height: 44px; }
+  .tr-fixes { display: flex; }
+  .tr-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; align-items: center; }
+  .tr-acts .primary { flex: 1 1 12rem; }
   .tr-heard { grid-area: heard; }
   .tr-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr)); gap: 10px; margin: 0; }
-  .tr-facts div { display: grid; gap: 2px; }
-  .tr-facts div { background: var(--es-bg-sunken); border-radius: var(--es-radius-md); padding: 10px 12px; }
+  .tr-facts div { display: grid; gap: 2px; background: var(--es-bg-sunken); border-radius: var(--es-radius-md); padding: 10px 12px; }
   .tr-facts dt { font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--es-fg-muted); font-weight: 600; }
   .tr-facts dd { margin: 0; font: 500 18px var(--es-font-mono); color: var(--es-fg); }
-  .tr .empty { color: var(--es-fg-muted); }
 </style>
 </head>
 <body>
 <div class="fs tr">
-  <div class="card tr-bar" role="toolbar" aria-label="Hear the line">
-    <div class="es-transport" id="tr-transport" data-status="stopped" role="group" aria-label="Transport">
-      <div class="es-transport-seg">
-        <button type="button" id="tr-stop" class="es-transport-btn es-active" aria-label="Stop">■<span class="es-transport-dot" aria-hidden="true"></span></button>
-        <button type="button" id="tr-play" class="es-transport-btn" aria-label="Hear" aria-pressed="false">▶<span class="es-transport-dot" aria-hidden="true"></span></button>
-      </div>
-      <span class="es-transport-word" id="tr-word" aria-live="polite">Stopped</span>
-    </div>
+  <div class="card tr-bar" role="group" aria-label="Hear the line">
+    <div id="tr-transport"></div>
     <fieldset class="seg" id="tr-what"><legend>What to hear</legend>
       <label><input type="radio" name="what" value="sound">Recording</label>
       <label><input type="radio" name="what" value="trace">Trace</label>
@@ -84,14 +68,16 @@
 
   <section class="card tr-stage" aria-labelledby="h-line">
     <h2 id="h-line" class="sr-only">The line</h2>
+    <div class="tr-view">
+      <p class="tr-read" id="tr-read" aria-hidden="true"></p>
+      <div class="row tight" role="group" aria-label="Zoom">
+        <button type="button" class="btn icon" id="tr-zout" aria-label="Zoom out">−</button>
+        <button type="button" class="btn icon" id="tr-zin" aria-label="Zoom in">+</button>
+        <button type="button" class="btn" id="tr-zall">Whole line</button>
+      </div>
+    </div>
     <div class="well"><canvas id="tr-canvas" tabindex="0" role="application" aria-roledescription="pitch line"
       aria-label="The traced line. Left and right move the cursor (Shift: farther), [ and ] mark the passage, Enter hears it, R reads the cursor."></canvas></div>
-    <div class="tr-zoom" role="group" aria-label="Zoom">
-      <button type="button" id="tr-zout" aria-label="Zoom out">−</button>
-      <button type="button" id="tr-zin" aria-label="Zoom in">+</button>
-      <button type="button" id="tr-zall">Whole line</button>
-    </div>
-    <p class="tr-read" id="tr-read" aria-hidden="true"></p>
     <p class="sr-only" id="tr-live" aria-live="polite"></p>
   </section>
 
@@ -99,8 +85,8 @@
     <div class="row" style="justify-content:space-between;margin-bottom:6px"><h2 id="h-phr">Phrases</h2><span class="note" id="tr-phr-n"></span></div>
     <div class="tr-phr" id="tr-phr" role="group" aria-labelledby="h-phr"></div>
     <div class="tr-keep">
-      <button type="button" id="tr-keep" class="primary">Keep as a take</button>
-      <button type="button" id="tr-export">Export MPE MIDI</button>
+      <button type="button" id="tr-keep" class="btn primary">Keep as a take</button>
+      <button type="button" class="btn" id="tr-export">Export MPE MIDI</button>
       <span class="note">Both carry the whole line; Continue with… carries the passage.</span>
     </div>
   </section>
@@ -108,32 +94,33 @@
   <aside class="tr-insp" aria-label="Inspector">
     <section class="card" aria-labelledby="h-pass">
       <header><h2 id="h-pass">Correct a passage</h2><span class="chip" id="tr-state">Nothing marked</span></header>
-      <fieldset class="plain"><legend>Passage</legend>
-        <div class="tr-span"><label for="tr-t0">Start</label><input type="number" id="tr-t0" step="0.01" min="0" inputmode="decimal"><button type="button" id="tr-t0c">From cursor</button></div>
-        <div class="tr-span"><label for="tr-t1">End</label><input type="number" id="tr-t1" step="0.01" min="0" inputmode="decimal"><button type="button" id="tr-t1c">From cursor</button></div>
-        <p class="note">Or press [ and ] on the line, or choose a phrase.</p>
-      </fieldset>
-      <fieldset class="plain" style="margin-top:10px"><legend>What sounds there?</legend>
-        <div class="tr-fixes" id="tr-fixes">
-          <button type="button" data-fix="down" aria-pressed="false">An octave lower</button>
-          <button type="button" data-fix="up" aria-pressed="false">An octave higher</button>
-          <button type="button" data-fix="silent" aria-pressed="false">Nothing</button>
-          <button type="button" data-fix="fill" aria-pressed="false">A note (fill the gap)</button>
-          <button type="button" data-fix="pitch" aria-pressed="false">This pitch…</button>
-        </div>
+      <div id="tr-range"></div>
+      <div class="row" style="margin-top:4px">
+        <button type="button" class="btn" id="tr-t0c">Start at the cursor</button>
+        <button type="button" class="btn" id="tr-t1c">End at the cursor</button>
+      </div>
+      <p class="note" style="margin-top:6px">Or press [ and ] on the line, or choose a phrase.</p>
+      <fieldset class="plain" style="margin-top:12px"><legend>What sounds there?</legend>
+        <fieldset class="seg tr-fixes" id="tr-fixes"><legend>What sounds there</legend>
+          <label><input type="radio" name="fix" value="down">An octave lower</label>
+          <label><input type="radio" name="fix" value="up">An octave higher</label>
+          <label><input type="radio" name="fix" value="silent">Nothing</label>
+          <label><input type="radio" name="fix" value="fill">A note (fill the gap)</label>
+          <label><input type="radio" name="fix" value="pitch">This pitch…</label>
+        </fieldset>
         <label class="labelled" id="tr-pitch-row" hidden>Pitch <input type="text" id="tr-pitch" placeholder="A4, A4 −15, 440 Hz" size="12"></label>
       </fieldset>
-      <div class="row" style="margin-top:10px">
-        <button type="button" id="tr-preview" disabled>Hear the change</button>
-        <button type="button" id="tr-apply" class="primary" disabled>Apply to this line</button>
-        <button type="button" id="tr-undo" disabled>Undo</button>
+      <div class="tr-acts">
+        <button type="button" id="tr-apply" class="btn primary big" disabled>Apply to this line</button>
+        <button type="button" class="btn" id="tr-preview" disabled>Hear the change</button>
+        <button type="button" class="btn quiet" id="tr-undo" disabled>Undo</button>
       </div>
     </section>
     <details class="sect">
       <summary>Tracking settings</summary>
       <div>
         <label class="labelled">What is it? <select id="tr-preset"><option value="any">Any line</option><option value="voice">Voice</option><option value="sax">Saxophone</option><option value="bass">Bass</option><option value="lead">Synth lead</option></select></label>
-        <button type="button" id="tr-retrace">Trace again</button>
+        <button type="button" class="btn" id="tr-retrace">Trace again</button>
       </div>
     </details>
   </aside>
