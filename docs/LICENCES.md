@@ -15,8 +15,8 @@ record kept to be accurate, not legal advice.*
   code: Flue, the M-VAVE FM-1 firmware (mvane yard, with its Menagerie firmware)
   and the Cardenza firmwares for Consort and Serpe.
 - **Plugins, apps and firmware also contain other people's code**, each under
-  its own licence. The ten pieces still built with JUCE use it under the
-  AGPLv3, so each of those builds as a whole is AGPLv3 (below). The nine built
+  its own licence. The nine pieces still built with JUCE use it under the
+  AGPLv3, so each of those builds as a whole is AGPLv3 (below). The ten built
   with DPF carry no such condition: DPF and the rest of their third-party code
   only ask that their notices travel with them. Every installer carries a
   `LICENCES.txt` with those notices.
@@ -29,13 +29,13 @@ record kept to be accurate, not legal advice.*
 | Piece | Repository | Its own code | Built with |
 |---|---|---|---|
 | Web pages, shared packages, the site, the command line tools | [mtilt-suite](https://github.com/Enkerli/mtilt-suite) | CC0 1.0 (the Exquisite Fingerings page and `packages/rnd`: the Unlicense) | (web) |
-| Consort, GloriArp, Take Player, Practice, Fieldwork, Lab, Menagerie, Trace | [mtilt-suite](https://github.com/Enkerli/mtilt-suite) `plugins/` | CC0 1.0 | DPF |
+| Consort, GloriArp, Take Player, Practice, Fieldwork, Lab, Menagerie, Trace, Progression Studio | [mtilt-suite](https://github.com/Enkerli/mtilt-suite) `plugins/` | CC0 1.0 | DPF |
 | Flue | [mtilt-suite](https://github.com/Enkerli/mtilt-suite) `plugins/flue-dpf` | **GPL-3.0** | DPF |
 | Clair (the FM electric piano) | [mtilt-suite](https://github.com/Enkerli/mtilt-suite) `packages/clair` | CC0 1.0 | (inside other pieces) |
 | Twirl (plugin and app) | [twirl-dpf](https://github.com/Enkerli/twirl-dpf) | CC0 1.0 | DPF |
 | Vane, Vane FX, Cushion | [Vane](https://github.com/Enkerli/Vane) | the Unlicense | JUCE |
 | Flue's earlier JUCE build | [Flue](https://github.com/Enkerli/Flue) | **GPL-3.0** | JUCE (the installers now use the DPF build) |
-| Progression Studio (ProgGenie as a plugin) | [progression-studio-plugin](https://github.com/Enkerli/progression-studio-plugin) | CC0 1.0 | JUCE |
+| Progression Studio's earlier JUCE build | [progression-studio-plugin](https://github.com/Enkerli/progression-studio-plugin) | CC0 1.0 | JUCE (the installers now use the DPF build) |
 | Serpe | [rhythm_pattern_explorer](https://github.com/Enkerli/rhythm_pattern_explorer) | CC0 1.0 | JUCE |
 | PitchFold | [PitchFold](https://github.com/Enkerli/PitchFold) | CC0 1.0 | JUCE |
 | MIDIcurator (plugin) | [midicurator-plugin](https://github.com/Enkerli/midicurator-plugin) | CC0 1.0 | JUCE |
@@ -74,7 +74,7 @@ share stays under the GPL with its source available.
 
 ## Plugins built with JUCE, for now
 
-Vane, Vane FX, Cushion, Progression Studio, Serpe, PitchFold, MIDIcurator,
+Vane, Vane FX, Cushion, Serpe, PitchFold, MIDIcurator,
 Suite Workspace, DrawnQurve and RND Companion are still built with
 [JUCE](https://juce.com) 9.0.7. Their own code is public domain, but the
 plugins and apps built from it contain JUCE, and JUCE 9 is offered under two
@@ -86,7 +86,7 @@ Agreement](https://juce.com/legal/juce-9-licence/)).
 accepted, sets no limit on revenue, and is met by what the suite already does:
 the source is public. The JUCE licence would mean accepting JUCE's agreement,
 with its free tier capped at US$20,000 of yearly revenue, donations included.
-What the AGPLv3 means for these ten builds:
+What the AGPLv3 means for these nine builds:
 
 - each build, taken as a whole, can be used, changed and shared under the
   AGPLv3;
@@ -97,7 +97,7 @@ What the AGPLv3 means for these ten builds:
 - the pieces' own code stays public domain wherever it is used apart from JUCE.
 
 **The pieces built with DPF are unencumbered.** Consort, GloriArp, Take Player,
-Practice, Fieldwork, Lab, Menagerie, Trace, Twirl and Flue contain no JUCE. DPF is
+Practice, Fieldwork, Lab, Menagerie, Trace, Twirl, Flue and Progression Studio contain no JUCE. DPF is
 ISC, and the rest of their third-party code is MIT or Apache-2.0: none of it is
 copyleft, and all it asks is that its notices travel with the build. Their own
 code is public domain, except Flue's (GPL-3.0, above).
