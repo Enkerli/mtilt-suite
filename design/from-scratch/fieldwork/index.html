@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fieldwork · from-scratch layout · MTILT Suite</title>
+<link rel="stylesheet" href="../../../packages/ui/tokens/tokens.css">
+<link rel="stylesheet" href="../shared/proto.css">
+<style>
+  /* SPDX-License-Identifier: CC0-1.0 */
+  /* Fieldwork, rebuilt as a field notebook: the catalogue of studies on one side, the study itself in the middle
+     (hear it, see where it was heard, play it), where it comes from always in view on the other side. */
+  .fw { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); grid-template-areas: "spec" "prov" "more" "cat"; }
+  @media (min-width: 820px) { .fw { grid-template-columns: minmax(0, 1fr) minmax(15rem, 19rem); grid-template-areas: "spec prov" "more prov" "cat prov"; align-items: start; } }
+  @media (min-width: 1240px) { .fw { grid-template-columns: minmax(13rem, 16rem) minmax(0, 1fr) minmax(15rem, 19rem); grid-template-areas: "cat spec prov" "cat more prov"; } }
+  .fw-cat { grid-area: cat; } .fw-spec { grid-area: spec; display: grid; gap: 12px; } .fw-prov { grid-area: prov; } .fw-more { grid-area: more; }
+  @media (min-width: 820px) { .fw-prov { position: sticky; top: 120px; } }
+  @media (min-width: 1240px) { .fw-cat { position: sticky; top: 120px; } }
+  @media (max-width: 1239px) { .fw-cat { display: none; } }
+
+  .fw-head { display: grid; gap: 6px; }
+  .fw-head h2 { margin: 0; font-size: clamp(1.5rem, 4vw, 2.1rem); line-height: 1.05; }
+  .fw-head .lesson { margin: 0; color: var(--es-fg-2); max-width: 62ch; }
+
+  .fw-map { position: relative; height: 128px; margin: 8px 0 0; border-bottom: 2px solid var(--es-border-strong); }
+  .fw-map button { position: absolute; bottom: 0; transform: translateX(-50%); width: 34px; min-height: 0 !important; padding: 0 !important;
+    border-radius: 6px 6px 0 0; border-bottom: 0; display: flex; align-items: flex-start; justify-content: center; font: 600 10px/1.2 var(--es-font-mono, ui-monospace, monospace); padding-top: 3px !important;
+    background: color-mix(in srgb, var(--es-accent) 18%, var(--es-bg-raised)); color: var(--es-fg); }
+  .fw-map button[aria-pressed=true] { background: var(--es-accent); color: var(--es-accent-fg); border-color: var(--es-accent); }
+  .fw-axis { display: flex; justify-content: space-between; font: 500 var(--es-text-xs, .75rem) var(--es-font-mono, ui-monospace, monospace); color: var(--es-fg-muted); margin-top: 3px; }
+
+  .fw-portrait { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 1fr); gap: 12px; align-items: end; }
+  .fw-bars { display: flex; align-items: flex-end; gap: 2px; height: 120px; border-bottom: 1px solid var(--es-border-strong); }
+  .fw-bars i { flex: 1 1 0; min-width: 2px; background: var(--c, var(--es-accent)); border-radius: 2px 2px 0 0; }
+  .fw-portrait figcaption { font-size: var(--es-text-xs, .75rem); color: var(--es-fg-muted); margin-top: 4px; }
+
+  .fw-play { --sf-lane-h: 64px; }
+  .fw-knobs .knobs { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  @media (min-width: 560px) { .fw-knobs .knobs { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+
+  .fw-prov dl { display: grid; gap: 8px; margin: 0; }
+  .fw-prov dt { font-size: var(--es-text-xs, .75rem); color: var(--es-fg-muted); font-weight: 600; }
+  .fw-prov dd { margin: 0; overflow-wrap: anywhere; }
+  .route { display: inline-flex; gap: 6px; align-items: center; font-weight: 700; padding: 2px 10px; border-radius: 999px; border: 2px solid currentColor; }
+  .route.open { color: var(--es-accent); }
+  .route.private { color: var(--es-dim-pressure); }
+  .fw-src { max-height: 12rem; overflow: auto; font: 500 var(--es-text-xs, .75rem)/1.5 var(--es-font-mono, ui-monospace, monospace); color: var(--es-fg-2); margin: 0; padding-left: 1.1rem; }
+
+  .steps { list-style: none; margin: 0 0 12px; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; counter-reset: s; }
+  .steps li { counter-increment: s; }
+  .steps button { display: inline-flex; gap: 6px; align-items: center; }
+  .steps button::before { content: counter(s); display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; border: 1px solid var(--es-border-strong); font-size: 12px; }
+  .steps button[aria-current=step] { border-color: var(--es-accent); }
+  .steps button[aria-current=step]::before { background: var(--es-accent); color: var(--es-accent-fg); border-color: var(--es-accent); }
+  .words { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+  .words li { border-left: 3px solid var(--es-border-strong); padding-left: 10px; }
+  .words b { display: block; }
+  .lab-ab { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) minmax(0, 1fr); gap: 8px; align-items: center; }
+  .lab-kids { display: grid; grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr)); gap: 6px; margin-top: 10px; }
+  .lab-kids button { min-height: 56px; }
+</style>
+</head>
+<body>
+<div class="fs fw">
+  <nav class="card fw-cat" aria-labelledby="h-cat">
+    <header><h2 id="h-cat">Studies</h2></header>
+    <ul class="list" id="fw-cat"></ul>
+    <button type="button" id="fw-new" style="margin-top:10px;width:100%">+ Make a new study</button>
+  </nav>
+
+  <article class="fw-spec" aria-labelledby="fw-name">
+    <section class="card fw-head">
+      <p class="eyebrow" id="fw-kind"></p>
+      <h2 id="fw-name"></h2>
+      <p class="lesson" id="fw-lesson"></p>
+      <div class="row">
+        <button type="button" id="fw-phrase" class="primary big">▶ Hear a phrase</button>
+        <button type="button" id="fw-soft">Hear it softly, then loudly</button>
+        <button type="button" id="fw-compare" disabled aria-describedby="fw-compare-why">Compare with the recordings</button>
+        <span class="note" id="fw-compare-why">The recordings it learned from aren't in this browser.</span>
+      </div>
+    </section>
+
+    <section class="card" aria-labelledby="h-map">
+      <header><h2 id="h-map">Where it was heard</h2><span class="note" id="fw-heard"></span></header>
+      <div class="fw-map" id="fw-map" role="group" aria-labelledby="h-map"></div>
+      <div class="fw-axis" aria-hidden="true"><span id="fw-lo"></span><span id="fw-hi"></span></div>
+      <figure class="fw-portrait" style="margin:14px 0 0">
+        <div><div class="fw-bars" id="fw-harm" aria-hidden="true"></div><figcaption id="fw-harm-cap">Harmonics</figcaption></div>
+        <div><div class="fw-bars" id="fw-noise" aria-hidden="true" style="--c: var(--es-dim-breath)"></div><figcaption>Noise</figcaption></div>
+      </figure>
+      <p class="sr-only" id="fw-portrait-words" aria-live="polite"></p>
+    </section>
+
+    <section class="card fw-play" aria-labelledby="h-playst">
+      <header><h2 id="h-playst">Play the study</h2><span class="note">A study plays whole notes: it can't slide yet.</span></header>
+      <div id="fw-surface"></div>
+    </section>
+
+    <section class="card fw-knobs" aria-labelledby="h-shape">
+      <header><h2 id="h-shape">Shape it</h2><span class="note">0 is as it was heard</span></header>
+      <div class="knobs" id="fw-knobs"></div>
+    </section>
+  </article>
+
+  <aside class="card fw-prov" aria-labelledby="h-prov">
+    <header><h2 id="h-prov">Where it comes from</h2></header>
+    <dl>
+      <div><dt>Route</dt><dd id="fw-route"></dd></div>
+      <div><dt>Licence</dt><dd id="fw-licence" class="num"></dd></div>
+      <div><dt>Learned from</dt><dd id="fw-from"></dd></div>
+      <div><dt>Credits</dt><dd id="fw-credits"></dd></div>
+    </dl>
+    <details class="sect" style="margin-top:10px"><summary>The recordings</summary><div><ol class="fw-src" id="fw-src"></ol></div></details>
+  </aside>
+
+  <section class="fw-more" aria-label="Working with the study">
+    <div class="tabs" role="tablist" aria-label="Work">
+      <button type="button" role="tab" id="t-words" aria-controls="p-words" aria-selected="true">What it heard</button>
+      <button type="button" role="tab" id="t-make" aria-controls="p-make" aria-selected="false" tabindex="-1">Make a study</button>
+      <button type="button" role="tab" id="t-lab" aria-controls="p-lab" aria-selected="false" tabindex="-1">Sound lab</button>
+      <button type="button" role="tab" id="t-keep" aria-controls="p-keep" aria-selected="false" tabindex="-1">Keep</button>
+    </div>
+    <div role="tabpanel" id="p-words" aria-labelledby="t-words" class="card"><ul class="words" id="fw-words"></ul></div>
+    <div role="tabpanel" id="p-make" aria-labelledby="t-make" class="card" hidden>
+      <ol class="steps" id="fw-steps">
+        <li><button type="button" aria-current="step">Bring a sound</button></li>
+        <li><button type="button">Say where it comes from</button></li>
+        <li><button type="button">Listen</button></li>
+        <li><button type="button">Check it</button></li>
+        <li><button type="button">Keep it</button></li>
+      </ol>
+      <div id="fw-step"></div>
+    </div>
+    <div role="tabpanel" id="p-lab" aria-labelledby="t-lab" class="card" hidden>
+      <p class="note" style="margin-bottom:10px">Morph and breed make new sounds from old ones, so they live here now, beside the studies. Layout only in this prototype.</p>
+      <h3 style="margin:0 0 6px;font-size:1rem">Morph</h3>
+      <div class="lab-ab">
+        <label class="labelled">From <select disabled><option>This study</option></select></label>
+        <input type="range" aria-label="From this study to the other sound" disabled>
+        <label class="labelled">To <select disabled><option>Clair: Clearwater</option></select></label>
+      </div>
+      <h3 style="margin:14px 0 6px;font-size:1rem">Breed a family</h3>
+      <div class="lab-kids" id="fw-kids"></div>
+      <div class="row" style="margin-top:8px"><button type="button" disabled>Next generation</button><button type="button" disabled>Save the family</button></div>
+    </div>
+    <div role="tabpanel" id="p-keep" aria-labelledby="t-keep" class="card" hidden>
+      <div class="row">
+        <button type="button" class="primary" id="fw-save">Save the study in the suite library</button>
+        <button type="button" id="fw-export">Export the study</button>
+        <button type="button" id="fw-entries">Export catalogue entries</button>
+      </div>
+    </div>
+  </section>
+</div>
+<script type="module" src="./fieldwork.js"></script>
+</body>
+</html>
