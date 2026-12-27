@@ -30,7 +30,7 @@ export const FRAME_PIECES = Object.freeze({
   trace: { name: "Trace", kind: "Pitch tracker", side: "study", icon: "trace" },
   fieldwork: { name: "Fieldwork", kind: "Sound studies", side: "study", icon: "fieldwork" },
   practice: { name: "Practice", kind: "Practice partner", side: "study", icon: "practice" },
-  lab: { name: "Lab", kind: "Sound maker", side: "play", icon: "lab" },
+  lab: { name: "Lab", kind: "Sound maker", side: "study", icon: "lab" },
 });
 
 const SIDE_WORD = { play: "Play", study: "Study" };
