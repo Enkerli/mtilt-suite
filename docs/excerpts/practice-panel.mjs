@@ -1,7 +1,7 @@
 // Practise with a partner, on the page (the pure part is practice.mjs; why it looks the way it does is
-// docs/PRACTICE.md). It is the suite piece Practise (since 2026-12-24; it began inside the Take Player): its
-// plugin and app (plugins/practise-dpf/page/main.mjs: notes coming in from the host or the app's MIDI inputs)
-// and its browser page (apps/practise: Web MIDI where the browser has it). The computer keyboard plays too.
+// docs/PRACTICE.md). It is the suite piece Practice (since 2026-12-24; it began inside the Take Player): its
+// plugin and app (plugins/practice-dpf/page/main.mjs: notes coming in from the host or the app's MIDI inputs)
+// and its browser page (apps/practice: Web MIDI where the browser has it). The computer keyboard plays too.
 //
 // Two ways to play:
 //   Along with the line   the line loops; after each pass what was played sits beside it on the grid
@@ -138,7 +138,7 @@ export function mountPractice(root, { getTake = () => null, takeLabel = "The tak
 
   const sources = [["take", takeLabel], ...STARTERS.map((s) => [s.id, s.title]), ["written", "The call I wrote (below)"]];
   const panel = el("section", { class: "pr lab", "aria-labelledby": id("h") },
-    el("h2", { id: id("h"), text: "Practise" }),
+    el("h2", { id: id("h"), text: "Practice" }),
     el("p", { class: "lab-hint", text: "Play along with a line, or exchange phrases with a partner that answers what you play. Nothing is scored: the differences are there to listen to, and you can keep anything you play." }),
     el("div", { class: "row" }, select("source", "Start from", sources, settings.source), $.start,
       el("label", {}, "Tempo", $.bpm, $.bpmOut), check("click", "Click", settings.click), check("hearLine", "Hear the line as I play", settings.hearLine)),
@@ -193,7 +193,7 @@ export function mountPractice(root, { getTake = () => null, takeLabel = "The tak
         check("relayBorrow", "Borrow an ending", settings.relayBorrow, "Bar 4's second half comes from the most similar take you remembered"),
         check("relayBed", "Guide chords", settings.relayBed, "Quiet chords under bars 1 to 3"),
         band ? check("relayBand", "The band plays bar 4", settings.relayBand, "Keys, bass and drums play bar 4 together: the part closest to your take leads with its rhythm, and the others listen to it") : null),
-      el("div", { class: "row" }, button("relay-play", "Play the relay", true), button("relay-practise", "Practise bar 3"), button("relay-keep", keepTake ? "Keep the relay as a take" : "Download the relay (.mid)")),
+      el("div", { class: "row" }, button("relay-play", "Play the relay", true), button("relay-practice", "Practise bar 3"), button("relay-keep", keepTake ? "Keep the relay as a take" : "Download the relay (.mid)")),
       el("p", { class: "pr-say", id: id("relay-say"), role: "status" }),
       el("div", { class: "row" }, el("label", {}, "Name", text("vocabName", "", "Late answer", "A name for this take")), button("remember", "Remember this take"),
         select("vocabList", "Remembered", [["", "none yet"]], ""), button("forget", "Forget it")),
@@ -1239,8 +1239,8 @@ export function mountPractice(root, { getTake = () => null, takeLabel = "The tak
   }
   function relayRefresh() {
     const ok = !!relaySource();
-    for (const k of ["relay-play", "relay-practise", "relay-keep", "remember"]) $[k].disabled = !ok;
-    $["relay-practise"].disabled = $["relay-keep"].disabled = !ok || !relayShown;
+    for (const k of ["relay-play", "relay-practice", "relay-keep", "remember"]) $[k].disabled = !ok;
+    $["relay-practice"].disabled = $["relay-keep"].disabled = !ok || !relayShown;
     $.forget.disabled = $["vocab-save"].disabled = !vocab.length;
     $.vocabList.replaceChildren(...(vocab.length ? vocab.map((e, i) => el("option", { value: String(i), text: `${e.name} (${ROLES[e.role]}, ${e.grid})` })) : [el("option", { value: "", text: "none yet" })]));
     const was = $.relayFrom.value;
@@ -1267,7 +1267,7 @@ export function mountPractice(root, { getTake = () => null, takeLabel = "The tak
   on("relayFrom", () => { relayPin = -1; relayRefresh(); if (relayShown) relayGo(false); });
   on("relayBar", () => { relayPin = -1; relayRefresh(); if (relayShown) relayGo(false); });
   for (const k of ["relayNext", "relayLast"]) on(k, () => { if (relayShown) relayGo(false); });
-  $["relay-practise"].addEventListener("click", () => {
+  $["relay-practice"].addEventListener("click", () => {
     if (!relayShown) return;
     const r = settings.relaySolo, notes = relayShown.solo.parts[r];
     const over = relayShown.next.map((c) => c.name).join(" ");

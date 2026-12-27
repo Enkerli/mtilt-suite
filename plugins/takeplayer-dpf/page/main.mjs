@@ -148,8 +148,8 @@ $("look-again").addEventListener("click", look);
 connectManager({ shell, afterChange: look });
 shell.on("takePlayerSession", (p) => { remembered = p.take || ""; });
 
-// Practise, the practice partner, was a panel here (2026-12-21 to 2026-12-24) and is now a piece of its own
-// (plugins/practise-dpf): it lists the library's takes to start from, and keeps a practice as a take, which this
+// Practice, the practice partner, was a panel here (2026-12-21 to 2026-12-24) and is now a piece of its own
+// (plugins/practice-dpf): it lists the library's takes to start from, and keeps a practice as a take, which this
 // player lists like any other.
 shell.send("takePlayerHello");
 look();
