@@ -68,8 +68,9 @@ The chart is typed (*Dm7 | G7 | Cmaj7 | A7*), taken from three starters, or read
   - **Held notes** on the plugin's MIDI input (any piece, any host): the chord now, and the loop learned from them.
   - **The suite's messages** (packages/protocol): in a browser, on the Workspace's channel, where ProgGenie's
     *→ Workspace* button and the Workspace's progression module publish (same site only, as on mtilt.ca); in the
-    plugin, as the suite's SysEx frames on its MIDI input, which the core hands to the page. No plugin sends those
-    frames yet, and hosts differ in whether they pass SysEx between plugins.
+    plugin, as the suite's SysEx frames on its MIDI input, which the core hands to the page. GloriArp's plugin sends
+    them while a take loops (each chord with the next, the band's bar plans, the progression), so a Swoop after it
+    on the same track follows its changes; whether they arrive depends on the format and the host (below).
 - **Record a take**, then keep it in the library or export it as MIDI. *Continue with…* hands it to Practice or
   Menagerie.
 - **Its frame** is the suite's plugin frame: the same top bar, status and handoffs as every other piece.
@@ -97,11 +98,27 @@ the same layout (which ribbons, in what order: `packages/swoop/cpp/swoop_layout.
 
 Each keeps its layout with its other settings (the Cardenza on its SD card, the FM-1 with SAVE).
 
+## Which hosts pass the suite's SysEx
+
+The chords another plugin sends (GloriArp's take) travel as SysEx from its MIDI output to Swoop's input. What is
+known, 2026-12-27:
+
+| Format | Out of the sender, into Swoop | Checked |
+| --- | --- | --- |
+| CLAP (Bitwig, Reaper, …) | yes, with the suite's DPF fix (enkerli-dpf patch 0005: DPF's CLAP dropped SysEx both ways) | the built CLAP in a test host |
+| LV2 (Linux) | yes: DPF passes SysEx both ways | DPF's code, not run |
+| VST3 | in, yes; out, no: DPF's VST3 sends short messages only | DPF's code |
+| AU and VST3 on the Mac (clap-wrapper around the CLAP) | not known | |
+
+Whether a host hands SysEx from one plugin to the next on a track is the host's own: not yet tried in Bitwig or
+Logic. Where it doesn't, Swoop still follows the chords held on its MIDI input (the chord now, and the loop it
+learns), without the next chord ahead of time.
+
 ## What isn't done yet
 
 - Tuning beyond 12 equal steps (MTS-ESP), which Swoop 0.2 didn't have either.
-- A sender of the suite's SysEx in the plugins (GloriArp's band could publish its bar plans; ProgGenie its
-  progression), and a progression kept in the suite library as Swoop's chart (today a MIDI file's markers).
+- A progression kept in the suite library as Swoop's chart (today a MIDI file's markers).
+- Nobody has sent the suite's SysEx from one plugin to another in a real host yet (branch `suite/chords-out`).
 - Nobody has played it with sound in a browser, a host, a Cardenza or an FM-1: the checks so far are automated.
   That includes the line and the ribbons alongside it (branch `swoop/harmony-ribbons`, 2026-12-27).
 - The FM-1 has no ribbon alongside the line; the Cardenza's row alongside plays its own notes only.
