@@ -22,6 +22,9 @@
 // The page sits in the suite's plugin frame (packages/ui/components/plugin-frame.js, docs/UX_MODEL.md): the head
 // names the chart and holds the sound choosers, the status row says where sound and MIDI go and what leads the
 // chords, the foot confirms what happened (a take kept, a chart read), and "Continue with…" hands a take on.
+// The ribbons and the chart are the suite's own parts (packages/ui: createRibbons, createChordPads). What is Swoop's
+// goes in through their hooks: its colour pairs (`look`), its swoops (`backdrop`), the notes as the chord spells them
+// (`names`) and its gesture, packages/swoop's, the same as its hardware's (`feel`).
 // Returns { restore(session), heard({ mask, bass }), midiOnly(on), state() } for the shell, and for tests.
 // midiOnly(true): the plugin's MIDI-effect version (Swoop MIDI), which has no sound of its own.
 import * as S from "../../packages/swoop/src/index.js";
@@ -30,6 +33,8 @@ import { builtinSounds, SOUND_KINDS } from "../../packages/menagerie/src/sounds.
 import { getEngine } from "../../packages/menagerie/src/engines/index.js";
 import { makePreset } from "../../packages/menagerie/src/preset.js";
 import { createPcsRing } from "../../packages/ui/components/pcs-ring.js";
+import { createChordPads } from "../../packages/ui/components/chord-pads.js";
+import { createRibbons } from "../../packages/ui/components/ribbons.js";
 import { mountPluginFrame } from "../../packages/ui/components/plugin-frame.js";
 import { offer, receive, arrivals } from "../../packages/ui/handoff.js";
 
@@ -46,9 +51,29 @@ export const DEFAULTS = Object.freeze({
   v: 2, chart: S.STARTERS.Turnaround, edits: [], stable: [100, 55, 18, 80], full: false, latch: true, glide: 32, bend: 1,
   level: 0.7, sound: SWOOP_SOUNDS[0].id, includePads: true, follow: true, layout: S.DEFAULT_LAYOUT,
 });
-// The ribbons' colours: Swoop 0.2's, light (paper and ink) and dark (ink and paper).
+// The ribbons' colours: Swoop 0.2's pairs, paper and ink. In the dark theme index.html swaps each pair.
 const COLOURS = [["#c7c1ff", "#37286c"], ["#d7f58e", "#254b31"], ["#ffb39a", "#772923"], ["#a8def7", "#164572"]];
 const LANE_WORDS = ["Guides", "Penta", "Tensions", "Next"];
+
+/**
+ * Swoop's swoops, behind each ribbon's targets: 19 curves that meet at every target and swing out between them, to
+ * one side and then the other. Only Swoop draws these.
+ */
+export function swoops(lane, layer) {
+  const count = lane.vt.length;
+  for (const [k, v] of Object.entries({ viewBox: "0 0 200 400", preserveAspectRatio: "none", fill: "none", stroke: "currentColor", "stroke-width": ".8", opacity: ".54" })) layer.setAttribute(k, v);
+  for (let j = -9; j <= 9; j++) {
+    let d = "";
+    for (let b = 0; b <= count; b++) {
+      const y = ((b - 0.5) * 400) / count, z = 400 / count, x = 100 + (j * 7 + 32) * (b % 2 ? 1 : -1);
+      if (!b) d = "M100 " + y;
+      d += ` C${x} ${y + z * 0.35} ${x} ${y + z * 0.65} 100 ${y + z}`;
+    }
+    const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    path.setAttribute("d", d);
+    layer.append(path);
+  }
+}
 
 /** A sound's preset, as Menagerie's page makes one. */
 export function presetFor(soundId) {
@@ -61,10 +86,10 @@ export function startPage(env = {}) {
   const frame = env.frame ?? mountPluginFrame({ app: "swoop", shell: env.out === "host", idle: "Touch a ribbon, or Tab to one and hold Space. Pads change the chord." });
   frame.slot.append(...id("toSlot").children);
   id("toSlot").remove();
-  const nav = $("nav"), board = id("board"), dialog = id("dialog"), panel = id("panel"), warn = id("warn");
+  const board = id("board"), dialog = id("dialog"), panel = id("panel"), warn = id("warn");
   let s = { ...DEFAULTS, ...(readStore(env.store) ?? {}) };
   s.layout = S.layout(s.layout);
-  let chords = [], index = 0, sets = [], live = null, ribbons = [], sound = null, starting = null, held = new Map(), pads = [];
+  let chords = [], index = 0, sets = [], live = null, surface = null, sound = null, starting = null, held = new Map(), chordVoices = [];
   let rec = null, take = null, takeSeconds = 0, webOut = null, access = null, setupSent = false, pending = [], changed = false, midiOnly = false;
 
   // ── Sound and MIDI out ──────────────────────────────────────────────────
@@ -109,21 +134,14 @@ export function startPage(env = {}) {
     panic();
     chords = next;
     chords.forEach((c, i) => Object.assign(c.edits, edits[i] ?? {}));
-    nav.replaceChildren();
-    chords.forEach((c, i) => {
-      const b = document.createElement("button");
-      b.type = "button"; b.textContent = c.symbol; b.setAttribute("aria-pressed", "false");
-      b.setAttribute("aria-label", `Pad ${i + 1}: ${c.symbol}`);
-      const k = document.createElement("small"); k.textContent = String(i + 1).padStart(2, "0"); b.append(k);
-      b.onpointerdown = (e) => { if (e.button !== 0) return; start(); live = null; select(i); soundPad(); b.setPointerCapture(e.pointerId); b.owner = e.pointerId; };
-      b.onlostpointercapture = (e) => { if (!s.latch && i === index && b.owner === e.pointerId) releasePad(); };
-      // keyboard and switch access: a click without a pointer
-      b.onclick = (e) => { if (e.detail || e.pointerType === "touch") return; start(); live = null; select(i); soundPad(); if (!s.latch) { const prev = pads; setTimeout(() => { if (prev === pads) releasePad(); }, 650); } };
-      nav.append(b);
-    });
     s.chart = S.chartText(chords); save();
     select(0);
   }
+  const pads = createChordPads(id("pads"), {
+    label: "Chords",
+    onChoose: (i) => { start(); live = null; select(i); soundPad(); },
+    onRelease: () => { if (!s.latch) releasePad(); },
+  });
   const current = () => live ?? chords[index];
   const nextChord = () => {
     if (!live) return chords[(index + 1) % chords.length];
@@ -137,172 +155,70 @@ export function startPage(env = {}) {
     if (rec) rec.events.push([Math.round(performance.now() - rec.start), S.marker(c.symbol)]);
     if (live) return; // the host's own track sounds the host's chord
     const tag = s.includePads ? "pad" : "pad-home";
-    pads = S.padNotes(c).map((n) => mpe.voice(n, { velocity: 65, pressure: 48, tag })).filter(Boolean);
+    chordVoices = S.padNotes(c).map((n) => mpe.voice(n, { velocity: 65, pressure: 48, tag })).filter(Boolean);
   }
-  function releasePad() { pads.forEach((v) => v.off()); pads = []; }
+  function releasePad() { chordVoices.forEach((v) => v.off()); chordVoices = []; }
 
   // ── The ribbons ─────────────────────────────────────────────────────────
-  ribbons = COLOURS.map(([bg, fg], k) => {
-    const a = document.createElement("article");
-    a.style.cssText = `--bg:${bg};--fg:${fg}`;
-    const head = document.createElement("button");
-    head.type = "button"; head.className = "head"; head.setAttribute("aria-haspopup", "dialog");
-    head.onclick = () => editSet(k);
-    const el = document.createElement("div");
-    el.className = "surface"; el.tabIndex = 0; el.setAttribute("role", "slider");
-    el.setAttribute("aria-orientation", "vertical");
-    const stab = document.createElement("label");
-    stab.className = "stab";
-    stab.innerHTML = `<span>Stability</span><input type="range" min="0" max="100" aria-label="${LANE_WORDS[k]} stability"><output></output>`;
-    const range = stab.querySelector("input"), shown = stab.querySelector("output");
-    range.value = s.stable[k]; shown.textContent = s.stable[k] + "%";
-    range.oninput = () => {
-      s.stable[k] = +range.value; shown.textContent = s.stable[k] + "%"; save();
-      el.querySelectorAll(".note").forEach((d) => (d.style.height = noteHeight(k) + "px"));
-      held.forEach((v) => { if (v.k === k) move(v); });
-    };
-    a.append(head, el, stab);
-    board.append(a);
-    el.onpointerdown = (e) => {
-      if (e.button !== 0) return;
-      e.preventDefault(); start(); el.setPointerCapture(e.pointerId);
-      const dot = document.createElement("div"); dot.className = "finger"; dot.innerHTML = "<span></span>"; el.append(dot);
-      const v = { dot, k, x: e.clientX, y: e.clientY, origin: e.clientX, offset: 0, pen: e.pointerType === "pen", pressure: e.pressure };
-      held.set(e.pointerId, v); move(v, true);
-    };
-    el.onpointermove = (e) => { const v = held.get(e.pointerId); if (v) { v.x = e.clientX; v.y = e.clientY; v.pressure = e.pressure; move(v); } };
-    el.onlostpointercapture = el.onpointerup = el.onpointercancel = (e) => end(e.pointerId);
-    el.onkeydown = (e) => keyOn(k, e);
-    el.onkeyup = (e) => keyOff(k, e);
-    el.onblur = () => end("key" + k);
-    return { box: a, el, head, notes: [] };
-  });
+  // One gesture on a ribbon, as Swoop reads it: packages/swoop's model, which the hardware shares. Its targets run
+  // from the top down, and a bend's reach is Swoop's own.
+  function feel(g, lane) {
+    const notes = [...lane.vt].reverse(), n = notes.length;
+    const out = S.gesture({
+      y: (n - 1 - g.place + 0.5) / n, x: g.across, pen: g.pen, pressure: g.pressure,
+      dx: g.keys ? g.side : g.dx / Math.min(90, g.width * 0.39),
+    }, notes, lane.r.stability, +s.bend);
+    return { base: out.base, pitch: out.note, timbre: out.bright, press: out.pressure };
+  }
+  function onNote(e) {
+    const locked = s.stable[S.shownLanes(s.layout)[e.ribbon]] >= 100; // only the targets sound: no glide between them
+    if (e.type === "on") {
+      start();
+      const voice = mpe.voice(e.pitch, { tag: "lead" });
+      if (!voice) status("All fifteen MPE channels are in use: lift a finger.");
+      held.set(e.id, voice);
+    }
+    const voice = held.get(e.id);
+    if (e.type !== "off") { voice?.set(e.pitch, e.timbre, e.press, locked); return; }
+    voice?.off();
+    held.delete(e.id);
+  }
 
-  const noteHeight = (k) => Math.max(22, (s.stable[k] * (ribbons[k].el.clientHeight || 400)) / Math.max(1, ribbons[k].notes.length) / 100);
   const laneName = (k) => (k === 0 ? (s.full ? "Chord" : "Guides") : LANE_WORDS[k]);
-  const laneTitle = (k) => (k === 0 ? (s.full ? "Chord" : "Guides") : k === 3 ? "→ " + nextChord().symbol : LANE_WORDS[k]);
+  const laneTitle = (k) => (k === 3 ? `Next: ${nextChord().symbol}` : laneName(k));
+  /** The ribbons that show, in the musicker's order, over the chord that leads. */
+  const lanes = () => S.shownLanes(s.layout).map((k) => {
+    const owner = k === 3 ? nextChord() : current(), notes = S.laneNotes(sets[k]), [bg, fg] = COLOURS[k];
+    return {
+      name: laneTitle(k), tag: `PCS ${sets[k]} ↗`, words: `set ${sets[k]}, ${S.bits(sets[k]).map((p) => S.spell(owner, p)).join(", ")}`,
+      set: { pcs: S.bits(sets[k]), tonic: owner.root }, low: notes.at(-1), high: notes[0], stability: s.stable[k],
+      guides: S.bits(owner.masks.guides), names: (p) => [S.spell(owner, p), S.degreeOf(owner, p)], look: { bg, fg },
+    };
+  });
+  function drawRibbons() {
+    if (surface) { surface.update({ ribbons: lanes() }); return; }
+    // glide 0: Swoop's own glide (MpeOut) smooths what goes to the sound and out
+    surface = createRibbons(board, {
+      label: "Ribbons", ribbons: lanes(), bend: +s.bend, glide: 0, backdrop: swoops, feel, onNote,
+      onStability: (i, v) => { const k = S.shownLanes(s.layout)[i]; s.stable = s.stable.map((x, j) => (j === k ? v : x)); save(); },
+      onHead: (i) => editSet(S.shownLanes(s.layout)[i]),
+    });
+  }
 
   function select(i) {
     if (!live) index = i;
-    const c = current(), next = nextChord();
-    Array.from(nav.children).forEach((b, k) => { const on = !live && k === index; b.classList.toggle("on", on); b.setAttribute("aria-pressed", String(on)); });
-    nav.querySelector(".host")?.remove();
-    if (live) {
-      const b = document.createElement("button");
-      b.type = "button"; b.className = "host on"; b.setAttribute("aria-pressed", "true"); b.textContent = live.symbol;
-      const k = document.createElement("small"); k.textContent = "host"; b.append(k); nav.prepend(b);
-    }
+    const next = nextChord(), host = id("hostChord");
+    pads.update({ chords: chords.map((x) => x.symbol), value: live ? null : index });
+    host.hidden = !live;
+    host.textContent = live ? `${live.symbol} from the host` : "";
     const all = live ? [live] : chords;
     const at = live ? 0 : index;
     sets = [0, 1, 2, 3].map((k) => (k === 3 && live ? next.masks.chord : S.laneMask(all, at, k, { full: s.full })));
-    ribbons.forEach((r, k) => {
-      const m = sets[k], owner = k === 3 ? next : c;
-      r.notes = S.laneNotes(m);
-      r.head.textContent = laneTitle(k);
-      const tag = document.createElement("code"); tag.textContent = "PCS " + m + " ↗"; r.head.append(tag);
-      r.head.setAttribute("aria-label", `${laneTitle(k)}: set ${m}, ${S.describeMask(m)}. Change this pad's set`);
-      const count = r.notes.length;
-      r.el.querySelectorAll("svg,.note").forEach((e) => e.remove());
-      let svg = '<svg viewBox="0 0 200 400" preserveAspectRatio="none" fill="none" stroke="currentColor" stroke-width=".8" opacity=".54" aria-hidden="true">';
-      for (let j = -9; j <= 9; j++) {
-        let path = "";
-        for (let b = 0; b <= count; b++) {
-          const y = ((b - 0.5) * 400) / count, z = 400 / count, x = 100 + (j * 7 + 32) * (b % 2 ? 1 : -1);
-          if (!b) path = "M100 " + y;
-          path += ` C${x} ${y + z * 0.35} ${x} ${y + z * 0.65} 100 ${y + z}`;
-        }
-        svg += `<path d="${path}"/>`;
-      }
-      r.el.insertAdjacentHTML("afterbegin", svg + "</svg>");
-      r.notes.forEach((n, i) => {
-        const d = document.createElement("div");
-        d.className = "note"; d.style.top = ((i + 0.5) * 100) / count + "%"; d.style.height = noteHeight(k) + "px";
-        d.textContent = S.spell(owner, n);
-        const sm = document.createElement("small"); sm.textContent = S.degreeOf(owner, n); d.append(sm);
-        r.el.append(d);
-      });
-      r.el.setAttribute("aria-label", `${laneTitle(k)} ribbon over ${owner.symbol}: ${r.notes.map((n) => S.spell(owner, n)).join(", ")}. Space holds a note, the up and down arrows move it, left and right bend it.`);
-      r.el.setAttribute("aria-valuemin", "0"); r.el.setAttribute("aria-valuemax", String(Math.max(0, count - 1)));
-    });
-    // held fingers glide to their nearest new target, then move from there
-    for (const v of held.values()) {
-      const r = ribbons[v.k], box = r.el.getBoundingClientRect();
-      v.offset = v.keys ? 0 : S.landing(v.base ?? 60, box.height ? (v.y - box.top) / box.height : 0.5, r.notes);
-      if (v.keys) v.pos = Math.max(0, r.notes.reduce((best, n, i) => (Math.abs(n - v.base) < Math.abs(r.notes[best] - v.base) ? i : best), 0));
-      move(v);
-    }
+    drawRibbons();
     status();
   }
 
-  function move(v, first = false) {
-    const r = ribbons[v.k], box = r.el.getBoundingClientRect();
-    const w = box.width || 1, h = box.height || 1;
-    const g = v.keys
-      ? { y: (v.pos + 0.5) / Math.max(1, r.notes.length), x: 0.5, dx: v.dx ?? 0 }
-      : { y: (v.y - box.top) / h, x: (v.x - box.left) / w, dx: (v.x - v.origin) / Math.min(90, w * 0.39), offset: v.offset, pen: v.pen, pressure: v.pressure };
-    const out = S.gesture(g, r.notes, s.stable[v.k], +s.bend);
-    v.base = out.base;
-    if (first) v.voice = mpe.voice(out.note, { tag: "lead" });
-    v.voice?.set(out.note, out.bright, out.pressure, out.locked);
-    if (!v.voice) status("All fifteen MPE channels are in use: lift a finger.");
-    if (v.dot) {
-      v.dot.style.left = S.clamp(g.x) * 100 + "%"; v.dot.style.top = S.clamp(g.y) * 100 + "%";
-      v.dot.firstChild.textContent = S.tunerText(out.note);
-    }
-    v.hit = r.el.querySelectorAll(".note")[out.index];
-    r.el.setAttribute("aria-valuenow", String(out.index));
-    r.el.setAttribute("aria-valuetext", S.tunerText(out.note));
-    highlight();
-  }
-  function highlight() {
-    document.querySelectorAll(".hit,.kbd").forEach((e) => e.classList.remove("hit", "kbd"));
-    held.forEach((v) => v.hit?.classList.add(v.keys ? "kbd" : "hit"));
-  }
-  function end(key) { const v = held.get(key); if (v) { v.voice?.off(); v.dot?.remove(); held.delete(key); highlight(); } }
-  function panic() { releasePad(); Array.from(held.keys()).forEach(end); }
-
-  // The keyboard plays a ribbon too (WCAG 2.1.1, and 2.5.7: no dragging needed): Space or Enter holds a note on the
-  // focused ribbon, the arrows glide it from target to target, left and right bend it (or move the tone).
-  function keyOn(k, e) {
-    const key = "key" + k, r = ribbons[k];
-    let v = held.get(key);
-    if (e.key === " " || e.key === "Enter") {
-      e.preventDefault();
-      if (v) return;
-      start();
-      v = { k, keys: true, pos: Math.floor((r.notes.length - 1) / 2), dx: 0 };
-      held.set(key, v); move(v, true); return;
-    }
-    if (e.key === "Escape") { end(key); return; }
-    if (!["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) return;
-    e.preventDefault();
-    if (!v) { // not holding: show where the next note would start
-      const n = r.notes.length;
-      r.cursor = S.clamp((r.cursor ?? Math.floor((n - 1) / 2)) + (e.key === "ArrowUp" ? -1 : e.key === "ArrowDown" ? 1 : 0), 0, n - 1);
-      r.el.setAttribute("aria-valuenow", String(r.cursor));
-      r.el.setAttribute("aria-valuetext", `${S.spell(k === 3 ? nextChord() : current(), r.notes[r.cursor])} ${S.degreeOf(k === 3 ? nextChord() : current(), r.notes[r.cursor])}`);
-      return;
-    }
-    const n = r.notes.length;
-    if (e.key === "ArrowUp") v.pos = Math.max(0, v.pos - 1);
-    if (e.key === "ArrowDown") v.pos = Math.min(n - 1, v.pos + 1);
-    if (e.key === "Home") v.pos = 0;
-    if (e.key === "End") v.pos = n - 1;
-    if (e.key === "ArrowRight") v.dx = S.clamp(v.dx + 0.25, -1, 1);
-    if (e.key === "ArrowLeft") v.dx = S.clamp(v.dx - 0.25, -1, 1);
-    move(v);
-  }
-  function keyOff(k, e) {
-    if (e.key === " " || e.key === "Enter") end("key" + k);
-    else if (e.key === "ArrowLeft" || e.key === "ArrowRight") { const v = held.get("key" + k); if (v) { v.dx = 0; move(v); } }
-  }
-  // Number keys pick pads (with a ribbon or a pad focused, so they never fight a text field).
-  board.addEventListener("keydown", padKeys); nav.addEventListener("keydown", padKeys);
-  function padKeys(e) {
-    if (e.ctrlKey || e.metaKey || e.altKey || !/^[1-9]$/.test(e.key)) return;
-    const i = +e.key - 1;
-    if (i < chords.length) { e.preventDefault(); start(); live = null; select(i); soundPad(); }
-  }
+  function panic() { releasePad(); surface?.release(); }
 
   // ── The frame's head and status row: what is open, where sound and MIDI go, what leads the chords ──────
   function status(note) {
@@ -386,7 +302,7 @@ export function startPage(env = {}) {
   id("level").value = Math.round(s.level * 100);
   id("level").oninput = (e) => { s.level = e.target.value / 100; env.level?.("lead", s.level); save(); };
   id("lag").value = s.glide; id("lag").oninput = (e) => { s.glide = +e.target.value; save(); };
-  id("bend").value = String(s.bend); id("bend").onchange = (e) => { s.bend = +e.target.value; save(); };
+  id("bend").value = String(s.bend); id("bend").onchange = (e) => { s.bend = +e.target.value; surface.update({ bend: s.bend }); save(); };
   const latchShow = () => { id("latch").setAttribute("aria-pressed", String(s.latch)); id("latch").classList.toggle("on", s.latch); };
   latchShow();
   id("latch").onclick = () => { s.latch = !s.latch; latchShow(); if (!s.latch) releasePad(); save(); };
@@ -437,13 +353,7 @@ export function startPage(env = {}) {
   function arrange() {
     s.layout = S.layout(s.layout);
     const shown = S.shownLanes(s.layout);
-    for (const k of s.layout.order) {
-      const r = ribbons[k];
-      board.append(r.box);   // the order on screen is the order for Tab too
-      r.box.hidden = !shown.includes(k);
-      if (r.box.hidden) for (const [key, v] of held) if (v.k === k) end(key);
-    }
-    board.style.gridTemplateColumns = `repeat(${shown.length}, minmax(0, 1fr))`;
+    if (surface) { surface.release(); drawRibbons(); }
     const b = id("layout");
     b.textContent = S.isDefaultLayout(s.layout) ? "Ribbons…" : `Ribbons: ${shown.map(laneName).join(", ")}…`;
   }
@@ -536,7 +446,7 @@ export function startPage(env = {}) {
     <p><b>Follow the changes.</b> Tap a pad (or press its number). Guides favours thirds and sevenths, Penta offers five notes, Tensions colour tones such as ♯11 over major, and the last ribbon previews every tone of the next pad. A held finger glides to its nearest new target, then moves from there.</p>
     <p><b>Try a bendy enclosure.</b> Lower Guides to 55%. Tap Dm7, put a finger on F, slide right towards G♭, sweep left to E, settle back. Keep it down, add a finger on C, tap G7: F stays put while C falls to B. Tap Cmaj7: F falls to E.</p>
     <p><b>Sideways motion</b> bends from where you touched, by one or two semitones, and brightens. Choose "tone only" to brighten without bending. A pen's pressure presses.</p>
-    <p><b>With the keyboard:</b> Tab to a ribbon, hold Space (or Enter) to sound its middle target, Up and Down glide to the next target, Left and Right bend, Escape lets go. Number keys 1 to 9 pick pads.</p>
+    <p><b>With the keyboard:</b> Tab to a ribbon, Up and Down choose a target, hold Space (or Enter) to sound it. While it sounds, Up and Down glide to the next target and Left and Right bend, Escape lets go. Number keys 1 to 9 pick pads.</p>
     <p><b>Change a ribbon's set</b> with its heading: the suite's PCS ring, and the set's number (C = 1 … B = 2048).</p>
     <p><b>Ribbons…</b> shows only the ribbons you play (one, to focus on it) and puts them in the order that suits your gestures.</p>
     <p><b>Latch</b> keeps a pad sounding until the next one or Stop; turn it off for chords that last while you hold. Stop also lets every finger go.</p>
@@ -559,7 +469,7 @@ export function startPage(env = {}) {
     id("sound").value = s.sound; id("level").value = Math.round(s.level * 100);
     if (sound) { sound.post({ preset: presetFor(s.sound) }); env.level?.("lead", s.level); }
     id("lag").value = s.glide; id("bend").value = String(s.bend); latchShow(); modeShow(); arrange();
-    ribbons.forEach((r, k) => { const inp = r.el.parentElement.querySelector(".stab input"); inp.value = s.stable[k]; inp.nextElementSibling.textContent = s.stable[k] + "%"; });
+    surface.update({ bend: +s.bend });
     try { loadChart(s.chart, s.edits); } catch { loadChart(DEFAULTS.chart); }
   }
 

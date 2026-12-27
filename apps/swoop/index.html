@@ -12,41 +12,49 @@
   ring. Dedicated to the public domain (CC0 1.0), like the rest of the MTILT Suite.
 -->
 <link rel="stylesheet" href="../../packages/ui/tokens/tokens.css">
+<!-- from a checkout only; build.mjs leaves it out: the chord dictionary where npm run build puts it, and ?audit=1, ?theme=dark -->
+<script type="importmap">{ "imports": { "@enkerli/theory": "../../packages/theory/dist/index.js" } }</script>
+<script type="module" src="../../packages/ui/audit.js"></script>
+<!-- /from a checkout only -->
 <link rel="icon" type="image/svg+xml" href="../../packages/ui/icons/swoop.svg">
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:var(--es-bg);color:var(--es-fg);font:15px var(--es-font-sans,system-ui,sans-serif)}
 .mtf[data-app="swoop"] .mtf-body{max-width:1500px;display:flex;flex-direction:column;padding-top:10px;padding-bottom:10px}
 .swoop{flex:1;display:flex;flex-direction:column;gap:10px;min-height:520px;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
-.swoop .row,.swoop label,.tools,.controls{display:flex;align-items:center;gap:8px}
+.tools,.controls,.controls label{display:flex;align-items:center;gap:8px}
 .tools,.controls{flex-wrap:wrap}
-.swoop button,.swoop select,.mtf-slot button,.mtf-slot select,dialog button{font:inherit;color:inherit;min-height:44px;border-radius:999px;border:1px solid var(--es-border-strong);background:var(--es-bg-raised);padding:0 14px;cursor:pointer}
-.swoop button.on,.swoop button[aria-pressed=true]{background:var(--es-fg);color:var(--es-bg);border-color:var(--es-fg)}
-.swoop button.rec{background:var(--es-danger,#b3403a);color:#fff;border-color:transparent}
-.swoop :focus-visible,dialog :focus-visible{outline:3px solid var(--es-accent);outline-offset:2px}
+.tools button,.controls button,.controls select,.mtf-slot button,.mtf-slot select,dialog button{font:inherit;color:inherit;min-height:44px;border-radius:999px;border:1px solid var(--es-border-strong);background:var(--es-bg-raised);padding:0 14px;cursor:pointer}
+.tools button[aria-pressed=true],.controls button[aria-pressed=true]{background:var(--es-fg);color:var(--es-bg);border-color:var(--es-fg)}
+.tools button.rec{background:var(--es-danger,#b3403a);color:#fff;border-color:transparent}
+.tools :focus-visible,.controls :focus-visible,dialog :focus-visible{outline:3px solid var(--es-accent);outline-offset:2px}
 [hidden]{display:none!important}
 .tools .grow{flex:1}
-nav{display:flex;gap:6px;overflow-x:auto;padding:2px}
-nav button{display:flex;flex-direction:column;justify-content:center;min-width:76px;border-radius:14px!important;font-weight:650;line-height:1.1}
-nav small{font-size:11px;font-weight:500;color:var(--es-fg-muted)}
-nav button.on small,nav button[aria-pressed=true] small{color:inherit;opacity:.8}
-nav button.host{border-style:dashed}
-section#board{flex:1;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;min-height:320px}
-article{border-radius:20px;overflow:hidden;display:flex;flex-direction:column;background:var(--bg);color:var(--fg);min-width:0}
-article>button.head{display:flex;align-items:center;justify-content:space-between;border:0!important;border-radius:0!important;font-size:16px;letter-spacing:-.3px;min-height:46px;background:transparent!important;color:inherit!important;padding:0 14px}
-article>button.head code{font:500 12px var(--es-font-mono,monospace);white-space:nowrap}
-.surface{position:relative;flex:1;touch-action:none;overflow:hidden;outline-offset:-4px}
-.surface>*{pointer-events:none}
-.surface svg{position:absolute;width:100%;height:100%}
-.note{position:absolute;left:50%;transform:translate(-50%,-50%);width:56%;min-height:22px;max-height:55px;border:1.4px solid;border-radius:50px;display:flex;align-items:center;justify-content:center;gap:8px;background:var(--bg);font-size:18px;font-weight:650}
-.note small{font-size:11px;font-weight:500}
-.hit,.kbd{background:var(--fg);color:var(--bg)}
-.kbd{box-shadow:0 0 0 3px var(--bg),0 0 0 5px var(--fg)}
-.finger{position:absolute;transform:translate(-50%,-50%);border-radius:100%;border:3px solid #fff;box-shadow:0 0 0 10px #ffffff66;background:#202329;width:26px;height:26px;z-index:2}
-.finger span{position:absolute;left:24px;top:-22px;white-space:nowrap;background:#202329;color:#fff;border-radius:8px;padding:2px 7px;font:600 12px var(--es-font-mono,monospace)}
-.stab{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:4px;padding:0 10px 6px;font-size:12px;font-weight:650}
-.stab input{flex:1;min-width:60px;accent-color:var(--fg);margin:0;touch-action:none;height:32px}
-.stab output{min-width:34px}
+/* The chart: the suite's chord pads. A long chart scrolls in its own well, three rows at a time, so the ribbons stay in reach. */
+.chart{display:flex;flex-direction:column;gap:6px}
+.chart .es-chords{max-height:222px;overflow-y:auto}
+.host{margin:0;padding:10px 16px;border:1.5px dashed var(--es-fg-2);border-radius:14px;font:700 18px/1.2 var(--es-font-mono)}
+/* The ribbons: the suite's, as tall as the window leaves room for */
+#board{flex:1;display:flex}
+#board .es-ribbons{flex:1;min-width:0;display:flex;flex-direction:column}
+#board .es-ribbons-board{flex:1;height:auto;min-height:320px}
+/* Swoop's own look: each ribbon is a colour pair, paper and ink, swapped in the dark; the swoops, ticks and names are
+   its ink, and a held note is the pair turned over. */
+#board .es-ribbon{--bg:var(--es-ribbon-bg);--fg:var(--es-ribbon-fg);border-color:transparent;border-radius:20px;background:var(--bg);color:var(--fg)}
+:root[data-theme="dark"] #board .es-ribbon{--bg:var(--es-ribbon-fg);--fg:var(--es-ribbon-bg)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) #board .es-ribbon{--bg:var(--es-ribbon-fg);--fg:var(--es-ribbon-bg)}}
+#board .es-ribbon-head{border-color:color-mix(in srgb,var(--fg) 25%,transparent);border-radius:18.5px 18.5px 0 0;background:transparent}
+#board .es-ribbon-head:hover{background:color-mix(in srgb,var(--fg) 10%,transparent)}
+#board .es-ribbon-set,#board .es-ribbon-pill small{color:inherit}
+#board .es-ribbon-surface{border-radius:0 0 18.5px 18.5px}
+#board .es-ribbon-head:focus-visible,#board .es-ribbon-surface.es-by-keys:focus{outline-color:var(--fg);outline-offset:-5px}
+#board .es-ribbon-tick{background:color-mix(in srgb,var(--fg) 10%,transparent)}
+#board .es-ribbon-tick::after{background:var(--fg)}
+#board .es-ribbon-pill{border:1.4px solid var(--fg);background:var(--bg);color:var(--fg)}
+#board .es-ribbon-pill.es-chosen{outline-color:var(--fg)}
+#board .es-ribbon-pill:is(.es-held,.es-ghost){background:var(--fg);color:var(--bg)}
+#board .es-ribbon-more{background:var(--bg);color:inherit}
+#board .es-ribbon-finger{border-color:#fff;background:#202329;box-shadow:0 0 0 10px #ffffff66}
 .controls{justify-content:space-between;font-size:14px;font-weight:600}
 .controls input[type=range]{width:min(12vw,140px);height:34px;accent-color:var(--es-fg)}
 dialog{width:min(560px,95vw);border:1px solid var(--es-border);border-radius:22px;background:var(--es-bg-raised);color:var(--es-fg);padding:22px;line-height:1.45}
@@ -59,8 +67,9 @@ dialog p{margin:.6em 0}
 .hint{font-size:13px;color:var(--es-fg-muted)}
 .lanes{padding-left:1.4em}.lanes li{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:4px 0}.lanes label{flex:1;min-width:9em;display:flex;align-items:center;gap:6px}
 #warn{color:var(--es-danger,#b3403a);font-weight:600}
-@media(max-width:960px){article>button.head{flex-direction:column;justify-content:center;gap:2px;font-size:14px}.note{width:68%;font-size:16px}}
-@media(max-width:680px){section#board{gap:5px}article{border-radius:13px}.note{width:84%;font-size:14px;gap:3px}.note small{font-size:10px}.swoop button,.swoop select{padding:0 9px;font-size:13px}.controls label{gap:4px}.swoop{min-height:720px}}
+@media(max-width:680px){.tools button,.controls button,.controls select{padding:0 9px;font-size:13px}.controls label{gap:4px}}
+/* the smallest phones have no number keys, and two pads abreast leave the ribbons in view */
+@media(max-width:360px){.chart .es-chords{--es-chords-rest:31px}.chart .es-chord-key{display:none}}
 </style>
 </head>
 <body>
@@ -78,8 +87,8 @@ dialog p{margin:.6em 0}
     <button id="help" type="button" aria-haspopup="dialog">How to play</button>
     <button id="stop" type="button">■ Stop</button>
   </div>
-  <nav aria-label="Chord pads"></nav>
-  <section id="board" aria-label="Ribbons"></section>
+  <div class="chart"><p class="host" id="hostChord" hidden></p><div id="pads"></div></div>
+  <div id="board"></div>
   <div class="controls">
     <button id="latch" type="button" aria-pressed="true">Latch pads</button>
     <button id="mode" type="button" aria-pressed="false">First ribbon: guides</button>

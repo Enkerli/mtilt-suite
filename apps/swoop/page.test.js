@@ -6,6 +6,7 @@
 import { describe, it, expect, vi, beforeAll, beforeEach } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import * as S from "../../packages/swoop/src/index.js";
 import { Player } from "../../packages/menagerie/src/player.js";
 import { getEngine } from "../../packages/menagerie/src/engines/index.js";
 import { playFor } from "../../packages/menagerie/src/play.js";
@@ -42,19 +43,19 @@ describe("Swoop's page", () => {
   it("shows a pad for each chord and four ribbons with the suite's sets", () => {
     const r = rig();
     startPage(r.env);
-    expect([...document.querySelectorAll("nav button")].map((b) => b.firstChild.textContent)).toEqual(["Dm7", "G7", "Cmaj7", "A7"]);
-    const heads = [...document.querySelectorAll("article .head")].map((h) => h.textContent);
+    expect([...document.querySelectorAll("#pads button")].map((b) => b.getAttribute("aria-label"))).toEqual(["Dm7, key 1", "G7, key 2", "Cmaj7, key 3", "A7, key 4"]);
+    const heads = [...document.querySelectorAll(".es-ribbon-head")].map((h) => h.textContent);
     expect(heads[0]).toContain("Guides");
     expect(heads[0]).toContain("PCS 33");       // F and C: 32 + 1
-    expect(heads[3]).toContain("→ G7");
-    const notes = [...document.querySelectorAll("article")[0].querySelectorAll(".note")].map((n) => n.firstChild.textContent);
-    expect(notes).toEqual(["F", "C", "F", "C"]);
+    expect(heads[3]).toContain("Next: G7");
+    const notes = [...document.querySelectorAll(".es-ribbon")[0].querySelectorAll(".es-ribbon-pill")].map((n) => [parseFloat(n.style.top), n.textContent]).sort((a, b) => a[0] - b[0]);
+    expect(notes.map((n) => n[1])).toEqual(["F♭3", "C♭7", "F♭3", "C♭7"]);    // from the top, spelled and placed by the chord
   });
 
   it("plays a ribbon from the keyboard: MPE out, its one sound a synth lead", async () => {
     const r = rig();
     const page = startPage(r.env);
-    const surface = document.querySelectorAll(".surface")[0];
+    const surface = document.querySelectorAll(".es-ribbon-surface")[0];
     surface.dispatchEvent(new KeyboardEvent("keydown", { key: " ", bubbles: true }));
     await tick(30);
     expect(r.posted.lead[0].preset.engine).toBe("subtractive");
@@ -73,12 +74,70 @@ describe("Swoop's page", () => {
     expect(r.sent.at(-3)[0] & 0xf0).toBe(0x80);
   });
 
+  it("plays each gesture as Swoop's own model says, whatever the ribbons draw", async () => {
+    const r = rig();
+    const page = startPage(r.env);
+    const surface = document.querySelectorAll(".es-ribbon-surface")[1];     // Penta, 55 % stable
+    surface.getBoundingClientRect = () => ({ left: 0, top: 0, width: 200, height: 400 });
+    const c = S.chord("Dm7"), notes = S.laneNotes(c.masks.penta);
+    const point = (type, x, y) => surface.dispatchEvent(Object.assign(new MouseEvent(type, { bubbles: true, button: 0, clientX: x, clientY: y }), { pointerId: 7 }));
+    const last = (kind) => r.sent.filter((b) => (b[0] & 0xf0) === kind).at(-1);
+    const channel = () => last(0x90)[0] & 15;
+    point("pointerdown", 100, 100);
+    for (const [x, y] of [[100, 75], [130, 190], [60, 333]]) {
+      point("pointermove", x, y);
+      const g = S.gesture({ y: y / 400, x: x / 200, dx: (x - 100) / 78 }, notes, 55, 1);
+      expect(last(0xb0)).toEqual([0xb0 + channel(), 74, Math.round(g.bright * 127)]);
+      expect(last(0xd0)).toEqual([0xd0 + channel(), Math.round(g.pressure * 127)]);
+      await tick(400);                                                        // its glide settles
+      const [, lo, hi] = last(0xe0);
+      expect((((hi << 7) | lo) - 8192) * 48 / 8192 + last(0x90)[1]).toBeCloseTo(g.note, 1);
+    }
+    point("pointerup", 60, 333);
+    expect(page.state().held).toBe(0);
+  });
+
+  it("keeps a common tone under a held finger when the chord changes", async () => {
+    const r = rig();
+    const page = startPage(r.env);
+    const surface = document.querySelectorAll(".es-ribbon-surface")[0];     // Dm7's guides, from the top: F5 C5 F4 C4
+    surface.getBoundingClientRect = () => ({ left: 0, top: 0, width: 200, height: 400 });
+    surface.dispatchEvent(Object.assign(new MouseEvent("pointerdown", { bubbles: true, button: 0, clientX: 100, clientY: 250 }), { pointerId: 7 }));
+    const ribbonNotes = () => r.sent.filter((b) => (b[0] & 0xf0) === 0x90 && b[2] === 92).map((b) => b[1]);
+    expect(ribbonNotes()).toEqual([65]);
+    page.select(1); await tick(300); expect(ribbonNotes().at(-1)).toBe(65);  // G7: F stays
+    page.select(2); await tick(300); expect(ribbonNotes().at(-1)).toBe(64);  // Cmaj7: down to E
+    page.panic();
+  });
+
+  it("draws its swoops behind every ribbon, in the ribbon's own colours", () => {
+    startPage(rig().env);
+    const layers = [...document.querySelectorAll(".es-ribbon-back")];
+    expect(layers.map((l) => l.querySelectorAll("path").length)).toEqual([19, 19, 19, 19]);
+    expect($(".es-ribbon-thread")).toBeNull();
+    expect([...document.querySelectorAll(".es-ribbon")].map((e) => e.style.getPropertyValue("--es-ribbon-bg"))).toEqual(["#c7c1ff", "#d7f58e", "#ffb39a", "#a8def7"]);
+  });
+
+  it("number keys change the chord from a ribbon, and an unlatched pad lasts while it's held", async () => {
+    const r = rig();
+    const page = startPage(r.env);
+    id("latch").click();
+    const surface = document.querySelectorAll(".es-ribbon-surface")[2];
+    surface.dispatchEvent(new KeyboardEvent("keydown", { key: "3", bubbles: true, cancelable: true }));
+    expect(page.state().index).toBe(2);
+    const count = (kind) => r.sent.filter((b) => (b[0] & 0xf0) === kind).length;
+    expect(count(0x90)).toBe(5);
+    expect(count(0x80)).toBe(0);
+    surface.dispatchEvent(new KeyboardEvent("keyup", { key: "3", bubbles: true }));
+    expect(count(0x80)).toBe(5);
+  });
+
   it("sounds a pad (out too, with the pads included) and moves the ribbons", async () => {
     const r = rig();
     const page = startPage(r.env);
     await page.start();
     page.select(1);
-    expect($("article .head").textContent).toContain("PCS 2080");         // G7's guides: F and B
+    expect($(".es-ribbon-head").textContent).toContain("PCS 2080");         // G7's guides: F and B
     const ons = r.sent.filter((b) => (b[0] & 0xf0) === 0x90).map((b) => b[1]);
     expect(ons).toContain(43);                                             // the bass, G2
     const padOn = r.posted.lead.find((m) => m.midi && (m.midi[0] & 0xf0) === 0x90 && m.midi[1] === 43);
@@ -91,7 +150,7 @@ describe("Swoop's page", () => {
     await page.start();
     id("midi").click(); id("padMidi").checked = false; id("padMidi").dispatchEvent(new Event("change"));
     page.select(2);
-    const surface = document.querySelectorAll(".surface")[1];
+    const surface = document.querySelectorAll(".es-ribbon-surface")[1];
     surface.dispatchEvent(new KeyboardEvent("keydown", { key: " ", bubbles: true }));
     await tick(30);
     const ons = r.posted.lead.filter((m) => m.midi && (m.midi[0] & 0xf0) === 0x90).map((m) => m.midi[0] & 15);
@@ -103,14 +162,14 @@ describe("Swoop's page", () => {
   it("changes a ribbon's set on the PCS ring, and keeps it with the session", async () => {
     const r = rig();
     const page = startPage(r.env);
-    document.querySelectorAll("article .head")[1].click();
+    document.querySelectorAll(".es-ribbon-head")[1].click();
     expect(id("dialog").open).toBe(true);
     expect(id("ring").querySelector("svg")).not.toBeNull();
     const num = id("num");
     num.value = "2193"; num.dispatchEvent(new Event("input"));
     expect(id("notation").textContent).toContain("C · E · G · B");
     id("apply").click();
-    expect(document.querySelectorAll("article .head")[1].textContent).toContain("PCS 2193");
+    expect(document.querySelectorAll(".es-ribbon-head")[1].textContent).toContain("PCS 2193");
     await tick(200);
     expect(r.kept.at(-1).edits[0].penta).toBe(2193);
     // a new page from the same store finds it again
@@ -126,10 +185,10 @@ describe("Swoop's page", () => {
     expect(id("follow").getAttribute("aria-pressed")).toBe("true");
     page.heard({ mask: (1 << 7) | (1 << 11) | (1 << 2) | (1 << 5), bass: 7 });
     expect(page.state().live).toBe("G7");
-    expect($("nav .host").textContent).toContain("G7");
+    expect(id("hostChord").textContent).toContain("G7");
     expect(document.querySelector(".mtf-status").textContent).toContain("host's track");
     expect(document.querySelector(".mtf-cur-label").textContent).toContain("G7");
-    expect(document.querySelectorAll("article .head")[3].textContent).toContain("→ Cmaj7");
+    expect(document.querySelectorAll(".es-ribbon-head")[3].textContent).toContain("Next: Cmaj7");
     expect(r.sent.filter((b) => (b[0] & 0xf0) === 0x90)).toEqual([]);        // the held chord isn't played or passed on
     id("follow").click();
     expect(page.state().live).toBeNull();
@@ -145,19 +204,19 @@ describe("Swoop's page", () => {
     const rows = () => [...id("lanes").children];
     expect(rows().map((li) => li.querySelector("label").textContent.trim())).toEqual(["Guides", "Penta", "Tensions", "Next"]);
     rows()[2].querySelector("button").click();                                // Tensions, earlier
-    expect([...document.querySelectorAll("article:not([hidden]) .head")].map((h) => h.textContent)[1]).toContain("Tensions");
+    expect([...document.querySelectorAll(".es-ribbon-head")].map((h) => h.textContent)[1]).toContain("Tensions");
     rows()[1].querySelectorAll("button")[2].click();                          // only Tensions
-    const shown = [...document.querySelectorAll("#board article")].filter((a) => !a.hidden);
+    const shown = [...document.querySelectorAll("#board .es-ribbon")];
     expect(shown.length).toBe(1);
-    expect(shown[0].querySelector(".head").textContent).toContain("Tensions");
-    expect(id("board").style.gridTemplateColumns).toContain("repeat(1");
+    expect(shown[0].querySelector(".es-ribbon-head").textContent).toContain("Tensions");
+    expect($(".es-ribbons-board").style.getPropertyValue("--es-ribbons-n")).toBe("1");
     expect(id("layout").textContent).toContain("Tensions");
     await tick(200);
     expect(r.kept.at(-1).layout).toEqual({ order: [0, 2, 1, 3], hidden: [0, 1, 3] });
     id("asBuilt").click();
-    expect([...document.querySelectorAll("#board article")].filter((a) => !a.hidden).length).toBe(4);
+    expect([...document.querySelectorAll("#board .es-ribbon")].length).toBe(4);
     page.restore({ layout: { order: [3, 0, 1, 2], hidden: [1] } });
-    expect([...document.querySelectorAll("#board article")].filter((a) => !a.hidden).map((a) => a.querySelector(".head").textContent.slice(0, 2))).toEqual(["→ ", "Gu", "Te"]);
+    expect([...document.querySelectorAll("#board .es-ribbon")].map((a) => a.querySelector(".es-ribbon-head").textContent.slice(0, 2))).toEqual(["Ne", "Gu", "Te"]);
   });
 
   it("reads an older session: its ribbons' level, the lead for its sound", async () => {
@@ -188,7 +247,7 @@ describe("Swoop's page", () => {
     expect(document.querySelector(".mtf-cur-label").textContent).toBe("Dm7 | G7 | Cmaj7 | A7");
     expect(document.querySelector(".mtf-status").textContent).toContain("Host 1–2");
     id("record").click();
-    const surface = document.querySelectorAll(".surface")[1];
+    const surface = document.querySelectorAll(".es-ribbon-surface")[1];
     surface.dispatchEvent(new KeyboardEvent("keydown", { key: " ", bubbles: true }));
     await tick(40);
     surface.dispatchEvent(new KeyboardEvent("keyup", { key: " ", bubbles: true }));
@@ -216,7 +275,7 @@ describe("Swoop's page", () => {
     expect($("dialog textarea").value).toBe("Fm9 | B♭13 | Emaj9");
     expect(id("msg").textContent).toContain("1 other markers left out");
     id("go").click();
-    expect(document.querySelectorAll("nav button").length).toBe(3);
+    expect(document.querySelectorAll("#pads button").length).toBe(3);
   });
 });
 
@@ -228,7 +287,7 @@ describe("when the sound can't start", () => {
     const connect = r.env.connect;
     r.env.connect = async (part) => { if (++tries === 1) throw new Error("refused"); return connect(part); };
     startPage(r.env);
-    const pad = document.querySelector("nav button");
+    const pad = document.querySelector("#pads button");
     pad.click(); await tick(30);
     expect(document.body.textContent).toContain("Swoop's sound couldn't start");
     expect(r.posted.lead).toEqual([]);
@@ -244,7 +303,7 @@ describe("Swoop through Menagerie's player", () => {
   it("bends a held note in the suite's own voices", async () => {
     const r = rig();
     const page = startPage(r.env);
-    const surface = document.querySelectorAll(".surface")[0];
+    const surface = document.querySelectorAll(".es-ribbon-surface")[0];
     surface.dispatchEvent(new KeyboardEvent("keydown", { key: " ", bubbles: true }));
     await tick(30);
     surface.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));

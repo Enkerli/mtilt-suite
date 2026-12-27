@@ -20,8 +20,11 @@ two firmware prototypes: the 203 Systems Cardenza and the M-VAVE FM-1. Dedicated
   over Dm7 stays put on G7, then falls to E on Cmaj7.
 - **Sideways motion** bends from where you touched (one or two semitones) and brightens; *tone only* brightens
   without bending. A pen's pressure presses.
-- **The keyboard** plays it too: Tab to a ribbon, hold Space or Enter to sound its middle target, Up and Down glide
-  to the next target, Left and Right bend, Escape lets go.
+- **The keyboard** plays it too: Tab to a ribbon, choose a target with Up and Down, then hold Space or Enter to sound
+  it. While it sounds, Up and Down glide to the next target and Left and Right bend; Escape lets go. The number keys
+  play the chord pads from anywhere on the page, a ribbon included.
+- **The ribbons are the suite's own** (`createRibbons` in packages/ui). Swoop gives them its colours, its swoops and
+  its gestures from `apps/swoop/page.mjs`; no other piece draws swoops.
 - **A ribbon's set** can be changed from its heading, with the suite's PCS ring or the set's number (C = 1 … B = 2048):
   the same numbers as everywhere else in the suite.
 

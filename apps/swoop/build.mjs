@@ -53,6 +53,7 @@ export async function buildSwoop({ entry, outFile, worklet = false, monorepo = f
     if (!html.includes(from)) throw new Error(`apps/swoop/index.html has no ${what}`);
     html = html.replaceAll(from, () => to);
   };
+  html = html.replace(/<!-- from a checkout only[\s\S]*?<!-- \/from a checkout only -->\n/, "");
   swap('<link rel="stylesheet" href="../../packages/ui/tokens/tokens.css">', `<style>\n${tokens}\n</style>`, "tokens.css link");
   swap('href="../../packages/ui/icons/swoop.svg"', `href="${icon}"`, "icon link");
   swap('<script type="module" src="app.js"></script>', `<script>${app}</script>`, "app.js script");
