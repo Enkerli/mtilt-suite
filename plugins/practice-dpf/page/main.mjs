@@ -10,6 +10,9 @@ import { takeChoices, midiOfTake, practicePlan, sessionStore } from "./takes.mjs
 import { practiceModel } from "./practice-model.mjs";
 import { bandBar } from "./practice-band.mjs";
 
+// The frame (packages/ui/components/plugin-frame.js) reads this: Practice is in a shell, so its status row says
+// what a plugin can observe (host MIDI in; the page's own sound and tempo, not the host's).
+window.__ENKERLI_SHELL__ = true;
 const bridge = (window.__ENKERLI__ ??= {});
 const shell = createShell(bridge);
 let page = null;
@@ -26,6 +29,7 @@ async function start() {
   let store = null;
   try { store = window.localStorage; } catch { /* no page storage: the project still keeps it */ }
   page = startPage({
+    shell: true,
     store: sessionStore(kept, store, (k, v) => shell.remember(k, v)),
     openMidi: () => shell.openFile("*.mid;*.midi"),
     takes: async () => {

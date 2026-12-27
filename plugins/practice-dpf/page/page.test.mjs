@@ -54,6 +54,19 @@ describe("Practice's page in the plugin", () => {
     expect(JSON.parse(kept.payload.value).bpm).toBe(101);
   });
 
+  it("says in its frame that it is a plugin whose sound and tempo are its own, and what it hears", () => {
+    const frame = document.querySelector(".mtf[data-app=practice]");
+    expect(frame.dataset.context).toBe("shell");
+    const status = document.querySelector(".mtf-status").textContent;
+    expect(status).toMatch(/Input\s*Host MIDI/);
+    expect(status).toMatch(/Output\s*Local preview · this window, not the host/);
+    expect(status).toMatch(/Clock\s*Own tempo · 101 BPM, not the host's/);
+    expect($("pr-local").hidden).toBe(false);
+    window.__ENKERLI__.receive("practiceHeard", [[performance.timeOrigin + performance.now(), 0x90, 60, 90]]);
+    expect(document.querySelector(".mtf-status").textContent).toMatch(/Input\s*Host MIDI, notes seen/);
+    expect($("pr-keys-hint").hidden).toBe(true);
+  });
+
   it("lists the library's takes with notes, and opens one from its folder", async () => {
     $("from-look").click();
     await until(() => !$("from-list").hidden);

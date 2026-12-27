@@ -1,10 +1,12 @@
 // @vitest-environment jsdom
-// Practice's page as a musicker meets it in a browser: open a MIDI file, and the panel starts from it; a file
-// that isn't MIDI, or has no notes, says so; with takes (the plugin), choosing one starts from it.
+// Practice's page as a musicker meets it in a browser: in the suite's frame, with what it hears, plays and keeps
+// time by in its status row; open a MIDI file, and the panel starts from it; a file that isn't MIDI, or has no
+// notes, says so; with takes (the plugin), choosing one starts from it; a line another piece sent starts it too.
 import { describe, it, expect, beforeAll, beforeEach } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { lineSmf, smfBytes } from "../../docs/excerpts/take-library.mjs";
+import { stash, receive as receiveHandoff } from "../../packages/ui/handoff.js";
 
 const repo = join(import.meta.dirname, "../..");
 const html = readFileSync(join(import.meta.dirname, "index.html"), "utf8");
@@ -31,11 +33,14 @@ describe("Practice's page", () => {
     expect($("from-look").hidden).toBe(true);   // no takes in a browser
     $("from-file").click();
     await until(() => $("from-say").textContent.includes("Arpeggio"));
-    expect($("from-say").textContent).toBe("Practising from Arpeggio: its first four bars, at 90 BPM.");
+    expect($("from-say").textContent).toBe("Practising from Arpeggio: the whole of it (1 bar), at 90 BPM.");
+    expect(document.querySelector(".mtf-msg").textContent).toBe("Practising from Arpeggio: the whole of it (1 bar), at 90 BPM.");
     const { line, settings } = page.practice.state();
     expect(settings.source).toBe("take");
     expect(line.notes.map((n) => n.pitch)).toEqual([62, 65, 69, 72]);
-    expect($("pr-source").selectedOptions[0].textContent).toBe("The MIDI file or take I opened (above)");
+    expect($("pr-source").selectedOptions[0].textContent).toBe("The MIDI file or take I opened");
+    expect(document.querySelector(".mtf-cur-label").textContent).toBe("Arpeggio");
+    expect(document.querySelector(".mtf-cur-detail").textContent).toBe("4 bars · 90 BPM · Play along");
   });
 
   it("says when a file isn't MIDI, and keeps the line it had", async () => {
@@ -71,5 +76,44 @@ describe("Practice's page", () => {
     $("from-look").click();
     await until(() => $("from-say").textContent.startsWith("No takes"));
     expect($("from-list").hidden).toBe(true);
+  });
+
+  it("sits in the frame, with Start from beside the starters and the status row's input, output and clock", () => {
+    startPage({ store: store(), openMidi: async () => null, receive: null });
+    expect(document.querySelector(".mtf h1").textContent).toBe("Practice");
+    expect(document.querySelector(".mtf[data-app=practice][data-context=site]")).toBeTruthy();
+    expect($("pr-from").contains($("from-file"))).toBe(true);        // the MIDI file with the starters and Write a call
+    expect($("pr-from").contains($("pr-write"))).toBe(true);
+    const status = document.querySelector(".mtf-status").textContent;
+    expect(status).toMatch(/Input\s*Listening for Web MIDI/);
+    expect(status).toMatch(/Output\s*This browser/);
+    expect(status).toMatch(/Clock\s*Own tempo · 84 BPM/);
+    $("pr-use-keys").click();
+    expect(document.querySelector(".mtf-status").textContent).toMatch(/Input\s*Computer keys/);
+    expect(document.querySelector(".mtf-cont").hidden).toBe(false);   // Continue with… (greyed until something is played)
+  });
+
+  it("starts from a line another piece sent, says where it came from, and offers Start", async () => {
+    const mem = new Map();
+    const st = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, String(v)), removeItem: (k) => mem.delete(k), key: (i) => [...mem.keys()][i], get length() { return mem.size; } };
+    const r = stash("practice", { from: "trace", kind: "midi", name: "sax line", filename: "sax line.mid", mime: "audio/midi", bytes: midi }, { store: st, base: "https://x.test/apps/trace/" });
+    const loc = { hash: `#handoff=${r.id}`, pathname: "/apps/practice/", search: "" };
+    const page = startPage({ store: store(), receive: (app) => receiveHandoff(app, { store: st, loc, history: null }) });
+    await page.ready;
+    const box = document.querySelector(".mtf-arrival");
+    expect(box.querySelector("p").textContent).toBe("From Trace: sax line · 1 bar at 90 BPM");
+    expect([...box.querySelectorAll("button")].map((b) => b.textContent)).toEqual(["Start", "Close"]);
+    expect(page.practice.state().line.notes.map((n) => n.pitch)).toEqual([62, 65, 69, 72]);
+    expect(mem.size).toBe(0);                                          // taken once
+  });
+
+  it("names what it can't read, offers the piece that can, and changes nothing", async () => {
+    const page = startPage({ store: store(), receive: () => ({ from: "fieldwork", fromName: "Fieldwork", kind: "fieldwork-study", name: "Air choir", file: { arrayBuffer: async () => new ArrayBuffer(0) } }) });
+    const before = page.practice.state().line;
+    await page.ready;
+    const box = document.querySelector(".mtf-arrival");
+    expect(box.querySelector("p").textContent).toBe("From Fieldwork: Air choir is a Fieldwork study, which Practice can't play along with. Nothing here changed.");
+    expect(box.querySelector("button").textContent).toBe("Open it in Fieldwork");
+    expect(page.practice.state().line).toBe(before);
   });
 });
