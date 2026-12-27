@@ -32,9 +32,15 @@ import { renderClair, bank } from "../../packages/clair/suite.mjs";
 import { hzToMidi } from "../../packages/trace/src/dsp.js";
 import { scenes, render } from "../../packages/trace/src/bench.js";
 import { mountPluginFrame } from "../../packages/ui/components/plugin-frame.js";
+import { bindPlayKey, createTransport } from "../../packages/ui/components/transport.js";
+import { createRangeSlider } from "../../packages/ui/components/range-slider.js";
+import { createSegmented } from "../../packages/ui/components/segmented.js";
+import { createSetPill, nameSet } from "../../packages/ui/components/set-pill.js";
+import { suiteFields } from "../../packages/ui/components/form-fields.js";
+import { initialPlayState, isPlaying, playReducer } from "../../packages/ui/playback.js";
 import { offer, receive } from "../../packages/ui/handoff.js";
 import { noteName, parsePitch, checkPassage, phrasesOf, phraseWords, cursorWords, sliceCurve, nearGrid, nearSet, spanWords, hintWords, frameAt, MIN_PASSAGE,
-  linePitchClasses, parsePitchClasses, pitchClassWords, cursorStep, stepWords } from "./editor.mjs";
+  linePitchClasses, pitchClassWords, cursorStep, stepWords } from "./editor.mjs";
 
 export { noteName };
 
@@ -48,13 +54,16 @@ export function startPage(env) {
   const frame = env.frame ?? mountPluginFrame({ app: "trace", idle: "Open a recording or pick a test line to begin." });
   const shell = !!frame.shell;
   frame.slot.append($("source"));
+  // the suite's sliders, pill toggles and strips over the page's own fields, which keep the values (form-fields.js)
+  const hz = { format: (v) => `${v} Hz` };
+  suiteFields($("result"), { what: "strip", reference: "strip", compare: "strip", fmin: hz, fmax: hz });
 
   let audio = null;       // { x: Float32Array, sampleRate, name }
   let lineName = "";      // what the head shows: "Saxophone test line", the file's name, "The track"
   let curve = null, truth = null, untouched = null;
   let view = { t0: 0, t1: 1 };
   let cursor = 0, sel = null, tapStart = null;
-  let hints = [], undoStack = [], fixKind = null, proposal = null, busy = false;
+  let hints = [], undoStack = [], fixKind = null, proposal = null, busy = false, direction = "forward", held = null, playTurn = 0;
   // what Play sounds opens on what the musicker chose last (this browser's or the plug-in's memory; the host's
   // project, when it kept one, wins: see setHear below)
   let what = "both", span = "whole", looping = false, compare = "after";
@@ -111,7 +120,7 @@ export function startPage(env) {
     const learned = $("useProfile").checked && profile;
     $("settingsSum").textContent = learned ? `${p}, learned settings “${profile.name}”` : `${p}, ${$("fmin").value} to ${$("fmax").value} Hz`;
     $("profileName").textContent = learned ? profile.name : "the defaults";
-    $("profileName2").textContent = profile?.name ?? "none yet";
+    $("profileName2").textContent = profile ? `“${profile.name}”` : "none yet";
   }
   $("preset").onchange = () => { setRange($("preset").value); showSettings(); if (audio) traceNow(); };
   $("fmin").onchange = $("fmax").onchange = showSettings;
@@ -174,8 +183,8 @@ export function startPage(env) {
     audio = a; truth = truthFn; lineName = name ?? a.name; source = from ?? "file";
     hints = []; undoStack = []; untouched = null; sel = null; tapStart = null; proposal = null; fixKind = null; cursor = 0;
     reference = { ...reference, auto: true }; // a new line: its own set
-    $("selStart").value = ""; $("selEnd").value = ""; $("selMsg").textContent = ""; $("compareRow").hidden = true; $("previewNote").textContent = "";
-    setRadio("fixKind", "fix", ""); $("pitchRow").hidden = true; setSpan("whole");
+    $("selMsg").textContent = ""; $("compareRow").hidden = true; $("previewNote").textContent = "";
+    fixes.update({ value: null }); $("pitchRow").hidden = true; setSpan("whole");
     $("retrace").disabled = false;
     showStatus();
     traceNow({ fresh: true });
@@ -203,8 +212,8 @@ export function startPage(env) {
   function showResult() {
     $("empty").hidden = true; $("result").hidden = false;
     $("legend").textContent = truth
-      ? "Solid thin line: the trace. Wide dashed line: the test line's true pitch. Shaded with edges: the passage; hatched: corrections applied; the vertical line with a notch is the cursor."
-      : "Solid line: the trace. Shaded with edges: the passage; hatched: corrections applied; the vertical line with a notch is the cursor.";
+      ? "The coloured line is the trace; the wide dashed one, the test line's true pitch. Shaded with edges: the passage; hatched: corrections applied; the upright line with a notch is the cursor."
+      : "The coloured line is the trace. Shaded with edges: the passage; hatched: corrections applied; the upright line with a notch is the cursor.";
     describe(); showPhrases(); showFixes(); showCurrent(); showStatus(); showSettings(); updateControls(); setContinue(); draw(); showReadout();
   }
 
@@ -230,7 +239,7 @@ export function startPage(env) {
     const rg = range(curve), vib = vibrato(curve), ph = phrasesOf(curve);
     const w = [];
     if (!rg) {
-      w.push("<p>Nothing pitched was found. Open <b>Settings</b> below to choose another <b>What is it?</b> or widen the range.</p>");
+      w.push("<p>Nothing pitched was found. Open <b>Tracking settings</b> to choose another <b>What is it?</b> or widen the range.</p>");
       $("found").textContent = "Nothing pitched found.";
     } else {
       const spn = `from ${noteName(Math.round(rg.low))} to ${noteName(Math.round(rg.high))}`;
@@ -250,11 +259,21 @@ export function startPage(env) {
     }
     $("words").innerHTML = w.join("");
   }
-  // the set: found in the line (the pitch classes it dwells on) until the musicker types one; From the line goes back
+  // the set: found in the line (the pitch classes it dwells on, the first its tonic) until the musicker chooses one in
+  // the pill's ring; From the line goes back
   function findSet() {
     if (reference.auto && curve) reference.pcs = linePitchClasses(curve);
-    if (reference.auto || document.activeElement !== $("pcSet")) $("pcSet").value = pitchClassWords(reference.pcs);
+    if (reference.pcs.length) setPill.update({ set: nameSet(reference.pcs, reference.pcs[0]) });
   }
+  const setPill = createSetPill($("setPill"), {
+    label: "Read against", title: "The set the line is read against", hint: "Its notes are the lines behind the pitch. Nothing in the line moves.",
+    onChange: (set) => {
+      if (!set.pcs.length) return;
+      reference = { ...reference, pcs: [set.tonic, ...set.pcs.filter((p) => p !== set.tonic)].filter((p) => set.pcs.includes(p)), auto: false };
+      reread();
+      frame.say(`The reference is now the set ${pitchClassWords(reference.pcs)}.`);
+    },
+  });
   const reread = () => { if (curve) { describe(); draw(); showReadout(); } };
   $("reference").onchange = () => {
     const k = $("reference").value;
@@ -263,14 +282,6 @@ export function startPage(env) {
     reference = { ...reference, kind: k, midi: parsePitch($("drone").value)?.midi ?? null };
     reread();
   };
-  $("pcSet").onchange = () => {
-    const pcs = parsePitchClasses($("pcSet").value);
-    if (!pcs) { $("pcSet").value = pitchClassWords(reference.pcs); frame.say("Type the set as note names, apart or with commas: D E F♯ A B, or c eb g."); return; }
-    reference = { ...reference, pcs, auto: false };
-    reread();
-    frame.say(`The reference is now the set ${pitchClassWords(pcs)}.`);
-  };
-  $("pcSet").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); $("pcSet").onchange(); } });
   $("setFromLine").onclick = () => {
     reference = { ...reference, auto: true };
     reread();
@@ -282,39 +293,43 @@ export function startPage(env) {
   let phrases = [], activePhrase = -1;
   function showPhrases() {
     phrases = phrasesOf(curve);
-    const box = $("phrases");
+    const box = $("phrases"), whole = total();
     box.replaceChildren();
     for (const p of phrases) {
-      const o = document.createElement("div");
-      o.setAttribute("role", "option"); o.id = `ph-${p.n}`;
+      const o = document.createElement("button");
+      o.type = "button"; o.id = `ph-${p.n}`; o.textContent = String(p.n);
       o.setAttribute("aria-label", phraseWords(p));
-      o.setAttribute("aria-selected", "false");
-      const lo = noteName(Math.round(p.low)), hi = noteName(Math.round(p.high));
-      for (const [cls, text] of [["n", String(p.n)], ["", `${p.t0.toFixed(2)} s`], ["", `${p.t1.toFixed(2)} s`], ["", `${p.dur.toFixed(2)} s`], ["sp", lo === hi ? `around ${lo}` : `${lo} to ${hi}`]]) {
-        const s = document.createElement("span"); if (cls) s.className = cls; s.textContent = text; o.append(s);
-      }
-      o.addEventListener("click", () => choosePhrase(p.n - 1));
-      o.addEventListener("dblclick", () => { choosePhrase(p.n - 1); auditionPhrase(); });
+      o.style.left = `min(${(p.t0 / whole) * 100}%, 100% - var(--tr-pill, 28px))`;
+      o.style.width = `max(var(--tr-pill, 28px), ${((p.t1 - p.t0) / whole) * 100}%)`;
+      o.addEventListener("click", () => { const again = activePhrase === p.n - 1 && isChosen(p); choosePhrase(p.n - 1); if (again) auditionPhrase(); });
       box.append(o);
     }
-    if (!phrases.length) { const e = document.createElement("p"); e.className = "note"; e.textContent = "No phrases: nothing pitched was found."; box.append(e); }
-    activePhrase = -1; box.removeAttribute("aria-activedescendant");
+    if (phrases.length) { const w = document.createElement("span"); w.className = "win"; w.setAttribute("aria-hidden", "true"); box.append(w); }
+    else { const e = document.createElement("p"); e.className = "es-note"; e.textContent = "No phrases: nothing pitched was found."; box.append(e); }
+    activePhrase = -1;
     markPhrases();
   }
+  const isChosen = (p) => !!sel && Math.abs(sel.t0 - p.t0) < 1e-6 && Math.abs(sel.t1 - p.t1) < 1e-6;
+  /** Which phrase is the passage, and which one Tab comes to: one stop for the strip, arrows inside it. */
   function markPhrases() {
+    const chosen = phrases.find(isChosen), at = chosen ? chosen.n - 1 : Math.max(0, activePhrase);
     for (const p of phrases) {
       const o = $(`ph-${p.n}`); if (!o) continue;
-      const on = !!sel && Math.abs(sel.t0 - p.t0) < 1e-6 && Math.abs(sel.t1 - p.t1) < 1e-6;
-      o.setAttribute("aria-selected", String(on));
-      o.classList.toggle("cur", p.n - 1 === activePhrase);
+      o.setAttribute("aria-pressed", String(p === chosen));
+      o.tabIndex = p.n - 1 === at ? 0 : -1;
     }
+    $("phraseWords").textContent = chosen ? phraseWords(chosen) : phrases.length ? `${phrases.length} traced` : "";
+    showWindow();
+  }
+  /** The part of the line in view, framed on the strip. */
+  function showWindow() {
+    const w = $("phrases").querySelector(".win"); if (!w) return;
+    w.style.left = `${(view.t0 / total()) * 100}%`; w.style.width = `${((view.t1 - view.t0) / total()) * 100}%`;
   }
   function choosePhrase(i) {
     if (!phrases.length) return;
     activePhrase = Math.max(0, Math.min(phrases.length - 1, i));
     const p = phrases[activePhrase];
-    $("phrases").setAttribute("aria-activedescendant", `ph-${p.n}`);
-    $(`ph-${p.n}`)?.scrollIntoView?.({ block: "nearest" });
     cursor = p.t0;
     setPassage(p.t0, p.t1, { quiet: true });
     announce(phraseWords(p));
@@ -324,15 +339,13 @@ export function startPage(env) {
     play({ which: what, from: p.t0, to: p.t1, loop: looping });
   }
   $("phrases").addEventListener("keydown", (e) => {
-    if (e.key === "ArrowDown") choosePhrase(activePhrase + 1);
-    else if (e.key === "ArrowUp") choosePhrase(activePhrase < 0 ? 0 : activePhrase - 1);
-    else if (e.key === "Home") choosePhrase(0);
-    else if (e.key === "End") choosePhrase(phrases.length - 1);
-    else if (e.key === "Enter" || e.key === " ") { if (activePhrase < 0) choosePhrase(0); auditionPhrase(); }
-    else return;
+    const at = phrases.findIndex((p) => $(`ph-${p.n}`) === e.target); if (at < 0) return;
+    const to = { ArrowRight: at + 1, ArrowDown: at + 1, ArrowLeft: at - 1, ArrowUp: at - 1, Home: 0, End: phrases.length - 1 }[e.key];
+    if (to === undefined) return;
     e.preventDefault();
+    choosePhrase(to);
+    $(`ph-${activePhrase + 1}`).focus();
   });
-  $("reviewPhrases").onclick = () => { $("phraseSection").scrollIntoView?.({ block: "start" }); $("phrases").focus(); };
 
   // ── the passage ──
   function setPassage(t0, t1, { quiet = false } = {}) {
@@ -341,7 +354,6 @@ export function startPage(env) {
     $("selMsg").textContent = "";
     if (proposal) cancelPreview({ quiet: true });
     sel = { t0: c.t0, t1: c.t1 }; tapStart = null;
-    $("selStart").value = sel.t0.toFixed(3); $("selEnd").value = sel.t1.toFixed(3);
     setSpan("selection");
     // keep the passage in view
     if (sel.t0 < view.t0 || sel.t1 > view.t1) {
@@ -355,85 +367,84 @@ export function startPage(env) {
   }
   function clearPassage() {
     if (proposal) cancelPreview({ quiet: true });
-    sel = null; tapStart = null; $("selStart").value = ""; $("selEnd").value = ""; $("selMsg").textContent = "";
+    sel = null; tapStart = null; $("selMsg").textContent = "";
     setSpan("whole"); markPhrases(); showFixes(); updateControls(); setContinue(); draw();
     announce("No passage: playback and export use the whole line.");
   }
-  const typed = () => {
-    const a = $("selStart").value, b = $("selEnd").value;
-    if (a === "" || b === "") { $("selMsg").textContent = ""; return; }
-    setPassage(Number(a), Number(b));
-  };
-  $("selStart").onchange = typed; $("selEnd").onchange = typed;
-  for (const id of ["selStart", "selEnd"]) $(id).addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); typed(); } });
+  const playRange = () => (span === "selection" && sel ? [sel.t0, sel.t1] : [0, total()]);
+  // the passage as two ends on the whole line, each with a value field and steppers; with nothing marked, the ends
+  // stand at the line's own
+  const passage = createRangeSlider($("passage"), { label: "Passage", names: ["Start", "End"], steppers: true, min: 0, max: 1, step: 0.01, values: [0, 1],
+    format: (v) => `${v.toFixed(2)} s`, readout: (a, b) => `${(b - a).toFixed(2)} s long`,
+    parse: (t) => { const v = Number(String(t).trim().replace(",", ".").replace(/\s*s$/i, "")); return String(t).trim() === "" || !Number.isFinite(v) ? null : v; },
+    onUnreadable: () => frame.say("Type the time in seconds: 0.58."),
+    onChange: (a, b) => { if (!curve) return; if (!setPassage(a, b, { quiet: true })) draw(); } });
+  function showPassage() {
+    const end = Math.max(MIN_PASSAGE, Number(total().toFixed(3)));
+    const [a, b] = sel ? [sel.t0, sel.t1] : [0, end];
+    passage.update({ max: end, values: [a, b], disabled: !curve });
+    $("passState").textContent = proposal ? "Change waiting" : sel ? `${(b - a).toFixed(2)} s marked` : tapStart != null ? `From ${tapStart.toFixed(2)} s…` : "Nothing marked";
+  }
   $("startFromCursor").onclick = () => fromCursor("start");
   $("endFromCursor").onclick = () => fromCursor("end");
   function fromCursor(which) {
     if (!curve) return;
-    if (which === "start") {
-      $("selStart").value = cursor.toFixed(3);
-      if ($("selEnd").value === "" || Number($("selEnd").value) <= cursor) {
-        $("selEnd").value = ""; tapStart = cursor; $("selMsg").textContent = "";
-        announce(`Start at ${cursor.toFixed(3)} s. Now set the end.`); draw(); return;
-      }
-    } else {
-      $("selEnd").value = cursor.toFixed(3);
-      if ($("selStart").value === "") { $("selMsg").textContent = "Set the start too."; return; }
+    if (which === "start" && (!sel || sel.t1 <= cursor)) {
+      tapStart = cursor; $("selMsg").textContent = "";
+      announce(`Start at ${cursor.toFixed(3)} s. Now set the end.`); draw(); showPassage(); return;
     }
-    typed();
+    const start = which === "start" ? cursor : tapStart ?? sel?.t0, end = which === "start" ? sel.t1 : cursor;
+    if (start == null) { $("selMsg").textContent = "Set the start too."; return; }
+    setPassage(start, end);
   }
   $("selClear").onclick = clearPassage;
-  const setMarkMode = (on) => $("markMode").setAttribute("aria-pressed", String(on));
-  $("markMode").onclick = () => setMarkMode($("markMode").getAttribute("aria-pressed") !== "true");
+  const setMarkMode = (on) => { $("markMode").checked = on; };
 
-  // ── playback strip ──
-  function setRadio(groupId, attr, value) {
-    for (const b of $(groupId).querySelectorAll("[role=radio]")) {
-      b.setAttribute("aria-checked", String(b.dataset[attr] === value));
-    }
-    syncTabs(groupId);
-  }
-  function syncTabs(groupId) {
-    const items = [...$(groupId).querySelectorAll("[role=radio]")];
-    const on = items.find((b) => b.getAttribute("aria-checked") === "true") ?? items[0];
-    for (const b of items) b.tabIndex = b === on ? 0 : -1;
-  }
-  function setSpan(v) { span = v === "selection" && sel ? "selection" : "whole"; setRadio("span", "span", span); showRange(); }
-  const playRange = () => (span === "selection" && sel ? [sel.t0, sel.t1] : [0, total()]);
+  // ── what plays ──
+  function setSpan(v) { span = v === "selection" && sel ? "selection" : "whole"; $("only").checked = span === "selection"; showRange(); }
   function showRange() {
     const [a, b] = playRange();
-    $("rangeText").textContent = curve || audio ? `${span === "selection" ? "Selection" : "Whole line"} · ${spanWords(a, b)}` : "";
-    $("outScope").textContent = span === "selection" ? `(the selection, ${spanWords(a, b)})` : "(the whole line)";
+    $("rangeText").textContent = curve || audio ? `${span === "selection" ? "Passage" : "Whole line"} · ${spanWords(a, b)}` : "";
+    $("outScope").textContent = span === "selection" ? `The passage, ${spanWords(a, b)}` : "The whole line";
   }
   /** Choose what Play sounds; a musicker's choice (keep) is remembered here and with the host's project. */
   function setHear(v, { keep = true } = {}) {
     if (!HEAR.includes(v)) return;
-    what = v; setRadio("what", "what", what);
+    what = v; $("what").value = what;
     if (!keep) return;
     try { globalThis.localStorage?.setItem("trace.hear", v); } catch { /* private mode: kept for now only */ }
     rememberNow();
   }
-  setRadio("what", "what", what);
-  for (const b of $("what").querySelectorAll("[role=radio]")) b.onclick = () => setHear(b.dataset.what);
-  for (const b of $("span").querySelectorAll("[role=radio]")) b.onclick = () => {
-    if (b.dataset.span === "selection" && !sel) { frame.say("Choose a passage first: a phrase, a start and end, or two taps on the curve."); return; }
-    setSpan(b.dataset.span); setContinue();
+  $("what").value = what;
+  $("what").onchange = () => setHear($("what").value);
+  $("only").onchange = () => {
+    if ($("only").checked && !sel) { frame.say("Choose a passage first: a phrase, a start and end, or two taps on the line."); $("only").checked = false; return; }
+    setSpan($("only").checked ? "selection" : "whole"); setContinue();
   };
-  for (const g of ["what", "span", "compare", "fixKind"]) {
-    $(g).addEventListener("keydown", (e) => {
-      const items = [...$(g).querySelectorAll("[role=radio]:not(:disabled)")];
-      const i = items.indexOf(document.activeElement); if (i < 0) return;
-      const d = e.key === "ArrowRight" || e.key === "ArrowDown" ? 1 : e.key === "ArrowLeft" || e.key === "ArrowUp" ? -1 : 0;
-      if (!d) return;
-      e.preventDefault();
-      const n = items[(i + d + items.length) % items.length]; n.focus(); n.click();
-    });
-    syncTabs(g);
+  $("loop").onchange = () => { looping = $("loop").checked; };
+
+  // the suite's transport: the lit direction plays and pauses, another one changes how the line runs
+  let pstate = initialPlayState();
+  const transport = createTransport($("transport"), {
+    direction, state: pstate, loop: null, clock: null, label: "Hear the line",
+    onDirection: (d) => { const on = playhead.on; direction = d; held = null; transport.update({ direction }); if (on) playChosen(); },
+    onToggle: () => toggle(),
+  });
+  function showPlaying() { if (isPlaying(pstate) !== playhead.on) { pstate = playReducer(pstate, { type: "toggle" }); transport.update({ state: pstate }); } }
+  function playChosen() {
+    const [from, to] = playRange(), key = `${from} ${to} ${direction}`;
+    play({ which: what, from, to, loop: looping, offset: held?.key === key ? held.at : 0 });
   }
-  $("loop").onclick = () => { looping = !looping; $("loop").setAttribute("aria-pressed", String(looping)); };
-  $("play").onclick = () => { const [a, b] = playRange(); play({ which: what, from: a, to: b, loop: looping }); };
-  $("stop").onclick = () => { stop(); frame.say("Stopped."); };
-  $("hearBoth").onclick = () => { setHear("both"); setSpan("whole"); setContinue(); play({ which: "both", from: 0, to: total(), loop: false }); };
+  function toggle({ again = false } = {}) {
+    if (!curve) return;
+    if (playhead.on && !again) {
+      const at = elapsed(); held = { key: `${playhead.from} ${playhead.from + playhead.len} ${direction}`, at: at % cycle() };
+      stop(); frame.say("Paused."); return;
+    }
+    if (again) held = null;
+    playChosen();
+  }
+  bindPlayKey(() => toggle(), { onRestart: () => toggle({ again: true }) });
 
   // ── the view ──
   const canvas = $("curve");
@@ -448,7 +459,8 @@ export function startPage(env) {
     if (!g) return; // no canvas (a test's DOM)
     canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
     g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
-    const ink = getComputedStyle(document.body).color, acc = accent();
+    const cs = getComputedStyle(frame.root), tok = (n) => cs.getPropertyValue(n).trim();
+    const ink = tok("--es-fg") || getComputedStyle(document.body).color, soft = tok("--es-fg-muted") || ink, acc = accent();
     const ks = []; for (let k = 0; k < curve.t.length; k++) if (curve.t[k] >= view.t0 && curve.t[k] <= view.t1) ks.push(k);
     const ms = ks.filter((k) => curve.hz[k] > 0).map((k) => hzToMidi(curve.hz[k])).sort((a, b) => a - b);
     let lo = 57, hi = 69;
@@ -459,31 +471,24 @@ export function startPage(env) {
     const Y = (m) => top + ((hi - m) / (hi - lo)) * (H - top - bottom);
     geom = { left, right: 8 };
     const dash = (d) => g.setLineDash?.(d);
-    g.font = "12px system-ui, sans-serif"; g.textBaseline = "middle";
-    const px = (H - top - bottom) / (hi - lo);
-    // the reference: the set's pitch classes (labelled by note, the one the line dwells on most stronger), or
-    // semitones (labelled by note), or octaves labelled in hertz, or the drone's octaves (dashed)
-    let lastLabel = Infinity;
+    g.font = `500 12px ${tok("--es-font-mono") || "monospace"}`; g.textBaseline = "middle";
+    // the lines behind it, one per pitch in view: solid for the set's notes, dashed for the rest, the tonic heavier; or
+    // every semitone, or the octaves labelled in hertz. Names keep 20 px apart: the tonic first, then the set's notes.
+    const names = [];
     for (let m = lo; m <= hi; m++) {
-      const isC = ((m % 12) + 12) % 12 === 0;
-      dash([]);
-      if (reference.kind === "set" && reference.pcs.length) {
-        const p = ((m % 12) + 12) % 12;
-        if (!reference.pcs.includes(p)) continue;
-        const home = p === reference.pcs[0];
-        g.strokeStyle = ink; g.globalAlpha = home ? 0.32 : 0.16; g.lineWidth = 1;
-        g.beginPath(); g.moveTo(left, Y(m)); g.lineTo(W - 8, Y(m)); g.stroke();
-        if (lastLabel - Y(m) >= 13) { g.globalAlpha = home ? 0.9 : 0.65; g.fillStyle = ink; g.fillText(noteName(m), 4, Y(m)); lastLabel = Y(m); }
-      } else if (reference.kind === "grid") {
-        g.strokeStyle = ink; g.globalAlpha = isC ? 0.28 : 0.1; g.lineWidth = 1;
-        g.beginPath(); g.moveTo(left, Y(m)); g.lineTo(W - 8, Y(m)); g.stroke();
-        if (isC || px >= 13) { g.globalAlpha = isC ? 0.85 : 0.55; g.fillStyle = ink; g.fillText(noteName(m), 4, Y(m)); }
-      } else if (isC) {
-        g.strokeStyle = ink; g.globalAlpha = 0.14; g.lineWidth = 1;
-        g.beginPath(); g.moveTo(left, Y(m)); g.lineTo(W - 8, Y(m)); g.stroke();
-        g.globalAlpha = 0.8; g.fillStyle = ink; g.fillText(`${Math.round(440 * 2 ** ((m - 69) / 12))} Hz`, 4, Y(m));
-      }
+      const p = ((m % 12) + 12) % 12, y = Math.round(Y(m)) + 0.5;
+      const inSet = reference.kind === "set" ? reference.pcs.includes(p) : reference.kind === "grid" || p === 0;
+      const home = p === (reference.kind === "set" ? reference.pcs[0] : 0);
+      if (!inSet && reference.kind !== "set") continue;
+      dash(inSet ? [] : [2, 4]);
+      g.strokeStyle = soft; g.globalAlpha = home ? 0.75 : inSet ? 0.45 : 0.3; g.lineWidth = home && inSet && reference.kind !== "drone" ? 2 : 1;
+      g.beginPath(); g.moveTo(left, y); g.lineTo(W - 8, y); g.stroke();
+      names.push({ m, y, rank: home ? 0 : inSet ? 1 : 2 });
     }
+    dash([]); g.globalAlpha = 1; g.fillStyle = soft;
+    const kept = [];
+    for (const n of names.sort((a, b) => a.rank - b.rank || a.m - b.m)) if (kept.every((k) => Math.abs(k.y - n.y) >= 20)) kept.push(n);
+    for (const n of kept) g.fillText(reference.kind === "set" || reference.kind === "grid" ? noteName(n.m) : `${Math.round(midiToHz(n.m))} Hz`, 4, n.y);
     if (reference.kind === "drone" && Number.isFinite(reference.midi)) {
       g.strokeStyle = ink; g.lineWidth = 1.2; dash([6, 4]);
       for (let m = reference.midi - 12 * Math.ceil((reference.midi - lo) / 12); m <= hi; m += 12) {
@@ -494,7 +499,7 @@ export function startPage(env) {
       dash([]);
     }
     // corrections applied: hatched
-    g.globalAlpha = 0.4; g.strokeStyle = acc; g.lineWidth = 1;
+    g.globalAlpha = 0.4; g.strokeStyle = soft; g.lineWidth = 1;
     for (const h of hints) {
       const a = X(h.t0), b = X(h.t1), hh = H - top - bottom;
       g.save(); g.beginPath(); g.rect(a, top, b - a, hh); g.clip();
@@ -503,14 +508,14 @@ export function startPage(env) {
     }
     // the passage: shaded, with solid edges; a first tap: a dashed edge
     if (sel) {
-      g.globalAlpha = 0.16; g.fillStyle = acc; g.fillRect(X(sel.t0), top, X(sel.t1) - X(sel.t0), H - top - bottom);
-      g.globalAlpha = 1; g.strokeStyle = acc; g.lineWidth = 2;
+      g.globalAlpha = 0.08; g.fillStyle = ink; g.fillRect(X(sel.t0), top, X(sel.t1) - X(sel.t0), H - top - bottom);
+      g.globalAlpha = 1; g.strokeStyle = soft; g.lineWidth = 2;
       for (const t of [sel.t0, sel.t1]) { g.beginPath(); g.moveTo(X(t), top); g.lineTo(X(t), H - bottom); g.stroke(); }
     }
-    if (tapStart != null) { g.globalAlpha = 1; g.strokeStyle = acc; g.lineWidth = 2; dash([4, 3]); g.beginPath(); g.moveTo(X(tapStart), top); g.lineTo(X(tapStart), H - bottom); g.stroke(); dash([]); }
+    if (tapStart != null) { g.globalAlpha = 1; g.strokeStyle = ink; g.lineWidth = 2; dash([4, 3]); g.beginPath(); g.moveTo(X(tapStart), top); g.lineTo(X(tapStart), H - bottom); g.stroke(); dash([]); }
     // time axis
-    g.globalAlpha = 0.75; g.fillStyle = ink; g.textBaseline = "alphabetic";
-    const spanS = view.t1 - view.t0, step = [0.05, 0.1, 0.25, 0.5, 1, 2, 5, 10, 30, 60].find((s) => spanS / s <= 12) ?? 120;
+    g.fillStyle = soft; g.textBaseline = "alphabetic";
+    const spanS = view.t1 - view.t0, step = [0.05, 0.1, 0.25, 0.5, 1, 2, 5, 10, 30, 60].find((s) => spanS / s <= Math.min(12, (W - left) / 62)) ?? 120;
     for (let t = Math.ceil(view.t0 / step) * step; t <= view.t1; t += step) g.fillText(`${+t.toFixed(2)} s`, X(t) - 10, H - 6);
     g.globalAlpha = 1;
     const line = (c, f, colour, width, d) => {
@@ -522,23 +527,23 @@ export function startPage(env) {
     };
     // the reference contour (a test line's true pitch): wide and dashed, labelled where it starts
     if (truth) {
-      g.globalAlpha = 0.6;
-      const first = line(curve, (k) => truth(curve.t[k]), acc, 6, [10, 6]);
+      g.globalAlpha = 0.45;
+      const first = line(curve, (k) => truth(curve.t[k]), soft, 6, [10, 6]);
       g.globalAlpha = 1;
       if (first) { g.fillStyle = ink; g.textBaseline = "bottom"; g.fillText("true pitch", Math.min(W - 70, first[0] + 4), first[1] - 6); }
     }
-    line(curve, (k) => curve.hz[k], ink, 1.6, []);
-    // a previewed change: the proposed line around the passage, in the accent, thicker
+    line(curve, (k) => curve.hz[k], acc, 2.5, []);
+    // a previewed change: the proposed line around the passage, in ink, dashed
     if (proposal) {
       const pc = proposal.curve, k0 = frameAt(curve, Math.max(view.t0, proposal.hint.t0 - CONTEXT)), k1 = frameAt(curve, Math.min(view.t1, proposal.hint.t1 + CONTEXT));
-      g.strokeStyle = acc; g.lineWidth = 3; g.beginPath(); let pen = false;
+      g.strokeStyle = ink; g.lineWidth = 3; dash([6, 4]); g.beginPath(); let pen = false;
       for (let k = k0; k <= k1; k++) { const f = pc.hz[k]; if (f > 0) { const x = X(pc.t[k]), y = Y(hzToMidi(f)); pen ? g.lineTo(x, y) : g.moveTo(x, y); pen = true; } else pen = false; }
-      g.stroke();
+      g.stroke(); dash([]);
     }
-    // the cursor (ink, with a notch) and the playhead (accent)
+    // the cursor (ink, with a notch) and the playhead (in the ink of time)
     g.strokeStyle = ink; g.lineWidth = 1.5; g.beginPath(); g.moveTo(X(cursor), top); g.lineTo(X(cursor), H - bottom); g.stroke();
     g.fillStyle = ink; g.beginPath(); g.moveTo(X(cursor) - 5, top); g.lineTo(X(cursor) + 5, top); g.lineTo(X(cursor), top + 7); g.fill();
-    if (playhead.on && ctx) { const t = playheadTime(); g.strokeStyle = acc; g.lineWidth = 2; g.beginPath(); g.moveTo(X(t), top); g.lineTo(X(t), H - bottom); g.stroke(); }
+    if (playhead.on && ctx) { const t = playheadTime(); g.strokeStyle = tok("--es-dim-bend") || ink; g.lineWidth = 2; g.beginPath(); g.moveTo(X(t), top); g.lineTo(X(t), H - bottom); g.stroke(); }
     if (hoverT != null) { g.strokeStyle = ink; g.globalAlpha = 0.4; g.lineWidth = 1; g.beginPath(); g.moveTo(X(hoverT), top); g.lineTo(X(hoverT), H - bottom); g.stroke(); g.globalAlpha = 1; }
   }
   function showReadout(t = cursor) {
@@ -553,7 +558,7 @@ export function startPage(env) {
     const r = canvas.getBoundingClientRect(), l = geom?.left ?? 56, rr = geom?.right ?? 8;
     return Math.max(0, Math.min(total(), view.t0 + ((clientX - r.left - l) / Math.max(1, r.width - l - rr)) * (view.t1 - view.t0)));
   };
-  const setView = (t0, spanS) => { spanS = Math.min(total(), Math.max(0.05, spanS)); t0 = Math.max(0, Math.min(total() - spanS, t0)); view = { t0, t1: t0 + spanS }; draw(); };
+  const setView = (t0, spanS) => { spanS = Math.min(total(), Math.max(0.05, spanS)); t0 = Math.max(0, Math.min(total() - spanS, t0)); view = { t0, t1: t0 + spanS }; draw(); showWindow(); };
   const zoom = (factor, at = (view.t0 + view.t1) / 2) => { const s = Math.min(total(), Math.max(0.05, (view.t1 - view.t0) * factor)); setView(at - (at - view.t0) * (s / (view.t1 - view.t0)), s); };
   const pan = (dt) => setView(view.t0 + dt, view.t1 - view.t0);
   $("zoomIn").onclick = () => zoom(0.5, cursor >= view.t0 && cursor <= view.t1 ? cursor : undefined);
@@ -586,7 +591,7 @@ export function startPage(env) {
   let press = null, pinch = null, marking = null;
   canvas.onpointerdown = (e) => {
     try { canvas.setPointerCapture?.(e.pointerId); } catch { /* a synthetic pointer */ }
-    if (e.shiftKey || $("markMode").getAttribute("aria-pressed") === "true") { marking = tAt(e.clientX); return; }
+    if (e.shiftKey || $("markMode").checked) { marking = tAt(e.clientX); return; }
     pointers.set(e.pointerId, e.clientX);
     press = { x: e.clientX, t0: view.t0, moved: false };
     if (pointers.size === 2) { const [a, b] = [...pointers.values()]; pinch = { d: Math.abs(a - b), span: view.t1 - view.t0, at: tAt((a + b) / 2) }; press = null; }
@@ -618,7 +623,7 @@ export function startPage(env) {
   function tap(t) {
     if (!curve) return;
     cursor = Math.round(t * 1000) / 1000; showReadout();
-    if (tapStart == null) { tapStart = cursor; $("selMsg").textContent = ""; announce(`Start at ${cursor.toFixed(3)} s. Tap again for the end.`); draw(); return; }
+    if (tapStart == null) { tapStart = cursor; $("selMsg").textContent = ""; announce(`Start at ${cursor.toFixed(3)} s. Tap again for the end.`); draw(); showPassage(); return; }
     const a = tapStart; tapStart = null;
     if (!setPassage(Math.min(a, cursor), Math.max(a, cursor))) draw();
   }
@@ -644,12 +649,26 @@ export function startPage(env) {
   // ── listening ──
   const audioOk = () => typeof globalThis.AudioContext === "function";
   function stop() {
+    playTurn++;
     for (const n of playing) try { n.stop(); } catch { /* already stopped */ }
-    playing = []; playhead.on = false; draw();
+    playing = []; playhead.on = false; showPlaying(); draw();
   }
+  const cycle = () => playhead.len * (playhead.dir === "pingpong" ? 2 : 1);
+  const elapsed = () => Math.max(0, ctx.currentTime - playhead.start + playhead.offset);
   function playheadTime() {
-    const el = Math.max(0, ctx.currentTime - playhead.start + playhead.offset);
-    return playhead.from + (playhead.loop ? el % playhead.len : Math.min(el, playhead.len));
+    const el = playhead.loop ? elapsed() % cycle() : Math.min(elapsed(), cycle());
+    if (playhead.dir === "reverse") return playhead.from + playhead.len - el;
+    return playhead.from + (el > playhead.len ? 2 * playhead.len - el : el);
+  }
+  /** A buffer as the direction runs it: turned around, or there and then back. */
+  function turned(b, dir) {
+    if (dir === "forward") return b;
+    const n = b.length, out = ctx.createBuffer(b.numberOfChannels, dir === "pingpong" ? 2 * n : n, b.sampleRate);
+    for (let c = 0; c < b.numberOfChannels; c++) {
+      const x = b.getChannelData(c), back = Float32Array.from(x).reverse();
+      if (dir === "pingpong") { out.copyToChannel(x, c); out.copyToChannel(back, c, n); } else out.copyToChannel(back, c);
+    }
+    return out;
   }
   function traceBuffer(c, from, to) {
     const sr = ctx.sampleRate, n = Math.max(1, Math.round((to - from) * sr)), out = new Float32Array(n);
@@ -673,25 +692,27 @@ export function startPage(env) {
     }));
     return renderClair(notes, { patch: bank[sound], sampleRate: ctx.sampleRate, length: to - from });
   }
-  /** Play a range: which is "sound", "trace" or "both"; line is the trace to sound (the current one by default). */
-  async function play({ which, from, to, loop = false, offset = 0, line = curve }) {
-    lastPlay = { which, from, to, loop };
+  /** Play a range: which is "sound", "trace" or "both"; line is the trace to sound (the current one by default); dir is how it runs. */
+  async function play({ which, from, to, loop = false, offset = 0, line = curve, dir = direction }) {
+    lastPlay = { which, from, to, loop, dir };
     if (!curve) return;
     if (!audio && which !== "trace") which = "trace";
     if (!audioOk()) { frame.say("There is no audio output here."); return; }
     ctx ??= new AudioContext(); ctx.resume?.();
     stop();
-    const sound = $("voice").value;
+    const turn = playTurn, sound = $("voice").value;
     let traced = null;
     if ((which === "trace" || which === "both") && sound !== "tone") {
       try { traced = await clairBuffer(line, from, to, sound); } catch (e) { frame.say(`Clair couldn't play here (${e.message}); playing a plain tone.`); }
     }
+    if (turn !== playTurn) return;   // paused, or something else asked for, while Clair worked
     const when = ctx.currentTime + 0.05, len = to - from;
-    const start = (buf, gain) => {
+    const start = (made, gain) => {
+      const buf = turned(made, dir);
       const s = ctx.createBufferSource(); s.buffer = buf; s.loop = loop;
       const gn = ctx.createGain(); gn.gain.value = gain; s.connect(gn).connect(ctx.destination);
       s.start(when, Math.min(offset, Math.max(0, buf.duration - 0.01))); playing.push(s);
-      s.onended = () => { if (playing[0] === s) { playhead.on = false; draw(); } };
+      s.onended = () => { if (playing[0] === s) { playhead.on = false; held = null; showPlaying(); draw(); } };
     };
     if ((which === "sound" || which === "both") && audio) {
       const a0 = Math.floor(from * audio.sampleRate), a1 = Math.min(audio.x.length, Math.ceil(to * audio.sampleRate));
@@ -699,19 +720,21 @@ export function startPage(env) {
       start(b, which === "both" ? 0.6 : 1);
     }
     if (which === "trace" || which === "both") start(traced ?? traceBuffer(line, from, to), which === "both" ? 0.8 : 1);
-    playhead = { start: when, from, len, loop, offset, on: true };
-    const tick = () => { if (!playhead.on) return; if (!loop && ctx.currentTime - playhead.start + offset > len) { playhead.on = false; draw(); return; } draw(); requestAnimationFrame(tick); };
+    playhead = { start: when, from, len, loop, offset, dir, on: true };
+    showPlaying();
+    const tick = () => { if (!playhead.on) return; if (!loop && elapsed() > cycle()) { playhead.on = false; held = null; showPlaying(); draw(); return; } draw(); requestAnimationFrame(tick); };
     requestAnimationFrame(tick);
   }
 
   // ── correcting a passage ──
-  for (const b of $("fixKind").querySelectorAll("[role=radio]")) b.onclick = () => {
-    fixKind = b.dataset.fix; setRadio("fixKind", "fix", fixKind);
+  const FIXES = [{ value: "down", label: "An octave lower" }, { value: "up", label: "An octave higher" }, { value: "silent", label: "Nothing sounds" }, { value: "sound", label: "Something sounds" }, { value: "pitch", label: "This pitch…" }];
+  const fixes = createSegmented($("fixKind"), { label: "What is it there?", showLabel: true, options: FIXES, value: null, onChange: (v) => {
+    fixKind = v;
     $("pitchRow").hidden = fixKind !== "pitch";
     if (fixKind === "pitch" && !$("fixPitch").value && curve) fillPitchFromCursor();
     if (proposal) cancelPreview({ quiet: true });
     updateControls();
-  };
+  } });
   function fillPitchFromCursor() {
     const f = curve.hz[frameAt(curve, cursor)];
     if (f > 0) $("fixPitch").value = noteName(hzToMidi(f)).replace("¢", "");
@@ -745,7 +768,7 @@ export function startPage(env) {
     $("previewNote").textContent = `Working out ${hintWords(h)}…`;
     compute(h, (pc) => {
       proposal = { hint: h, curve: pc };
-      $("compareRow").hidden = false; compare = "after"; setRadio("compare", "cmp", "after");
+      $("compareRow").hidden = false; compare = "after"; $("compare").value = "after";
       $("previewNote").textContent = `Previewing ${hintWords(h)}. Apply to this line keeps it; Cancel or Escape drops it.`;
       announce(`Previewing ${hintWords(h)}. Compare the recording, before and after; then Apply or Cancel.`);
       updateControls(); draw();
@@ -757,9 +780,9 @@ export function startPage(env) {
     const from = Math.max(0, proposal.hint.t0 - CONTEXT), to = Math.min(total(), proposal.hint.t1 + CONTEXT);
     const offset = keepPlace && playhead.on && ctx ? playheadTime() - from : 0;
     const which = compare === "sound" ? "sound" : "trace";
-    play({ which, from, to, loop: true, offset: Math.max(0, offset), line: compare === "before" ? curve : proposal.curve });
+    play({ which, from, to, loop: true, offset: Math.max(0, offset), dir: "forward", line: compare === "before" ? curve : proposal.curve });
   }
-  for (const b of $("compare").querySelectorAll("[role=radio]")) b.onclick = () => { compare = b.dataset.cmp; setRadio("compare", "cmp", compare); playCompare(true); };
+  $("compare").onchange = () => { compare = $("compare").value; playCompare(true); };
   function cancelPreview({ quiet = false } = {}) {
     if (!proposal) return;
     proposal = null; stop();
@@ -774,7 +797,7 @@ export function startPage(env) {
       undoStack.push({ hints: hints.slice(), curve, label: hintWords(h) });
       hints.push(h); curve = pc; proposal = null; stop();
       $("compareRow").hidden = true; $("previewNote").textContent = "";
-      fixKind = null; setRadio("fixKind", "fix", ""); $("pitchRow").hidden = true;
+      fixKind = null; fixes.update({ value: null }); $("pitchRow").hidden = true;
       if (!$("pinMark").checked) setMarkMode(false);
       describe(); showPhrases(); showFixes(); showCurrent(); updateControls(); setContinue(); draw(); showReadout();
       const hear = () => { if (sel) play({ which: what, from: Math.max(0, sel.t0 - CONTEXT), to: Math.min(total(), sel.t1 + CONTEXT), loop: looping }); };
@@ -804,7 +827,7 @@ export function startPage(env) {
     const inField = /^(INPUT|TEXTAREA|SELECT)$/.test(e.target?.tagName ?? "") && e.target.type !== "checkbox";
     if (e.key === "Escape") {
       if (proposal) { cancelPreview(); e.preventDefault(); }
-      else if (tapStart != null) { tapStart = null; announce("Start cleared."); draw(); e.preventDefault(); }
+      else if (tapStart != null) { tapStart = null; announce("Start cleared."); draw(); showPassage(); e.preventDefault(); }
       else if (playhead.on) { stop(); e.preventDefault(); }
       return;
     }
@@ -814,8 +837,8 @@ export function startPage(env) {
   function showFixes() {
     $("fixList").replaceChildren(...hints.map((h) => { const li = document.createElement("li"); li.textContent = hintWords(h); return li; }));
     $("fixHint").textContent = !audio && curve ? "Bring the recording again to correct this line."
-      : sel ? `Passage ${spanWords(sel.t0, sel.t1)}. Say what it is there, then Preview or Apply.`
-      : "Choose a phrase, type a start and end, tap the curve twice, or drag to mark (Shift-drag, or Drag to mark).";
+      : sel ? `Passage ${spanWords(sel.t0, sel.t1)}. Say what it is there, then hear the change or apply it.`
+      : "Choose a phrase, move the ends, tap the line twice, or drag to mark (Shift-drag, or Drag to mark).";
   }
   function updateControls() {
     const can = !!(proposedHint() && audio && !busy);
@@ -825,9 +848,10 @@ export function startPage(env) {
     $("fixUndo").disabled = !undoStack.length || busy;
     $("fixLearn").disabled = !hints.length || !audio;
     $("zoomSel").disabled = !sel;
-    for (const b of $("fixKind").querySelectorAll("[role=radio]")) b.disabled = !audio;
-    $("span").querySelector('[data-span="selection"]').setAttribute("aria-disabled", String(!sel));
-    for (const b of $("what").querySelectorAll("[role=radio]")) b.disabled = !!curve && !audio && b.dataset.what !== "trace";
+    $("selClear").disabled = !sel;
+    fixes.update({ disabled: !audio });
+    for (const o of $("what").options) o.disabled = !!curve && !audio && o.value !== "trace";
+    showPassage();
     showRange();
   }
 
@@ -899,7 +923,7 @@ export function startPage(env) {
   }
   function setContinue() {
     const why = () => (!curve ? "Trace a line first" : null);
-    const scope = span === "selection" && sel ? `MPE MIDI · the selection, ${spanWords(sel.t0, sel.t1)}` : "MPE MIDI · the whole line";
+    const scope = span === "selection" && sel ? `MPE MIDI · the passage, ${spanWords(sel.t0, sel.t1)}` : "MPE MIDI · the whole line";
     frame.setContinue([
       { label: "Play this line in Menagerie", note: scope, shellLabel: env.handoffs ? "Keep for Menagerie" : "Export MIDI for Menagerie…", shellNote: env.handoffs ? `${scope} · kept in the suite library; Menagerie offers it when it next opens` : `${scope} · open the file in Menagerie`, unavailable: why, run: () => handOff("menagerie") },
       { label: "Practise these bars in Practice", note: scope, shellLabel: env.handoffs ? "Keep for Practice" : "Export MIDI for Practice…", shellNote: env.handoffs ? `${scope} · kept in the suite library; Practice offers it when it next opens` : `${scope} · open the file in Practice`, unavailable: why, run: () => handOff("practice") },
@@ -940,7 +964,7 @@ export function startPage(env) {
     get proposal() { return proposal; },
     get hints() { return hints.slice(); },
     get busy() { return busy; },
-    /** What the last Play asked for ({ which, from, to, loop }), heard or not. */
+    /** What the last play asked for ({ which, from, to, loop, dir }), heard or not. */
     get lastPlay() { return lastPlay; },
   };
 }
