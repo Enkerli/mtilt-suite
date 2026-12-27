@@ -57,8 +57,13 @@ describe("the practice panel", () => {
   it("shows the starter, the tempo and both ways to play, with nothing scored", () => {
     expect($("source").value).toBe("melody");
     expect(root.textContent).toMatch(/Nothing is scored/);
-    expect(root.textContent).toMatch(/Along with the line/);
-    expect(root.textContent).toMatch(/Exchange phrases/);
+    expect($("along").closest("label").textContent).toMatch(/^Play along/);
+    expect($("exchange").closest("label").textContent).toMatch(/^Trade phrases/);
+    expect(root.querySelector("#pr-ex-opts").hidden).toBe(true);     // the trading controls only when trading
+    $("exchange").checked = true; $("exchange").dispatchEvent(new Event("change"));
+    expect(root.querySelector("#pr-ex-opts").hidden).toBe(false);
+    expect(root.querySelector("#pr-along-opts").hidden).toBe(true);
+    $("along").checked = true; $("along").dispatchEvent(new Event("change"));
     expect(root.textContent).not.toMatch(/score:|points|streak|wrong/i);
     expect($("lean").disabled).toBe(true);
   });
@@ -385,5 +390,166 @@ describe("replies from a score-line model", () => {
     expect(r.length).toBeGreaterThan(0);
     expect(r.slice(0, 2).map((n) => n.pitch)).toEqual([64, 65]);   // the opening kept
     expect(r.every((n) => n.start < 4)).toBe(true);
+  });
+});
+
+describe("the turn, always in view beside Start", () => {
+  const T0 = 0.15 + 2;                 // a bar's count-in at 120 BPM
+  function trade(bars) {
+    $("bpm").value = "120"; $("bpm").dispatchEvent(new Event("input"));
+    $("exchange").checked = true; $("exchange").dispatchEvent(new Event("change"));
+    $("phraseBars").value = String(bars); $("phraseBars").dispatchEvent(new Event("change"));
+  }
+  const turn = () => $("turn-text").textContent;
+
+  it("counts in, then says Listen with the bars left, then Your turn with the bar, beside Start", () => {
+    trade(2);
+    expect(turn()).toBe("Ready · press Start");
+    expect($("turn").parentElement).toBe($("start").parentElement);
+    $("start").click();
+    at(1.0);
+    expect(turn()).toBe("Count in · 3");
+    expect($("turn").dataset.phase).toBe("count");
+    at(T0 + 0.1);
+    expect(turn()).toBe("Listen · 2 bars left");
+    at(T0 + 2.1);
+    expect(turn()).toBe("Listen · 1 bar left");
+    at(T0 + 4.1);
+    expect(turn()).toBe("Your turn · bar 1 of 2");
+    expect($("turn").dataset.phase).toBe("turn");
+    at(T0 + 6.1);
+    expect(turn()).toBe("Your turn · bar 2 of 2");
+    $("start").click();
+    expect(turn()).toMatch(/^Stopped/);
+  });
+
+  it("announces each phase once, not each bar, and can stay quiet", () => {
+    trade(2);
+    $("start").click();
+    const said = [];
+    const look = () => { const t = $("turn-say").textContent; if (t !== said.at(-1)) said.push(t); };
+    for (let t = 0.5; t < T0 + 7.5; t += 0.1) { at(t); look(); }
+    expect(said).toEqual(["Count in · 4", "Listen · 2 bars left", "Your turn · bar 1 of 2"]);
+    $("start").click(); look();
+    expect(said.at(-1)).toBe("Stopped");
+    $("announceTurns").checked = false; $("announceTurns").dispatchEvent(new Event("change"));
+    $("turn-say").textContent = "";
+    $("start").click();
+    for (let t = 9; t < 9 + T0 + 5; t += 0.1) at(t);
+    expect($("turn-say").textContent).toBe("");                   // nothing announced…
+    expect(turn()).toMatch(/^(Listen|Your turn)/);                 // …while the words beside Start still follow
+  });
+
+  it("pulses on each beat, ringed on the first of the bar", () => {
+    trade(1);
+    $("start").click();
+    at(T0 + 0.05);
+    expect($("pulse").classList.contains("on")).toBe(true);
+    expect($("pulse").classList.contains("down")).toBe(true);
+    at(T0 + 0.35);                                                 // past half the beat: the light goes out
+    expect($("pulse").classList.contains("on")).toBe(false);
+    at(T0 + 0.55);
+    expect($("pulse").classList.contains("on")).toBe(true);
+    expect($("pulse").classList.contains("down")).toBe(false);
+  });
+
+  it("says Play along with the bar when playing along", () => {
+    $("bpm").value = "120"; $("bpm").dispatchEvent(new Event("input"));
+    $("start").click();
+    at(T0 + 2.1);
+    expect(turn()).toBe("Play along · bar 2 of 4");
+  });
+});
+
+describe("my additions, by keys", () => {
+  it("lists a note of my own by bar, beat and pitch, to hear and add, and Undo takes it out", () => {
+    $("bpm").value = "120"; $("bpm").dispatchEvent(new Event("input"));
+    expect(root.querySelector("#pr-add-empty").hidden).toBe(false);
+    $("start").click();
+    const line = panel.state().line;
+    playPass([...line.notes, { start: 3, len: 0.5, pitch: 74 }], 0, line);
+    const rows = root.querySelectorAll("#pr-add-list li");
+    expect(rows.length).toBe(1);
+    expect(rows[0].querySelector("b").textContent).toBe("D5");
+    expect(rows[0].querySelector("span").textContent).toBe("beat 4 of bar 1");
+    const before = started.length;
+    rows[0].querySelector("[data-act=listen]").click();
+    expect(started.length).toBe(before + 1);                       // heard alone
+    rows[0].querySelector("[data-act=add]").focus();
+    expect(rows[0].getAttribute("aria-current")).toBe("true");      // and ringed on the roll
+    rows[0].querySelector("[data-act=add]").click();
+    expect(panel.state().line.notes.some((n) => n.pitch === 74 && n.start === 3)).toBe(true);
+    expect($("say").textContent).toBe("Added your D5 on beat 4 of bar 1 to the line. Undo takes it out again.");
+    expect(root.querySelectorAll("#pr-add-list li").length).toBe(0);
+    $("undo").click();
+    expect(panel.state().line.notes.some((n) => n.pitch === 74)).toBe(false);
+  });
+
+  it("moves between additions with the arrow keys, and keeps tapping the roll working", () => {
+    $("bpm").value = "120"; $("bpm").dispatchEvent(new Event("input"));
+    $("start").click();
+    const line = panel.state().line;
+    playPass([...line.notes, { start: 3, len: 0.5, pitch: 74 }, { start: 7, len: 0.5, pitch: 76 }], 0, line);
+    const rows = [...root.querySelectorAll("#pr-add-list li")];
+    expect(rows.map((r) => r.querySelector("b").textContent)).toEqual(["D5", "E5"]);
+    rows[0].querySelector("[data-act=add]").focus();
+    rows[0].querySelector("[data-act=add]").dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
+    expect(document.activeElement).toBe(rows[1].querySelector("[data-act=add]"));
+    $("keep-mine").click();                                         // all at once, as before
+    expect(panel.state().additions).toEqual([]);
+  });
+
+  it("hides the additions while trading phrases", () => {
+    $("exchange").checked = true; $("exchange").dispatchEvent(new Event("change"));
+    expect(root.querySelector("#pr-adds").hidden).toBe(true);
+  });
+});
+
+describe("before Start", () => {
+  it("offers the computer keyboard while no instrument has sent a note", () => {
+    expect(root.querySelector("#pr-keys-hint").hidden).toBe(false);
+    $("use-keys").click();
+    expect($("keyboard").checked).toBe(true);
+    expect(root.querySelector("#pr-keys-hint").hidden).toBe(true);
+    expect(root.querySelector("#pr-keys-help").hidden).toBe(false);
+  });
+
+  it("stops offering it once an instrument plays", () => {
+    send(0x90, 60, 90);
+    expect(root.querySelector("#pr-keys-hint").hidden).toBe(true);
+  });
+
+  it("previews an imported take four bars at a time, and moves the window", () => {
+    root.remove();
+    root = document.createElement("div");
+    document.body.append(root);
+    // twelve bars at 120 BPM, one note at the start of each, rising
+    const notes = Array.from({ length: 12 }, (_, i) => ({ t: i * 2, end: i * 2 + 0.5, n: 60 + i, vel: 90 }));
+    panel = mountPractice(root, { store: { getItem: () => null, setItem() {} }, getTake: () => ({ title: "Twelve", midi: { notes, bpm: 120, meter: { numerator: 4 } } }) });
+    panel.useTake();
+    expect($("window-text").textContent).toBe("Bars 1–4 of 12");
+    expect($("bars-back").disabled).toBe(true);
+    expect(panel.state().line.notes.map((n) => n.pitch)).toEqual([60, 61, 62, 63]);
+    $("bars-on").click();
+    expect($("window-text").textContent).toBe("Bars 5–8 of 12");
+    expect(panel.state().line.notes.map((n) => n.pitch)).toEqual([64, 65, 66, 67]);
+    expect($("say").textContent).toBe("Bars 5 to 8 of Twelve are the line now.");
+    panel.takeBarsFrom(11);                                          // past the end: the last four
+    expect($("window-text").textContent).toBe("Bars 9–12 of 12");
+    expect($("bars-on").disabled).toBe(true);
+    $("start").click();                                              // the window is hidden for a starter
+    $("source").value = "bass"; $("source").dispatchEvent(new Event("change"));
+    expect(root.querySelector("#pr-window").hidden).toBe(true);
+  });
+
+  it("says plainly, in a plugin, that the sound and the tempo are its own", () => {
+    root.remove();
+    root = document.createElement("div");
+    document.body.append(root);
+    panel = mountPractice(root, { store: { getItem: () => null, setItem() {} }, shell: true });
+    expect(root.querySelector("#pr-local").hidden).toBe(false);
+    expect(root.querySelector("#pr-local").textContent).toMatch(/^Local preview · own tempo/);
+    $("start").click();
+    expect(root.querySelector("#pr-local").hidden).toBe(true);
   });
 });
