@@ -15,10 +15,24 @@
      ribbons' backdrop hook from the same geometry as Swoop's page. Everything else is the shared part: ticks,
      names where they fit, the window for crowded sets, the keys. Only Swoop's page draws these. */
   .sw { display: grid; gap: 12px; }
-  .sw-chart { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-  .sw-chart .pad { min-width: 76px; min-height: 56px; border-radius: 14px; display: grid; place-items: center; line-height: 1.1; }
-  .sw-chart .pad small { font-size: 11px; font-weight: 500; color: var(--es-fg-muted); }
-  .sw-chart .pad[aria-pressed="true"] small { color: inherit; opacity: .8; }
+  /* the chart: one pad per chord, all the same size, in a well, the key that plays it as a big mono digit */
+  .sw-chart { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr)); gap: 6px; padding: 6px; }
+  .sw-pad { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 12px; min-height: 64px; padding: 0 16px 0 12px;
+    border: 1.5px solid var(--es-border-strong); border-radius: var(--es-radius-md); background: var(--es-bg-raised); color: var(--es-fg); cursor: pointer; text-align: left; }
+  .sw-pad:hover { background: var(--es-bg); }
+  .sw-pad .key { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; border: 1.5px solid var(--es-border-strong);
+    font: 700 18px/1 var(--es-font-mono); color: var(--es-fg-2); }
+  .sw-pad .sym { font: 700 22px/1.1 var(--es-font-mono); letter-spacing: -.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .sw-pad[aria-pressed="true"] { background: var(--es-fg); color: var(--es-bg-raised); border-color: var(--es-fg); }
+  .sw-pad[aria-pressed="true"] .key { color: inherit; border-color: currentColor; }
+  /* how the board is set: Swoop's own choices (first ribbon, side motion, which ribbons and their order) */
+  .sw-opts { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; margin-top: 12px; }
+  .sw-arrange { margin-top: 10px; }
+  .sw-arrange ol { list-style: none; margin: 0; padding: 4px 12px 12px; display: grid; gap: 6px; }
+  .sw-arrange li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: center; min-height: var(--ctl-h); }
+  .sw-arrange li label { display: flex; gap: 10px; align-items: center; font-weight: 600; }
+  .sw-arrange li input { width: 20px; height: 20px; min-height: 0; accent-color: var(--es-fg); }
+  .sw-arrange .foot { padding: 0 12px 12px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
   .sw-board { --rb-h: clamp(340px, 58vh, 560px); }
   /* Swoop's look: a ribbon is its colour pair, the swoops and ticks in its ink, a held note inverted */
   .rb.own-look { --c-bg: var(--rb-bg); --c-fg: var(--rb-fg); background: var(--c-bg); color: var(--c-fg); border-color: transparent; border-radius: 20px; }
@@ -42,12 +56,28 @@
 <body>
 <div class="fs sw">
   <section class="card" aria-labelledby="h-chart">
-    <header><h2 id="h-chart">Chart</h2><span class="note">Pads change the chord (keys 1 to 4). The ribbons follow.</span></header>
-    <div class="sw-chart" id="sw-chart" role="group" aria-label="Chords"></div>
+    <header><h2 id="h-chart">Chart</h2><span class="note">Press a pad, or its number key, to change the chord. The ribbons follow.</span></header>
+    <div class="well sw-chart" id="sw-chart" role="group" aria-label="Chords"></div>
   </section>
   <section class="card" aria-labelledby="h-rb">
     <header><h2 id="h-rb">Ribbons</h2><span class="note">Touch and slide, or Tab to a ribbon and hold Space; the swoops show the way between notes.</span></header>
     <div class="sw-board" id="sw-board"></div>
+    <div class="sw-opts">
+      <fieldset class="seg" id="sw-first"><legend>First ribbon</legend>
+        <label><input type="radio" name="first" value="guides" checked>Guides</label>
+        <label><input type="radio" name="first" value="chord">Every chord tone</label>
+      </fieldset>
+      <fieldset class="seg" id="sw-bend"><legend>Side motion</legend>
+        <label><input type="radio" name="bend" value="1" checked>Bends ± 1</label>
+        <label><input type="radio" name="bend" value="2">Bends ± 2</label>
+        <label><input type="radio" name="bend" value="0">Tone only</label>
+      </fieldset>
+    </div>
+    <details class="sect sw-arrange" id="sw-arrange"><summary id="sw-arrange-sum">Ribbons: all four, as built</summary>
+      <p class="note" style="margin:0;padding:0 12px 6px">Show the ribbons you play, in the order that suits your gestures. Hidden ribbons keep their settings.</p>
+      <ol id="sw-lanes"></ol>
+      <div class="foot"><button type="button" class="btn" id="sw-asbuilt">All four, as built</button></div>
+    </details>
   </section>
   <p class="note">A page of the design prototypes: Swoop stays its own piece with its own icon, plugins and installer. Its playing surface here is the suite's shared ribbons, with Swoop's colours and swoops passed in through the ribbons' look and backdrop hooks.</p>
 </div>
