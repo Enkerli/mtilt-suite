@@ -64,7 +64,8 @@ function addStyles() {
 .pr-hearing p { margin: 0; flex: 1 1 260px; }
 .pr-lean { display: inline-grid; grid-template-columns: auto 140px auto; gap: 6px; align-items: center; font-size: 12px; color: var(--muted); }
 .pr details { margin-top: 8px; border-top: 1px solid var(--border); padding-top: 6px; }
-.pr summary { cursor: pointer; font: 600 14px var(--sans); color: var(--ink); }
+.pr summary { cursor: pointer; font: 600 14px var(--sans); color: var(--ink); min-height: 32px; padding: 6px 0; box-sizing: border-box; }
+.pr summary:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
 .pr .pr-key { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--muted); }
 .pr .pr-sw { display: inline-block; width: 18px; height: 10px; border-radius: 3px; }
 .pr .lab-chip { min-height: 32px; padding: 4px 12px; font-size: 13px; font-weight: 500; }
@@ -127,7 +128,7 @@ export function mountPractice(root, { getTake = () => null, takeLabel = "The tak
     role: "lead", chart: "Dm7 | G7 | Cmaj7 | A7", rhythm: "", replyWith: "scale",
     showGrid: false, gridLayout: "exquis", gridPlace: "side", gridScale: true, showStaff: false, keyboard: false,
     relaySolo: "bass", relayShift: false, relayFill: false, relayBorrow: false, relayBed: false, relayBand: true, keepVocabulary: false,
-    announceTurns: true, speakTurns: true, speakChosen: false, ...read("tp-practice", {}),
+    announceTurns: true, speakTurns: true, speakChosen: false, sections: {}, ...read("tp-practice", {}),
   };
   // Turns are spoken aloud by default (Alex, 2026-12-27). Settings kept before then hold speakTurns: false only
   // because that was the default; it stays off only for a musicker who turned it off themselves.
@@ -223,12 +224,14 @@ export function mountPractice(root, { getTake = () => null, takeLabel = "The tak
     $.turnSay, $.local, $.keysHint,
     el("div", { class: "row" }, $.input, check("keyboard", "Computer keyboard too", settings.keyboard, "Off: only MIDI is heard. On: A to K play, with W E T Y U for the black keys, Z and X for the octave, Shift for an accent")),
     $.keysHelp,
-    el("div", { class: "row", id: id("along-opts") }, check("hearLine", "Hear the line as I play", settings.hearLine), check("follow", "Let the line follow my changes", settings.follow)),
-    el("div", { id: id("ex-opts"), class: "row" },
-      select("phraseBars", "Phrase", [["0", "the whole line"], ["1", "1 bar"], ["2", "2 bars"]], settings.phraseBars),
-      check("iStart", "I'll start", settings.iStart), check("keepTrading", "Keep trading", settings.keepTrading),
-      select("replyWith", "Reply with", [["scale", "the chord scale"]], "scale"),
-      el("span", { class: "pr-lean" }, el("span", { text: "Echo" }), $.lean, el("span", { text: "Wander" }))),
+    // The settings of the way of playing chosen, in a section of their own (open until closed), like the rest.
+    el("details", { id: id("mode-set"), open: true }, $.modeSum = el("summary", { text: "Play-along settings" }),
+      el("div", { class: "row", id: id("along-opts") }, check("hearLine", "Hear the line as I play", settings.hearLine), check("follow", "Let the line follow my changes", settings.follow)),
+      el("div", { id: id("ex-opts"), class: "row" },
+        select("phraseBars", "Phrase", [["0", "the whole line"], ["1", "1 bar"], ["2", "2 bars"]], settings.phraseBars),
+        check("iStart", "I'll start", settings.iStart), check("keepTrading", "Keep trading", settings.keepTrading),
+        select("replyWith", "Reply with", [["scale", "the chord scale"]], "scale"),
+        el("span", { class: "pr-lean" }, el("span", { text: "Echo" }), $.lean, el("span", { text: "Wander" })))),
     $.views = el("div", { class: "pr-views", id: id("views") }, $.grid, $.iso),
     el("div", { class: "row", "aria-hidden": "true" },
       el("span", { class: "pr-key" }, el("span", { class: "pr-sw", style: "background: var(--vp-note)" }), "the line, or the call"),
@@ -289,6 +292,14 @@ export function mountPractice(root, { getTake = () => null, takeLabel = "The tak
   // The two ways a turn is told are switches, each described by the note on the voice.
   for (const k of ["speakTurns", "announceTurns"]) { $[k].setAttribute("role", "switch"); $[k].setAttribute("aria-describedby", id("speak-note")); }
   if (startExtras) panel.querySelector(`#${id("from-row")}`).after(...[].concat(startExtras));
+  // The settings come in collapsible sections (<details>, opened and closed from the keyboard with Enter or
+  // Space on the heading); each stays open or closed as the musicker left it.
+  if (!settings.sections || typeof settings.sections !== "object") settings.sections = {};
+  for (const d of panel.querySelectorAll("details[id]")) {
+    const k = d.id.slice(3);
+    if (typeof settings.sections[k] === "boolean") d.open = settings.sections[k];
+    d.addEventListener("toggle", () => { if (settings.sections[k] !== d.open) { settings.sections[k] = d.open; keep(); } });
+  }
 
   // ── State ──
   let line = null, start = null;
@@ -1115,6 +1126,7 @@ export function mountPractice(root, { getTake = () => null, takeLabel = "The tak
     // what belongs to the other way of playing is out of sight, not just greyed
     root.querySelector(`#${id("ex-opts")}`).hidden = !ex;
     root.querySelector(`#${id("along-opts")}`).hidden = ex;
+    $.modeSum.textContent = ex ? "Trading settings" : "Play-along settings";
     $.addEmpty.textContent = ex
       ? "Notes you play in your turn that aren't in the line are listed here after each turn, to hear and add one by one."
       : "Notes you play that aren't in the line are listed here after each time round, to hear and add one by one.";

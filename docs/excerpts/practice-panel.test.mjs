@@ -598,6 +598,34 @@ describe("my additions, by keys", () => {
   });
 });
 
+describe("settings in collapsible sections", () => {
+  it("puts every group of settings in a section that opens and closes, with no tabs", () => {
+    const sections = [...root.querySelectorAll(".pr > details")];
+    expect(sections.map((d) => d.id)).toEqual(["pr-mode-set", "pr-guides", "pr-show", "pr-feel", "pr-relay", "pr-timing"]);
+    for (const d of sections) expect(d.firstElementChild.tagName).toBe("SUMMARY");   // the heading is the control: Enter or Space
+    expect(root.querySelector("[role=tablist], [role=tab]")).toBe(null);
+    expect($("mode-set").open).toBe(true);                         // the way of playing's own settings, open to begin with
+    expect($("guides").open).toBe(false);
+    expect($("mode-set").querySelector("summary").textContent).toBe("Play-along settings");
+    expect($("mode-set").contains($("hearLine"))).toBe(true);
+    $("exchange").checked = true; $("exchange").dispatchEvent(new Event("change"));
+    expect($("mode-set").querySelector("summary").textContent).toBe("Trading settings");
+    expect($("mode-set").contains($("keepTrading"))).toBe(true);
+  });
+
+  it("keeps each section open or closed as the musicker left it", () => {
+    const m = new Map(), store = { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, v) };
+    const mount = () => { root.remove(); root = document.createElement("div"); document.body.append(root); panel = mountPractice(root, { store }); };
+    mount();
+    $("mode-set").open = false; $("mode-set").dispatchEvent(new Event("toggle"));
+    $("timing").open = true; $("timing").dispatchEvent(new Event("toggle"));
+    mount();
+    expect($("mode-set").open).toBe(false);
+    expect($("timing").open).toBe(true);
+    expect($("guides").open).toBe(false);
+  });
+});
+
 describe("before Start", () => {
   it("offers the computer keyboard while no instrument has sent a note", () => {
     expect(root.querySelector("#pr-keys-hint").hidden).toBe(false);

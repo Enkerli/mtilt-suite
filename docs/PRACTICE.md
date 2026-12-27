@@ -30,7 +30,13 @@ same on the site, in the plugin and in the apps. It is a *study* piece, with a v
 - **Two big choices first**: *Play along* or *Trade phrases*. What belongs to the other way is out of
   sight: the trading controls (phrase length, *I'll start*, *Keep trading*, *Reply with*, *Echo* to
   *Wander*) only when trading; *Hear the line as I play* and *Let the line follow my changes* only when
-  playing along.
+  playing along. They sit in their own section, *Trading settings* or *Play-along settings*, open to begin
+  with.
+- **Settings in collapsible sections** (since 27 December 2026): every group of settings is a section that
+  opens and closes from its heading (a `<details>` and its `<summary>`: Enter or Space from the keyboard),
+  never tabs and never always open: the way of playing's settings, *Guides*, *Also show the line*, *Teach
+  this feel*, *Pass it round the band*, and *Timing, sound and turns*. Each stays open or closed as the
+  musicker left it, with the other settings.
 - **Start from** holds the starters, *Open a MIDI file…*, *Choose one of your takes…* (in the plugin and
   the apps) and *Write a call*, together. An imported take is moved through with **From bar** (since 27
   December 2026), a number field: type any bar of the take (bounded by its bar count, *of 12*) and the line
