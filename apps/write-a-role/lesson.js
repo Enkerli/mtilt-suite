@@ -2,12 +2,12 @@
 // "Write a role" (docs/ROLES.md): what the lesson knows, without the page. A fixed tune, the words a role can use,
 // the check on what was typed (the engine's own), and the reason for each note. The notes come from Consort's engine
 // (@enkerli/arrange), so what is heard here is what Consort plays.
-import { arrange, applyRoles, framesFromLeadsheet, readRole, degreeOf, SATB, ROLE_LIBRARY } from "@enkerli/arrange";
+import { arrange, applyRoles, framesFromLeadsheet, readRole, degreeOf, SATB, ROLE_LIBRARY, roleAsCode, ruleOf, CODE_TARGETS } from "@enkerli/arrange";
 import { degreePc } from "@enkerli/theory";
 
 export const BEAT = 480;
 export const BAR = 4 * BEAT;
-const CHORDS = "C F | C G | Am D7 | G G7 | C Am | Dm G7 | C";
+export const CHORDS = "C F | C G | Am D7 | G G7 | C Am | Dm G7 | C";
 const MELODY = [[76, 2], [77, 2], [76, 2], [74, 2], [72, 2], [74, 1], [72, 1], [71, 4], [72, 2], [72, 2], [69, 2], [71, 2], [72, 4]];
 
 export const frames = framesFromLeadsheet(CHORDS);
@@ -230,3 +230,16 @@ export const idFrom = (name) => name.normalize("NFD").replace(/[̀-ͯ]/g, "").to
 
 /** Consort's address with the role in it (apps/arranger/src/roles.js reads it). */
 export const consortLink = (role) => `../arranger/#role=${encodeURIComponent(JSON.stringify(role))}`;
+
+// ── The role as code ──
+// The same role in Sonic Pi, Pd, MNodes or Noemi (packages/arrange/src/roles/code.ts): the rule over one chord when the
+// role stands on its own, otherwise the notes the bass played here. After the CC0 study "One change in a Consort role".
+
+export { CODE_TARGETS };
+/** Whether `role` can be written as a rule: { ok } or { ok: false, why }. */
+export const canRule = (role) => ruleOf(role);
+/** `role` as code: { form, text, why? }. */
+export const codeFor = (role, target, form = "rule") =>
+  roleAsCode(role, target, { form, notes: bassOf(role), ticksPerBeat: BEAT, bpm: 100, tune: "the tune in Write a role", chords: CHORDS });
+/** A file name for the code: my-bass.rb, my-bass.pd… */
+export const codeFile = (role, target) => `${role.id}.${CODE_TARGETS.find((t) => t.id === target)?.file ?? "txt"}`;
