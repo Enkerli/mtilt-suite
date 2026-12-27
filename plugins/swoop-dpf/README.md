@@ -67,8 +67,9 @@ Identity, which never changes once a project has saved it:
 | files | `Swoop.clap`, `.vst3`, `.lv2`, `.component`, `Swoop.app` | `SwoopMIDI.clap`, `.vst3`, `.lv2`, `.component` |
 | categories | instrument, synthesizer (`lv2:InstrumentPlugin`, `Instrument\|Synth`) | note effect (`lv2:MIDIPlugin`, `Fx\|Generator`) |
 
-The icon is `packages/ui/icons/swoop.svg` (Alex's drawing, dark; `swoop-light.svg` is the light version), both made by
-`packages/ui/tools/make-icons.mjs`; `Resources/icon.png` (the Mac app) and the iPad's full-bleed icons come from
+The icon is `packages/ui/icons/swoop.svg`, the light version of Alex's drawing (his choice, 2026-12-27); his dark one
+is kept beside it as `swoop-dark.svg`. Both are made by `packages/ui/tools/make-icons.mjs`; `Resources/icon.png` (the
+Mac app) and the iPad's full-bleed icons come from
 `python3 packages/ui/tools/plugin-icons.py packages/ui/icons/swoop.svg plugins/swoop-dpf swoop`.
 
 ## Building
