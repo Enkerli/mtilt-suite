@@ -42,6 +42,9 @@ article>button.head code{font:500 12px var(--es-font-mono,monospace);white-space
 .note small{font-size:11px;font-weight:500}
 .hit,.kbd{background:var(--fg);color:var(--bg)}
 .kbd{box-shadow:0 0 0 3px var(--bg),0 0 0 5px var(--fg)}
+.finger.quiet{opacity:.42}
+article.along{outline:2px dashed var(--fg);outline-offset:-6px}
+dialog h3{margin:1em 0 .2em;font-size:17px}
 .finger{position:absolute;transform:translate(-50%,-50%);border-radius:100%;border:3px solid #fff;box-shadow:0 0 0 10px #ffffff66;background:#202329;width:26px;height:26px;z-index:2}
 .finger span{position:absolute;left:24px;top:-22px;white-space:nowrap;background:#202329;color:#fff;border-radius:8px;padding:2px 7px;font:600 12px var(--es-font-mono,monospace)}
 .stab{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:4px;padding:0 10px 6px;font-size:12px;font-weight:650}
@@ -86,6 +89,7 @@ dialog p{margin:.6em 0}
     <label>Glide <input type="range" id="lag" min="4" max="180" value="32" aria-label="Glide, milliseconds per time constant"></label>
     <label>Side motion <select id="bend" aria-label="Side motion"><option value="1">bends ± 1 semitone</option><option value="2">bends ± 2 semitones</option><option value="0">tone only</option></select></label>
     <label>Level <input type="range" id="level" value="70" aria-label="Level"></label>
+    <button id="line" type="button" aria-pressed="true">One line</button>
     <button id="layout" type="button" aria-haspopup="dialog">Ribbons…</button>
   </div>
 </div>
