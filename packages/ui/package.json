@@ -104,6 +104,10 @@
       "types": "./components/toast.d.ts",
       "default": "./components/toast.js"
     },
+    "./form-fields": {
+      "types": "./components/form-fields.d.ts",
+      "default": "./components/form-fields.js"
+    },
     "./toggle": {
       "types": "./components/toggle.d.ts",
       "default": "./components/toggle.js"

@@ -113,6 +113,11 @@ input[type="radio"] { accent-color: var(--es-accent); }
   .es-link { min-height: 24px; } /* inline text-buttons clear the WCAG floor */
 }
 
+/* A page's own field, kept for its value while a suite control stands in its place (components/form-fields.js) */
+.es-native { display: none !important; }
+.es-form-field { min-width: 0; }
+.es-form-field[hidden] { display: none !important; }
+
 /* A file picker that looks like the button it is: <label class="es-btn es-file">Open a take…<input type="file"></label>.
    The input covers the button unseen, so a drop, the keyboard and a screen reader still reach the real thing. */
 .es-file { position: relative; display: inline-flex; align-items: center; justify-content: center; overflow: hidden; cursor: pointer; }
