@@ -48,7 +48,7 @@ directory, `apps/rnd-companion`, is the RND Companion plugin's UI and is not
 on Pages. The slugs above are checked against `scripts/sync-apps.mjs`'s
 `MANIFEST` by `npm run check-inventory`.
 
-## Packages (28, `@enkerli/*`, TypeScript/JS)
+## Packages (29, `@enkerli/*`, TypeScript/JS)
 
 | Package | One line (from its manifest) |
 |---|---|
@@ -64,6 +64,7 @@ on Pages. The slugs above are checked against `scripts/sync-apps.mjs`'s
 | clair | Clair EP, a sample-free FM electric piano (CC0) in an AudioWorklet and in C++, with the suite's way into it (notes to events, live and offline) |
 | fieldwork | Fieldwork: gathers material for an open model (public domain and CC0 only, with provenance) and a private one (takes, ratings, plugin sound), and learns playable, explainable sound studies with their articulations from audio (`apps/fieldwork`, `fieldwork` command; FIELDWORK.md) |
 | trace | Trace: unquantized pitch tracking. Continuous pitch curves from a recording (voice, bass, sax, synth lead), never snapped to notes, with CSV, JSON, MIDI-with-bends and SVG exports, and an experiment that splits two or three voices (`apps/trace`, `plugins/trace-dpf`, `trace` command; TRACE.md) |
+| learn-once | Learn once, play locally: a groove fitted from a short drum loop and a breath voice fitted from one probe render, carried as small readable tables to Pd vanilla patches (Pocket, Breath), an offline page (Together) and MIDI; no dependencies (`learn-once` command; LEARN_ONCE.md) |
 | learner | Learns a pattern bar by bar in one of four modes (comping, bass, melody, drums) and plays new takes over any chords, or replays the bars just heard over new chords through GloriArp's engine (the Learner plugin, `plugins/learner-dpf`) |
 | arrange | One line in, an ensemble out: a melody voiced for a section (sax soli first), whole-phrase search, traced ([ARRANGE.md](ARRANGE.md)) |
 | consort-engine | Consort's one engine API: a JSON request in, versions and diagnostics out; the same seeded code in the page, Node and QuickJS (the DPF plugin). Stage E0 wraps `arrange` unchanged and adds the first validator check |
