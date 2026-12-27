@@ -47,6 +47,10 @@
       "types": "./playback.d.ts",
       "default": "./playback.js"
     },
+    "./played-notes": {
+      "types": "./played-notes.d.ts",
+      "default": "./played-notes.js"
+    },
     "./playhead": "./components/playhead.js",
     "./plugin-frame": "./components/plugin-frame.js",
     "./prefs": {
@@ -75,6 +79,10 @@
     "./ribbons": {
       "types": "./components/ribbons.d.ts",
       "default": "./components/ribbons.js"
+    },
+    "./set-pill": {
+      "types": "./components/set-pill.d.ts",
+      "default": "./components/set-pill.js"
     },
     "./slider": {
       "types": "./components/slider.d.ts",
