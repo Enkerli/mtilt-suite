@@ -156,6 +156,87 @@ export function gesture(g, notes, stability, bendRange) {
   };
 }
 
+// ── The board's layout ─────────────────────────────────────────────────────
+
+/**
+ * Which ribbons show, and in what order: { order, hidden }, both of lane numbers (0 guides, 1 penta, 2 tensions,
+ * 3 next, as LANES). The default is the board as built: all four, in that order. A musicker can focus on one ribbon
+ * (the others hidden when they get in the way) and reorder them, since their order shapes the gestures (which ribbon
+ * sits under which finger, which one a slide crosses into). The page, the plugin (its session) and both firmwares
+ * keep the same two things; cpp/swoop_layout.h is the same rules in C for the firmwares (the tests compare them).
+ *
+ * On the page the shown ribbons sit side by side in that order. On a device with fewer rows than lanes (the
+ * Cardenza's three key rows, the FM-1's one lane at a time) see rowsFor and stopsFor.
+ */
+export const DEFAULT_LAYOUT = Object.freeze({ order: Object.freeze([0, 1, 2, 3]), hidden: Object.freeze([]) });
+
+/** A layout made whole: every lane once in `order` (missing ones appended), `hidden` a subset, never all four. */
+export function layout(l) {
+  const order = [];
+  for (const k of Array.isArray(l?.order) ? l.order : []) if (Number.isInteger(k) && k >= 0 && k < 4 && !order.includes(k)) order.push(k);
+  for (let k = 0; k < 4; k++) if (!order.includes(k)) order.push(k);
+  let hidden = [...new Set((Array.isArray(l?.hidden) ? l.hidden : []).filter((k) => Number.isInteger(k) && k >= 0 && k < 4))].sort();
+  if (hidden.length >= 4) hidden = [];
+  return { order, hidden };
+}
+/** The lanes that show, in order. */
+export const shownLanes = (l) => { const x = layout(l); return x.order.filter((k) => !x.hidden.includes(k)); };
+/** True when it is the board as built. */
+export const isDefaultLayout = (l) => { const x = layout(l); return x.hidden.length === 0 && x.order.every((k, i) => k === i); };
+/** Only this lane shows; asked again of the lane already alone, every lane shows again. The order stays. */
+export function focusLane(l, lane) {
+  const x = layout(l), s = shownLanes(x);
+  if (s.length === 1 && s[0] === lane) return { order: x.order, hidden: [] };
+  return { order: x.order, hidden: [0, 1, 2, 3].filter((k) => k !== lane) };
+}
+/** Show or hide a lane (the last one shown stays). */
+export function toggleLane(l, lane) {
+  const x = layout(l);
+  const hidden = x.hidden.includes(lane) ? x.hidden.filter((k) => k !== lane) : [...x.hidden, lane];
+  return layout({ order: x.order, hidden: hidden.length >= 4 ? x.hidden : hidden });
+}
+/** Move a lane `by` places among the shown ones (−1: earlier, to the left or up a row). Hidden lanes keep their places. */
+export function moveLane(l, lane, by) {
+  const x = layout(l), shown = shownLanes(x), at = shown.indexOf(lane), to = at + by;
+  if (at < 0 || to < 0 || to >= shown.length) return x;
+  const order = [...x.order], i = order.indexOf(lane), j = order.indexOf(shown[to]);
+  [order[i], order[j]] = [order[j], order[i]];
+  return { order, hidden: x.hidden };
+}
+/** Swap two lanes' places in the order (a device's gesture: hold, press in one row, then in another). */
+export function swapLanes(l, a, b) {
+  const x = layout(l), order = [...x.order], i = order.indexOf(a), j = order.indexOf(b);
+  if (i < 0 || j < 0) return x;
+  [order[i], order[j]] = [order[j], order[i]];
+  return { order, hidden: x.hidden };
+}
+/** Every lane shown again, the order kept. */
+export const showAll = (l) => ({ order: layout(l).order, hidden: [] });
+
+/**
+ * A device's rows (the Cardenza's three key rows): row i shows order[i], silent and dark when that lane is hidden,
+ * so a focused row stays under the hand that chose it. Only when none of the first `count` lanes shows do the shown
+ * lanes take the rows from the top. -1: a silent row.
+ */
+export function rowsFor(l, count) {
+  const x = layout(l), rows = x.order.slice(0, count).map((k) => (x.hidden.includes(k) ? -1 : k));
+  if (rows.some((k) => k >= 0)) return rows;
+  const s = shownLanes(x);
+  return Array.from({ length: count }, (_, i) => s[i] ?? -1);
+}
+
+/**
+ * The stops a one-lane device steps through (the FM-1's ALGO), in order: the shown lanes, the first one (guides)
+ * giving two stops, guides then every chord tone, as the FM-1 always had. Each stop is "guides", "chord", "penta",
+ * "tensions" or "next".
+ */
+export function stopsFor(l) {
+  return shownLanes(l).flatMap((k) => (k === 0 ? ["guides", "chord"] : [LANES[k]]));
+}
+/** A layout in two small numbers for a device's settings: the order as four 2-bit fields (first lane lowest), the hidden lanes as a 4-bit mask. */
+export const packLayout = (l) => { const x = layout(l); return { order: x.order.reduce((a, k, i) => a | (k << (2 * i)), 0), hidden: x.hidden.reduce((a, k) => a | (1 << k), 0) }; };
+export const unpackLayout = (order, hidden) => layout({ order: [0, 1, 2, 3].map((i) => (order >> (2 * i)) & 3), hidden: [0, 1, 2, 3].filter((k) => (hidden >> k) & 1) });
+
 /** A pad's chord, voiced as 0.2 voices it: the bass two octaves down, the chord tones around C4. */
 export function padNotes(c) {
   return [36 + c.bass, ...bits(c.masks.chord).map((x) => x + 48 + (x < 4 ? 12 : 0))];

@@ -115,3 +115,37 @@ describe("Swoop's MIDI files", () => {
     expect(() => S.markersFromSmf(new Uint8Array([1, 2, 3]))).toThrow(/MIDI/);
   });
 });
+
+describe("Swoop's board layout", () => {
+  it("starts as built: four ribbons in order", () => {
+    expect(S.shownLanes(S.DEFAULT_LAYOUT)).toEqual([0, 1, 2, 3]);
+    expect(S.isDefaultLayout(undefined)).toBe(true);
+    expect(S.layout({ order: [2, 2, 9], hidden: [0, 1, 2, 3] })).toEqual({ order: [2, 0, 1, 3], hidden: [] });
+  });
+  it("focuses on one ribbon, and back", () => {
+    const f = S.focusLane(S.DEFAULT_LAYOUT, 1);
+    expect(S.shownLanes(f)).toEqual([1]);
+    expect(S.shownLanes(S.focusLane(f, 1))).toEqual([0, 1, 2, 3]);
+    expect(S.shownLanes(S.toggleLane(f, 1))).toEqual([1]);           // the last one shown stays
+  });
+  it("reorders among the shown ribbons", () => {
+    let l = S.moveLane(S.DEFAULT_LAYOUT, 2, -1);
+    expect(S.shownLanes(l)).toEqual([0, 2, 1, 3]);
+    l = S.toggleLane(l, 1);
+    expect(S.shownLanes(S.moveLane(l, 3, -1))).toEqual([0, 3, 2]);   // past the hidden one
+    expect(S.moveLane(l, 0, -1)).toEqual(S.layout(l));                // already first
+  });
+  it("gives a device its rows and its stops", () => {
+    expect(S.rowsFor(S.DEFAULT_LAYOUT, 3)).toEqual([0, 1, 2]);
+    expect(S.rowsFor(S.focusLane(S.DEFAULT_LAYOUT, 1), 3)).toEqual([-1, 1, -1]);   // stays under the hand
+    expect(S.rowsFor(S.focusLane(S.DEFAULT_LAYOUT, 3), 3)).toEqual([3, -1, -1]);   // off the rows: takes the top one
+    expect(S.stopsFor(S.DEFAULT_LAYOUT)).toEqual(["guides", "chord", "penta", "tensions", "next"]);
+    expect(S.stopsFor(S.swapLanes(S.toggleLane(S.DEFAULT_LAYOUT, 1), 0, 3))).toEqual(["next", "tensions", "guides", "chord"]);
+  });
+  it("packs into two small numbers for a device's settings", () => {
+    const l = S.toggleLane(S.swapLanes(S.DEFAULT_LAYOUT, 0, 2), 3);
+    const p = S.packLayout(l);
+    expect(S.unpackLayout(p.order, p.hidden)).toEqual(S.layout(l));
+    expect(S.packLayout(S.DEFAULT_LAYOUT)).toEqual({ order: 228, hidden: 0 });
+  });
+});
