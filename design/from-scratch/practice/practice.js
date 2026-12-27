@@ -16,7 +16,7 @@ import { makePreset } from "../../../packages/menagerie/src/preset.js";
 import { getEngine } from "../../../packages/menagerie/src/engines/index.js";
 import { STARTERS, starterLine, answer, placeOf, chordAt, parseChord, chordScale } from "../../../docs/excerpts/practice.mjs";
 import { openVoice, createMpe } from "../shared/audio.js";
-import { createSurface } from "../shared/surface.js";
+import { createRibbons } from "../shared/ribbon.js";
 import { makeSet, pitchWords, PC_NAMES } from "../shared/set.js";
 
 const $ = (id) => document.getElementById(id);
@@ -88,7 +88,7 @@ function drawLane(beat = null) {
   const lo = Math.min(...all, 60) - 2, hi = Math.max(...all, 72) + 2;
   const X = (b) => (b / pl.beats) * w, Y = (p) => h - 16 - ((p - lo) / (hi - lo)) * (h - 24);
   // bars and chords
-  g.font = `600 11px ${css("--es-font-mono")}`;
+  g.font = `500 13px ${css("--es-font-mono")}`;
   for (let b = 0; b <= pl.beats; b += BPB()) { g.strokeStyle = css("--es-border-strong"); g.lineWidth = 1; g.beginPath(); g.moveTo(X(b) + 0.5, 0); g.lineTo(X(b) + 0.5, h); g.stroke(); }
   // which line notes sound where in the cycle
   const shown = mode === "along" ? line.notes.map((n) => ({ ...n })) : line.notes.filter((n) => n.start < 2 * BPB()).map((n) => ({ ...n }));
@@ -235,20 +235,34 @@ $("pr-heard").addEventListener("click", (e) => {
 });
 $("pr-keep-all").onclick = () => frame.confirm(`Kept ${heard.length} notes as a take · in this browser · MIDI with bends (prototype: nothing is saved).`, [{ label: "Open in Take Player", run: () => frame.say("Prototype: the Take Player would open on it.") }]);
 
-// lanes that follow the chord's scale
+// Swoop's four ribbons, following the chords: guide tones, chord tones, the chord's scale, the next chord's tones
 let chordShown = "";
+const stab = [100, 80, 30, 80];
+const setOf = (root, pcs) => makeSet(root, pcs.map((p) => (p - root + 12) % 12));
+function ribbonsFor(span) {
+  const c = parseChord(span?.name) ?? parseChord("C");
+  const i = Math.max(0, line.chords.indexOf(span)), nextSpan = line.chords[(i + 1) % Math.max(1, line.chords.length)];
+  const n = parseChord(nextSpan?.name) ?? c;
+  const third = c.tones.find((t) => [3, 4].includes((t - c.root + 12) % 12)), seventh = c.tones.find((t) => [10, 11, 9].includes((t - c.root + 12) % 12));
+  const guides = [third, seventh].filter((t) => t != null);
+  return [
+    { name: "Guides", tag: c.name, set: setOf(c.root, guides.length ? guides : [c.root]), low: 55, high: 79, stability: stab[0] },
+    { name: "Chord", tag: c.name, set: setOf(c.root, c.tones), low: 55, high: 79, stability: stab[1] },
+    { name: "Scale", tag: c.name, set: setOf(c.root, chordScale(c)), low: 55, high: 79, stability: stab[2] },
+    { name: `→ ${n.name}`, tag: "next", set: setOf(n.root, n.tones), low: 55, high: 79, stability: stab[3] },
+  ];
+}
 function followChord(beat) {
   if (!$("pr-scale").checked || !surface) return;
   const lb = mode === "along" ? beat : beat % (2 * BPB());
-  const c = parseChord(chordAt(line.chords, lb)?.name);
-  if (!c || c.name === chordShown) return;
-  chordShown = c.name;
-  const abs = chordScale(c);
-  surface.update({ set: makeSet(c.root, abs.map((p) => (p - c.root + 12) % 12)) });
+  const span = chordAt(line.chords, lb);
+  if (!span || span.name === chordShown) return;
+  chordShown = span.name;
+  surface.update({ ribbons: ribbonsFor(span) });
 }
 function drawSurface() {
-  const c = parseChord(line.chords[0]?.name), abs = chordScale(c);
-  surface = createSurface($("pr-surface"), { set: makeSet(c.root, abs.map((p) => (p - c.root + 12) % 12)), lanes: 2, low: 60, span: 12, step: 12, snap: "lean", label: "Your part", onNote: handle });
+  chordShown = line.chords[0]?.name ?? "";
+  surface = createRibbons($("pr-surface"), { ribbons: ribbonsFor(line.chords[0]), bend: 1, label: "Your part", onNote: handle, onStability: (k, v) => { stab[k] = v; } });
 }
 
 // ── settings ──────────────────────────────────────────────────────────────
@@ -261,7 +275,7 @@ function setMode(m) {
 }
 document.querySelectorAll("#pr-mode input").forEach((r) => (r.onchange = () => { if (running) stop(); setMode(r.value); frame.say(r.value === "along" ? "Play along: the line loops, and what you play sits beside it." : "Trade phrases: listen for two bars, answer for two, hear the reply."); }));
 $("pr-starter").onchange = () => { if (running) stop(); line = starterLine($("pr-starter").value); drawSurface(); setMode(mode); };
-$("pr-scale").onchange = () => { chordShown = ""; if (!$("pr-scale").checked) drawSurface(); };
+$("pr-scale").onchange = () => { chordShown = ""; if (!$("pr-scale").checked) surface.update({ ribbons: ribbonsFor(line.chords[0]) }); };
 frame.setContinue([
   { label: "Play this line in Menagerie", note: "With your additions, as MIDI", run: () => ({ text: "Prototype: Menagerie would open with this line." }) },
   { label: "Trace a take of it", unavailable: "Trace reads recordings; keep a take first", run: () => {} },
