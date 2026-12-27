@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 // SPDX-License-Identifier: CC0-1.0
 // Swoop's page as a musicker meets it: pads from a chart, a ribbon held with the keyboard (and its MPE), a set
-// changed on the PCS ring, the host's chords leading, the session kept; and Swoop's MPE heard through Menagerie's
-// own player, as the plugin and the worklet play it.
+// changed on the PCS ring, the host's chords leading, the ribbons focused and reordered, the session kept; and
+// Swoop's MPE heard through Menagerie's own player, as the plugin and the worklet play it.
 import { describe, it, expect, beforeAll, beforeEach } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -51,14 +51,15 @@ describe("Swoop's page", () => {
     expect(notes).toEqual(["F", "C", "F", "C"]);
   });
 
-  it("plays a ribbon from the keyboard: MPE out, both sounds set up", async () => {
+  it("plays a ribbon from the keyboard: MPE out, its one sound a synth lead", async () => {
     const r = rig();
     const page = startPage(r.env);
     const surface = document.querySelectorAll(".surface")[0];
     surface.dispatchEvent(new KeyboardEvent("keydown", { key: " ", bubbles: true }));
     await tick(30);
-    expect(r.posted.lead[0].preset.engine).toBe("vector");
-    expect(r.posted.pad[0].preset.engine).toBe("clair");
+    expect(r.posted.lead[0].preset.engine).toBe("subtractive");
+    expect(r.posted.lead[0].preset.soundId).toBe("builtin:subtractive/Hollow lead");
+    expect(r.posted.pad).toEqual([]);                                    // one sound for the ribbons and the pads
     expect(r.sent).toContainEqual([0xb0, 6, 15]);                       // the zone, out to the host
     const on = r.sent.find((b) => (b[0] & 0xf0) === 0x90);
     expect(on[0] & 15).toBeGreaterThanOrEqual(1);
@@ -80,7 +81,23 @@ describe("Swoop's page", () => {
     expect($("article .head").textContent).toContain("PCS 2080");         // G7's guides: F and B
     const ons = r.sent.filter((b) => (b[0] & 0xf0) === 0x90).map((b) => b[1]);
     expect(ons).toContain(43);                                             // the bass, G2
-    expect(r.posted.pad.some((m) => m.midi && (m.midi[0] & 0xf0) === 0x90)).toBe(true);
+    const padOn = r.posted.lead.find((m) => m.midi && (m.midi[0] & 0xf0) === 0x90 && m.midi[1] === 43);
+    expect(padOn).toBeTruthy();                                           // the pad, in the same sound
+  });
+
+  it("keeps the pads home on channels of their own when they don't go out", async () => {
+    const r = rig();
+    const page = startPage(r.env);
+    await page.start();
+    id("midi").click(); id("padMidi").checked = false; id("padMidi").dispatchEvent(new Event("change"));
+    page.select(2);
+    const surface = document.querySelectorAll(".surface")[1];
+    surface.dispatchEvent(new KeyboardEvent("keydown", { key: " ", bubbles: true }));
+    await tick(30);
+    const ons = r.posted.lead.filter((m) => m.midi && (m.midi[0] & 0xf0) === 0x90).map((m) => m.midi[0] & 15);
+    expect(new Set(ons).size).toBe(ons.length);                           // the pad and the ribbon never share a channel
+    expect(r.sent.filter((b) => (b[0] & 0xf0) === 0x90).length).toBe(1);  // only the ribbon goes out
+    page.panic();
   });
 
   it("changes a ribbon's set on the PCS ring, and keeps it with the session", async () => {
@@ -102,19 +119,63 @@ describe("Swoop's page", () => {
     expect(again.state().edits[0].penta).toBe(2193);
   });
 
-  it("follows the host's chords when asked", async () => {
+  it("follows the host's chords from the start, and can stop", async () => {
     const r = rig({ hostChords: true });
     const page = startPage(r.env);
-    page.heard({ mask: (1 << 7) | (1 << 11) | (1 << 2) | (1 << 5), bass: 7 });
-    expect(page.state().live).toBeNull();                                   // not until asked
     expect(id("follow").hidden).toBe(false);
-    id("follow").click();
+    expect(id("follow").getAttribute("aria-pressed")).toBe("true");
     page.heard({ mask: (1 << 7) | (1 << 11) | (1 << 2) | (1 << 5), bass: 7 });
     expect(page.state().live).toBe("G7");
     expect($("nav .host").textContent).toContain("G7");
     expect(document.querySelector(".mtf-status").textContent).toContain("host's track");
     expect(document.querySelector(".mtf-cur-label").textContent).toContain("G7");
     expect(document.querySelectorAll("article .head")[3].textContent).toContain("→ Cmaj7");
+    expect(r.sent.filter((b) => (b[0] & 0xf0) === 0x90)).toEqual([]);        // the held chord isn't played or passed on
+    id("follow").click();
+    expect(page.state().live).toBeNull();
+    page.heard({ mask: (1 << 0) | (1 << 4) | (1 << 7), bass: 0 });
+    expect(page.state().live).toBeNull();
+  });
+
+  it("focuses on one ribbon and reorders them, kept with the session", async () => {
+    const r = rig();
+    const page = startPage(r.env);
+    id("layout").click();
+    expect(id("dialog").open).toBe(true);
+    const rows = () => [...id("lanes").children];
+    expect(rows().map((li) => li.querySelector("label").textContent.trim())).toEqual(["Guides", "Penta", "Tensions", "Next"]);
+    rows()[2].querySelector("button").click();                                // Tensions, earlier
+    expect([...document.querySelectorAll("article:not([hidden]) .head")].map((h) => h.textContent)[1]).toContain("Tensions");
+    rows()[1].querySelectorAll("button")[2].click();                          // only Tensions
+    const shown = [...document.querySelectorAll("#board article")].filter((a) => !a.hidden);
+    expect(shown.length).toBe(1);
+    expect(shown[0].querySelector(".head").textContent).toContain("Tensions");
+    expect(id("board").style.gridTemplateColumns).toContain("repeat(1");
+    expect(id("layout").textContent).toContain("Tensions");
+    await tick(200);
+    expect(r.kept.at(-1).layout).toEqual({ order: [0, 2, 1, 3], hidden: [0, 1, 3] });
+    id("asBuilt").click();
+    expect([...document.querySelectorAll("#board article")].filter((a) => !a.hidden).length).toBe(4);
+    page.restore({ layout: { order: [3, 0, 1, 2], hidden: [1] } });
+    expect([...document.querySelectorAll("#board article")].filter((a) => !a.hidden).map((a) => a.querySelector(".head").textContent.slice(0, 2))).toEqual(["→ ", "Gu", "Te"]);
+  });
+
+  it("reads an older session: its ribbons' level, the lead for its sound", async () => {
+    const { fromSession } = await import("./page.mjs");
+    const s = fromSession({ v: 1, level: { lead: 0.5, pad: 0.2 }, sounds: { lead: "builtin:vector/Breathing reed", pad: "builtin:clair/Air Choir" } });
+    expect(s.level).toBe(0.5);
+    expect(s.sound).toBe("builtin:subtractive/Hollow lead");
+    expect(s.sounds).toBeUndefined();
+    expect(s.follow).toBe(true);
+  });
+
+  it("as Swoop MIDI, shows no sound of its own", () => {
+    const r = rig({ hostChords: true });
+    const page = startPage(r.env);
+    page.midiOnly(true);
+    expect(id("sound").hidden).toBe(true);
+    expect(document.querySelector(".mtf-head h1").textContent).toBe("Swoop MIDI");
+    expect(document.querySelector(".mtf-status").textContent).toContain("No sound of its own");
   });
 
   it("sits in the suite's frame: its name, the chart, where sound goes, a take kept and handed on", async () => {
@@ -168,7 +229,7 @@ describe("Swoop through Menagerie's player", () => {
     await tick(30);
     surface.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
     await tick(120);
-    const preset = presetFor("builtin:vector/Breathing reed");
+    const preset = presetFor("builtin:subtractive/Hollow lead");
     const p = new Player(getEngine(preset.engine), 48000, { play: playFor(preset) });
     p.setParams(preset.params);
     for (const m of r.posted.lead) if (m.midi) p.midi(m.midi);

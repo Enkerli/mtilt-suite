@@ -1,15 +1,15 @@
 // SPDX-License-Identifier: CC0-1.0
 // Swoop's page: four ribbons that follow a chord chart, played with fingers, a pen, a mouse or the keyboard, heard
-// through Menagerie's sounds (one for the ribbons, one for the pads), out as MPE.
+// through one of Menagerie's sounds (a synth lead for now, the same for the ribbons and the pads), out as MPE.
 //
-// startPage(env) runs it. In the browser (app.js) the sounds are two of Menagerie's AudioWorklets, MPE goes out
+// startPage(env) runs it. In the browser (app.js) the sound is one of Menagerie's AudioWorklets, MPE goes out
 // through Web MIDI and a take is a download; in the plugin and the app (plugins/swoop-dpf/page/main.mjs) the same
-// sounds play in C++ through the host, MPE goes out on the plugin's MIDI output, and the host's chords can lead.
+// sound plays in C++ through the host, MPE goes out on the plugin's MIDI output, and the host's chords lead.
 //
 // env: {
-//   connect(part) → Promise<{ post(m) }>   a part's sound ("lead": the ribbons, "pad": the pads), taking the
-//                                           Menagerie worklet's messages ({ preset }, { midi }, { stop })
-//   level(part, v)                          a part's level, 0–1
+//   connect(part) → Promise<{ post(m) }>   the sound (part "lead": one sound for the ribbons and the pads),
+//                                           taking the Menagerie worklet's messages ({ preset }, { midi }, { stop })
+//   level(part, v)                          its level, 0–1
 //   out: "web" | "host"                     where MPE goes: Web MIDI (a port the musicker picks) or the host
 //   send(bytes)                             (out: "host") a message for the plugin's MIDI output
 //   saveBytes(name, bytes)                  save a take
@@ -22,7 +22,8 @@
 // The page sits in the suite's plugin frame (packages/ui/components/plugin-frame.js, docs/UX_MODEL.md): the head
 // names the chart and holds the sound choosers, the status row says where sound and MIDI go and what leads the
 // chords, the foot confirms what happened (a take kept, a chart read), and "Continue with…" hands a take on.
-// Returns { restore(session), heard({ mask, bass }), state() } for the shell, and for tests.
+// Returns { restore(session), heard({ mask, bass }), midiOnly(on), state() } for the shell, and for tests.
+// midiOnly(true): the plugin's MIDI-effect version (Swoop MIDI), which has no sound of its own.
 import * as S from "../../packages/swoop/src/index.js";
 import { detectChordFromPcs } from "@enkerli/theory";
 import { builtinSounds, SOUND_KINDS } from "../../packages/menagerie/src/sounds.js";
@@ -34,15 +35,16 @@ import { offer, receive } from "../../packages/ui/handoff.js";
 
 const $ = (s) => document.querySelector(s), id = (s) => document.getElementById(s);
 
-// Swoop 0.2's three sounds, now three of Menagerie's, then every other sound by kind.
+// Swoop's sound: one synth lead for now (Alex, 2026-12-27: E26), Menagerie's Hollow lead, which plays the ribbons
+// and the pads alike (E27: one sound, lighter on the CPU than two). Every other sound follows, by kind.
 export const SWOOP_SOUNDS = [
-  { label: "Silk reed", id: "builtin:vector/Breathing reed" },
-  { label: "Glass", id: "builtin:additive/Glass bowl" },
-  { label: "Orbit", id: "builtin:clair/Orbit Glass" },
+  { label: "Hollow lead", id: "builtin:subtractive/Hollow lead" },
 ];
+// follow: the host's held chords become the pad (E28), on from the start; a browser has no host, so it changes nothing there.
+// layout: which ribbons show, in what order (packages/swoop's layout; E31), the board as built by default.
 export const DEFAULTS = Object.freeze({
-  v: 1, chart: S.STARTERS.Turnaround, edits: [], stable: [100, 55, 18, 80], full: false, latch: true, glide: 32, bend: 1,
-  level: { lead: 0.7, pad: 0.45 }, sounds: { lead: SWOOP_SOUNDS[0].id, pad: "builtin:clair/Air Choir" }, includePads: true, follow: false,
+  v: 2, chart: S.STARTERS.Turnaround, edits: [], stable: [100, 55, 18, 80], full: false, latch: true, glide: 32, bend: 1,
+  level: 0.7, sound: SWOOP_SOUNDS[0].id, includePads: true, follow: true, layout: S.DEFAULT_LAYOUT,
 });
 // The ribbons' colours: Swoop 0.2's, light (paper and ink) and dark (ink and paper).
 const COLOURS = [["#c7c1ff", "#37286c"], ["#d7f58e", "#254b31"], ["#ffb39a", "#772923"], ["#a8def7", "#164572"]];
@@ -61,15 +63,16 @@ export function startPage(env = {}) {
   id("toSlot").remove();
   const nav = $("nav"), board = id("board"), dialog = id("dialog"), panel = id("panel"), warn = id("warn");
   let s = { ...DEFAULTS, ...(readStore(env.store) ?? {}) };
-  let chords = [], index = 0, sets = [], live = null, ribbons = [], parts = {}, starting = null, held = new Map(), pads = [];
-  let rec = null, take = null, takeSeconds = 0, webOut = null, access = null, setupSent = false, pending = {}, changed = false;
+  s.layout = S.layout(s.layout);
+  let chords = [], index = 0, sets = [], live = null, ribbons = [], sound = null, starting = null, held = new Map(), pads = [];
+  let rec = null, take = null, takeSeconds = 0, webOut = null, access = null, setupSent = false, pending = [], changed = false, midiOnly = false;
 
   // ── Sound and MIDI out ──────────────────────────────────────────────────
-  // One allocator for what goes out (the ribbons, and the pads when they go out too), one for pads kept home.
+  // One allocator, so the ribbons and the pads never share a channel in the one sound. Pads kept home ("pad-home":
+  // when they don't go out) sound here and nowhere else.
   const route = (bytes, tag) => {
-    const part = tag === "pad" || tag === "pad-home" ? "pad" : "lead";
-    if (parts[part]) parts[part].post({ midi: bytes });
-    else (pending[part] ??= []).push(bytes);   // the sound is still starting: it hears these once it has
+    if (sound) sound.post({ midi: bytes });
+    else pending.push(bytes);   // the sound is still starting: it hears these once it has
 
     if (tag === "pad-home") return;
     if (rec) rec.events.push([Math.round(performance.now() - rec.start), bytes]);
@@ -77,26 +80,23 @@ export function startPage(env = {}) {
     else if (webOut) { try { webOut.send(bytes); } catch { webOut = null; status(); } }
   };
   const mpe = new S.MpeOut(route, { glide: () => s.glide });
-  const home = new S.MpeOut(route, { glide: () => s.glide });
 
   function start() {
     if (starting) return starting;
-    // the zone and bend ranges, for both sounds and whatever listens to the output, ahead of any note
-    mpe.setup("lead"); mpe.setup("pad"); home.setup("pad-home"); setupSent = true;
+    // the zone and bend ranges, for the sound and whatever listens to the output, ahead of any note
+    mpe.setup("lead"); setupSent = true;
     starting = (async () => {
-      for (const part of ["lead", "pad"]) {
-        const port = await env.connect(part);
-        port.post({ preset: presetFor(s.sounds[part]) });
-        for (const bytes of pending[part] ?? []) port.post({ midi: bytes });
-        pending[part] = [];
-        parts[part] = port;
-        env.level?.(part, s.level[part]);
-      }
+      const port = await env.connect("lead");
+      port.post({ preset: presetFor(s.sound) });
+      for (const bytes of pending) port.post({ midi: bytes });
+      pending = [];
+      sound = port;
+      env.level?.("lead", s.level);
       status();
     })();
     return starting;
   }
-  const sounding = () => !!parts.lead;
+  const sounding = () => !!sound;
 
   // ── The chart and the pads ──────────────────────────────────────────────
   function loadChart(text, edits = []) {
@@ -131,8 +131,8 @@ export function startPage(env = {}) {
     const c = current();
     if (rec) rec.events.push([Math.round(performance.now() - rec.start), S.marker(c.symbol)]);
     if (live) return; // the host's own track sounds the host's chord
-    const alloc = s.includePads ? mpe : home, tag = s.includePads ? "pad" : "pad-home";
-    pads = S.padNotes(c).map((n) => alloc.voice(n, { velocity: 65, pressure: 48, tag })).filter(Boolean);
+    const tag = s.includePads ? "pad" : "pad-home";
+    pads = S.padNotes(c).map((n) => mpe.voice(n, { velocity: 65, pressure: 48, tag })).filter(Boolean);
   }
   function releasePad() { pads.forEach((v) => v.off()); pads = []; }
 
@@ -170,10 +170,11 @@ export function startPage(env = {}) {
     el.onkeydown = (e) => keyOn(k, e);
     el.onkeyup = (e) => keyOff(k, e);
     el.onblur = () => end("key" + k);
-    return { el, head, notes: [] };
+    return { box: a, el, head, notes: [] };
   });
 
   const noteHeight = (k) => Math.max(22, (s.stable[k] * (ribbons[k].el.clientHeight || 400)) / Math.max(1, ribbons[k].notes.length) / 100);
+  const laneName = (k) => (k === 0 ? (s.full ? "Chord" : "Guides") : LANE_WORDS[k]);
   const laneTitle = (k) => (k === 0 ? (s.full ? "Chord" : "Guides") : k === 3 ? "→ " + nextChord().symbol : LANE_WORDS[k]);
 
   function select(i) {
@@ -300,13 +301,13 @@ export function startPage(env = {}) {
 
   // ── The frame's head and status row: what is open, where sound and MIDI go, what leads the chords ──────
   function status(note) {
-    const name = (part) => builtinSounds().find((x) => x.id === s.sounds[part])?.name ?? "";
+    const name = builtinSounds().find((x) => x.id === s.sound)?.name ?? "";
     const host = env.out === "host";
     const mpeOut = host ? "MPE on the host's MIDI output" : webOut ? `MPE to ${webOut.name}` : null;
     frame.setCurrent({ label: live ? `${live.symbol} (from the host)` : S.chartText(chords), detail: live ? "" : `pad ${index + 1} of ${chords.length}`, changed });
     frame.setStatus({
-      input: { text: live ? `Your fingers and keys · chords from the host's track (${live.symbol})` : s.follow ? "Your fingers and keys · waiting for the host's chords" : "Your fingers and keys · chords from the chart", on: held.size > 0 },
-      output: { text: `${host ? "Host 1–2" : "This browser's audio"}: ${name("lead")} on the ribbons, ${name("pad")} on the pads${sounding() ? "" : " (touch to start)"}${mpeOut ? " · " + mpeOut + (s.includePads ? ", pads too" : "") : ""}`, open: () => id("midi").click() },
+      input: { text: live ? `Your fingers and keys · chords from the host's track (${live.symbol})` : env.hostChords && s.follow ? "Your fingers and keys · the chart until the host's track holds a chord" : "Your fingers and keys · chords from the chart", on: held.size > 0 },
+      output: { text: midiOnly ? `No sound of its own · ${mpeOut}${s.includePads ? ", pads too" : ""}` : `${host ? "Host 1–2" : "This browser's audio"}: ${name} on the ribbons and the pads${sounding() ? "" : " (touch to start)"}${mpeOut ? " · " + mpeOut + (s.includePads ? ", pads too" : "") : ""}`, open: () => id("midi").click() },
       clock: "Free: Swoop follows your hands, not a tempo",
     });
     const f = id("follow");
@@ -316,7 +317,7 @@ export function startPage(env = {}) {
     if (note) frame.say(note);
     takeEntries();
   }
-  id("follow").onclick = () => { s.follow = !s.follow; if (!s.follow && live) { live = null; select(index); } save(); status(s.follow ? "Swoop now follows the chords held on its MIDI input. Your pads come back when you turn this off." : "Swoop follows its own chart again."); };
+  id("follow").onclick = () => { s.follow = !s.follow; if (!s.follow && live) { live = null; select(index); } save(); status(s.follow ? "Swoop now follows the chords held on its MIDI input: they become the pad and aren't passed on. Your pads come back when you turn this off." : "Swoop follows its own chart again."); };
 
   // Continue with…: a take is MPE with its chords as markers, which Practice and Menagerie read.
   function takeEntries() {
@@ -356,9 +357,9 @@ export function startPage(env = {}) {
   };
 
   // ── Settings ────────────────────────────────────────────────────────────
-  const fillSounds = (sel, part) => {
+  const fillSounds = (sel) => {
     sel.replaceChildren();
-    const g0 = document.createElement("optgroup"); g0.label = "Swoop's";
+    const g0 = document.createElement("optgroup"); g0.label = "Swoop's lead";
     for (const x of SWOOP_SOUNDS) g0.append(new Option(x.label, x.id));
     sel.append(g0);
     const all = builtinSounds();
@@ -369,15 +370,12 @@ export function startPage(env = {}) {
       for (const x of list) g.append(new Option(x.name, x.id));
       sel.append(g);
     }
-    sel.value = s.sounds[part];
-    sel.onchange = () => { s.sounds[part] = sel.value; save(); if (parts[part]) parts[part].post({ preset: presetFor(sel.value) }); status(); };
+    sel.value = s.sound;
+    sel.onchange = () => { s.sound = sel.value; save(); if (sound) sound.post({ preset: presetFor(sel.value) }); status(); };
   };
-  fillSounds(id("leadSound"), "lead"); fillSounds(id("padSound"), "pad");
-  for (const part of ["lead", "pad"]) {
-    const r = id(part + "Level");
-    r.value = Math.round(s.level[part] * 100);
-    r.oninput = () => { s.level[part] = r.value / 100; env.level?.(part, s.level[part]); save(); };
-  }
+  fillSounds(id("sound"));
+  id("level").value = Math.round(s.level * 100);
+  id("level").oninput = (e) => { s.level = e.target.value / 100; env.level?.("lead", s.level); save(); };
   id("lag").value = s.glide; id("lag").oninput = (e) => { s.glide = +e.target.value; save(); };
   id("bend").value = String(s.bend); id("bend").onchange = (e) => { s.bend = +e.target.value; save(); };
   const latchShow = () => { id("latch").setAttribute("aria-pressed", String(s.latch)); id("latch").classList.toggle("on", s.latch); };
@@ -385,7 +383,7 @@ export function startPage(env = {}) {
   id("latch").onclick = () => { s.latch = !s.latch; latchShow(); if (!s.latch) releasePad(); save(); };
   const modeShow = () => { id("mode").textContent = s.full ? "First ribbon: every chord tone" : "First ribbon: guides"; id("mode").setAttribute("aria-pressed", String(s.full)); };
   modeShow();
-  id("mode").onclick = () => { s.full = !s.full; modeShow(); save(); select(index); };
+  id("mode").onclick = () => { s.full = !s.full; modeShow(); save(); select(index); arrange(); };
   id("stop").onclick = panic;
   window.addEventListener("blur", panic);
   document.addEventListener("visibilitychange", () => { if (document.hidden) panic(); });
@@ -413,7 +411,7 @@ export function startPage(env = {}) {
     id("hear").onclick = async () => {
       await start();
       const notes = S.laneNotes(m).reverse();
-      notes.forEach((n, i) => setTimeout(() => { const v = home.voice(n, { velocity: 80, tag: "pad-home" }); setTimeout(() => v?.off(), 260); }, i * 280));
+      notes.forEach((n, i) => setTimeout(() => { const v = mpe.voice(n, { velocity: 80, tag: "pad-home" }); setTimeout(() => v?.off(), 260); }, i * 280));
     };
     const apply = (val) => {
       if (live) { if (val == null) delete live.edits[key]; else live.edits[key] = val; }
@@ -425,6 +423,53 @@ export function startPage(env = {}) {
     id("apply").onclick = () => apply(m);
     draw();
   }
+
+  // ── The board's layout: which ribbons show, in what order (packages/swoop's layout, kept with the session) ──
+  function arrange() {
+    s.layout = S.layout(s.layout);
+    const shown = S.shownLanes(s.layout);
+    for (const k of s.layout.order) {
+      const r = ribbons[k];
+      board.append(r.box);   // the order on screen is the order for Tab too
+      r.box.hidden = !shown.includes(k);
+      if (r.box.hidden) for (const [key, v] of held) if (v.k === k) end(key);
+    }
+    board.style.gridTemplateColumns = `repeat(${shown.length}, minmax(0, 1fr))`;
+    const b = id("layout");
+    b.textContent = S.isDefaultLayout(s.layout) ? "Ribbons…" : `Ribbons: ${shown.map(laneName).join(", ")}…`;
+  }
+  function setLayout(l, note) {
+    s.layout = S.layout(l); arrange(); save(); drawLayout();
+    if (note) frame.say(note);
+  }
+  function drawLayout() {
+    const list = id("lanes");
+    if (!list || !dialog.open) return;
+    const shown = S.shownLanes(s.layout);
+    list.replaceChildren();
+    s.layout.order.forEach((k) => {
+      const li = document.createElement("li"), on = shown.includes(k), at = shown.indexOf(k), name = laneName(k);
+      const box = document.createElement("label");
+      box.innerHTML = `<input type="checkbox" style="width:auto;min-height:0"> ${name}`;
+      const cb = box.querySelector("input");
+      cb.checked = on; cb.disabled = on && shown.length === 1;
+      cb.onchange = () => setLayout(S.toggleLane(s.layout, k), `${name} ${cb.checked ? "shown" : "hidden"}`);
+      const btn = (label, aria, fn, off) => { const b = document.createElement("button"); b.type = "button"; b.textContent = label; b.setAttribute("aria-label", aria); b.disabled = off; b.onclick = fn; return b; };
+      li.append(box,
+        btn("Earlier", `Move ${name} earlier`, () => setLayout(S.moveLane(s.layout, k, -1), `${name} moved earlier`), !on || at === 0),
+        btn("Later", `Move ${name} later`, () => setLayout(S.moveLane(s.layout, k, 1), `${name} moved later`), !on || at === shown.length - 1),
+        btn(shown.length === 1 && on ? "Show all" : "Only this one", shown.length === 1 && on ? "Show every ribbon" : `Show only ${name}`, () => setLayout(S.focusLane(s.layout, k), shown.length === 1 && on ? "Every ribbon shown" : `Only ${name} shown`), false));
+      list.append(li);
+    });
+  }
+  id("layout").onclick = () => {
+    show("Ribbons", `<p>Show the ribbons you play, in the order that suits your gestures: which one sits under which finger, which one a slide crosses into. Hidden ribbons stay set; they come back as they were.</p>
+      <ol id="lanes" class="lanes"></ol>
+      <p><button type="button" id="asBuilt">All four, as built</button></p>
+      <p class="hint">Kept with the session. The Cardenza and the FM-1 have the same choice on their own keys (docs/SWOOP.md).</p>`);
+    id("asBuilt").onclick = () => setLayout(S.DEFAULT_LAYOUT, "All four ribbons, as built");
+    drawLayout();
+  };
 
   id("chart").onclick = () => {
     show("Changes", `<p>Write chord symbols, or open a MIDI file with chord markers (from ProgGenie or GloriArp). Each chord becomes a pad.</p>
@@ -452,7 +497,9 @@ export function startPage(env = {}) {
   id("midi").onclick = () => {
     const host = env.out === "host";
     show("MPE out", `${host
-      ? "<p>Swoop sends MPE on its MIDI output: route the track's MIDI to another instrument (Vane, Menagerie, any MPE synth) to play it there. Its own sounds keep playing; turn their levels down for silent control.</p>"
+      ? (midiOnly
+        ? "<p>Swoop MIDI sends MPE on its MIDI output and has no sound of its own: put an instrument after it (Vane, Menagerie, any MPE synth), or route the track's MIDI to one.</p>"
+        : "<p>Swoop sends MPE on its MIDI output: route the track's MIDI to another instrument (Vane, Menagerie, any MPE synth) to play it there. Its own sound keeps playing; turn its level down for silent control, or use Swoop MIDI, the MIDI-effect version.</p>")
       : `<p id="mstatus"></p><button type="button" id="connect">Use Web MIDI</button> <select id="ports" aria-label="MIDI output"></select>`}
       <p><label><input type="checkbox" id="padMidi" style="width:auto;min-height:0"> Send the pads too, and keep them in takes</label></p>
       <p class="hint">MPE's lower zone: master channel 1, a note on each of channels 2 to 16, bends of ±48 semitones. Each finger sends its own bend, brightness (CC74) and pressure: sideways motion brightens, a pen's pressure presses, a finger presses harder the further it bends. Fifteen fingers at most, pads included when they go out.</p>
@@ -482,8 +529,9 @@ export function startPage(env = {}) {
     <p><b>Sideways motion</b> bends from where you touched, by one or two semitones, and brightens. Choose "tone only" to brighten without bending. A pen's pressure presses.</p>
     <p><b>With the keyboard:</b> Tab to a ribbon, hold Space (or Enter) to sound its middle target, Up and Down glide to the next target, Left and Right bend, Escape lets go. Number keys 1 to 9 pick pads.</p>
     <p><b>Change a ribbon's set</b> with its heading: the suite's PCS ring, and the set's number (C = 1 … B = 2048).</p>
+    <p><b>Ribbons…</b> shows only the ribbons you play (one, to focus on it) and puts them in the order that suits your gestures.</p>
     <p><b>Latch</b> keeps a pad sounding until the next one or Stop; turn it off for chords that last while you hold. Stop also lets every finger go.</p>
-    <p class="hint">Swoop ${S.VERSION} · the suite's chord dictionary and PCS ring · Menagerie's sounds · MPE out. 12 equal steps for now.</p>`);
+    <p class="hint">Swoop ${S.VERSION} · the suite's chord dictionary and PCS ring · Menagerie's Hollow lead · MPE out. 12 equal steps for now.</p>`);
 
   // ── The session ──────────────────────────────────────────────────────────
   function snapshot() { return { ...s, chart: S.chartText(chords), edits: chords.map((c) => ({ ...c.edits })) }; }
@@ -498,9 +546,10 @@ export function startPage(env = {}) {
   }
   function restore(session) {
     if (!session || typeof session !== "object") return;
-    s = { ...DEFAULTS, ...session, level: { ...DEFAULTS.level, ...(session.level ?? {}) }, sounds: { ...DEFAULTS.sounds, ...(session.sounds ?? {}) } };
-    for (const part of ["lead", "pad"]) { id(part + "Sound").value = s.sounds[part]; id(part + "Level").value = Math.round(s.level[part] * 100); if (parts[part]) { parts[part].post({ preset: presetFor(s.sounds[part]) }); env.level?.(part, s.level[part]); } }
-    id("lag").value = s.glide; id("bend").value = String(s.bend); latchShow(); modeShow();
+    s = fromSession(session);
+    id("sound").value = s.sound; id("level").value = Math.round(s.level * 100);
+    if (sound) { sound.post({ preset: presetFor(s.sound) }); env.level?.("lead", s.level); }
+    id("lag").value = s.glide; id("bend").value = String(s.bend); latchShow(); modeShow(); arrange();
     ribbons.forEach((r, k) => { const inp = r.el.parentElement.querySelector(".stab input"); inp.value = s.stable[k]; inp.nextElementSibling.textContent = s.stable[k] + "%"; });
     try { loadChart(s.chart, s.edits); } catch { loadChart(DEFAULTS.chart); }
   }
@@ -529,15 +578,38 @@ export function startPage(env = {}) {
     } catch (err) { frame.arrival(`From ${got.fromName}: ${got.name}. Swoop couldn't read it (${err.message}); nothing changed here.`); }
   }
 
+  /** The plugin's MIDI-effect version: no sound of its own, so no sound to choose or level to set. */
+  function setMidiOnly(on) {
+    midiOnly = !!on;
+    id("sound").hidden = midiOnly;
+    id("level").closest("label").hidden = midiOnly;
+    const nm = document.querySelector(".mtf-head .nm");
+    if (nm) nm.textContent = midiOnly ? "Swoop MIDI" : "Swoop";
+    status();
+  }
+
   // phones and tablets: sound starts on the first touch
   window.addEventListener("touchstart", () => start(), { passive: true, once: true });
+  arrange();
   try { loadChart(s.chart, s.edits); } catch { loadChart(DEFAULTS.chart); }
   arrive();
-  return { frame, restore, heard, state: () => ({ ...snapshot(), index, live: live?.symbol ?? null, held: held.size, sounding: sounding(), setupSent }), start, select: (i) => { live = null; select(i); soundPad(); }, panic };
+  return { frame, restore, heard, midiOnly: setMidiOnly, state: () => ({ ...snapshot(), index, live: live?.symbol ?? null, held: held.size, sounding: sounding(), setupSent, midiOnly }), start, select: (i) => { live = null; select(i); soundPad(); }, panic };
+}
+
+/**
+ * A kept session as this version reads it. Sessions from before 0.3.0's single sound (v 1: two sounds, two levels)
+ * keep their ribbons' level; their sounds give way to the lead.
+ */
+export function fromSession(session) {
+  const o = session && typeof session === "object" ? session : {};
+  const level = typeof o.level === "number" ? o.level : typeof o.level?.lead === "number" ? o.level.lead : DEFAULTS.level;
+  const out = { ...DEFAULTS, ...o, v: DEFAULTS.v, level: Math.max(0, Math.min(1, level)), sound: typeof o.sound === "string" ? o.sound : DEFAULTS.sound, layout: S.layout(o.layout) };
+  delete out.sounds;
+  return out;
 }
 
 function readStore(store) {
-  try { const t = store?.getItem("swoop.session"); return t ? JSON.parse(t) : null; } catch { return null; }
+  try { const t = store?.getItem("swoop.session"); return t ? fromSession(JSON.parse(t)) : null; } catch { return null; }
 }
 function openFileHere() {
   const input = document.getElementById("file");

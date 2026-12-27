@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 // SPDX-License-Identifier: CC0-1.0
 // The built page (WebUI/index.html) as the plugin runs it: it asks for its session, plays through the shell's
-// messages, sends MPE out, follows the host's chords when asked, and keeps its session.
+// messages in its one sound, sends MPE out, follows the host's chords from the start, keeps its session, and shows
+// no sound of its own as Swoop MIDI.
 import { describe, it, expect, beforeAll } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -33,26 +34,35 @@ describe("Swoop's page in the plugin", () => {
     expect(posted.map((m) => m.id)).toContain("swoopHello");
     expect(d.querySelector("#follow").hidden).toBe(false);
   });
-  it("plays a ribbon: both sounds loaded, MPE to the sound and out", async () => {
+  it("plays a ribbon: its one sound loaded, MPE to the sound and out", async () => {
     const d = dom.window.document;
     const s = d.querySelectorAll(".surface")[0];
     s.dispatchEvent(new dom.window.KeyboardEvent("keydown", { key: " ", bubbles: true }));
     await tick(40);
     s.dispatchEvent(new dom.window.KeyboardEvent("keyup", { key: " ", bubbles: true }));
     const sounds = posted.filter((m) => m.id === "swoopSound");
-    expect(sounds.some((m) => m.payload.part === "lead" && m.payload.id === "menageriePreset")).toBe(true);
-    expect(sounds.some((m) => m.payload.part === "pad" && m.payload.id === "menageriePreset")).toBe(true);
+    const presets = sounds.filter((m) => m.payload.id === "menageriePreset");
+    expect(presets.length).toBe(1);
+    expect(presets[0].payload.payload.preset.engine).toBe("subtractive");
     expect(sounds.some((m) => m.payload.id === "menagerieMidi" && (m.payload.payload.bytes[0] & 0xf0) === 0x90)).toBe(true);
     expect(posted.some((m) => m.id === "swoopOut" && (m.payload.bytes[0] & 0xf0) === 0x90)).toBe(true);
   });
   it("comes back with the host's session, and follows the host's chords", async () => {
     const w = dom.window;
-    w.__ENKERLI__.receive("swoopSession", { session: { chart: "Fm9 | B♭13 | Emaj9 | A13", follow: true } });
+    w.__ENKERLI__.receive("swoopSession", { session: { chart: "Fm9 | B♭13 | Emaj9 | A13" } });
     await tick();
     expect([...w.document.querySelectorAll("nav button")].length).toBe(4);
     w.__ENKERLI__.receive("swoopHeard", { mask: (1 << 7) | (1 << 11) | (1 << 2) | (1 << 5), bass: 7 });
     expect(w.document.querySelector("nav .host").textContent).toContain("G7");
     await tick(250);
     expect(posted.some((m) => m.id === "swoopKeep" && m.payload.session.chart.startsWith("Fm9"))).toBe(true);
+  });
+  it("as Swoop MIDI, shows no sound of its own", async () => {
+    const w = dom.window;
+    w.__ENKERLI__.receive("swoopSession", { midiOnly: true, session: null });
+    await tick();
+    expect(w.document.querySelector(".mtf-head h1").textContent).toBe("Swoop MIDI");
+    expect(w.document.querySelector("#sound").hidden).toBe(true);
+    expect(w.document.querySelector(".mtf-status").textContent).toContain("No sound of its own");
   });
 });

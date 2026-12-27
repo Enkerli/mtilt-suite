@@ -7,7 +7,7 @@
 <!--
   Swoop: play between pitches on ribbons that follow a chord chart. This page runs in a browser (app.js: Menagerie's
   sounds in an AudioWorklet, Web MIDI out, MIDI files) and, built into one file, in the plugin and the app
-  (plugins/swoop-dpf/WebUI/build.mjs: the same sounds in C++, MPE out to the host, the host's chords in). The model is
+  (plugins/swoop-dpf/WebUI/build.mjs: the same sound in C++, MPE out to the host, the host's chords in). The model is
   packages/swoop; the chords are the suite's dictionary (@enkerli/theory); a ribbon's set is edited on the suite's PCS
   ring. Dedicated to the public domain (CC0 1.0), like the rest of the MTILT Suite.
 -->
@@ -57,6 +57,7 @@ dialog textarea{width:100%;border-radius:12px;border:1px solid var(--es-border-s
 dialog p{margin:.6em 0}
 .ring-row{display:flex;flex-wrap:wrap;gap:14px;align-items:center}
 .hint{font-size:13px;color:var(--es-fg-muted)}
+.lanes{padding-left:1.4em}.lanes li{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:4px 0}.lanes label{flex:1;min-width:9em;display:flex;align-items:center;gap:6px}
 #warn{color:var(--es-danger,#b3403a);font-weight:600}
 @media(max-width:960px){article>button.head{flex-direction:column;justify-content:center;gap:2px;font-size:14px}.note{width:68%;font-size:16px}}
 @media(max-width:680px){section#board{gap:5px}article{border-radius:13px}.note{width:84%;font-size:14px;gap:3px}.note small{font-size:10px}.swoop button,.swoop select{padding:0 9px;font-size:13px}.controls label{gap:4px}.swoop{min-height:720px}}
@@ -66,8 +67,7 @@ dialog p{margin:.6em 0}
 <div class="swoop" id="swoop">
   <div id="toSlot">
     <button id="chart" type="button" aria-haspopup="dialog">Changes…</button>
-    <select id="leadSound" aria-label="Ribbon sound"></select>
-    <select id="padSound" aria-label="Pad sound"></select>
+    <select id="sound" aria-label="Sound, for the ribbons and the pads"></select>
   </div>
   <div class="tools">
     <button id="record" type="button" aria-pressed="false">● Record a take</button>
@@ -85,8 +85,8 @@ dialog p{margin:.6em 0}
     <button id="mode" type="button" aria-pressed="false">First ribbon: guides</button>
     <label>Glide <input type="range" id="lag" min="4" max="180" value="32" aria-label="Glide, milliseconds per time constant"></label>
     <label>Side motion <select id="bend" aria-label="Side motion"><option value="1">bends ± 1 semitone</option><option value="2">bends ± 2 semitones</option><option value="0">tone only</option></select></label>
-    <label>Ribbons <input type="range" id="leadLevel" value="70" aria-label="Ribbon level"></label>
-    <label>Pads <input type="range" id="padLevel" value="45" aria-label="Pad level"></label>
+    <label>Level <input type="range" id="level" value="70" aria-label="Level"></label>
+    <button id="layout" type="button" aria-haspopup="dialog">Ribbons…</button>
   </div>
 </div>
 <dialog id="dialog"><div class="row"><h2></h2><button type="button" id="close">Close</button></div><div id="panel"></div><div id="warn" role="alert"></div></dialog>

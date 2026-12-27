@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: CC0-1.0
 // Swoop inside the plugin and the app (plugins/swoop-dpf). The page is the browser's (apps/swoop/page.mjs); this
-// file gives it the shell: its two sounds play in C++ (Menagerie's engines, core/SwoopCore.hpp) through the host or
+// file gives it the shell: its sound plays in C++ (Menagerie's engines, core/SwoopCore.hpp) through the host or
 // the app's audio device, its MPE goes out on the plugin's MIDI output, the chords held on the plugin's MIDI input
-// can lead, takes are saved through the shell's dialog, and the session comes back with the host's project.
+// lead, takes are saved through the shell's dialog, and the session comes back with the host's project. Swoop MIDI,
+// the MIDI-effect version, says so in its answer to swoopHello (midiOnly): the page then shows no sound of its own.
 import { startPage } from "../../../apps/swoop/page.mjs";
 import { createShell, soundMessages, outMessage, b64ToBytes, bytesToB64 } from "./shell.mjs";
 
@@ -34,5 +35,5 @@ window.__SWOOP_PAGE__ = page;
 // the chords held on the plugin's MIDI input
 shell.on("swoopHeard", (p) => page.heard({ mask: p.mask | 0, bass: p.bass | 0 }));
 // what the host kept with its project
-shell.on("swoopSession", (p) => { if (p.session) page.restore(p.session); });
+shell.on("swoopSession", (p) => { if (p.midiOnly) page.midiOnly(true); if (p.session) page.restore(p.session); });
 shell.send("swoopHello");

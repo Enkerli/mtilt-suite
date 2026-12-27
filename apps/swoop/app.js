@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: CC0-1.0
-// Swoop in a browser: the page (page.mjs) with Menagerie's sounds in two AudioWorklets (apps/menagerie/worklet.js,
+// Swoop in a browser: the page (page.mjs) with Menagerie's sound in one AudioWorklet (apps/menagerie/worklet.js,
 // the same engines the plugin plays in C++), Web MIDI out, takes as downloads and the session in this browser.
 // Run from the built page (node apps/swoop/build.mjs, then dist/index.html), which carries the worklet inside it.
 import { startPage } from "./page.mjs";
