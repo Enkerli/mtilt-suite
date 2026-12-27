@@ -4,7 +4,7 @@ Death dates for the composers PDMX names that composers.py's list doesn't know, 
 of PDMX's public-domain scores can go into the open model under the same rule: the composer died in 1950 or
 earlier.
 
-    python tools/scores/deaths.py build/pdmx [out=build/scores/deaths.json] [min=2] [batch=40]
+    python tools/scores/deaths.py build/pdmx [out=build/scores/deaths.json] [min=2] [batch=150]
 
 Reads PDMX.csv, takes the scores extract.py would leave out for "no listed composer" (no licence conflict,
 not a duplicate arrangement), counts their composer names, and looks up every
@@ -15,6 +15,11 @@ deaths= option, and says how many scores the names it found would add. Every nam
 not, so that extract.py's originals=1 never takes a known musician's name on an "original" for the uploader's.
 
 Only the composer names are sent to Wikidata's public query service; nothing else leaves this computer.
+
+The service may slow everyone down (HTTP 429, for instance one query a minute during an outage): the lookup then
+waits as long as it is told and goes on. What it has found is saved after every batch, in deaths.json and in
+deaths-progress.json beside it, so stopping and running it again picks up where it was. extract.py can use
+deaths.json at any point, with whatever it holds so far.
 """
 from __future__ import annotations
 
@@ -23,6 +28,7 @@ import json
 import ssl
 import sys
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 from collections import Counter
@@ -87,9 +93,11 @@ def query(labels: list[str]) -> list[dict]:
   ?p rdfs:label ?name ; wdt:P31 wd:Q5 ; wdt:P106 ?occ .
   OPTIONAL {{ ?p wdt:P570 ?death }}
 }}"""
-    url = ENDPOINT + "?" + urllib.parse.urlencode({"query": sparql, "format": "json"})
-    req = urllib.request.Request(url, headers={"User-Agent": AGENT, "Accept": "application/sparql-results+json"})
-    with urllib.request.urlopen(req, timeout=60, context=CONTEXT) as r:
+    # POST, so a batch of many names fits.
+    body = urllib.parse.urlencode({"query": sparql, "format": "json"}).encode()
+    req = urllib.request.Request(ENDPOINT, data=body, headers={
+        "User-Agent": AGENT, "Accept": "application/sparql-results+json", "Content-Type": "application/x-www-form-urlencoded"})
+    with urllib.request.urlopen(req, timeout=120, context=CONTEXT) as r:
         data = json.load(r)
     out = []
     for b in data["results"]["bindings"]:
@@ -115,49 +123,87 @@ def decide(rows: list[dict]) -> dict[str, dict]:
     return out
 
 
+def write_table(out: Path, rows: list[dict]) -> dict:
+    """deaths.json from every answer so far: each name found, kept (died by 1950) or not."""
+    found = decide(rows)
+    table = {normalize(label).strip(): {"name": label, **d} for label, d in found.items()}
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(table, ensure_ascii=False, indent=1) + "\n")
+    return found
+
+
 def main() -> None:
     args = [a for a in sys.argv[1:] if "=" not in a]
     kv = dict(a.split("=", 1) for a in sys.argv[1:] if "=" in a)
     root = Path(args[0] if args else "build/pdmx")
     out = Path(kv.get("out", "build/scores/deaths.json"))
-    least, batch = int(kv.get("min", 2)), int(kv.get("batch", 40))
+    least, batch = int(kv.get("min", 2)), int(kv.get("batch", 150))
     table = root / "PDMX.csv"
     if not table.exists():
         sys.exit(f"{table} isn't there: download PDMX.csv first (README.md).")
     names = candidates(table)
     asked = [n for n, c in names.most_common() if c >= least]
     print(f"{sum(names.values())} scores name a composer the list doesn't know ({len(names)} names); looking up the {len(asked)} named on {least} or more.")
-    rows: list[dict] = []
+    progress = out.with_name("deaths-progress.json")
+    saved = json.loads(progress.read_text()) if progress.exists() else {"asked": [], "rows": []}
+    done = set(saved["asked"])
+    rows: list[dict] = saved["rows"]
+    todo = [n for n in asked if n not in done]
+    if done:
+        print(f"Picking up where it was: {len(done)} names already asked, {len(todo)} to go.")
     answered = failed = 0
-    for i in range(0, len(asked), batch):
-        part = asked[i:i + batch]
-        for attempt in range(3):
+    pace = 1  # seconds between batches; a minute once the service has asked to slow down
+    batches = (len(todo) + batch - 1) // batch
+    for i in range(0, len(todo), batch):
+        part = todo[i:i + batch]
+        tries, ok = 0, False
+        while True:
             try:
                 rows += query(part)
                 answered += 1
+                ok = True
+                break
+            except urllib.error.HTTPError as e:
+                if e.code in (429, 503) and tries < 30:
+                    wait = int(e.headers.get("Retry-After", "") or 0) if str(e.headers.get("Retry-After", "")).isdigit() else 0
+                    wait = max(wait, 61)
+                    pace = 61
+                    print(f"  Wikidata asks to slow down ({e.code}); waiting {wait} s.", flush=True)
+                    time.sleep(wait)
+                    tries += 1
+                    continue
+                failed += 1
+                print(f"  batch failed: {e}")
                 break
             except Exception as e:  # noqa: BLE001
                 if "CERTIFICATE_VERIFY_FAILED" in str(e):
                     sys.exit(CERT_HELP)
-                if attempt == 2:
-                    failed += 1
-                    print(f"  batch {i // batch + 1} failed: {e}")
-                    # Nothing has worked yet: stop rather than ask thousands of names into the void.
-                    if not answered and failed >= 2:
-                        sys.exit("The first batches all failed, so the lookup stopped. Check the connection to "
-                                 "query.wikidata.org and run deaths.py again.")
-                else:
-                    time.sleep(5 * (attempt + 1))
-        print(f"  {min(i + batch, len(asked))}/{len(asked)} names asked", flush=True)
-        time.sleep(1)
-    if not answered:
+                if tries < 2:
+                    tries += 1
+                    time.sleep(10 * tries)
+                    continue
+                failed += 1
+                print(f"  batch failed: {e}")
+                break
+        if not answered and failed >= 2:
+            sys.exit("The first batches all failed, so the lookup stopped. Check the connection to "
+                     "query.wikidata.org and run deaths.py again.")
+        if not ok:
+            continue
+        # Save as it goes: a rerun skips what was asked, and extract.py can use what is found so far.
+        done.update(part)
+        progress.parent.mkdir(parents=True, exist_ok=True)
+        progress.write_text(json.dumps({"asked": sorted(done), "rows": rows}, ensure_ascii=False) + "\n")
+        write_table(out, rows)
+        print(f"  batch {i // batch + 1} of {batches}: {len(done)}/{len(asked)} names asked", flush=True)
+        if i + batch < len(todo):
+            time.sleep(pace)
+    if not rows and not answered:
         sys.exit("No batch was answered, so deaths.json was left as it was. Check the connection to query.wikidata.org.")
     if failed:
-        print(f"{failed} of {answered + failed} batches failed; their names stay out. Running it again asks them all again.")
-    found = decide(rows)
+        print(f"{failed} batches failed; their names were not marked as asked, so running it again asks them.")
+    found = write_table(out, rows)
     table_out = {normalize(label).strip(): {"name": label, **d} for label, d in found.items()}
-    out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(json.dumps(table_out, ensure_ascii=False, indent=1) + "\n")
     adds = sum(names[l] for l, d in found.items() if d["died"])
     later = sum(1 for d in found.values() if d["latest"] and d["latest"] > CUTOFF)
     undated = sum(1 for d in found.values() if d["undated"])

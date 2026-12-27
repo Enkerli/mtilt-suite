@@ -36,6 +36,10 @@ build/lines-venv/bin/python tools/scores/extract.py build/pdmx originals=1 death
 build/lines-venv/bin/python tools/scores/train.py open=1 name="Scores, open (PDMX widened, Lieder, Mutopia)"
 ```
 
+`deaths.py` sends 150 names a query. When Wikidata slows everyone down (one query a minute during its outage
+on Dec 27), the 2,752 names take about 20 minutes; it waits by itself, saves after every batch, and a rerun picks
+up where it stopped. `extract.py … originals=1` works without `deaths=`, or with whatever `deaths.json` holds so far.
+
 Scores marked with the Public Domain Mark and naming no known composer stay out: that is where arrangements of
 songs still under copyright gather.
 
