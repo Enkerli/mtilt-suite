@@ -279,10 +279,11 @@ function drawSurface() {
   } else if (mode === "pads") {
     const roles = new Map(set.pcs.map((pc) => [pc, pc === set.tonic ? "chord" : "scale"]));
     let lastPointer = 0;
-    // Pads fill the well: as many columns as fit at about 72 px a step (64 on a phone), never fewer than four,
-    // so each pad is about 50 px or more across (an out-of-set pad 44 or so) and grows with the well.
+    // Pads fill the well: as many columns as fit at about 72 px a step (64 on a phone), never fewer than three,
+    // so each pad is 55 px or more across and grows with the well.
     const wide = host.clientWidth || Math.min(innerWidth - 60, 900);
-    const cols = Math.max(4, Math.min(12, Math.round(wide / (wide < 600 ? 64 : 76)) - 1));
+    // ...and no pad under 55 px, so a pad outside the set (drawn at 80 %) keeps 44 px.
+    const cols = Math.max(3, Math.min(12, Math.round(wide / (wide < 600 ? 64 : 76)) - 1, Math.floor((0.95 * wide) / 55 - 1.2)));
     const rows = 5;
     createPitchGrid(host, { layout: "hex", rows, cols, baseMidi: 48, rowStep: 5, colStep: 2, roles, cellSize: 64,
       onTap: (cell) => { if (performance.now() - lastPointer < 400) return; handle({ type: "on", id: "pad-key", pitch: cell.midi, press: 0.6, timbre: 0.5 }); setTimeout(() => handle({ type: "off", id: "pad-key", pitch: cell.midi }), 400); } });

@@ -12,10 +12,14 @@
   /* SPDX-License-Identifier: CC0-1.0 */
   /* Menagerie as an instrument, in the suite's own look: Vane's title pill and sliders on top, Swoop's ribbons
      where the piano used to be, the sound library beside them. Parts are in ../shared/proto.css. */
-  .mz { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); grid-template-areas: "voice" "play" "shape" "sounds" "more"; }
-  @media (min-width: 820px) { .mz { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: "voice shape" "play play" "sounds sounds" "more more"; } }
-  @media (min-width: 1240px) { .mz { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(18rem, 22rem); grid-template-areas: "voice shape sounds" "play play sounds" "more more sounds"; align-items: start; } }
-  .mz-voice { grid-area: voice; display: grid; gap: 12px; align-content: start; } .mz-shape { grid-area: shape; } .mz-play { grid-area: play; } .mz-sounds { grid-area: sounds; } .mz-more { grid-area: more; }
+  /* Play first at every width: the title pill, then the playing surface, then hearing and shaping it, then the
+     sounds. The page's order is the reading order and the Tab order. */
+  .mz { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); grid-template-areas: "voice" "play" "hear" "shape" "sounds" "more"; }
+  @media (min-width: 820px) { .mz { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: "voice voice" "play play" "hear shape" "sounds sounds" "more more"; align-items: start; } }
+  @media (min-width: 1240px) { .mz { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(18rem, 22rem); grid-template-areas: "voice voice sounds" "play play sounds" "hear shape sounds" "more more sounds"; } }
+  .mz-voice { grid-area: voice; display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; } .mz-hear { grid-area: hear; display: grid; gap: 12px; align-content: start; }
+  .mz-shape { grid-area: shape; } .mz-play { grid-area: play; } .mz-sounds { grid-area: sounds; } .mz-more { grid-area: more; }
+  .mz-voice .eyebrow { flex-basis: 100%; margin: 0; } .mz-voice .note { margin: 0; }
 
   .mz-voice .pnav { justify-self: start; }
   .mz-scope { height: 96px; padding: 0; overflow: hidden; position: relative; }
@@ -55,22 +59,6 @@
       <button type="button" class="pnav-btn" id="mz-next" aria-label="Next sound">›</button>
     </div>
     <p class="note" id="mz-how">Play the pads below to hear it.</p>
-    <div class="well mz-scope"><canvas id="mz-scope" width="600" height="96" aria-hidden="true"></canvas><p class="empty mz-scope-empty" id="mz-scope-empty">The sound’s wave shows here while it plays.</p><span class="chip" id="mz-engine-chip">Clair</span></div>
-    <div class="row">
-      <button type="button" id="mz-phrase" class="btn primary big">▶ Hear a phrase</button>
-      <button type="button" id="mz-save" class="btn big">Save sound</button>
-      <button type="button" id="mz-undo" class="btn big quiet" disabled>Undo</button>
-    </div>
-  </section>
-
-  <section class="card mz-shape" aria-labelledby="h-shape">
-    <header><h2 id="h-shape">Shape</h2><span class="note" id="mz-engine">The four settings that change this sound most</span></header>
-    <div class="sliders" id="mz-knobs"></div>
-    <div class="wander">
-      <label class="labelled"><input type="checkbox" id="mz-wander"> Let it wander</label>
-      <label class="labelled">How far <select id="mz-wander-far"><option value="0.15">A little</option><option value="0.3" selected>Some</option><option value="0.6">A lot</option></select></label>
-      <button type="button" class="btn" id="mz-keep-wander" disabled>Keep where it wandered</button>
-    </div>
   </section>
 
   <section class="card mz-play" aria-labelledby="h-play">
@@ -100,6 +88,26 @@
       <div class="meter" style="--c: var(--es-dim-breath)"><span>Breath</span><b><i id="m-breath"></i></b><output id="o-breath" class="num">0</output></div>
     </div>
   </section>
+
+  <section class="card mz-hear" aria-label="Hear and keep this sound">
+    <div class="well mz-scope"><canvas id="mz-scope" width="600" height="96" aria-hidden="true"></canvas><p class="empty mz-scope-empty" id="mz-scope-empty">The sound’s wave shows here while it plays.</p><span class="chip" id="mz-engine-chip">Clair</span></div>
+    <div class="row">
+      <button type="button" id="mz-phrase" class="btn primary big">▶ Hear a phrase</button>
+      <button type="button" id="mz-save" class="btn big">Save sound</button>
+      <button type="button" id="mz-undo" class="btn big quiet" disabled>Undo</button>
+    </div>
+  </section>
+
+  <section class="card mz-shape" aria-labelledby="h-shape">
+    <header><h2 id="h-shape">Shape</h2><span class="note" id="mz-engine">The four settings that change this sound most</span></header>
+    <div class="sliders" id="mz-knobs"></div>
+    <div class="wander">
+      <label class="labelled"><input type="checkbox" id="mz-wander"> Let it wander</label>
+      <label class="labelled">How far <select id="mz-wander-far"><option value="0.15">A little</option><option value="0.3" selected>Some</option><option value="0.6">A lot</option></select></label>
+      <button type="button" class="btn" id="mz-keep-wander" disabled>Keep where it wandered</button>
+    </div>
+  </section>
+
 
   <section class="card mz-sounds" aria-labelledby="h-sounds">
     <header style="margin:0"><h2 id="h-sounds">Sounds</h2><span class="note num" id="mz-count"></span></header>
