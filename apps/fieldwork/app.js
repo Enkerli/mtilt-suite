@@ -27,7 +27,7 @@ startPage({
     return { post: (m) => node.port.postMessage(m) };
   },
   async sampleStudy() {
-    return (await fetch(new URL("../../packages/fieldwork/examples/clair-air-choir.study.json", import.meta.url))).json();
+    return (await fetch(new URL("../../packages/fieldwork/examples/vsco-solo-violin.study.json", import.meta.url))).json();
   },
   save(name, data, type) {
     const a = document.createElement("a");

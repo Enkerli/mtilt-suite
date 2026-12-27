@@ -31,12 +31,16 @@ describe("Fieldwork's page in the plugin", () => {
     expect(document.querySelector(".mtf").dataset.context).toBe("shell");
   });
 
-  it("opens the sample study when the session has none, with Hear a phrase enabled and no source said plainly", async () => {
+  it("opens the sample study, a solo violin, when the session has none: slurred, Hear a phrase enabled, no source said plainly", async () => {
     window.__ENKERLI__.receive("fieldworkSession", { study: null, settings: { brightness: 0 } });
     await tick(10);
-    expect(page.study().name).toBe("Clair, Air Choir");
-    expect(document.querySelector(".mtf-cur-label").textContent).toBe("Clair, Air Choir");
-    expect(document.querySelector(".mtf-cur-detail").textContent).toBe("29 notes · C2–C6");
+    expect(page.study().name).toBe("VSCO Solo Violin");
+    expect(document.querySelector(".mtf-cur-label").textContent).toBe("VSCO Solo Violin");
+    expect(document.querySelector(".mtf-cur-detail").textContent).toBe("113 notes · G3–C7");
+    // legato on, and the learned vibrato in the study the voice plays
+    expect($("legato").checked).toBe(true);
+    expect(wire().find((m) => m.id === "fieldworkLegato")?.payload).toEqual({ on: true });
+    expect(page.study().vibrato.rate).toBeGreaterThan(4);
     expect(document.querySelector(".mtf-dot").hidden).toBe(true);
     expect($("hearPhrase").disabled).toBe(false);
     expect($("noSource").hidden).toBe(false);
@@ -45,8 +49,10 @@ describe("Fieldwork's page in the plugin", () => {
     expect($("hearStudy").hidden).toBe(true);
     // the study went to the C++ voice
     expect(wire().some((m) => m.id === "fieldworkStudy")).toBe(true);
-    // the open route, beside the source
+    // the open route, beside the source, with where it was learned from and whom it credits
     expect($("sourceRoute").textContent).toBe("open");
+    expect($("sourceLine").textContent).toMatch(/^learned from LLVln_ArcoVib_A3_f\.wav, .* and 28 more$/);
+    expect($("credits").textContent).toMatch(/^Credit: VS Chamber Orchestra: Community Edition \(Versilian Studios\)/);
   });
 
   it("says where sound comes from as far as it can tell, the shell's way", () => {
@@ -62,6 +68,8 @@ describe("Fieldwork's page in the plugin", () => {
     expect(ids).toEqual(["fieldworkStop", "fieldworkSchedule"]);
     const events = wire()[1].payload.events;
     expect(events.filter((e) => e.bytes[0] === 0x90).length).toBe(8);
+    // slurred: CC68 on before every note after the first
+    expect(events.filter((e) => e.bytes[0] === 0xb0 && e.bytes[1] === 68 && e.bytes[2] === 127).length).toBe(7);
     sent.length = 0;
     const key = $("keys").querySelector('[data-n="60"]');
     await key.onpointerdown({});
@@ -107,7 +115,7 @@ describe("Fieldwork's page in the plugin", () => {
     first.click();
     await tick(5);
     const save = wire().find((m) => m.id === "enkerliSaveFile");
-    expect(save.payload.name).toBe("clair-air-choir.study.json");
+    expect(save.payload.name).toBe("vsco-solo-violin.study.json");
     expect(JSON.parse(atob(save.payload.b64)).format).toBe("fieldwork-study");
     expect(document.querySelector(".mtf-msg").textContent).toMatch(/open it in Menagerie/);
   });
@@ -173,7 +181,7 @@ describe("Fieldwork's page in the plugin", () => {
     const apply = [...$("labFamily").children[3].querySelectorAll("button")].find((b) => b.textContent === "Apply to the study");
     apply.click();
     expect(wire().filter((m) => m.id === "fieldworkControl").length).toBe(6);
-    expect(document.querySelector(".mtf-msg").textContent).toMatch(/Applied .* settings to Clair, Air Choir/);
+    expect(document.querySelector(".mtf-msg").textContent).toMatch(/Applied .* settings to VSCO Solo Violin/);
     const undo = document.querySelector(".mtf-actions button");
     expect(undo.textContent).toBe("Undo");
     undo.click();
@@ -184,9 +192,9 @@ describe("Fieldwork's page in the plugin", () => {
     $("startOver").click();
     expect(page.study()).toBeNull();
     expect($("hearPhrase").disabled).toBe(true);
-    expect(document.querySelector(".mtf-msg").textContent).toMatch(/Cleared Clair, Air Choir, with changes not saved/);
+    expect(document.querySelector(".mtf-msg").textContent).toMatch(/Cleared VSCO Solo Violin, with changes not saved/);
     document.querySelector(".mtf-actions button").click();
-    expect(page.study().name).toBe("Clair, Air Choir");
+    expect(page.study().name).toBe("VSCO Solo Violin");
     expect($("hearPhrase").disabled).toBe(false);
   });
 });
