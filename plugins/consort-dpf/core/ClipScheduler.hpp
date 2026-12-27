@@ -344,6 +344,14 @@ public:
     /** The tempo the last block ran at (host's, else fallback). */
     double runningBpm() const noexcept { return fRunningBpm.load(std::memory_order_relaxed); }
 
+    /**
+     * The beats the last block covered, for what plays beside the clip on the same clock (GloriArp's chord cues,
+     * SuiteCues.hpp). Travel beats, not wrapped: [start, end) went by, the clip's length `length`; `forward` when
+     * the clip plays forward (travel and clip beats then agree). ok is false when nothing ran. Audio thread only.
+     */
+    struct Window { bool ok = false; bool forward = true; double start = 0.0, end = 0.0, length = 0.0; };
+    const Window& lastWindow() const noexcept { return fWindow; }
+
     // ---- audio thread ------------------------------------------------------
 
     void process(const Transport& t, double sampleRate, uint32_t frames, EventBlock& out) noexcept
@@ -356,6 +364,7 @@ public:
             bpm = t.bpm;
         fRunningBpm.store(bpm, std::memory_order_relaxed);
 
+        fWindow.ok = false;
         if (fCurrent == nullptr || fCurrent->notes.empty() || fCurrent->lengthBeats <= 0.0 || frames == 0 || sampleRate <= 0.0)
         {
             fClipBeat.store(-1.0, std::memory_order_relaxed);
@@ -441,6 +450,9 @@ public:
                         std::memory_order_relaxed);
 
         emitWindow(blockStart, blockEnd, beatsPerFrame, frames, out);
+        fWindow.ok = true;
+        fWindow.forward = fCurrent->direction == Direction::Forward;
+        fWindow.start = blockStart; fWindow.end = blockEnd; fWindow.length = fCurrent->lengthBeats;
 
         fInternalBeat = blockEnd;
         fExpectedNext = blockEnd;
@@ -645,6 +657,7 @@ private:
     Clip fBase;
     Direction fDirection = Direction::Forward;
     std::atomic<uint8_t> fDirectionShown { 0 };
+    Window fWindow;                         // audio thread
 };
 
 } // namespace enkerli

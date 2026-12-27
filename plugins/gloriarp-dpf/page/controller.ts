@@ -71,6 +71,7 @@ import {
 import { createSMF } from "@enkerli/midi";
 import { serializeModel as serializeStyleModel, looksLikeModel, validateModel, type StyleModel } from "@enkerli/accompaniment";
 import { detectChord, prettyChordText } from "@enkerli/theory";
+import { takeCues } from "./cues.js";
 
 /** The sliders that steer how a take is played, and the ends each runs between (low, high). */
 export type SliderName = "variation" | "wander" | "pocket" | "slide" | "change";
@@ -1291,7 +1292,7 @@ export class Controller {
       if (!out) return;
       this.take = this.learned = out.take;
       this.lastLoop = out.loop;
-      if (opts.send !== false) this.host.send("gloriarpSetClip", out.loop);
+      if (opts.send !== false) this.sendClip(out.loop);
     } catch (e) {
       this.message = `No take: ${(e as Error).message}`;
     }
@@ -1325,7 +1326,7 @@ export class Controller {
       });
       this.take = this.replayed = r;
       this.lastLoop = r.loop;
-      if (opts.send !== false) this.host.send("gloriarpSetClip", r.loop);
+      if (opts.send !== false) this.sendClip(r.loop);
     } catch (e) {
       this.message = `No replay: ${(e as Error).message}`;
     }
@@ -1365,7 +1366,7 @@ export class Controller {
       }, this.session.mode);
       this.take = this.styled = r;
       this.lastLoop = r.loop;
-      if (opts.send !== false) this.host.send("gloriarpSetClip", r.loop);
+      if (opts.send !== false) this.sendClip(r.loop);
     } catch (e) {
       this.take = this.styled = null;
       this.message = `No take from the style: ${(e as Error).message}`;
@@ -1486,7 +1487,7 @@ export class Controller {
       };
       this.playingId = this.lastLine.id;
       if (r.notices.length) this.message = r.notices.join(" ");
-      if (opts.send !== false) this.host.send("gloriarpSetClip", r.loop);
+      if (opts.send !== false) this.sendClip(r.loop);
     } catch (e) {
       this.take = this.scored = null;
       this.message = `No lines from the scores: ${(e as Error).message}`;
@@ -1994,11 +1995,21 @@ export class Controller {
       const a = analyzeDrums(r, m.spec.voices);
       this.lastLine = { id: this.drumId(r) + (this.grooveSteered ? `:${this.grooveSteered.word} at ${this.grooveSteered.at}` : ""), traits: { seed: r.settings.seed, busy: r.settings.busy, nudge: r.settings.nudge, fill: r.settings.fillEvery, feel: r.settings.feel, perBar: a.perBar, backbeat: a.backbeat, offSixteenths: a.offSixteenths } };
       this.playingGrooveId = this.lastLine.id;
-      if (opts.send !== false) this.host.send("gloriarpSetClip", r.loop);
+      if (opts.send !== false) this.sendClip(r.loop);
     } catch (e) {
       this.take = this.drummed = null;
       this.message = `No beats: ${(e as Error).message}`;
     }
+  }
+
+  /**
+   * A take to the plugin, with the chords it plays over as the suite's messages (cues.ts): the core sends them on
+   * the output in time with the loop, so a piece after GloriArp (Swoop) follows them, the next chord included.
+   */
+  private sendClip<T extends { lengthQ: number }>(loop: T): void {
+    const text = this.session.mode === "drums" ? "" : this.ui.follow ? this.followedText() : this.ui.progression;
+    const cues = takeCues(text, loop.lengthQ, this.ui.source === "band" ? this.banded?.plans ?? [] : []);
+    this.host.send("gloriarpSetClip", cues ? { ...loop, cues } : loop);
   }
 
   // ── The band (docs/BAND.md) ──────────────────────────────────────────────
@@ -2037,7 +2048,7 @@ export class Controller {
       });
       this.take = this.banded = t;
       this.lastLoop = t.loop;
-      if (opts.send !== false) this.host.send("gloriarpSetClip", t.loop);
+      if (opts.send !== false) this.sendClip(t.loop);
     } catch (e) {
       this.take = this.banded = null;
       this.message = `No band: ${(e as Error).message}`;
@@ -2549,7 +2560,7 @@ export class Controller {
       else if (this.message.startsWith(RHYTHM_PROBLEM)) this.message = "";
       this.take = this.looped = r;
       this.lastLoop = r.loop;
-      if (opts.send !== false) this.host.send("gloriarpSetClip", r.loop);
+      if (opts.send !== false) this.sendClip(r.loop);
     } catch (e) {
       this.take = this.looped = null;
       this.message = `No loop: ${(e as Error).message}`;

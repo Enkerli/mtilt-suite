@@ -35,6 +35,7 @@ struct Host
     int num = 4, den = 4;
     enkerli::EventBlock out;
     std::vector<enkerli::MidiEvent> heard;   // everything the core sent out
+    std::vector<std::pair<double, std::vector<uint8_t>>> sysex;   // the suite's SysEx it sent, with the block's quarter
 
     double qPerFrame() const { return kBpm / 60.0 / kRate; }
 
@@ -70,6 +71,8 @@ struct Host
             core.process(t, hb, kRate, kBlock, in, n, out);
             for (uint32_t i = 0; i < out.size(); ++i)
                 heard.push_back(out[i]);
+            for (uint32_t i = 0; i < core.sysexCount(); ++i)
+                sysex.push_back({ q, std::vector<uint8_t>(core.sysex(i).data, core.sysex(i).data + core.sysex(i).size) });
             q = end;
             core.service();
         }
@@ -194,6 +197,40 @@ int main()
             { 0x91, 64, 90 },                                         // no glide given: nothing sent
         };
         CHECK(seq == want);
+    }
+
+    // 4c. Chords out: the take's cues go out as the suite's SysEx when the loop passes them; its "once" frames when
+    //     playback starts; malformed frames never.
+    {
+        GloriArpCore core;
+        NullShell shell;
+        bool ok = false;
+        // frames as packages/protocol writes them: F0 7D 45 4B 01, id, index, total, payload, F7 (payload bytes here stand in)
+        const Json clip = Json::parse(R"({"lengthQ":8,"notes":[{"start":0,"len":1,"pitch":60,"vel":90,"ch":2}],
+            "cues":{"cues":[{"q":4,"bytes":[240,125,69,75,1,0,2,0,0,0,1,0,66,247]},{"q":0,"bytes":[240,125,69,75,1,0,1,0,0,0,1,0,65,247]},
+                            {"q":2,"bytes":[240,1,2,3,247]},{"q":3,"bytes":[240,125,69,75,1,0,3,0,0,0,1,0,200,247]}],
+                    "once":[[240,125,69,75,1,0,9,0,0,0,1,0,80,247]]}})", &ok);
+        CHECK(ok);
+        core.handle("gloriarpSetClip", clip, shell);
+        Json s = Json::object(); s.set("playing", Json::boolean(true));
+        core.handle("gloriarpSettings", s, shell);
+        Host host;
+        host.run(core, 12.0);                  // once round and half again
+        // (the quarter, to the nearest, of the block it went out in; the frame's stand-in payload byte): the
+        // progression, then each cue as the loop reaches it (8 quarters round), the malformed two never
+        std::vector<std::pair<int, int>> got;
+        for (auto& x : host.sysex) got.push_back({ (int) std::lround(x.first), x.second[x.second.size() - 2] });
+        const std::vector<std::pair<int, int>> want = { { 0, 80 }, { 0, 65 }, { 4, 66 }, { 8, 65 } };
+        CHECK(got == want);
+        if (got != want) for (auto& g : got) std::printf("    got q %d byte %d\n", g.first, g.second);
+        // Play off and on again: the progression ("once") goes out again with the loop's start
+        Json off = Json::object(); off.set("playing", Json::boolean(false));
+        core.handle("gloriarpSettings", off, shell);
+        host.run(core, 13.0);
+        core.handle("gloriarpSettings", s, shell);
+        host.sysex.clear();
+        host.run(core, 14.0);
+        CHECK(! host.sysex.empty() && host.sysex[0].second[host.sysex[0].second.size() - 2] == 80);
     }
 
     // 4. Play: the page's take loops with the host on its channel; Play off ends its notes.
