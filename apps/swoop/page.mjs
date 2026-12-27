@@ -324,7 +324,7 @@ export function startPage(env = {}) {
     const item = () => ({ from: "swoop", kind: "midi", name: `Swoop take (${takeSeconds.toFixed(1)} s)`, detail: S.chartText(chords), filename: takeName(), mime: "audio/midi", bytes: take });
     const saveFile = (name, _mime, bytes) => env.saveBytes?.(name, bytes);
     frame.setContinue([
-      { label: "Practise over this take in Practice", note: "Its notes and chords, as MIDI", shellLabel: "Save the take for Practice…", run: () => offer("practice", item(), { saveFile, shell: env.out === "host" }) },
+      { label: "Play along with this take in Practice", note: "Its notes and chords, as MIDI", shellLabel: "Save the take for Practice…", run: () => offer("practice", item(), { saveFile, shell: env.out === "host" }) },
       { label: "Play this take in Menagerie", note: "With any of its sounds, bends and all", shellLabel: "Save the take for Menagerie…", run: () => offer("menagerie", item(), { saveFile, shell: env.out === "host" }) },
     ]);
   }
