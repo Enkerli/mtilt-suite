@@ -7,8 +7,8 @@
 /* Hidden means hidden: a component's own display (a flex row, a grid) never brings
    back something a page hid. Under the suite's roots, and on the shared controls
    wherever they stand. */
-:is(.es-app, .mtf, .es-slider, .es-range, .es-seg, .es-tabs, .es-title, .es-toggle, .es-meter, .es-ribbons, .es-piano-roll-bar) [hidden],
-:is(.es-slider, .es-range, .es-seg, .es-tabs, .es-title, .es-toggle, .es-meter, .es-ribbons, .es-piano-roll-bar)[hidden] { display: none !important; }
+:is(.es-app, .mtf, .es-slider, .es-range, .es-seg, .es-tabs, .es-title, .es-toggle, .es-meter, .es-ribbons, .es-piano-roll-bar, .es-chords) [hidden],
+:is(.es-slider, .es-range, .es-seg, .es-tabs, .es-title, .es-toggle, .es-meter, .es-ribbons, .es-piano-roll-bar, .es-chords)[hidden] { display: none !important; }
 
 .es-app {
   min-height: 100vh;
@@ -1321,6 +1321,28 @@ button.es-ribbon-head:focus-visible { outline: var(--es-focus-ring); outline-off
 .es-piano-roll-mark[data-role="root"] { background: linear-gradient(to right, var(--es-accent) 4px, transparent 4px 5.5px, var(--es-fg) 5.5px); }
 .es-piano-roll-mark[data-role="nct"] { border: 1.5px solid var(--es-accent); background: repeating-linear-gradient(135deg, var(--es-accent) 0 1px, transparent 1px 3px); }
 .es-piano-roll-mark[data-role="none"] { border: 1.5px solid var(--es-fg-2); background: none; }
+
+/* ── Chord pads (components/chord-pads.js), from Swoop's chart: a well of pads of one
+   size, each as wide as the longest chord needs; the chosen one is ink. The grid's
+   own font is the chord's, so its ch measures the chord; the rest is the key and the edges. */
+.es-chords {
+  display: grid; grid-auto-rows: 1fr; gap: 6px; padding: 6px; border: 1px solid var(--es-border-soft); border-radius: var(--es-radius-md); background: var(--es-bg-sunken);
+  font: 700 22px/1.1 var(--es-font-mono); grid-template-columns: repeat(auto-fit, minmax(min(100%, calc((var(--es-chords-ch, 5) + .5) * 1ch + var(--es-chords-rest, 79px))), 1fr));
+}
+.es-chords-plain { --es-chords-rest: 31px; } /* no digits, no room kept for them */
+.es-chords > .es-chord {
+  display: flex; align-items: center; gap: 12px; box-sizing: border-box; min-width: 44px; min-height: 64px; margin: 0; padding: 6px 16px 6px 12px;
+  border: 1.5px solid var(--es-border-strong); border-radius: var(--es-radius-md); background: var(--es-bg-raised); color: var(--es-fg);
+  font: inherit; letter-spacing: -.01em; text-align: left; cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+}
+.es-chord:hover:not(:disabled) { background: var(--es-bg); }
+.es-chord-key { flex: none; display: grid; place-items: center; box-sizing: border-box; width: 36px; height: 36px; border: 1.5px solid var(--es-border-strong); border-radius: 50%; font-size: 18px; line-height: 1; color: var(--es-fg-2); }
+.es-chord-name { min-width: 0; overflow-wrap: anywhere; }
+.es-chords > .es-chord[aria-pressed="true"] { background: var(--es-fg); border-color: var(--es-fg); color: var(--es-bg-raised); }
+.es-chord[aria-pressed="true"] .es-chord-key { border-color: currentColor; color: inherit; }
+.es-chord:focus-visible { outline: var(--es-focus-ring); outline-offset: var(--es-focus-offset); position: relative; z-index: 1; } /* over its neighbours */
+.es-chords > .es-chord:disabled { background: transparent; border-color: var(--es-border); color: var(--es-fg-faint); cursor: default; }
+.es-chord:disabled .es-chord-key { border-color: var(--es-border); color: inherit; }
 
 /* ── Transport — the suite's one playback control (components/transport.js) ──
    DrawnQurve's direction-and-play segments: ink-filled lit segment, a dot

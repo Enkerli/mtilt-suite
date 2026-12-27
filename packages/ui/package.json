@@ -6,6 +6,10 @@
   "exports": {
     "./audit": "./audit.js",
     "./components.css": "./tokens/components.css",
+    "./chord-pads": {
+      "types": "./components/chord-pads.d.ts",
+      "default": "./components/chord-pads.js"
+    },
     "./confirm": {
       "types": "./confirm.d.ts",
       "default": "./confirm.js"
