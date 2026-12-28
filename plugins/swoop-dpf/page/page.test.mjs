@@ -36,7 +36,7 @@ describe("Swoop's page in the plugin", () => {
   });
   it("plays a ribbon: its one sound loaded, MPE to the sound and out", async () => {
     const d = dom.window.document;
-    const s = d.querySelectorAll(".surface")[0];
+    const s = d.querySelectorAll(".es-ribbon-surface")[0];
     s.dispatchEvent(new dom.window.KeyboardEvent("keydown", { key: " ", bubbles: true }));
     await tick(40);
     s.dispatchEvent(new dom.window.KeyboardEvent("keyup", { key: " ", bubbles: true }));
@@ -51,9 +51,9 @@ describe("Swoop's page in the plugin", () => {
     const w = dom.window;
     w.__ENKERLI__.receive("swoopSession", { session: { chart: "Fm9 | B♭13 | Emaj9 | A13" } });
     await tick();
-    expect([...w.document.querySelectorAll("nav button")].length).toBe(4);
+    expect([...w.document.querySelectorAll("#pads button")].length).toBe(4);
     w.__ENKERLI__.receive("swoopHeard", { mask: (1 << 7) | (1 << 11) | (1 << 2) | (1 << 5), bass: 7 });
-    expect(w.document.querySelector("nav .host").textContent).toContain("G7");
+    expect(w.document.querySelector("#hostChord").textContent).toContain("G7");
     await tick(250);
     expect(posted.some((m) => m.id === "swoopKeep" && m.payload.session.chart.startsWith("Fm9"))).toBe(true);
   });
