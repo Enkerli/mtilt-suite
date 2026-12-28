@@ -226,6 +226,10 @@ def lookup(todo: list[str], state: dict, out: Path, asked: list[str], batch: int
 def main() -> None:
     args = [a for a in sys.argv[1:] if "=" not in a]
     kv = dict(a.split("=", 1) for a in sys.argv[1:] if "=" in a)
+    unknown = sorted(set(kv) - set(("out", "min", "batch")))
+    if unknown:
+        sys.exit(f"Unknown option(s): {', '.join(unknown)}. This copy of {Path(__file__).name} takes out, min, batch. "
+                 "Is the right branch checked out?")
     root = Path(args[0] if args else "build/pdmx")
     out = Path(kv.get("out", "build/scores/deaths.json"))
     least, batch = int(kv.get("min", 2)), int(kv.get("batch", 150))

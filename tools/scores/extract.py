@@ -231,6 +231,10 @@ def process(job: tuple[str, str, str, str, str]) -> list[dict]:
 def main() -> None:
     args = [a for a in sys.argv[1:] if "=" not in a]
     kv = dict(a.split("=", 1) for a in sys.argv[1:] if "=" in a)
+    unknown = sorted(set(kv) - set(("out", "limit", "workers", "originals", "deaths", "subset")))
+    if unknown:
+        sys.exit(f"Unknown option(s): {', '.join(unknown)}. This copy of {Path(__file__).name} takes out, limit, workers, originals, deaths, subset. "
+                 "Is the right branch checked out?")
     root = Path(args[0] if args else "build/pdmx")
     out = Path(kv.get("out", "build/scores/lines.jsonl"))
     limit = int(kv.get("limit", 0))
