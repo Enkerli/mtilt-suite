@@ -378,7 +378,7 @@ describe("Swoop following another piece's chords", () => {
   const m = (pcs) => pcs.reduce((a, x) => a | (1 << x), 0);
   const DM7 = { mask: m([2, 5, 9, 0]), bass: 2 }, G7 = { mask: m([7, 11, 2, 5]), bass: 7 }, CMAJ7 = { mask: m([0, 4, 7, 11]), bass: 0 };
   const E7 = { mask: m([4, 8, 11, 2]), bass: 4 }, AM = { mask: m([9, 0, 4]), bass: 9 };
-  const nextHead = () => document.querySelectorAll("article .head")[3].textContent;
+  const nextHead = () => document.querySelectorAll(".es-ribbon-head")[3].textContent;
 
   it("places the host's chord in its own chart, and says the next one", () => {
     const r = rig();
@@ -386,8 +386,9 @@ describe("Swoop following another piece's chords", () => {
     page.heard(G7);
     expect(page.state().live).toBe("G7");
     expect(page.state()).toMatchObject({ next: "Cmaj7", nextFrom: "progression" });
-    expect(nextHead()).toContain("→ Cmaj7");
-    expect(document.querySelectorAll("nav button.here")).toHaveLength(1);  // where the host is in the chart
+    expect(nextHead()).toContain("Next: Cmaj7");
+    // where the host is in the chart: that pad says so
+    expect([...document.querySelectorAll("#pads .es-chord-detail")].map((d) => d.textContent)).toEqual(["", "playing now", "", ""]);
   });
 
   it("learns a loop the chart doesn't have, from the chords held so far", () => {
@@ -408,7 +409,7 @@ describe("Swoop following another piece's chords", () => {
     const { parseLeadsheet } = await import("@enkerli/theory");
     const prog = parseLeadsheet("Fm7 | B♭7 | E♭maj7 | Cm7", { tonic: "E♭", mode: "major" });
     expect(page.suite(makeMessage("proggenie", "progression", { prog }))).toBe(true);
-    expect([...document.querySelectorAll("nav button")].map((b) => b.firstChild.textContent)).toEqual(["Fm7", "B♭7", "E♭maj7", "Cm7"]);
+    expect([...document.querySelectorAll("#pads .es-chord-name")].map((b) => b.textContent)).toEqual(["Fm7", "B♭7", "E♭maj7", "Cm7"]);
     expect(document.body.textContent).toContain("From ProgGenie: its progression");
     page.heard({ mask: m([10, 2, 5, 8]), bass: 10 });                    // B♭7 held on the input
     expect(page.state()).toMatchObject({ next: "E♭maj7", nextFrom: "progression" });
@@ -421,7 +422,7 @@ describe("Swoop following another piece's chords", () => {
     const plan = makeBarPlan("gloriarp", { v: 1, bar: 3, steps: 16, chords: [{ symbol: "Dm7", step: 0 }], next: "E7", seed: 1, energy: 0.5, leader: "kit", follow: 0.5, fill: false, accents: {} });
     for (const f of encodeMessage(plan, { chunkBytes: 64 })) page.suiteFrame(Array.from(f));   // several frames
     expect(page.state()).toMatchObject({ live: "Dm7", next: "E7", nextFrom: "plan" });
-    expect(document.querySelector("nav button.host small").textContent).toBe("GloriArp");
+    expect(id("hostChord").textContent).toBe("Dm7 from GloriArp");
     page.heard(G7);                                                       // the plan held for its chord only
     expect(page.state()).toMatchObject({ live: "G7", next: "Cmaj7", nextFrom: "progression" });
   });
