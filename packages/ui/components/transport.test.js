@@ -154,3 +154,17 @@ describe("bindPlayKey — Space plays from anywhere outside panels", () => {
     expect(onToggle).not.toHaveBeenCalled();
   });
 });
+
+describe("createTransport — the plain button in the page's language", () => {
+  const words = { play: "Jouer", pause: "Mettre en pause", ready: "Prêt", playing: "En cours", paused: "En pause" };
+  it("says its name, its state and its line in the words it is given", () => {
+    const host = document.createElement("div");
+    const t = createTransport(host, { directions: ["forward"], state: playing, words, label: "Lecture" });
+    expect(seg(host, "forward").getAttribute("aria-label")).toBe("Mettre en pause");
+    expect(host.querySelector(".es-transport-word").textContent).toBe("En cours");
+    expect(host.querySelector("[aria-live]").textContent).toBe("En cours.");
+    t.update({ words: null, label: "Playback" });
+    expect(seg(host, "forward").getAttribute("aria-label")).toBe("Pause");
+    expect(t.root.getAttribute("aria-label")).toBe("Playback");
+  });
+});
