@@ -114,4 +114,12 @@ describe("chord pads", () => {
     const p = make(); p.update({ value: 2 });
     expect([pressed(), p.value, log]).toEqual([2, 2, []]);
   });
+
+  it("shows and says a chord's detail, and changes it without redrawing the pads", () => {
+    const p = make({ chords: [{ symbol: "Dm7", detail: "IIm7" }, "G7"] });
+    const first = pads()[0], small = first.querySelector(".es-chord-detail");
+    expect([names(), small.textContent, small.hidden]).toEqual([["Dm7, IIm7, key 1", "G7, key 2"], "IIm7", false]);
+    p.update({ chords: ["Dm7", "G7"] });
+    expect([pads()[0], names()[0], small.hidden]).toEqual([first, "Dm7, key 1", true]);
+  });
 });

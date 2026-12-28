@@ -3,8 +3,8 @@
 export interface ChordPadsOptions {
   /** The group's name. Default "Chords". */
   label?: string;
-  /** Chord symbols, or anything that carries one (@enkerli/theory's RealizedChord fits). */
-  chords?: ReadonlyArray<string | { symbol: string }>;
+  /** Chord symbols, or anything that carries one (@enkerli/theory's RealizedChord fits). detail: small words under the symbol. */
+  chords?: ReadonlyArray<string | { symbol: string; detail?: string }>;
   /** The chosen pad, from 0. null: none. */
   value?: number | null;
   /** 1 to 9 choose from anywhere on the page. Default true; turn it off for a second set of pads. */

@@ -1,8 +1,7 @@
 #!/usr/bin/env node
 // Build Fieldwork's page for the plugin and the app into one self-contained WebUI/index.html, which the plugin's
 // bundles carry (and apple/CMakeLists.txt builds into the binary). The page is the browser's own
-// (apps/fieldwork/index.html and page.mjs), with page/main.mjs as its shell; the Sound lab's worker (work.js) is
-// bundled too, as text the page makes a worker from (window.__FIELDWORK_WORK__), as Menagerie's build does.
+// (apps/fieldwork/index.html and page.mjs), with page/main.mjs as its shell.
 // The Take Player's build rules:
 //  * classic scripts only, no ES modules (WKWebView under a custom scheme), so esbuild bundles it all into one;
 //  * the script at the END of <body>;
@@ -25,11 +24,10 @@ const bundle = async (entry) => (await build({
   minify: !process.env.FIELDWORK_DEBUG, write: false, logLevel: "warning",
   alias: { "@enkerli/clair": join(monorepo, "packages/clair/suite.mjs") },
   loader: { ".json": "json" },
-  // the browser's own worklet and worker (app.js) are never used here
+  // the browser's own worklet (app.js) is never used here
   logOverride: { "empty-import-meta": "silent" },
 })).outputFiles[0].text;
-const work = await bundle(join(monorepo, "apps/fieldwork/work.js"));
-const app = (`window.__FIELDWORK_WORK__ = ${JSON.stringify(work)};\n` + await bundle(join(here, "../page/main.mjs"))).replaceAll("</script", "<\\/script");
+const app = (await bundle(join(here, "../page/main.mjs"))).replaceAll("</script", "<\\/script");
 const tokens = readFileSync(join(monorepo, "packages/ui/tokens/tokens.css"), "utf8").replaceAll("</style", "<\\/style");
 
 const prelude = `<script>
