@@ -48,6 +48,14 @@
       "evidence": "Teaching by ranking: the open run 2026-12-28-154424-open-lines-quick wrote every note (1,200 lines over the chords of 300 cleared pieces); this private run, which also learned from O'Neill's (GPL transcriptions) and Nottingham (no licence stated), only chose the 300 it found least surprising (3.304 bits per note, against 3.921 for all). No note comes from the private side; its taste does. Alex named it a teacher after reading the plan's grey-zone note.",
       "by": "Alex",
       "on": "2026-12-28"
+    },
+    "2026-12-28-165521-private-lines": {
+      "route": "rank",
+      "model": "dcc9adca8398b177f4a36bc133d54513076a3bc7766ace943a69ca4805e16441",
+      "licence": "CC0-1.0",
+      "evidence": "Teaching by ranking: the open run 2026-12-28-162332-open-lines wrote every note (11,996 lines over the chords of 3,000 cleared pieces); this private run, which also learned from O'Neill's (GPL transcriptions) and Nottingham (no licence stated), only chose the 3,000 it found least surprising, listening as to folk tunes (3.085 bits per note, against 3.789 for all). No note comes from the private side; its taste does. Alex named it a teacher on seeing these numbers.",
+      "by": "Alex",
+      "on": "2026-12-28"
     }
   },
   "teachersAbout": "Private runs whose played lines may teach the open model. Empty: no teaching until Alex decides. An entry: \"<run>\": {\"route\": \"rank\" (the only one \"routes\" allows), \"model\": the sha256 kit.py teach prints, \"licence\": what the taught lines are dedicated under (CC0-1.0), \"evidence\": why that teacher's sources may pass on what they taught, \"by\", \"on\"}. The open model then lists the teacher among its sources.",
