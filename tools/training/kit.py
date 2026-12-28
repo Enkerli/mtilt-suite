@@ -9,8 +9,9 @@ Train the suite's two line models from recipes, on any computer, offline.
     python tools/training/kit.py sources <run> [word]      the pieces a run learned from
     python tools/training/kit.py opening <run>             what keeps a private run from being open, and the ways out
     python tools/training/kit.py opening <run> recipe      write the open version of its recipe
-    python tools/training/kit.py teach <run> [per=1] …     a private run plays lines over cleared chords (teach.py);
-                                                           they stay private until clearances.json names the run
+    python tools/training/kit.py rank <private> <open> …   the open run writes lines, the private run keeps its favourites
+                                                           (rank.py): teaching by ranking, the way Alex chose
+    python tools/training/kit.py teach <run> [per=1] …     a private run plays lines itself (teach.py); off, kept for the record
     python tools/training/kit.py pack [file.zip]           the material, to carry to another computer
     python tools/training/kit.py unpack <file.zip>         put it in place there, checked
 
@@ -241,6 +242,9 @@ def main() -> None:
         case ["sources", run, word]: sources(run, word)
         case ["opening", run]: opening(run)
         case ["opening", run, "recipe"]: opening(run, True)
+        case ["rank", judge, student, *more]:
+            sys.exit(subprocess.run([sys.executable, "-u", str(Path(__file__).resolve().parent / "rank.py"), judge, student, *more],
+                                    cwd=ROOT, env={**os.environ, "PYTHONUTF8": "1"}).returncode)
         case ["teach", run, *more]:
             sys.exit(subprocess.run([sys.executable, "-u", str(Path(__file__).resolve().parent / "teach.py"), run, *more],
                                     cwd=ROOT, env={**os.environ, "PYTHONUTF8": "1"}).returncode)

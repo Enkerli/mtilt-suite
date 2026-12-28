@@ -125,21 +125,25 @@ This shows where the material came from. It isn't legal advice.
 
 ## Teaching the open model from a private one
 
-Off until you decide. A private run can play new lines over the chords of cleared pieces:
+Alex chose teaching by ranking (2026-12-28): the open model writes the lines, a private model only scores them, and
+the best-scored lines teach the next open model. No note comes from the private model, only its taste.
 
 ```sh
-python tools/training/kit.py teach <run>
+python tools/training/kit.py rank <private run> <open run>
 ```
 
-It writes `taught-<run>.jsonl` beside the other material. A guard drops any played line that repeats nine notes in a
-row (intervals and timing, in any key) of a piece only the private side knows. What it can't stop is influence: the
-taught lines carry the private model's style, and with it something of its private sources. That is a grey zone, so the
-lines stay private until `tools/scores/clearances.json` names the run under `teachers`, with the evidence. `teach` prints
-the entry to fill in. Then add `taught-<run>.jsonl` to the material of a copy of `open-lines` and train it: the open
-model lists the teacher among its sources.
+The open run writes four lines over the chords of each cleared piece, and the private run keeps the one that surprises it
+least. `folk=1` has the private model listen as if to folk tunes, which is the main thing it knows that the open one
+doesn't. It writes `ranked-<private run>.jsonl` and the recipe `open-lines-ranked` (open-lines plus that file), and
+prints how much the kept lines pleased the private model against all candidates.
 
-`folk=1` plays as the folk tunes do (jigs included), which is the main thing the private model knows that the open one
-doesn't.
+The lines stay private until `tools/scores/clearances.json` names the private run under `teachers`, with the evidence.
+`rank` prints the entry to fill in. Then `python tools/training/kit.py train open-lines-ranked quick`: the open model
+lists the private run among its sources. A taste learned from private material still passes over, so this is a light
+grey zone, not a clean one.
+
+`kit.py teach` (the private model playing lines itself, with a guard against copying) is kept for the record.
+`clearances.json` allows teaching by ranking only, so its lines can't reach the open model.
 
 ## Hear it
 
