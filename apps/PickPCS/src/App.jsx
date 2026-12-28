@@ -1,10 +1,11 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { pushScale, midiOutState, rememberOutput } from "./scale-push.js";
 import { broadcastScale } from "./control.js";
-import { createGlobalCluster } from "@enkerli/ui/global-cluster";
+import { reactParts } from "@enkerli/ui/react-parts";
+import { createSlider } from "@enkerli/ui/slider";
 import { createLibraryBrowser } from "@enkerli/ui/library-browser";
 import { toast } from "@enkerli/ui/toast";
-import appIcon from "@enkerli/ui/icons/pickpcs.svg";
+import { frameCluster, frameCurrent, frameSay } from "./frame.js";
 // Theory logic now comes from the suite's shared core (@enkerli/theory).
 // The previous self-contained implementation is preserved unchanged in
 // ./App.local.jsx until the migration is finalized.
@@ -16,7 +17,8 @@ import {
   scaleFamily,
 } from "@enkerli/theory";
 
-const NOTE_NAMES_FIFTHS = ["C", "G", "D", "A", "E", "B", "F#", "C#", "Ab", "Eb", "Bb", "F"];
+const Slider = reactParts(React)(createSlider);
+const NOTE_NAMES_FIFTHS = ["C", "G", "D", "A", "E", "B", "F♯", "C♯", "A♭", "E♭", "B♭", "F"];
 const BROWSER_RINGS = [8, 7, 6, 5, 4, 3];
 const RING_NAMES = { triads: "triad", sus: "suspended chord", sevenths: "seventh chord" };
 
@@ -32,24 +34,9 @@ function saveScaleLib(list) {
   try { globalThis.localStorage?.setItem(LIB_KEY, JSON.stringify(list)); } catch { /* private mode */ }
 }
 
-/** The global cluster (theme · MIDI · Library — density omitted: the app has
- *  no dense control surface) as a React island. */
-function GlobalClusterMount({ midi, libCount, onLibToggle }) {
-  const hostRef = useRef(null);
-  const clusterRef = useRef(null);
-  const onLibRef = useRef(onLibToggle); onLibRef.current = onLibToggle;
-  const lib = (count) => ({ count, onToggle: () => onLibRef.current() });
-  useEffect(() => {
-    clusterRef.current = createGlobalCluster(hostRef.current, { midi, library: lib(libCount) });
-    return () => clusterRef.current.destroy();
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps -- mounts once
-  useEffect(() => { clusterRef.current?.update({ midi, library: lib(libCount) }); }, [midi, libCount]); // eslint-disable-line react-hooks/exhaustive-deps
-  return <div ref={hostRef} />;
-}
-
 /** The Library — saved scale sets — as the shared @enkerli/ui LibraryBrowser
  *  (Design pass · Q2), the same pattern ProgGenie/Serpe/MIDIcurator use. */
-function ScaleLibraryPanel({ items, onSave, onOpen, onRename, onDelete }) {
+function ScaleLibraryPanel({ items, onOpen, onRename, onDelete }) {
   const hostRef = useRef(null);
   const browserRef = useRef(null);
   const cb = useRef({});
@@ -64,7 +51,7 @@ function ScaleLibraryPanel({ items, onSave, onOpen, onRename, onDelete }) {
       sorts: [{ value: "recent", label: "Recent" }, { value: "name", label: "Name A–Z" }],
       facets: [{ key: "k", label: "Notes", kind: "multi", badge: true, accessor: (it) => `${it.k}-note` }],
       rowActions: ["open", "rename", "delete"],
-      emptyHint: "Save the current scale set to start your library.",
+      emptyHint: "Save the set you have open to start your library.",
       onOpen: (it) => cb.current.onOpen(it),
       onRename: (it, name) => cb.current.onRename(it, name),
       onDelete: (it) => cb.current.onDelete(it),
@@ -73,12 +60,9 @@ function ScaleLibraryPanel({ items, onSave, onOpen, onRename, onDelete }) {
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { browserRef.current?.setItems(items); }, [items]);
   return (
-    <div style={{ width: 320 }}>
-      <button className="es-btn es-small es-primary" style={{ width: "100%", marginBottom: 8 }} onClick={onSave}>
-        + Save current scale set
-      </button>
-      <div ref={hostRef} style={{ height: 360, border: "1px solid var(--es-border)", borderRadius: "var(--es-radius-md)", overflow: "hidden", background: "var(--es-bg)" }} />
-    </div>
+    <section className="es-card pp-library" id="pp-library" tabIndex={-1} aria-label="Library">
+      <div ref={hostRef} className="pp-shelf" />
+    </section>
   );
 }
 
@@ -203,7 +187,6 @@ export default function App() {
   const [selectedRingKey, setSelectedRingKey] = useState(null);
   const [selectedDegree, setSelectedDegree] = useState(null);
   const [pulse, setPulse] = useState(false);
-  const [pushStatus, setPushStatus] = useState("");
   // Shared frame: MIDI chip state (lazy SysEx connect), the Library drawer.
   const [clusterMidi, setClusterMidi] = useState(null); // null until probed
   const [scaleLib, setScaleLib] = useState(loadScaleLib);
@@ -318,6 +301,15 @@ export default function App() {
     });
   }, [selectedScaleSet, subsetSet]);
 
+  const setName = `${noteName(selectedRootPc)} · ${selectedK}-note`;
+  const setNotes = selectedScaleOrdered.map(noteName).join(" ");
+  // The frame's head names the set that is open, and carries the MIDI and Library buttons.
+  useEffect(() => { frameCurrent({ label: setName, detail: setNotes }); }, [setName, setNotes]);
+  useEffect(() => {
+    frameCluster({ midi: clusterMidi, library: { count: scaleLib.length, onToggle: () => setLibOpen((o) => !o) } });
+  }, [clusterMidi, scaleLib.length]);
+  useEffect(() => { if (libOpen) document.getElementById("pp-library")?.focus({ preventScroll: false }); }, [libOpen]);
+
   // Control plane: broadcast the current selection onto the shared bus, live,
   // so PitchFold / the workspace / another tab reflect it without MIDI (the
   // explicit MIDI push below is unchanged — same message, the other transport).
@@ -325,27 +317,24 @@ export default function App() {
     broadcastScale({
       mask: pcsToBitmask(selectedScaleOrdered),
       root: selectedRootPc,
-      name: `${NOTE_NAMES_FIFTHS[chromaticToFifthsIndex(selectedRootPc)]} · ${selectedK}-note`,
+      name: setName,
     });
-  }, [selectedScaleOrdered, selectedRootPc, selectedK]);
+  }, [selectedScaleOrdered, selectedRootPc, setName]);
 
   async function handlePushScale() {
     // The suite scale message: mask is pcsToBitmask (leftmost = LSB — one
     // convention, everywhere), root is the selected root pc.
-    const name = `${NOTE_NAMES_FIFTHS[chromaticToFifthsIndex(selectedRootPc)]} · ${selectedK}-note`;
-    setPushStatus("…");
-    const r = await pushScale({ mask: pcsToBitmask(selectedScaleOrdered), root: selectedRootPc, name });
-    setPushStatus(r.ok ? `sent ${r.detail}` : r.detail);
-    window.setTimeout(() => setPushStatus(""), 4000);
+    const r = await pushScale({ mask: pcsToBitmask(selectedScaleOrdered), root: selectedRootPc, name: setName });
+    frameSay(r.ok ? `Sent ${setName} to ${r.detail.replace("→ ", "")}` : `${setName} wasn't sent: ${r.detail}`);
     probeMidi(); // permission granted (or refused) just now — refresh the chip
   }
 
   // The Library's save/recall — a scale set is the selection (k, root).
   function saveScaleSet() {
-    const name = `${NOTE_NAMES_FIFTHS[chromaticToFifthsIndex(selectedRootPc)]} · ${selectedK}-note`;
-    const entry = { id: `s${Date.now()}-${Math.floor(Math.random() * 1e6)}`, name,
+    const entry = { id: `s${Date.now()}-${Math.floor(Math.random() * 1e6)}`, name: setName,
       k: selectedK, rootPc: selectedRootPc, savedAt: new Date().toISOString() };
     setScaleLib((l) => [entry, ...l]);
+    frameSay(`Saved ${setName} in this browser's library`);
   }
   function recallScaleSet(entry) {
     enterSystem(entry.k, entry.rootPc);
@@ -368,41 +357,11 @@ export default function App() {
   }
 
   return (
-    <div style={{ minHeight: "100vh", background: "var(--es-bg)", padding: 16, fontFamily: "var(--es-font-sans)", color: "var(--es-fg)", position: "relative" }}>
-      {/* The shared frame, archetype D: minimal brand top-left, the global
-          cluster floating top-right — the canvas keeps the whole stage. */}
-      <div style={{ position: "absolute", top: 16, left: 16, display: "flex", alignItems: "center", gap: 8, color: "var(--es-fg-muted)", fontWeight: 600, zIndex: 5 }}>
-        <img src={appIcon} alt="" style={{ width: 24, height: 24, borderRadius: 6 }} />
-        <span>PickPCS</span>
-      </div>
-      <div className="es-float-bar" style={{ flexDirection: "column", alignItems: "stretch" }}>
-        <GlobalClusterMount midi={clusterMidi} libCount={scaleLib.length}
-          onLibToggle={() => setLibOpen((o) => !o)} />
-        {libOpen && (
-          <div style={{ marginTop: 8 }}>
-            <ScaleLibraryPanel items={scaleLib} onSave={saveScaleSet}
-              onOpen={recallScaleSet} onRename={renameScaleSet} onDelete={deleteScaleSet} />
-          </div>
-        )}
-      </div>
-      <div style={{ maxWidth: 1100, margin: "0 auto", background: "var(--es-bg-raised)", border: "1px solid var(--es-border)", borderRadius: 28, padding: 12, boxShadow: "0 1px 3px rgba(0,0,0,0.05)" }}>
-        {mode === "system" && (
-          <div style={{ display: "flex", gap: 10, alignItems: "center", padding: "2px 8px 10px" }}>
-            <button
-              onClick={handlePushScale}
-              title="Send this scale to other suite apps over MIDI (SysEx) — e.g. PitchFold picks it up as its active scale. Route through an IAC bus."
-              style={{ font: "inherit", fontSize: 13, padding: "6px 14px", borderRadius: 999,
-                       border: "1px solid var(--es-border)", background: "var(--es-bg)",
-                       color: "var(--es-fg)", cursor: "pointer" }}>
-              Push scale ⇢
-            </button>
-            {pushStatus && <span style={{ fontSize: 12, color: "var(--es-fg-muted)" }}>{pushStatus}</span>}
-          </div>
-        )}
-        <div style={{ borderRadius: 24, overflow: "hidden", background: "radial-gradient(circle at center, var(--es-bg-raised), var(--es-bg-sunken))" }}>
-          <svg ref={wheelRef} viewBox="0 0 840 840" role="group" aria-label="Pitch-class set wheel" style={{ width: "100%", height: "auto", display: "block" }}>
-            <style>{"[data-wedge]:focus{outline:none}[data-wedge]:focus-visible{stroke:var(--es-accent,#2563eb);stroke-width:4px;stroke-dasharray:8 4}"}</style>
-            <circle cx={cx} cy={cy} r={376} fill="none" stroke="rgba(148,163,184,0.25)" strokeWidth="1.5" />
+    <div className="pp-app">
+      <section className="es-card pp-wheel" aria-label="The picker">
+        <div>
+          <svg ref={wheelRef} viewBox="0 0 840 840" role="group" aria-label="Pitch-class set wheel" >
+            <circle cx={cx} cy={cy} r={376} fill="none" stroke="color-mix(in srgb, var(--es-fg) 25%, transparent)" strokeWidth="1.5" />
 
             {mode === "browse" && (
               <>
@@ -417,7 +376,7 @@ export default function App() {
                           key={`${k}-${fi}`}
                           d={arcPath(cx, cy, inner, outer, start + 0.008, end - 0.008)}
                           fill={fadeColor(pc, 0.34)}
-                          stroke={k === 7 || k === 5 ? "rgba(15,23,42,0.58)" : "rgba(15,23,42,0.24)"}
+                          stroke={k === 7 || k === 5 ? "color-mix(in srgb, var(--es-fg) 58%, transparent)" : "color-mix(in srgb, var(--es-fg) 24%, transparent)"}
                           strokeWidth={k === 7 || k === 5 ? 2.4 : 1.2}
                           style={{ cursor: "pointer", transition: "opacity 0.15s ease" }}
                           {...wedge(`browse-${k}`, fi, 0, `${k}-note set on ${noteName(pc)}`, false, () => enterSystem(k, pc))}
@@ -441,7 +400,7 @@ export default function App() {
                       <path
                         d={arcPath(cx, cy, outerSystem.inner, outerSystem.outer, start + 0.008, end - 0.008)}
                         fill={fadeColor(pc, included ? 0.88 : 0.22)}
-                        stroke={pc === selectedRootPc ? "rgba(15,23,42,0.92)" : "rgba(15,23,42,0.28)"}
+                        stroke={pc === selectedRootPc ? "color-mix(in srgb, var(--es-fg) 92%, transparent)" : "color-mix(in srgb, var(--es-fg) 28%, transparent)"}
                         strokeWidth={pc === selectedRootPc ? 3 : 1.1}
                         style={{ cursor: "pointer" }}
                         {...wedge("outer", fi, chromaticToFifthsIndex(selectedRootPc),
@@ -472,7 +431,7 @@ export default function App() {
                             key={`${ring.key}-${i}`}
                             d={arcPath(cx, cy, inner, outer, start + 0.012, end - 0.012)}
                             fill={active ? ring.color : ring.color.replace(/0\.82/g, "0.22")}
-                            stroke={active ? rootColor(selectedRootPc) : "rgba(100,116,139,0.45)"}
+                            stroke={active ? rootColor(selectedRootPc) : "color-mix(in srgb, var(--es-fg) 45%, transparent)"}
                             strokeWidth={active ? 2.5 : 1}
                             style={{ cursor: "pointer" }}
                             {...wedge(ring.key, i, ring.key === selectedRingKey && selectedDegree !== null ? selectedDegree : 0,
@@ -509,7 +468,7 @@ export default function App() {
                             key={`${ring.key}-${i}`}
                             d={arcPath(cx, cy, inner, outer, start + 0.012, end - 0.012)}
                             fill={fadeColor(pc, 0.34)}
-                            stroke={active ? "rgba(15,23,42,0.92)" : "rgba(15,23,42,0.28)"}
+                            stroke={active ? "color-mix(in srgb, var(--es-fg) 92%, transparent)" : "color-mix(in srgb, var(--es-fg) 28%, transparent)"}
                             strokeWidth={active ? 3 : 1.1}
                             style={{ cursor: "pointer" }}
                             {...wedge(`small-${ring.key}`, i, selectedK === targetK ? chromaticToFifthsIndex(selectedRootPc) : 0,
@@ -577,31 +536,69 @@ export default function App() {
               );
             })}
 
-            <circle cx={cx} cy={cy} r={86} fill="var(--es-bg-raised)" stroke="rgba(148,163,184,0.42)" strokeWidth="1.5" />
+            <circle cx={cx} cy={cy} r={86} fill="var(--es-bg-raised)" stroke="color-mix(in srgb, var(--es-fg) 42%, transparent)" strokeWidth="1.5" />
 
             {mode === "browse" ? (
               <>
                 <text x={cx} y={cy - 8} textAnchor="middle" fontSize="28" fontWeight="700" fill="var(--es-fg)">12</text>
-                <text x={cx} y={cy + 18} textAnchor="middle" fontSize="13" fill="var(--es-fg-muted)">8 7 6 5 4 3</text>
+                <text className="pp-small" x={cx} y={cy + 18} textAnchor="middle" fontSize="13" fill="var(--es-fg-muted)">8 7 6 5 4 3</text>
               </>
             ) : (
               <>
-                <text x={cx} y={cy - 26} textAnchor="middle" fontSize="20" fontWeight="700" fill="var(--es-fg)">
+                <text className="pp-small" x={cx} y={cy - 26} textAnchor="middle" fontSize="20" fontWeight="700" fill="var(--es-fg)">
                   {selectedK}
                 </text>
                 <text x={cx} y={cy} textAnchor="middle" fontSize="26" fontWeight="700" fill="var(--es-fg)">
                   {pcsToBitmask(selectedScaleOrdered)}
                 </text>
-                <text x={cx} y={cy + 24} textAnchor="middle" fontSize="14" fill="var(--es-fg-2)">
+                <text className="pp-small" x={cx} y={cy + 24} textAnchor="middle" fontSize="14" fill="var(--es-fg-2)">
                   {activeItem?.numeral ?? "–"}
                 </text>
-                <text x={cx} y={cy + 44} textAnchor="middle" fontSize="12" fill="var(--es-fg-muted)">
+                <text className="pp-small" x={cx} y={cy + 44} textAnchor="middle" fontSize="12" fill="var(--es-fg-muted)">
                   {activeItem?.bitmask ?? ""}
                 </text>
               </>
             )}
           </svg>
         </div>
+      </section>
+
+      <div className="pp-side">
+        <section className="es-card pp-set" aria-labelledby="pp-name">
+          <h2 id="pp-name" className="es-num">{setName}</h2>
+          <dl>
+            <dt>Notes</dt><dd className="es-num">{setNotes}</dd>
+            <dt>Set number</dt><dd className="es-num">{pcsToBitmask(selectedScaleOrdered)}</dd>
+            {activeItem?.bitmask != null && (<>
+              <dt>Chosen in it</dt>
+              <dd className="es-num">{`${activeItem.numeral ?? ""} ${noteName(activeItem.rootPc)} ${RING_NAMES[activeRing.key] ?? ""}`.trim()}: {subsetPcs.map(noteName).join(" ")} · {activeItem.bitmask}</dd>
+            </>)}
+          </dl>
+          <div className="pp-pick">
+            <Slider label="Notes in the set" min={3} max={8} step={1} value={selectedK} format={(v) => String(Math.round(v))} onChange={(k) => { if (k !== selectedK) enterSystem(k, selectedRootPc); }} />
+            <label className="es-field">
+              Root
+              <select className="es-control es-num" value={selectedRootPc} onChange={(e) => enterSystem(selectedK, Number(e.target.value))}>
+                {NOTE_NAMES_FIFTHS.map((label, fi) => <option key={label} value={fifthsIndexToChromatic(fi)}>{label}</option>)}
+              </select>
+            </label>
+          </div>
+          <div className="es-row">
+            {mode === "system" && <button type="button" className="es-btn" onClick={() => { setMode("browse"); setSelectedRingKey(null); setSelectedDegree(null); }}>Back to every set</button>}
+            <button type="button" className="es-btn" onClick={saveScaleSet}>Save this set</button>
+            <button type="button" className="es-btn" onClick={handlePushScale} aria-describedby="pp-send">Send over MIDI</button>
+          </div>
+          <p className="es-note" id="pp-send">
+            {mode === "browse"
+              ? "Each ring holds the sets of one size, 8 notes outside to 3 inside, around the circle of fifths. Press a wedge to open its set. "
+              : "Press a wedge on an inner ring to see that chord's notes, or the root's own wedge to go back. "}
+            What you choose here reaches PitchFold and the Workspace open in this browser. Send over MIDI reaches plugins too, on a MIDI port both can see.
+          </p>
+        </section>
+        {libOpen && (
+          <ScaleLibraryPanel items={scaleLib}
+            onOpen={recallScaleSet} onRename={renameScaleSet} onDelete={deleteScaleSet} />
+        )}
       </div>
     </div>
   );
