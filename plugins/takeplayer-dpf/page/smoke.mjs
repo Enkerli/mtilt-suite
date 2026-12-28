@@ -128,6 +128,9 @@ export async function smoke(playwright, pageFile, monorepo) {
     if (process.env.SHOT) await page.setViewportSize({ width: 900, height: 680 });
     const rows = await page.$$eval("#lib-list button b", (bs) => bs.map((b) => b.textContent));
     check(rows.some((t) => /Two rings/.test(t)) && rows.length >= 2, `the sample takes listed (${rows.join(", ")})`);
+    const across = await page.evaluate(() => { const r = document.querySelector(".lab-found").getBoundingClientRect(), l = document.querySelector(".lab-find").getBoundingClientRect(); return innerWidth - (r.right - l.left); });
+    check(across < 60, `before a take is open, the takes have the whole width (${Math.round(across)} px left)`);
+    if (process.env.SHOTDIR) await page.screenshot({ path: `${process.env.SHOTDIR}/take-none.png` });
     await page.click("#lib-list button:has-text('Two rings')");
     await page.waitForSelector("#player .vp-views, #player canvas", { timeout: 15000 });
     check(true, "the Twirl take plays in the player");
