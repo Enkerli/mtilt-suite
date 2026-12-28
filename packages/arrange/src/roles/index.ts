@@ -17,6 +17,7 @@ import { validateRole, type RoleError, type RoleSpec } from "./schema.js";
 
 export * from "./schema.js";
 export { ROLE_LIBRARY, type Role } from "./library.js";
+export { roleAsCode, ruleOf, lengthOf, noemiLine, CODE_TARGETS, type CodeTarget, type CodeForm, type CodeNote, type CodeOptions, type RuleCell, type RuleAttack } from "./code.js";
 export { realizeRole, degreePc, modeScale, ROLE_MODES, type RealizeContext, type RoleKey, type RoleMode } from "./realize.js";
 
 export const ROLES: readonly Role[] = ROLE_LIBRARY.map((r) => r.id);
