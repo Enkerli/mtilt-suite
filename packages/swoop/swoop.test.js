@@ -149,3 +149,40 @@ describe("Swoop's board layout", () => {
     expect(S.packLayout(S.DEFAULT_LAYOUT)).toEqual({ order: 228, hidden: 0 });
   });
 });
+
+describe("Swoop's line and the ribbons alongside it", () => {
+  it("lets the latest finger down lead the line, and the one before take it back", () => {
+    const a = { at: 1 }, b = { at: 2 }, c = { at: 3 };
+    expect(S.lineLeader([a, c, b])).toBe(c);
+    expect(S.lineLeader([a, b])).toBe(b);
+    expect(S.lineLeader([])).toBeNull();
+  });
+  it("adds at most two ribbons alongside: chord tones, then guides", () => {
+    let h = S.addHarmony([]);
+    expect(h).toEqual([{ source: "chord", follow: false, stable: 100 }]);
+    h = S.addHarmony(h);
+    expect(h.map((x) => x.source)).toEqual(["chord", "guides"]);
+    expect(S.addHarmony(h)).toHaveLength(2);
+    expect(S.removeHarmony(h, 0).map((x) => x.source)).toEqual(["guides"]);
+    expect(S.harmony([{ source: "nope", stable: 140, follow: 1 }])).toEqual([{ source: "chord", follow: true, stable: 100 }]);
+  });
+  it("offers a pad's sets alongside, sharing the line's edits", () => {
+    const cs = S.parseChart("Dm7 G7");
+    expect(S.harmonyMask(cs, 0, "chord")).toBe(cs[0].masks.chord);
+    expect(S.harmonyMask(cs, 0, "guides")).toBe(cs[0].masks.guides);
+    expect(S.harmonyMask(cs, 0, "next")).toBe(cs[1].masks.chord);
+    cs[0].edits.penta = 5;
+    expect(S.harmonyMask(cs, 0, "penta")).toBe(5);
+  });
+  it("follows the line by steps in its set: parallel chord tones", () => {
+    const dm7 = S.chord("Dm7").masks.chord;              // D F A C
+    expect(S.followNote(69, dm7, -1)).toBe(65);          // under A: F
+    expect(S.followNote(69, dm7, -2)).toBe(62);          // then D
+    expect(S.followNote(69, dm7, 1)).toBe(72);           // over A: C
+    expect(S.followNote(69.3, dm7, -1)).toBe(65);        // a line bent a little off A still counts as on it
+    expect(S.followNote(70, dm7, -1)).toBe(69);          // over B♭ (a passing note), the chord tone just under it
+    expect(S.followNote(64, S.chord("Cmaj7").masks.chord, -1)).toBe(60);
+    expect(S.followNote(60, dm7, 0)).toBeNull();
+    expect(S.stepText(-2)).toBe("−2");
+  });
+});
