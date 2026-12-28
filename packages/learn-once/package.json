@@ -1,0 +1,17 @@
+{
+  "name": "@enkerli/learn-once",
+  "version": "0.1.0",
+  "description": "Learn once, play locally: a groove fitted from a short drum loop and a breath voice fitted from one probe render, carried as small readable tables to Pd vanilla patches, an offline page and MIDI. No dependencies, nothing leaves the computer",
+  "license": "CC0-1.0",
+  "type": "module",
+  "bin": {
+    "learn-once": "src/cli.js"
+  },
+  "exports": {
+    ".": "./src/index.js",
+    "./player": "./src/player.js"
+  },
+  "scripts": {
+    "test": "vitest run"
+  }
+}
