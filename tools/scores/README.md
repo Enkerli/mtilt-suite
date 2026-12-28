@@ -15,6 +15,40 @@ traditional. It also drops scores whose own file disagrees with their page's
 licence, and duplicate arrangements. `build/scores/kept.csv` lists every
 score with the reason it was kept or left out.
 
+### Widening it (2026-12-27)
+
+`extract.py` reads only PDMX's **rated** unique arrangements by default (the `subset:rated_deduplicated` column,
+about 13,000 scores): on Alex's Mac (Dec 27) that kept 2,898 scores by listed composers. `subset=all` reads every
+unique arrangement (`subset:deduplicated`, about 102,000): there the composer rule keeps 13,465 of the 77,354
+without a licence conflict (17%), 8,158 marked Public Domain and 5,307 marked CC0. Two opt-in routes add more,
+under the same open licence:
+
+- **The uploaders' own pieces** (`extract.py … originals=1`): scores marked CC0 and `is_original`, so dedicated by
+  the person who wrote them. 6,749 unique scores on Dec 27. They go in as source `pdmx-own`, credited like PDMX.
+  A name that Wikidata knows as a musician who died after 1950, or under which anyone is undated, keeps a score out
+  even when it says "original", since that usually means a cover.
+- **More composers** (`deaths.py`, then `extract.py … deaths=build/scores/deaths.json`): the composer names the list
+  doesn't know are looked up on Wikidata (CC0). A name is kept only when everyone Wikidata has under that exact name,
+  as a composer, songwriter or musician, died in 1950 or earlier. Only the names are sent; it says how many scores
+  they add.
+
+```
+cd /Users/alex/Documents/Coding/mtilt-suite
+build/lines-venv/bin/python tools/scores/deaths.py build/pdmx
+build/lines-venv/bin/python tools/scores/extract.py build/pdmx subset=all originals=1 deaths=build/scores/deaths.json
+build/lines-venv/bin/python tools/scores/train.py open=1 name="Scores, open (PDMX widened, Lieder, Mutopia)"
+```
+
+`deaths.py` sends 150 names a query. When Wikidata slows everyone down (one query a minute during its outage
+on Dec 27), the 2,752 names take about 20 minutes; it waits by itself, saves after every batch, and a rerun picks
+up where it stopped. `extract.py … originals=1` works without `deaths=`, or with whatever `deaths.json` holds so far.
+
+A composer written as "NA", "unknown" or the like names nobody: such a score counts as having no listed composer,
+and an uploader's own piece under it is still theirs.
+
+Scores marked with the Public Domain Mark and naming no known composer stay out: that is where arrangements of
+songs still under copyright gather.
+
 ## What the model learns
 
 Each note, from the notes before it, in three steps (`spec.py`): when the next
@@ -130,7 +164,8 @@ and leaves out any that calls Scheme reaching outside the score, since LilyPond 
 The held-out lines `train.py` reports on are whole scores held out at random,
 so the model may have trained on other pieces by the same composer.
 `evaluate.py` holds out whole composers instead: they are dealt by surname
-into five groups, a model trains on four and is tested on the fifth, five
+(`person_key` in `composers.py`, so PDMX's "bach", Mutopia's "BachJS" and a
+Wikidata "johann sebastian bach" are one composer) into five groups, a model trains on four and is tested on the fifth, five
 times over (`train.py holdout=composers:K/5`). It reports bits per interval
 (how surprised the model is by each real interval; lower is better) against
 two baselines on the same intervals: each part's interval frequencies alone,
