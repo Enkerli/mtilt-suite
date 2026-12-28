@@ -266,15 +266,37 @@ voicings 43% (35). Sung: Tallis 62 to 69 (voicings 0 to 47%), Gibbons 48 to 59, 
 chords 40 to 31, sax soli 21 to 17. The synthetic choir's vibratos are independent by design; a real choir's
 should be too, but no recording with per-singer pitch has been tried yet.
 
-### What it hasn't heard yet
+### Real singing with a known curve (to run on a Mac)
 
-No recording of a real solo voice or vocal ensemble with a known pitch curve: none that is public domain or
-CC0 was found (Dagstuhl ChoirSet and VocalSet are CC BY, and their host, Zenodo, can't be reached from the
-cloud setup). The test corpus lists public-domain recordings to
-listen to and trace without a known answer, fetched on a Mac (`node tools/test-corpus.mjs fetch --mac`): the
-U.S. Navy Band Sea Chanters singing *Eternal Father* a cappella (a modern, clean choir), the Peerless and
-Columbia quartets (1914, 1905), the Six Brown Brothers' saxophone sextet (1914), the U.S. Army Chorus, and an
-1894 solo voice. Your own recordings and your ears are still the real test (see below).
+`tools/voice-eval.mjs` scores Trace on two openly licensed sets that carry a pitch curve per singer. They live on
+Zenodo, which the cloud setup can't reach, so they are fetched and scored on a Mac, and only the scores come
+back (`eval/voice-scores.json`, `eval/voice-history.jsonl`); the recordings stay in `build/voice-data`:
+
+- **vocadito** (CC BY 4.0, 58.5 MB): 40 solo excerpts, 29 singers, seven languages; the curve is pYIN's, corrected
+  by hand in Tony.
+- **Choral Singing Dataset** (CC BY-NC 4.0, 1.1 GB): three a cappella pieces, 16 singers (four per part), each on
+  their own microphone with their own curve. Each singer is a solo test; one singer from each part, mixed, is a
+  real vocal quartet with a known curve per voice, traced with the default settings and with `sung`.
+
+```
+node packages/trace/tools/voice-eval.mjs fetch            # both sets, checked against Zenodo's md5
+node packages/trace/tools/voice-eval.mjs list             # what was found
+node packages/trace/tools/voice-eval.mjs run --record     # Markdown tables; scores written to eval/
+```
+
+Scores are on the reference's own frames (as mir_eval does): within 50, 10 and 5 cents, octave errors, voicing,
+and for quartets, beside each voice's own score, how often some traced voice holds each sung pitch (a voice
+handed the wrong line, told apart from a pitch never found). Fieldwork's YIN runs beside Trace as a floor, and
+librosa's pYIN with `--pyin`; both references start from pYIN, which gives it a head start.
+
+Other sets looked at and left aside: Dagstuhl ChoirSet (CC BY-NC-SA, 5.1 GB, hand-corrected curves on the larynx
+microphones only), Cantoría (CC BY-NC, curves from pYIN and CREPE uncorrected), the Erkomaishvili recordings
+(CC BY-NC, host unreachable from the cloud), MIR-1K (no open licence).
+
+Without a known answer, the test corpus lists public-domain recordings to listen to and trace, fetched on a
+Mac (`node tools/test-corpus.mjs fetch --mac`): the U.S. Navy Band Sea Chanters singing *Eternal Father* a
+cappella (a modern, clean choir), the Peerless and Columbia quartets (1914, 1905), the Six Brown Brothers'
+saxophone sextet (1914), the U.S. Army Chorus, and an 1894 solo voice. Your own recordings and your ears are still the real test (see below).
 
 ## Choices kept open
 
