@@ -75,6 +75,7 @@ describe("Swoop's page in the plugin", () => {
     g.dispatchEvent(new w.Event("change"));
     await tick(250);
     expect(posted.filter((m) => m.id === "swoopKeep").at(-1).payload.session.group).toBe("Horns");
+    expect(d.querySelector(".mtf-status").textContent).toContain("joins Horns's group takes");
     w.__ENKERLI__.receive("swoopTakeAnswered", { take: "2026-12-28 10-00-00 Horns", group: "Horns", lanes: ["notes", "audio"] });
     expect(d.querySelector(".mtf-foot").textContent).toContain("Added Swoop's notes and sound to the Horns group's take");
     w.__ENKERLI__.receive("swoopTakeNote", { text: "Horns's take: Swoop added nothing: nothing played then" });
