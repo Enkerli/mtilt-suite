@@ -207,6 +207,18 @@ describe("segmented strip", () => {
     expect(s.value).toBe("keys"); expect(onChange.mock.calls).toEqual([["keys"]]);
     s.update({ value: "Pads" }); expect(radios[0].checked).toBe(true); expect(onChange).toHaveBeenCalledTimes(1);
   });
+  it("can keep one row, and says which end holds more", () => {
+    const s = createSegmented(host, { label: "Pad layout", options: ["Chromatic square", "Exquis", "Scale square"], value: "Exquis", oneRow: true });
+    const strip = s.el.querySelector("[role=radiogroup]");
+    expect(strip.classList.contains("es-one-row")).toBe(true);
+    Object.defineProperties(strip, { clientWidth: { value: 100 }, scrollWidth: { value: 260 } });
+    strip.dispatchEvent(new Event("scroll"));
+    expect(strip.dataset.more).toBe("right");
+    strip.scrollLeft = 160; strip.dispatchEvent(new Event("scroll"));
+    expect(strip.dataset.more).toBe("left");
+    s.update({ oneRow: false });
+    expect(strip.classList.contains("es-one-row")).toBe(false);
+  });
   it("one choice off, all off, hidden", () => {
     const s = createSegmented(host, { options: ["a", { value: "b", disabled: true }], value: "a" });
     const off = () => [...host.querySelectorAll("input")].map((r) => r.disabled);
