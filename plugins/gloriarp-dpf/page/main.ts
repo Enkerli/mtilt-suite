@@ -2,13 +2,13 @@
  * The GloriArp page: a mode switch, Listen and Play, what to play over, and
  * the take's few knobs. Everything it does goes through controller.ts.
  */
-import { MODES, type Mode, type ScoreLineResult, type DrumResult, describeAxes, type Axes } from "@enkerli/learner";
-import { createGlobalCluster } from "@enkerli/ui/global-cluster";
+import { type Mode, type ScoreLineResult, type DrumResult, describeAxes, type Axes } from "@enkerli/learner";
 import { resolvedTheme, setTheme as applyTheme } from "@enkerli/ui/theme";
 import { createTransport, bindPlayKey } from "@enkerli/ui/transport";
 import { createPlayhead } from "@enkerli/ui/playhead";
 import type { PlayState } from "@enkerli/ui/playback";
 import { octaveOf } from "@enkerli/theory";
+import { dressPage, SOURCES } from "./look.js";
 import { Controller, REST_SLOT, SLOTS, SOUNDS, type Direction, type Source, type UiState } from "./controller";
 
 declare global {
@@ -23,27 +23,19 @@ const c = new Controller({
     bridge.post?.("enkerli " + JSON.stringify({ id, payload: payload ?? null }));
   },
 });
+// The suite's frame and controls, before anything below reads the page (look.js). The fields keep their ids.
+const { frame, mode: modeStrip, source: sourceStrip, pads } = dressPage();
 bridge.receive = (id, payload) => c.receive(id, payload);
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
-// The suite's global cluster: the theme toggle. Light unless the musicker
-// chose dark; the choice lives in the plugin's saved state, not the WebView's.
+// Display and play, in the frame's head. Light unless the musicker chose dark; the choice lives in the plugin's saved
+// state, not the WebView's.
 applyTheme(c.ui.theme);
-const cluster = createGlobalCluster($("cluster"), { onThemeChange: (next: "light" | "dark") => c.setTheme(next) });
+frame.cluster?.update({ onThemeChange: (next: "light" | "dark") => c.setTheme(next) } as object);
 const LABEL: Record<Mode, string> = { comping: "Comping", bass: "Bass", melody: "Melody", drums: "Drums" };
 
-// Mode switch
-const modes = $("modes");
-for (const m of MODES) {
-  const b = document.createElement("button");
-  b.type = "button";
-  b.textContent = LABEL[m];
-  b.dataset.mode = m;
-  b.setAttribute("role", "radio");
-  b.onclick = () => c.setMode(m);
-  modes.appendChild(b);
-}
+modeStrip.update({ onChange: (m) => c.setMode(m as Mode) });
 
 const listen = $<HTMLInputElement>("listen");
 const play = $<HTMLInputElement>("play");
@@ -107,16 +99,9 @@ memory.onchange = () => c.setMemory(memory.value);
 idea.onchange = () => c.setIdea(idea.value);
 $("fillMemory").onclick = () => c.fillMemory();
 $("keepChoices").onclick = () => c.keepChoices();
-const pads = $("pads");
-for (let i = 0; i <= REST_SLOT; i++) {
-  const b = document.createElement("button");
-  b.type = "button";
-  b.dataset.slot = String(i);
-  // Pressed, not clicked: a tap lands when the finger goes down, as on a pad.
-  b.onpointerdown = (e) => { e.preventDefault(); c.tap(i); };
-  b.onkeydown = (e) => { if (e.key === " " || e.key === "Enter") { e.preventDefault(); c.tap(i); } };
-  pads.appendChild(b);
-}
+// Pressed, not clicked: a tap lands when the finger goes down, as on a pad. Each pad's slot is drawTapping's.
+let padSlots: number[] = [];
+pads.update({ onChoose: (i) => { if (padSlots[i] !== undefined) c.tap(padSlots[i]); } });
 
 /** A MIDI note's name, middle C (60) as C4, the suite's convention (CONVENTIONS.md). */
 const NOTE_NAMES = ["C", "C♯", "D", "E♭", "E", "F", "F♯", "G", "A♭", "A", "B♭", "B"];
@@ -238,7 +223,7 @@ $("bookBox").addEventListener("toggle", () => drawBook());
 for (const [box, dim] of [["tasteLines", "line"], ["tasteGrooves", "groove"]] as const) {
   $(box).replaceChildren(...c.tastes().map((t) => {
     const b = document.createElement("button");
-    b.type = "button"; b.textContent = t.id; b.dataset.taste = t.id;
+    b.type = "button"; b.className = "es-btn es-small"; b.textContent = t.id; b.dataset.taste = t.id;
     b.title = `Steer toward very ${t.id}, from what studies of sound and taste find, until your answers take over`;
     b.onclick = () => c.tryTaste(dim, t.id);
     return b;
@@ -266,8 +251,7 @@ $("bandTeach").onclick = () => c.teachBandDialog();
 bandProfiles.onchange = () => { const f = bandProfiles.value; bandProfiles.value = ""; c.chooseBandProfile(f); };
 $("bandKeepProfile").onclick = () => c.keepBandProfile();
 $("bandForgetProfile").onclick = () => c.forgetBandProfile();
-const sources = [...document.querySelectorAll<HTMLInputElement>('input[name="source"]')];
-for (const r of sources) r.onchange = () => { if (r.checked) c.setUi({ source: r.value as Source }); };
+sourceStrip.update({ onChange: (v) => c.setUi({ source: v as Source }) });
 $("newTake").onclick = () => c.newTake();
 $("open").onclick = () => c.openDialog();
 $("saveTake").onclick = () => c.saveTake();
@@ -309,7 +293,8 @@ for (const el of document.querySelectorAll("input, select")) {
   el.addEventListener("blur", () => inUse.delete(el));
 }
 const letGo = () => setTimeout(() => {
-  for (const el of [...inUse]) if (document.activeElement !== el && !(el instanceof HTMLSelectElement)) inUse.delete(el);
+  // A field under one of the suite's controls is let go by its change event, once the control rests.
+  for (const el of [...inUse]) if (document.activeElement !== el && !(el instanceof HTMLSelectElement) && !el.classList.contains("es-native")) inUse.delete(el);
 }, 0);
 window.addEventListener("pointerup", letGo);
 window.addEventListener("mouseup", letGo);
@@ -411,16 +396,13 @@ createPlayhead({
   },
 });
 
+let offeredNow = "", said = "";
 function draw() {
   const mode = c.session.mode;
   $("clockNote").textContent = c.clockWarning();
-  if (resolvedTheme() !== c.ui.theme) { applyTheme(c.ui.theme); cluster.update(); }
-  for (const b of modes.querySelectorAll<HTMLButtonElement>("button")) {
-    const on = b.dataset.mode === mode;
-    b.classList.toggle("on", on);
-    b.setAttribute("aria-checked", String(on));
-    b.title = `${c.session.bars(b.dataset.mode as Mode)} bar(s) learned`;
-  }
+  if (resolvedTheme() !== c.ui.theme) applyTheme(c.ui.theme);
+  modeStrip.update({ value: mode });
+  modeStrip.el.title = (Object.keys(LABEL) as Mode[]).map((m) => `${LABEL[m]}: ${c.session.bars(m)} bar(s) learned`).join(", ");
   listen.checked = c.settings.listening;
   play.checked = c.settings.playing;
   thru.checked = c.settings.thru;
@@ -430,7 +412,6 @@ function draw() {
   set(patternCh, String(c.settings.patternChannel));
   set(sound, c.settings.sound === "auto" ? c.transport.sound || "off" : c.settings.sound);
   set(chordCh, String(c.settings.chordChannel));
-  for (const r of sources) r.checked = r.value === c.ui.source;
   keepTakes.checked = c.ui.keepTakes;
   follow.checked = c.ui.follow;
   evolve.checked = c.ui.evolve;
@@ -454,10 +435,12 @@ function draw() {
 
   const drums = mode === "drums";
   const source = c.ui.source;
-  ($("sourceStyle") as HTMLInputElement).disabled = drums;
-  ($("sourceLoop") as HTMLInputElement).disabled = drums;
-  ($("sourceScores") as HTMLInputElement).disabled = drums;
-  ($("sourceBeats") as HTMLInputElement).disabled = !drums;
+  // The sources that apply in this mode, and the one in use whatever the mode.
+  const apply = (v: string) => (drums ? !["style", "loop", "scores"].includes(v) : v !== "beats") || v === source;
+  const offered = SOURCES.filter((o) => apply(o.value));
+  const same = offered.map((o) => o.value).join();
+  sourceStrip.update(same === offeredNow ? { value: source } : { value: source, options: offered });
+  offeredNow = same;
   const banding = source === "band";
   $("bandBox").hidden = !banding;
   if (banding) drawBand();
@@ -479,7 +462,7 @@ function draw() {
   $("loopRow").hidden = !looping;
   $("variationLabel").hidden = looping || banding;
   $("wanderLabel").hidden = looping || scoring || beating || banding;
-  for (const id of ["pocket", "slide"]) ($(id).closest("label") as HTMLElement).hidden = looping;
+  for (const id of ["pocket", "slide"]) ($(id).parentElement as HTMLElement).hidden = looping;
   rhythm.placeholder = source === "style" ? "blank: the style's own; or UPI, like E(3,8) or 10010010"
     : source === "loop" ? "blank: E(5,8); or UPI, like tresillo, E(7,16) or 10110110"
     : "blank: the rhythm heard; or UPI, like E(3,8) or 10010010";
@@ -517,7 +500,8 @@ function draw() {
   drawTapping(drums);
 
   drawTransport();
-  $("message").textContent = c.message;
+  // Said in the frame's foot, once for each message.
+  if (c.message !== said) { said = c.message; frame.say(said); }
 }
 
 /** The band's controls, its profile, and what it agreed for the first bar (a bar plan, as a grid). */
@@ -567,14 +551,15 @@ function drawTapping(drums: boolean) {
   set(memory, c.ui.memory.join(" "));
   set(idea, c.ui.idea);
   const base = c.settings.tapBase;
-  for (const b of pads.querySelectorAll<HTMLButtonElement>("button")) {
-    const slot = Number(b.dataset.slot);
-    const chord = slot < REST_SLOT ? (c.ui.memory[slot] ?? "") : "";
-    b.textContent = slot === REST_SLOT ? "Rest" : chord || "·";
-    b.title = `${slot === REST_SLOT ? "Rest" : chord || "No chord"}: note ${base + slot} (${noteName(base + slot)}) on channel ${c.settings.tapChannel}`;
-    b.disabled = !on || (slot < REST_SLOT && !chord && !drums);
-    b.classList.toggle("on", on && c.transport.slot === slot);
-  }
+  const chords = c.ui.memory.map((chord, slot) => ({ slot, chord })).filter((p) => p.chord && p.slot < REST_SLOT);
+  const shown = drums ? [{ slot: 0, chord: "Play it" }, { slot: REST_SLOT, chord: "Rest" }] : chords.length ? [...chords, { slot: REST_SLOT, chord: "Rest" }] : [];
+  padSlots = shown.map((p) => p.slot);
+  const at = on ? padSlots.indexOf(c.transport.slot) : -1;
+  pads.update({ chords: shown.map((p) => p.chord), value: at < 0 ? null : at, disabled: !on });
+  pads.el.querySelectorAll<HTMLElement>(".es-chord").forEach((el, i) => {
+    const note = base + (padSlots[i] ?? 0);
+    el.title = `${shown[i]?.chord}: note ${note} (${noteName(note)}) on channel ${c.settings.tapChannel}`;
+  });
   const n = c.choices.length;
   ($("keepChoices") as HTMLButtonElement).disabled = n === 0;
   ($("keepChoices") as HTMLButtonElement).textContent = n ? `Save these choices (${n})` : "Save these choices";
@@ -593,20 +578,27 @@ function drawTapping(drums: boolean) {
 
 const SVG = "http://www.w3.org/2000/svg";
 
+/** A drawing in its sunken box, with whatever stands beside it. */
+function framed(...inside: Element[]): HTMLElement {
+  const box = document.createElement("div");
+  box.className = "roll";
+  box.append(...inside);
+  return box;
+}
+
 /** A drum grid: one row a kit piece, each hit where it fell, darker when louder. */
-function drumGrid(r: DrumResult, voices: string[]): SVGSVGElement {
+function drumGrid(r: DrumResult, voices: string[]): HTMLElement {
   const svg = document.createElementNS(SVG, "svg");
-  svg.setAttribute("class", "roll");
-  const W = 300, H = 72, left = 34;
+  // The kit's names stand beside the drawing, which is stretched to fit: letters in it would stretch too.
+  const ROW = 14, W = 300, H = voices.length * ROW, left = 0;
+  const names = document.createElement("ol");
   svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
   svg.setAttribute("preserveAspectRatio", "none");
   svg.setAttribute("role", "img");
   svg.setAttribute("aria-label", `${r.hits.length} hits over ${r.bars} bars`);
   const rows = voices.length, rowH = H / rows, total = r.bars * 16, stepW = (W - left) / total;
-  voices.forEach((v, i) => {
-    const t = document.createElementNS(SVG, "text");
-    t.setAttribute("x", "1"); t.setAttribute("y", String((i + 0.8) * rowH)); t.textContent = v;
-    svg.append(t);
+  voices.forEach((v) => {
+    names.append(Object.assign(document.createElement("li"), { textContent: v }));
   });
   for (let b = 0; b <= r.bars; b++) {
     const l = document.createElementNS(SVG, "line");
@@ -624,7 +616,7 @@ function drumGrid(r: DrumResult, voices: string[]): SVGSVGElement {
     rect.setAttribute("opacity", String(0.25 + 0.75 * x.vel));
     svg.append(rect);
   }
-  return svg;
+  return framed(names, svg);
 }
 
 /** The drum models, the styles of the chosen one, the groove playing and the grooves offered. */
@@ -694,17 +686,17 @@ function drawBeats() {
   c.drumOffers.forEach((o, i) => {
     const card = document.createElement("div");
     const on = o.seed === c.ui.seed;
-    card.className = on ? "offer on" : "offer";
+    card.className = on ? "es-card offer on" : "es-card offer";
     const h = document.createElement("h3");
     h.textContent = o.label;
     const btn = document.createElement("button");
-    btn.type = "button";
+    btn.type = "button"; btn.className = "es-btn es-small";
     btn.textContent = on ? "Playing" : "Play this one";
     btn.disabled = on;
     btn.onclick = () => c.pickGroove(i);
     const most = document.createElement("button"), least = document.createElement("button");
     most.type = least.type = "button";
-    most.className = least.className = "wordPick";
+    most.className = least.className = "es-btn es-small es-quiet wordPick";
     most.textContent = `Most ${c.grooveWordLabel()}`; least.textContent = `Least ${c.grooveWordLabel()}`;
     most.onclick = () => c.grooveWordPick(i, true);
     least.onclick = () => c.grooveWordPick(i, false);
@@ -715,9 +707,8 @@ function drawBeats() {
 }
 
 /** A small piano roll of a line: one bar a gridline, the notes as bars. */
-function roll(r: ScoreLineResult): SVGSVGElement {
+function roll(r: ScoreLineResult): HTMLElement {
   const svg = document.createElementNS(SVG, "svg");
-  svg.setAttribute("class", "roll");
   const lenTicks = r.bars * r.meter.numerator * 12;
   const ps = r.line.map((n) => n.pitch);
   const lo = Math.min(...ps, 127) - 1, hi = Math.max(...ps, 0) + 1;
@@ -742,7 +733,7 @@ function roll(r: ScoreLineResult): SVGSVGElement {
     rect.setAttribute("height", String(Math.max(2, rowH - 0.5)));
     svg.append(rect);
   }
-  return svg;
+  return framed(svg);
 }
 
 function analysisList(lines: string[]): HTMLUListElement {
@@ -782,11 +773,11 @@ function drawLines() {
   c.offers.forEach((o, i) => {
     const card = document.createElement("div");
     const on = o.seed === c.ui.seed && o.morph === c.ui.morphAmount;
-    card.className = on ? "offer on" : "offer";
+    card.className = on ? "es-card offer on" : "es-card offer";
     const h = document.createElement("h3");
     h.textContent = o.label;
     const btn = document.createElement("button");
-    btn.type = "button";
+    btn.type = "button"; btn.className = "es-btn es-small";
     btn.textContent = on ? "Playing" : "Play this one";
     btn.disabled = on;
     btn.onclick = () => c.pickOffer(i);
@@ -794,7 +785,7 @@ function drawLines() {
     most.type = least.type = "button";
     most.textContent = `Most ${c.wordLabel()}`; least.textContent = `Least ${c.wordLabel()}`;
     most.title = `Of the three, this one is the most ${c.wordLabel()}`; least.title = `Of the three, this one is the least ${c.wordLabel()}`;
-    most.className = least.className = "wordPick";
+    most.className = least.className = "es-btn es-small es-quiet wordPick";
     most.onclick = () => c.wordPick(i, true);
     least.onclick = () => c.wordPick(i, false);
     card.append(h, roll(o.result), analysisList(c.describe(o.analysis)), btn, most, least);
@@ -886,7 +877,7 @@ function drawBook() {
   const name = (e: { en: string; fr?: string }) => (e.fr && e.fr !== e.en ? `${e.en} (${e.fr})` : e.en);
   const use = (dim: "line" | "groove", id: string, label: string) => {
     const b = document.createElement("button");
-    b.type = "button"; b.textContent = label; b.className = "useWord"; b.dataset.word = id; b.dataset.dim = dim;
+    b.type = "button"; b.textContent = label; b.className = "es-btn es-small"; b.dataset.word = id; b.dataset.dim = dim;
     b.onclick = () => c.useWord(dim, id);
     return b;
   };
@@ -896,7 +887,7 @@ function drawBook() {
   const rest = entries.filter((e) => !e.answers && !chosen.has(e.id));
   const cards = said.map((e) => {
     const card = document.createElement("div");
-    card.className = "bookEntry";
+    card.className = "es-card bookEntry";
     const h = document.createElement("strong");
     h.textContent = name(e);
     const lines: string[] = [];
