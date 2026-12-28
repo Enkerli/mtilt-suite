@@ -1152,7 +1152,7 @@ svg > .es-pg-held + text { fill: var(--es-bg-raised); }
 
 /* ── Toast — the ONE destructive-action idiom (Design pass · Q4).
    toast(text, { undo }) in components/toast.js */
-.toasts { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); z-index: 90;
+.toasts { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); z-index: 90; width: max-content; max-width: calc(100vw - 24px); /* not the half screen a centred box would shrink to */
   display: flex; flex-direction: column; gap: 8px; align-items: center; font-family: var(--es-font-sans); } /* on <body>, whose own font may be the browser's */
 :root:has(.mtf-foot) .toasts { bottom: 64px; } /* above the frame's foot, which goes on speaking */
 .toast button { font-family: inherit; }
