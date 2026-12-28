@@ -1,0 +1,40 @@
+/* Chord Dictionary: its layout. Every colour, size and font is a token (packages/ui/DESIGN.md). */
+.cd-app { max-width: 1160px; margin: 0 auto; padding: var(--es-space-3) var(--es-space-4) var(--es-space-6, 2rem); box-sizing: border-box; display: grid; gap: var(--es-space-3); grid-template-columns: minmax(0, 1fr); font-size: 0.875rem; }
+.cd-app p { margin: 0; }
+.cd-find { margin-bottom: var(--es-space-2); }
+.cd-search { flex: 1 1 14rem; }
+.cd-search input { flex: 1; min-width: 0; }
+/* The chord that is open: what it is, and a drawing of it */
+.cd-chord { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: var(--es-space-4); align-items: start; }
+.cd-chord.es-card h2 { margin: 0; font-size: 1.75rem; line-height: 1.15; }
+.cd-full { color: var(--es-fg-2); font-size: 1rem; }
+.cd-facts dl { display: grid; grid-template-columns: 7rem minmax(0, 1fr); gap: 6px var(--es-space-3); margin: var(--es-space-3) 0 0; align-items: baseline; }
+.cd-facts dt { color: var(--es-fg-muted); }
+.cd-facts dd { margin: 0; overflow-wrap: anywhere; }
+.cd-links { display: flex; flex-wrap: wrap; gap: 6px; }
+.cd-links small { margin-left: 0.4em; color: var(--es-fg-muted); font-size: 0.75rem; }
+.cd-view { display: grid; gap: var(--es-space-3); justify-items: center; min-width: 0; }
+.cd-view > div { max-width: 100%; }
+.cd-circle { width: min(100%, 300px); }
+.cd-circle svg { display: block; width: 100%; height: auto; font-family: var(--es-font-mono); }
+/* Every quality: the open one is the list's current row */
+.cd-list { position: relative; padding: 0; max-height: min(70vh, 640px); overflow-y: auto; overscroll-behavior: contain; }
+.cd-list table { border-collapse: collapse; width: 100%; }
+.cd-list :is(th, td) { padding: 6px var(--es-space-3); border-bottom: 1px solid var(--es-border-soft, var(--es-border)); text-align: left; vertical-align: middle; }
+.cd-list th { position: sticky; top: 0; z-index: 1; background: var(--es-bg-raised); font-size: 0.75rem; font-weight: 600; color: var(--es-fg-muted); }
+.cd-list tr { cursor: pointer; }
+.cd-list tbody tr:hover { background: var(--es-bg-sunken); }
+.cd-list .cd-on { background: var(--es-bg-sunken); box-shadow: inset 4px 0 0 var(--es-accent); }
+.cd-quiet { color: var(--es-fg-muted); }
+.cd-pick { background: none; border: 0; padding: 0; min-height: 32px; color: inherit; font-size: 0.9375rem; font-weight: 600; text-align: left; cursor: pointer; white-space: nowrap; }
+.cd-on .cd-pick::before { content: "▸ "; content: "▸ " / ""; }
+.cd-pick:focus-visible { outline: var(--es-focus-ring); outline-offset: 2px; }
+@media (pointer: coarse) { .cd-pick { min-height: 44px; min-width: 44px; } }
+@media (max-width: 860px) { .cd-wide { display: none; } .cd-chord { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 640px) {
+  .cd-app { padding-inline: 12px; }
+  .cd-list table { table-layout: fixed; }
+  .cd-list :is(th, td) { padding-inline: 8px; overflow-wrap: anywhere; }
+  .cd-list th:first-child { width: 27%; }
+  .cd-pick { white-space: normal; }
+}
