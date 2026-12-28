@@ -57,11 +57,16 @@ export async function openTwirl(browser, { colorScheme = "light", viewport = { w
 /** Screen position (px) of point `j` of loop `i`, wherever the loop is now. */
 export const loopPoint = (page, i, j = 0) => page.evaluate(([i, j]) => {
   const lp = loops[i], p = lp.pts[Math.min(j, lp.pts.length - 1)];
-  return place(lp, p.x, p.y, sheet.clientWidth, sheet.clientHeight);
+  const [x, y] = place(lp, p.x, p.y, sheet.clientWidth, sheet.clientHeight);
+  return [x + sheetLeft, y + sheetTop];
 }, [i, j]);
 
-/** Draw a curved stroke with the mouse: down, `steps` moves over `ms`, up. */
+/** The sheet starts below the frame's head: a place on the sheet, as a place on the screen. */
+export const clickSheet = async (page, x, y) => page.mouse.click(x, y + await page.evaluate(() => sheetTop));
+
+/** Draw a curved stroke with the mouse (x and y on the sheet): down, `steps` moves over `ms`, up. */
 export async function drawStroke(page, { x = 260, y = 420, w = 360, h = 160, steps = 36, ms = 900, beforeUp } = {}) {
+  y += await page.evaluate(() => sheetTop);
   await page.mouse.move(x, y);
   await page.mouse.down();
   for (let k = 1; k <= steps; k++) {

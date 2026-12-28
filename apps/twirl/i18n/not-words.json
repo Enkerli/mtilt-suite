@@ -100,5 +100,11 @@
  "~/Music/MTILT/Takes/Twirl/{folderName}",
  "Twirl {folderName}.zip",
  "no audio worklet",
- "@@TWIRL_FOLDER@@"
+ "@@TWIRL_FOLDER@@",
+ "English",
+ "français (ébauche)",
+ "input:not([type=range], [type=radio]), textarea",
+ "input[name=\\\"{0}\\\"]:checked",
+ "input[name=\"{0}\"]:checked",
+ "input, textarea, select, [role=slider], [role=menuitem], .es-cluster"
 ]

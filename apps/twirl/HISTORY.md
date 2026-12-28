@@ -387,3 +387,29 @@ that every tune has its row there. Left out: corpora that are free to read but
 not to reuse (non-commercial terms, unclear status, licences with extra
 conditions), and CC BY editions (this repo is CC0). Gaps to fill: Africa,
 the Middle East, Latin America, Oceania, Indigenous musics.
+
+## In the suite's design language (2026-12-28)
+
+Twirl sits in the suite's frame: its head holds what you reach for while
+playing (Rec, Keep, Play, Lock, Toybox, Pen, Controls, Display and play), its
+foot the loops, "What happened" and the fork link. The sheet is the space
+between them, so nothing you draw goes under a bar any more, and the sheet
+itself is as it was.
+
+- **Play** is the suite's transport, in the head and in the replay bar. In a
+  replay, Pause holds the take where it is; Stop gives you the sheet.
+- **Sliders** are the suite's: a value to type, steppers, a reset. Menus of two
+  to five choices are **strips**. Longer menus stay menus. Under each is the
+  page's own field, with its id and listeners, so scenes, the host's knobs, MIDI
+  learn and the shortcuts work as before.
+- **Light or dark** moved from View to Display and play, where the other pieces
+  have it. Twirl still keeps the choice with its own settings, for a plugin
+  whose web view forgets.
+- **Messages** stay quiet behind the dot. When shown, they are the suite's
+  toasts, above the foot, and one that can be undone has its Undo there too.
+- **Fonts, colours and controls** are copied from `packages/ui` by
+  `node apps/twirl/inline-shared.mjs`; `npm run audit-ui` says when the copy is
+  behind. The voices' colours and shapes are Twirl's own. Caveat is gone.
+
+Checked in headless Chromium only: nobody has tried it on a tablet, with a pen,
+in the plugin or with a screen reader yet.

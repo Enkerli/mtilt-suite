@@ -10,7 +10,7 @@
 import { describe, it, expect, beforeAll, afterAll, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import { frenchLeft } from "./french-left.mjs";
-import { launch, openTwirl, drawStroke, listen, heard, loopPoint, PAGE } from "./harness.js";
+import { launch, openTwirl, drawStroke, listen, heard, loopPoint, clickSheet, PAGE } from "./harness.js";
 
 const browser = await launch();
 // These tests run in real time (sound, playheads, meetings), some for several
@@ -1063,14 +1063,14 @@ describe.skipIf(!browser)("Twirl · Edit: a note's own sound", () => {
     const [x, y, n] = await at();
     const sounds = [];
     for (let k = 0; k < 6; k++) {
-      await page.mouse.click(x, y); await page.waitForTimeout(60); await page.mouse.click(x, y); await page.waitForTimeout(350);
+      await clickSheet(page, x, y); await page.waitForTimeout(60); await clickSheet(page, x, y); await page.waitForTimeout(350);
       sounds.push(await page.evaluate(() => [loops[0].events[1].fixed, voiceOf(loops[0], loops[0].events[1])]));
     }
     expect(sounds.map((v) => v[0])).toEqual(["pluck", "bell", "blip", "drum", "shake", null]);
     expect(sounds[1][1]).toBe("bell");
     expect(await page.evaluate(() => [loops[0].events.length, retrace(loops[0], "dense", 0)])).toEqual([n, true]);   // still a drawn loop
     const [x2, y2] = await at(), m = await page.evaluate(() => loops[0].events.length);
-    await page.mouse.click(x2, y2); await page.waitForTimeout(450);
+    await clickSheet(page, x2, y2); await page.waitForTimeout(450);
     expect(await page.evaluate(() => loops[0].events.length)).toBe(m - 1);
     await context.close();
   });
@@ -1193,7 +1193,7 @@ describe.skipIf(!browser)("Twirl · Edit notes", () => {
     for (const j of [7, 23, 39, 41]) {                         // 39 = 3 × handleStep(13): on a handle
       const [x, y, n] = await page.evaluate((j) => { const lp = loops[0], q = lp.pts[j]; return [...place(lp, q.x, q.y, sheet.clientWidth, sheet.clientHeight), lp.events.length]; }, j);
       const onNote = await page.evaluate(([x, y]) => !!hitEvent(x, y), [x, y]);
-      await page.mouse.click(x, y); await page.waitForTimeout(450);          // a tap on a note waits to see it isn't a double-tap
+      await clickSheet(page, x, y); await page.waitForTimeout(450);          // a tap on a note waits to see it isn't a double-tap
       expect(await page.evaluate(() => loops[0].events.length), `point ${j}`).toBe(onNote ? n - 1 : n + 1);
     }
     await context.close();
@@ -1454,11 +1454,11 @@ describe.skipIf(!browser)("Twirl · merging, the drone's level, two modes", () =
   it("two modes: Simple shows a few controls, Everything adds labelled, folding sections; More is gone", async () => {
     const { page, context } = await openTwirl(browser);
     await page.click("#menuBtn");
-    const simple = await page.evaluate(() => [...document.querySelectorAll("#strip button, #strip select, #strip input")].filter((e) => e.offsetParent).length);
+    const simple = await page.evaluate(() => [...document.querySelectorAll("#strip button:not(.es-stepper), #strip select, #strip input:not(.es-slider-val), #strip [role=slider]")].filter((e) => e.offsetParent).length);
     const levels = await page.$$eval('#strip [data-set-level]', (b) => b.map((x) => x.textContent));
     await page.click('#strip [data-set-level="3"]');
     const r = await page.evaluate(() => ({
-      every: [...document.querySelectorAll("#strip button, #strip select, #strip input")].filter((e) => e.offsetParent).length,
+      every: [...document.querySelectorAll("#strip button:not(.es-stepper), #strip select, #strip input:not(.es-slider-val), #strip [role=slider]")].filter((e) => e.offsetParent).length,
       secs: [...document.querySelectorAll("#strip details.dsec .dtitle")].map((t) => t.textContent),
       two: (setLevel(2), level),
     }));
@@ -2903,7 +2903,7 @@ describe.skipIf(!browser)("Twirl · layers: the frame and the ground (LAYERS.md,
     const { page, context, errors } = await openTwirl(browser, { query: "?template=ground" });
     const r = await page.evaluate(() => ({ kind: state.groundKind, ground: state.ground, morph: state.morph, level,
       packs: loops.map((l) => l.pack), tempers: loops.map((l) => l.temper), tadpoles: loops.filter((l) => l.meets === "infect").length,
-      section: !!$("groundKind").offsetParent }));
+      section: !!facing($("groundKind")).offsetParent }));
     expect(r).toMatchObject({ kind: "dunes", ground: 0.8, morph: true, level: 3, tadpoles: 3, section: true });
     expect(r.packs).toContain("chimes");
     expect(r.tempers.filter((t) => t === "drift").length).toBeGreaterThanOrEqual(5);   // the chimes, the wave, the tadpoles
