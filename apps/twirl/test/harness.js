@@ -36,8 +36,11 @@ export async function launch() {
  * A fresh Twirl in its own context (so its own localStorage: no scene, toy or
  * level leaks between tests). Fonts are blocked: the tests don't need them
  * and CI shouldn't depend on Google being reachable.
+ * Twirl opens on an empty sheet; most tests need loops to work on, so three
+ * are put there (chimes, a drop, a shaker), unless `examples` is false or
+ * the sheet already has something on it.
  */
-export async function openTwirl(browser, { colorScheme = "light", viewport = { width: 1280, height: 800 }, reducedMotion = "no-preference", hasTouch = false, initScript, query = "" } = {}) {
+export async function openTwirl(browser, { colorScheme = "light", viewport = { width: 1280, height: 800 }, reducedMotion = "no-preference", hasTouch = false, initScript, query = "", examples = true } = {}) {
   const context = await browser.newContext({ colorScheme, viewport, reducedMotion, hasTouch });
   if (initScript) await context.addInitScript(initScript);   // runs before the page's own script (as DPF's injected functions do)
   const page = await context.newPage();
@@ -50,9 +53,23 @@ export async function openTwirl(browser, { colorScheme = "light", viewport = { w
   // fonts. Wait until all four are decoded, or a canvas drawn before and after
   // a font swaps in differs by its labels alone (the Layers check did).
   await page.evaluate(() => Promise.all([...document.fonts].map((f) => f.load())));
-  await page.waitForFunction(() => typeof loops !== "undefined" && loops.length > 0);
+  await page.waitForFunction(() => typeof loops !== "undefined");
+  if (examples) { await dropExamples(page); await page.waitForFunction(() => loops.length > 0); }
   return { page, context, errors };
 }
+
+/** Chimes, a drop and a shaker on an empty sheet, played plainly. */
+export const dropExamples = (page) => page.evaluate(() => {
+  if (loops.length || shareToken()?.[0] === "s") return;       // a shared sheet is on its way
+  const W = sheet.clientWidth, H = sheet.clientHeight, dice = state.dice;
+  state.dice = false;
+  try {
+    dropToy("chimes", [W * 0.2, H * 0.24], 0.6);
+    dropToy("drop", [W * 0.7, H * 0.5]);
+    dropToy("shaker", [W * 0.52, H * 0.22]);
+  } finally { state.dice = dice; }
+  renderLoopList();
+});
 
 /** Screen position (px) of point `j` of loop `i`, wherever the loop is now. */
 export const loopPoint = (page, i, j = 0) => page.evaluate(([i, j]) => {

@@ -413,3 +413,10 @@ itself is as it was.
 
 Checked in headless Chromium only: nobody has tried it on a tablet, with a pen,
 in the plugin or with a screen reader yet.
+
+Twirl also opens on an empty sheet now, and Start over goes back to one. The
+three example loops it opened with (chimes, a drop, a shaker) read in
+screenshots as stray lines left from an earlier drawing. All three are in the
+Toybox. Your last sheet still comes back when you return. Not tried with
+anyone new to Twirl yet: PLAYTESTING.md's first question, whether first contact
+still holds, now asks about a blank sheet.
