@@ -30,16 +30,16 @@ different things on screen.
 
 | | Play | Study |
 |---|---|---|
-| Pieces | Vane, Menagerie, Clair, Flue, Twirl, Take Player, Serpe, GloriArp, Consort… | Fieldwork, Trace, Practice, and the sound lab (morph, breed, modelling) |
+| Pieces | Vane, Menagerie, Clair, Flue, Twirl, Take Player, Serpe, GloriArp, Consort… | Fieldwork, Trace, Practice, and the Lab (morph pairs, breed, modelling) |
 | First screen | The sound: its name, a few big controls, keys, a phrase to hear it with | The material: a recording, a line, a study or a session, with Hear it at the top |
 | Depth | Tabs: all settings, how it plays, tuning | Tabs or steps: analyse, correct, compare, learn |
 | Output | Sound, presets | Material other pieces play: MIDI lines, studies, presets, takes |
 
 Morph and breed make new sounds out of old ones, which is study work, so they move from Menagerie's tabs to
-**Fieldwork's sound lab**, beside the studies that already model sounds from recordings. Menagerie keeps the
+the **Lab** (Fieldwork's sound lab at first, a piece of its own since 2026-12-27, Alex's choice: LAB.md). Menagerie keeps the
 playing side of a morph (a slider from sound A to sound B, which the host can automate) and drift (letting a
 sound wander while it plays), because those are performance controls. The backend is shared, not copied:
-Fieldwork's lab imports `packages/menagerie` (matcher, morph, breed), and what it makes goes back to Menagerie,
+the Lab imports `packages/menagerie` (matcher, morph, breed), and what it makes goes back to Menagerie,
 Vane or the library as an ordinary preset.
 
 ## One frame
@@ -125,7 +125,8 @@ plugin, with the audit's first change built:
 |---|---|---|---|
 | Menagerie | Play | Sound browser (by what each sound is for, Clair's among the keys; folds away), display, macro knobs (the host's Macro 1–4 after Morph), keys, phrase | A wrong file says what it is and offers the way forward; a Fieldwork study becomes a study sound |
 | Trace | Study | Playback strip (Recording, Trace, Both; Whole line or Selection; Loop), the curve, the phrase list | Start, end and target pitch by keys, with preview, Apply and Undo |
-| Fieldwork | Study | The study's name (a solo violin, slurred, the first time), Hear a phrase (always enabled), compare when a source exists | The playable study first; "This study has no source recording" said plainly; the sound lab beside it |
+| Fieldwork | Study | The study's name (a solo violin, slurred, the first time), Hear a phrase (always enabled), compare when a source exists | The playable study first; "This study has no source recording" said plainly; Continue with the Lab to make sounds from it |
+| Lab | Study | The sound on the bench, Hear a phrase, the keys; then From a recording, Breed a family, Morph pair | What it makes is an ordinary Menagerie sound; the route on every card |
 | Practice | Study | Play along or Trade phrases, Start/Stop with "Listen · 2 bars left" / "Your turn · bar 1 of 2" beside it | The turn is always in view; additions listed by bar, beat and pitch, kept one by one |
 
 The other pieces adopt the frame as they are next touched; its parts are the shared frame of July with a status
