@@ -33,7 +33,7 @@ const home = (p) => (typeof p === "string" ? p.replace(/^~(?=\/|$)/, homedir()) 
 /** The showcase manifest. `kind` decides how each app is built/copied. */
 const MANIFEST = [
   // ── In this monorepo (npm workspaces) ──
-  { slug: "proggenie",        title: "Progression Studio",   kind: "workspace", workspace: "progression-studio" },
+  { slug: "proggenie",        title: "ProgGenie",            kind: "workspace", workspace: "progression-studio" },
   { slug: "midicurator",      title: "MIDIcurator",          kind: "workspace", workspace: "midi-curator" },
   { slug: "pickpcs",          title: "PickPCS",              kind: "workspace", workspace: "concentric-pcs-picker" },
   { slug: "chord-dictionary", title: "Chord Dictionary",     kind: "workspace", workspace: "chord-dictionary" },

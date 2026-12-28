@@ -1,4 +1,4 @@
-# Progression Studio (plugin and app)
+# ProgGenie (plugin and app)
 
 The suite's corpus-driven jazz progression generator ([apps/progression-studio](../../apps/progression-studio)) as a
 **MIDI effect**: generate and curate progressions on its page while the host plays them, in time with the host
@@ -14,7 +14,7 @@ track's MIDI FX slot; Bitwig: a note FX before the instrument). It
 - **keeps the page's state with the project** (key, engine, seed, the curation profile);
 - **saves and opens files** through the system's dialogs, and saves progressions in the suite library.
 
-As an app ("Progression Studio.app" on the Mac, the iPad's app) there is no host transport: the page shows its own
+As an app ("ProgGenie.app" on the Mac, the iPad's app) there is no host transport: the page shows its own
 Play button and plays the progression itself, as the JUCE build's app did.
 
 ## From JUCE to DPF
@@ -31,7 +31,7 @@ speaks to either build, as Consort's does.
 
 | | |
 |---|---|
-| Name, bundles | Progression Studio (`Progression Studio.component`, `.vst3`, `.clap`, `.app`, `.lv2`) |
+| Name, bundles | **ProgGenie** (`ProgGenie.component`, `.vst3`, `.clap`, `.app`; on Linux and Windows staged as `ProgGenie.*`). Until 2026-12-28 the JUCE build's "Progression Studio": only the name changed, every id below stayed, so saved sessions open. enkerli-juce's installers take the old bundles away (a retired name), and `apple/build.sh` moves old ones in `~/Library/Audio/Plug-Ins` to the Trash. |
 | AU, AUv3 | `aumi` `Prst` `Enke` (a MIDI processor) |
 | CLAP id | `com.enkerli.progressionstudio` |
 | VST3 class id | `ABCDEF019182FAEB456E6B6550727374`, JUCE's for `Enke`/`Prst` |
@@ -49,8 +49,8 @@ Consort and Flue:
 - **Older sessions** (before the JUCE build kept the clip: the page's state alone) load too; they stay silent until
   the page sends a progression, as they did.
 
-DPF's NAME can't hold a space, so on Linux and Windows `make` writes `ProgressionStudio.*`; `stage.sh` copies them
-under the JUCE build's names for the installers (CI does this). The Mac build is named "Progression Studio" already.
+On Linux and Windows `make` writes `ProgressionStudio.*` (DPF's NAME, kept as an internal name); `stage.sh` copies
+them as `ProgGenie.*` for the installers (CI does this). The Mac build is named ProgGenie already.
 
 Not covered, as for Consort and Flue: on **Linux**, DPF's own LV2 and VST3 don't read a JUCE state, and its VST3
 class id is DPF's. Two things the JUCE build did that this one doesn't:
@@ -105,7 +105,7 @@ git submodule update --init --recursive plugins/consort-dpf/dpf plugins/enkerli-
 plugins/proggenie-dpf/apple/build.sh
 ```
 
-That installs `Progression Studio.clap`, `.vst3` and `.component` in `~/Library/Audio/Plug-Ins` and builds
-"Progression Studio.app" in `plugins/proggenie-dpf/build-mac/`. For the iPad,
+That installs `ProgGenie.clap`, `.vst3` and `.component` in `~/Library/Audio/Plug-Ins` and builds
+"ProgGenie.app" in `plugins/proggenie-dpf/build-mac/`. For the iPad,
 `IOS_TEAM=XXXXXXXXXX IPAD="My iPad" plugins/proggenie-dpf/apple/build.sh --ios`.
 After changing the app's page: `node plugins/proggenie-dpf/WebUI/build.mjs`.

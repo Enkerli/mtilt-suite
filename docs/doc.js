@@ -9,7 +9,7 @@
 var PAGES = {
   "suite-guide":     "A Guide to the Suite",
   "the-story":       "The Suite",
-  "proggenie-story": "Progression Studio — the story",
+  "proggenie-story": "ProgGenie — the story",
   "user-guide":      "User Guide",
   "control-plane":   "Connecting & Automating the Tools",
   "architecture":    "Architecture",

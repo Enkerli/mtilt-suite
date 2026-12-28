@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: CC0-1.0
 // ProgGenie for the Cardenza: chord progressions walked from the suite's corpus statistics (packages/proggen, the
-// same walk as Progression Studio: the same seed gives the same chords), voice-led, looping in Clair's electric
+// same walk as ProgGenie: the same seed gives the same chords), voice-led, looping in Clair's electric
 // piano (packages/clair/cpp) and out over USB MIDI. Pick what follows any chord from the corpus's own suggestions.
 //
 // The keys (keyboard/legends.h; HOME stays the system menu's):

@@ -1,4 +1,4 @@
-// Progression Studio's core (core/ProgGenieCore.hpp), checked against what the JUCE build did
+// ProgGenie's core (core/ProgGenieCore.hpp), checked against what the JUCE build did
 // (Enkerli/progression-studio-plugin, Source/PluginProcessor.h and PluginEditor.h): the session in its two
 // formats, the clip on the host's transport, the notes played in, the page's messages, the suite library,
 // and the threads.
@@ -488,7 +488,7 @@ static void testLibrary()
     r = ask("plain.json", R"({"chords":["C"]})");
     CHECK(! r.flag("ok", true) && r.text("error") == "not a library item", "  ...a file that isn't a library item is refused");
 
-    // The JUCE build answered only the save: the rest of the library isn't Progression Studio's to touch.
+    // The JUCE build answered only the save: the rest of the library isn't ProgGenie's to touch.
     for (const char* id : { "enkerliLibraryList", "enkerliLibraryLoad", "enkerliLibraryChange", "enkerliLibraryEmptyTrash" })
         CHECK(! p.handle(id, Json::object(), shell), "%s isn't answered", id);
 

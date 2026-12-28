@@ -5,7 +5,7 @@
 ## What it is
 
 Many pieces of music are built around chords, sets of notes played together. Moving from one chord to another is an important part of musical structure in many genres. In Jazz, for instance, chords are the basis of improvisation as players will choose notes which fit a chord context.
-The order of moves between chords is the “chord progression”.  ProgGenie (aka *Progression Studio*) is
+The order of moves between chords is the “chord progression”.  ProgGenie is
 a tool for generating, modifying, and understanding those progressions. It can serve as a chord progression sketchpad with some smarts built in.
 
 ## Where its ideas come from

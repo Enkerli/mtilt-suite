@@ -77,7 +77,7 @@ int main()
                             }
                         }
 
-    // Seed 1 in C major (Progression Studio's defaults: fresh, temperature 1, half notes, 8 bars), as the JS gives it.
+    // Seed 1 in C major (ProgGenie's defaults: fresh, temperature 1, half notes, 8 bars), as the JS gives it.
     genie::Settings d;
     genie::Generate(d, p);
     const char* const want[] = {"Cmaj7", "Em7b5", "A7", "D7", "Ddim", "Dm7", "G7", "Gm7", "A7", "D7", "Edim7", "Am7", "Dm7", "G7", "Dm7", "G7"};

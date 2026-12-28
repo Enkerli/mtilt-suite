@@ -29,7 +29,7 @@ record kept to be accurate, not legal advice.*
 | Piece | Repository | Its own code | Built with |
 |---|---|---|---|
 | Web pages, shared packages, the site, the command line tools | [mtilt-suite](https://github.com/Enkerli/mtilt-suite) | CC0 1.0 (the Exquisite Fingerings page and `packages/rnd`: the Unlicense) | (web) |
-| Consort, GloriArp, Take Player, Practice, Fieldwork, Lab, Menagerie, Trace, Progression Studio | [mtilt-suite](https://github.com/Enkerli/mtilt-suite) `plugins/` | CC0 1.0 | DPF |
+| Consort, GloriArp, Take Player, Practice, Fieldwork, Lab, Menagerie, Trace, ProgGenie | [mtilt-suite](https://github.com/Enkerli/mtilt-suite) `plugins/` | CC0 1.0 | DPF |
 | Flue | [mtilt-suite](https://github.com/Enkerli/mtilt-suite) `plugins/flue-dpf` | **GPL-3.0** | DPF |
 | Clair (the FM electric piano) | [mtilt-suite](https://github.com/Enkerli/mtilt-suite) `packages/clair` | CC0 1.0 | (inside other pieces) |
 | Twirl (plugin and app) | [twirl-dpf](https://github.com/Enkerli/twirl-dpf) | CC0 1.0 | DPF |
@@ -97,7 +97,7 @@ What the AGPLv3 means for these nine builds:
 - the pieces' own code stays public domain wherever it is used apart from JUCE.
 
 **The pieces built with DPF are unencumbered.** Consort, GloriArp, Take Player,
-Practice, Fieldwork, Lab, Menagerie, Trace, Twirl, Flue and Progression Studio contain no JUCE. DPF is
+Practice, Fieldwork, Lab, Menagerie, Trace, Twirl, Flue and ProgGenie contain no JUCE. DPF is
 ISC, and the rest of their third-party code is MIT or Apache-2.0: none of it is
 copyleft, and all it asks is that its notices travel with the build. Their own
 code is public domain, except Flue's (GPL-3.0, above).
@@ -181,7 +181,7 @@ route**, and each item records where its licence was read and when
 
 **Data the suite draws on, with conditions**
 
-- ProgGenie and Progression Studio use counts of chord changes derived from
+- ProgGenie uses counts of chord changes derived from
   Impro-Visor's imaginary-book corpus, which is GPL. No lead sheet is
   published, and the source is credited. Counts drawn from a corpus are not a
   copy of it, which is how the suite treats them; that is a judgement, not a

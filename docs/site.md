@@ -118,7 +118,7 @@ Start from chords, find a melody, hear it as a section, and keep what you like. 
 flow: **ProgGenie** (the chords) → a melody over them (**Consort**’s own, or **MelGen** on iPad and Mac, now parked) → **Consort** (saxes, a quartet, a choir, tuned chord by chord; also on the FM-1) → **MIDIcurator** (keep, curate, vary)
 
 <!-- card proggenie link=apps/proggenie/ docs=proggenie-story runs=web,mac,ipad,linux,windows,module,cli -->
-ProgGenie (aka “Progression Studio”)
+ProgGenie
 Generate jazz chord progressions, edit them on a leadsheet, play (with) them, understand some harmony. Likes and cuts teach it your taste, and go to the shared library.
 
 <!-- card arranger link=apps/arranger/ docs=big-bets runs=web,mac,ipad,linux,cli -->
@@ -412,7 +412,7 @@ They come in groups, by what you do with them. The [front page](index.html) has 
 - **Gesture.** **Twirl** turns a drawn gesture into loops with a life of their own. **DrawnQurve** draws curves that play notes or move a synth's controls.
 - **Takes.** Most pieces have a **Keep** button: it saves the last stretch you played, after the fact, so you never have to remember to press record. The **Take Player** shows every take from every piece side by side, plays it, and lets you rate, tag and share it.
 - **Rhythm and grooves.** **Serpe** explores rhythmic patterns, typed in a small notation (UPI) or tapped in. **GloriArp** learns a groove from what you play and plays it over new chords.
-- **Chords to a section.** **ProgGenie** *(aka Progression Studio)* writes jazz chord progressions drawn from the habits of 2,611 jazz standards, lets you edit them on a leadsheet, and quietly explains what's going on. **Consort** takes chords and a melody and voices them for a section: five saxes, a barbershop quartet, a choir. **MIDIcurator** collects MIDI clips, names their chords, and makes variations.
+- **Chords to a section.** **ProgGenie** writes jazz chord progressions drawn from the habits of 2,611 jazz standards, lets you edit them on a leadsheet, and quietly explains what's going on. **Consort** takes chords and a melody and voices them for a section: five saxes, a barbershop quartet, a choir. **MIDIcurator** collects MIDI clips, names their chords, and makes variations.
 - **Where they meet.** The **Workspace** puts small modules from many pieces on one page and wires them together. The **shared library** is one place where everything you keep is found again by every piece.
 - **References and side quests.** **PickPCS** (sets of notes on a ring), the **Chord Dictionary**, **Exquisite Fingerings** (chords and scales on pad grids), **PitchFold** (snaps notes to a scale), **RND Companion** (for the Cymaforma RND synth), and the **Style Gallery**, the "paper & ink" look every app shares.
 
@@ -464,7 +464,7 @@ the **[architecture](doc.html?p=architecture)**, or the
 ## What it is
 
 Many pieces of music are built around chords, sets of notes played together. Moving from one chord to another is an important part of musical structure in many genres. In Jazz, for instance, chords are the basis of improvisation as players will choose notes which fit a chord context.
-The order of moves between chords is the “chord progression”.  ProgGenie (aka *Progression Studio*) is
+The order of moves between chords is the “chord progression”.  ProgGenie is
 a tool for generating, modifying, and understanding those progressions. It can serve as a chord progression sketchpad with some smarts built in.
 
 ## Where its ideas come from
@@ -1433,7 +1433,7 @@ code; you don't need them to use anything above.
 
 <!-- page architecture -->
 
-# Progression Studio — Architecture
+# ProgGenie — Architecture
 
 How the code is organized and why. ProgGenie is one React app
 (`apps/progression-studio`) that leans on shared, framework-agnostic suite
@@ -1635,7 +1635,7 @@ The plugin runs a **validation ladder** on every change (from the plugin repo):
 1. `node WebUI/build.mjs` — rebuild + embed the bundle; WKWebView smoke.
 2. `cmake --build build` — macOS AU/VST3/Standalone.
 3. `auval -v aumi Prst Enke` — expect "AU VALIDATION SUCCEEDED".
-4. `pluginval --strictness-level 8 --validate "…/Progression Studio.component"`.
+4. `pluginval --strictness-level 8 --validate "…/ProgGenie.component"`.
 5. signed iOS (`xcodebuild … -allowProvisioningUpdates`).
 
 > The iOS rung periodically fails at **provisioning** ("No Accounts…") when the
@@ -1676,7 +1676,7 @@ The plugin runs a **validation ladder** on every change (from the plugin repo):
 
 <!-- page history -->
 
-# Progression Studio — History & Roadmap
+# ProgGenie — History & Roadmap
 
 The story of how ProgGenie became what it is, and where it's headed. The
 suite-wide plan of record is `SUITE_AUDIT_AND_PLAN.md` (a local-only repo); this
@@ -1793,7 +1793,7 @@ Near-term, mostly captured in `SUITE_AUDIT_AND_PLAN.md` and
   the functional/absolute toggle's placement/default, the now-playing card's
   always-on vs playback-gated behaviour and its position.
 
-Longer-term, the suite's signature workflow — Progression Studio (harmony) →
+Longer-term, the suite's signature workflow — ProgGenie (harmony) →
 MIDIcurator (curation) → Serpe (rhythm) → DrawnQurve (expression) → Vane (sound),
 connected by MIDI in a host — plus the chord-scale grid paying forward into
 PitchFold and exquisite-fingerings, and variable-order generation maturing off

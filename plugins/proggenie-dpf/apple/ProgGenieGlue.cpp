@@ -1,11 +1,11 @@
 /*
- * Progression Studio on Apple platforms, through clap-wrapper: DPF's CLAP, with a window. Consort's ConsortGlue.cpp
- * with Progression Studio's names, for the same reasons:
+ * ProgGenie on Apple platforms, through clap-wrapper: DPF's CLAP, with a window. Consort's ConsortGlue.cpp
+ * with ProgGenie's names, for the same reasons:
  *
  * The glue itself is shared (plugins/enkerli-dpf/apple/ClapGlue.hpp): DPF's CLAP, built without DPF's UI
  * (PROGGENIE_APPLE), with the CLAP GUI extension added, which shows the page (ProgGeniePageApple.mm).
  *
- * The state extension is wrapped. Progression Studio has the JUCE build's identity, so hosts hand it sessions the
+ * The state extension is wrapped. ProgGenie has the JUCE build's identity, so hosts hand it sessions the
  * JUCE build saved ({"sessionFormat":2,…}, or before that the page's state alone), which DPF can't read as they are.
  * Those become DPF's stream first, with Consort's core/JuceSession.hpp (the same key, "session"); DPF's own stream
  * goes through untouched, and saving is DPF's alone. Just before each plugin is made, the iPad's AUv3 learns to find

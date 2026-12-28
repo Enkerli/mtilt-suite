@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Build the Progression Studio page (apps/progression-studio) into one self-contained
+// Build the ProgGenie page (apps/progression-studio) into one self-contained
 // WebUI/index.html, for the DPF plugin's bundles and apple/CMakeLists.txt. Consort's
 // WebUI/build.mjs (itself progression-studio-plugin's, the JUCE build's); the rules are the suite's
 // (enkerli-juce TESTING.md):
@@ -35,7 +35,7 @@ const appDir = (() => {
   ].filter(Boolean).map((p) => resolve(p));
   const found = candidates.find((p) => existsSync(join(p, "package.json")));
   if (!found) {
-    console.error("build.mjs: cannot find the Progression Studio app (apps/progression-studio). Tried:\n  " + candidates.join("\n  ")
+    console.error("build.mjs: cannot find the ProgGenie app (apps/progression-studio). Tried:\n  " + candidates.join("\n  ")
       + "\nPass the path explicitly, or set MTILT_SUITE.");
     process.exit(1);
   }

@@ -14,7 +14,7 @@ Thirteen webapps, each at `https://enkerli.github.io/mtilt-suite/apps/<slug>/`:
 | App | Slug | What it's for |
 |---|---|---|
 | Suite Workspace | `workspace` | Several tools on one page, on one message bus; keys and MIDI bound to any of them |
-| ProgGenie (Progression Studio) | `proggenie` | Generate, edit and play chord progressions on a leadsheet |
+| ProgGenie | `proggenie` | Generate, edit and play chord progressions on a leadsheet |
 | MIDIcurator | `midicurator` | Collect, analyse and vary MIDI clips |
 | Serpe | `serpe` | Rhythm patterns: notation (UPI), Euclidean and Barlow tools, transforms |
 | PitchFold | `pitchfold` | Fold incoming pitch into a chosen set of pitches |

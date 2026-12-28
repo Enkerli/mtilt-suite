@@ -1,8 +1,8 @@
 #!/bin/bash
-# Progression Studio on Apple platforms, in one go (apple/CMakeLists.txt does the work).
+# ProgGenie on Apple platforms, in one go (apple/CMakeLists.txt does the work).
 #
 #   apple/build.sh                macOS: CLAP, VST3, AUv2, installed in ~/Library/Audio/Plug-Ins,
-#                                 and "Progression Studio.app", built in build-mac/
+#                                 and "ProgGenie.app", built in build-mac/
 #   apple/build.sh --no-install   macOS, built only (build-mac/)
 #   apple/build.sh --ios          iPadOS: the app with its AUv3, signed, installed on the iPad
 #
@@ -11,7 +11,7 @@
 # or with --no-install, the app is built only (build-ios/Release-iphoneos).
 # Needs Xcode and CMake 3.21 or later. The page (WebUI/index.html) is
 # committed; rebuild it with node WebUI/build.mjs after changing the
-# Progression Studio page (apps/progression-studio).
+# ProgGenie page (apps/progression-studio).
 # enkerli-juce's tools/suite-build runs this for `proggenie`.
 set -euo pipefail
 
@@ -36,18 +36,25 @@ die() { echo "FAIL: $*" >&2; exit 1; }
 
 if [ $IOS = 0 ]; then
   B="$ROOT/build-mac"; mkdir -p "$B"
-  echo "== Progression Studio for macOS"
+  echo "== ProgGenie for macOS"
   cmake -S "$ROOT/apple" -B "$B" -DCMAKE_BUILD_TYPE=Release -DPROGGENIE_INSTALL=$([ $INSTALL = 1 ] && echo ON || echo OFF) \
         > "$B/configure.log" 2>&1 || die "configure failed (see $B/configure.log)"
   cmake --build "$B" --config Release -j "$(sysctl -n hw.ncpu)" > "$B/build.log" 2>&1 || die "build failed (see $B/build.log)"
   if [ $INSTALL = 1 ]; then
+    # Its old name's bundles (same ids) would show twice in hosts: to the Trash, if this build installed them.
+    for f in "Components/Progression Studio.component" "VST3/Progression Studio.vst3" "CLAP/Progression Studio.clap"; do
+      p="$HOME/Library/Audio/Plug-Ins/$f"
+      if [ -e "$p" ]; then
+        mv "$p" "$HOME/.Trash/$(basename "$p" | sed "s/\./ (old)./")" && echo "  moved ~/Library/Audio/Plug-Ins/$f to the Trash"
+      fi
+    done
     # The AUv2 just changed: have macOS look at it again.
     killall -9 AudioComponentRegistrar 2>/dev/null || true
-    echo "  installed Progression Studio.clap, .vst3 and .component in ~/Library/Audio/Plug-Ins"
+    echo "  installed ProgGenie.clap, .vst3 and .component in ~/Library/Audio/Plug-Ins"
   else
     echo "  built in $B"
   fi
-  APP="$(find "$B" -maxdepth 3 -name 'Progression Studio.app' -not -path '*/CMakeFiles/*' | head -1)"
+  APP="$(find "$B" -maxdepth 3 -name 'ProgGenie.app' -not -path '*/CMakeFiles/*' | head -1)"
   [ -n "$APP" ] && echo "  built $APP (copy it to /Applications to keep it)"
   exit 0
 fi
@@ -55,18 +62,18 @@ fi
 TEAM="${IOS_TEAM:-${PROGGENIE_IOS_TEAM:-}}"
 [ -n "$TEAM" ] || die "--ios needs IOS_TEAM (the Apple team that signs the app)"
 B="$ROOT/build-ios"; mkdir -p "$B"
-echo "== Progression Studio for iPadOS (team $TEAM)"
+echo "== ProgGenie for iPadOS (team $TEAM)"
 cmake -S "$ROOT/apple" -B "$B" -G Xcode -DCMAKE_SYSTEM_NAME=iOS -DPROGGENIE_IOS_TEAM="$TEAM" \
       > "$B/configure.log" 2>&1 || die "configure failed (see $B/configure.log)"
 xcodebuild -project "$B/ProgressionStudio.xcodeproj" -target proggenie_ios_host -configuration Release -sdk iphoneos \
            -allowProvisioningUpdates DEVELOPMENT_TEAM="$TEAM" > "$B/build.log" 2>&1 || die "xcodebuild failed (see $B/build.log)"
-APP="$B/Release-iphoneos/Progression Studio.app"
-[ -d "$APP/PlugIns/Progression Studio.appex" ] || die "no Progression Studio.app with its AUv3 in $B/Release-iphoneos"
+APP="$B/Release-iphoneos/ProgGenie.app"
+[ -d "$APP/PlugIns/ProgGenie.appex" ] || die "no ProgGenie.app with its AUv3 in $B/Release-iphoneos"
 if [ $INSTALL = 1 ] && [ -n "${IPAD:-}" ]; then
-  echo "  installing Progression Studio.app on $IPAD"
+  echo "  installing ProgGenie.app on $IPAD"
   xcrun devicectl device install app --device "$IPAD" "$APP" 2>&1 | grep -E "App installed|rejecting|ERROR" || true
   xcrun devicectl device info apps --device "$IPAD" --bundle-id com.enkerli.progressionstudio 2>/dev/null | grep -q com.enkerli.progressionstudio \
-    || die "Progression Studio.app is not on $IPAD (an install signed by another team is the usual cause)"
+    || die "ProgGenie.app is not on $IPAD (an install signed by another team is the usual cause)"
 else
   echo "  built: $APP"
 fi

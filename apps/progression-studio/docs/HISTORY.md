@@ -1,4 +1,4 @@
-# Progression Studio — History & Roadmap
+# ProgGenie — History & Roadmap
 
 The story of how ProgGenie became what it is, and where it's headed. The
 suite-wide plan of record is `SUITE_AUDIT_AND_PLAN.md` (a local-only repo); this
@@ -115,7 +115,7 @@ Near-term, mostly captured in `SUITE_AUDIT_AND_PLAN.md` and
   the functional/absolute toggle's placement/default, the now-playing card's
   always-on vs playback-gated behaviour and its position.
 
-Longer-term, the suite's signature workflow — Progression Studio (harmony) →
+Longer-term, the suite's signature workflow — ProgGenie (harmony) →
 MIDIcurator (curation) → Serpe (rhythm) → DrawnQurve (expression) → Vane (sound),
 connected by MIDI in a host — plus the chord-scale grid paying forward into
 PitchFold and exquisite-fingerings, and variable-order generation maturing off

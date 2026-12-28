@@ -32,12 +32,12 @@
  *                                      (F0 7D 'E' 'K' …, packages/protocol: a shared progression, a bar plan with its
  *                                      next chord), which the page puts back together; other SysEx is ignored.
  *                                      Also each chord another piece leaves in the suite library folder
- *                                      (packages/library/native/SuiteChords.hpp: GloriArp, Progression Studio), made
+ *                                      (packages/library/native/SuiteChords.hpp: GloriArp, ProgGenie), made
  *                                      into the same chord message, for hosts that drop SysEx between plug-ins.
  *                                      swoopTakeAnswered { take, group, lanes } when Swoop added its part to a group take
  *
  * Notes held on channel 16, the suite's chord channel, are the chord when there are any (GloriArp's "Chords as notes
- * on 16", Progression Studio's chord-channel layout), so a pattern played on other channels doesn't blur it.
+ * on 16", ProgGenie's chord-channel layout), so a pattern played on other channels doesn't blur it.
  *
  * Group takes: render() keeps a memory of what went out and Swoop's sound (SwoopTakes.hpp); answerCalls(), on a thread
  * of the plugin's own (not the page's, so the window needn't be open), adds Swoop's part to its group's takes.

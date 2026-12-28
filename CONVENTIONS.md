@@ -83,7 +83,7 @@ structural spelling (`@enkerli/musicxml`'s `spell.ts`, `@enkerli/arrange`'s
 
 | Where | Status |
 |---|---|
-| `@enkerli/ui` (range slider `midiName`, leadsheet editor), `@enkerli/cli`, `@enkerli/arrange` labels, Arranger, Progression Studio, Workspace, MIDIcurator piano roll, Exquisite Fingerings | ✅ through the theory helpers |
+| `@enkerli/ui` (range slider `midiName`, leadsheet editor), `@enkerli/cli`, `@enkerli/arrange` labels, Arranger, ProgGenie, Workspace, MIDIcurator piano roll, Exquisite Fingerings | ✅ through the theory helpers |
 | Serpe's MIDI note menu | ✅ through `@enkerli/ui`'s `midiName` (was the one outlier: it said C1 for 36 and C3 for 60) |
 | `@enkerli/musicxml` (read, spell), `@enkerli/abc` read | ✅ C4 = 60 on their own, tied to the file formats' own octave rules |
 | Single-file pages that can't import (`apps/vane`, `apps/twirl`, breath router) and code outside TypeScript (Vane and DrawnQurve C++, mvane-yard C, Python tools) | ✅ compute C4 = 60 themselves; keep them that way |

@@ -51,7 +51,7 @@ not exist. *Notes* says anything unusual.
 | **Serpe** (rhythm) | ✓ `apps/serpe` | ✓ | ✓ | ✓ | ✓ | Pattern (UPI), Pattern Transforms, Pattern Player, Rhythm Analysis | `msuite upi`, `msuite pattern` | |
 | **Practice** (a practice partner) | ✓ `apps/practice` (Web MIDI in Brave, Chrome, Edge) | ✓ | ✓ | ✓ | ✓ (CLAP, VST3, app) | – | – | DPF, CC0. Began inside the Take Player (2026-12-24). An instrument (`aumu`) that hears MIDI; its sound is the page's own for now |
 | **GloriArp** (grooves) | – (the plugin's page) | ✓ | ✓ | ✓ | ✓ | GloriArp | `msuite accompany`, `msuite style`, `msuite drums` | DPF |
-| **ProgGenie** (Progression Studio) | ✓ `apps/proggenie` | ✓ | ✓ | ✓ | ✓ | Progression | `msuite generate`, `msuite smf` | |
+| **ProgGenie** | ✓ `apps/proggenie` | ✓ | ✓ | ✓ | ✓ | Progression | `msuite generate`, `msuite smf` | |
 | **Consort** (arranging) | ✓ `apps/arranger` | ✓ | ✓ | ✓ | ✓ | – | `msuite arrange`, `melody`, `counter`, `chords` | DPF |
 | **Write a role** (a lesson for Consort) | ✓ `apps/write-a-role` | – | – | – | – | – | – | Web only |
 | **MIDIcurator** | ✓ `apps/midicurator` | ✓ | ✓ | ✓ | ✓ | – | – (its analysis runs in node, with no command) | |

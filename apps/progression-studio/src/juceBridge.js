@@ -1,5 +1,5 @@
 // Copied from apps/arranger/src/bridge.js, itself enkerli-juce/web/enkerli-bridge.js (the suite's one
-// JS<->C++ contract) with the DPF wire added. Keep the three in step. Progression Studio runs in the JUCE
+// JS<->C++ contract) with the DPF wire added. Keep the three in step. ProgGenie runs in the JUCE
 // plugin (Enkerli/progression-studio-plugin) and in the DPF one (plugins/proggenie-dpf).
 
 /**
