@@ -37,6 +37,11 @@ the public domain ([CC0 1.0](LICENSE)), like the rest of the MTILT Suite.
   hand a take to Practice or Menagerie.
 - **Keeps it.** The chart and its sets, the ribbons' stability and layout, the sound and its level are the plugin's state
   ("session"), so a project opens as it was saved.
+- **Its part in group takes.** Give Swoop a *Group* (in *MPE out*, the name Cushion, Vane or Frankensax uses): when one
+  of them keeps a take in that group, Swoop adds what it played in the same stretch, its MPE as it went out (the
+  ribbons' glides and bends, brightness, pressure; the pads too when they go out), its own sound as a stem (Swoop MIDI
+  has none) and its session, as `lanes/swoop.json` beside the take's files (LIBRARY_SPEC §8.5). It answers from a
+  thread of the plugin's own, so its window needn't be open; it keeps the last two minutes.
 - **The keyboard plays it too:** Tab to a ribbon, hold Space, arrows glide and bend; number keys pick pads.
 
 ## What it doesn't do yet
@@ -55,6 +60,7 @@ the public domain ([CC0 1.0](LICENSE)), like the rest of the MTILT Suite.
 | | |
 |---|---|
 | `core/SwoopCore.hpp` | the sound, MPE out, the host's chords, the session, without DPF; `midiOnly` for Swoop MIDI |
+| `core/SwoopTakes.hpp` | its memory of what it played and its answer to a group's keep call (shared parts: `../consort-dpf/core/KeepAnswer.hpp`) |
 | `plugins/Swoop/` | the DPF plugin, its Linux and Windows UI and its WKWebView page (Mac and iPad) |
 | `plugins/SwoopMIDI/` | Swoop MIDI: its DistrhoPluginInfo.h (`SWOOP_MIDI_ONLY`) and Makefile, Swoop's sources built again |
 | `page/` | the shell's side: `main.mjs` (gives apps/swoop/page.mjs the shell), `shell.mjs` |
