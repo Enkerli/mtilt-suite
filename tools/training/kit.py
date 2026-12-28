@@ -11,6 +11,8 @@ Train the suite's two line models from recipes, on any computer, offline.
     python tools/training/kit.py opening <run> recipe      write the open version of its recipe
     python tools/training/kit.py rank <private> <open> …   the open run writes lines, the private run keeps its favourites
                                                            (rank.py): teaching by ranking, the way Alex chose
+    python tools/training/kit.py score <run> <run> … [on=folk.jsonl]
+                                                           several models on the same lines none of them trained on
     python tools/training/kit.py teach <run> [per=1] …     a private run plays lines itself (teach.py); off, kept for the record
     python tools/training/kit.py pack [file.zip]           the material, to carry to another computer
     python tools/training/kit.py unpack <file.zip>         put it in place there, checked
@@ -242,6 +244,9 @@ def main() -> None:
         case ["sources", run, word]: sources(run, word)
         case ["opening", run]: opening(run)
         case ["opening", run, "recipe"]: opening(run, True)
+        case ["score", *more] if more:
+            sys.exit(subprocess.run([sys.executable, "-u", str(Path(__file__).resolve().parent / "score.py"), *more],
+                                    cwd=ROOT, env={**os.environ, "PYTHONUTF8": "1"}).returncode)
         case ["rank", judge, student, *more]:
             sys.exit(subprocess.run([sys.executable, "-u", str(Path(__file__).resolve().parent / "rank.py"), judge, student, *more],
                                     cwd=ROOT, env={**os.environ, "PYTHONUTF8": "1"}).returncode)

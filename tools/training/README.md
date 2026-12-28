@@ -142,6 +142,16 @@ The lines stay private until `tools/scores/clearances.json` names the private ru
 lists the private run among its sources. A taste learned from private material still passes over, so this is a light
 grey zone, not a clean one.
 
+Did the taste pass on? Score the plain and the taught open models, and the private teacher, on folk tunes:
+
+```sh
+python tools/training/kit.py score <open run> <taught open run> <private run>
+```
+
+It tests all of them on the same `folk.jsonl` lines, leaving out any line one of them trained on (for the private model
+that leaves the ones it held out). A taught model under the plain one there learned something only the private side
+heard.
+
 `kit.py teach` (the private model playing lines itself, with a guard against copying) is kept for the record.
 `clearances.json` allows teaching by ranking only, so its lines can't reach the open model.
 
