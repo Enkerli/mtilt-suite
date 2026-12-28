@@ -74,7 +74,7 @@ share stays under the GPL with its source available.
 
 ## Plugins built with JUCE, for now
 
-Vane, Vane FX, Cushion, Progression Studio, Serpe, PitchFold, MIDIcurator,
+Vane, Vane FX, Cushion, ProgGenie, Serpe, PitchFold, MIDIcurator,
 Suite Workspace, DrawnQurve and RND Companion are still built with
 [JUCE](https://juce.com) 9.0.7. Their own code is public domain, but the
 plugins and apps built from it contain JUCE, and JUCE 9 is offered under two

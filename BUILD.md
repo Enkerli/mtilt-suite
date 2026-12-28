@@ -553,7 +553,7 @@ twice in July 2026: the plugin shipped without GloriArp for two weeks
 (ProgGenie's bundle was a month stale the same day). Same rule for
 Progression Studio below. `auval -v aumi Mcur Enke` validates.
 
-### Progression Studio (ProgGenie)
+### ProgGenie (Progression Studio until 2026-12-28)
 
 Quick: `suite-build proggenie --ladder`. Manual:
 

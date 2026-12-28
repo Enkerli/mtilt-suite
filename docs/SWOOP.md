@@ -73,7 +73,7 @@ The chart is typed (*Dm7 | G7 | Cmaj7 | A7*), taken from three starters, or read
     *→ Workspace* button and the Workspace's progression module publish (same site only, as on mtilt.ca); in the
     plugin, as the suite's SysEx frames on its MIDI input, which the core hands to the page. GloriArp's plugin sends
     them while a take loops (each chord with the next, the band's bar plans, the progression), and so does
-    Progression Studio's while it plays (each chord with the next, the progression), so a Swoop after either on the
+    ProgGenie's while it plays (each chord with the next, the progression), so a Swoop after either on the
     same track follows its changes; whether they arrive depends on the format and the host (below).
 - **Record a take**, then keep it in the library or export it as MIDI. *Continue with…* hands it to Practice or
   Menagerie.
@@ -104,7 +104,7 @@ Each keeps its layout with its other settings (the Cardenza on its SD card, the 
 
 ## Which hosts pass the suite's SysEx
 
-The chords another plugin sends (GloriArp's take, Progression Studio's progression) travel as SysEx from its MIDI output to Swoop's input. What is
+The chords another plugin sends (GloriArp's take, ProgGenie's progression) travel as SysEx from its MIDI output to Swoop's input. What is
 known, 2026-12-27:
 
 | Format | Out of the sender, into Swoop | Checked |
