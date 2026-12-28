@@ -34,7 +34,7 @@ export function createSlider(host, opts = {}) {
   const s = {
     label: "", min: 0, max: 1, step: null, value: 0, curve: "lin", hue: "var(--es-fg-2)", ends: null,
     format: null, parse: null, bipolar: false, compact: false, disabled: false, hidden: false,
-    onChange: null, onUnreadable: null, ...opts,
+    onChange: null, onReset: null, onUnreadable: null, ...opts,
   };
   const clamp = (v) => Math.max(s.min, Math.min(s.max, v));
   s.value = clamp(s.value);
@@ -150,6 +150,9 @@ export function createSlider(host, opts = {}) {
     else set(fromU(toU(s.value) + (n * (fine ? 0.25 : 1)) / 100));
   }
 
+  /** Back to the default; a page whose engine keeps the defaults (a plugin host) can do it there instead. */
+  function reset() { if (s.disabled) return; if (s.onReset) s.onReset(s.default); else set(clamp(s.default)); }
+
   // ── the control's menu (right-click, long press) ────────────────────────
   let menu = null;
   const outside = (e) => { if (menu && !menu.contains(e.target)) closeMenu(false); };
@@ -178,7 +181,7 @@ export function createSlider(host, opts = {}) {
       menu.append(b);
       return b;
     };
-    const first = item(`Reset to default (${words(s.default)})`, () => { set(clamp(s.default)); track.focus({ preventScroll: true }); });
+    const first = item(`Reset to default (${words(s.default)})`, () => { reset(); track.focus({ preventScroll: true }); });
     item("Type a value", () => val.focus());
     menu.addEventListener("keydown", (e) => {
       const items = [...menu.children], i = items.indexOf(document.activeElement);
@@ -264,7 +267,7 @@ export function createSlider(host, opts = {}) {
     else if (k === "PageDown") nudge(-10);
     else if (k === "Home") set(s.min);
     else if (k === "End") set(s.max);
-    else if (k === "Backspace" || k === "Delete") set(clamp(s.default));
+    else if (k === "Backspace" || k === "Delete") reset();
     else if (k === "ContextMenu" || (k === "F10" && e.shiftKey)) openMenu();
     else return;
     e.preventDefault();

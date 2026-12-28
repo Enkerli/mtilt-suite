@@ -279,6 +279,101 @@ describe("Swoop's page", () => {
   });
 });
 
+describe("Swoop's line and the ribbons alongside it", () => {
+  const key = (el, k, type = "keydown") => el.dispatchEvent(new KeyboardEvent(type, { key: k, bubbles: true }));
+  const ons = (sent) => sent.filter((b) => (b[0] & 0xf0) === 0x90 && b[2] > 0 && (b[0] & 15) > 0);
+  const offs = (sent) => sent.filter((b) => (b[0] & 0xf0) === 0x80);
+
+  it("plays one line by default: a second ribbon's finger takes the voice over, and gives it back", async () => {
+    const r = rig();
+    const page = startPage(r.env);
+    expect(page.state().line).toBe(true);
+    expect(id("line").getAttribute("aria-pressed")).toBe("true");
+    // penta and tensions glide (stability 55 % and 18 %); guides, at 100 %, would strike each note anew, as it does
+    // moving between its targets
+    const [, penta, tensions] = document.querySelectorAll(".es-ribbon-surface");
+    key(penta, " "); await tick(30);
+    key(tensions, " "); key(tensions, "ArrowUp"); await tick(60);
+    expect(ons(r.sent)).toHaveLength(1);                                  // one voice, one attack
+    expect(page.state().held).toBe(2);
+    const bends = r.sent.filter((b) => (b[0] & 0xf0) === 0xe0).length;
+    key(tensions, " ", "keyup"); await tick(60);
+    expect(offs(r.sent)).toHaveLength(0);                                  // the line goes on, back to the first finger
+    expect(r.sent.filter((b) => (b[0] & 0xf0) === 0xe0).length).toBeGreaterThan(bends);
+    key(penta, " ", "keyup");
+    expect(offs(r.sent)).toHaveLength(1);
+  });
+
+  it("plays a note per finger when asked, as 0.3.0 did, and keeps the choice", async () => {
+    const r = rig();
+    const page = startPage(r.env);
+    id("line").click();
+    expect(id("line").textContent).toBe("A note per finger");
+    const [guides, penta] = document.querySelectorAll(".es-ribbon-surface");
+    key(guides, " "); key(penta, " "); await tick(30);
+    expect(new Set(ons(r.sent).map((b) => b[0] & 15)).size).toBe(2);
+    page.panic();
+    await tick(200);
+    expect(r.kept.at(-1).line).toBe(false);
+  });
+
+  it("adds a ribbon alongside: its finger sounds with the line, on a voice of its own", async () => {
+    const r = rig();
+    const page = startPage(r.env);
+    id("layout").click();
+    id("addAlong").click();
+    expect(document.querySelectorAll(".es-ribbon.es-aside")).toHaveLength(1);
+    expect(document.querySelector(".es-aside .es-ribbon-head").textContent).toContain("Chord tones");
+    const notes = [...document.querySelector(".es-ribbon.es-aside").querySelectorAll(".es-ribbon-pill")].map((n) => n.firstChild.textContent);
+    expect(notes).toEqual(expect.arrayContaining(["D", "F", "A", "C"]));   // Dm7's chord tones
+    const surfaces = document.querySelectorAll(".es-ribbon-surface");
+    key(surfaces[1], " "); key(surfaces[4], " "); await tick(30);
+    expect(new Set(ons(r.sent).map((b) => b[0] & 15)).size).toBe(2);      // the line and the note alongside
+    key(surfaces[4], " ", "keyup");
+    expect(offs(r.sent)).toHaveLength(1);                                   // only the note alongside lets go
+    page.panic();
+    await tick(200);
+    expect(r.kept.at(-1).harmony).toEqual([{ source: "chord", follow: false, stable: 100 }]);
+    id("addAlong").click(); id("addAlong").click();
+    expect(page.state().harmony).toHaveLength(2);                           // two at most
+    expect(id("addAlong").disabled).toBe(true);
+  });
+
+  it("follows the line a step below in its set, moving with it", async () => {
+    const r = rig();
+    const page = startPage(r.env);
+    id("layout").click();
+    id("addAlong").click();
+    id("alongside").querySelector("input[type=checkbox]").click();
+    expect(page.state().harmony[0].follow).toBe(true);
+    const along = document.querySelector(".es-ribbon.es-aside");
+    expect([...along.querySelectorAll(".es-ribbon-pill")].map((n) => n.firstChild.textContent).sort()).toEqual(["+2", "+1", "−1", "−2", "−3"].sort());
+    const surfaces = document.querySelectorAll(".es-ribbon-surface");
+    // the first ribbon offers every chord tone: Dm7 over G4 is D F A C; its middle target (Space) is a chord tone
+    id("mode").click();
+    key(surfaces[0], " "); await tick(30);
+    key(surfaces[4], " "); await tick(30);                                  // the middle place: one step below
+    const [lineOn, alongOn] = ons(r.sent);
+    const dm7 = [2, 5, 9, 0];
+    expect(dm7).toContain(lineOn[1] % 12);
+    expect(dm7).toContain(alongOn[1] % 12);
+    expect(alongOn[1]).toBeLessThan(lineOn[1]);
+    key(surfaces[0], "ArrowUp"); await tick(30);                            // the line climbs a chord tone…
+    const lastBend = r.sent.filter((b) => (b[0] & 0xf0) === 0xe0 && (b[0] & 15) === (alongOn[0] & 15)).at(-1);
+    expect(lastBend).toBeTruthy();                                          // …and the note alongside moves with it
+    page.panic();
+  });
+
+  it("reads a session from before the line: one line, nothing alongside", () => {
+    const r = rig();
+    r.store.set("swoop.session", JSON.stringify({ v: 2, chart: "Dm7 | G7" }));
+    const page = startPage(r.env);
+    expect(page.state().line).toBe(true);
+    expect(page.state().harmony).toEqual([]);
+    expect(document.querySelectorAll(".es-ribbon.es-aside")).toHaveLength(0);
+  });
+});
+
 describe("when the sound can't start", () => {
   it("says so on the page, and the next touch tries again", async () => {
     const quiet = vi.spyOn(console, "error").mockImplementation(() => {});

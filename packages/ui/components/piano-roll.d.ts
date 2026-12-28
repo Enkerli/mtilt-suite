@@ -17,8 +17,10 @@ export interface RollChord {
   /** Where it starts in its bar, in beats from the bar line. Default: chords share the bar evenly. */
   beat?: number;
 }
+/** From this beat on, no chord. */
+export interface RollGap { beat: number }
 /** One entry a bar: a chord, several, or null for none. */
-export type RollChords = ReadonlyArray<RollChord | null | ReadonlyArray<RollChord | null>>;
+export type RollChords = ReadonlyArray<RollChord | RollGap | null | ReadonlyArray<RollChord | RollGap | null>>;
 /** "chord": a chord tone. "nct": a non-chord tone. "none": no chord there. */
 export type NoteRole = "root" | "chord" | "nct" | "none";
 export interface ChordSpan { bar: number; beat: number; start: number; end: number; chord: RollChord | null }
