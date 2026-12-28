@@ -5,6 +5,8 @@
  *
  *   createChordPads(el, { label: "Chords", chords: ["Dm7", "G7", "Cmaj7"], value: 0, onChoose: (i) => play(i) });
  *
+ * A chord given as { symbol, detail } shows its detail small under the symbol: its degree, say.
+ *
  * A pad answers as it goes down, so a chord sounds when it's touched, and answers again when it's already chosen.
  * onRelease says when the finger or key comes up, for a piece whose chords last only as long as they're held.
  *
@@ -66,6 +68,9 @@ export function createChordPads(host, opts = {}) {
       const name = document.createElement("span");
       name.className = "es-chord-name";
       name.textContent = symbol;
+      const detail = document.createElement("span");
+      detail.className = "es-chord-detail";
+      name.append(detail);
       pad.append(key, name);
       let pressed = false; // the click that follows a press adds nothing
       pad.addEventListener("pointerdown", (e) => {
@@ -103,7 +108,11 @@ export function createChordPads(host, opts = {}) {
       const digit = digits && i < 9 ? String(i + 1) : "";
       pad.disabled = !!s.disabled;
       pad.setAttribute("aria-pressed", String(i === s.value));
-      pad.setAttribute("aria-label", digit ? `${list[i]}, key ${digit}` : list[i]);
+      const detail = s.chords[i].detail ?? "";
+      const small = pad.lastChild.lastChild;
+      small.textContent = detail;
+      small.hidden = !detail;
+      pad.setAttribute("aria-label", [list[i], detail, digit && `key ${digit}`].filter(Boolean).join(", "));
       pad.firstChild.textContent = digit;
       pad.firstChild.hidden = !digit;
     });

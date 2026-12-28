@@ -1410,6 +1410,9 @@ button.es-ribbon-head:focus-visible { outline: var(--es-focus-ring); outline-off
 .es-chord:hover:not(:disabled) { background: var(--es-bg); }
 .es-chord-key { flex: none; display: grid; place-items: center; box-sizing: border-box; width: 36px; height: 36px; border: 1.5px solid var(--es-border-strong); border-radius: 50%; font-size: 18px; line-height: 1; color: var(--es-fg-2); }
 .es-chord-name { min-width: 0; overflow-wrap: anywhere; }
+.es-chord-detail { display: block; margin-top: 3px; font-size: 13px; font-weight: 400; color: var(--es-fg-2); }
+.es-chord-detail[hidden] { display: none; }
+.es-chord[aria-pressed="true"] .es-chord-detail { color: inherit; }
 .es-chords > .es-chord[aria-pressed="true"] { background: var(--es-fg); border-color: var(--es-fg); color: var(--es-bg-raised); }
 .es-chord[aria-pressed="true"] .es-chord-key { border-color: currentColor; color: inherit; }
 .es-chord:focus-visible { outline: var(--es-focus-ring); outline-offset: var(--es-focus-offset); position: relative; z-index: 1; } /* over its neighbours */
