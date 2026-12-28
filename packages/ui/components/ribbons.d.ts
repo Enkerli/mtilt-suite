@@ -9,8 +9,12 @@ export interface Ribbon {
   /** Lowest and highest pitch, as MIDI notes. */
   low: number;
   high: number;
-  /** 0: nothing holds. 100: only the targets sound. Default 60. */
-  stability?: number;
+  /** 0: nothing holds. 100: only the targets sound. Default 60. null: as 100, and no slider for it. */
+  stability?: number | null;
+  /** Places that aren't pitches, low to high, in place of the set's notes. `names` writes them, `feel` sounds them. */
+  targets?: number[];
+  /** Narrower, with a dashed edge: a ribbon that adds to the others. */
+  aside?: boolean;
   /** Pitch classes to keep named, with the tonic, where there is no room to name every note. */
   guides?: number[];
   /** A short word beside the name. Default: the set's name. */
@@ -46,6 +50,7 @@ export interface RibbonGesture {
   /** 0 to 1: a pen's, else 0.6. */
   pressure: number;
 }
+/** pitch is null only where a piece's `feel` answered null. */
 export interface RibbonNote extends PlayedNote { ribbon: number }
 export interface RibbonsOptions {
   ribbons?: Ribbon[];
@@ -60,8 +65,9 @@ export interface RibbonsOptions {
   thread?: boolean;
   /** Draws behind the ticks after every layout, in place of the thread. */
   backdrop?: ((lane: RibbonLane, layer: SVGSVGElement) => void) | null;
-  /** Turns a gesture into sound in place of the ribbons' own way. base: the pitch without the bend. */
-  feel?: ((gesture: RibbonGesture, lane: RibbonLane) => { base: number; pitch: number; timbre: number; press: number }) | null;
+  /** Turns a gesture into sound in place of the ribbons' own way. base: the pitch without the bend, or the place on a ribbon
+   *  with `targets`; pitch null: no note there. */
+  feel?: ((gesture: RibbonGesture, lane: RibbonLane) => { base: number; pitch: number | null; timbre: number; press: number }) | null;
   hidden?: boolean;
   onNote?: ((e: RibbonNote) => void) | null;
   onStability?: ((ribbon: number, stability: number) => void) | null;
@@ -74,6 +80,10 @@ export interface RibbonsHandle {
   update(next: Partial<RibbonsOptions>): void;
   /** Lets every note go. */
   release(): void;
+  /** Works out a ribbon's held notes again (all, with no number), when what `feel` reads has changed. */
+  refresh(ribbon?: number): void;
+  /** Fades the fingers whose notes (ids from onNote) the piece holds back. */
+  quiet(ids: Iterable<string>): void;
   ghost(pitch: number, ms?: number): void;
   destroy(): void;
 }
