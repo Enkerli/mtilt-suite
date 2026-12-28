@@ -77,6 +77,8 @@ describe("Swoop's page in the plugin", () => {
     expect(posted.filter((m) => m.id === "swoopKeep").at(-1).payload.session.group).toBe("Horns");
     w.__ENKERLI__.receive("swoopTakeAnswered", { take: "2026-12-28 10-00-00 Horns", group: "Horns", lanes: ["notes", "audio"] });
     expect(d.querySelector(".mtf-foot").textContent).toContain("Added Swoop's notes and sound to the Horns group's take");
+    w.__ENKERLI__.receive("swoopTakeNote", { text: "Horns's take: Swoop added nothing: nothing played then" });
+    expect(d.querySelector(".mtf-foot").textContent).toContain("Swoop added nothing");
   });
   it("as Swoop MIDI, shows no sound of its own", async () => {
     const w = dom.window;
