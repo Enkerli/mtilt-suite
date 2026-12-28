@@ -75,9 +75,9 @@
   <div id="ribbons"></div>
 
   <h3>Pads</h3>
-  <p class="note">Four layouts, none skipping a note. They fill the width, 44 px a pad at the least, and never scroll. One Tab stop; the arrows move between pads and Space plays. No sound on this page.</p>
+  <p class="note">Four layouts, none skipping a note. They fill the width, 44 to 55 px a pad and up to 18 across, and never scroll. One Tab stop; the arrows move between pads and Space plays. No sound on this page.</p>
   <div id="pads-layout" style="margin-bottom:12px"></div>
-  <div id="pads" style="max-width:560px"></div>
+  <div id="pads"></div>
   <p class="note" id="pads-words" style="margin-top:8px"></p>
 
   <h3>Chord pads</h3>
@@ -90,7 +90,7 @@
 
   <h3>Piano roll with note functions</h3>
   <p class="note">What each note does in the chord of its bar. The high C is held over the bar line: outside G7, then the root of C. The switch turns the marks off.</p>
-  <div id="roll-roles" style="max-width:640px"></div>
+  <div id="roll-roles"></div>
 
   <h3>Slider with steppers</h3>
   <p class="note">Drag sideways, or type a value. Shift, or a vertical pull, is finer. Right-click or a long press: Reset to default.</p>
@@ -246,7 +246,7 @@
   </div>
   <div style="margin-top:var(--es-space-4)">
     <div class="es-eyebrow">piano roll (ii–V–I shape, animated playhead)</div>
-    <div id="roll" style="max-width:560px"></div>
+    <div id="roll"></div>
   </div>
   <div style="margin-top:var(--es-space-4); max-width:560px">
     <div class="es-eyebrow">collapsible sections — <label><input type="checkbox" id="dense"> dense (stage)</label></div>
@@ -410,7 +410,7 @@
     ] });
     const pads = createPitchGrid(document.getElementById("pads"), { pads: "chromatic-square", set, baseMidi: 48, onNote: () => {},
       onLayout: (l) => { document.getElementById("pads-words").textContent = l.words; } });
-    createSegmented(document.getElementById("pads-layout"), { label: "Pad layout", showLabel: true, value: "chromatic-square",
+    createSegmented(document.getElementById("pads-layout"), { label: "Pad layout", showLabel: true, oneRow: true, value: "chromatic-square",
       options: Object.entries(PAD_LAYOUTS).map(([value, l]) => ({ value, label: l.name })), onChange: (v) => { pads.update({ pads: v }); say(`Pad layout: ${PAD_LAYOUTS[v].name}.`); } });
 
     const inks = [["breath", "Breath"], ["expr", "Expression"], ["pressure", "Pressure"], ["slide", "Slide"], ["bend", "Bend"], ["vel", "Velocity"]];
