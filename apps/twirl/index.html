@@ -11238,7 +11238,7 @@ async function requestWakeLock() {
   try { if (navigator.wakeLock) await navigator.wakeLock.request("screen"); } catch (_) { /* fine */ }
 }
 
-/* ── 14. First frame: your last sheet if there is one, else examples ─────── */
+/* ── 14. First frame: your last sheet if there is one, else empty ────────── */
 
 // Where am I? On Twirl's own site: a quiet "Fork me on GitHub". In a copy
 // elsewhere (the claude.ai artifacts it started as): a note in the drawer
@@ -11249,9 +11249,10 @@ $("homeNote").hidden = ownAddress;
 // after a page loads, until the page is tapped (the hint says to tap).
 try { window.focus(); } catch (_) { /* fine */ }
 
-/** The examples on a first visit (and after Start over): chimes, a drop, a
- *  shaker. Chimes replaced the spiral on 2026-10-24 (Alex: "not in love with
- *  the default map… mostly the spiral"). */
+/* A first visit (and Start over) is an empty sheet, under "Draw something."
+ * Until 2026-12-28 it opened with three example loops (chimes, a drop, a
+ * shaker), which looked like somebody's earlier drawing left behind. They are
+ * all still in the Toybox. */
 /* A fresh sheet (a first visit, Start over) is in a key and at a tempo of its
  * own, within reason: a common key (C, D, E♭, F, G, A, B♭), major pentatonic
  * two times in three and minor otherwise, 84–112 bpm. (Alex, 2026-10-24:
@@ -11318,13 +11319,6 @@ function templateSheet(name) {
 function startingSheet() {
   clearMarks();
   applySettingsKeepBeat(freshKey());                             // keeps the beat where it is if the sound is on
-  const W = sheet.clientWidth, H = sheet.clientHeight, dice = state.dice;
-  state.dice = false;                                            // the first sheet is always the same three, played plainly
-  try {
-    dropToy("chimes", [W * 0.2, H * 0.24], 0.6);                // small and up-left: where people start drawing stays free
-    dropToy("drop", [W * 0.7, H * 0.5]);
-    dropToy("shaker", [W * 0.52, H * 0.22]);
-  } finally { state.dice = dice; }
 }
 (async function boot() {
   const defaults = () => {
@@ -11332,7 +11326,6 @@ function startingSheet() {
     if (last && last.loops && last.loops.length && recall(last)) {
       $("hintSmall").textContent = "Your last sheet is back. Tap anywhere to start the sound.";
     } else {
-      const W = sheet.clientWidth, H = sheet.clientHeight;
       startingSheet();
     }
   };
