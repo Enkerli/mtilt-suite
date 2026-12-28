@@ -68,7 +68,9 @@ COLS = {
 }
 
 
-MISSING = {"", "na", "n/a", "none", "null", "unknown", "?"}
+# Empty, and MuseScore's own placeholder text left in a score's title frame.
+MISSING = {"", "na", "n/a", "none", "null", "unknown", "?", "composer", "composer / arranger", "composer/arranger",
+           "arranger", "lyricist", "title", "subtitle", "words and music"}
 
 
 def col(row: dict, key: str) -> str:

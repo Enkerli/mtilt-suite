@@ -129,7 +129,8 @@ def composer_of(*fields: str) -> tuple[str, int] | None:
     return None
 
 
-PLACEHOLDERS = {"", "na", "n a", "none", "null", "unknown", "anonymous", "anon", "various", "various artists", "me", "i", "author"}
+PLACEHOLDERS = {"", "na", "n a", "none", "null", "unknown", "anonymous", "anon", "various", "various artists", "me", "i", "author",
+                "composer", "composer arranger", "arranger", "lyricist", "title", "subtitle", "words and music"}
 
 
 def load_deaths(path) -> dict[str, dict]:
