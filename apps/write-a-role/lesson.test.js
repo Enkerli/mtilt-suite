@@ -53,6 +53,26 @@ describe("the text", () => {
   });
 });
 
+describe("the role as code", () => {
+  it("every shipped role and the first role, in every target, with this tune's notes when it needs them", () => {
+    for (const role of [L.FIRST_ROLE, ...L.SHIPPED]) {
+      for (const t of L.CODE_TARGETS) {
+        const c = L.codeFor(role, t.id);
+        expect(c.text, `${role.id} ${t.id}`).not.toMatch(/undefined|NaN|\[object/);
+        expect(c.form).toBe(L.canRule(role).ok ? "rule" : "notes");
+        if (c.form === "notes") expect(c.text).toContain("the tune in Write a role");
+      }
+    }
+    expect(L.codeFile(L.FIRST_ROLE, "pd")).toBe("my-bass.pd");
+  });
+  it("takes a role handed over in the address, and nothing else", () => {
+    const funky = L.SHIPPED.find((r) => r.id === "funky");
+    expect(L.roleFromHash(`#role=${encodeURIComponent(JSON.stringify(funky))}`)).toEqual(funky);
+    expect(L.roleFromHash("#role=%7B")).toBe(null);
+    expect(L.roleFromHash("#other")).toBe(null);
+  });
+});
+
 describe("why this note", () => {
   it("a turn, a landing and an approach", () => {
     const fifth = { ...L.FIRST_ROLE, rhythm: { kind: "beats", every: 1 }, duration: { kind: "untilNext" }, pitch: { kind: "degrees", cycle: ["R", "5"] } };
@@ -99,6 +119,19 @@ describe("the page", () => {
     expect($("text").value).toContain('"kind": "walk"');
     $("rollbox").dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
     expect($("why").textContent).toMatch(/bar 1, beat 1.*lands on the root of C/);
+  });
+  it("takes the role to code, and says why a listening role shows its notes", () => {
+    $("code-target").value = "sonic-pi"; fire($("code-target"), "change");
+    const kind = document.querySelector('[data-kind="pitch"]');
+    kind.value = "degrees"; fire(kind, "change");
+    expect($("code").value).toMatch(/live_loop :role do/);
+    expect(document.querySelector('input[value="rule"]').disabled).toBe(false);
+    kind.value = "walk"; fire(kind, "change");
+    expect(document.querySelector('input[value="rule"]').disabled).toBe(true);
+    expect($("code-why").textContent).toMatch(/next chord/);
+    expect($("code").value).toMatch(/notes = \[/);
+    $("code-target").value = "pd"; fire($("code-target"), "change");
+    expect($("code").value).toMatch(/^#N canvas/);
   });
   it("goes through the steps", () => {
     for (let i = 1; i < L.STEPS.length; i++) {
