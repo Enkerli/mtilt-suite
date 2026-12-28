@@ -55,7 +55,7 @@ export function startPage({ openMidi = null, takes = null, keepTake = null, save
   let chosen = null;   // { title, midi }: the take or file to start from
 
   const frame = wantFrame
-    ? mountPluginFrame({ app: "practice", shell, idle: shell ? "Choose how to play, then Start. The sound is this window's own." : "Choose how to play, then Start." })
+    ? mountPluginFrame({ app: "practice", shell, idle: shell ? "Choose how to play, then press play. The sound is this window's own." : "Choose how to play, then press play." })
     : null;
   const say = (t) => { $("from-say").textContent = t; frame?.say(t); };
 
@@ -68,10 +68,6 @@ export function startPage({ openMidi = null, takes = null, keepTake = null, save
   });
 
   if (frame) {
-    // Start, the turn and the tempo stay in view under the frame's head while the page scrolls.
-    const fit = () => frame.root.style.setProperty("--pr-sticky-top", `${frame.head.offsetHeight || 0}px`);
-    fit();
-    if (globalThis.ResizeObserver) new ResizeObserver(fit).observe(frame.head);
     const sum = practice.summary();
     frame.setCurrent({ ...currentOf(sum), changed: false });
     frame.setStatus(statusOf(sum, shell));
@@ -125,7 +121,7 @@ export function startPage({ openMidi = null, takes = null, keepTake = null, save
       if (!rows.length) { list.hidden = true; say("No takes with notes yet. Keep one in any piece of the suite (Twirl, Serpe, Vane, GloriArp…), then look again."); return; }
       for (const r of rows) {
         const b = doc.createElement("button");
-        b.type = "button";
+        b.type = "button"; b.className = "es-list-row";
         const t = doc.createElement("b"); t.textContent = r.label;
         const d = doc.createElement("span"); d.textContent = r.detail;
         b.append(t, d);
@@ -164,7 +160,7 @@ export function startPage({ openMidi = null, takes = null, keepTake = null, save
     const { from, total, bars: shown } = practice.state().takeWindow, bpm = practice.state().settings.bpm;
     const text = `${where} · ${plural(shown, "bar")} at ${bpm} BPM${shown < total ? ` (${barSpan(from, shown)} of ${total})` : ""}`;
     if (frame) frame.arrival(text, [
-      { label: "Start", run: () => practice.toggle() },
+      { label: "Play", run: () => practice.toggle() },
       ...(total > 1 ? [{ label: "Choose other bars", run: () => practice.focusBars(), close: false }] : []),
     ]);
     return got;
