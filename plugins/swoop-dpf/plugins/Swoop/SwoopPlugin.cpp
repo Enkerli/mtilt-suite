@@ -55,6 +55,8 @@ public:
         // Group takes: the calls other pieces leave when they keep a take, answered off the audio thread and the page's.
         fAnswering = std::thread([this] {
             enkerli::takes::CallWatcher watcher;   // calls left before this Swoop started aren't for it
+            swoopplug::SwoopCore::log(fInstance + " (" + (SWOOP_MIDI_ONLY ? "Swoop MIDI" : "Swoop") + ") watches "
+                                      + enkerli::takes::callsDir().string() + " for keep calls");
             std::unique_lock<std::mutex> lock(fAnsweringMutex);
             while (! fStopping)
             {

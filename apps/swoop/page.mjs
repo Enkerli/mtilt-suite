@@ -319,7 +319,8 @@ export function startPage(env = {}) {
     frame.setCurrent({ label: live ? `${live.symbol} (from ${liveFrom ?? "the host"})` : S.chartText(chords), detail: live ? "" : `pad ${index + 1} of ${chords.length}`, changed });
     frame.setStatus({
       input: { text: live ? `Your fingers and keys · chords from ${liveFrom ? liveFrom : "the host's track"} (${live.symbol}; ${nextWhy()})` : (env.hostChords || suiteSeen) && s.follow ? `Your fingers and keys · the chart until ${env.hostChords ? "the host's track holds a chord" : "another piece sends its chords"}` : "Your fingers and keys · chords from the chart", on: held.size > 0 },
-      output: { text: midiOnly ? `No sound of its own · ${mpeOut}${s.includePads ? ", pads too" : ""}` : `${host ? "Host 1–2" : "This browser's audio"}: ${name} on the ribbons and the pads${sounding() ? "" : " (touch to start)"}${mpeOut ? " · " + mpeOut + (s.includePads ? ", pads too" : "") : ""}`, open: () => id("midi").click() },
+      output: { text: (midiOnly ? `No sound of its own · ${mpeOut}${s.includePads ? ", pads too" : ""}` : `${host ? "Host 1–2" : "This browser's audio"}: ${name} on the ribbons and the pads${sounding() ? "" : " (touch to start)"}${mpeOut ? " · " + mpeOut + (s.includePads ? ", pads too" : "") : ""}`)
+        + (host ? (s.group ? ` · joins ${s.group}'s group takes` : " · no Group: joins no group takes") : ""), open: () => id("midi").click() },
       clock: "Free: Swoop follows your hands, not a tempo",
     });
     const f = id("follow");
@@ -573,7 +574,7 @@ export function startPage(env = {}) {
       const g = id("group");
       g.value = s.group;
       g.onchange = () => {
-        s.group = groupName(g.value); g.value = s.group; save();
+        s.group = groupName(g.value); g.value = s.group; save(); status();
         frame.confirm(s.group ? `Swoop now adds its part to takes kept in the group ${s.group}` : "Swoop joins no group's takes now");
       };
       return;

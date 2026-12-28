@@ -140,6 +140,7 @@ static void groupTakes(const fs::path& lib, const std::string& lead)
     const fs::path groups = lib.parent_path() / "swoop-core-test-takes";
     fs::remove_all(groups);
     fs::remove_all(lib / "calls");
+    fs::remove_all(lib / "logs");
 
     std::puts("group takes: Swoop answers its group's Keep with its MPE, its sound and its session, window or not");
     TestShell sh;
@@ -219,6 +220,13 @@ static void groupTakes(const fs::path& lib, const std::string& lead)
         const fs::path none = groupTake(groups, "2026-12-28 10-04-00 No group");
         keepCall(lib, "call-none", none, t0, t1, "");
         CHECK(c.answerCalls(watcher, "Swoop", "swoop-a") == 0, "none of them");
+        const std::string logText = readFile(lib / "logs" / "swoop.log");
+        CHECK(logText.find("call call-str from cushion (group Strings") != std::string::npos
+              && logText.find("another group (the call's strings, Swoop's horns)") != std::string::npos, "the log says why: %s", logText.c_str());
+        CHECK(logText.find("invites effects only") != std::string::npos && logText.find("closed ") != std::string::npos
+              && logText.find("names no group") != std::string::npos, "for each of them");
+        c.idle(sh);
+        CHECK(sh.last("swoopTakeNote").find("Swoop passed it over") != std::string::npos, "and the page hears it: %s", sh.last("swoopTakeNote").c_str());
         CHECK(! fs::exists(other / "lanes") && ! fs::exists(fx / "lanes") && ! fs::exists(late / "lanes") && ! fs::exists(none / "lanes"), "nothing written");
 
         send(c, sh, "{\"id\":\"swoopLevel\",\"payload\":{\"level\":0}}");   // (Hollow lead's tail rings on a while)
@@ -228,6 +236,7 @@ static void groupTakes(const fs::path& lib, const std::string& lead)
         const fs::path quiet = groupTake(groups, "2026-12-28 10-05-00 Horns quiet");
         keepCall(lib, "call-quiet", quiet, q0, enkerli::takes::steadyNanos(), "Horns");
         CHECK(c.answerCalls(watcher, "Swoop", "swoop-a") == 0 && ! fs::exists(quiet / "lanes"), "nothing played then: nothing added");
+        CHECK(readFile(lib / "logs" / "swoop.log").find("added nothing: nothing played then") != std::string::npos, "logged, with what the memory held");
 
         const fs::path before = groupTake(groups, "2026-12-28 10-06-00 Horns before");
         keepCall(lib, "call-before", before, t0 - 60'000'000'000LL, t0 - 50'000'000'000LL, "Horns");
@@ -241,6 +250,8 @@ static void groupTakes(const fs::path& lib, const std::string& lead)
         const fs::path t = groupTake(groups, "2026-12-28 10-07-00 Horns loner");
         keepCall(lib, "call-loner", t, enkerli::takes::steadyNanos() - 100'000'000, enkerli::takes::steadyNanos(), "Horns");
         CHECK(loner.answerCalls(w2, "Swoop", "swoop-b") == 0 && ! fs::exists(t / "lanes"), "a Swoop with no Group joins no group's take");
+        CHECK(readFile(lib / "logs" / "swoop.log").find("swoop-b call call-lon") != std::string::npos
+              && readFile(lib / "logs" / "swoop.log").find("Swoop has no Group") != std::string::npos, "and says so in the log");
         CHECK(c.answerCalls(watcher, "Swoop", "swoop-a") == 0, "(and the first Swoop, silent then, adds nothing to it)");
         send(c, sh, "{\"id\":\"swoopLevel\",\"payload\":{\"level\":0.7}}");    }
 

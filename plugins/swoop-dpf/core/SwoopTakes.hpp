@@ -125,24 +125,43 @@ public:
         std::string session;    // the page's session as it stands (JSON)
     };
 
-    /** Whether Swoop answers this call at all (before looking at its memory). */
-    static bool invited(const takes::Call& c, const Me& me)
+    /** Why Swoop doesn't answer this call at all (before looking at its memory); empty when it is invited. */
+    static std::string passedOver(const takes::Call& c, const Me& me)
     {
-        if (c.from == me.instance || ! takes::invites(c, false)) return false;
-        if (c.groupId.empty() || takes::groupSlug(me.group).empty() || ! takes::groupsMatch(me.group, c.groupId)) return false;
-        return c.answerBy <= 0 || takes::steadyNanos() <= c.answerBy;
+        if (c.from == me.instance) return "its own call";
+        if (! takes::invites(c, false)) return "the call invites effects only, not members";
+        if (c.groupId.empty()) return "the call names no group";
+        if (takes::groupSlug(me.group).empty()) return "Swoop has no Group";
+        if (! takes::groupsMatch(me.group, c.groupId)) return "another group (the call's " + c.groupId + ", Swoop's " + takes::groupSlug(me.group) + ")";
+        const int64_t now = takes::steadyNanos();
+        if (c.answerBy > 0 && now > c.answerBy)
+        {
+            char b[64];
+            std::snprintf(b, sizeof b, "closed %.1f s before Swoop read it", double(now - c.answerBy) / 1e9);
+            return b;
+        }
+        return std::string();
     }
+    static bool invited(const takes::Call& c, const Me& me) { return passedOver(c, me).empty(); }
 
     /**
-     * Answers a call: null when it isn't Swoop's to answer (another group, not invited, closed, before the memory
-     * reaches it); {"skipped": why} when Swoop played nothing then; {"error": why}; else the add-on it wrote.
+     * Answers a call: {"passed": why} when it isn't Swoop's to answer (another group, not invited, closed, before the
+     * memory reaches it); {"skipped": why} when Swoop played nothing then; {"error": why}; else the add-on it wrote.
      */
     Json answer(const takes::Call& c, const Me& me)
     {
-        if (! invited(c, me)) return Json();
+        const std::string why = passedOver(c, me);
+        if (! why.empty()) return reason("passed", why);
         Cut cut;
-        if (! collect(c, cut)) return Json();
-        if (! cut.notes && ! cut.sound) return reason("skipped", "nothing played then");
+        std::string short_;
+        if (! collect(c, cut, short_)) return reason("passed", short_);
+        if (! cut.notes && ! cut.sound)
+        {
+            char b[200];
+            std::snprintf(b, sizeof b, "nothing played then (%.1f s; %d MIDI messages out in it, %llu since Swoop started; sound peak %d of 32767)",
+                          double(cut.end - cut.start) / fRate, cut.inWindow, (unsigned long long) fMidiCount.load(), cut.peak);
+            return reason("skipped", b);
+        }
         return write(c, me, cut);
     }
 
@@ -174,7 +193,7 @@ private:
         std::vector<int16_t> audio;
         std::vector<takes::TimedMidi> setup, midi;
         bool notes = false, sound = false, pressure = false, slide = false;
-        int noteCount = 0;
+        int noteCount = 0, inWindow = 0, peak = 0;
     };
 
     static Json reason(const char* key, const std::string& why) { Json o = Json::object(); o.set(key, Json::string(why)); return o; }
@@ -188,17 +207,21 @@ private:
         return m;
     }
 
-    bool collect(const takes::Call& c, Cut& cut)
+    bool collect(const takes::Call& c, Cut& cut, std::string& why)
     {
         const std::lock_guard<std::mutex> lock(fMemory);
         int64_t end = 0, start = 0;
-        if (! fClock.position(c.end, end)) return false;   // over before the memory reaches
+        if (! fClock.position(c.end, end))   // over before the memory reaches
+        {
+            why = fTotal.load() == 0 ? "Swoop hasn't run yet (the host hasn't played it since it opened)" : "over before Swoop's memory begins";
+            return false;
+        }
         const int64_t wanted = fClock.position(c.start, start) ? start : end - (int64_t) ((double) (c.end - c.start) * fRate / 1.0e9);
         const int64_t now = fTotal.load(std::memory_order_acquire);
         const int64_t oldest = std::max<int64_t>(0, now - fReach + (int64_t) fRate);   // a second of margin: the audio thread writes on
         end = std::min(end, now);
         start = std::max(wanted, oldest);
-        if (end - start < (int64_t) (0.1 * fRate)) return false;
+        if (end - start < (int64_t) (0.1 * fRate)) { why = "Swoop's memory holds less than 0.1 s of it"; return false; }
         cut.start = start; cut.end = end; cut.wanted = wanted;
 
         // Swoop's sound
@@ -209,6 +232,7 @@ private:
             {
                 const int16_t v = fAudio[(size_t) (f % (int64_t) fCap)].load(std::memory_order_relaxed);
                 cut.audio[(size_t) (f - start)] = v;
+                cut.peak = std::max(cut.peak, std::abs((int) v));
                 if (! cut.sound && std::abs((int) v) > 3) cut.sound = true;   // (-80 dB)
             }
         }
@@ -225,6 +249,7 @@ private:
             if (m.n == 0 || m.pos >= end) continue;
             if (m.pos < start) { track(before[m.d[0] & 15], m); continue; }
             cut.midi.push_back(m);
+            ++cut.inWindow;
         }
         std::vector<takes::TimedMidi> lead;
         for (int ch = 0; ch < 16; ++ch)

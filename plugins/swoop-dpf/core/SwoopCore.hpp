@@ -35,6 +35,8 @@
  *                                      (packages/library/native/SuiteChords.hpp: GloriArp, ProgGenie), made
  *                                      into the same chord message, for hosts that drop SysEx between plug-ins.
  *                                      swoopTakeAnswered { take, group, lanes } when Swoop added its part to a group take
+ *                                      swoopTakeNote { text } when it read a keep call and added nothing, and why (each
+ *                                      call is also a line in the suite library's logs/swoop.log)
  *
  * Notes held on channel 16, the suite's chord channel, are the chord when there are any (GloriArp's "Chords as notes
  * on 16", ProgGenie's chord-channel layout), so a pattern played on other channels doesn't blur it.
@@ -58,6 +60,8 @@
 #include <vector>
 #include <atomic>
 #include <cstring>
+#include <filesystem>
+#include <fstream>
 #include <memory>
 #include <mutex>
 #include <string>
@@ -185,6 +189,9 @@ public:
             std::vector<std::string> said;
             { const std::lock_guard<std::mutex> lock(fMutex); said.swap(fAnswered); }
             for (const auto& a : said) shell.emit("swoopTakeAnswered", a);
+            std::vector<std::string> notes;
+            { const std::lock_guard<std::mutex> lock(fMutex); notes.swap(fNotes); }
+            for (const auto& n : notes) shell.emit("swoopTakeNote", n);
         }
         // the suite's frames heard on the input, in order, for the page to put back together
         for (SuiteFrame* f = fFrame.get(); fFrames.pop(*f);)
@@ -267,13 +274,26 @@ public:
             const std::lock_guard<std::mutex> lock(fMutex);
             me.group = fGroup; me.session = fSession;
         }
-        if (enkerli::takes::groupSlug(me.group).empty()) return 0;
         me.name = name; me.instance = instance;
         int answered = 0;
         for (const auto& c : calls)
         {
             const Json a = fTakes->answer(c, me);
-            if (! a.isObject() || a.has("skipped") || a.has("error")) continue;
+            // what Swoop made of each call, in the suite library's logs/swoop.log and as a word to the page
+            const std::string said = a.has("passed") ? "passed it over: " + a.text("passed")
+                                   : a.has("skipped") ? "added nothing: " + a.text("skipped")
+                                   : a.has("error") ? "couldn't add its part: " + a.text("error")
+                                   : "added its part (" + std::to_string(a.get("lanes").size()) + " lanes)";
+            log(instance + " call " + c.id.substr(0, 8) + " from " + c.piece + " (group " + (c.groupName.empty() ? "none" : c.groupName)
+                + ", take " + c.take.filename().string() + "): " + said);
+            if (a.has("passed") || a.has("skipped") || a.has("error"))
+            {
+                Json n = Json::object();
+                n.set("text", Json::string((c.groupName.empty() ? std::string("A take") : c.groupName + "'s take") + ": Swoop " + said));
+                const std::lock_guard<std::mutex> lock(fMutex);
+                if (fNotes.size() < 16) fNotes.push_back(n.dump());
+            }
+            if (a.has("passed") || a.has("skipped") || a.has("error")) continue;
             ++answered;
             Json o = Json::object();
             o.set("take", Json::string(c.take.filename().string()));
@@ -288,6 +308,22 @@ public:
     }
 
     std::string groupName() const { const std::lock_guard<std::mutex> lock(fMutex); return fGroup; }
+
+    /** A line in the suite library's logs/swoop.log (any thread but the audio thread), kept under 256 KB. */
+    static void log(const std::string& line)
+    {
+        static std::mutex m;
+        const std::lock_guard<std::mutex> lock(m);
+        const auto lib = enkerli::suitelib::libraryDir();
+        if (lib.empty()) return;
+        std::error_code ec;
+        const auto dir = lib / "logs";
+        std::filesystem::create_directories(dir, ec);
+        const auto f = dir / "swoop.log";
+        if (std::filesystem::file_size(f, ec) > 256 * 1024 && ! ec) std::filesystem::rename(f, dir / "swoop.old.log", ec);
+        std::ofstream out(f, std::ios::app);
+        if (out) out << enkerli::takes::isoNow() << " " << line << "\n";
+    }
     SwoopTakes& takes() { return *fTakes; }
 
     /** The chord another piece last left in the suite library folder, as the suite's frames, when it changed since the
@@ -383,6 +419,7 @@ private:
     mutable std::mutex fMutex;
     std::string fSession, fGroup;
     std::vector<std::string> fAnswered;   // for the page: the takes Swoop added its part to
+    std::vector<std::string> fNotes;      // for the page: what Swoop made of a call it didn't answer
 
     void setLevel(double v) { fLevel.store(float(std::max(0.0, std::min(1.0, v)))); }
     static float curve(float v) { return v * v * 1.6f; }   // as the page's gain in a browser (apps/swoop/app.js)
