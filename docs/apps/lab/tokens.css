@@ -55,7 +55,7 @@
   --es-ctl-h: 32px;            /* control height; scales up on touch */
   --es-touch-target: 44px;
   --es-section-header: 28px;   /* collapsed-section header (PitchFold grammar) */
-  --es-focus-ring: 3px solid var(--es-accent); /* one ring everywhere, as the plugin frame draws it */
+  --es-focus-ring: 2px solid var(--es-accent);
   --es-focus-offset: 2px;
 
   /* ── Motion ──────────────────────────────────────────────────────── */
@@ -126,15 +126,6 @@
                                 hue stays #4b86c7) */
   --es-accent-fg: #ffffff;
   --es-danger: #b3403a;        /* destructive actions; ≥3:1 on both surfaces */
-  /* The dimension colours as INK: thin strokes and fills (a slider's fill, a meter's
-     bar) need ≥3:1 on the sunken track, where the plain expression, pressure and bend
-     colours fall to 2.8, 2.5 and 2.3. Same hues, darker. Dots and tints keep --es-dim-*. */
-  --es-ink-breath: #4983c3;
-  --es-ink-expr: #29907e;
-  --es-ink-pressure: #b47029;
-  --es-ink-slide: #a35bbf;
-  --es-ink-bend: #a37d22;
-  --es-ink-vel: #7a4cff;
   color-scheme: light;
 }
 
@@ -154,13 +145,6 @@
     --es-accent: #6da3df;
     --es-accent-fg: #14130f;
     --es-danger: #cf6a5e;        /* destructive actions; ≥3:1 on both surfaces */
-    /* the dimension inks: the plain dimension colours already pass on the dark surfaces */
-    --es-ink-breath: var(--es-dim-breath);
-    --es-ink-expr: var(--es-dim-expr);
-    --es-ink-pressure: var(--es-dim-pressure);
-    --es-ink-slide: var(--es-dim-slide);
-    --es-ink-bend: var(--es-dim-bend);
-    --es-ink-vel: var(--es-dim-vel);
     /* pc palette: the Exquis hues, kept vivid on the dark surfaces
        (only C♯ and F♯ lifted to clear the near-black). */
     --es-pc-0: #f2f20d;  --es-pc-1: #902ef4;  --es-pc-2: #0df20d;
@@ -186,13 +170,6 @@
   --es-accent: #6da3df;
   --es-accent-fg: #14130f;
   --es-danger: #cf6a5e;        /* destructive actions; ≥3:1 on both surfaces */
-  /* the dimension inks: the plain dimension colours already pass on the dark surfaces */
-  --es-ink-breath: var(--es-dim-breath);
-  --es-ink-expr: var(--es-dim-expr);
-  --es-ink-pressure: var(--es-dim-pressure);
-  --es-ink-slide: var(--es-dim-slide);
-  --es-ink-bend: var(--es-dim-bend);
-  --es-ink-vel: var(--es-dim-vel);
   /* pc palette: the Exquis hues, kept vivid on the dark surfaces
      (only C♯ and F♯ lifted to clear the near-black). */
   --es-pc-0: #f2f20d;  --es-pc-1: #902ef4;  --es-pc-2: #0df20d;
