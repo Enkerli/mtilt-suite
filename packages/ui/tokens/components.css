@@ -1248,6 +1248,15 @@ svg > .es-pg-held + text { fill: var(--es-bg-raised); }
   display: inline-flex; flex-wrap: wrap; gap: 3px; box-sizing: border-box; min-width: 0; max-width: 100%; padding: 3px;
   background: var(--es-bg-sunken); border: 1px solid var(--es-border-soft); border-radius: var(--es-radius-md);
 }
+/* One row (oneRow): slides sideways where its choices don't fit, and fades at the end that has more. */
+.es-seg.es-one-row { position: relative; flex-wrap: nowrap; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
+.es-seg.es-one-row::-webkit-scrollbar { display: none; }
+.es-one-row > .es-seg-item { flex: none; }
+.es-one-row .es-seg-face { white-space: nowrap; }
+.es-one-row .es-seg-item input:focus-visible + .es-seg-face { outline-offset: -2px; }
+.es-one-row[data-more="right"] { -webkit-mask-image: linear-gradient(to left, transparent, #000 28px); mask-image: linear-gradient(to left, transparent, #000 28px); }
+.es-one-row[data-more="left"] { -webkit-mask-image: linear-gradient(to right, transparent, #000 28px); mask-image: linear-gradient(to right, transparent, #000 28px); }
+.es-one-row[data-more="both"] { -webkit-mask-image: linear-gradient(to right, transparent, #000 28px calc(100% - 28px), transparent); mask-image: linear-gradient(to right, transparent, #000 28px calc(100% - 28px), transparent); }
 .es-seg-item { position: relative; display: inline-flex; cursor: pointer; }
 .es-seg-item input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: inherit; }
 .es-seg-face {
