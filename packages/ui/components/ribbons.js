@@ -31,6 +31,12 @@
  * spell its own notes: `names(pitch)` answers [note, small], a chord's spelling and a degree for example, and
  * `words` says its set.
  *
+ * A ribbon can also have places that aren't pitches, steps above or below another ribbon's line for example: `targets`
+ * lists them, low to high, `names` writes them, and `feel` answers with the place as `base` and the note as `pitch`,
+ * null where that place has none. `refresh(ribbon)` works its held notes out again when what `feel` reads has changed.
+ * `aside` draws a ribbon narrower, with a dashed edge: one that adds to the others. `stability: null` means only the
+ * targets sound, with no slider for it. `quiet(ids)` fades the fingers whose notes a piece is holding back.
+ *
  * A finger held through a new chord lands on the nearest new target and moves on from there, wherever it is on the
  * ribbon, so a common tone stays put.
  *
@@ -53,7 +59,7 @@ const part = (tag, cls, text = "") => {
   return e;
 };
 const nearest = (list, pitch) => list.reduce((b, p, i) => (Math.abs(p - pitch) < Math.abs(list[b] - pitch) ? i : b), 0);
-const holdOf = (r) => clamp((r.stability ?? 60) / 100, 0, 1);
+const holdOf = (r) => (r.stability === null ? 1 : clamp((r.stability ?? 60) / 100, 0, 1));
 let uid = 0;
 
 /** @param {Element} host emptied @param {object} [opts] see ribbons.d.ts */
@@ -76,6 +82,7 @@ export function createRibbons(host, opts = {}) {
     root.hidden = !!s.hidden;
     board.setAttribute("aria-label", s.label);
     board.style.setProperty("--es-ribbons-n", String(Math.max(1, s.ribbons.length)));
+    columns();
     helpWords();
     board.replaceChildren();
     stabs.replaceChildren();
@@ -109,6 +116,11 @@ export function createRibbons(host, opts = {}) {
     laidOut = size();
   }
 
+  /** Asides are narrower; without one the stylesheet's equal columns stand. */
+  function columns() {
+    board.style.gridTemplateColumns = s.ribbons.some((r) => r.aside) ? s.ribbons.map((r) => `minmax(44px, ${r.aside ? ".72fr" : "1fr"})`).join(" ") : "";
+  }
+
   function helpWords() {
     help.textContent = `Up and down arrows choose a note. Hold Space or Enter to play it; while it plays, up and down glide to the next note and left and right ${s.bend ? "bend" : "brighten"}. Escape lets go.`;
   }
@@ -116,17 +128,21 @@ export function createRibbons(host, opts = {}) {
   /** Targets, names and look from lane.r. `near`: the note the keys were on, to stay close to. */
   function fill(lane, near = null) {
     const { r } = lane, set = r.set ?? EVERY;
-    lane.targets = membersBetween(set, r.low, r.high);
+    lane.targets = r.targets ? [...r.targets] : membersBetween(set, r.low, r.high);
     if (!lane.targets.length) lane.targets = [Math.round((r.low + r.high) / 2)];
     lane.cursor = near === null ? Math.floor(lane.targets.length / 2) : nearest(lane.targets, near);
-    const words = r.words ?? (r.set ? setWords(r.set) : "every pitch");
+    const words = r.words ?? (r.set ? setWords(r.set) : r.targets ? "" : "every pitch");
     const tag = r.tag ?? (r.set ? r.set.name ?? NOTE_NAMES[r.set.tonic] : "");
     lane.head.replaceChildren(part("span", "es-ribbon-name", r.name), part("span", "es-ribbon-set", tag));
-    if (s.onHead) lane.head.setAttribute("aria-label", `${r.name}: ${words}`);
-    lane.surface.setAttribute("aria-label", `${r.name} ribbon, ${words}`);
+    if (s.onHead) lane.head.setAttribute("aria-label", [r.name, words].filter(Boolean).join(": "));
+    lane.surface.setAttribute("aria-label", [`${r.name} ribbon`, words].filter(Boolean).join(", "));
+    lane.el.classList.toggle("es-aside", !!r.aside);
     lane.el.classList.toggle("es-ribbon-look", !!r.look);
     for (const [name, v] of Object.entries(r.look ?? {})) lane.el.style.setProperty(`--es-ribbon-${name}`, v);
-    lane.slider?.update({ label: `${r.name} stability`, value: r.stability ?? 60 });
+    if (lane.slider) {
+      lane.slider.update({ label: `${r.name} stability`, value: r.stability ?? 60 });
+      lane.slider.el.parentElement.hidden = r.stability === null;
+    }
     layout(lane);
   }
 
@@ -144,7 +160,7 @@ export function createRibbons(host, opts = {}) {
       lane.vt = all.filter((p) => p >= lo - 1e-6 && p <= hi + 1e-6);
     }
     for (const e of lane.surface.querySelectorAll(".es-ribbon-back, .es-ribbon-tick, .es-ribbon-pill, .es-ribbon-more")) e.remove();
-    const n = lane.vt.length, per = h / n, guides = new Set(lane.r.guides ?? []), tonic = lane.r.set?.tonic ?? null;
+    const n = lane.vt.length, per = h / n, steps = !!lane.r.targets, guides = new Set(steps ? [] : lane.r.guides ?? []), tonic = steps ? null : lane.r.set?.tonic ?? null;
 
     if (s.backdrop || s.thread) {
       const layer = document.createElementNS(SVG_NS, "svg");
@@ -230,8 +246,8 @@ export function createRibbons(host, opts = {}) {
     const on = new Set();
     for (const t of touches.values()) {
       if (t.k !== lane.k) continue;
-      const j = nearest(lane.vt, t.pitch);
-      if (Math.abs(lane.vt[j] - t.pitch) < 0.05) on.add(j);
+      const at = lane.r.targets ? t.base : t.pitch, j = nearest(lane.vt, at);
+      if (Math.abs(lane.vt[j] - at) < 0.05) on.add(j);
     }
     lane.marks.forEach((m, j) => { for (const e of [m.tick, m.pill]) e?.classList.toggle("es-held", on.has(j)); });
   }
@@ -261,7 +277,7 @@ export function createRibbons(host, opts = {}) {
     const out = s.feel?.({ place, side, dx, width: w, across: t.pointer ? (t.x - box.left) / w : 0.5, keys: !t.pointer, pen: !!t.pen, pressure: t.force }, lane)
       ?? { base, pitch: base + side * s.bend, timbre: Math.min(1, 0.45 + 0.55 * Math.abs(side)), press: t.force };
     t.base = out.base;
-    t.pitch = out.pitch + t.lag;
+    t.pitch = out.pitch === null ? null : out.pitch + t.lag;
     t.timbre = out.timbre;
     t.press = out.press;
     const fy = t.pointer ? (t.y - box.top) / h : 1 - (nearest(lane.vt, t.base) + 0.5) / n;
@@ -269,7 +285,7 @@ export function createRibbons(host, opts = {}) {
     t.dot.style.top = `${clamp(fy, 0, 1) * 100}%`;
     t.dot.style.left = `${clamp(fx, 0, 1) * 100}%`;
     t.read.style.top = t.dot.style.top;
-    t.read.textContent = pitchWords(t.pitch);
+    t.read.textContent = t.pitch === null ? "no note" : pitchWords(t.pitch);
     light(lane);
   }
 
@@ -289,7 +305,7 @@ export function createRibbons(host, opts = {}) {
   function moved(key, t) {
     place(t);
     // against what was last sent, not the last movement: a very slow slide adds up
-    if (Math.abs(t.pitch - t.sent.pitch) < 0.002 && Math.abs(t.timbre - t.sent.timbre) < 0.01 && Math.abs(t.press - t.sent.press) < 0.01) return;
+    if ((t.pitch === null) === (t.sent.pitch === null) && Math.abs(t.pitch - t.sent.pitch) < 0.002 && Math.abs(t.timbre - t.sent.timbre) < 0.01 && Math.abs(t.press - t.sent.press) < 0.01) return;
     send("move", key, t);
   }
   function end(key) {
@@ -308,6 +324,7 @@ export function createRibbons(host, opts = {}) {
   function glide(key, t, from) {
     t.lag = 0;
     place(t);
+    if (from === null || t.pitch === null) { moved(key, t); return; } // from or to a place with no note
     const lag = from - t.pitch, t0 = performance.now(), run = (t.run = {});
     if (!lag) return;
     if (!(s.glide > 0)) { send("move", key, t); return; } // at once: the piece glides for itself, or not at all
@@ -396,6 +413,7 @@ export function createRibbons(host, opts = {}) {
       if (!same) { render(); return; }
       helpWords();
       if (!next.ribbons) return;
+      columns();
       const was = new Map([...touches].map(([key, t]) => [key, t.pitch]));
       lanes.forEach((lane, k) => {
         const note = lane.targets[lane.cursor];
@@ -404,7 +422,7 @@ export function createRibbons(host, opts = {}) {
       });
       for (const [key, t] of touches) {
         const { vt, surface } = lanes[t.k];
-        if (t.pointer) {
+        if (t.pointer && !lanes[t.k].r.targets) { // places that aren't pitches stay under the finger
           const box = surface.getBoundingClientRect();
           t.landed = nearest(vt, t.base) - ((1 - (t.y - box.top) / (box.height || 1)) * vt.length - 0.5);
         }
@@ -413,6 +431,10 @@ export function createRibbons(host, opts = {}) {
     },
     /** Let every note go, as when the window loses focus or someone presses Stop. */
     release() { for (const key of [...touches.keys()]) end(key); },
+    /** Work out one ribbon's held notes again (all, with no number): what `feel` reads has changed. */
+    refresh(ribbon) { for (const [key, t] of [...touches]) if (ribbon === undefined || t.k === ribbon) moved(key, t); },
+    /** Fade the fingers whose notes (ids from onNote) the piece holds back, as where one voice serves them all. */
+    quiet(ids) { const back = new Set(ids); for (const [key, t] of touches) t.dot.classList.toggle("es-quiet", back.has(`${id}-${key}`)); },
     /** Light the target nearest a pitch that arrived from elsewhere (a partner, a controller) for a moment. */
     ghost(pitch, ms = 400) {
       const lane = lanes.find(({ r }) => pitch >= r.low - 0.5 && pitch <= r.high + 0.5);

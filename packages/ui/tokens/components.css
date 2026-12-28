@@ -1320,6 +1320,7 @@ svg > .es-pg-held + text { fill: var(--es-bg-raised); }
 }
 .es-ribbon { container-type: inline-size; position: relative; display: flex; flex-direction: column; box-sizing: border-box; border: 1.5px solid var(--es-fg-2); border-radius: var(--es-radius-md); background: var(--es-bg); }
 .es-ribbons-board .es-ribbon { min-width: 44px; }
+.es-ribbon.es-aside { border-style: dashed; }
 .es-ribbon:has(.es-ribbon-finger) { z-index: 1; } /* what it reads may be wider than the ribbon */
 .es-ribbon-head {
   display: flex; flex-wrap: wrap; align-items: baseline; align-content: center; justify-content: space-between; gap: 0 8px; box-sizing: border-box; width: 100%; min-height: 44px; margin: 0; padding: 4px 12px;
@@ -1354,6 +1355,7 @@ button.es-ribbon-head:focus-visible { outline: var(--es-focus-ring); outline-off
 .es-ribbon-more.es-up { top: 3px; }
 .es-ribbon-more.es-down { bottom: 3px; }
 .es-ribbon-finger { position: absolute; z-index: 2; box-sizing: border-box; width: 26px; height: 26px; border: 3px solid var(--es-bg-raised); border-radius: 50%; transform: translate(-50%, -50%); background: var(--es-accent); box-shadow: 0 0 0 1.5px var(--es-accent); pointer-events: none; }
+.es-ribbon-finger.es-quiet { opacity: .42; }
 .es-ribbon-read { position: absolute; z-index: 3; left: 50%; transform: translate(-50%, calc(-100% - 20px)); padding: 2px 7px; border-radius: 8px; background: var(--es-fg); color: var(--es-bg-raised); font: 600 12px/1.4 var(--es-font-mono); white-space: nowrap; pointer-events: none; }
 @container (max-width: 90px) {
   .es-ribbon-head { padding: 4px; justify-content: center; }
