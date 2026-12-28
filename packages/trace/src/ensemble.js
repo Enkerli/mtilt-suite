@@ -28,6 +28,7 @@
 import { fft, hzToMidi } from "./dsp.js";
 import { assign } from "./poly.js";
 import { candFeatures, looSalience, predict, CAND_MODEL } from "./candmodel.js";
+import { learnEnvelope, cancelByEnvelope, findHidden } from "./separate.js";
 
 export const ENSEMBLE_DEFAULTS = {
   voices: 4,
@@ -53,6 +54,11 @@ export const ENSEMBLE_DEFAULTS = {
   fateVibCents: 5,     // the lower line must move at least this much (spread, cents) for the test to say anything
   fateRatio: 0.4,      // the multiple counts as the lower line's harmonic where the two differ by under this share of its movement
   fateWeight: 0.03,    // and then counts for this much
+  hidden: 0,           // >0: look for voices hidden on another voice's harmonics (src/separate.js findHidden), at this weight
+  hiddenOpts: null,    // options for findHidden
+  twinCents: 0,        // two candidates closer than this at one moment: the weaker is a stray beside a voice…
+  twinWeight: 0.05,    // …and counts for this much
+  separate: 0,         // passes that search again, each line taken out by its own learned tone colour (src/separate.js)
   floorDb: -60,
 };
 
@@ -192,29 +198,46 @@ export function trackEnsemble(x, sampleRate, opts = {}) {
   const G = grid.length;
   let peak = -Infinity; for (const l of level) peak = Math.max(peak, l);
   const gate = Math.max(o.floorDb, peak - 50);
-  const work = mags.map((m) => Float32Array.from(m));
   const S = new Float32Array(frames * G), row = new Float32Array(G);
   const firstTop = new Float32Array(frames);
-  const lines = [];
   const nLines = o.lines ?? o.voices + o.extraLines;
-  for (let v = 0; v < nLines; v++) {
-    for (let k = 0; k < frames; k++) {
-      if (level[k] < gate) { S.fill(0, k * G, (k + 1) * G); continue; }
-      salienceRow(work[k], binHz, grid, o, row);
-      if (v === 0) { let t = 0; for (const s of row) t = Math.max(t, s); firstTop[k] = t || 1; }
-      for (let g = 0; g < G; g++) S[k * G + g] = row[g] / firstTop[k];
+  const away = o.awayCents / o.gridCents;
+  // one search: the most present line, take it out, again. `known` (the lines of an earlier search) lets each
+  // line be taken out by its own tone colour, learned where no other line shares its harmonics.
+  const search = (known) => {
+    const work = mags.map((m) => Float32Array.from(m)), lines = [];
+    for (let v = 0; v < nLines; v++) {
+      for (let k = 0; k < frames; k++) {
+        if (level[k] < gate) { S.fill(0, k * G, (k + 1) * G); continue; }
+        salienceRow(work[k], binHz, grid, o, row);
+        if (v === 0 && !known) { let t = 0; for (const s of row) t = Math.max(t, s); firstTop[k] = t || 1; }
+        for (let g = 0; g < G; g++) S[k * G + g] = row[g] / firstTop[k];
+      }
+      const forbid = lines.length ? (k, g) => lines.some((L) => L.idx[k] >= 0 && Math.abs(L.idx[k] - g) < away) : null;
+      const idx = bestLine(S, frames, G, o, o.gridCents, forbid);
+      const hz = new Float32Array(frames), sal = new Float32Array(frames);
+      for (let k = 0; k < frames; k++) {
+        if (idx[k] < 0 || S[k * G + idx[k]] < o.silentBelow) { idx[k] = -1; continue; }
+        hz[k] = grid[idx[k]]; sal[k] = S[k * G + idx[k]];
+      }
+      if (!known) { for (let k = 0; k < frames; k++) if (hz[k] > 0) cancel(work[k], binHz, hz[k], o); }
+      else {
+        // the other pitches at each moment: this search's lines so far, and the earlier search's lines that aren't this one
+        const others = (k) => {
+          const out = [];
+          for (const L of lines) if (L.hz[k] > 0) out.push(L.hz[k]);
+          for (const L of known) if (L.hz[k] > 0 && !(hz[k] > 0 && Math.abs(1200 * Math.log2(L.hz[k] / hz[k])) < o.awayCents)) out.push(L.hz[k]);
+          return out;
+        };
+        const E = learnEnvelope(mags, binHz, hz, others, o);
+        for (let k = 0; k < frames; k++) if (hz[k] > 0) cancelByEnvelope(work[k], binHz, hz[k], E, k, others(k), o);
+      }
+      lines.push({ idx, hz, sal });
     }
-    const away = o.awayCents / o.gridCents;
-    const forbid = lines.length ? (k, g) => lines.some((L) => L.idx[k] >= 0 && Math.abs(L.idx[k] - g) < away) : null;
-    const idx = bestLine(S, frames, G, o, o.gridCents, forbid);
-    const hz = new Float32Array(frames), sal = new Float32Array(frames);
-    for (let k = 0; k < frames; k++) {
-      if (idx[k] < 0 || S[k * G + idx[k]] < o.silentBelow) { idx[k] = -1; continue; }
-      hz[k] = grid[idx[k]]; sal[k] = S[k * G + idx[k]];
-      cancel(work[k], binHz, hz[k], o);
-    }
-    lines.push({ idx, hz, sal });
-  }
+    return lines;
+  };
+  let lines = search(null);
+  for (let p = 0; p < o.separate; p++) lines = search(lines);
   // which voice each pitch belongs to: the lines found are pitches, frame by frame; voices are kept in
   // register order through them (poly.js's assignment), so a line that slipped from one voice to
   // another at a chord change doesn't carry a voice with it
@@ -274,7 +297,36 @@ export function trackEnsemble(x, sampleRate, opts = {}) {
       return { hz: c.hz, salience: c.salience * w };
     }).sort((a, b) => a.hz - b.hz);
   });
-  const paths = assign(cands, o.voices, o.jumpCents ?? 250, { missing: o.model ? o.missingCost : 6, leapCap: o.leapCap ?? Infinity });
+  if (o.twinCents > 0) {
+    // two pitches this close at one moment are one voice whose harmonics spread past what was taken out (vibrato
+    // over the window), not two: the weaker counts for little
+    for (const row of cands) for (let i = 0; i + 1 < row.length; i++) {
+      const a = row[i], b = row[i + 1];
+      if (Math.abs(1200 * Math.log2(b.hz / a.hz)) < o.twinCents) (a.salience < b.salience ? a : b).salience *= o.twinWeight;
+    }
+  }
+  const assignOpts = { missing: o.model ? o.missingCost : 6, leapCap: o.leapCap ?? Infinity };
+  let paths = assign(cands, o.voices, o.jumpCents ?? 250, assignOpts);
+  if (o.hidden > 0) {
+    // voices hidden on the chosen voices' harmonics: added as candidates where they hold, and the voices chosen again
+    const vs = Array.from({ length: o.voices }, (_, v) => Float32Array.from(paths, (row) => row[v] || 0));
+    const heard = (k) => lines.map((L) => L.hz[k]).filter((h) => h > 0);
+    const found = findHidden(mags, binHz, vs, { ...o, heard: o.hiddenOpts?.useHeard ? heard : null, ...(o.hiddenOpts ?? {}) });
+    if (o.debug) o.debug.hidden = found;
+    if (found.length) {
+      for (let k = 0; k < frames; k++) {
+        for (const H of found) {
+          if (!(H.hz[k] > 0)) continue;
+          const sal = o.hidden * H.conf[k];
+          const near = cands[k].find((c) => Math.abs(1200 * Math.log2(c.hz / H.hz[k])) < 50);
+          if (near) near.salience = Math.max(near.salience, sal);
+          else cands[k].push({ hz: H.hz[k], salience: sal });
+        }
+        cands[k].sort((a, b) => a.hz - b.hz);
+      }
+      paths = assign(cands, o.voices, o.jumpCents ?? 250, assignOpts);
+    }
+  }
   const out = Array.from({ length: o.voices }, () => new Float32Array(frames));
   for (let k = 0; k < frames; k++) {
     const row = paths[k];
