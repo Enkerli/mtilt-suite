@@ -210,6 +210,14 @@ ${dot(848, 390, 40, ACCENT.bend, INK, 16)}`),
 ${dot(540, 232, 40, RAISED)}
 ${dot(484, 792, 40, ACCENT.slide)}`),
 
+  // Lab — a flask with a sound in it: the wave is the sound being made, two bubbles rising off it. Working icon
+  // (A of three drafts, 2026-12-27, when the Lab became its own piece); B and C are in tools/icon-drafts/.
+  lab: tile(`
+  <path d="M 420 208 L 420 420 L 236 744 C 216 780 240 816 280 816 L 744 816 C 784 816 808 780 788 744 L 604 420 L 604 208" fill="${RAISED}" stroke="${INK}" stroke-width="30" stroke-linejoin="round"/>
+  <line x1="372" y1="208" x2="652" y2="208" stroke="${INK}" stroke-width="30" stroke-linecap="round"/>
+  <path d="M 300 640 C 360 580 400 580 452 640 C 504 700 544 700 596 640 C 648 580 688 580 724 630" fill="none" stroke="${ACCENT.pressure}" stroke-width="34" stroke-linecap="round"/>
+${dot(480, 500, 30, ACCENT.pressure)}
+${dot(552, 440, 22, RAISED)}`),
   // Swoop (2026-12-27) — three ribbons sweeping up, Alex's own drawing (Swoop 0.2's 44-pixel bar icon, scaled
   // onto the suite's tile). Two versions, as he asked. The light one is Swoop's icon (Alex, 2026-12-27, E24): the
   // suite's paper tile, his three hues deepened to hold ≥3:1 on paper, used for the app, the plugin, the site and
@@ -252,6 +260,28 @@ ${dot(858, 512, 56, ACCENT.vel)}`),
   <path d="M 356 420 C 480 420 500 640 668 640" fill="none" stroke="${INK}" stroke-width="18" stroke-linecap="round" stroke-dasharray="2 40"/>
   <path d="M 668 640 C 700 560 728 560 758 640 C 788 720 816 720 848 640" fill="none" stroke="${INK}" stroke-width="24" stroke-linecap="round"/>
 ${dot(512, 530, 60, ACCENT.vel)}`),
+  // Lab drafts (2026-12-27). A, the flask, is the working icon above.
+  // B — a family: two parent sounds (a sine, a saw) and the child between them, in the accent.
+  "lab-b": tile(`
+  <path d="M 300 360 L 512 600 L 724 360" fill="none" stroke="${INK}" stroke-width="22" stroke-linecap="round" stroke-linejoin="round"/>
+${dot(300, 340, 92, RAISED)}
+${dot(724, 340, 92, RAISED)}
+  <path d="M 248 340 C 268 290 284 290 300 340 C 316 390 332 390 352 340" fill="none" stroke="${INK}" stroke-width="18" stroke-linecap="round"/>
+  <path d="M 676 376 L 724 300 L 724 376 L 772 300" fill="none" stroke="${INK}" stroke-width="18" stroke-linecap="round" stroke-linejoin="round"/>
+${dot(512, 664, 118, ACCENT.pressure)}
+  <path d="M 440 664 C 470 600 490 600 512 664 L 560 600 L 584 664" fill="none" stroke="${RAISED}" stroke-width="20" stroke-linecap="round" stroke-linejoin="round"/>`),
+  // C — a morph pair and its steps: A and B at the ends, three sounds between them, the middle one in the accent.
+  "lab-c": tile(`
+  <line x1="220" y1="512" x2="804" y2="512" stroke="#cfc7b8" stroke-width="18" stroke-linecap="round"/>
+  <g stroke="${INK}" stroke-width="14">
+    <rect x="160" y="432" width="160" height="160" rx="40" fill="${RAISED}"/>
+    <rect x="704" y="432" width="160" height="160" rx="40" fill="${RAISED}"/>
+  </g>
+${dot(376, 512, 34, RAISED)}
+${dot(512, 512, 52, ACCENT.pressure)}
+${dot(648, 512, 34, RAISED)}
+  <path d="M 196 512 C 214 470 226 470 240 512 C 254 554 266 554 284 512" fill="none" stroke="${INK}" stroke-width="16" stroke-linecap="round"/>
+  <path d="M 740 548 L 740 476 L 784 476 L 784 548 L 828 548" fill="none" stroke="${INK}" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/>`),
   // Practice drafts (2026-12-24). Alex picked C (round and round), above; A and B are kept here.
   "practice-a": tile(`
   <polyline points="200,400 296,336 392,392 488,300" fill="none" stroke="${INK}" stroke-width="24" stroke-linecap="round" stroke-linejoin="round"/>
