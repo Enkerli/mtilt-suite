@@ -4,7 +4,12 @@
   "description": "Design tokens and shared web components for the MTILT Suite (browsers and JUCE WebViews)",
   "license": "CC0-1.0",
   "exports": {
+    "./audit": "./audit.js",
     "./components.css": "./tokens/components.css",
+    "./chord-pads": {
+      "types": "./components/chord-pads.d.ts",
+      "default": "./components/chord-pads.js"
+    },
     "./confirm": {
       "types": "./confirm.d.ts",
       "default": "./confirm.js"
@@ -12,13 +17,17 @@
     "./first-run": "./components/first-run.js",
     "./fonts.css": "./fonts.css",
     "./global-cluster": "./components/global-cluster.js",
+    "./handoff": "./handoff.js",
     "./icons/*": "./icons/*",
     "./keyboard": {
       "types": "./keyboard.d.ts",
       "default": "./keyboard.js"
     },
     "./knob": "./components/knob.js",
-    "./leadsheet-editor": "./components/leadsheet-editor.js",
+    "./leadsheet-editor": {
+      "types": "./components/leadsheet-editor.d.ts",
+      "default": "./components/leadsheet-editor.js"
+    },
     "./library-browser": {
       "types": "./components/library-browser.d.ts",
       "default": "./components/library-browser.js"
@@ -28,14 +37,28 @@
       "default": "./naming.js"
     },
     "./pcs-ring": "./components/pcs-ring.js",
-    "./playhead": "./components/playhead.js",
+    "./piano-roll": {
+      "types": "./components/piano-roll.d.ts",
+      "default": "./components/piano-roll.js"
+    },
+    "./pitch-class-colors": "./components/pitch-class-colors.js",
+    "./pitch-grid": {
+      "types": "./components/pitch-grid.d.ts",
+      "default": "./components/pitch-grid.js"
+    },
     "./playback": {
       "types": "./playback.d.ts",
       "default": "./playback.js"
     },
-    "./piano-roll": "./components/piano-roll.js",
-    "./pitch-class-colors": "./components/pitch-class-colors.js",
-    "./pitch-grid": "./components/pitch-grid.js",
+    "./played-notes": {
+      "types": "./played-notes.d.ts",
+      "default": "./played-notes.js"
+    },
+    "./playhead": "./components/playhead.js",
+    "./plugin-frame": {
+      "types": "./components/plugin-frame.d.ts",
+      "default": "./components/plugin-frame.js"
+    },
     "./prefs": {
       "types": "./prefs.d.ts",
       "default": "./prefs.js"
@@ -45,19 +68,65 @@
       "default": "./components/preset-browser.js"
     },
     "./preset-browser-model": "./components/preset-browser-model.js",
-    "./range-slider": "./components/range-slider.js",
+    "./range-slider": {
+      "types": "./components/range-slider.d.ts",
+      "default": "./components/range-slider.js"
+    },
+    "./react-parts": {
+      "types": "./react-parts.d.ts",
+      "default": "./react-parts.js"
+    },
     "./rhythm-views": "./components/rhythm-views.js",
     "./section": "./components/section.js",
+    "./segmented": {
+      "types": "./components/segmented.d.ts",
+      "default": "./components/segmented.js"
+    },
+    "./meter": {
+      "types": "./components/meter.d.ts",
+      "default": "./components/meter.js"
+    },
+    "./ribbons": {
+      "types": "./components/ribbons.d.ts",
+      "default": "./components/ribbons.js"
+    },
+    "./set-pill": {
+      "types": "./components/set-pill.d.ts",
+      "default": "./components/set-pill.js"
+    },
+    "./slider": {
+      "types": "./components/slider.d.ts",
+      "default": "./components/slider.js"
+    },
+    "./tabs": {
+      "types": "./components/tabs.d.ts",
+      "default": "./components/tabs.js"
+    },
     "./theme": {
       "types": "./theme.d.ts",
       "default": "./theme.js"
+    },
+    "./title-pill": {
+      "types": "./components/title-pill.d.ts",
+      "default": "./components/title-pill.js"
     },
     "./toast": {
       "types": "./components/toast.d.ts",
       "default": "./components/toast.js"
     },
+    "./form-fields": {
+      "types": "./components/form-fields.d.ts",
+      "default": "./components/form-fields.js"
+    },
+    "./toggle": {
+      "types": "./components/toggle.d.ts",
+      "default": "./components/toggle.js"
+    },
     "./tokens.css": "./tokens/tokens.css",
-    "./transport": "./components/transport.js"
+    "./transport": {
+      "types": "./components/transport.d.ts",
+      "default": "./components/transport.js"
+    }
   },
   "files": [
     "tokens",
@@ -76,7 +145,9 @@
     "keyboard.js",
     "keyboard.d.ts",
     "playback.js",
-    "playback.d.ts"
+    "playback.d.ts",
+    "handoff.js",
+    "audit.js"
   ],
   "dependencies": {
     "@enkerli/theory": "*",

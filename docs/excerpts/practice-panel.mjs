@@ -1,14 +1,18 @@
 // Practise with a partner, on the page (the pure part is practice.mjs; why it looks the way it does is
-// docs/PRACTICE.md). It is the suite piece Practise (since 2026-12-24; it began inside the Take Player): its
-// plugin and app (plugins/practise-dpf/page/main.mjs: notes coming in from the host or the app's MIDI inputs)
-// and its browser page (apps/practise: Web MIDI where the browser has it). The computer keyboard plays too.
+// docs/PRACTICE.md). It is the suite piece Practice (since 2026-12-24; it began inside the Take Player): its
+// plugin and app (plugins/practice-dpf/page/main.mjs: notes coming in from the host or the app's MIDI inputs)
+// and its browser page (apps/practice: Web MIDI where the browser has it). The computer keyboard plays too.
 //
 // Two ways to play:
 //   Along with the line   the line loops; after each pass what was played sits beside it on the grid
 //   Exchange phrases      Motifs Exchange's conversation: a count-in, the call, your turn, the reply. Keep
 //                         trading makes the reply the next call. Silence ends an exchange, and keeps nothing.
-// Nothing is scored. Colours, not grades: the call or line in green, your part in ochre, the reply in purple
-// (the player's own --vp-note, --vp-cc and --vp-note2, so they follow light and dark). Hints are one possible
+// The suite's transport starts it. Its direction is how the line plays each time round: as written, turned around
+// (its last note first), or one round each way; the count-in and your turn always run forward, and what you play is
+// kept as you played it. A ring says whose turn it is and where in the bar; four ribbons under the line follow the
+// chords (guide tones, chord, scale, the next chord), so there is something to play with nothing plugged in.
+// Nothing is scored. Colours, not grades: the call or line, your part and the reply each have one of the suite's
+// inks (--vp-note, --vp-cc and --vp-note2 here, so they follow light and dark). Hints are one possible
 // hearing of the differences, and can be hidden. The guides (Beat, Chord scale) shape what is heard back and
 // the reply, never what was played, which is kept as played.
 //
@@ -18,10 +22,14 @@ import {
   starterLine, STARTERS, lineFromTake, loopBeats, comparePass, nextHint, adoptions, adopt, keepNote,
   answer, placeOf, practiceSmf, roleOf, ROLES, parseChart, simpleCall, rhythmCall, hearings, nameOf,
   emptyFeel, teachFeel, loadFeel, describeFeel, guide, expressFeel,
-  relayCells, relayBar, closestTake, borrowEnding, guideChords, vocabularyEntry, fromVocabulary, readVocabulary, mergeVocabulary, vocabularyJson,
+  takeBarCount, relayCells, relayBar, closestTake, borrowEnding, guideChords, vocabularyEntry, fromVocabulary, readVocabulary, mergeVocabulary, vocabularyJson,
   chordAt, parseChord, nearestIn, chordScale, spell, prefersFlats,
 } from "./practice.mjs";
 import { parseUPI } from "../../packages/upi/src/index.js";
+import { suiteFields } from "../../packages/ui/components/form-fields.js";
+import { createRibbons } from "../../packages/ui/components/ribbons.js";
+import { nameSet } from "../../packages/ui/components/set-pill.js";
+import { bindPlayKey, createTransport } from "../../packages/ui/components/transport.js";
 import { GLYPHS, STAFF_SPACE, STEM, ENGRAVING } from "./staff-glyphs.mjs";
 
 const STEPS = [["0.25", "sixteenths"], ["0.3333333333", "triplet eighths"], ["0.5", "eighths"]];
@@ -38,35 +46,64 @@ function el(tag, attrs = {}, ...kids) {
   return e;
 }
 
-/** The panel's styles, once per page (the lab page's .lab rules give the buttons and fields their look). */
+/** Where the panel's parts stand, once per page. Their looks are the suite's (packages/ui/tokens/components.css, which the frame brings). */
 function addStyles() {
   if (document.getElementById("pr-styles")) return;
   const s = el("style", { id: "pr-styles" });
   s.textContent = `
-.pr { background: var(--raised); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; margin: 14px 0; }
-.pr h2 { margin-top: 2px; }
-.pr .row { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin: 8px 0; }
-.pr fieldset { border: 0; margin: 0; padding: 0; display: inline-flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; }
-.pr legend { float: left; margin-right: 6px; font-size: 13px; color: var(--ink2); }
-.pr label { font-size: 13px; color: var(--ink2); display: inline-flex; gap: 6px; align-items: center; }
-.pr input[type=range] { width: 140px; accent-color: var(--accent); }
-.pr input[type=checkbox], .pr input[type=radio] { width: 18px; height: 18px; accent-color: var(--accent); }
-.pr input[type=text] { font: inherit; min-height: 36px; padding: 4px 10px; border-radius: 8px; border: 1px solid var(--border-strong); background: var(--bg); color: var(--ink); }
-.pr output { font: 600 14px var(--mono); color: var(--ink); min-width: 3.5ch; }
-.pr-iso, .pr-staff { width: 100%; display: block; margin-top: 8px; border-radius: 10px; background: var(--vp-plot); border: 1px solid var(--border); }
-.pr-views { display: flex; gap: 8px; align-items: flex-start; } .pr-views > .pr-grid { flex: 1 1 auto; min-width: 0; }
-.pr-views.pr-under { flex-direction: column; align-items: stretch; } .pr-views .pr-iso { margin-top: 0; flex: 0 0 auto; }
-.pr-iso { height: 200px; touch-action: manipulation; } .pr-staff { height: 230px; }
-.pr-grid { width: 100%; height: 260px; display: block; border-radius: 10px; background: var(--vp-plot); border: 1px solid var(--border); touch-action: manipulation; }
-.pr-say { min-height: 1.4em; color: var(--ink); font-size: 14px; margin: 6px 0; }
-.pr-hearing { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; color: var(--ink2); font-size: 14px; margin: 2px 0 6px; }
-.pr-hearing p { margin: 0; flex: 1 1 260px; }
-.pr-lean { display: inline-grid; grid-template-columns: auto 140px auto; gap: 6px; align-items: center; font-size: 12px; color: var(--muted); }
-.pr details { margin-top: 8px; border-top: 1px solid var(--border); padding-top: 6px; }
-.pr summary { cursor: pointer; font: 600 14px var(--sans); color: var(--ink); }
-.pr .pr-key { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--muted); }
-.pr .pr-sw { display: inline-block; width: 18px; height: 10px; border-radius: 3px; }
-.pr .lab-chip { min-height: 32px; padding: 4px 12px; font-size: 13px; font-weight: 500; }
+/* the inks: the line or the call, your part, the reply (and the player's grid, which reads these names) */
+.pr { --vp-note: var(--es-dim-expr); --vp-cc: var(--es-dim-pressure); --vp-note2: var(--es-dim-slide); --vp-grid: var(--es-border); --vp-plot: var(--es-bg-raised);
+  --vp-cell: var(--es-bg-sunken); --vp-cell-now: var(--es-border-strong); --vp-v3: var(--es-dim-slide); --vp-v1: var(--es-dim-pressure);
+  --ink: var(--es-fg); --ink2: var(--es-fg-2); --muted: var(--es-fg-muted); --accent: var(--es-fg);
+  display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); font: 400 0.875rem/1.45 var(--es-font-sans); color: var(--es-fg); }
+.pr *, .pr *::before { box-sizing: border-box; }
+/* Play first on a phone: the turn and the transport, the line, your part, what was heard, then the settings. Wide, two
+   columns from the same order: the turn with the settings under it, and the rest beside it, filling the window. */
+@media (min-width: 900px) {
+  .mtf-body:has(> .practice-page) { display: flex; flex-direction: column; } .practice-page, .practice-page > #practice-box { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr); }
+  .pr { grid-template-columns: minmax(17rem, 22rem) minmax(0, 1fr); grid-template-rows: auto minmax(min-content, 1fr) auto; grid-template-areas: "turn line" "turn you" "set heard"; }
+  .pr-you .es-ribbons-stability { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .pr-turn-card { grid-area: turn; align-content: start; } .pr-line { grid-area: line; } .pr-you { grid-area: you; display: flex; flex-direction: column; } .pr-heard { grid-area: heard; } .pr-set { grid-area: set; }
+}
+.pr p { margin: 0; } .pr .es-card > * + * { margin-top: 10px; }
+.pr .es-row { gap: 8px 12px; }
+.pr .es-sr-only { margin: 0; }
+.pr-turn-card { display: grid; gap: 10px; justify-items: center; text-align: center; } .pr .pr-turn-card > * { margin-top: 0; }
+.pr-turn-card .es-form-field { width: min(100%, 18rem); text-align: start; } .pr-turn-card .es-row .es-form-field { width: auto; }
+.pr-ring { position: relative; width: min(100%, 280px); aspect-ratio: 1; }
+.pr-ring svg { width: 100%; height: 100%; display: block; }
+.pr-turn { position: absolute; inset: 20%; display: grid; place-content: center; justify-items: center; gap: 6px; }
+.pr-turn-text { font: 500 0.875rem/1.3 var(--es-font-mono); color: var(--es-fg-2); font-variant-numeric: tabular-nums; }
+.pr-turn-text b { display: block; font: 700 clamp(1.5rem, 5vw, 2rem)/1.05 var(--es-font-sans); letter-spacing: -.02em; color: var(--es-fg); margin-bottom: 4px; }
+.pr-turn-text i { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+.pr-pulse { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--es-fg); }
+.pr-pulse.on { background: var(--es-fg); animation: pr-beat .18s ease-out; }
+.pr-pulse.down { box-shadow: 0 0 0 3px var(--es-border-strong); }
+@keyframes pr-beat { from { transform: scale(1.5); } to { transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) { .pr-pulse.on { animation: none; } }
+/* the main control of the page: the suite's transport at its big size */
+.pr-transport .es-transport { justify-content: center; }
+.pr-transport .es-transport-btn { min-width: 56px; min-height: 56px; } .pr-transport .es-transport-btn svg { height: 22px; width: auto; }
+.pr-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 0.8125rem; color: var(--es-fg-2); }
+.pr-legend span { display: inline-flex; gap: 6px; align-items: center; } .pr-legend i { width: 16px; height: 8px; border-radius: 4px; background: var(--c); }
+.pr-iso, .pr-staff, .pr-grid { display: block; width: 100%; border-radius: var(--es-radius-md); background: var(--es-bg-raised); border: 1px solid var(--es-border); }
+.pr-grid { height: clamp(190px, 28vh, 260px); touch-action: manipulation; } .pr-iso { height: 200px; touch-action: manipulation; } .pr-staff { height: 230px; }
+.pr-views { display: flex; gap: 8px; align-items: flex-start; } .pr-views > .pr-grid { flex: 1 1 auto; min-width: 0; } .pr-views .pr-iso { flex: 0 0 auto; }
+.pr-views.pr-under { flex-direction: column; align-items: stretch; }
+.pr-hearing { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; color: var(--es-fg-2); } .pr-hearing p { flex: 1 1 16rem; }
+.pr-you { --es-ribbons-h: clamp(300px, 44vh, 420px); } .pr-surface { flex: 1; }
+.pr-adds { list-style: none; margin: 0; padding: 0; }
+.pr-adds li { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; padding: 6px 8px; border-radius: var(--es-radius-md); border-bottom: 1px solid var(--es-border-soft); }
+.pr-adds li[aria-current="true"] { background: var(--es-bg-sunken); }
+.pr-adds li b { font: 600 0.875rem var(--es-font-mono); min-width: 5ch; } .pr-adds li span { flex: 1 1 8rem; color: var(--es-fg-2); }
+.pr-set { display: grid; gap: 8px; align-content: start; }
+.pr-set > details { background: var(--es-bg-raised); border: 1px solid var(--es-border); border-radius: var(--es-radius-lg); padding: 0 14px; }
+.pr-set summary { cursor: pointer; font-weight: 600; min-height: 44px; display: flex; align-items: center; gap: 8px; }
+.pr-set summary::before { content: "›"; font-family: var(--es-font-mono); transition: transform .12s; } .pr-set details[open] > summary::before { transform: rotate(90deg); }
+.pr-set details > div { display: grid; gap: 12px; padding: 2px 0 14px; } .pr-set h3 { font-size: 0.875rem; margin: 6px 0 0; }
+.pr-set details details { border-top: 1px solid var(--es-border-soft); }
+.pr-set .es-form-field:has(.es-slider) { flex: 1 1 13rem; }
+.pr [hidden] { display: none !important; }
 `;
   document.head.append(s);
 }
@@ -79,7 +116,8 @@ function addStyles() {
  * outside ([{ ms, status, d1, d2 }], ms on the page's performance clock); useTake starts from getTake()'s take
  * (after the page chose one).
  */
-export function mountPractice(root, { getTake = () => null, takeLabel = "The take that's open", keepTake = null, saveFile = null, openFile = null, models = null, band = null, store = globalThis.localStorage } = {}) {
+export function mountPractice(root, { getTake = () => null, takeLabel = "The take that's open", keepTake = null, saveFile = null, openFile = null, models = null, band = null, store = globalThis.localStorage,
+  startExtras = null, onChange = null, tell = null, shell = false } = {}) {
   addStyles();
   const read = (k, d) => { try { return JSON.parse(store?.getItem(k) || "null") ?? d; } catch { return d; } };
   const write = (k, v) => { try { store?.setItem(k, JSON.stringify(v)); } catch {} };
@@ -88,8 +126,12 @@ export function mountPractice(root, { getTake = () => null, takeLabel = "The tak
     beat: false, step: "0.5", strength: 100, pocket: false, scale: false, hints: true, follow: true, hearMine: true, offsetMs: 0,
     role: "lead", chart: "Dm7 | G7 | Cmaj7 | A7", rhythm: "", replyWith: "scale",
     showGrid: false, gridLayout: "exquis", gridPlace: "side", gridScale: true, showStaff: false, keyboard: false,
-    relaySolo: "bass", relayShift: false, relayFill: false, relayBorrow: false, relayBed: false, relayBand: true, keepVocabulary: false, ...read("tp-practice", {}),
+    relaySolo: "bass", relayShift: false, relayFill: false, relayBorrow: false, relayBed: false, relayBand: true, keepVocabulary: false,
+    announceTurns: true, speakTurns: true, speakChosen: false, direction: "forward", countIn: true, stability: [100, 80, 30, 80], sections: {}, ...read("tp-practice", {}),
   };
+  // Turns are spoken aloud by default (Alex, 2026-12-27). Settings kept before then hold speakTurns: false only
+  // because that was the default; it stays off only for a musicker who turned it off themselves.
+  if (!settings.speakChosen) settings.speakTurns = true;
   if (!STEPS.some(([v]) => v === settings.step)) settings.step = "0.5";
   const keep = () => write("tp-practice", settings);
   let feel = (() => { try { return loadFeel(read("tp-practice-feel", emptyFeel())); } catch { return emptyFeel(); } })();
@@ -100,115 +142,195 @@ export function mountPractice(root, { getTake = () => null, takeLabel = "The tak
   const select = (k, label, options, value) => {
     $[k] = el("select", { id: id(k) }, ...options.map(([v, t]) => el("option", { value: v, text: t })));
     $[k].value = String(value);
-    return el("label", {}, label, $[k]);
+    return el("label", { class: "es-field" }, label, $[k]);
   };
   const check = (k, label, on, title = null) => {
     $[k] = el("input", { type: "checkbox", id: id(k) });
     $[k].checked = !!on;
-    return el("label", title ? { title } : {}, $[k], label);
+    if (title) $[k].title = title;
+    return el("label", {}, $[k], label);
   };
-  const button = (k, text, primary = false) => ($[k] = el("button", { type: "button", id: id(k), class: primary ? "primary" : "lab-chip", text }));
+  const button = (k, text, primary = false) => ($[k] = el("button", { type: "button", id: id(k), class: primary ? "es-btn es-primary" : "es-btn", text }));
   const range = (k, min, max, step, value, label) => { $[k] = el("input", { type: "range", min, max, step, id: id(k), "aria-label": label }); $[k].value = String(value); return $[k]; };
   const text = (k, value, placeholder, label) => { $[k] = el("input", { type: "text", id: id(k), placeholder, spellcheck: "false", autocomplete: "off", "aria-label": label }); $[k].value = value; return $[k]; };
 
-  button("start", "Start", true);
   range("bpm", "36", "200", "1", settings.bpm, "Tempo");
-  $.bpmOut = el("output", { id: id("bpm-out"), for: id("bpm"), text: String(settings.bpm) });
   $.along = el("input", { type: "radio", name: "pr-mode", value: "along", id: id("along") });
   $.exchange = el("input", { type: "radio", name: "pr-mode", value: "exchange", id: id("exchange") });
   ($[settings.mode === "exchange" ? "exchange" : "along"]).checked = true;
   range("lean", "0", "100", "1", settings.lean, "How far the reply goes from what you played: echo, answer, wander");
   range("strength", "0", "100", "5", settings.strength, "How far the beat guide pulls");
   range("offset", "-150", "150", "5", settings.offsetMs, "Timing offset");
-  $.offsetOut = el("output", { id: id("offset-out"), for: id("offset"), text: `${settings.offsetMs} ms` });
   $.grid = el("canvas", { class: "pr-grid", id: id("grid"), role: "img", "aria-label": "The line on a grid" });
   // The player's grid (player.js: an isomorphic layout, as on a controller) and a Grand Staff, each optional.
   const VP = () => globalThis.VanePlayer;
   const hasGrids = !!(VP()?.gridLayout && VP()?.gridGeometry && VP()?.GRIDS);
   $.iso = el("canvas", { class: "pr-iso", id: id("iso"), role: "img", "aria-label": "The line on the grid", hidden: true });
   $.staff = el("canvas", { class: "pr-staff", id: id("staff"), role: "img", "aria-label": "The line on a Grand Staff", hidden: true });
-  $.say = el("p", { class: "pr-say", id: id("say"), role: "status" });
+  $.say = el("p", { class: "pr-say", id: id("say"), role: "status" });   // said by the frame's foot where there is one
   $.hearingText = el("p", { id: id("hearing"), "aria-live": "polite" });
   $.hearingBox = el("div", { class: "pr-hearing", id: id("hearing-box"), hidden: true }, $.hearingText, button("hear-prev", "‹"), button("hear-next", "›"), button("hear-both", "Hear both"));
   $["hear-prev"].setAttribute("aria-label", "The hearing before");
   $["hear-next"].setAttribute("aria-label", "The next hearing");
-  $.input = el("p", { class: "lab-hint", id: id("input") });
-  $.feelOut = el("span", { class: "lab-hint", id: id("feel-out"), role: "status" });
+  $.input = el("p", { class: "es-note", id: id("input") });
+  $.feelOut = el("span", { class: "es-note", id: id("feel-out"), role: "status" });
   $.feelFile = el("input", { type: "file", accept: ".json,application/json", hidden: true });
 
-  const sources = [["take", takeLabel], ...STARTERS.map((s) => [s.id, s.title]), ["written", "The call I wrote (below)"]];
-  const panel = el("section", { class: "pr lab", "aria-labelledby": id("h") },
-    el("h2", { id: id("h"), text: "Practise" }),
-    el("p", { class: "lab-hint", text: "Play along with a line, or exchange phrases with a partner that answers what you play. Nothing is scored: the differences are there to listen to, and you can keep anything you play." }),
-    el("div", { class: "row" }, select("source", "Start from", sources, settings.source), $.start,
-      el("label", {}, "Tempo", $.bpm, $.bpmOut), check("click", "Click", settings.click), check("hearLine", "Hear the line as I play", settings.hearLine)),
-    el("div", { class: "row" },
-      el("fieldset", {}, el("legend", { text: "Play" }), el("label", {}, $.along, "Along with the line"), el("label", {}, $.exchange, "Exchange phrases")),
-      el("span", { id: id("ex-opts"), class: "row", style: "margin:0" },
-        select("phraseBars", "Phrase", [["0", "the whole line"], ["1", "1 bar"], ["2", "2 bars"]], settings.phraseBars),
-        check("iStart", "I'll start", settings.iStart), check("keepTrading", "Keep trading", settings.keepTrading),
-        select("replyWith", "Reply with", [["scale", "the chord scale"]], "scale"),
-        el("span", { class: "pr-lean" }, el("span", { text: "Echo" }), $.lean, el("span", { text: "Wander" })))),
-    el("div", { class: "row" },
-      check("beat", "Beat", settings.beat, "Pulls a copy of what you play toward the grid, for what you hear back and the reply"),
-      select("step", "in", STEPS, settings.step), el("label", {}, "by", $.strength),
-      check("pocket", "with my learned timing", settings.pocket, "The beat's target leans to where your taught feel puts each step"),
-      check("scale", "Chord scale", settings.scale, "Brings pitches to the nearest note of each chord's scale, after any timing move"),
-      check("hints", "Hints", settings.hints, "One possible hearing of the differences"), check("follow", "Let the line follow my changes", settings.follow)),
-    $.views = el("div", { class: "pr-views", id: id("views") }, $.grid, $.iso),
-    el("div", { class: "row", "aria-hidden": "true" },
-      el("span", { class: "pr-key" }, el("span", { class: "pr-sw", style: "background: var(--vp-note)" }), "the line, or the call"),
-      el("span", { class: "pr-key" }, el("span", { class: "pr-sw", style: "background: var(--vp-cc)" }), "what you played (◆ your own)"),
-      el("span", { class: "pr-key" }, el("span", { class: "pr-sw", style: "background: var(--vp-note2)" }), "the reply")),
-    el("div", { class: "row" }, el("span", { class: "lab-hint", text: "Also show the line" }),
-      hasGrids ? check("showGrid", "on the grid", settings.showGrid, "The player's grid, as on a controller: the note to play now lit, the next one ringed, what you hold dotted") : null,
-      hasGrids ? select("gridLayout", "Layout", Object.entries(VP().GRIDS).map(([k, L]) => [k, L.name]), settings.gridLayout) : null,
-      hasGrids ? check("gridScale", "with each chord's scale", settings.gridScale, "Lights the scale of the chord sounding now, its root in another colour, as Exquis shows its scale") : null,
-      hasGrids ? select("gridPlace", "standing", [["side", "upright, beside the roll"], ["under", "lying, under the roll"]], settings.gridPlace) : null,
-      check("showStaff", "on a Grand Staff", settings.showStaff, "Treble and bass staves, the notes placed in time, your notes ringed beside the line's")),
-    $.staff,
-    el("div", { class: "row" }, $.input, check("keyboard", "Computer keyboard too", settings.keyboard, "Off: only MIDI is heard. On: A to K play, with W E T Y U for the black keys, Z and X for the octave, Shift for an accent")),
-    $.say, $.hearingBox,
-    el("div", { class: "row", id: id("ex-acts"), hidden: true },
-      button("hear-call", "Hear the call"), button("hear-take", "My take as played"), button("hear-guided", "With the guides"), button("hear-reply", "Hear the reply"),
-      button("use-take", "Use my take"), button("from-reply", "Trade from the reply"), button("another", "Another reply"), button("first", "First reply")),
-    el("div", { class: "row" }, button("keep-mine", "Keep my own notes in the line"), button("undo", "Undo the last change to the line"),
-      button("reset", "Back to the starting line"), button("keep", keepTake ? "Keep this practice as a take" : "Download this practice (.mid)")),
-    el("details", { id: id("write") }, el("summary", { text: "Write a call" }),
-      el("p", { class: "lab-hint", text: "A chart of one to four bars, one or two chords a bar, and if you like a Serpe rhythm, such as E(3,8) or 10010010, laid over each bar." }),
-      el("div", { class: "row" }, select("role", "For", Object.entries(ROLES), settings.role),
-        el("label", {}, "Chords", text("chart", settings.chart, "Dm7 | G7 | Cmaj7 | A7", "Chords")),
-        el("label", {}, "Rhythm", text("rhythm", settings.rhythm, "E(3,8)", "Rhythm, as a Serpe pattern")), button("write-call", "Write the call"))),
-    el("details", { id: id("feel") }, el("summary", { text: "Teach this feel" }),
-      el("p", { class: "lab-hint", text: "A separate choice: the feel learns where your attacks sit against each step of the bar, how hard and how long, from the take you teach it. Never the notes. Replies lean toward it, and the beat can use it. It opens and saves Motifs Exchange's feel profiles." }),
-      el("div", { class: "row" }, button("teach", "Teach this feel from my last take"), button("feel-save", "Save the feel…"), button("feel-open", "Open a feel…"), button("feel-clear", "Forget the feel"), $.feelOut, $.feelFile)),
-    el("details", { id: id("relay") }, el("summary", { text: "Pass it round the band" }),
-      el("p", { class: "lab-hint", text: "After Motifs Relay: one bar of your take goes round the band. Bar 1 is the call, bar 2 your take, bar 3 one player takes up your gesture over new chords, and in bar 4 everyone shares its rhythm. What should stay keeps one note's distance from the root, even with Chord scale on." }),
-      el("div", { class: "row" }, select("relayFrom", "Pass round", [["take", "my last take"]], "take"), select("relayBar", "bar", [["0", "1"]], "0"),
-        select("relaySolo", "Bar 3 is for", [["bass", "Bass"], ["lead", "Melody"], ["comp", "Keys"], ["kit", "Drums"]], settings.relaySolo),
-        el("label", {}, "Bar 3 over", text("relayNext", "G7", "G7", "Chords of bar 3")), el("label", {}, "bar 4 over", text("relayLast", "Cmaj7", "Cmaj7", "Chords of bar 4"))),
-      el("div", { class: "row", id: id("stay-row") }, el("span", { class: "lab-hint", text: "What should stay?" }), el("span", { id: id("stay"), class: "row", style: "margin:0" })),
-      el("div", { class: "row" }, check("relayShift", "Displacement", settings.relayShift, "Moves the replies one step later, round the bar"),
-        check("relayFill", "Fill gaps", settings.relayFill, "Adds up to two short melody notes where there's room (from a score-line model when one is chosen), and lands an unprotected last note on a chord tone"),
-        check("relayBorrow", "Borrow an ending", settings.relayBorrow, "Bar 4's second half comes from the most similar take you remembered"),
-        check("relayBed", "Guide chords", settings.relayBed, "Quiet chords under bars 1 to 3"),
-        band ? check("relayBand", "The band plays bar 4", settings.relayBand, "Keys, bass and drums play bar 4 together: the part closest to your take leads with its rhythm, and the others listen to it") : null),
-      el("div", { class: "row" }, button("relay-play", "Play the relay", true), button("relay-practise", "Practise bar 3"), button("relay-keep", keepTake ? "Keep the relay as a take" : "Download the relay (.mid)")),
-      el("p", { class: "pr-say", id: id("relay-say"), role: "status" }),
-      el("div", { class: "row" }, el("label", {}, "Name", text("vocabName", "", "Late answer", "A name for this take")), button("remember", "Remember this take"),
-        select("vocabList", "Remembered", [["", "none yet"]], ""), button("forget", "Forget it")),
-      el("div", { class: "row" }, button("vocab-save", "Save the vocabulary…"), button("vocab-open", "Open a vocabulary…"),
-        check("keepVocabulary", "Keep my vocabulary on this computer", settings.keepVocabulary, "Off: it lasts until the page closes. It can hold your notes and breath."), $.vocabFile = el("input", { type: "file", accept: ".json,application/json", hidden: true }))),
-    el("details", {}, el("summary", { text: "Timing and sound" }),
-      el("div", { class: "row" }, el("label", {}, "If your notes sit late or early on the grid, move this", $.offset, $.offsetOut),
-        check("hearMine", "Sound the notes I play here (off when your instrument makes its own sound)", settings.hearMine))),
+  const sources = [["take", takeLabel], ...STARTERS.map((s) => [s.id, s.title]), ["written", "The call I wrote"]];
+  // The turn clock: an arc for each bar in the ink of whose bar it is, and in the middle what is happening now, in
+  // words large enough to read from across a room, with a pulse on each beat. The words change with the count; a
+  // phase change is announced once (pr-turn-say), and can be spoken aloud as well.
+  $.turnText = el("span", { class: "pr-turn-text", id: id("turn-text") });
+  $.pulse = el("span", { class: "pr-pulse", id: id("pulse"), "aria-hidden": "true" });
+  $.turn = el("div", { class: "pr-turn", id: id("turn"), "data-phase": "ready" }, $.pulse, $.turnText);
+  $.ring = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  $.ring.setAttribute("viewBox", "0 0 240 240");
+  $.ring.setAttribute("aria-hidden", "true");
+  $.turnSay = el("p", { class: "es-sr-only", id: id("turn-say"), "aria-live": "assertive" });
+  // Spoken turns: the computer's voice (speechSynthesis) says Listen, Your turn or Reply as the turn changes.
+  // Where there is no voice (some plugin windows), the turn goes to the screen reader instead, and the note says so.
+  $.speakNote = el("p", { class: "es-note", id: id("speak-note") });
+  $.local = el("p", { class: "es-note", id: id("local"), hidden: true,
+    text: "Local preview · own tempo: the sound comes from this window, not from the host's track, and the tempo is its own, not the host's." });
+  $.keysHint = el("div", { class: "es-row", id: id("keys-hint"), hidden: true },
+    el("span", { class: "es-note", text: "No instrument has sent a note yet." }), button("use-keys", "Play with the computer keyboard"));
+  $.keysHelp = el("p", { class: "es-note", id: id("keys-help"), hidden: true,
+    text: "Computer keyboard: A to K play, W E T Y U are the black keys, Z and X change the octave, Shift accents." });
+  // The bars of an imported take that make the line: up to four, from the bar the musicker types (bounded by the
+  // take's bars). Earlier and Later step four bars at a time and change the same field.
+  $.fromBar = el("input", { type: "number", id: id("from-bar"), min: "1", max: "1", step: "1", value: "1", inputmode: "numeric", "aria-describedby": id("window-text") });
+  $.windowText = el("span", { id: id("window-text") });
+  $.window = el("div", { class: "es-row", id: id("window"), role: "group", "aria-label": "Which bars of the take", hidden: true },
+    $.fromBar, $.windowText, button("bars-back", "‹ Earlier bars"), button("bars-on", "Later bars ›"), button("bars-hear", "Hear these bars"));
+  $.addList = el("ul", { class: "pr-adds", id: id("add-list"), "aria-label": "My additions, by bar, beat and pitch" });
+  $.addEmpty = el("p", { class: "es-note", id: id("add-empty"), text: "Notes you play that aren't in the line are listed here after each time round, to hear, keep and add one by one." });
+  const choice = (input, title, line) => el("label", { class: "es-seg-item", title: line }, input, el("span", { class: "es-seg-face", text: title }));
+  const swatch = (ink, words) => el("span", {}, el("i", { style: `--c: var(${ink})` }), words);
+  const section = (k, title, ...kids) => el("details", { id: id(k) }, el("summary", { text: title }), el("div", {}, ...kids));
+  const row = (...kids) => el("div", { class: "es-row" }, ...kids);
+  const panel = el("div", { class: "pr" },
+    // ── The turn: how to play, the ring, the transport, the tempo
+    el("section", { class: "es-card pr-turn-card", "aria-labelledby": id("h") },
+      el("h2", { class: "es-sr-only", id: id("h"), text: "The turn" }),
+      el("div", { class: "es-seg", role: "radiogroup", "aria-label": "How to play" },
+        choice($.along, "Play along", "The line loops. Join in whenever you like; what you add is listed after each time round."),
+        choice($.exchange, "Trade phrases", "Listen to a call, answer it in your turn, and hear a reply to what you played.")),
+      el("div", { class: "pr-ring" }, $.ring, $.turn),
+      $.transport = el("div", { class: "pr-transport", id: id("transport") }),
+      $.directionWords = el("p", { class: "es-note", id: id("direction-words") }),
+      $.bpm,
+      row(check("countIn", "Count in", settings.countIn), check("click", "Beat click", settings.click)),
+      $.turnSay, $.local),
+    // ── The line, and what was played over it
+    el("section", { class: "es-card pr-line", "aria-labelledby": id("line-h") },
+      el("header", {}, el("h2", { id: id("line-h"), text: "The line" }), $.lineName = el("span", { class: "es-note", id: id("line-name") })),
+      $.views = el("div", { class: "pr-views", id: id("views") }, $.grid, $.iso),
+      el("div", { class: "pr-legend", "aria-hidden": "true" }, swatch("--vp-note", "the line, or the call"), swatch("--vp-cc", "what you played (◆ your own)"), swatch("--vp-note2", "the reply")),
+      $.staff, $.say, $.hearingBox,
+      el("div", { class: "es-row", id: id("ex-acts"), hidden: true },
+        button("hear-call", "Hear the call"), button("hear-take", "My take as played"), button("hear-guided", "With the guides"), button("hear-reply", "Hear the reply"),
+        button("use-take", "Use my take"), button("from-reply", "Trade from the reply"), button("another", "Another reply"), button("first", "First reply")),
+      el("p", { class: "es-note", text: "Nothing is scored: the differences are there to listen to, and what you play is kept as you played it." })),
+    // ── Your part: ribbons that follow the chords, or your own instrument
+    el("section", { class: "es-card pr-you", "aria-labelledby": id("you-h") },
+      el("header", {}, el("h2", { id: id("you-h"), text: "Your part" }), $.youWords = el("span", { class: "es-note", id: id("you-words") })),
+      $.surface = el("div", { class: "pr-surface", id: id("surface") }),
+      $.input, $.keysHint, $.keysHelp),
+    // ── Heard from you
+    el("section", { class: "es-card pr-heard", id: id("adds"), "aria-labelledby": id("adds-h") },
+      el("header", {}, el("h2", { id: id("adds-h"), text: "Heard from you" }), button("keep", keepTake ? "Keep all" : "Download all (.mid)")),
+      $.addEmpty, $.addList,
+      row(button("keep-mine", "Add them all to the line"), button("undo", "Undo the last change to the line"), button("reset", "Back to the starting line"))),
+    // ── The settings, in closed sections
+    el("div", { class: "pr-set", role: "group", "aria-label": "Practice settings" },
+      section("line-set", "The line and the chords",
+        el("div", { id: id("from"), role: "group", "aria-labelledby": id("from-h"), style: "display: grid; gap: 10px" },
+          el("div", { class: "es-row", id: id("from-row") }, el("span", { class: "es-note", id: id("from-h"), text: "Start from" }), select("source", "", sources, settings.source)),
+          $.window,
+          el("details", { id: id("write") }, el("summary", { text: "Write a call" }), el("div", {},
+            el("p", { class: "es-note", text: "A chart of one to four bars, one or two chords a bar, and if you like a Serpe rhythm, such as E(3,8) or 10010010, laid over each bar." }),
+            row(select("role", "For", Object.entries(ROLES), settings.role),
+              el("label", { class: "es-field" }, "Chords", text("chart", settings.chart, "Dm7 | G7 | Cmaj7 | A7", "Chords")),
+              el("label", { class: "es-field" }, "Rhythm", text("rhythm", settings.rhythm, "E(3,8)", "Rhythm, as a Serpe pattern")), button("write-call", "Write the call"))))),
+        el("h3", { text: "Also show the line" }),
+        row(
+          hasGrids ? check("showGrid", "On the grid", settings.showGrid, "The player's grid, as on a controller: the note to play now lit, the next one ringed, what you hold dotted") : null,
+          hasGrids ? select("gridLayout", "Layout", Object.entries(VP().GRIDS).map(([k, L]) => [k, L.name]), settings.gridLayout) : null,
+          hasGrids ? check("gridScale", "With each chord's scale", settings.gridScale, "Lights the scale of the chord sounding now, its root in another colour, as Exquis shows its scale") : null,
+          hasGrids ? select("gridPlace", "Standing", [["side", "beside the roll"], ["under", "under the roll"]], settings.gridPlace) : null,
+          check("showStaff", "On a Grand Staff", settings.showStaff, "Treble and bass staves, the notes placed in time, your notes ringed beside the line's"))),
+      section("guides", "Guides",
+        el("p", { class: "es-note", text: "They shape what you hear back and the reply, never what you played." }),
+        row(check("scale", "Chord scale", settings.scale, "Brings pitches to the nearest note of each chord's scale, after any timing move"),
+          check("hints", "Hints", settings.hints, "One possible hearing of the differences")),
+        row(check("beat", "Pull to the beat", settings.beat, "Pulls a copy of what you play toward the grid, for what you hear back and the reply"),
+          check("pocket", "With my learned timing", settings.pocket, "The beat's target leans to where your taught feel puts each step")),
+        row(select("step", "In", STEPS, settings.step), $.strength),
+        el("details", { id: id("feel") }, el("summary", { text: "Teach this feel" }), el("div", {},
+          el("p", { class: "es-note", text: "A separate choice: the feel learns where your attacks sit against each step of the bar, how hard and how long, from the take you teach it. Never the notes. Replies lean toward it, and the beat can use it. It opens and saves Motifs Exchange's feel profiles." }),
+          row(button("teach", "Teach this feel from my last take"), button("feel-save", "Export the feel…"), button("feel-open", "Open a feel…"), button("feel-clear", "Forget the feel"), $.feelOut, $.feelFile)))),
+      section("turns", "Turns and announcements",
+        $.modeSum = el("h3", { text: "Playing along" }),
+        el("div", { class: "es-row", id: id("along-opts") }, check("hearLine", "Hear the line as I play", settings.hearLine), check("follow", "Let the line follow my changes", settings.follow, "A note you play twice in place of the line's becomes the line's. Only in rounds that play as written.")),
+        el("div", { id: id("ex-opts"), class: "es-row" },
+          select("phraseBars", "Phrase", [["0", "the whole line"], ["1", "1 bar"], ["2", "2 bars"]], settings.phraseBars),
+          check("iStart", "I'll start", settings.iStart), check("keepTrading", "Keep trading", settings.keepTrading),
+          select("replyWith", "Reply with", [["scale", "the chord scale"]], "scale"), $.lean),
+        el("h3", { text: "Telling the turn" }),
+        row(check("speakTurns", "Say each turn aloud", settings.speakTurns),
+          check("announceTurns", "Announce each turn to a screen reader", settings.announceTurns, "Says Listen, Your turn or Reply once, when the turn changes")),
+        $.speakNote,
+        el("h3", { text: "Sound and timing" }),
+        row(check("hearMine", "Sound the notes I play here", settings.hearMine, "Off when your instrument makes its own sound"),
+          check("keyboard", "Computer keyboard too", settings.keyboard, "Off: only MIDI and the ribbons are heard. On: A to K play, with W E T Y U for the black keys, Z and X for the octave, Shift for an accent")),
+        $.offset),
+      section("relay", "Pass it round the band",
+        el("p", { class: "es-note", text: "After Motifs Relay: one bar of your take goes round the band. Bar 1 is the call, bar 2 your take, bar 3 one player takes up your gesture over new chords, and in bar 4 everyone shares its rhythm. What should stay keeps one note's distance from the root, even with Chord scale on." }),
+        row(select("relayFrom", "Pass round", [["take", "my last take"]], "take"), select("relayBar", "bar", [["0", "1"]], "0")),
+        row(select("relaySolo", "Bar 3 is for", [["bass", "Bass"], ["lead", "Melody"], ["comp", "Keys"], ["kit", "Drums"]], settings.relaySolo)),
+        row(el("label", { class: "es-field" }, "Bar 3 over", text("relayNext", "G7", "G7", "Chords of bar 3")), el("label", { class: "es-field" }, "Bar 4 over", text("relayLast", "Cmaj7", "Cmaj7", "Chords of bar 4"))),
+        el("div", { class: "es-row", id: id("stay-row") }, el("span", { class: "es-note", text: "What should stay?" }), el("span", { id: id("stay"), class: "es-row" })),
+        row(check("relayShift", "Displacement", settings.relayShift, "Moves the replies one step later, round the bar"),
+          check("relayFill", "Fill gaps", settings.relayFill, "Adds up to two short melody notes where there's room (from a score-line model when one is chosen), and lands an unprotected last note on a chord tone"),
+          check("relayBorrow", "Borrow an ending", settings.relayBorrow, "Bar 4's second half comes from the most similar take you remembered"),
+          check("relayBed", "Guide chords", settings.relayBed, "Quiet chords under bars 1 to 3"),
+          band ? check("relayBand", "The band plays bar 4", settings.relayBand, "Keys, bass and drums play bar 4 together: the part closest to your take leads with its rhythm, and the others listen to it") : null),
+        row(button("relay-play", "Play the relay", true), button("relay-practice", "Practise bar 3"), button("relay-keep", keepTake ? "Keep the relay as a take" : "Download the relay (.mid)")),
+        el("p", { class: "es-note", id: id("relay-say"), role: "status" }),
+        row(el("label", { class: "es-field" }, "Name", text("vocabName", "", "Late answer", "A name for this take")), button("remember", "Remember this take"),
+          select("vocabList", "Remembered", [["", "none yet"]], ""), button("forget", "Forget it")),
+        row(button("vocab-save", "Export the vocabulary…"), button("vocab-open", "Open a vocabulary…"),
+          check("keepVocabulary", "Keep my vocabulary on this computer", settings.keepVocabulary, "Off: it lasts until the page closes. It can hold your notes and breath."), $.vocabFile = el("input", { type: "file", accept: ".json,application/json", hidden: true })))),
   );
   root.append(panel);
+  $.source.setAttribute("aria-labelledby", id("from-h"));
+  // What a musicker sees and moves is the suite's: sliders, pill toggles and strips over the fields above, which keep
+  // the values (packages/ui/components/form-fields.js).
+  for (const k of ["speakTurns", "announceTurns"]) $[k].setAttribute("aria-describedby", id("speak-note"));
+  suiteFields(panel, {
+    [id("along")]: false, [id("exchange")]: false,
+    [id("bpm")]: { label: "Tempo", default: 84, format: (v) => `${v} BPM`, ends: ["slower", "faster"] },
+    [id("lean")]: { label: "The reply", default: 35, format: (v) => `${v}%`, ends: ["echoes you", "wanders"], hue: "var(--vp-note2)" },
+    [id("strength")]: { label: "How far it pulls", default: 100, format: (v) => `${v}%`, ends: ["barely", "onto the beat"] },
+    [id("offset")]: { label: "If your notes sit late or early on the line, move this", default: 0, bipolar: true, format: (v) => `${v > 0 ? "+" : v < 0 ? "−" : ""}${Math.abs(v)} ms`, ends: ["earlier", "later"] },
+    [id("from-bar")]: { label: "From bar", compact: true },
+    ...Object.fromEntries(["phraseBars", "gridPlace", "relaySolo", "step"].map((k) => [id(k), "strip"])),
+  });
+  $.fromBarLabel = $.fromBar.parentElement;
+  if (startExtras) panel.querySelector(`#${id("from-row")}`).after(...[].concat(startExtras));
+  // The settings come in collapsible sections (<details>, opened and closed from the keyboard with Enter or
+  // Space on the heading); each stays open or closed as the musicker left it.
+  if (!settings.sections || typeof settings.sections !== "object") settings.sections = {};
+  for (const d of panel.querySelectorAll("details[id]")) {
+    const k = d.id.slice(3);
+    if (typeof settings.sections[k] === "boolean") d.open = settings.sections[k];
+    d.addEventListener("toggle", () => { if (settings.sections[k] !== d.open) { settings.sections[k] = d.open; keep(); } });
+  }
 
   // ── State ──
   let line = null, start = null;
   const undo = [];
-  let history = [], playedPasses = [], lastRound = null;   // along: comparisons, oldest first, and the pass just ended
+  let history = [], playedPasses = [], lastRound = null;   // along: comparisons, oldest first; the pass (or the trading turn) just ended
   let session = [];                                       // every pass or exchange, for keeping: { at, line, you, partner, cc }
   let ctx = null, master = null, t0 = 0, timer = null, until = 0, running = false, countIn = 0;
   const open = new Map();                                 // notes held now: pitch → { start (absolute beats), vel }
@@ -216,12 +338,28 @@ export function mountPractice(root, { getTake = () => null, takeLabel = "The tak
   // Exchange state.
   let call = [], reply = [], firstReply = [], lastTake = null, lastCc = [], heard = [], hearingAt = 0, segNow = -1, exchangeSeed = 1, replied = new Set();
   const exchanges = [];
-  let inputs = new Set(), octave = 4, midiNames = [], hostSeen = false;
+  let inputs = new Set(), octave = 4, midiNames = [], hostSeen = false, noteSeen = false;
+  let takeFrom = 0, takeTotal = 0;                        // the imported take's bars: the window's first bar, and how many there are
+  let addFocus = -1;                                      // the addition in view on the roll (an index into lastRound.cmp.extras)
+  let turnKey = "", pulseBeat = null, everRan = false;                     // the turn now (phase and segment), the beat the pulse last showed
+  if (tell) { $.say.removeAttribute("role"); $.say.hidden = true; new MutationObserver(() => { if ($.say.textContent) tell($.say.textContent); }).observe($.say, { childList: true, characterData: true, subtree: true }); }
 
   const kind = () => line.kind;
   const role = () => roleOf(line);
   const stepBeats = () => Number(settings.step);
   const guides = (notes) => guide(notes, { beat: settings.beat, step: stepBeats(), strength: settings.strength / 100, pocket: settings.pocket, feel, scale: settings.scale, chords: line.chords, role: role(), kind: kind() });
+
+  // ── The direction: how the line plays each time round ──
+  let faces = new Map();                                  // round → turned around or not, settled as the round starts
+  const turnsBack = (round) => settings.direction === "reverse" || (settings.direction === "pingpong" && round % 2 === 1);
+  /** Notes turned around in `span` beats: the last one first, each as long as it was. Their order in the list stays. */
+  const turned = (notes, span) => notes.map((n) => ({ ...n, start: Math.max(0, span - n.start - n.len) }));
+  const isBack = (round) => { if (!faces.has(round)) faces.set(round, turnsBack(round)); return faces.get(round); };
+  /** The line as it plays in a round. The chords, the count-in and your turn always go forward. */
+  const lineIn = (round) => (isBack(round) ? { ...line, notes: turned(line.notes, L()) } : line);
+  /** The round on show: the one playing, else the next one to play. */
+  const lineShown = () => (settings.mode !== "along" ? line : running && segNow >= 0 ? lineIn(segNow) : settings.direction === "reverse" ? { ...line, notes: turned(line.notes, L()) } : line);
+  let exchangesBegun = 0;                                 // ping-pong while trading: every second call you start is turned around
 
   function setLine(next, { reset = true } = {}) {
     line = next;
@@ -240,7 +378,10 @@ export function mountPractice(root, { getTake = () => null, takeLabel = "The tak
       }
       const lane = globalThis.EnkerliChords?.chordLane?.(midi);
       const drums = midi.notes.every((n) => n.ch === 9);
-      const l = lineFromTake(midi.notes, { bpm: midi.bpm, beatsPerBar: midi.meter?.numerator || 4, bars: 4, part: midi.parts?.length ? 0 : null, chordSpans: lane?.spans || [], drums, title: t.title || "The take" });
+      const shape = { bpm: midi.bpm, beatsPerBar: midi.meter?.numerator || 4, part: midi.parts?.length ? 0 : null };
+      takeTotal = takeBarCount(midi.notes, shape);
+      takeFrom = Math.max(0, Math.min(takeFrom, takeTotal - 1));
+      const l = lineFromTake(midi.notes, { ...shape, bars: windowBars(), chordSpans: lane?.spans || [], drums, title: t.title || "The take", fromBar: takeFrom });
       if (midi.bpm > 0) setTempo(Math.round(midi.bpm));
       setLine(l || starterLine("melody"));
     } else if (settings.source === "written") {
@@ -256,7 +397,7 @@ export function mountPractice(root, { getTake = () => null, takeLabel = "The tak
     return rhythmCall({ chords, bars, role: r, steps: p.steps, accents: p.accents || [], from: simpleCall({ chords, bars, role: r }).notes });
   }
   const clampBpm = (v) => Math.max(36, Math.min(200, v));
-  function setTempo(v) { settings.bpm = clampBpm(v); $.bpm.value = String(settings.bpm); $.bpmOut.textContent = String(settings.bpm); }
+  function setTempo(v) { settings.bpm = clampBpm(v); $.bpm.value = String(settings.bpm); }
 
   // ── Sound: a soft voice for the line and the call, a brighter one for the reply, a plain one for the musicker ──
   function audio() {
@@ -348,16 +489,18 @@ export function mountPractice(root, { getTake = () => null, takeLabel = "The tak
     ctx.resume?.();
     running = true;
     relayShown = null;
-    countIn = line.beatsPerBar;
+    countIn = settings.countIn ? line.beatsPerBar : 0;
+    faces = new Map();
     t0 = ctx.currentTime + 0.15 + countIn * spb();
     until = -countIn;
     segNow = -1; replied = new Set();
     heardNow = []; ccNow = []; open.clear();
-    if (settings.mode === "exchange") { call = phraseOf(line); reply = []; firstReply = []; heard = []; exchangeSeed = (exchangeSeed * 7151 + 17) >>> 0; }
-    $.start.textContent = "Stop";
+    if (settings.mode === "exchange") { call = phraseOf(line); if (turnsBack(exchangesBegun++)) call = turned(call, phraseBeats()).sort((a, b) => a.start - b.start); reply = []; firstReply = []; heard = []; exchangeSeed = (exchangeSeed * 7151 + 17) >>> 0; }
+    turnKey = ""; pulseBeat = null; everRan = true;
     $.say.textContent = settings.mode === "exchange"
-      ? (settings.iStart ? "A bar to count in, then your turn. The reply follows." : "A bar to count in, then the call. Then your turn, then the reply.")
-      : "A bar to count in, then the line loops. Play along whenever you like.";
+      ? `${countIn ? "A bar to count in, then" : "Now"} ${settings.iStart ? "your turn. The reply follows." : "the call. Then your turn, then the reply."}`
+      : `${countIn ? "A bar to count in, then the" : "The"} line loops. Play along whenever you like.`;
+    showTransport();
     showHearing(null);
     startWebMidi();
     timer = setInterval(tick, 25);
@@ -370,7 +513,8 @@ export function mountPractice(root, { getTake = () => null, takeLabel = "The tak
     clearInterval(timer);
     timer = null;
     if (settings.mode === "along" && segNow >= 0) finishPass(segNow);
-    $.start.textContent = "Start";
+    showTransport();
+    showTurn();
     if (why) $.say.textContent = why;
     refresh();
   }
@@ -387,13 +531,173 @@ export function mountPractice(root, { getTake = () => null, takeLabel = "The tak
     else tickExchange(Math.max(0, until), ahead, b);
     if (!running) return;
     until = ahead;
+    showTurn();
+    if (b >= 0) showRibbons(b % (settings.mode === "along" ? L() : phraseBeats()));
     draw();
+  }
+
+  // ── The turn, in words in the ring ──
+  const WORD = { ready: "Ready", count: "Count in", call: "Listen", turn: "Your turn", reply: "Reply", along: "Play along" };
+  const barsLeft = (n) => `${n} bar${n === 1 ? "" : "s"} left`;
+  /** What is happening now: { phase, key (changes once per phase), text, beat (absolute, or null) }. */
+  function turnNow() {
+    if (!running || !ctx) return { phase: "ready", key: "ready", text: everRan ? "Paused · press play to go again" : "Ready · press play", beat: null };
+    const bpb = line.beatsPerBar, b = countIn ? beatAt(ctx.currentTime) : Math.max(0, beatAt(ctx.currentTime));
+    if (b < 0) return { phase: "count", key: "count", text: `Count in · ${Math.min(countIn, Math.max(1, Math.ceil(-b - 1e-9)))}`, beat: b };
+    if (settings.mode === "along") {
+      const bar = Math.floor((b % L()) / bpb) + 1;
+      return { phase: "along", key: "along", text: `Play along · bar ${bar} of ${Math.round(L() / bpb)}`, beat: b };
+    }
+    const P = phraseBeats(), k = Math.floor(b / P), seg = segment(k), n = Math.max(1, Math.round(P / bpb));
+    const bar = Math.min(n, Math.floor((b - k * P) / bpb) + 1);
+    const text = seg === "turn" ? `Your turn · bar ${bar} of ${n}` : `${WORD[seg]} · ${barsLeft(n - bar + 1)}`;
+    return { phase: seg, key: `${seg}:${k}`, text, beat: b };
+  }
+  function showTurn() {
+    const t = turnNow();
+    if ($.turnText.textContent !== t.text) { const [phase, ...where] = t.text.split(" · "); $.turnText.replaceChildren(el("b", { text: phase }), ...(where.length ? [el("i", { text: " · " }), where.join(" · ")] : [])); }
+    drawRing(t);
+    if ($.turn.dataset.phase !== t.phase) $.turn.dataset.phase = t.phase;
+    // the pulse: lit on each beat for half of it, ringed on the bar's first beat
+    const whole = t.beat == null ? null : Math.floor(t.beat + 1e-6);
+    if (whole !== pulseBeat) {
+      pulseBeat = whole;
+      $.pulse.classList.remove("on");
+      if (whole != null) { void $.pulse.offsetWidth; $.pulse.classList.add("on"); }
+      $.pulse.classList.toggle("down", whole != null && ((whole % line.beatsPerBar) + line.beatsPerBar) % line.beatsPerBar === 0);
+    } else if (t.beat != null && t.beat - whole > 0.5) $.pulse.classList.remove("on");
+    if (t.key === turnKey) return;
+    const was = turnKey;
+    turnKey = t.key;
+    if (!everRan && t.phase === "ready") return;   // nothing to announce when nothing has started
+    const words = t.phase === "ready" ? "Paused" : t.text;
+    const aloud = settings.speakTurns && speak(t.phase === "ready" ? "Paused" : WORD[t.phase]);
+    // With no voice to speak with, a turn meant to be said aloud goes to the screen reader instead.
+    if (settings.announceTurns || (settings.speakTurns && !aloud)) { $.turnSay.textContent = ""; $.turnSay.textContent = words; }
+  }
+  // ── The ring: an arc for each bar, in the ink of whose bar it is, and a hand ──
+  let ringKey = "";
+  const INK = { along: "--vp-note", call: "--vp-note", turn: "--vp-cc", reply: "--vp-note2" };
+  function drawRing(t) {
+    const bpb = line.beatsPerBar, ex = settings.mode === "exchange";
+    const segs = !ex ? ["along"] : settings.iStart ? ["turn", "reply"] : ["call", "turn", "reply"], each = Math.max(1, Math.round((ex ? phraseBeats() : L()) / bpb));
+    const bars = segs.flatMap((p) => Array(each).fill(p)), n = bars.length, playing = t.beat != null && t.beat >= 0 && t.phase !== "count";
+    const along = playing ? ((t.beat % (each * bpb)) + each * bpb) % (each * bpb) + Math.max(0, segs.indexOf(t.phase)) * each * bpb : 0;
+    const now = playing ? Math.floor(along / bpb + 1e-6) : -1, key = `${bars.join()}:${now}`;
+    if (key !== ringKey) {
+      ringKey = key;
+      const at = (a, r) => `${(120 + r * Math.sin(a)).toFixed(2)} ${(120 - r * Math.cos(a)).toFixed(2)}`, full = Math.PI * 2, gap = n > 1 ? 0.06 : 0.02;
+      $.ring.innerHTML = bars.map((p, i) => {
+        const a = (i / n) * full + gap, z = ((i + 1) / n) * full - gap, on = i === now;
+        return `<path d="M ${at(a, 104)} A 104 104 0 ${z - a > Math.PI ? 1 : 0} 1 ${at(z, 104)}" fill="none" style="stroke: var(${INK[p]})" stroke-width="${on ? 18 : 9}" stroke-linecap="round"${p === "reply" ? ' stroke-dasharray="2 12"' : ""} opacity="${now < 0 || on ? 1 : 0.5}"/>`;
+      }).join("") + `<line class="hand" x1="120" y1="34" x2="120" y2="4" style="stroke: var(--es-fg)" stroke-width="3" stroke-linecap="round"/>`;
+    }
+    const hand = $.ring.querySelector(".hand");
+    hand.setAttribute("visibility", playing ? "visible" : "hidden");
+    if (playing) hand.setAttribute("transform", `rotate(${((along / (n * bpb)) * 360).toFixed(2)} 120 120)`);
+  }
+  // ── The suite's transport: the lit direction plays and pauses, another one changes how the line plays ──
+  const DIRECTION_WORDS = { forward: "The line plays as written.", reverse: "The line plays turned around, its last note first. Your turn still runs forward.", pingpong: "The line plays as written, then turned around, one round each way. Your turn still runs forward." };
+  const toggle = () => (running ? end() : begin());
+  const transport = createTransport($.transport, { direction: settings.direction, loop: null, clock: null, label: "Play the line", onToggle: toggle,
+    onDirection: (d) => {
+      settings.direction = d; keep(); transport.update({ direction: d });
+      $.directionWords.textContent = DIRECTION_WORDS[d];
+      $.say.textContent = running ? `${DIRECTION_WORDS[d]} From the next round.` : DIRECTION_WORDS[d];
+      if (line) draw();
+    } });
+  $.directionWords.textContent = DIRECTION_WORDS[settings.direction] ?? DIRECTION_WORDS.forward;
+  function showTransport() { transport.update({ state: { external: false, clockRunning: running, userPaused: !running && everRan, started: everRan ? 1 : 0 } }); }
+  bindPlayKey(toggle);
+
+  // ── Your part: four ribbons that follow the chords ──
+  const voices = new Map();                               // a ribbon's held note: its sound, and the note it stands on
+  let ribbons = null, chordOn = null;
+  /** Guide tones, chord, scale and the next chord's tones, for the chord at `beat` of the line; the line's own notes where it has no chords. */
+  function ribbonsAt(beat) {
+    const bass = role() === "bass", low = bass ? 31 : 55, high = bass ? 55 : 79, pcs = (list) => [...new Set(list.map((p) => ((p % 12) + 12) % 12))].sort((a, b) => a - b);
+    const lane = (k, name, tag, root, list, guides) => ({ name, tag, set: nameSet(pcs(list), ((root % 12) + 12) % 12), low, high, stability: settings.stability[k] ?? 80, guides });
+    const span = chordAt(line.chords, beat), chord = parseChord(span?.name);
+    if (!chord) { const own = line.notes.map((n) => n.pitch); return [lane(0, "The line's notes", "", own[0] ?? 60, own.length ? own : [0, 2, 4, 5, 7, 9, 11])]; }
+    const after = line.chords[(line.chords.indexOf(span) + 1) % line.chords.length], next = parseChord(after?.name) ?? chord;
+    const from = (t) => ((t - chord.root) % 12 + 12) % 12, guides = pcs(chord.tones.filter((t) => [3, 4, 9, 10, 11].includes(from(t))));
+    return [
+      lane(0, "Guides", span.name, chord.root, guides.length ? guides : [chord.root]),
+      lane(1, "Chord", span.name, chord.root, chord.tones, guides),
+      lane(2, "Scale", span.name, chord.root, chordScale(chord), guides),
+      lane(3, `Next: ${after?.name ?? span.name}`, "", next.root, next.tones),
+    ];
+  }
+  function showRibbons(beat = 0) {
+    const drums = kind() === "groove", span = chordAt(line.chords, beat), on = drums ? "drums" : `${span?.name ?? ""}@${line.chords.indexOf(span)}:${role()}:${line.title}`;
+    if (on === chordOn) return;
+    chordOn = on;
+    $.surface.hidden = drums;
+    $.youWords.textContent = drums ? "A drum part: play it from your instrument or the computer's keyboard." : "Ribbons that follow the chords. Touch one, or Tab to it and hold Space.";
+    if (drums) return;
+    const list = ribbonsAt(beat);
+    if (ribbons) ribbons.update({ ribbons: list });
+    else ribbons = createRibbons($.surface, { ribbons: list, bend: 1, label: "Your part", onNote: ribbonNote, onStability: (k, v) => { settings.stability[k] = v; keep(); } });
+  }
+  /** A ribbon's note: heard as it glides, kept as the notes it rests on (the steps of a glide passed in a blink are left out). */
+  function ribbonNote(e) {
+    if (!audio()) return;
+    const now = audioTime(performance.now()), v = voices.get(e.id);
+    if (e.type === "on") {
+      ctx.resume?.();
+      const pitch = Math.round(e.pitch);
+      voices.set(e.id, { pitch, since: ctx.currentTime, sound: settings.hearMine ? hold(e.pitch, e.press) : null });
+      noteOn(pitch, 92, now);
+    } else if (v && e.type === "off") { voices.delete(e.id); v.sound?.end(); noteOff(v.pitch, now); }
+    else if (v) {
+      v.sound?.move(e.pitch, e.press, e.timbre);
+      if (Math.abs(e.pitch - v.pitch) < 0.7) return;
+      if (ctx.currentTime - v.since < 0.06) open.delete(v.pitch); else noteOff(v.pitch, now);
+      v.pitch = Math.round(e.pitch); v.since = ctx.currentTime;
+      noteOn(v.pitch, 92, now);
+    }
+  }
+  /** A held voice that bends and brightens with the finger. */
+  function hold(pitch, press = 0.6) {
+    const o = ctx.createOscillator(), lp = ctx.createBiquadFilter(), g = ctx.createGain(), hz = (p) => 440 * 2 ** ((p - 69) / 12);
+    o.type = "square"; o.frequency.value = hz(pitch); lp.type = "lowpass"; lp.frequency.value = 1400;
+    g.gain.setValueAtTime(0, ctx.currentTime);
+    g.gain.linearRampToValueAtTime(0.05 + 0.08 * press, ctx.currentTime + 0.012);
+    o.connect(lp).connect(g).connect(master); o.start(ctx.currentTime);
+    return {
+      move(p, pr = 0.6, tone = 0.5) { const t = ctx.currentTime; o.frequency.setTargetAtTime(hz(p), t, 0.01); g.gain.setTargetAtTime(0.05 + 0.08 * pr, t, 0.03); lp.frequency.setTargetAtTime(700 + 2600 * tone, t, 0.03); },
+      end() { const t = ctx.currentTime; g.gain.setTargetAtTime(0, t, 0.05); o.stop(t + 0.4); },
+    };
+  }
+  // ── The computer's voice, where the page has one ──
+  let voiceGone = false;                                  // the voice failed once (no synthesis in this window)
+  const hasVoice = () => !voiceGone && !!(globalThis.speechSynthesis && globalThis.SpeechSynthesisUtterance);
+  /** Says a turn's word aloud, over the music, cutting off the last one. False when there is no voice here. */
+  function speak(words) {
+    if (!hasVoice()) return false;
+    try {
+      const u = new SpeechSynthesisUtterance(words);
+      u.lang = document.documentElement.lang || "en";
+      u.rate = 1.1;
+      u.onerror = (e) => { if (["synthesis-unavailable", "synthesis-failed", "audio-hardware", "not-allowed"].includes(e?.error)) { voiceGone = true; showVoice(); } };
+      speechSynthesis.cancel();
+      speechSynthesis.speak(u);
+      return true;
+    } catch { voiceGone = true; showVoice(); return false; }
+  }
+  /** The note under the turn switches: what saying a turn aloud does here, or that this window has no voice. */
+  function showVoice() {
+    const text = hasVoice()
+      ? "Said aloud: the computer's voice says Listen, Your turn or Reply as the turn changes, over the music. Announced: a screen reader says the same words, with the bar."
+      : "This window has no voice to speak with, so each turn goes to a screen reader instead, and shows in the ring.";
+    $.speakNote.textContent = text;
+    $.speakTurns.parentElement.title = text;
   }
 
   // Along: the line loops; each pass is looked at when it ends.
   function tickAlong(from, to, b) {
     if (to > 0 && settings.hearLine) {
-      for (let r = Math.floor(from / L()); r * L() < to; r++) for (const n of line.notes) {
+      for (let r = Math.floor(from / L()); r * L() < to; r++) for (const n of lineIn(r).notes) {
         const at = r * L() + n.start;
         if (at >= from - 1e-9 && at < to - 1e-9) play(timeOf(at), n, "line");
       }
@@ -438,6 +742,11 @@ export function mountPractice(root, { getTake = () => null, takeLabel = "The tak
     const cc = ccNow.filter((c) => c.start >= base - 0.2 && c.start < base + P).map((c) => ({ ...c, start: Math.max(0, c.start - base) }));
     const heardCall = call;
     lastTake = raw; lastCc = cc;
+    // My additions, trading too: the notes of your turn that aren't in the line's phrase (the line, not the call
+    // just heard, which may be a reply), to hear and add to the line one by one.
+    const placed = guides(raw);
+    lastRound = { notes: placed, cmp: comparePass({ ...line, notes: phraseOf(line), bars: P / line.beatsPerBar }, placed) };
+    addFocus = -1;
     const r = replyFor(raw, heardCall, exchangeSeed + k);
     firstReply = r; reply = r;
     exchanges.push({ call: heardCall.map((n) => ({ ...n })), take: raw, cc, first: r, reply: r, seed: exchangeSeed + k });
@@ -489,6 +798,7 @@ export function mountPractice(root, { getTake = () => null, takeLabel = "The tak
   function message(ms, status, d1, d2, from) {
     const k = status & 0xf0, t = audioTime(ms);
     if (k === 0x90 && d2 > 0) {
+      if (!noteSeen && from !== "keys") { noteSeen = true; showKeys(); }
       noteOn(d1, d2, t);
       if (from !== "host" && settings.hearMine && ctx && running) { if (kind() === "groove") drum(ctx.currentTime, d1, d2); else tone(ctx.currentTime, d1, 0.3, d2, "mine"); }
     } else if (k === 0x80 || k === 0x90) noteOff(d1, t);
@@ -549,27 +859,28 @@ export function mountPractice(root, { getTake = () => null, takeLabel = "The tak
     const cc = ccNow.filter((c) => c.start >= base && c.start < base + L()).map((c) => ({ ...c, start: c.start - base }));
     const onLoop = (b) => ((b % L()) + L()) % L();
     const placed = guides(raw.map((n) => ({ ...n, start: onLoop(n.start) }))).map((n) => ({ ...n, start: onLoop(n.start) }));
-    const cmp = comparePass(line, placed);
-    session.push({ at: base, line: line.notes.map((n) => ({ ...n })), you: raw, partner: [], cc });
+    const round = lineIn(r), back = isBack(r), cmp = comparePass(round, placed);
+    session.push({ at: base, line: round.notes.map((n) => ({ ...n })), you: raw, partner: [], cc });
     if (session.length > 200) session.shift();
     const anything = raw.length > 0;
-    lastRound = { notes: placed, cmp };
-    if (anything) { history.push(cmp); playedPasses.push(placed); lastTake = raw; lastCc = cc; }
+    lastRound = { notes: placed, cmp, back };
+    if (anything) { lastTake = raw; lastCc = cc; }
+    if (anything && !back) { history.push(cmp); playedPasses.push(placed); }   // habits, and what the line takes on, come from the rounds played as written
     if (history.length > 12) { history.shift(); playedPasses.shift(); }
     showHearing(null);
-    if (anything && settings.hints && !settings.beat) {
+    if (anything && !back && settings.hints && !settings.beat) {
       const h = nextHint(history, line);
       if (h) { lastRound.hint = h; heard = [{ at: line.notes[h.index].start, kind: "habit", text: h.text, call: line.notes[h.index] }]; showHearing(0); }
     }
     let took = null;
-    if (anything && settings.follow) {
+    if (anything && !back && settings.follow) {
       const ch = adoptions(history, playedPasses, line);
       if (ch.length) { took = ch[0]; change(adopt(line, took)); }
     }
     $.say.textContent = took
       ? `The line now has your ${nameOf(took.pitch, kind())} on ${placeOf(took.start, line.beatsPerBar)}, since you've played it there more than once.${took.replaces != null ? " It takes the place of a note you left open." : ""}`
       : !anything ? "The line goes round again, whenever you want to join in."
-      : cmp.extras.length ? `${cmp.extras.length === 1 ? "A note of your own is" : "Notes of your own are"} marked with ◆. Tap one on the grid to keep it in the line.`
+      : cmp.extras.length ? `${cmp.extras.length === 1 ? "A note of your own is" : "Notes of your own are"} marked with ◆ and listed under Heard from you, to hear, keep and add to the line one by one.`
       : "Round again.";
     refresh();
   }
@@ -604,9 +915,10 @@ export function mountPractice(root, { getTake = () => null, takeLabel = "The tak
       const live = running && segNow >= 0 && segment(segNow) === "turn"
         ? heardNow.filter((n) => n.start >= base - 0.2).map((n) => ({ ...n, start: n.start - base })) : null;
       const callShown = running && segNow >= 0 && segment(segNow) === "reply" && exchanges.length ? exchanges.at(-1).call : call;
-      return { beats: P, ref: callShown, mine: live ?? lastTake ?? [], partner: running && segNow >= 0 && segment(segNow) === "turn" ? [] : reply, extras: new Set(), marks: [], live: [] };
+      return { beats: P, ref: callShown, mine: live ?? lastTake ?? [], partner: running && segNow >= 0 && segment(segNow) === "turn" ? [] : reply,
+        extras: live ? new Set() : new Set((lastRound?.cmp?.extras || []).map((e) => e.played)), marks: [], live: [] };
     }
-    return { beats: L(), ref: line.notes, mine: lastRound?.notes || [], partner: [], extras: new Set((lastRound?.cmp?.extras || []).map((e) => e.played)), marks: lastRound?.cmp?.marks || [],
+    return { beats: L(), ref: lineShown().notes, mine: lastRound?.notes || [], partner: [], extras: new Set((lastRound?.cmp?.extras || []).map((e) => e.played)), marks: lastRound?.cmp?.marks || [],
       live: running && segNow >= 0 ? heardNow.filter((n) => n.start >= segNow * L() - 0.2).map((n) => ({ ...n, start: n.start - segNow * L() })) : [] };
   }
   function rows(s) {
@@ -631,12 +943,12 @@ export function mountPractice(root, { getTake = () => null, takeLabel = "The tak
     if (!g) return;
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     const css = getComputedStyle(cv), v = (k, d) => css.getPropertyValue(k).trim() || d;
-    const C = { grid: v("--vp-grid", "#ddd4c4"), call: v("--vp-note", "#2f6c70"), mine: v("--vp-cc", "#a8661a"), reply: v("--vp-note2", "#5b5f9e"),
-      ink: v("--ink", "#2a2620"), muted: v("--muted", "#7a7266"), accent: v("--accent", "#9c4423") };
+    const C = { grid: v("--vp-grid", "gray"), call: v("--vp-note", "gray"), mine: v("--vp-cc", "gray"), reply: v("--vp-note2", "gray"),
+      ink: v("--ink", "gray"), muted: v("--muted", "gray"), accent: v("--accent", "gray") };
     g.clearRect(0, 0, W, H);
     const s = shown(), beats = s.beats, rs = rows(s), left = kind() === "groove" ? 64 : 36, top = 20, rh = (H - top - 4) / rs.length;
     const x = (b) => left + (b / beats) * (W - left - 6), y = (p) => top + (rs.length - 1 - rs.indexOf(p)) * rh;
-    g.font = "11px system-ui, sans-serif";
+    g.font = "11px 'Inter Tight', system-ui, sans-serif";
     g.textBaseline = "middle";
     for (const p of rs) {
       const yy = y(p);
@@ -646,7 +958,7 @@ export function mountPractice(root, { getTake = () => null, takeLabel = "The tak
     if (settings.beat) { g.strokeStyle = C.grid; g.globalAlpha = 0.4; g.lineWidth = 1; for (let b = 0; b <= beats + 1e-9; b += stepBeats()) { g.beginPath(); g.moveTo(x(b), top); g.lineTo(x(b), H - 4); g.stroke(); } g.globalAlpha = 1; }
     for (let b = 0; b <= beats; b++) { g.strokeStyle = C.grid; g.lineWidth = b % line.beatsPerBar === 0 ? 2 : 1; g.beginPath(); g.moveTo(x(b), top); g.lineTo(x(b), H - 4); g.stroke(); }
     g.fillStyle = C.ink;
-    g.font = "600 12px system-ui, sans-serif";
+    g.font = "600 12px 'Inter Tight', system-ui, sans-serif";
     for (const c of line.chords) if (c.start < beats) g.fillText(c.name, x(c.start) + 3, 10);
     const phase = !running ? "" : beatAt(ctx.currentTime) < 0 ? PHASE.count : settings.mode === "exchange" && segNow >= 0 ? PHASE[segment(segNow)] : "";
     if (phase) { g.textAlign = "right"; g.fillStyle = C.accent; g.fillText(phase, W - 10, 10); g.textAlign = "left"; }
@@ -668,6 +980,9 @@ export function mountPractice(root, { getTake = () => null, takeLabel = "The tak
       if (s.extras.has(k) && rs.indexOf(n.pitch) >= 0) diamond(g, x(n.start) + 2, y(n.pitch) + rh / 2, Math.min(5, rh / 2.4), C.mine);
     });
     for (const n of s.live) box(n, C.mine, "fill", 0.45);
+    // the addition in focus in My additions, ringed on the roll
+    const afAt = addFocus >= 0 && lastRound ? lastRound.cmp.extras[addFocus]?.played : null, af = s.extras.has(afAt) ? s.mine[afAt] : null;
+    if (af) { g.setLineDash([4, 3]); box({ ...af, start: af.start - 0.08, len: af.len + 0.16 }, C.accent, "stroke"); g.setLineDash([]); }
     // The hearing in view: its notes ringed; the hint's note where it has been arriving.
     const h = !$.hearingBox.hidden ? heard[hearingAt] : null;
     if (h && settings.mode === "exchange") for (const n of [h.call, h.take].filter(Boolean)) { g.setLineDash([3, 3]); box(n, C.ink, "stroke", 0.8); g.setLineDash([]); }
@@ -687,8 +1002,8 @@ export function mountPractice(root, { getTake = () => null, takeLabel = "The tak
   // ── The grid and the Grand Staff, beside the roll ──
   const themed = (cv) => {
     const css = getComputedStyle(cv), v = (k, d) => css.getPropertyValue(k).trim() || d;
-    return { grid: v("--vp-grid", "#ddd4c4"), call: v("--vp-note", "#2f6c70"), mine: v("--vp-cc", "#a8661a"), reply: v("--vp-note2", "#5b5f9e"),
-      cell: v("--vp-cell", "#e6e0d4"), now: v("--vp-cell-now", "#9fbfe0"), scale: v("--vp-v3", "#a35bbf"), root: v("--vp-v1", "#d28330"), ink: v("--ink", "#2a2620"), muted: v("--muted", "#7a7266"), accent: v("--accent", "#9c4423") };
+    return { grid: v("--vp-grid", "gray"), call: v("--vp-note", "gray"), mine: v("--vp-cc", "gray"), reply: v("--vp-note2", "gray"),
+      cell: v("--vp-cell", "gray"), now: v("--vp-cell-now", "gray"), scale: v("--vp-v3", "gray"), root: v("--vp-v1", "gray"), ink: v("--ink", "gray"), muted: v("--muted", "gray"), accent: v("--accent", "gray") };
   };
   const fitCanvas = (cv, H) => {
     const dpr = globalThis.devicePixelRatio || 1, W = cv.clientWidth || 600;
@@ -773,13 +1088,13 @@ export function mountPractice(root, { getTake = () => null, takeLabel = "The tak
       if (now || next) { shape(x, y, R * 0.8); g.strokeStyle = C.call; g.lineWidth = now ? 3 : 2; if (next && !now) g.setLineDash([4, 3]); g.stroke(); g.setLineDash([]); }
       if (mine.has(n) || (f.at == null && played.has(n) && !inLine.has(n))) { g.beginPath(); g.arc(x, y + R * 0.38, Math.max(3, R * 0.2), 0, 2 * Math.PI); g.fillStyle = C.mine; g.fill(); }
       if (R > 9) {
-        g.font = `${now || inLine.has(n) ? 700 : 400} ${fs}px system-ui, sans-serif`; g.fillStyle = inLine.has(n) ? C.ink : C.muted;
+        g.font = `${now || inLine.has(n) ? 700 : 400} ${fs}px 'Inter Tight', system-ui, sans-serif`; g.fillStyle = inLine.has(n) ? C.ink : C.muted;
         g.fillText(n % 12 === 0 ? nameOf(n) : nameOf(n).replace(/-?\d+$/, ""), x, y - (f.at == null && f.order.has(n) ? R * 0.18 : 0));
-        if (f.at == null && f.order.has(n) && R > 14) { g.font = `600 ${Math.max(8, fs * 0.8)}px system-ui, sans-serif`; g.fillStyle = C.call; g.fillText(String(f.order.get(n)), x, y + R * 0.42); }
+        if (f.at == null && f.order.has(n) && R > 14) { g.font = `600 ${Math.max(11, fs * 0.8)}px 'Inter Tight', system-ui, sans-serif`; g.fillStyle = C.call; g.fillText(String(f.order.get(n)), x, y + R * 0.42); }
       }
     }
     g.textAlign = "start"; g.textBaseline = "alphabetic";
-    if (chordNow) { g.font = "600 12px system-ui, sans-serif"; g.fillStyle = C.ink; g.textBaseline = "top"; g.fillText(chordNow.name, 4, 3); g.textBaseline = "alphabetic"; }
+    if (chordNow) { g.font = "600 12px 'Inter Tight', system-ui, sans-serif"; g.fillStyle = C.ink; g.textBaseline = "top"; g.fillText(chordNow.name, 4, 3); g.textBaseline = "alphabetic"; }
     isoHit = { cells: L.cells.map((c) => ({ n: c.n, xy: pos(c.c, c.r) })), R };
     const outside = L.outside?.length ? ` ${L.outside.length} of its notes fall outside this layout.` : "";
     cv.setAttribute("aria-label", `The line on the grid (${VP().GRIDS[settings.gridLayout]?.name || settings.gridLayout}): ${[...f.order.keys()].map((p) => nameOf(p, kind())).join(", ")}.${outside}${chordNow ? ` The scale of ${chordNow.name} is lit.` : ""}`);
@@ -814,7 +1129,7 @@ export function mountPractice(root, { getTake = () => null, takeLabel = "The tak
     const C = themed(cv), s = shown(), beats = s.beats, k = sp / STAFF_SPACE, E = ENGRAVING;
     g.clearRect(0, 0, W, H);
     if (kind() === "groove") {
-      g.fillStyle = C.muted; g.font = "13px system-ui, sans-serif"; g.textBaseline = "middle";
+      g.fillStyle = C.muted; g.font = "13px 'Inter Tight', system-ui, sans-serif"; g.textBaseline = "middle";
       g.fillText("A groove has no staff here: the roll and the grid show it.", 12, H / 2); g.textBaseline = "alphabetic";
       return;
     }
@@ -850,7 +1165,7 @@ export function mountPractice(root, { getTake = () => null, takeLabel = "The tak
       if (bar) { g.fillStyle = C.ink; g.fillRect(xx, yTop, E.thinBarline * sp, y(37, true) - yTop); g.fillRect(xx, y(33, false), E.thinBarline * sp, yBot - y(33, false)); }
       else { g.fillStyle = C.grid; g.globalAlpha = 0.5; g.fillRect(xx, yTop, 1, yBot - yTop); g.globalAlpha = 1; }
     }
-    g.font = "600 12px system-ui, sans-serif"; g.fillStyle = C.ink; g.textBaseline = "alphabetic";
+    g.font = "600 12px 'Inter Tight', system-ui, sans-serif"; g.fillStyle = C.ink; g.textBaseline = "alphabetic";
     for (const c of line.chords) if (c.start < beats) g.fillText(c.name, x(snap(c.start)), 14);
     const fallback = line.chords[0]?.name;
     const written = (n) => spell(n.pitch, prefersFlats(chordAt(line.chords, ((n.start % beats) + beats) % beats)?.name || fallback));
@@ -913,14 +1228,15 @@ export function mountPractice(root, { getTake = () => null, takeLabel = "The tak
   $.grid.addEventListener("click", (e) => {
     if (!hit) return;
     const r = $.grid.getBoundingClientRect(), px = e.clientX - r.left, py = e.clientY - r.top;
-    if (settings.mode === "along" && lastRound) {
+    if (lastRound && hit.s.extras.size) {
       for (const xr of lastRound.cmp.extras) {
-        const n = lastRound.notes[xr.played], x0 = hit.x(n.start), x1 = Math.max(x0 + 10, hit.x(n.start + n.len)), y0 = hit.y(n.pitch);
+        // where it is drawn (trading: as played), and what is kept (as the guides heard it, as in the list)
+        const n = lastRound.notes[xr.played], d = hit.s.mine[xr.played] || n, x0 = hit.x(d.start), x1 = Math.max(x0 + 10, hit.x(d.start + d.len)), y0 = hit.y(d.pitch);
         if (px >= x0 - 4 && px <= x1 + 2 && py >= y0 - 2 && py <= y0 + hit.rh + 2) {
-          change(keepNote(line, n));
+          lastRound.cmp.extras = lastRound.cmp.extras.filter((y) => y !== xr);   // first, so the list follows
+          addFocus = -1;
+          change(keepNote(line, inLine(n)));
           $.say.textContent = `Kept your ${nameOf(n.pitch, kind())} on ${placeOf(n.start, line.beatsPerBar)} in the line.`;
-          lastRound.cmp.extras = lastRound.cmp.extras.filter((y) => y !== xr);
-          draw();
           return;
         }
       }
@@ -943,8 +1259,22 @@ export function mountPractice(root, { getTake = () => null, takeLabel = "The tak
     for (const k of ["phraseBars", "iStart", "keepTrading"]) $[k].disabled = !ex;
     $.hearLine.disabled = ex;
     $.follow.disabled = ex;
+    // what belongs to the other way of playing is out of sight, not just greyed
+    root.querySelector(`#${id("ex-opts")}`).hidden = !ex;
+    root.querySelector(`#${id("along-opts")}`).hidden = ex;
+    $.modeSum.textContent = ex ? "Trading phrases" : "Playing along";
+    $.lineName.textContent = `${line.title || "The line"} · ${line.bars} ${line.bars === 1 ? "bar" : "bars"}`;
+    if (!running) showRibbons(0);
+    $.addEmpty.textContent = ex
+      ? "Notes you play in your turn that aren't in the line are listed here after each turn, to hear, keep and add one by one."
+      : "Notes you play that aren't in the line are listed here after each time round, to hear, keep and add one by one.";
+    $.local.hidden = !shell || running;
+    showKeys();
+    showWindow();
+    showAdds();
+    if (!running) showTurn();
     $.step.disabled = $.strength.disabled = $.pocket.disabled = !settings.beat;
-    $["keep-mine"].disabled = ex || !lastRound?.cmp?.extras?.length;
+    $["keep-mine"].disabled = !lastRound?.cmp?.extras?.length;
     $.undo.disabled = !undo.length;
     $.reset.disabled = line === start;
     $.keep.disabled = !session.length || running;
@@ -961,23 +1291,109 @@ export function mountPractice(root, { getTake = () => null, takeLabel = "The tak
     $.grid.setAttribute("aria-label", describe());
     if (typeof relayRefresh === "function" && vocabReady) relayRefresh();
     draw();
+    onChange?.(summary());
   }
   let vocabReady = false;
+  /** The session in a few facts, for whoever frames the panel (the plugin frame's head and status row). */
+  function summary() {
+    return { title: line.title || STARTERS.find((x) => x.id === settings.source)?.title || "The line", bars: line.bars, beatsPerBar: line.beatsPerBar, bpm: settings.bpm,
+      changed: line !== start, running, mode: settings.mode, source: settings.source, kept: session.length,
+      input: { host: hostSeen, midi: [...midiNames], keys: !!settings.keyboard, noteSeen } };
+  }
+  /** The computer keyboard, offered while no instrument has sent a note. */
+  function showKeys() {
+    $.keysHint.hidden = noteSeen || hostSeen || !!settings.keyboard;
+    $.keysHelp.hidden = !settings.keyboard;
+  }
+  /** How many bars of the take the line holds: four, or fewer near the take's end. */
+  const windowBars = () => Math.max(1, Math.min(4, takeTotal - takeFrom));
+  const barsWord = (a, b) => (a === b ? `Bar ${a}` : `Bars ${a}–${b}`);
+  /** Which bars of an imported take make the line: the From bar field, and steps of four along the take. */
+  function showWindow() {
+    const on = settings.source === "take" && takeTotal > 0;
+    $.window.hidden = !on;
+    if (!on) return;
+    const last = takeFrom + windowBars();
+    $.fromBarLabel.hidden = takeTotal <= 1;
+    $.fromBar.max = String(takeTotal);
+    if (document.activeElement !== $.fromBar || Number($.fromBar.value) !== takeFrom + 1) $.fromBar.value = String(takeFrom + 1);
+    $.windowText.textContent = takeTotal <= 1 ? "The take's one bar" : `of ${takeTotal} · ${barsWord(takeFrom + 1, last).toLowerCase()} make the line`;
+    $["bars-back"].hidden = $["bars-on"].hidden = takeTotal <= 4;
+    $["bars-back"].disabled = takeFrom <= 0;
+    $["bars-on"].disabled = takeFrom + 4 >= takeTotal;
+  }
+  /** Starts the line at bar `to` + 1 of the take (bounded by its bars); says which bars are the line now. */
+  function moveWindow(to) {
+    const next = Math.max(0, Math.min(Math.round(Number(to)) || 0, takeTotal - 1));
+    if (next === takeFrom) { showWindow(); return; }
+    takeFrom = next;
+    end();
+    loadLine();
+    $.say.textContent = `${barsWord(takeFrom + 1, takeFrom + windowBars())} of ${getTake()?.title || "the take"} ${windowBars() === 1 ? "is" : "are"} the line now.`;
+  }
+  /** My additions: the notes of my own from the last time round (along) or the last turn (trading), by bar, beat and pitch, kept one by one. */
+  /** A note of a round, where it goes in the line as written: a round that played turned around is turned back. */
+  const inLine = (n) => (lastRound?.back ? turned([n], L())[0] : n);
+  function additions() { return lastRound ? lastRound.cmp.extras.map((xr) => ({ xr, n: lastRound.notes[xr.played] })).filter((a) => a.n) : []; }
+  function addOne(k) {
+    const a = additions()[k];
+    if (!a) return;
+    change(keepNote(line, inLine(a.n)));
+    lastRound.cmp.extras = lastRound.cmp.extras.filter((y) => y !== a.xr);
+    addFocus = -1;
+    $.say.textContent = `Added your ${nameOf(a.n.pitch, kind())} on ${placeOf(a.n.start, line.beatsPerBar)} to the line. Undo takes it out again.`;
+    refresh();
+    ($.addList.querySelectorAll("li")[Math.min(k, $.addList.children.length - 1)]?.querySelector("button[data-act=add]") || $.undo).focus();
+  }
+  function showAdds() {
+    const list = additions();
+    if (addFocus >= list.length) addFocus = -1;
+    $.addEmpty.hidden = list.length > 0;
+    const had = $.addList.contains(document.activeElement) ? [...$.addList.children].indexOf(document.activeElement.closest("li")) : -1;
+    $.addList.replaceChildren(...list.map((a, k) => {
+      const where = placeOf(a.n.start, line.beatsPerBar), name = nameOf(a.n.pitch, kind());
+      const listen = el("button", { type: "button", class: "es-btn", "data-act": "listen", text: "Listen", "aria-label": `Listen to ${name}, ${where}` });
+      const keepIt = el("button", { type: "button", class: "es-btn", "data-act": "keep", text: "Keep", "aria-label": `Keep ${name}, ${where}, ${keepTake ? "as a take" : "as a MIDI file"}` });
+      keepIt.addEventListener("click", () => keepNotes([a.n], `${name}, ${where}`));
+      const add = el("button", { type: "button", class: "es-btn", "data-act": "add", text: "Add to line", "aria-label": `Add ${name}, ${where}, to the line` });
+      listen.addEventListener("click", () => audition([{ ...a.n, start: 0 }], "mine"));
+      add.addEventListener("click", () => addOne(k));
+      const li = el("li", { "data-k": String(k), "aria-current": String(k === addFocus) }, el("b", { text: name }), el("span", { text: where }), listen, keepIt, add);
+      li.addEventListener("focusin", () => { if (addFocus !== k) { addFocus = k; for (const o of $.addList.children) o.setAttribute("aria-current", String(o === li)); draw(); } });
+      li.addEventListener("pointerenter", () => { addFocus = k; for (const o of $.addList.children) o.setAttribute("aria-current", String(o === li)); draw(); });
+      li.addEventListener("keydown", (e) => {
+        if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+        const rows = [...$.addList.children], to = rows[rows.indexOf(li) + (e.key === "ArrowDown" ? 1 : -1)];
+        if (to) { e.preventDefault(); to.querySelector(`button[data-act=${e.target.dataset?.act || "listen"}]`)?.focus(); }
+      });
+      return li;
+    }));
+    if (had >= 0) $.addList.children[Math.min(had, list.length - 1)]?.querySelector("button")?.focus();
+  }
   const on = (k, f, ev = "change") => $[k].addEventListener(ev, f);
-  $.start.addEventListener("click", () => (running ? end() : begin()));
+  $["use-keys"].addEventListener("click", () => { settings.keyboard = true; $.keyboard.checked = true; keep(); showInputs(); refresh(); transport.root.querySelector(".es-active")?.focus(); });
+  // The field takes effect once the number is in (Enter, or leaving the field), not at each digit typed.
+  $.fromBar.addEventListener("change", () => moveWindow(Number($.fromBar.value) - 1));
+  $.fromBar.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); moveWindow(Number($.fromBar.value) - 1); } });
+  $["bars-back"].addEventListener("click", () => moveWindow(takeFrom - 4));
+  $["bars-on"].addEventListener("click", () => moveWindow(takeFrom + 4));
+  $["bars-hear"].addEventListener("click", () => audition(line.notes, "line"));
+  on("announceTurns", () => { settings.announceTurns = $.announceTurns.checked; keep(); });
+  on("speakTurns", () => { settings.speakTurns = $.speakTurns.checked; settings.speakChosen = true; keep(); if (!settings.speakTurns) try { globalThis.speechSynthesis?.cancel(); } catch {} });
   on("source", () => { settings.source = $.source.value; keep(); end(); loadLine(); });
   on("bpm", () => {
     const b = ctx && running ? beatAt(ctx.currentTime) : 0;
     setTempo(Number($.bpm.value));
     if (ctx && running) { t0 = ctx.currentTime - b * spb(); until = beatAt(ctx.currentTime); }   // the music goes on from where it is
     keep();
+    onChange?.(summary());
   }, "input");
-  for (const k of ["click", "hearLine", "beat", "pocket", "scale", "follow", "hearMine", "iStart", "keepTrading"]) on(k, () => { settings[k] = $[k].checked; keep(); refresh(); });
+  for (const k of ["countIn", "click", "hearLine", "beat", "pocket", "scale", "follow", "hearMine", "iStart", "keepTrading"]) on(k, () => { settings[k] = $[k].checked; keep(); refresh(); });
   for (const k of ["showGrid", "showStaff"]) if ($[k]) on(k, () => { settings[k] = $[k].checked; keep(); draw(); });
   if ($.gridLayout) on("gridLayout", () => { settings.gridLayout = $.gridLayout.value; keep(); isoKey = ""; draw(); });
   if ($.gridScale) on("gridScale", () => { settings.gridScale = $.gridScale.checked; keep(); draw(); });
   if ($.gridPlace) on("gridPlace", () => { settings.gridPlace = $.gridPlace.value; keep(); isoKey = ""; draw(); });
-  on("keyboard", () => { settings.keyboard = $.keyboard.checked; keep(); showInputs(); });
+  on("keyboard", () => { settings.keyboard = $.keyboard.checked; keep(); showInputs(); showKeys(); onChange?.(summary()); });
   on("hints", () => { settings.hints = $.hints.checked; keep(); if (!settings.hints) showHearing(null); refresh(); });
   on("step", () => { settings.step = $.step.value; keep(); refresh(); });
   on("phraseBars", () => { settings.phraseBars = Number($.phraseBars.value); keep(); end(); call = phraseOf(line); refresh(); });
@@ -987,7 +1403,7 @@ export function mountPractice(root, { getTake = () => null, takeLabel = "The tak
   });
   on("lean", () => { settings.lean = Number($.lean.value); keep(); }, "input");
   on("strength", () => { settings.strength = Number($.strength.value); keep(); }, "input");
-  on("offset", () => { settings.offsetMs = Number($.offset.value); $.offsetOut.textContent = `${settings.offsetMs} ms`; keep(); }, "input");
+  on("offset", () => { settings.offsetMs = Number($.offset.value); keep(); }, "input");
   on("role", () => { settings.role = $.role.value; keep(); });
   on("chart", () => { settings.chart = $.chart.value; keep(); }, "input");
   on("rhythm", () => { settings.rhythm = $.rhythm.value; keep(); }, "input");
@@ -997,7 +1413,7 @@ export function mountPractice(root, { getTake = () => null, takeLabel = "The tak
       end();
       settings.source = "written"; $.source.value = "written"; keep();
       setLine(l);
-      $.say.textContent = `Your call: ${l.title}${settings.rhythm.trim() ? `, on ${settings.rhythm.trim()}` : ""}. Press Start.`;
+      $.say.textContent = `Your call: ${l.title}${settings.rhythm.trim() ? `, on ${settings.rhythm.trim()}` : ""}. Press play.`;
     } catch (err) { $.say.textContent = err.message; }
   });
   $["hear-prev"].addEventListener("click", () => showHearing(Math.max(0, hearingAt - 1)));
@@ -1017,7 +1433,7 @@ export function mountPractice(root, { getTake = () => null, takeLabel = "The tak
   $["use-take"].addEventListener("click", () => {
     if (!lastTake?.length) return;
     change(asLine(lastTake, "Your take"));
-    call = phraseOf(line); reply = []; firstReply = [];
+    call = phraseOf(line); reply = []; firstReply = []; lastRound = null;   // the take is the line: nothing of it is an addition now
     $.say.textContent = "Your take is the line now, as you played it. Undo brings the call back.";
     refresh();
   });
@@ -1025,7 +1441,7 @@ export function mountPractice(root, { getTake = () => null, takeLabel = "The tak
     if (!reply.length) return;
     end();
     change(asLine(reply, "The reply"));
-    call = phraseOf(line);
+    call = phraseOf(line); lastRound = null;
     $.say.textContent = "The reply is the call now.";
     begin();
   });
@@ -1050,7 +1466,7 @@ export function mountPractice(root, { getTake = () => null, takeLabel = "The tak
   $["keep-mine"].addEventListener("click", () => {
     if (!lastRound?.cmp?.extras?.length) return;
     let next = line;
-    for (const xr of lastRound.cmp.extras) next = keepNote(next, lastRound.notes[xr.played]);
+    for (const xr of lastRound.cmp.extras) next = keepNote(next, inLine(lastRound.notes[xr.played]));
     const n = lastRound.cmp.extras.length;
     change(next);
     lastRound.cmp.extras = [];
@@ -1090,8 +1506,8 @@ export function mountPractice(root, { getTake = () => null, takeLabel = "The tak
   }
 
   // Keep this practice: one MIDI file, the line or the calls, you (with your breath) and the replies, as played.
-  $.keep.addEventListener("click", async () => {
-    if (!session.length) return;
+  function sessionMidi() {
+    if (!session.length) return null;
     const ex = settings.mode === "exchange";
     const abs = (list, at) => list.map((n) => ({ ...n, start: n.start + at }));
     const parts = [
@@ -1103,10 +1519,23 @@ export function mountPractice(root, { getTake = () => null, takeLabel = "The tak
     const P = ex ? phraseBeats() : L(), chords = [];
     for (let r = 0; r * P < lastBeat; r++) for (const c of line.chords) if (c.start < P) chords.push({ ...c, start: c.start + r * P });
     const bytes = practiceSmf(parts.map((p, i) => ({ ...p, channel: kind() === "groove" ? 9 : i })), { bpm: settings.bpm, beatsPerBar: line.beatsPerBar, chords });
-    const title = `Practice: ${line.title || "a line"}`;
+    return { bytes, title: `Practice: ${line.title || "a line"}`, parts: parts.map((p) => p.name), bars: Math.ceil(lastBeat / line.beatsPerBar), bpm: settings.bpm };
+  }
+  /** One note heard from you, kept by itself where it fell in the line. */
+  async function keepNotes(notes, name) {
+    const title = `Practice: ${name}`, bytes = practiceSmf([{ name: "You", notes, channel: kind() === "groove" ? 9 : 0 }], { bpm: settings.bpm, beatsPerBar: line.beatsPerBar, chords: line.chords });
+    try {
+      if (keepTake) $.say.textContent = await keepTake(bytes, { title, parts: ["You"] });
+      else { save(new Blob([bytes], { type: "audio/midi" }), `${title.replace(/[\\/:*?"<>|]/g, "-")}.mid`); $.say.textContent = `${name} is saved as a MIDI file.`; }
+    } catch (err) { $.say.textContent = `Couldn't keep it (${err.message}). Nothing is lost here: try again.`; }
+  }
+  $.keep.addEventListener("click", async () => {
+    const got = sessionMidi();
+    if (!got) return;
+    const { bytes, title, parts } = got;
     try {
       $.keep.disabled = true;
-      if (keepTake) $.say.textContent = await keepTake(bytes, { title, parts: parts.map((p) => p.name) });
+      if (keepTake) $.say.textContent = await keepTake(bytes, { title, parts });
       else { save(new Blob([bytes], { type: "audio/midi" }), `${title.replace(/[\\/:*?"<>|]/g, "-")}.mid`); $.say.textContent = "The practice is saved as a MIDI file."; }
     } catch (err) { $.say.textContent = `Couldn't keep it (${err.message}). Nothing is lost here: try again.`; }
     refresh();
@@ -1140,11 +1569,11 @@ export function mountPractice(root, { getTake = () => null, takeLabel = "The tak
   function relayStay() {
     const src = relaySource(), box = root.querySelector(`#${id("stay")}`);
     box.replaceChildren();
-    if (!src) { box.append(el("span", { class: "lab-hint", text: "Play a take first, or choose a remembered one." })); return; }
+    if (!src) { box.append(el("span", { class: "es-note", text: "Play a take first, or choose a remembered one." })); return; }
     if (src.pin != null && $.relayFrom.value !== "take") relayPin = src.pin;
     if (relayPin >= src.notes.length) relayPin = -1;
     src.notes.forEach((n, i) => {
-      const b = el("button", { type: "button", class: "lab-chip", "aria-pressed": String(i === relayPin), title: `On ${placeOf(n.start, 4)}` , text: nameOf(n.pitch, src.role === "kit" ? "groove" : "line") });
+      const b = el("button", { type: "button", class: "es-btn", "aria-pressed": String(i === relayPin), title: `On ${placeOf(n.start, 4)}` , text: nameOf(n.pitch, src.role === "kit" ? "groove" : "line") });
       b.addEventListener("click", () => { relayPin = relayPin === i ? -1 : i; relayStay(); if (relayShown) computeRelay(); });
       box.append(b);
     });
@@ -1213,16 +1642,16 @@ export function mountPractice(root, { getTake = () => null, takeLabel = "The tak
     if (!g) return;
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     const css = getComputedStyle(cv), v = (k, d) => css.getPropertyValue(k).trim() || d;
-    const C = { grid: v("--vp-grid", "#ddd4c4"), call: v("--vp-note", "#2f6c70"), take: v("--vp-cc", "#a8661a"), relay: v("--vp-note2", "#5b5f9e"), ink: v("--ink", "#2a2620"), muted: v("--muted", "#7a7266"), accent: v("--accent", "#9c4423") };
+    const C = { grid: v("--vp-grid", "gray"), call: v("--vp-note", "gray"), take: v("--vp-cc", "gray"), relay: v("--vp-note2", "gray"), ink: v("--ink", "gray"), muted: v("--muted", "gray"), accent: v("--accent", "gray") };
     g.clearRect(0, 0, W, H);
     const left = 58, top = 20, bands = ["lead", "comp", "bass", "kit"], bh = (H - top - 4) / 4, x = (b) => left + (b / 16) * (W - left - 6);
-    g.font = "600 12px system-ui, sans-serif"; g.textBaseline = "middle";
+    g.font = "600 12px 'Inter Tight', system-ui, sans-serif"; g.textBaseline = "middle";
     rl.chords.forEach((cs, i) => { g.fillStyle = C.ink; g.fillText(cs.map((c) => c.name).join(" "), x(i * 4) + 3, 10); });
     for (let b = 0; b <= 16; b++) { g.strokeStyle = C.grid; g.lineWidth = b % 4 === 0 ? 2 : 1; g.beginPath(); g.moveTo(x(b), top); g.lineTo(x(b), H - 4); g.stroke(); }
     // Each band to its own range (Relay's plots): melody, keys, bass, drums, top to bottom.
     bands.forEach((r, k) => {
       const y0 = top + k * bh, ns = rl.parts[r];
-      g.fillStyle = C.muted; g.font = "11px system-ui, sans-serif"; g.fillText(ROLES[r], 2, y0 + bh / 2);
+      g.fillStyle = C.muted; g.font = "11px 'Inter Tight', system-ui, sans-serif"; g.fillText(ROLES[r], 2, y0 + bh / 2);
       g.strokeStyle = C.grid; g.lineWidth = 1; g.beginPath(); g.moveTo(left, y0); g.lineTo(W - 6, y0); g.stroke();
       if (!ns.length) return;
       const lo = Math.min(...ns.map((n) => n.pitch)), hi = Math.max(...ns.map((n) => n.pitch)), span = Math.max(1, hi - lo), rh = Math.max(3, Math.min(8, (bh - 6) / (span + 1)));
@@ -1239,8 +1668,8 @@ export function mountPractice(root, { getTake = () => null, takeLabel = "The tak
   }
   function relayRefresh() {
     const ok = !!relaySource();
-    for (const k of ["relay-play", "relay-practise", "relay-keep", "remember"]) $[k].disabled = !ok;
-    $["relay-practise"].disabled = $["relay-keep"].disabled = !ok || !relayShown;
+    for (const k of ["relay-play", "relay-practice", "relay-keep", "remember"]) $[k].disabled = !ok;
+    $["relay-practice"].disabled = $["relay-keep"].disabled = !ok || !relayShown;
     $.forget.disabled = $["vocab-save"].disabled = !vocab.length;
     $.vocabList.replaceChildren(...(vocab.length ? vocab.map((e, i) => el("option", { value: String(i), text: `${e.name} (${ROLES[e.role]}, ${e.grid})` })) : [el("option", { value: "", text: "none yet" })]));
     const was = $.relayFrom.value;
@@ -1267,14 +1696,14 @@ export function mountPractice(root, { getTake = () => null, takeLabel = "The tak
   on("relayFrom", () => { relayPin = -1; relayRefresh(); if (relayShown) relayGo(false); });
   on("relayBar", () => { relayPin = -1; relayRefresh(); if (relayShown) relayGo(false); });
   for (const k of ["relayNext", "relayLast"]) on(k, () => { if (relayShown) relayGo(false); });
-  $["relay-practise"].addEventListener("click", () => {
+  $["relay-practice"].addEventListener("click", () => {
     if (!relayShown) return;
     const r = settings.relaySolo, notes = relayShown.solo.parts[r];
     const over = relayShown.next.map((c) => c.name).join(" ");
     end();
     change({ notes: notes.map((n) => ({ ...n })), bars: 1, beatsPerBar: 4, chords: relayShown.next, kind: r === "kit" ? "groove" : "line", role: r, title: `Bar 3, the ${ROLE_NAMES[r]}` });
     relayShown = null;
-    $.say.textContent = `Bar 3 is your call now: the ${ROLE_NAMES[r]} over ${over}. Press Start, or exchange phrases with it.`;
+    $.say.textContent = `Bar 3 is your call now: the ${ROLE_NAMES[r]} over ${over}. Press play, or exchange phrases with it.`;
     refresh();
   });
   $["relay-keep"].addEventListener("click", async () => {
@@ -1340,6 +1769,7 @@ export function mountPractice(root, { getTake = () => null, takeLabel = "The tak
   lookForModels();
 
   vocabReady = true;
+  showVoice();
   loadLine();
   showInputs();
   relayRefresh();
@@ -1347,15 +1777,26 @@ export function mountPractice(root, { getTake = () => null, takeLabel = "The tak
   return {
     /** Notes and breath coming in from outside the page: [{ ms, status, d1, d2 }], ms on this page's performance clock. */
     heard(events) {
-      if (!hostSeen) { hostSeen = true; showInputs(); }
+      if (!hostSeen) { hostSeen = true; showInputs(); showKeys(); onChange?.(summary()); }
       const now = performance.now();
       for (const e of events) if (now - e.ms < 3000) message(e.ms, e.status, e.d1, e.d2, "host");
     },
     /** For tests: the line now, the panel's settings and what an exchange holds. */
-    state: () => ({ line, settings: { ...settings }, running, rounds: session.length, call, reply, firstReply, lastTake, lastCc, heard, exchanges: exchanges.length, feel, lastRound, relay: relayShown, vocab, models: scoreModels.length }),
+    state: () => ({ line, settings: { ...settings }, running, rounds: session.length, call, reply, firstReply, lastTake, lastCc, heard, exchanges: exchanges.length, feel, lastRound, relay: relayShown, vocab, models: scoreModels.length,
+      turn: { phase: $.turn.dataset.phase, text: $.turnText.textContent }, takeWindow: { from: takeFrom, total: takeTotal, bars: windowBars() }, additions: additions().map((a) => a.n) }),
+    /** The session as one MIDI file (the line or the calls, you, the replies), or null before anything was played. */
+    sessionMidi,
+    /** The facts the frame shows (title, bars, tempo, changed, input). */
+    summary: () => summary(),
+    /** Starts the line at bar `n` of an imported take (from 1), as the From bar field does. */
+    takeBarsFrom(n) { moveWindow(Number(n) - 1); },
     /** Looks again for score-line models (after the library changed). */
     lookForModels,
     /** Starts from the take getTake() gives now (after the page chose one), as choosing it in Start from does. */
-    useTake() { settings.source = "take"; $.source.value = "take"; keep(); end(); loadLine(); },
+    useTake({ fromBar = 1 } = {}) { settings.source = "take"; $.source.value = "take"; takeFrom = Math.max(0, fromBar - 1); keep(); end(); loadLine(); },
+    /** Plays or pauses, as the transport does. */
+    toggle,
+    /** Focus the From bar field (to choose other bars of an imported take). */
+    focusBars() { root.querySelector(`#${id("line-set")}`).open = true; ($.fromBarLabel.hidden ? $["bars-hear"] : $.fromBar).focus(); },
   };
 }

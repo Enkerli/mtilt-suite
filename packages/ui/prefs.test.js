@@ -110,6 +110,21 @@ describe("the older theme key (enkerli.theme) is migrated, not dropped", () => {
     expect(migratePrefs()).toBe(false); // once only
   });
 
+  it("?theme=dark in the address wins for the visit, saves nothing, and gives way to a choice", async () => {
+    localStorage.setItem("enkerli.theme", "light");
+    const address = location.href;
+    history.replaceState(null, "", "?theme=dark");
+    vi.resetModules();
+    const fresh = await import("./prefs.js?address");
+    fresh.initPrefs();
+    expect(document.documentElement.dataset.theme).toBe("dark");
+    expect(localStorage.getItem("enkerli.theme")).toBe("light");
+    fresh.setPrefs({ textSize: "large" });
+    expect(document.documentElement.dataset.theme).toBe("dark");
+    fresh.setPrefs({ colorScheme: "light" });
+    expect(document.documentElement.dataset.theme).toBe("light");
+    history.replaceState(null, "", address);
+  });
   it("initTheme applies it, with the other options", () => {
     localStorage.setItem("enkerli.theme", "light");
     localStorage.setItem(PREFS_KEY, JSON.stringify({ textSize: "large" }));

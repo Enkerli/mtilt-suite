@@ -5,8 +5,12 @@ language model.
 
 | Model | Learns from | Goes where |
 |---|---|---|
-| **Open lines** | Public-domain material only: OpenScore Lieder and the Mutopia Project's CC0 pieces | May be shared |
-| **Private lines** | Anything gathered: those two, PDMX, O'Neill's and Nottingham | Stays on your computers |
+| **Open lines** | What `tools/scores/clearances.json` clears: today PDMX's kept scores (credited, CC BY 4.0), OpenScore Lieder and the Mutopia Project's CC0 pieces | May be shared, with its credits |
+| **Private lines** | Anything gathered: those, O'Neill's and Nottingham | Stays on your computers |
+
+Which licences the open model takes is the `accepts` list at the top of `clearances.json`. Today it takes CC BY 4.0
+with a credit, so PDMX is open. Take `"CC-BY-4.0"` out of that list and PDMX trains only the private model, with no
+other change.
 
 Every run lists each piece it learned from, with its licence. Material that doesn't say where it comes from stops the
 training.

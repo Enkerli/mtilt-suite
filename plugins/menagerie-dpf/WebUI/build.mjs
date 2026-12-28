@@ -11,6 +11,7 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
+import { inlineStyles } from "../../../packages/ui/tools/inline-styles.mjs";
 
 const here = import.meta.dirname;
 const monorepo = [process.env.MTILT_SUITE, resolve(here, "../../..")].filter(Boolean).map((p) => resolve(p))
@@ -29,7 +30,6 @@ const bundle = async (entry) => (await build({
 })).outputFiles[0].text;
 const work = await bundle(join(monorepo, "apps/menagerie/work.js"));
 const app = (`window.__MENAGERIE_WORK__ = ${JSON.stringify(work)};\n` + await bundle(join(here, "../page/main.mjs"))).replaceAll("</script", "<\\/script");
-const tokens = readFileSync(join(monorepo, "packages/ui/tokens/tokens.css"), "utf8").replaceAll("</style", "<\\/style");
 
 const prelude = `<script>
 window.addEventListener("error", function (e) {
@@ -45,12 +45,10 @@ let html = readFileSync(join(monorepo, "apps/menagerie/index.html"), "utf8");
 const cut = (re, what) => { if (!re.test(html)) throw new Error(`apps/menagerie/index.html has no ${what}`); html = html.replace(re, ""); };
 html = html.replace(/<script type="importmap">[\s\S]*?<\/script>\s*/, "");   // none yet; harmless if one comes
 cut(/<script type="module" src="\.\/page\.js"><\/script>\s*/, "page.js script");
-cut(/<link rel="icon"[^>]*>\s*/, "icon link");
-if (!html.includes('<link rel="stylesheet" href="../../packages/ui/tokens/tokens.css">')) throw new Error("no tokens.css link");
-html = html.replace('<link rel="stylesheet" href="../../packages/ui/tokens/tokens.css">', () => `<style>\n${tokens}\n</style>`);
-// the bar's icon, inline (no files beside the page here)
-const icon = readFileSync(join(monorepo, "packages/ui/icons/menagerie.svg"));
-html = html.replaceAll('src="../../packages/ui/icons/menagerie.svg"', () => `src="data:image/svg+xml;base64,${icon.toString("base64")}"`);
+html = html.replace(/<link rel="icon"[^>]*>\s*/, "");   // none now: the frame draws the icon inline
+html = inlineStyles(html);
+// the icon: the frame (packages/ui/components/plugin-frame.js) draws it inline; nothing may point at a file
+if (html.includes("packages/ui/icons/")) throw new Error("the page still points at an icon file");
 html = html.replace("<head>", () => "<head>" + prelude);
 html = html.replace("</body>", () => `<script>${app}</script>\n</body>`);
 if (/<script[^>]*type="module"/.test(html)) throw new Error("module script in the page");

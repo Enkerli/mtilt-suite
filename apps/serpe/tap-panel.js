@@ -30,6 +30,8 @@
    tempo and the feel); "Add as new lane" keeps it and adds the tap as one
    more poly lane, at the current tempo. */
 import { captureTaps, tappedTempo } from '@enkerli/upi';
+import { Strip, Toggle } from './suite.jsx';
+import { FeelMarks } from './panels.jsx';
 import { tapNotation, feelKey, loopPhase, foldOnLoop } from './engine/tap-feel.js';
 
 const { useState, useRef, useEffect, createElement: h } = React;
@@ -87,10 +89,9 @@ export function TapPanel({ group, onUse, onAddLane, tapFeel, setTapFeel, inPlugi
   };
 
   const span = times.length > 1 ? times[times.length - 1] - times[0] : 0;
-  const peak = chosen && chosen.ok ? Math.max(1, ...chosen.feelMs.map(Math.abs)) : 1;
 
-  return h('div', { className: 'tap-panel' },
-    h('p', { className: 'note', style: { fontSize: 12, color: 'var(--es-fg-muted)', margin: '0 0 8px' } },
+  return h('div', { className: 'sp-body' },
+    h('p', { className: 'es-note' },
       'Tap one cycle of a rhythm, starting on your 1. Then tap your 1 again to close the loop, and press Done.'),
     h('button', {
       ref: padRef, type: 'button', className: 'tap-pad' + (times.length ? ' live' : ''),
@@ -107,60 +108,46 @@ export function TapPanel({ group, onUse, onAddLane, tapFeel, setTapFeel, inPlugi
       times.length === 0 ? 'Tap here' : `${times.length} tap${times.length === 1 ? '' : 's'}`,
       span > 0 && h('span', { className: 'tap-dots', 'aria-hidden': true },
         times.map((t, i) => h('i', { key: i, style: { left: ((t - times[0]) / span * 100) + '%' } })))),
-    midiAvailable && h('label', { className: 'tap-feel-toggle' },
-      h('input', { type: 'checkbox', checked: !!midiTaps, onChange: (e) => setMidiTaps(e.target.checked) }),
-      ' Tap with MIDI notes',
-      h('span', { className: 'note', style: { display: 'block', fontSize: 11, color: 'var(--es-fg-muted)' } },
+    midiAvailable && h('div', { className: 'sp-body' },
+      h(Toggle, { label: 'Tap with MIDI notes', pressed: !!midiTaps, onChange: setMidiTaps }),
+      h('p', { className: 'es-note' },
         !midiTaps ? 'Any key or pad on your MIDI input counts as a tap.'
-          : midiBlocked ? `${midiInName || 'This input'} is the port Serpe plays to, so its notes are ignored. Choose another input, or turn on "hear the port Serpe plays to" under Timing & output.`
-          : midiInName ? `Listening to ${midiInName} on ${midiInChan ? `channel ${midiInChan}` : 'all channels'}. While this is on, notes don't change Serpe's pitch or advance the pattern.`
+          : midiBlocked ? `${midiInName || 'This input'} is the port Serpe plays to, so its notes are ignored. Choose another input, or turn on "Hear the port Serpe plays to" under Timing and output.`
+          : midiInName ? `Listening to ${midiInName} on ${midiInChan ? `channel ${midiInChan}` : 'all channels'}. While this is on, notes don't change Serpe's pitch or move the pattern on.`
             + (multiChan ? ' Your input sends each note on several channels at once; Serpe counts it once.' : '')
           : 'Choose a MIDI input with the MIDI button at the top first.')),
-    h('div', { className: 'tap-actions' },
+    h('div', { className: 'es-row' },
       h('button', { type: 'button', className: 'es-btn es-small es-primary', disabled: times.length < 3, onClick: finish }, 'Done'),
-      h('button', { type: 'button', className: 'es-btn es-small ghost', disabled: !times.length, onClick: reset }, 'Start over')),
+      h('button', { type: 'button', className: 'es-btn es-small es-quiet', disabled: !times.length, onClick: reset }, 'Start over')),
 
-    result && !result.ok && h('p', { className: 'note tap-msg' }, result.reason),
+    result && !result.ok && h('p', { className: 'es-note' }, result.reason),
 
-    playing && h('p', { className: 'note tap-msg' },
+    playing && h('p', { className: 'es-note' },
       "Serpe is playing, so your taps also land on its loop, counted from Serpe's 1. They show above the pattern."),
 
 
-    chosen && chosen.ok && h('div', { className: 'tap-result' },
-      h('p', { className: 'tap-heard' },
+    chosen && chosen.ok && h('div', { className: 'sp-body tap-result' },
+      h('p', null,
         'Heard ', h('b', { className: 'es-num' }, tapNotation(chosen.steps)),
-        ` · ${chosen.taps} onsets in ${chosen.n} steps · ${chosen.fit.label} fit · cycle ${Math.round(chosen.cycleMs)} ms`),
-      (result.alternatives.length > 0) && h('div', { className: 'upi-chips', role: 'group', 'aria-label': 'Other grids' },
-        h('span', { style: { fontSize: 11, color: 'var(--es-fg-muted)' } }, 'Also heard as:'),
-        [{ n: result.n, fit: result.fit }, ...result.alternatives].map((a) =>
-          h('button', { key: a.n, type: 'button',
-            className: 'upi-chip' + ((altN == null ? result.n : altN) === a.n ? ' on' : ''),
-            'aria-pressed': (altN == null ? result.n : altN) === a.n,
-            onClick: () => setAltN(a.n === result.n ? null : a.n) },
-            h('b', null, a.n), ` steps · ${a.fit.label}`))),
-      h('p', { className: 'es-eyebrow', style: { margin: '10px 0 4px' } }, 'Your feel: early and late against the grid'),
-      h('div', { className: 'pd-lane' }, chosen.onsets.map(({ step, ms }) =>
-        h('div', { key: step, className: 'pd-mark' + (ms < -0.5 ? ' early' : ms > 0.5 ? ' late' : ''),
-          title: `onset at step ${step}: ${ms >= 0 ? '+' : ''}${ms.toFixed(1)} ms`,
-          style: { left: (step / chosen.n * 100) + '%',
-                   transform: `translateX(${Math.max(-14, Math.min(14, ms / peak * 14))}px)` } }))),
-      h('code', { className: 'ls-durs' },
-        chosen.onsets.map(({ ms }) => (ms >= 0 ? '+' : '') + ms.toFixed(0)).join('  ') + ' ms'),
-      h('div', { className: 'tap-actions' },
+        `: ${chosen.taps} onsets in ${chosen.n} steps, a ${chosen.fit.label} fit, ${(chosen.cycleMs / 1000).toFixed(2)} s for one cycle.`),
+      result.alternatives.length > 0 && h(Strip, { label: 'Steps', value: altN ?? result.n, onChange: (n) => setAltN(n === result.n ? null : n),
+        about: 'Other grids your taps also fit',
+        options: [{ n: result.n, fit: result.fit }, ...result.alternatives].slice(0, 5).map((x) => [x.n, `${x.n}, ${x.fit.label}`]) }),
+      h('h3', null, 'Your feel: early and late against the grid'),
+      h(FeelMarks, { marks: chosen.onsets, steps: chosen.n }),
+      h('div', { className: 'es-row' },
         h('button', { type: 'button', className: 'es-btn es-small es-primary', onClick: use,
           title: 'Replace what is on stage with this pattern, at the tempo you tapped' }, 'Use this pattern'),
         onAddLane && h('button', { type: 'button', className: 'es-btn es-small', onClick: addLane,
           title: 'Keep what is on stage and add this as one more lane, at the current tempo' }, 'Add as new lane')),
       ),
 
-    tapFeel && h('label', { className: 'tap-feel-toggle' },
-      h('input', { type: 'checkbox', checked: !!tapFeel.on,
-        onChange: (e) => setTapFeel({ ...tapFeel, on: e.target.checked }) }),
-      ' Play with my feel',
-      h('span', { className: 'note', style: { display: 'block', fontSize: 11, color: 'var(--es-fg-muted)' } },
+    tapFeel && h('div', { className: 'sp-body' },
+      h(Toggle, { label: 'Play with my feel', pressed: !!tapFeel.on, onChange: (on) => setTapFeel({ ...tapFeel, on }) }),
+      h('p', { className: 'es-note' },
         inPlugin
           ? 'The plugin plays the pattern straight for now; your feel plays in the web version.'
-          : 'Replaces the push/pull walk while the tapped pattern is on stage alone. Change the pattern, or add lanes, and it steps aside.')));
+          : 'Replaces the push and pull while the tapped pattern is on stage alone. Change the pattern, or add lanes, and it steps aside.')));
 }
 
 /* ── The tap lane on the stage ─────────────────────────────────────────────
@@ -174,20 +161,19 @@ export function TapLaneView({ loop, loopX, setLoopX, setLoop, onKeep, playhead }
   const f = foldOnLoop(loop.phases, n, loop.cycleMs);
   const keep = () => { onKeep({ upi: tapNotation(f.steps), steps: f.steps }); setLoop(null); };
   const ph = playhead != null && playhead >= 0 ? (playhead % loop.n) * loopX : -1;
-  return h('div', { className: 'viz tap-lane-viz' },
-    h('div', { className: 'poly-lane tap-lane' },
-      h('div', { className: 'poly-lane-head' },
+  return h('section', { className: 'es-card', 'aria-label': 'Your taps' },
+    h('div', { className: 'sp-lane tap-lane' },
+      h('div', { className: 'es-row' },
         h('span', { className: 'tap-rec', 'aria-hidden': true }, '\u25CF'),
-        h('span', { className: 'poly-label' }, 'your taps'),
-        h('span', { className: 'poly-src es-num' }, tapNotation(f.steps)),
-        h('span', { className: 'poly-meta' },
+        h('h2', null, 'Your taps'),
+        h('span', { className: 'es-num sp-muted' }, tapNotation(f.steps)),
+        h('span', { className: 'sp-muted' },
           `${loop.phases.length} tap${loop.phases.length === 1 ? '' : 's'} on Serpe's loop`),
-        loop.n * 2 <= 64 && h('div', { className: 'seg', role: 'group', 'aria-label': 'Tap lane grid' },
-          [1, 2].map((x) => h('button', { key: x, 'aria-pressed': loopX === x, onClick: () => setLoopX(x),
-            title: x === 1 ? 'The loop\u2019s own steps' : 'Twice as fine' }, `${loop.n * x}`))),
+        loop.n * 2 <= 64 && h(Strip, { label: 'Steps', value: loopX, onChange: setLoopX, about: 'The loop\u2019s own steps, or twice as fine',
+          options: [1, 2].map((x) => [x, String(loop.n * x)]) }),
         h('button', { type: 'button', className: 'es-btn es-small es-primary', onClick: keep,
           title: 'Add these taps to the pattern as one more lane' }, 'Keep as lane'),
-        h('button', { type: 'button', className: 'es-btn es-small ghost', onClick: () => setLoop(null) }, 'Clear')),
+        h('button', { type: 'button', className: 'es-btn es-small es-quiet', onClick: () => setLoop(null) }, 'Clear')),
       h('div', { className: 'tap-lane-cells', role: 'img',
         'aria-label': `Your taps on Serpe's loop: ${f.steps.map((x) => (x ? 'x' : '.')).join('')} over ${n} steps` },
         h('div', { className: 'poly-cells' },

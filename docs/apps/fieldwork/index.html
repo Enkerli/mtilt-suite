@@ -1,0 +1,240 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fieldwork · MTILT Suite</title>
+<!-- SPDX-License-Identifier: CC0-1.0 -->
+<link rel="stylesheet" href="../../fonts/fonts.css">
+<link rel="stylesheet" href="tokens.css">
+<link rel="icon" type="image/svg+xml" href="fieldwork.svg">
+<style>
+  /* Fieldwork as a field notebook, in the suite's frame: the study in the middle (hear it, where it was heard, play it,
+     shape it), where it comes from always beside it, the studies here on the other side of a wide screen, and the work
+     on a study in tabs under it. The page's order is the reading order. The parts are the suite's (components.css). */
+  body { margin: 0; background: var(--es-bg); color: var(--es-fg); font-family: var(--es-font-sans); }
+  .fw { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); font-size: 0.875rem; line-height: 1.45; grid-template-areas: "spec" "prov" "more"; }
+  .fw *, .fw-slot * { box-sizing: border-box; }
+  .fw p { margin: 0; }
+  .fw-spec { grid-area: spec; } .fw-prov { grid-area: prov; } .fw-more { grid-area: more; } .fw-cat { grid-area: cat; display: none; }
+  .fw-spec, .fw-more, .fw-part { display: grid; gap: 12px; align-content: start; min-width: 0; }
+  .fw .es-card > header { margin: 0; }
+  @media (min-width: 820px) {
+    .fw { grid-template-columns: minmax(0, 1fr) minmax(15rem, 18rem); align-items: start; grid-template-rows: auto 1fr; grid-template-areas: "spec prov" "more prov"; }
+    /* beside the study it stays in view, stops above the frame's foot, and scrolls inside when it is taller */
+    .fw-prov, .fw-cat { position: sticky; top: 112px; max-height: calc(100vh - 184px); overflow: auto; }
+  }
+  @media (min-width: 1240px) {
+    .fw { grid-template-columns: minmax(12rem, 15rem) minmax(0, 1fr) minmax(15rem, 18rem); grid-template-areas: "cat spec prov" "cat more prov"; }
+    .fw-cat { display: grid; gap: 10px; align-content: start; }
+    .fw-slot .fw-pick { display: none; }
+  }
+  .fw-slot { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; min-width: 0; }
+  .fw-eyebrow { font-size: 0.75rem; color: var(--es-fg-muted); }
+  .fw-name { font-size: clamp(1.3rem, 3vw, 1.75rem); line-height: 1.15; font-weight: 700; margin: 0; overflow-wrap: anywhere; }
+  .es-card h2.fw-name { font-size: clamp(1.3rem, 3vw, 1.75rem); }
+  /* where it was heard: a tick for every note at its pitch, then the same notes as equal buttons in pitch order, each
+     with a bar for how loud it was heard (buttons never overlap, however close the pitches) */
+  .fw-line { position: relative; height: 28px; margin: 0 8px; border-bottom: 2px solid var(--es-border-strong); }
+  .fw-line i { position: absolute; bottom: 0; width: 2px; height: 16px; transform: translateX(-50%); background: var(--es-fg-muted); border-radius: 1px; }
+  .fw-line i.on { height: 26px; width: 4px; background: var(--es-fg); }
+  .fw-axis { display: flex; justify-content: space-between; margin: 0 8px; font: 500 0.75rem var(--es-font-mono); color: var(--es-fg-muted); }
+  .fw-map { display: grid; grid-template-columns: repeat(auto-fill, minmax(52px, 1fr)); gap: 6px; }
+  .fw-note { display: grid; grid-template-rows: auto 6px; gap: 6px; align-content: center; min-height: 48px; padding: 6px 8px; border-radius: var(--es-radius-md); border: 1px solid var(--es-border-strong);
+    background: var(--es-bg-raised); color: var(--es-fg); font: 600 0.8125rem var(--es-font-mono); cursor: pointer; }
+  .fw-note:hover { background: var(--es-bg-sunken); }
+  .fw-note:focus-visible { outline: var(--es-focus-ring); outline-offset: var(--es-focus-offset); }
+  .fw-note i { display: block; height: 6px; border-radius: 3px; background: var(--es-bg-sunken); overflow: hidden; }
+  .fw-note i::after { content: ""; display: block; height: 100%; width: var(--lv); background: var(--es-ink-expr); }
+  .fw-note[aria-pressed="true"] { background: var(--es-fg); color: var(--es-bg-raised); border-color: var(--es-fg); }
+  .fw-note[aria-pressed="true"] i { background: var(--es-fg-2); }
+  .fw-note[aria-pressed="true"] i::after { background: var(--es-bg-raised); }
+  .fw-portrait { margin: 0; display: grid; gap: 6px; }
+  #harmonics { display: block; width: 100%; height: 180px; border-radius: var(--es-radius-md); background: var(--es-bg-sunken); }
+  .controls { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 14rem), 1fr)); gap: 14px 22px; }
+  #meters { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: 4px 18px; }
+  #meters:not(:has(> :not([hidden]))) { display: none; }
+  .fw-prov dl { display: grid; gap: 14px; margin: 0; }
+  .fw-prov dt { font-size: 0.6875rem; letter-spacing: .1em; text-transform: uppercase; font-weight: 600; color: var(--es-fg-muted); margin-bottom: 3px; }
+  .fw-prov dd { margin: 0; overflow-wrap: anywhere; }
+  .fw-prov dl > div:has(> dd:empty) { display: none; }
+  .route { display: inline-flex; gap: 6px; align-items: center; min-height: 26px; padding: 0 10px; border-radius: 999px; border: 1px solid var(--es-border-strong); font-weight: 600; font-size: 0.8125rem; }
+  .route.open::before { content: "●"; } .route.private::before { content: "◐"; }
+  .words { display: grid; gap: 8px; }
+  .words p { background: var(--es-bg-sunken); border-radius: var(--es-radius-md); padding: 10px 12px; }
+  .words b { text-transform: capitalize; }
+  .try { color: var(--es-fg-2); }
+  #explore { border: 0; border-top: 1px solid var(--es-border); margin: 0; padding: 12px 0 0; display: grid; gap: 12px; min-width: 0; }
+  #explore legend { float: left; font-weight: 700; padding: 0; } #explore legend + * { clear: both; }
+  #drop { border: 1px dashed var(--es-border-strong); border-radius: var(--es-radius-lg); padding: 14px 16px; display: grid; gap: 10px; }
+  #drop.over { background: var(--es-bg-sunken); }
+  .fw details { border: 1px solid var(--es-border); border-radius: var(--es-radius-md); padding: 6px 14px; }
+  .fw details[open] { display: grid; gap: 12px; padding-bottom: 14px; }
+  .fw summary { cursor: pointer; font-weight: 600; min-height: 32px; align-content: center; }
+  @media (pointer: coarse) { .fw summary { min-height: 44px; } }
+  .fw h3 { margin: 6px 0 0; font-size: 0.9375rem; }
+  progress { width: 100%; accent-color: var(--es-fg); }
+  .lab-level { display: grid; gap: 4px; min-width: min(100%, 16rem); }
+  kbd { font: 500 0.75rem var(--es-font-mono); border: 1px solid var(--es-border-strong); border-radius: 4px; padding: 0 5px; }
+  #startOver.armed { border-color: var(--es-danger); color: var(--es-danger); }
+  .fw [hidden], .fw-slot [hidden] { display: none !important; }
+  .fw .sr-only, .fw-slot .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+</style>
+</head>
+<body>
+<div id="fieldwork" class="fw">
+  <!-- the studies here, beside the study on a wide screen; the menu in the head does the same on a narrow one -->
+  <nav class="es-card fw-cat" aria-labelledby="h-cat">
+    <h2 id="h-cat">Studies</h2>
+    <ul class="es-list" id="studyList"></ul>
+    <button type="button" class="es-btn" id="newStudy">Bring a sound…</button>
+  </nav>
+
+  <article class="fw-spec" aria-labelledby="studyName">
+    <!-- the study: what it is, and hearing it -->
+    <section class="es-card fw-part" id="deck" aria-labelledby="studyName">
+      <div>
+        <p class="fw-eyebrow" id="summary">No study open yet.</p>
+        <h2 class="fw-name" id="studyName">No study open</h2>
+      </div>
+      <div class="es-row" role="group" aria-label="Hear the study">
+        <div id="transport"></div>
+        <label>Hear <select id="hear"><option value="phrase">A phrase</option><option value="demo">Its articulations</option><option value="clair">As Clair</option></select></label>
+      </div>
+      <p class="es-note" id="hearWords"></p>
+    </section>
+
+    <section class="es-card fw-part" id="heardAt" aria-labelledby="h-map">
+      <header><h2 id="h-map">Where it was heard</h2><span class="es-note" id="heardNotes"></span></header>
+      <div class="fw-line" id="heardLine" aria-hidden="true"></div>
+      <div class="fw-axis" aria-hidden="true"><span id="heardLow"></span><span id="heardHigh"></span></div>
+      <div class="fw-map" id="heardMap" role="group" aria-labelledby="h-map"></div>
+      <figure class="fw-portrait">
+        <canvas id="harmonics" role="img" aria-label="Harmonics and noise of the study"></canvas>
+        <figcaption class="es-note"><span id="portrait"></span> Bars: each harmonic's level in the body of the note (filled) and at the attack (outline). On the right: noise per octave.</figcaption>
+      </figure>
+      <fieldset id="explore" hidden>
+        <legend>Between the notes it heard</legend>
+        <p class="es-note">The shape model is a small neural network that learned how the colour moves with pitch, velocity, time and loudness. Filled bars: what it says for the note below. Outlines: the study's blend of its nearest heard notes.</p>
+        <div class="controls">
+          <label>Note <input id="exNote" type="range" step="0.5"></label>
+          <label>Velocity <input id="exVel" type="range" min="20" max="127" value="90"></label>
+          <label>Time in the note <input id="exTime" type="range" min="0" max="3" step="0.01" value="0.3"></label>
+        </div>
+        <p class="es-note" id="fillIn"></p>
+        <label>Play the colour from the shape model <input type="checkbox" id="useShape" checked></label>
+      </fieldset>
+    </section>
+
+    <section class="es-card fw-part" aria-labelledby="h-play">
+      <header><h2 id="h-play">Play the study</h2><span id="playSet"></span></header>
+      <div id="surface"></div>
+      <div id="meters"></div>
+      <div class="es-row">
+        <label>Slur <input type="checkbox" id="legato"></label>
+        <label id="midiInRow" class="es-field">MIDI in <select id="midiIn"><option value="">All inputs</option></select></label>
+      </div>
+      <p class="es-note">Touch a ribbon, or Tab to it and hold Space; the arrows glide it. Computer keys <kbd>A</kbd> to <kbd>K</kbd> play from C4 (<kbd>W E T Y U</kbd> the sharps, <kbd>Z</kbd>/<kbd>X</kbd> an octave down or up), and so does any MIDI keyboard or wind controller: CC2 breath or CC11 expression swells it, CC1 adds vibrato, CC74 brightness, CC68 slurs. With <b>Slur</b> on, held notes glide into each other without a new attack.</p>
+    </section>
+
+    <section class="es-card fw-part" aria-labelledby="h-shape">
+      <header><h2 id="h-shape">Shape it</h2><span class="es-note">The middle is as it was heard. Backspace, or the control's menu, goes back there.</span></header>
+      <div class="controls" id="controls"></div>
+    </section>
+  </article>
+
+  <!-- where it comes from: it decides where a study may go, so it stays in view -->
+  <aside class="es-card fw-part fw-prov" aria-labelledby="h-prov">
+    <header><h2 id="h-prov">Where it comes from</h2></header>
+    <dl>
+      <div><dt>Route</dt><dd><span class="route" id="sourceRoute">none</span> <span class="es-note" id="sourceRouteWords"></span></dd></div>
+      <div><dt>Recordings</dt><dd><span id="sourceLine"></span><span id="noSource" hidden> <span class="es-note">This study has no source recording here.</span> <button id="noSourceDemo" type="button" class="es-btn es-small">Hear its articulations instead</button></span></dd></div>
+      <div><dt>Listening check</dt><dd id="check"></dd></div>
+      <div><dt>Credits</dt><dd id="credits"></dd></div>
+    </dl>
+  </aside>
+
+  <section class="fw-more" aria-label="Work on the study">
+  <div id="tabs"></div>
+  <section id="panel-heard" class="es-card fw-part">
+    <div class="words" id="words"></div>
+    <div class="es-row stars" id="rateClose" role="group" aria-label="How close the study sounds to its source, 1 to 5 stars"><span class="lbl" aria-hidden="true">How close does it sound to the source?</span></div>
+    <div class="es-row stars" id="rateSound" role="group" aria-label="How much you like the sound itself, 1 to 5 stars"><span class="lbl" aria-hidden="true">How much do you like the sound?</span></div>
+  </section>
+
+  <section id="panel-bring" class="es-card fw-part" hidden>
+    <p>Bring a sound: a sample, a recording, a synth you play. Fieldwork listens, learns a playable study of it (its harmonics, noise, envelope, articulations) and tells you what it heard in words you can use on any synth. What it gathers goes one of two routes: <b>open</b>, public domain only, or <b>private</b>, which stays on this computer.</p>
+    <details id="provenance" open>
+      <summary>Where the sound comes from: set this first (route now <span class="route private" id="declaredRoute">private</span>)</summary>
+      <div class="es-row">
+        <label class="es-field">Licence <select id="licence">
+          <option value="NOASSERTION">Unknown, or not public domain</option>
+          <option value="CC0-1.0">CC0 (dedicated to the public domain)</option>
+          <option value="public-domain">Public domain</option>
+          <option value="PDM-1.0">Public Domain Mark</option>
+        </select></label>
+        <label class="es-field">Source <input id="sourceName" type="text" placeholder="who made or published it"></label>
+        <label class="es-field">Page <input id="sourceUrl" type="url" placeholder="https://… where the licence is stated"></label>
+        <label class="es-field">Instrument <input id="instrument" type="text" placeholder="flute, voice, a synth…"></label>
+      </div>
+      <p class="es-note">Open needs all of it: a public-domain licence, a source, and a page or note that shows the licence. Otherwise the sound stays private, which is fine for learning your own model. A study keeps the route of its sources; nothing private becomes open.</p>
+    </details>
+    <div id="drop">
+      <p>Drop audio files here (WAV, AIFF, MP3, FLAC… one note each or a phrase), or choose them:</p>
+      <div class="es-row">
+        <label class="es-btn es-primary es-file" id="filesLabel">Choose audio files…<input id="files" type="file" accept="audio/*" multiple></label>
+        <button id="chooseSound" class="es-btn es-primary" hidden>Choose a sound…</button>
+        <button id="sample" class="es-btn">Open the sample study (a solo violin)</button>
+        <button id="startOver" class="es-btn">Start over</button>
+      </div>
+      <p class="es-note">A note name and dynamic in a file name (<code>Flute_C4_ff.wav</code>) are read as the note and its loudness.</p>
+    </div>
+
+    <details id="probeBox">
+      <summary>Or probe a synth (MIDI out, audio in)</summary>
+      <p class="es-note">Fieldwork plays a set of notes (low to high, soft to loud, staccato, a slurred line, a swell) to a synth through a MIDI output, and records what comes back on an audio input. On a Mac, an IAC bus to your host and a loopback audio device (or the interface's own input) work. Use Brave, which has WebMIDI.</p>
+      <div class="es-row">
+        <button id="midiAsk" class="es-btn">Find MIDI and audio devices</button>
+        <label class="es-field">MIDI out <select id="midiOut" disabled></select></label>
+        <label class="es-field">Audio in <select id="audioIn" disabled></select></label>
+      </div>
+      <div class="es-row">
+        <button id="inputCheck" class="es-btn" disabled>Check the input with one note</button>
+        <div class="lab-level"><div id="inputLevel"></div><span id="inputLevelText" class="es-note">Not checked yet.</span></div>
+      </div>
+      <div class="es-row">
+        <label class="es-field">Range <select id="probeRange">
+          <option value="36,84,12">C2 to C6, every octave</option>
+          <option value="48,72,6">C3 to C5, every tritone</option>
+          <option value="60,60,12">C4 only</option>
+        </select></label>
+        <button id="probe" class="es-btn es-primary" disabled>Probe it</button>
+      </div>
+    </details>
+    <p id="status" class="es-note"></p>
+  </section>
+
+  <section id="panel-keep" class="es-card fw-part" hidden>
+    <p>Route: <span class="route" id="route">none</span> <span id="routeWhy" class="es-note"></span></p>
+    <p class="es-note" id="travels"></p>
+    <div class="es-row">
+      <button id="saveStudy" class="es-btn es-primary">Export the study</button>
+      <button id="saveEntries" class="es-btn">Export catalogue entries</button>
+      <button id="saveProbe" class="es-btn" hidden>Export the probe recording</button>
+      <button id="keepLibrary" class="es-btn" hidden>Keep the study in the suite library</button>
+    </div>
+    <p class="es-note">On a computer, <code>fieldwork gather folder</code> adds exported probes and sounds to the catalogues in <code>~/Music/MTILT/Fieldwork</code>; the command line's <code>export</code> writes the training sets.</p>
+  </section>
+
+  </section>
+
+  <!-- the frame's chooser: which study is open (moved into the frame's head slot) -->
+  <div id="studySlot">
+    <label class="es-field fw-pick">Study <select id="studyPick" class="es-control"></select></label>
+    <button id="openStudyBtn" class="es-btn">Open…</button>
+    <input id="studyFile" type="file" accept=".json,application/json" aria-label="Open a study file" hidden>
+  </div>
+</div>
+<script type="module" src="app.js"></script>
+</body>
+</html>

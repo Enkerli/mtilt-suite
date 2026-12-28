@@ -7,86 +7,99 @@
 <!--
   The Take Player's page, built into one file by WebUI/build.mjs. The library section is the excerpts lab
   page's (docs/excerpts/lab.html), with the same element ids, because lab-library.mjs drives both: keep them in
-  step. What differs: no folder pickers (the shell reads the folders, page/main.mjs), a Look again button,
+  step. What differs: it stands in the suite's frame and wears its controls (page/look.mjs), no folder pickers (the shell reads the folders, page/main.mjs), a Look again button,
   and where the shell looked. The player's styles and script are inserted at the markers.
 -->
 <!-- player css -->
+<link rel="stylesheet" href="../../../packages/ui/fonts.css">
+<link rel="stylesheet" href="../../../packages/ui/tokens/tokens.css">
 <style>
-.lab { max-width: 980px; margin: 0 auto; padding: 20px 16px 0; }
-.lab h1 { font-family: var(--sans); font-size: 26px; margin: 8px 0 4px; }
-.lab p { color: var(--ink2); margin: 0 0 12px; }
-.lab-files { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; }
-.lab-files label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--ink2); background: var(--raised); border: 1px solid var(--border); border-radius: 10px; padding: 10px; }
-.lab-files b { color: var(--ink); }
-.lab input[type=file] { font-size: 12px; color: var(--muted); max-width: 100%; }
-.lab h2 { font-family: var(--sans); font-size: 19px; margin: 18px 0 4px; }
-.lab-lib { background: var(--raised); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; margin: 14px 0; }
-.lab-lib .row { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin: 8px 0; }
-.lab button { font: 600 14px var(--sans); border-radius: 999px; padding: 8px 16px; border: 1px solid var(--border-strong); background: var(--bg); color: var(--ink); cursor: pointer; min-height: 40px; }
-.lab button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
-.lab input[type=search] { font: inherit; min-height: 36px; padding: 4px 10px; border-radius: 8px; border: 1px solid var(--border-strong); background: var(--bg); color: var(--ink); min-width: 220px; }
-.lab-takes { list-style: none; margin: 6px 0 0; padding: 0; max-height: 320px; overflow: auto; border-top: 1px solid var(--border); }
-.lab-takes li { border-bottom: 1px solid var(--border); }
-.lab-takes button { all: unset; box-sizing: border-box; display: block; width: 100%; padding: 8px 6px; cursor: pointer; border-radius: 6px; }
-.lab-takes button:hover, .lab-takes button[aria-current="true"] { background: var(--sunken); }
-.lab-takes b { display: block; color: var(--ink); font-weight: 600; }
-.lab-takes span { color: var(--muted); font-size: 13px; }
-.lab-hint { font-size: 13px; color: var(--muted); }
-.lab-hint code { font-family: var(--mono); font-size: 12px; }
-.lab-takes .lab-stars { color: var(--accent); letter-spacing: 1px; }
-.lab-takes .lab-tagline { display: block; }
-.lab select { font: inherit; min-height: 36px; padding: 4px 8px; border-radius: 8px; border: 1px solid var(--border-strong); background: var(--bg); color: var(--ink); }
+/* The player's own names for its colours and fonts (docs/excerpts/player.css), pointed at the suite's tokens: the
+   page and the player's lanes follow light, dark and Display and play. Its downloads keep the player's own look. */
+:root:root {
+  --bg: var(--es-bg); --raised: var(--es-bg-raised); --sunken: var(--es-bg-sunken); --ink: var(--es-fg); --ink2: var(--es-fg-2); --muted: var(--es-fg-muted);
+  --border: var(--es-border); --border-strong: var(--es-border-strong); --accent: var(--es-accent); --accent-fg: var(--es-accent-fg);
+  --sans: var(--es-font-sans); --body: var(--es-font-sans); --mono: var(--es-font-mono); --radius: var(--es-radius-md);
+  --vp-note: var(--es-ink-expr); --vp-note2: var(--es-ink-slide); --vp-cc: var(--es-ink-bend); --vp-wave: var(--es-fg-muted); --vp-wave-in: var(--es-ink-slide);
+  --vp-grid: var(--es-border-soft); --vp-plot: var(--es-bg-raised); --vp-cc-bg: var(--es-bg-sunken); --vp-cell: var(--es-border-soft);
+  --vp-breath: var(--es-ink-breath); --vp-expr: var(--es-ink-expr); --vp-pressure: var(--es-ink-pressure); --vp-slide: var(--es-ink-slide);
+}
+body { font-size: 0.875rem; }
+/* The player's buttons as the suite's; Play itself is in the head. */
+.mtf .vp-play { display: none; }
+.mtf .vp :where(button:not([class*="es-"], .vp-grip)) { font: 600 0.875rem var(--es-font-sans); min-height: var(--es-ctl-h); padding: 0 12px; }
+.mtf .vp-seek-slider { flex: 1 1 240px; }
+.mtf .vp-bpm-slider { flex: 0 1 240px; }
+.mtf .vp-title { font-size: 1.25rem; }
+
+.lab { font-size: 0.875rem; line-height: 1.5; }
+.lab :where(p, h1, h2, h3) { margin: 0; }
+.lab h1 { font-size: 1.25rem; }
+.lab-lib, .mg, .tp-take, .lab-cur { display: grid; gap: 10px; align-content: start; }
+.lab-stack { display: grid; gap: 10px; }
+.lab-takes, .mg-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; max-height: 360px; overflow: auto; }
+.lab-takes :where(button) { box-sizing: border-box; width: 100%; min-height: 48px; padding: 8px 12px; text-align: left; font: inherit; line-height: 1.4; color: inherit; background: var(--es-bg-raised);
+  border: 1px solid var(--es-border); border-radius: var(--es-radius-md); cursor: pointer; }
+.lab-takes :where(button):hover { background: var(--es-bg-sunken); }
+.lab-takes :where(button[aria-current="true"]) { border-color: var(--es-accent); box-shadow: inset 4px 0 0 var(--es-accent); }
+.lab-takes :where(button):focus-visible { outline-offset: -3px; }
+.lab-takes b, .mg-list b { display: block; font-weight: 600; overflow-wrap: anywhere; }
+.lab-takes span, .mg-list span { color: var(--es-fg-muted); font-size: 0.8125rem; }
+.lab-takes .lab-tagline, .mg-list .lab-tagline { display: block; }
+.lab .lab-stars { color: var(--es-fg); letter-spacing: 1px; }
 .lab-filter { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-.lab .lab-chip { min-height: 32px; padding: 4px 12px; font-size: 13px; font-weight: 500; }
-.lab .lab-chip[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
-.lab-cur { border-top: 1px solid var(--border); margin-top: 10px; padding-top: 8px; }
-.lab-cur h3 { font: 600 15px var(--sans); margin: 4px 0 6px; color: var(--ink); }
+/* a tag to show only some takes by (lab-library.mjs makes them) */
+.lab-filter .lab-chip { min-height: 32px; padding: 0 12px; border: 1px solid var(--es-border-strong); border-radius: 999px; background: var(--es-bg-raised); color: var(--es-fg); font: 500 0.8125rem var(--es-font-sans); cursor: pointer; }
+.lab-filter .lab-chip[aria-pressed="true"] { background: var(--es-fg); border-color: var(--es-fg); color: var(--es-bg); }
 .lab-stars-pick { display: inline-flex; gap: 2px; border: 0; margin: 0; padding: 0; }
 .lab-stars-pick legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-.lab-stars-pick input { position: absolute; opacity: 0; width: 1px; height: 1px; }
-.lab-stars-pick label { font-size: 26px; line-height: 1; padding: 4px; cursor: pointer; color: var(--border-strong); border-radius: 6px; }
-.lab-stars-pick label.lit { color: var(--accent); }
-.lab-stars-pick input:focus-visible + label { outline: 2px solid var(--accent); outline-offset: 1px; }
+.lab-stars-pick :where(input) { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.lab-stars-pick label { display: grid; place-items: center; min-width: 36px; min-height: 36px; font-size: 1.5rem; line-height: 1; cursor: pointer; color: var(--es-border-strong); border-radius: var(--es-radius-sm); }
+.lab-stars-pick label.lit { color: var(--es-fg); }
+.lab-stars-pick :where(input:focus-visible) + label { outline: var(--es-focus-ring); outline-offset: 1px; }
 .lab-tags-now { list-style: none; display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; }
-.lab-tags-now li { display: inline-flex; align-items: center; gap: 2px; background: var(--sunken); border-radius: 999px; padding: 2px 4px 2px 10px; font-size: 13px; }
-.lab .lab-tags-now button { min-height: 28px; padding: 0 8px; border: 0; background: transparent; font-size: 15px; }
-.lab [hidden] { display: none !important; }
-.lab :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.mg { border-top: 1px solid var(--border); margin-top: 10px; padding-top: 8px; }
-.mg h2 { margin-top: 4px; }
-.mg-list { list-style: none; margin: 6px 0; padding: 0; max-height: 360px; overflow: auto; border-top: 1px solid var(--border); }
-.mg-list li { display: flex; gap: 10px; align-items: flex-start; border-bottom: 1px solid var(--border); padding: 6px 4px; }
-.mg-list input[type=checkbox] { width: 20px; height: 20px; margin: 2px 0 0; flex: none; accent-color: var(--accent); }
-.mg-list label { flex: 1; min-width: 0; cursor: pointer; }
-.mg-list b { display: block; color: var(--ink); font-weight: 600; }
-.mg-list span { color: var(--muted); font-size: 13px; }
-.mg-list .lab-stars { color: var(--accent); }
-.mg-list .lab-tagline { display: block; }
-.mg input[type=text] { font: inherit; min-height: 36px; padding: 4px 10px; border-radius: 8px; border: 1px solid var(--border-strong); background: var(--bg); color: var(--ink); }
-.lab button:disabled { opacity: 0.5; cursor: default; }
-.mg-confirm { border: 2px solid var(--accent); border-radius: 10px; padding: 8px 12px; margin: 8px 0; }
-.mg-confirm p { color: var(--ink); margin: 0 0 4px; }
-.lab button.mg-danger { background: var(--ink); border-color: var(--ink); color: var(--bg); }
-body { margin: 0; }
-.lab { padding-top: 8px; }
-.lab h1 { margin-top: 0; }
+.lab-tags-now li { display: inline-flex; align-items: center; gap: 2px; border: 1px solid var(--es-border); border-radius: 999px; padding: 0 2px 0 12px; font-size: 0.8125rem; }
+.lab-tags-now :where(button) { min-width: 28px; min-height: 28px; padding: 0; border: 0; background: transparent; color: inherit; font: inherit; font-size: 1rem; cursor: pointer; border-radius: 999px; }
+.lab [hidden], .tp [hidden] { display: none !important; }
+.mg-list li { display: flex; gap: 10px; align-items: center; border: 1px solid var(--es-border); border-radius: var(--es-radius-md); padding: 0 12px; min-height: 48px; }
+.mg-list li:has(:checked) { border-color: var(--es-fg); }
+.mg-list :where(input) { width: 20px; height: 20px; margin: 0; flex: none; }
+.mg-list label { flex: 1; min-width: 0; padding: 8px 0; cursor: pointer; }
+.mg-confirm { border: 2px solid var(--es-danger); border-radius: var(--es-radius-md); padding: 12px 14px; display: grid; gap: 10px; }
+.mg-danger { background: var(--es-danger); border-color: var(--es-danger); color: var(--es-bg-raised); }
 #where { word-break: break-all; }
-/* The library beside the player on a wide window, above it on a narrow one; out of the way once a take plays
-   (Hide the takes / Show the takes). */
-.tp { display: grid; grid-template-columns: 1fr; align-items: start; }
-.tp-lib { max-width: none; margin: 0; }
-.tp-main { min-width: 0; }
-.tp-bar { max-width: none; padding: 8px 16px 0; margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
-.tp-host { display: inline-flex; align-items: center; gap: 6px; }
+@media (pointer: coarse) {
+  .mtf .vp :where(button:not([class*="es-"], .vp-grip)), .lab-filter .lab-chip, .lab-stars-pick label, .lab-tags-now :where(button) { min-height: 44px; min-width: 44px; }
+}
+/* The takes beside the player on a wide window, each side scrolling on its own; above it on a narrow one, and out
+   of the way once a take plays (Hide the takes, Show the takes). */
+.tp { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: 14px; }
+.tp-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .tp-take { max-width: 980px; margin: 0 auto; padding: 0 16px 24px; }
-.tp-take .lab-cur { border-top: 0; }
 body.tp-lib-off .tp-lib { display: none; }
 @media (min-width: 1100px) {
-  .tp { grid-template-columns: minmax(300px, 360px) minmax(0, 1fr); }
-  .tp-lib { position: sticky; top: 0; max-height: 100vh; overflow: auto; border-right: 1px solid var(--border); padding: 12px 14px; box-sizing: border-box; }
-  .tp-lib .lab-lib { border: 0; background: none; padding: 0; margin: 0; }
-  .tp-lib .lab-takes { max-height: none; }
+  .mtf { height: 100vh; }
+  .mtf .mtf-body { max-width: none; padding: 0; flex: 1 1 0; min-height: 0; overflow: clip; }
+  .tp { grid-template-columns: minmax(300px, 380px) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); gap: 0; height: 100%; align-items: stretch; }
+  .tp-lib, .tp-main { position: relative; overflow: auto; min-height: 0; padding: 14px 16px; }
+  .tp-lib { border-right: 1px solid var(--es-border); }
+  .tp-lib .lab-takes, .tp-lib .mg-list { max-height: none; }
   body.tp-lib-off .tp { grid-template-columns: minmax(0, 1fr); }
+}
+.lab-find, .lab-found { display: grid; gap: 10px; align-content: start; min-width: 0; }
+/* Before a take is open there is nothing to put beside the takes, so they have the whole frame: what finds them on
+   one card, the takes on the other, as many across as fit. */
+.lab-none { display: none; }
+.tp:has(#player:empty) .lab-found:has(#lib-list[hidden]):has(#mg[hidden]):has(#takes-need[hidden]) .lab-none { display: block; }
+body:has(#player:empty) #tp-toggle { display: none; }
+@media (min-width: 760px) {
+  .tp:has(#player:empty) { display: flex; flex-direction: column; gap: 14px; align-items: stretch; }
+  .tp:has(#player:empty) .tp-main { order: -1; overflow: visible; flex: none; padding-bottom: 0; }
+  .tp:has(#player:empty) .tp-main:has(#tp-bar[hidden]) { display: none; }
+  .tp:has(#player:empty) .tp-lib { flex: 1 1 0; border: 0; }
+  .tp:has(#player:empty) .lab-lib { grid-template-columns: minmax(280px, 380px) minmax(0, 1fr); gap: 14px; align-items: start; }
+  .tp:has(#player:empty) :is(.lab-find, .lab-found) { padding: 16px; background: var(--es-bg-raised); border: 1px solid var(--es-border); border-radius: var(--es-radius-lg); }
+  .tp:has(#player:empty) :is(.lab-takes, .mg-list) { max-height: none; grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr)); }
 }
 </style>
 </head>
@@ -94,136 +107,140 @@ body.tp-lib-off .tp-lib { display: none; }
 <div class="tp" id="tp">
 <aside class="tp-lib lab" id="tp-lib" aria-label="Takes">
   <section class="lab-lib" aria-labelledby="lib-h">
+    <div class="lab-find">
     <h1 id="lib-h">Takes</h1>
     <p>Every take the suite's pieces kept, from the suite library and the takes folders on this computer. Choose one to play it with its lanes; rate it, tag it, and share it as a .zip or as one HTML file anyone can open.</p>
-    <p class="lab-hint" id="where"></p>
-    <div class="row">
-      <button type="button" class="primary" id="look-again">Look again</button>
-      <button type="button" id="lib-open" hidden>Open the library folder…</button>
+    <p class="es-note" id="where"></p>
+    <div class="es-row">
+      <button type="button" class="es-btn es-primary" id="look-again">Look again</button>
+      <button type="button" class="es-btn" id="lib-open" hidden>Open the library folder…</button>
       <input id="lib-input" type="file" webkitdirectory multiple hidden>
-      <button type="button" id="zip-open">Open a shared take (.zip)…</button>
-      <button type="button" id="midi-open" title="A MIDI file or a sound, each a take of its own, or a zip of takes: brought into the library">Open files…</button>
-      <button type="button" id="mg-open" aria-controls="mg" aria-expanded="false">Manage the library…</button>
+      <button type="button" class="es-btn" id="zip-open">Open a shared take (.zip)…</button>
+      <button type="button" class="es-btn" id="midi-open" title="A MIDI file or a sound, each a take of its own, or a zip of takes: brought into the library">Open files…</button>
+      <button type="button" class="es-btn" id="mg-open" aria-controls="mg" aria-expanded="false">Manage the library…</button>
       <input id="zip-input" type="file" accept=".zip,application/zip" multiple hidden>
-      <label class="lab-hint" id="lib-search-wrap" hidden>Find <input id="lib-q" type="search" placeholder="Sound, chords, date…" aria-describedby="lib-status"></label>
+      <label class="es-field" id="lib-search-wrap" hidden>Find <input id="lib-q" class="es-control" type="search" placeholder="Sound, chords, date…" aria-describedby="lib-status"></label>
     </div>
-    <p class="lab-hint" id="tp-practise">To play along with a take, or trade phrases with a partner over it, open Practise, the suite's practice partner: it lists these takes too.</p>
-    <div class="row" id="lib-filters" hidden>
-      <label class="lab-hint">Rated at least <select id="lib-min">
+    <p class="es-note" id="tp-practice">To play along with a take, or trade phrases with a partner over it, open Practice, the suite's practice partner: it lists these takes too.</p>
+    <div class="es-row" id="lib-filters" hidden>
+      <label class="es-field">Rated at least <select class="es-control" id="lib-min">
         <option value="0">any rating</option><option value="1">1 star</option><option value="2">2 stars</option>
         <option value="3">3 stars</option><option value="4">4 stars</option><option value="5">5 stars</option></select></label>
-      <label class="lab-hint">Order <select id="lib-sort"><option value="newest">newest first</option><option value="rating">best rated first</option></select></label>
+      <label class="es-field">Order <select class="es-control" id="lib-sort"><option value="newest">newest first</option><option value="rating">best rated first</option></select></label>
       <div class="lab-filter" id="lib-tags" role="group" aria-label="Show only the takes tagged" hidden></div>
     </div>
-    <p class="lab-hint" id="lib-status" role="status"></p>
+    </div>
+    <div class="lab-found">
+    <p class="es-note" id="lib-status" role="status"></p>
+    <p class="es-note lab-none">Your takes show here, one card each, to play, rate and share. Keep one in any of the suite's pieces, or open a file or a shared take.</p>
     <ul class="lab-takes" id="lib-list" aria-label="Takes in the library" hidden></ul>
     <!-- Manage the library (page/manage.mjs, LIBRARY_SPEC §11): every item, many at once, and the trash. -->
     <section class="mg" id="mg" aria-labelledby="mg-h" hidden>
       <h2 id="mg-h" tabindex="-1">Manage the library</h2>
-      <p class="lab-hint">Everything the suite keeps, not only takes. Choose items, then tag, rate, rename or move them to the trash. Nothing in an item is rewritten: each change is kept beside it, and reaches your other devices with the library.</p>
-      <div class="row" role="group" aria-label="Show">
-        <button type="button" class="lab-chip" id="mg-shelf-lib" aria-pressed="true">The library</button>
-        <button type="button" class="lab-chip" id="mg-shelf-trash" aria-pressed="false">The trash</button>
-        <button type="button" id="mg-close">Back to the takes</button>
+      <p class="es-note">Everything the suite keeps, not only takes. Choose items, then tag, rate, rename or move them to the trash. Nothing in an item is rewritten: each change is kept beside it, and reaches your other devices with the library.</p>
+      <div class="es-row">
+        <div id="mg-shelf"></div>
+        <button type="button" class="es-btn" id="mg-close">Back to the takes</button>
       </div>
-      <div class="row">
-        <label class="lab-hint">Find <input id="mg-q" type="search" placeholder="Name, tag, piece, date…" aria-describedby="mg-status"></label>
-        <label class="lab-hint">Kind <select id="mg-kind"><option value="">every kind</option></select></label>
+      <div class="es-row">
+        <label class="es-field">Find <input id="mg-q" class="es-control" type="search" placeholder="Name, tag, piece, date…" aria-describedby="mg-status"></label>
+        <label class="es-field">Kind <select class="es-control" id="mg-kind"><option value="">every kind</option></select></label>
       </div>
-      <div class="row">
-        <button type="button" class="lab-chip" id="mg-all">Choose all shown</button>
-        <span class="lab-hint" id="mg-count" aria-live="polite"></span>
+      <div class="es-row">
+        <button type="button" class="es-btn" id="mg-all">Choose all shown</button>
+        <span class="es-note es-num" id="mg-count"></span>
       </div>
       <ul class="mg-list" id="mg-list" aria-label="Items" hidden></ul>
-      <div id="mg-edit">
-        <div class="row">
-          <label class="lab-hint">Tags <input id="mg-tags" type="search" placeholder="warm, bridge idea…"></label>
-          <button type="button" id="mg-tag-add" data-needs="any">Add to chosen</button>
-          <button type="button" id="mg-tag-remove" data-needs="any">Take off chosen</button>
+      <div id="mg-edit" class="lab-stack">
+        <div class="es-row">
+          <label class="es-field">Tags <input id="mg-tags" class="es-control" type="search" placeholder="warm, bridge idea…"></label>
+          <button type="button" class="es-btn" id="mg-tag-add" data-needs="any">Add to chosen</button>
+          <button type="button" class="es-btn" id="mg-tag-remove" data-needs="any">Take off chosen</button>
         </div>
-        <div class="row">
-          <label class="lab-hint">Rating <select id="mg-rating">
+        <div class="es-row">
+          <label class="es-field">Rating <select class="es-control" id="mg-rating">
             <option value="0">none</option><option value="1">1 star</option><option value="2">2 stars</option>
             <option value="3">3 stars</option><option value="4">4 stars</option><option value="5">5 stars</option></select></label>
-          <button type="button" id="mg-rate" data-needs="any">Rate chosen</button>
+          <button type="button" class="es-btn" id="mg-rate" data-needs="any">Rate chosen</button>
         </div>
-        <div class="row">
-          <label class="lab-hint">New name <input id="mg-title" type="text"></label>
-          <button type="button" id="mg-rename" data-needs="one">Rename</button>
+        <div class="es-row">
+          <label class="es-field">New name <input id="mg-title" class="es-control" type="text"></label>
+          <button type="button" class="es-btn" id="mg-rename" data-needs="one">Rename</button>
         </div>
-        <div class="row">
-          <button type="button" id="mg-trash" data-needs="any">Move chosen to the trash</button>
-          <span class="lab-hint">Still whole there, and you can put it back.</span>
+        <div class="es-row">
+          <button type="button" class="es-btn" id="mg-trash" data-needs="any">Move chosen to the trash</button>
+          <span class="es-note">Still whole there, and you can put it back.</span>
         </div>
       </div>
-      <div id="mg-trash-acts" hidden>
-        <div class="row">
-          <button type="button" id="mg-restore" data-needs="any">Put chosen back</button>
-          <button type="button" id="mg-empty">Empty the trash…</button>
-          <span class="lab-hint">With nothing chosen, empties all of it.</span>
+      <div id="mg-trash-acts" class="lab-stack" hidden>
+        <div class="es-row">
+          <button type="button" class="es-btn" id="mg-restore" data-needs="any">Put chosen back</button>
+          <button type="button" class="es-btn" id="mg-empty">Empty the trash…</button>
+          <span class="es-note">With nothing chosen, empties all of it.</span>
         </div>
         <div class="mg-confirm" id="mg-confirm" role="group" aria-labelledby="mg-confirm-q" hidden>
           <p id="mg-confirm-q"></p>
-          <div class="row">
-            <button type="button" id="mg-keep">Keep them</button>
-            <button type="button" class="mg-danger" id="mg-remove">Remove for good</button>
+          <div class="es-row">
+            <button type="button" class="es-btn" id="mg-keep">Keep them</button>
+            <button type="button" class="es-btn mg-danger" id="mg-remove">Remove for good</button>
           </div>
         </div>
       </div>
-      <p class="lab-hint" id="mg-status" role="status"></p>
+      <p class="es-note" id="mg-status" role="status"></p>
     </section>
-    <div id="takes-need" class="row" hidden>
-      <p class="lab-hint" id="takes-why"></p>
-      <button type="button" id="takes-open">Open the takes folder…</button>
-      <button type="button" id="takes-reopen" hidden>Use the takes folder from last time</button>
+    <div id="takes-need" class="es-row" hidden>
+      <p class="es-note" id="takes-why"></p>
+      <button type="button" class="es-btn" id="takes-open">Open the takes folder…</button>
+      <button type="button" class="es-btn" id="takes-reopen" hidden>Use the takes folder from last time</button>
       <input id="takes-input" type="file" webkitdirectory multiple hidden>
+    </div>
     </div>
   </section>
 </aside>
 <div class="tp-main">
   <div class="tp-bar lab" id="tp-bar" hidden>
-    <button type="button" id="tp-toggle" aria-controls="tp-lib" aria-expanded="true">Hide the takes</button>
-    <label class="lab-hint tp-host"><input type="checkbox" id="host-on" aria-describedby="host-out"> Play through the host (its mixer, its MIDI, its clock)</label>
-    <label class="lab-hint tp-host"><input type="checkbox" id="host-tempo" aria-describedby="host-out"> Follow the host's tempo</label>
-    <span class="lab-hint" id="host-out" role="status"></span>
+    <button type="button" class="es-btn" id="tp-toggle" aria-controls="tp-lib" aria-expanded="true">Hide the takes</button>
+    <label><input type="checkbox" id="host-on"> Play through the host (its mixer, its MIDI, its clock)</label>
+    <label><input type="checkbox" id="host-tempo"> Follow the host's tempo</label>
   </div>
-  <main class="vp" id="player" aria-live="polite"></main>
+  <section class="vp" id="player" aria-label="The take" tabindex="-1"></section>
   <section class="tp-take lab" id="tp-take" aria-label="This take" hidden>
-    <section class="lab-cur" id="cur" aria-labelledby="cur-h" hidden>
+    <section class="lab-cur es-card" id="cur" aria-labelledby="cur-h" hidden>
       <h3 id="cur-h">Rate and tag this take</h3>
-      <div class="row">
+      <div class="es-row">
         <fieldset class="lab-stars-pick" id="cur-stars"><legend>Rating</legend></fieldset>
-        <button type="button" class="lab-chip" id="cur-clear">No rating</button>
+        <button type="button" class="es-btn" id="cur-clear">No rating</button>
       </div>
-      <div class="row">
-        <label class="lab-hint">Add tags <input id="cur-tag" type="search" placeholder="warm, bridge idea…" aria-describedby="cur-where"></label>
+      <div class="es-row">
+        <label class="es-field">Add tags <input id="cur-tag" class="es-control" type="search" placeholder="warm, bridge idea…" aria-describedby="cur-where"></label>
         <ul class="lab-tags-now" id="cur-tags" aria-label="Its tags"></ul>
       </div>
-      <p class="lab-hint" id="cur-where"></p>
-      <div class="row" role="group" aria-label="Words for this take">
-        <label class="lab-hint">A word for it <input id="cur-word" list="cur-word-list" placeholder="cheesy, sombre, muddy…" autocomplete="off" spellcheck="false"></label>
+      <p class="es-note" id="cur-where"></p>
+      <div class="es-row" role="group" aria-label="Words for this take">
+        <label class="es-field">A word for it <input id="cur-word" class="es-control" type="text" list="cur-word-list" placeholder="cheesy, sombre, muddy…" autocomplete="off" spellcheck="false"></label>
         <datalist id="cur-word-list"></datalist>
-        <button type="button" class="lab-chip" id="cur-is">It is</button>
-        <button type="button" class="lab-chip" id="cur-isnt">It isn't</button>
+        <button type="button" class="es-btn" id="cur-is">It is</button>
+        <button type="button" class="es-btn" id="cur-isnt">It isn't</button>
       </div>
-      <div class="row" role="group" aria-label="Compare with another">
-        <label class="lab-hint">Compare with <select id="cur-other"></select></label>
-        <button type="button" class="lab-chip" id="cur-more">This one is more so</button>
-        <button type="button" class="lab-chip" id="cur-less">That one is more so</button>
-        <button type="button" class="lab-chip" id="cur-same">About the same</button>
+      <div class="es-row" role="group" aria-label="Compare with another">
+        <label class="es-field">Compare with <select class="es-control" id="cur-other"></select></label>
+        <button type="button" class="es-btn" id="cur-more">This one is more so</button>
+        <button type="button" class="es-btn" id="cur-less">That one is more so</button>
+        <button type="button" class="es-btn" id="cur-same">About the same</button>
       </div>
-      <div class="row">
-        <label class="lab-hint">Heard <input id="cur-setting" placeholder="on its own, under the sax soli…" autocomplete="off"></label>
+      <div class="es-row">
+        <label class="es-field">Heard <input id="cur-setting" class="es-control" type="text" placeholder="on its own, under the sax soli…" autocomplete="off"></label>
       </div>
-      <p class="lab-hint" id="cur-said" role="status"></p>
+      <p class="es-note" id="cur-said" role="status"></p>
     </section>
-    <div class="row" id="share-row" hidden>
-      <button type="button" id="share-zip">Share this take as .zip</button>
-      <span class="lab-hint" id="share-out" role="status"></span>
+    <div class="es-row" id="share-row" hidden>
+      <button type="button" class="es-btn" id="share-zip">Share this take as .zip</button>
+      <span class="es-note" id="share-out" role="status"></span>
     </div>
-    <div class="row" id="add-row">
-      <button type="button" id="add-sound">Add a sound…</button>
-      <span class="lab-hint" id="add-out" role="status">A render of this take from your DAW, say: it plays as a lane beside the others, with its spectrogram.</span>
+    <div class="es-row" id="add-row">
+      <button type="button" class="es-btn" id="add-sound">Add a sound…</button>
+      <span class="es-note">A render of this take from your DAW, say: it plays as a lane beside the others, with its spectrogram.</span>
+      <span id="add-out"></span>
     </div>
   </section>
 </div>

@@ -71,6 +71,7 @@ import {
 import { createSMF } from "@enkerli/midi";
 import { serializeModel as serializeStyleModel, looksLikeModel, validateModel, type StyleModel } from "@enkerli/accompaniment";
 import { detectChord, prettyChordText } from "@enkerli/theory";
+import { takeCues } from "./cues.js";
 
 /** The sliders that steer how a take is played, and the ends each runs between (low, high). */
 export type SliderName = "variation" | "wander" | "pocket" | "slide" | "change";
@@ -94,6 +95,8 @@ export interface Settings {
   /** 0 = none. */
   chordChannel: number;
   thru: boolean;
+  /** Also hold each chord as notes on channel 16 (for hosts that drop SysEx; Vane and Frankensax play channel 16). */
+  chordNotes: boolean;
   /** Mac app only: also hear a port it plays to (off: what it plays never comes back in as learning). */
   listenToOwnPort: boolean;
   /** Tap to play: notes on the tap channel choose a memorized chord. */
@@ -151,7 +154,8 @@ export interface ChosenStyle {
   model: StyleModel;
 }
 
-export type Theme = "light" | "dark";
+/** "system" follows the computer (or the suite's own Display and play choice) until the musicker picks one here. */
+export type Theme = "system" | "light" | "dark";
 
 export interface UiState {
   source: Source;
@@ -311,7 +315,7 @@ export const ROUNDS = [1, 2, 4, 8];
 export const DEFAULT_SETTINGS: Settings = {
   listening: true, playing: false, patternChannel: 0, chordChannel: 16, thru: true, listenToOwnPort: false,
   tapping: false, tapChannel: 15, tapBase: 36, steer: false, clock: false, clockBpm: 120,
-  direction: "forward", sound: "auto",
+  direction: "forward", sound: "auto", chordNotes: false,
 };
 export const DEFAULT_UI: UiState = {
   source: "learned", progression: "Dm7 | G7 | Cmaj7 | A7", follow: false, learnOver: "",
@@ -322,7 +326,7 @@ export const DEFAULT_UI: UiState = {
   drumModel: null, drumStyle: "funk", drumBusy: 1, drumNudge: 0, fillEvery: 4, feel: 1, holdVoice: "", holdUpi: "", outChannel: 0, drumMap: "gm", drumMapNotes: "", drumCopies: 0, pocketLay: 0, pocketSwing: 0, pocketLoose: 0, pocketLean: "backbeat", pocketShape: "even", pocketDrift: 0, pocketKind: "even", pocketLevel: 16, pocketTempo: false, pocketAccent: 0, evolve: true, names: {}, takeName: "",
   bandStyle: "Funk", bandLeader: "kit", bandFollow: 0.75, bandEnergy: 0.55, bandMine: 1, bandParts: ["kit", "bass", "keys"], bandModelDrums: false,
   bandTeachRole: "bass", bandTeachChannel: 0, bandProfile: null,
-  style: null, keepTakes: true, theme: "light", memory: [], idea: "", heardAs: [],
+  style: null, keepTakes: true, theme: "system", memory: [], idea: "", heardAs: [],
 };
 
 /** Something GloriArp saved in the suite library, as the plugin lists it (no payload). */
@@ -553,7 +557,7 @@ export class Controller {
     const st = this.ui.style;
     if (st && !(typeof st === "object" && typeof st.title === "string" && looksLikeModel(st.model) && validateModel(st.model).ok)) this.ui.style = null;
     if (typeof this.ui.keepTakes !== "boolean") this.ui.keepTakes = DEFAULT_UI.keepTakes;
-    if (this.ui.theme !== "light" && this.ui.theme !== "dark") this.ui.theme = DEFAULT_UI.theme;
+    if (!["system", "light", "dark"].includes(this.ui.theme)) this.ui.theme = DEFAULT_UI.theme;
     this.ui.memory = Array.isArray(this.ui.memory) ? this.ui.memory.filter((x) => typeof x === "string").slice(0, SLOTS) : [];
     if (typeof this.ui.idea !== "string") this.ui.idea = "";
     this.ui.heardAs = Array.isArray(this.ui.heardAs)
@@ -1291,7 +1295,7 @@ export class Controller {
       if (!out) return;
       this.take = this.learned = out.take;
       this.lastLoop = out.loop;
-      if (opts.send !== false) this.host.send("gloriarpSetClip", out.loop);
+      if (opts.send !== false) this.sendClip(out.loop);
     } catch (e) {
       this.message = `No take: ${(e as Error).message}`;
     }
@@ -1325,7 +1329,7 @@ export class Controller {
       });
       this.take = this.replayed = r;
       this.lastLoop = r.loop;
-      if (opts.send !== false) this.host.send("gloriarpSetClip", r.loop);
+      if (opts.send !== false) this.sendClip(r.loop);
     } catch (e) {
       this.message = `No replay: ${(e as Error).message}`;
     }
@@ -1365,7 +1369,7 @@ export class Controller {
       }, this.session.mode);
       this.take = this.styled = r;
       this.lastLoop = r.loop;
-      if (opts.send !== false) this.host.send("gloriarpSetClip", r.loop);
+      if (opts.send !== false) this.sendClip(r.loop);
     } catch (e) {
       this.take = this.styled = null;
       this.message = `No take from the style: ${(e as Error).message}`;
@@ -1486,7 +1490,7 @@ export class Controller {
       };
       this.playingId = this.lastLine.id;
       if (r.notices.length) this.message = r.notices.join(" ");
-      if (opts.send !== false) this.host.send("gloriarpSetClip", r.loop);
+      if (opts.send !== false) this.sendClip(r.loop);
     } catch (e) {
       this.take = this.scored = null;
       this.message = `No lines from the scores: ${(e as Error).message}`;
@@ -1994,11 +1998,21 @@ export class Controller {
       const a = analyzeDrums(r, m.spec.voices);
       this.lastLine = { id: this.drumId(r) + (this.grooveSteered ? `:${this.grooveSteered.word} at ${this.grooveSteered.at}` : ""), traits: { seed: r.settings.seed, busy: r.settings.busy, nudge: r.settings.nudge, fill: r.settings.fillEvery, feel: r.settings.feel, perBar: a.perBar, backbeat: a.backbeat, offSixteenths: a.offSixteenths } };
       this.playingGrooveId = this.lastLine.id;
-      if (opts.send !== false) this.host.send("gloriarpSetClip", r.loop);
+      if (opts.send !== false) this.sendClip(r.loop);
     } catch (e) {
       this.take = this.drummed = null;
       this.message = `No beats: ${(e as Error).message}`;
     }
+  }
+
+  /**
+   * A take to the plugin, with the chords it plays over as the suite's messages (cues.ts): the core sends them on
+   * the output in time with the loop, so a piece after GloriArp (Swoop) follows them, the next chord included.
+   */
+  private sendClip<T extends { lengthQ: number }>(loop: T): void {
+    const text = this.session.mode === "drums" ? "" : this.ui.follow ? this.followedText() : this.ui.progression;
+    const cues = takeCues(text, loop.lengthQ, this.ui.source === "band" ? this.banded?.plans ?? [] : []);
+    this.host.send("gloriarpSetClip", cues ? { ...loop, cues } : loop);
   }
 
   // ── The band (docs/BAND.md) ──────────────────────────────────────────────
@@ -2037,7 +2051,7 @@ export class Controller {
       });
       this.take = this.banded = t;
       this.lastLoop = t.loop;
-      if (opts.send !== false) this.host.send("gloriarpSetClip", t.loop);
+      if (opts.send !== false) this.sendClip(t.loop);
     } catch (e) {
       this.take = this.banded = null;
       this.message = `No band: ${(e as Error).message}`;
@@ -2549,7 +2563,7 @@ export class Controller {
       else if (this.message.startsWith(RHYTHM_PROBLEM)) this.message = "";
       this.take = this.looped = r;
       this.lastLoop = r.loop;
-      if (opts.send !== false) this.host.send("gloriarpSetClip", r.loop);
+      if (opts.send !== false) this.sendClip(r.loop);
     } catch (e) {
       this.take = this.looped = null;
       this.message = `No loop: ${(e as Error).message}`;

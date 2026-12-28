@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// Practise's optional views beside the roll: the player's grid (player.js's isomorphic layouts) and a Grand
+// Practice's optional views beside the roll: the player's grid (player.js's isomorphic layouts) and a Grand
 // Staff, and listening through MIDI first (the computer keyboard only when asked for).
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
@@ -26,7 +26,7 @@ HTMLCanvasElement.prototype.getContext = function () {
 
 globalThis.Path2D = class { constructor(d) { this.d = d; } };
 let root, panel, audio;
-const $ = (id) => root.querySelector(`#pr-${id}`);
+const $ = (id) => root.querySelector(id === "start" ? "#pr-transport .es-transport-btn.es-active" : `#pr-${id}`);
 const tick = (k, on = true) => { $(k).checked = on; $(k).dispatchEvent(new Event("change")); };
 function mount() {
   const store = new Map();

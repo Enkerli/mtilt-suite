@@ -1,22 +1,45 @@
 {
-  "about": "What may teach the open model. A source or a single piece counts as cleared only when it is listed here with its licence (CC0-1.0, PDM-1.0 or public-domain), the evidence for it, who decided and when. This file is public: name a private piece here only once it may be known.",
+  "about": "What may teach the open model. A source or a single piece counts as cleared only when it is listed here with its licence (CC0-1.0, PDM-1.0, public-domain or CC-BY-4.0, which also needs a credit), the evidence for it, who decided and when. This file is public: name a private piece here only once it may be known.",
+  "accepts": [
+    "CC0-1.0",
+    "PDM-1.0",
+    "public-domain",
+    "CC-BY-4.0"
+  ],
+  "acceptsWhy": "CC-BY-4.0 is here because the wider PDMX work merged on 2026-12-28 (PRs 243-247) trains the open model on PDMX, credited. On 2026-12-24 Alex had decided the open model takes public domain and CC0 only (docs/LOCAL_FIRST.md, section 9). Take CC-BY-4.0 out of this list to go back to that: PDMX then trains only the private model.",
   "sources": {
     "lieder": {
       "licence": "CC0-1.0",
       "evidence": "LICENSE.txt of github.com/OpenScore/Lieder; lieder.py keeps composers who died by 1950",
-      "by": "Alex", "on": "2026-12-24"
+      "by": "Alex",
+      "on": "2026-12-24"
     },
     "mutopia": {
       "licence": "CC0-1.0",
       "evidence": "The licence line in each piece's own LilyPond header, kept piece by piece in mutopia.csv; mutopia.py leaves out every other licence",
-      "by": "Alex", "on": "2026-12-24"
+      "by": "Alex",
+      "on": "2026-12-24"
+    },
+    "pdmx": {
+      "licence": "CC-BY-4.0",
+      "credit": "PDMX (Long et al., 2024), CC BY 4.0",
+      "evidence": "Zenodo record 15571083: the dataset is CC BY 4.0; each kept score is marked Public Domain or CC0 on MuseScore, and extract.py keeps it only when its composer died by 1950 (composers.py, Wikidata death dates with deaths=) or it is traditional, and its file and page licences agree",
+      "by": "Alex, by merging PRs 243-247",
+      "on": "2026-12-28"
+    },
+    "pdmx-own": {
+      "licence": "CC-BY-4.0",
+      "credit": "PDMX (Long et al., 2024), CC BY 4.0",
+      "evidence": "Zenodo record 15571083: the dataset is CC BY 4.0; extract.py originals=1 keeps only scores marked is_original and CC0, and drops any whose composer name Wikidata lists as dying after 1950 (a cover, most likely)",
+      "by": "Alex, by merging PRs 243-247",
+      "on": "2026-12-28"
     }
   },
   "pieces": [],
   "notCleared": {
     "pdmx": {
-      "why": "The music is public domain, but the dataset is CC BY 4.0.",
-      "ways": "Find the same work in a public-domain or CC0 edition (Mutopia, OpenScore) and train on that; or clear single pieces whose own page shows CC0 or the Public Domain Mark; or decide that the open model accepts CC BY with credit."
+      "why": "Only when \"accepts\" leaves out CC-BY-4.0: the music is public domain, but the dataset is CC BY 4.0.",
+      "ways": "Put CC-BY-4.0 back in \"accepts\" (the model then credits PDMX); or find the same works in a public-domain or CC0 edition (Mutopia, OpenScore); or clear single pieces whose own page shows CC0 or the Public Domain Mark."
     },
     "oneills": {
       "why": "The tunes are old, but these transcriptions are GPL.",
@@ -29,6 +52,10 @@
     "takes": {
       "why": "Playing is private until everyone heard in it says otherwise.",
       "ways": "Everyone who plays in the take agrees to CC0, and the tune is their own or in the public domain. Then clear it as a single piece."
+    },
+    "pdmx-own": {
+      "why": "Only when \"accepts\" leaves out CC-BY-4.0: the music is public domain, but the dataset is CC BY 4.0.",
+      "ways": "Put CC-BY-4.0 back in \"accepts\" (the model then credits PDMX); or find the same works in a public-domain or CC0 edition (Mutopia, OpenScore); or clear single pieces whose own page shows CC0 or the Public Domain Mark."
     }
   }
 }

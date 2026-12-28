@@ -1,0 +1,16 @@
+{
+  "name": "@enkerli/swoop",
+  "version": "0.3.0",
+  "description": "Swoop: play between pitches on ribbons that follow a chord chart. The model the page, the plugin and the hardware share: chords into ribbons of pitch-class sets, the curve between targets, MPE out",
+  "license": "CC0-1.0",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.js"
+  },
+  "scripts": {
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@enkerli/theory": "*"
+  }
+}

@@ -74,7 +74,7 @@ protected:
     const char* getMaker() const override { return "Enkerli"; }
     const char* getHomePage() const override { return "https://github.com/Enkerli/mtilt-suite"; }
     const char* getLicense() const override { return "MIT"; }
-    uint32_t getVersion() const override { return d_version(0, 1, 0); }
+    uint32_t getVersion() const override { return d_version(0, 2, 0); }
 
     void initState(const uint32_t index, State& state) override
     {
@@ -144,6 +144,21 @@ protected:
             fNeedsPanic = false;
         }
         fCore.process(t, hb, getSampleRate(), frames, fInBuf, n, fBlock);
+
+        // The chords the take plays over, as the suite's SysEx (core/GloriArpCore.hpp, CHORDS OUT): at the
+        // block's first frame, ahead of its notes, so the output stays in order.
+        for (uint32_t k = 0; k < fCore.sysexCount(); ++k)
+        {
+            const enkerli::SuiteSysex& x = fCore.sysex(k);
+            MidiEvent m;
+            m.frame = 0;
+            m.size = x.size;
+            // a held chord note (channel 16, chordNotes) is a short message, in data; a frame is longer, in dataExt
+            if (x.size <= MidiEvent::kDataSize) { std::memcpy(m.data, x.data, x.size); m.dataExt = nullptr; }
+            else m.dataExt = x.data;
+            if (! writeMidiEvent(m))
+                break;
+        }
 
         uint32_t i = 0, j = 0, heard = 0;
         while (i < inCount || j < fBlock.size())

@@ -1,4 +1,4 @@
-# Menagerie (`@enkerli/menagerie`, working name)
+# Menagerie (`@enkerli/menagerie`)
 
 A multi-engine synth whose presets are modelled from open and private recordings, and that morph and evolve. CC0.
 
@@ -16,7 +16,7 @@ A multi-engine synth whose presets are modelled from open and private recordings
 | `src/player.js` | the expressive player: MPE, breath, legato and glide, the pedal, a tuning (`cpp/MenageriePlayer.hpp` the same in C++) |
 | `src/play.js` | how a preset plays (voices, mode, glide, what expression does) and the controller's settings, with defaults per engine and preset |
 | `src/tunings.js` | built-in tunings and Scala files as 128 pitches |
-| `src/sounds.js` | the sounds as a musicker chooses them: kind (keys, bass, pad…), whether breath plays them, each engine's main controls, the first sound |
+| `src/sounds.js` | the sounds as a musicker chooses them: function (bass, lead, keys, pad…) and kind, whether breath plays them, each engine's main controls (the plugin's macros), the first sound, a study as a sound |
 | `src/takes.js` | recorded takes: a MIDI file read with every controller, thinned, and a cursor that keeps a take's place when the sound changes |
 | `src/cli.js` | `menagerie engines · render · match · morph · evolve · drift · sampler · check` |
 

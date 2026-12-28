@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Menagerie · MTILT Suite</title>
+<link rel="stylesheet" href="../../fonts/fonts.css">
+<link rel="stylesheet" href="tokens.css">
+<style>
+  /* SPDX-License-Identifier: CC0-1.0 */
+  /* Where Menagerie's parts stand. The parts themselves (cards, sliders, pads, ribbons, buttons) are the suite's and
+     look after their own looks: packages/ui/tokens/components.css, which the frame brings.
+     Play first at every width: the sound's name, the playing surface, then hearing and shaping it, then the sounds.
+     The page's order is the reading order and the Tab order. */
+  .mg { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); font-size: 0.875rem; line-height: 1.45;
+    grid-template-areas: "voice" "play" "hear" "shape" "sounds" "more"; }
+  .mg *, .mg-slot * { box-sizing: border-box; }
+  @media (min-width: 820px) { .mg { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start;
+    grid-template-areas: "voice voice" "play play" "hear shape" "sounds sounds" "more more"; } }
+  @media (min-width: 1100px) {
+    .mg { grid-template-columns: repeat(2, minmax(0, 1fr)) minmax(18rem, 21rem); grid-template-rows: repeat(3, auto) 1fr;
+      grid-template-areas: "voice voice sounds" "play play sounds" "hear shape sounds" "more more sounds"; }
+    .mg.sounds-hidden { grid-template-columns: repeat(2, minmax(0, 1fr)) auto; }
+  }
+  .mg-voice { grid-area: voice; display: grid; gap: 4px 14px; justify-items: start; }
+  .mg-play { grid-area: play; } .mg-hear { grid-area: hear; display: grid; gap: 12px; }
+  .mg-shape { grid-area: shape; display: grid; gap: 14px; } .mg-sounds { grid-area: sounds; display: grid; gap: 8px; align-content: start; }
+  .mg-more { grid-area: more; display: grid; gap: 12px; }
+  .mg-shape > header { margin: 0; }
+  .mg .sliders { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 14rem), 1fr)); gap: 14px 22px; }
+  .mg .part { display: grid; gap: 12px; padding-top: 12px; border-top: 1px solid var(--es-border-soft); }
+  .mg .es-card h3 { margin: 18px 0 8px; font-size: 0.875rem; }
+  .mg h3::first-letter { text-transform: uppercase; }
+  #settings { margin-top: 12px; }
+  .mg .es-card h3:first-child { margin-top: 0; }
+  .mg .es-card .part h3 { margin: 0; }
+  .mg input[type=file] { font: inherit; }
+  .mg kbd { font: 500 0.75rem var(--es-font-mono); }
+
+  /* the surface, and under it which one, how it is laid out and what it sends */
+  .mg-surface { display: grid; gap: 10px; }
+  .mg-surface.ribbons { --es-ribbons-h: clamp(300px, 46vh, 460px); }
+  .mg-under { display: grid; gap: 10px; margin-top: 10px; }
+  .mg-meters:not(:has(.es-meter:not([hidden]))) { display: none; }
+  .mg-keys { position: relative; display: flex; height: 150px; user-select: none; touch-action: none; }
+  .mg-keys button { position: relative; flex: 1 1 0; min-width: 0; height: 100%; padding: 0 0 8px; margin: 0; border-radius: 0 0 10px 10px;
+    background: var(--es-bg-raised); color: var(--es-fg-2); border: 1px solid var(--es-border-strong); display: flex; align-items: flex-end; justify-content: center;
+    font: 600 0.75rem var(--es-font-mono); cursor: pointer; }
+  .mg-keys button + button { margin-left: -1px; }
+  .mg-keys button.black { position: absolute; top: 0; height: 60%; z-index: 2; background: var(--es-fg); color: var(--es-bg); border-color: var(--es-fg); transform: translateX(-50%); }
+  .mg-keys button.down { background: var(--es-accent); color: var(--es-accent-fg); border-color: var(--es-accent); }
+  .mg-keys button:focus-visible { z-index: 3; outline-offset: -4px; }
+  .mg-keys button.black:focus-visible { outline-color: var(--es-bg); }
+
+  .mg-scope { position: relative; height: 96px; overflow: hidden; }
+  .mg-scope canvas { width: 100%; height: 100%; display: block; color: var(--es-fg-2); }
+  .mg-scope .es-chip { position: absolute; top: 8px; right: 8px; font: 500 0.75rem var(--es-font-mono); }
+  .mg-take .es-field { flex: 1 1 14rem; } .mg-take select { flex: 1 1 10rem; }
+  .mg-take select, .mg-morph select { width: 14rem; }
+  .mg-morph .ends { display: flex; justify-content: space-between; gap: 12px; font-weight: 600; }
+  body.dragging .mg { outline: 3px dashed var(--es-accent); outline-offset: 4px; }
+
+  /* the sounds: the suite's preset browser, by what each is for first */
+  .mg-sounds-body { display: grid; gap: 8px; min-width: 0; }
+  .mg-sounds .pb { max-height: 34rem; }
+  .mg-sounds .pb-sets, .mg-sounds .pb-now { display: none; }
+  .mg-sounds .pb-list { min-height: 12rem; max-height: 26rem; }
+  .mg-experiments { border-top: 1px solid var(--es-border-soft); padding-top: 8px; }
+  .mg-experiments li { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+
+  .mg-lab { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; }
+  .mg-lab p { flex: 1 1 18rem; }
+</style>
+</head>
+<body>
+<div class="mg-slot es-row" id="chooser" role="group" aria-label="Sound on and off">
+  <button type="button" id="start" class="es-btn es-big">Start sound</button>
+  <button type="button" id="panic" class="es-btn es-big">Stop all</button>
+</div>
+
+<div class="mg" id="mg">
+  <section class="es-card mg-voice" aria-label="The sound you're playing">
+    <p class="es-eyebrow" id="soundFamily" style="margin:0">Playing</p>
+    <div id="title"></div>
+    <p class="es-note" id="soundMeta"></p>
+  </section>
+
+  <section class="es-card mg-play" aria-labelledby="playHead">
+    <header><h2 id="playHead">Play</h2><div id="set"></div></header>
+    <div id="surface" class="mg-surface"></div>
+    <div class="mg-under">
+      <div id="surfaces"></div>
+      <div class="es-row" id="padsBar"><div id="padLayouts"></div><p class="es-note" id="padWords"></p></div>
+      <div class="es-row" id="ribbonsBar" hidden><div id="side"></div><p class="es-note">Up and down is pitch, held still at each note by its stability. Sideways bends and brightens.</p></div>
+      <div class="es-row es-meters mg-meters" id="meters" role="group" aria-label="What your playing sends"></div>
+      <p class="es-note">Computer keys <kbd>A</kbd> to <kbd>K</kbd> play (<kbd>W E T Y U</kbd> the black keys), <kbd>Z</kbd> <kbd>X</kbd> an octave. <span id="midiStatus"></span></p>
+    </div>
+  </section>
+
+  <section class="es-card mg-hear" aria-label="Hear and save this sound">
+    <div class="es-well mg-scope"><canvas id="scope" width="600" height="96" aria-hidden="true"></canvas><span class="es-chip" id="scopeWords">Shape of a note</span></div>
+    <div class="es-row">
+      <button type="button" id="phrase" class="es-btn es-primary es-big">▶ Hear a phrase</button>
+      <button type="button" id="keep" class="es-btn es-big">Save sound</button>
+      <button type="button" id="undo" class="es-btn es-big es-quiet" disabled title="Ctrl Z">Undo</button>
+      <button type="button" id="redo" class="es-btn es-big es-quiet" disabled title="Ctrl Shift Z">Redo</button>
+    </div>
+    <div id="level"></div>
+    <div class="part" role="group" aria-label="Hear it with a recorded take">
+      <div class="es-row mg-take">
+        <label class="es-field">Hear it with <select id="take" class="es-control"></select></label>
+        <div id="takeTransport"></div>
+      </div>
+      <label class="es-btn es-file">Open a MIDI take…<input type="file" id="takeFile" accept=".mid,.midi"></label>
+      <p class="es-note es-num" id="takeStatus"></p>
+    </div>
+  </section>
+
+  <section class="es-card mg-shape" aria-labelledby="shapeHead">
+    <header><h2 id="shapeHead">Shape</h2><span class="es-note" id="shapeNote"></span></header>
+    <div class="sliders" id="macros"></div>
+    <div class="part" role="group" aria-label="Let it wander">
+      <div class="es-row"><div id="drift"></div><button type="button" id="keepDrift" class="es-btn" disabled>Keep where it wandered</button></div>
+      <div class="sliders"><div id="driftWidth"></div><div id="driftRate"></div></div>
+    </div>
+    <div class="part mg-morph" id="morphStrip" role="group" aria-labelledby="morphHead">
+      <div class="es-row"><h3 id="morphHead">Morph</h3><label class="es-field">to <select id="morphTarget" class="es-control"></select></label></div>
+      <div id="morphT"></div>
+      <div class="ends" aria-hidden="true"><span id="nameA">This sound</span><span id="nameB">Choose one</span></div>
+      <div class="es-row">
+        <button type="button" id="morphToPlay" class="es-btn" disabled>Make this point the sound</button>
+        <button type="button" id="holdChord" class="es-btn" disabled aria-pressed="false">Hold a chord</button>
+        <button type="button" id="stopMorph" class="es-btn es-quiet" disabled>Stop morphing</button>
+      </div>
+      <p class="es-note" id="morphStatus"></p>
+    </div>
+  </section>
+
+  <aside class="es-card mg-sounds" aria-label="Sounds">
+    <button type="button" id="soundsToggle" class="es-btn" aria-expanded="true" aria-controls="soundsBody">Hide the sounds</button>
+    <div class="mg-sounds-body" id="soundsBody">
+      <div id="groupBy"></div>
+      <div id="browser"></div>
+      <div class="mg-experiments" id="experimentsBox" hidden>
+        <button type="button" id="experimentsToggle" class="es-btn" aria-expanded="false" aria-controls="experiments">Experiments from Fieldwork <span id="experimentsN"></span></button>
+        <div id="experiments" hidden>
+          <p class="es-note">Studies made in Fieldwork that aren't among your sounds yet. Play one; save it to add it to your sounds, under what it's for.</p>
+          <ul id="experimentsList" class="es-list"></ul>
+        </div>
+      </div>
+      <p class="es-note">The arrows play each sound as they reach it; hold <kbd>B</kbd> to hear the one before.</p>
+    </div>
+  </aside>
+
+  <section class="mg-more" aria-label="More about this sound">
+    <div class="es-card mg-lab">
+      <p class="es-note">Breeding new sounds, morph pairs, and making sounds from a recording happen in the Lab. What it makes comes back here as an ordinary sound.</p>
+      <button type="button" id="toLab" class="es-btn">Make new sounds in the Lab</button>
+    </div>
+    <div id="tabs"></div>
+    <div class="es-card" id="panel-settings">
+      <p class="es-note" id="about"></p>
+      <div id="settings"></div>
+      <h3>As a file</h3>
+      <div class="es-row">
+        <button type="button" id="save" class="es-btn">Export sound file</button>
+        <label class="es-btn es-file">Open a sound file…<input type="file" id="open" accept=".json,application/json" aria-describedby="openHelp"></label>
+      </div>
+      <p class="es-note" id="openHelp">Menagerie sound files (.preset.json) and Fieldwork studies (.json). Anything else is named, and the sound stays as it is.</p>
+    </div>
+    <div class="es-card" id="panel-perform">
+      <p class="es-note">Each sound comes with its own way of playing, kept with it. Your controller's settings stay when the sound changes.</p>
+      <h3>This sound</h3>
+      <div class="sliders" id="playControls"></div>
+      <h3>Your controller</h3>
+      <div class="sliders" id="rigControls"></div>
+      <h3>Tuning</h3>
+      <div class="es-row">
+        <label class="es-field">Tuning <select id="tuning" class="es-control"></select></label>
+        <label class="es-btn es-file">Open a Scala file…<input type="file" id="scala" accept=".scl"></label>
+        <div id="mtsRow" hidden></div>
+      </div>
+      <p class="es-note" id="tuningStatus" role="status"></p>
+    </div>
+  </section>
+</div>
+<script type="module" src="./page.js"></script>
+</body>
+</html>

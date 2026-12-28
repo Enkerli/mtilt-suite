@@ -9,15 +9,15 @@ walks each of those.
 
 ## 1. Starting a progression — the four front doors
 
-The **document strip** at the top names the current progression (title,
-composer, a source badge) and offers four ways to begin:
+The first card names the current progression (title,
+composer, where it came from) and offers four ways to begin:
 
 - **New** — blank the sheet and start from scratch.
 - **Generate** — *New take* re-rolls the generator (see §2). The sheet also
   updates live as you change generator settings.
-- **Open…** — recall a progression from your **library** (the ones you've
-  saved; the corpus itself is never browsable).
-- **Type / paste a leadsheet…** (under *Import…*) — paste **bar notation** on
+- **Library**, in the head of the page: open one you've saved (the corpus
+  itself is never browsable).
+- **Type or import**: paste **bar notation** on
   one or more lines: bars split on `|`, a held bar repeats with `%`, chords
   within a bar are space-separated. Example: `Dm7 G7 | Cmaj7 | A7 | Dm7`. You
   can also **open a `.mid` file** (it reads the embedded progression).
@@ -27,7 +27,7 @@ visible exactly when you'd reach for it.
 
 > **Tip — chord names vs degrees.** When you paste chord names (`Cmaj7 Am7 …`)
 > the editor switches to showing **chord names**. Flip any time with the
-> **`I ⇄ Cmaj7`** button by the sheet (see §4).
+> **Chords as** strip over the sheet (see §4).
 
 ---
 
@@ -38,12 +38,11 @@ The generator settings sit in labelled groups; the sheet regenerates live, and
 
 | Group | Control | What it does |
 | --- | --- | --- |
-| **Key** | Key, Mode | The home key (major/minor). |
-| **Length & pacing** | Bars, Harmonic rhythm | How many bars, and the default chord length (1 beat … 4 bars, or *varied*). |
-| **Source** | Engine, Start from | Corpus walk / corpus walk + cadence / circle of fifths; and an optional seed chord. |
+| **Key and length** | Key, Mode, Bars, Each chord lasts | The home key, how many bars, and how long a chord lasts (1 beat to 4 bars, or *Varied*). |
+| **Source** | Engine, Start from | Corpus walk / Walk, then cadence / Circle of fifths; and an optional seed chord. |
 | **Adventurousness** | Surprise, Freshness | *Surprise* reaches further down each transition's probability list; *Freshness* (faithful / fresh / bold) avoids clichés (repeats, quick returns, rote V→I). |
 | **Voice** | Voicing, Voice-leading, Channels | Chord voicing shape; voice-leading mode (none / loose / strict); MIDI channel split (channels divide the output *by voice*). |
-| **Depth** *(advanced ▸)* | Context, Reharm, Modulation | Generation depth — see below. |
+| **Depth** (opens under the groups) | Context, Reharm, Change key | Generation depth — see below. |
 
 **Depth** controls (occasionally set):
 
@@ -52,22 +51,22 @@ The generator settings sit in labelled groups; the sheet regenerates live, and
   "1 chord" is the plain first-order walk.
 - **Reharm** — probabilistic **substitutions**: tritone (♭II7 for V7) and
   backdoor (♭VII7) dominants, *subtle* or *bold*.
-- **Modulation** — **mechanical** key changes: a new corpus-common related key
+- **Change key** — **mechanical** key changes: a new corpus-common related key
   (dominant / subdominant / relative / up-a-step) every N bars, shown as real
   **sections** with a bold seam divider. (For *harmony-driven* key reading, use
   **implied keys** in §4.)
 
 Everything is **seeded and deterministic**: the same settings give the same
-progression. Save a whole settings set as a **Patch** (the *patch · Save…/Load…*
-buttons) to recall a generator configuration later.
+progression. **Save patch** keeps a whole set of settings in the library, to
+open again later.
 
 ---
 
 ## 3. Editing the leadsheet
 
-The leadsheet is a grid of bars; tap a tool, then work directly.
+The leadsheet is a grid of bars; choose what **A tap** does, then work directly.
 
-- **✏️ Edit** (default):
+- **Edits** (default):
   - **Insert** — tap a **caret** (the `+` between cells, or the trailing `+`)
     to type a chord or pick a voice-led suggestion.
   - **Open a chord** — tap the cell to open the **inspector** (retype,
@@ -79,7 +78,7 @@ The leadsheet is a grid of bars; tap a tool, then work directly.
     keyboard-/precision-friendly path.)
   - **Duration** — in the inspector, a sole-in-bar chord can be held 1–4 bars
     (`%` repeat bars); a chord sharing a bar can be split to its own whole bar.
-- **👍 / 👎** — *rating tools*: tap chords to reinforce or weaken the move
+- **Asks for more / Asks for less**: tap chords to reinforce or weaken the move
   *into* each one. This is **curation** (see §6); the cell tints to show it.
 
 The **write cursor** is the blinking caret marking where the next inserted or
@@ -92,15 +91,15 @@ The **write cursor** is the blinking caret marking where the next inserted or
 These change how the sheet *reads*; none of them change the chords, the sound,
 or the export.
 
-- **`I ⇄ Cmaj7`** — show every chord as a **Roman degree** (composer view) or a
+- **Chords as** (Degrees / Names) — show every chord as a **Roman degree** (composer view) or a
   **chord name** (reading/entering a known tune). Pasting chord names selects
   the name view automatically.
-- **◇ implied keys** — **read the harmony** for local key areas: secondary
+- **Implied keys** — **read the harmony** for local key areas: secondary
   dominants and ii–V–Is that tonicize a non-home chord (e.g. `A7 Dm7` → a brief
   D-minor area) are **re-spelled in their own key** with a **quiet tag** on the
   span (no divider, can start mid-bar). Works on generated, edited, **and
   pasted/imported** progressions — it's a re-reading, the chords don't move.
-- **Motion** (off / notable / all) — the **transition-character overlay**: a
+- **Root motion** (Off / Notable / All) — the **transition-character overlay**: a
   **↝ arrow** marks root motion by a fifth (cadences: V→I, ii→V, secondary
   dominants), a **quiet underline** marks a step. *notable* hides ordinary
   diatonic steps so a busy tune isn't painted solid.
@@ -110,8 +109,8 @@ or the export.
 Tap a chord to open its inspector and see its **chord-scale** on an
 **isomorphic pad grid**:
 
-- Geometry toggle — **▦ square** (chromatic rows in fourths; 5×5 ≈ two octaves)
-  or **⬡ hex** (Exquis: major-3rd NE, minor-3rd NW).
+- Geometry toggle — **Squares** (chromatic rows in fourths; 5×5 ≈ two octaves)
+  or **Hexagons** (Exquis: major-3rd NE, minor-3rd NW).
 - Roles read by **shape + glyph, never colour alone**: chord tone = solid pad,
   scale tone = outline, **tension** = dotted edge + `•`, **avoid** = dashed
   edge + `⊘`.
@@ -140,11 +139,12 @@ The status line below the sheet shows MIDI routing and what's currently held.
 Open **Tap to play** under the leadsheet. Eight pads hold chords that could
 come next (at the start, common openers); tap one and it sounds, and the pads
 refill with what could follow it, in the corpus's order as your taste profile
-reweights it. Keys **1–8** tap, **0** rests.
+reweights it. Keys **1–8** tap, **0** rests,
+from anywhere on the page while it is open.
 
 - **Where it sounds:** with a MIDI output chosen, at once, held until the next
-  tap, on the channels the **Channels** setting picks. Choose *whole chord on
-  16* to steer GloriArp on its chord channel. In the plugin, a tap becomes a
+  tap, on the channels the **Channels** setting picks. Choose *All on 16*
+  to steer GloriArp on its chord channel. In the plugin, a tap becomes a
   held one-bar loop, so the host plays it from the next bar line. Otherwise you
   hear a short preview.
 - **GloriArp:** turn on its **Tap to play** and **Follow at once**, and its
@@ -165,9 +165,9 @@ Rating transitions builds a **profile** that biases what the generator
 proposes (and what the MIDI picker suggests). Rate from three places — they all
 feed **one functional, key-independent ledger**:
 
-- per-chord **👍 / 👎** in the sheet (the move *into* a chord),
-- **More like this / Bit meh** on a whole progression,
-- the corpus stats view.
+- **Asks for more / Asks for less** in the sheet (the move *into* a chord),
+- **More like this / Less like this** on a whole progression,
+- **What follows a chord, in the corpus**, at the foot of the page.
 
 The curation panel shows **Your profile** as a *shape* — the strongest few
 boosts and suppressions, with a count. The full ledger is one disclosure away
@@ -182,13 +182,22 @@ Profiles **save/load** as JSON (Replace or Merge an incoming one).
 
 ## 7. Hearing it & the now-playing card
 
-In the **web app and the JUCE standalone**, a **Play** button (with Tempo)
-auditions the progression through WebAudio. In the **AUv3 plugin**, the **host
+In the **web app and the JUCE standalone**, **Play** (or Space)
+sounds the progression, at the Tempo beside it. Pause holds the place: the next
+Play takes up at that chord, and *Back to the start* (or Shift and Space) rewinds. In the **AUv3 plugin**, the **host
 transport** drives playback (use your DAW's play button).
 
 During playback a **now-playing card** follows the playhead: the **sounding
 chord** big, its **chord-scale pad grid lit** (the tones pulse), and a **next
 up** preview. The leadsheet's chord-follow highlight tracks the same playhead.
+
+---
+
+### Notes, and what each does in its chord
+
+The piano roll under the leadsheet marks each note as the root, a chord tone or a
+non-chord tone of the chord it sounds on, by pattern as well as by shade. *Notes*
+under it says the same in words. *What each note does* turns the marks off.
 
 ---
 
@@ -211,7 +220,8 @@ downloads in the plugin's WebView). The filename uses the document title.
 
 **Save to library** snapshots the current progression (title · composer · key ·
 bars · source) into local storage — the canonical Progression object, so locked
-voicings and durations survive. **Open…** recalls one. The library holds **only
+voicings and durations survive. The Library, in the head
+of the page, opens one. The library holds **only
 your own** progressions; the corpus is never browsable or exported.
 
 ---
@@ -224,4 +234,5 @@ your own** progressions; the corpus is never browsable or exported.
   colour-blind readers; colour only reinforces.
 - Animations (cursor blink, the now-playing pulse) respect
   `prefers-reduced-motion`.
-- Light "paper" theme is the default; **● Dark** is one tap away.
+- Light "paper" theme is the default; **Display and play**, in the
+  head of the page, has the dark one and the text size.

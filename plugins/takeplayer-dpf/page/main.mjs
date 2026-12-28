@@ -4,6 +4,8 @@
 import { createShell, folderDir } from "./shell.mjs";
 import { openFromShell, openZips, chooseByKey, takeKey, addSoundHere, playLooseFiles, currentTake, canKeepWithTake, currentPlayer } from "../../../docs/excerpts/lab-library.mjs";
 import { connectHost } from "./host.mjs";
+import { dressPage } from "./look.mjs";
+import { toast } from "../../../packages/ui/components/toast.js";
 import { connectManager } from "./manage.mjs";
 import { curationChange } from "./manage-model.mjs";
 import { wordItem } from "../../../docs/excerpts/take-words.mjs";
@@ -14,6 +16,7 @@ import { looseTake, zipImports, LOOSE_PATTERNS } from "../../../docs/excerpts/ta
 const bridge = (window.__ENKERLI__ ??= {});
 const shell = createShell(bridge);
 const $ = (id) => document.getElementById(id);
+const frame = dressPage();   // the suite's frame and controls (look.mjs), before anything else reads the page
 const say = (text) => { $("lib-status").textContent = text; };
 
 // Downloads become the shell's save dialog: a shared take, one HTML file, a folder for the web, a video.
@@ -104,7 +107,7 @@ $("midi-open").addEventListener("click", async () => {
 
 // The take's sounds and MIDI through the host (host.mjs), unless the musicker turns it off; at the host's tempo
 // unless they turn that off.
-connectHost({ shell, root: $("player"), getPlayer: currentPlayer, box: $("host-on"), tempoBox: $("host-tempo"), say: (t) => { $("host-out").textContent = t; } });
+connectHost({ shell, root: $("player"), getPlayer: currentPlayer, box: $("host-on"), tempoBox: $("host-tempo"), say: (t) => frame.setStatus({ output: t }) });   // a state, so it stays in the status row
 
 let remembered = "", first = true;
 async function look() {
@@ -145,11 +148,11 @@ async function look() {
 }
 $("look-again").addEventListener("click", look);
 // The library manager (manage.mjs): many items at once, and the trash. After a change, the takes are looked at again.
-connectManager({ shell, afterChange: look });
+connectManager({ shell, afterChange: look, toast });
 shell.on("takePlayerSession", (p) => { remembered = p.take || ""; });
 
-// Practise, the practice partner, was a panel here (2026-12-21 to 2026-12-24) and is now a piece of its own
-// (plugins/practise-dpf): it lists the library's takes to start from, and keeps a practice as a take, which this
+// Practice, the practice partner, was a panel here (2026-12-21 to 2026-12-24) and is now a piece of its own
+// (plugins/practice-dpf): it lists the library's takes to start from, and keeps a practice as a take, which this
 // player lists like any other.
 shell.send("takePlayerHello");
 look();

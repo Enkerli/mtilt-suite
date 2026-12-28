@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Practice · MTILT Suite</title>
+<!--
+  Practice: a practice partner, in the suite's plugin frame (packages/ui/components/plugin-frame.js). This page runs in a browser (app.js: Web MIDI and MIDI files)
+  and, built into one file, in the plugin and the app (plugins/practice-dpf/WebUI/build.mjs: the shell, the
+  library's takes and models). The panel itself is docs/excerpts/practice-panel.mjs; the player's script
+  gives it its grid views and its MIDI file reader. The build scripts put what the
+  links and scripts below point at into the page itself. Dedicated to the public domain (CC0 1.0), like the rest
+  of the MTILT Suite.
+-->
+<link rel="stylesheet" href="../../packages/ui/fonts.css">
+<link rel="stylesheet" href="../../packages/ui/tokens/tokens.css">
+<link rel="icon" type="image/svg+xml" href="../../packages/ui/icons/practice.svg">
+<!-- from a checkout only: ?audit=1 shows the width readout, ?theme=light or dark sets the theme -->
+<script type="module" src="../../packages/ui/audit.js"></script>
+<!-- /from a checkout only -->
+<style>
+body { margin: 0; background: var(--es-bg); color: var(--es-fg); font-family: var(--es-font-sans); }
+/* What to start from beyond the panel's starters: it stands in the panel's "The line and the chords". */
+.from { display: grid; gap: 8px; } .from p { margin: 0; } .from-say:empty { display: none; }
+.from-list { list-style: none; margin: 0; padding: 0; max-height: 260px; overflow: auto; }
+.from-list b { display: block; font-weight: 600; } .from-list span { color: var(--es-fg-muted); font-size: 0.8125rem; }
+</style>
+</head>
+<body>
+<div class="practice-page">
+  <!-- What to start from beyond the panel's starters and the call you write: the page's own (a MIDI file; your
+       takes where there is a shell). page.mjs puts it in the panel's "Start from" group. -->
+  <div class="from" id="from">
+    <div class="es-row">
+      <button type="button" class="es-btn" id="from-file">Open a MIDI file…</button>
+      <input id="from-input" type="file" accept=".mid,.midi,audio/midi" hidden>
+      <button type="button" class="es-btn" id="from-look" hidden>Choose one of your takes…</button>
+    </div>
+    <p class="es-note from-say" id="from-say"></p>
+    <ul class="from-list" id="from-list" aria-label="Your takes with notes" hidden></ul>
+  </div>
+  <div id="practice-box"></div>
+</div>
+<script src="../../docs/excerpts/chords.js"></script>
+<script src="../../docs/excerpts/player.js"></script>
+<script type="module" src="app.js"></script>
+</body>
+</html>

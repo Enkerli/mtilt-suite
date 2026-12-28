@@ -1,30 +1,52 @@
+// @vitest-environment happy-dom
 /**
- * Render smoke — the regression class this guards: render-time crashes
- * (TDZ in hook dependency arrays, use-before-declare) that unit tests of
- * pure logic never execute. An iPad found the last one; this runs on
- * every test invocation instead.
+ * The whole page, drawn: catches render-time crashes (a hook reading what is declared below it) that tests of the
+ * pure parts never reach. An iPad found the last one.
  */
-import { describe, expect, it } from "vitest";
-import React from "react";
-import { renderToString } from "react-dom/server";
+import React, { act } from "react";
+import { createRoot } from "react-dom/client";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import App from "./App.jsx";
+import { mountFrame } from "./frame.js";
 
-describe("App render smoke", () => {
-  it("renders without throwing and mounts the core UI", () => {
-    const html = renderToString(React.createElement(App));
-    expect(html).toContain("Progression Studio");
-    expect(html).toContain("New take"); // grouped generator (was "Generate")
-    expect(html).toContain("More like this"); // unified leadsheet + curation surface
-    expect(html).toContain("es-shellbar"); // the shared frame's chrome bar (consistency pass)
-    expect(html).toContain("Save patch"); // patch save/recall lives in the Library now
-    expect(html).toContain("Your profile"); // curation summarized — profile-as-shape (Step 05)
-    expect(html).toContain("Send to MIDIcurator"); // named destination (Step 06)
-    // Q3 generator taxonomy — group headers (Context/Reharm/Modulation now live
-    // behind the collapsed "Depth · advanced" group, so assert the labels).
-    expect(html).toContain("Length &amp; pacing");
-    expect(html).toContain("Voice"); // was "Sound"
-    expect(html).toContain("Depth"); // advanced depth knobs
-    expect(html).toContain("Channels"); // moved to the output row
-    expect(html).toContain("Tap to play"); // choosing chords by tapping (docs/SMALL_LOCAL_MODEL.md, Playflows)
+globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+let root;
+beforeEach(async () => {
+  localStorage.clear();
+  document.body.innerHTML = '<div id="root"></div>';
+  mountFrame();
+  root = createRoot(document.getElementById("root"));
+  await act(async () => root.render(<App />));
+});
+afterEach(async () => { await act(async () => root.unmount()); });
+
+const button = (words) => [...document.querySelectorAll("button")].find((b) => b.textContent.trim().startsWith(words));
+const click = (el) => act(async () => { el.click(); });
+const strip = (name) => document.querySelector(`[role=radiogroup][aria-label="${name}"], fieldset[aria-label="${name}"]`)
+  ?? [...document.querySelectorAll(".pg-strip")].find((s) => s.textContent.startsWith(name));
+
+describe("ProgGenie's page", () => {
+  it("stands in the suite's frame, with its settings, its chords and its notes", () => {
+    const text = document.body.textContent;
+    for (const words of ["ProgGenie", "Make a progression", "New take", "More like this", "Save patch", "Your profile", "Send to MIDIcurator", "Channels", "Depth", "Tap to play"]) expect(text).toContain(words);
+    expect(document.querySelectorAll("main")).toHaveLength(1);
+    expect(document.querySelectorAll("h1")).toHaveLength(1);
+  });
+
+  it("names every note's part in its chord", () => {
+    expect(document.body.textContent).toContain("What each note does");
+    expect(document.body.textContent).toContain("chord tone");
+  });
+
+  it("follows a strip and says what is open in the frame's head", async () => {
+    const minor = [...strip("Mode").querySelectorAll("label")].find((l) => l.textContent.trim() === "Minor").querySelector("input");
+    await click(minor);
+    expect(document.querySelector(".mtf-head").textContent).toContain("C minor");
+  });
+
+  it("opens the library from the frame, and keeps a progression in it", async () => {
+    await click(button("Save to library"));
+    await click(button("Library"));
+    expect(document.querySelector(".pg-library").textContent).toContain("Untitled progression");
   });
 });

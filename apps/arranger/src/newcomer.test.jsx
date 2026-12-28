@@ -6,6 +6,7 @@ import { createRoot } from "react-dom/client";
 import { act } from "react";
 import { describe, expect, it, beforeEach } from "vitest";
 import App from "./App.jsx";
+import { mountFrame } from "./frame.js";
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -23,12 +24,13 @@ const click = async (el) => { await act(async () => { el.dispatchEvent(new Mouse
 async function mount(width) {
   window.innerWidth = width; window.innerHeight = width < 700 ? 800 : 900;
   document.body.innerHTML = '<div id="root"></div>';
+  mountFrame();
   const root = createRoot(document.getElementById("root"));
   await act(async () => { root.render(<App />); });
   await act(async () => { await sleep(50); });
   return root;
 }
-const status = () => document.querySelector(".ar-status [role=status]")?.textContent ?? "";
+const status = () => document.querySelector(".mtf-foot [role=status]")?.textContent ?? "";
 
 beforeEach(() => { localStorage.clear(); });
 
@@ -67,7 +69,7 @@ describe("newcomer fixes, rendered", () => {
         await click(byText(".ar-tab", "Texture"));
         const iv = await until(() => document.querySelector(".ar-sheet-open .ar-inview"));
         expect(iv.textContent).toMatch(/In view/);
-        expect(iv.querySelectorAll(".ar-meter").length).toBeGreaterThan(0);
+        expect(iv.querySelectorAll(".es-meter").length).toBeGreaterThan(0);
         const next = iv.querySelector('[aria-label="The next version"]');
         await click(next);
         expect(document.querySelector(".ar-inview .es-num").textContent).toBe("2");

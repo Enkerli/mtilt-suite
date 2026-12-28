@@ -44,6 +44,8 @@ struct InEvents
     static const clap_event_header_t* get(const clap_input_events_t* l, uint32_t i) { return ((InEvents*) l->ctx)->list[i]; }
 };
 
+static std::vector<std::vector<uint8_t>> gSysexOut;   // the suite's SysEx the plug-in sent (CLAP_EVENT_MIDI_SYSEX)
+
 struct OutEvents
 {
     long blockStart = 0;
@@ -55,7 +57,12 @@ struct OutEvents
         auto* self = (OutEvents*) l->ctx;
         if (h->time < self->lastTime) self->ordered = false;
         self->lastTime = h->time;
-        if (h->space_id == CLAP_CORE_EVENT_SPACE_ID && h->type == CLAP_EVENT_MIDI)
+        if (h->space_id == CLAP_CORE_EVENT_SPACE_ID && h->type == CLAP_EVENT_MIDI_SYSEX)
+        {
+            auto* x = (const clap_event_midi_sysex_t*) h;
+            gSysexOut.emplace_back(x->buffer, x->buffer + x->size);
+        }
+        else if (h->space_id == CLAP_CORE_EVENT_SPACE_ID && h->type == CLAP_EVENT_MIDI)
         {
             auto* m = (const clap_event_midi_t*) h;
             self->sink->push_back({ self->blockStart + (long) h->time, m->data[0], m->data[1], m->data[2] });
@@ -316,6 +323,25 @@ int main(int argc, char** argv)
     s.run(4096, 512, false, bpm, 4, 4, &pos);
     CHECK(openNotes(s.out, "all") == 0, "every note closed after stop");
     CHECK(s.peak == 0.0f, "silent in a host: its own sound is off unless chosen (peak %g)", (double) s.peak);
+
+    // 3a. The take's chords go out with it as the suite's SysEx (core/GloriArpCore.hpp, CHORDS OUT), through
+    //     DPF's CLAP (enkerli-dpf's patch 0005: CLAP_EVENT_MIDI_SYSEX out).
+    std::puts("the take's chords go out as the suite's SysEx");
+    {
+        std::string cued = take;
+        const std::string cues = ",\"cues\":{\"cues\":[{\"q\":0,\"bytes\":[240,125,69,75,1,0,1,0,0,0,1,0,65,247]},"
+                                 "{\"q\":2,\"bytes\":[240,125,69,75,1,0,2,0,0,0,1,0,66,247]}],\"once\":[[240,125,69,75,1,0,9,0,0,0,1,0,80,247]]}}}";
+        cued.replace(cued.size() - 2, 2, cues);
+        gSysexOut.clear();
+        CHECK(loadState(s, st, cued), "session with a take and its cues loads");
+        pos = 0.0;
+        s.run(4 * q - 8, 512, true, bpm, 4, 4, &pos);
+        s.run(2048, 512, false, bpm, 4, 4, &pos);
+        std::vector<int> got;
+        for (auto& b : gSysexOut) got.push_back(b.size() >= 2 ? b[b.size() - 2] : -1);
+        CHECK((got == std::vector<int> { 80, 65, 66 }), "the progression, then each chord as the loop reaches it (%zu sent)", got.size());
+        CHECK(! gSysexOut.empty() && gSysexOut[0].front() == 0xF0 && gSysexOut[0].back() == 0xF7 && gSysexOut[0].size() == 14, "whole frames");
+    }
 
     // 3b. The same take with its own sound chosen (Clair's Clearwater): heard on the stereo output.
     std::puts("the take heard through its own sound");

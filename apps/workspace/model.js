@@ -1,25 +1,24 @@
 /**
  * Workspace module model — the non-DOM logic (unit-tested in node): turning a
- * tool manifest into control-surface messages, and mapping a normalized slider
- * position to a param's native value. Reuses the plane's own pieces so the
- * workspace is genuinely a *thin adapter*: @enkerli/protocol builds the
- * messages, @enkerli/control does the scale-aware normalization (so a log Vane
- * cutoff slider behaves exactly like a log Vane cutoff CC binding).
+ * tool manifest into control-surface messages, its settings into groups, and a
+ * value into words. @enkerli/protocol builds the messages; the scale of a slider
+ * (a cutoff in octaves) is the suite's slider's own.
  */
 import { makeParam, makeCommand } from "@enkerli/protocol";
-import { ccToNative, nativeToCc } from "@enkerli/control";
 
-/** Slider resolution: 14-bit gives fine continuous control (16384 positions). */
-const RES_BITS = 14;
-const RES_MAX = (1 << RES_BITS) - 1;
-
-/** Normalized slider position (0..1) → the param's native value, honoring scale/step. */
-export function sliderToNative(u01, spec) {
-  return ccToNative(Math.round(Math.max(0, Math.min(1, u01)) * RES_MAX), spec, { bits: RES_BITS });
-}
-/** Native value → normalized slider position (0..1), the inverse (for redraw). */
-export function nativeToSlider(value, spec) {
-  return nativeToCc(value, spec, { bits: RES_BITS }) / RES_MAX;
+/**
+ * A piece's settings in groups of a size to look at. A manifest has no groups of its own, but its names do: three or
+ * more that begin with the same word ("Vowel", "Transient") are a group of that name, and the rest are Main.
+ */
+export function groupParams(params) {
+  const first = (p) => p.label.split(" ")[0];
+  const count = params.reduce((m, p) => m.set(first(p), (m.get(first(p)) ?? 0) + 1), new Map());
+  const groups = new Map();
+  for (const p of params) {
+    const title = count.get(first(p)) >= 3 ? first(p) : "Main";
+    groups.set(title, [...(groups.get(title) ?? []), p]);
+  }
+  return [...groups].map(([title, list]) => ({ title, params: list }));
 }
 
 /** A `param` set message from a control-surface knob (sender defaults to the workspace's "external"). */

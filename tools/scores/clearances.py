@@ -11,12 +11,19 @@ import sys
 from pathlib import Path
 
 FILE = Path(__file__).resolve().parent / "clearances.json"
-OPEN_LICENCES = ("CC0-1.0", "PDM-1.0", "public-domain")
+# Licences a clearance may name. Which of them the open model takes is the
+# file's own "accepts" list, so moving CC BY (PDMX) between the open and the
+# private side is a one-word change there.
+KNOWN_LICENCES = ("CC0-1.0", "PDM-1.0", "public-domain", "CC-BY-4.0")
+OPEN_LICENCES = ("CC0-1.0", "PDM-1.0", "public-domain")  # needed with no credit
+NEEDS_CREDIT = ("CC-BY-4.0",)
 
 
 def problem(c: dict) -> str:
-    if c.get("licence") not in OPEN_LICENCES:
-        return f"\"licence\" has to be one of {', '.join(OPEN_LICENCES)}"
+    if c.get("licence") not in KNOWN_LICENCES:
+        return f"\"licence\" has to be one of {', '.join(KNOWN_LICENCES)}"
+    if c["licence"] in NEEDS_CREDIT and not (isinstance(c.get("credit"), str) and c["credit"].strip()):
+        return f"\"credit\" is missing: {c['licence']} asks for one whenever the model is shared"
     for k in ("evidence", "by"):
         if not isinstance(c.get(k), str) or not c[k].strip():
             return f"\"{k}\" is missing"
@@ -28,6 +35,9 @@ def load(file: Path = FILE) -> dict:
         d = json.loads(file.read_text(encoding="utf-8"))
     except json.JSONDecodeError as e:
         sys.exit(f"{file.name}, line {e.lineno}: {e.msg}")
+    accepts = d.setdefault("accepts", list(OPEN_LICENCES))
+    if not isinstance(accepts, list) or (bad := [x for x in accepts if x not in KNOWN_LICENCES]):
+        sys.exit(f"{file.name}: \"accepts\" takes licences from {', '.join(KNOWN_LICENCES)}")
     entries = [(f"source {k}", c) for k, c in d["sources"].items()]
     for i, c in enumerate(d["pieces"]):
         if not c.get("source") or not c.get("src"):
@@ -40,7 +50,12 @@ def load(file: Path = FILE) -> dict:
 
 
 def reader(file: Path = FILE):
-    """cleared(source, src) gives the clearance that applies, or None."""
+    """cleared(source, src) gives the clearance that applies, or None.
+
+    A clearance whose licence the file's "accepts" list leaves out counts as
+    none: that material goes to the private side, and nothing stops."""
     d = load(file)
-    pieces = {(c["source"], c["src"]): c for c in d["pieces"]}
-    return lambda source, src: pieces.get((source, src)) or d["sources"].get(source)
+    ok = set(d["accepts"])
+    pieces = {(c["source"], c["src"]): c for c in d["pieces"] if c["licence"] in ok}
+    sources = {k: c for k, c in d["sources"].items() if c["licence"] in ok}
+    return lambda source, src: pieces.get((source, src)) or sources.get(source)

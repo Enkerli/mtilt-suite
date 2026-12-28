@@ -13,7 +13,7 @@
 
 <!-- meta -->
 title: MTILT — Music Tech: Inclusive Learning & Teaching
-description: Public Domain tools for playing with music: breath and wind controllers, gestures you draw, takes you keep after the fact, rhythm, chords to a full section, and a workspace where they meet. Webapps, plugins for macOS, iPadOS, Linux and Windows, and a firmware for a small synth.
+description: Free tools for playing with music, most of them public domain: breath and wind controllers, gestures you draw, takes you keep after the fact, rhythm, chords to a full section, and a workspace where they meet. Webapps, plugins for macOS, iPadOS, Linux and Windows, and a firmware for a small synth.
 
 <!-- nav -->
 brand: MTILT
@@ -29,7 +29,7 @@ link: GitHub -> https://github.com/Enkerli/mtilt-suite
 
 <!-- hero -->
 eyebrow: MTILT · Music Tech: Inclusive Learning & Teaching
-heading: Play **with** music using Public Domain tools. Explore breath, gesture, rhythms, chords, tunings, and expressive sounds
+heading: Play **with** music using free, open tools. Explore breath, gesture, rhythms, chords, tunings, and expressive sounds
 cta: [New here? Make your first sounds →](apps/first-sounds/) primary
 cta: [Read the story](doc.html?p=the-story)
 cta: [Browse the tools](#wind)
@@ -38,7 +38,7 @@ cta: [Apps for the Cardenza](cardenza.html)
 
 Playing *with* music is a unique experience. It’s about trying things, listening in new ways, noticing what you can’t really describe.
 MTILT starts from what you hear and do, and explains after. It doesn’t take staff notation as the shape of music, or the piano keyboard as the shape of pitch.
-The tools below work together in threads, and since all of them are in the Public Domain, you’re free to do **whatever you want** with them.
+The tools below work together in threads. Their own code is in the Public Domain, so you’re free to do **whatever you want** with it. Flue and a few firmwares are under the GPL, and the plugins also hold other people’s code under its own licences: [Licences](doc.html?p=licences) has the details.
 
 <!-- thread wind -->
 Breath and wind
@@ -78,6 +78,10 @@ Draw a gesture and hear it. It keeps looping, drifting and spinning; loops touch
 DrawnQurve
 Draw a “qurve” for notes, pitch, or modulation, and loop it. You can quantize those by scale or rhythm. Works fully by keyboard, too.
 
+<!-- card swoop link=apps/swoop/ docs=swoop runs=web,mac,ipad,linux,windows,fm1,cardenza -->
+Swoop
+A ribbon instrument over a chord chart: tap a chord, then glide between the notes that fit it (guide tones, chord tones, pentatonic, tensions, the next chord). Every pitch in between is yours, and each finger goes out as its own MPE note.
+
 <!-- thread takes embed=excerpts/dio-smoothie-2026-11-29/ height=620 -->
 Takes: keep what you played, listen back
 Play first, decide after. Press **Keep** in a piece and the last stretch you played becomes a take, in one shared format, in one shared library.
@@ -94,7 +98,7 @@ Short recordings made with these tools: the notes and the breath that were playe
 <!-- thread rhythm -->
 Rhythm and grooves
 Patterns you can type or tap in, and grooves that learn from what you play.
-flow: **Serpe** types or hears rhythms in UPI (the notation the FM-1’s arpeggiator reads) → **GloriArp** learns a groove from your playing and plays it over new chords, drums on channel 10 → **Practise** plays along with you, or trades phrases with you over a chart
+flow: **Serpe** types or hears rhythms in UPI (the notation the FM-1’s arpeggiator reads) → **GloriArp** learns a groove from your playing and plays it over new chords, drums on channel 10 → **Practice** plays along with you, or trades phrases with you over a chart
 
 <!-- card serpe link=apps/serpe/ runs=web,mac,ipad,linux,windows,module,cli -->
 Serpe
@@ -104,8 +108,8 @@ Explore rhythmic patterns and morph them: type them in UPI, or tap them in and l
 GloriArp
 Learns a pattern from what you play (comping, bass, melody or drums) and plays new takes of it over any chords. Or replays the bars just heard, or a saved style. Tap to play memorized chords from pads; a chord on the chord channel switches the groove at once.
 
-<!-- card practise link=apps/practise/ docs=practise runs=web,mac,ipad,linux,windows -->
-Practise
+<!-- card practice link=apps/practice/ docs=practice runs=web,mac,ipad,linux,windows -->
+Practice
 A practice partner. Play a line, a bass line, comping or a groove along with it, or trade phrases with a partner that answers what you play, from a starter, a chart you write, one of your takes or a MIDI file. Nothing is scored: what you play is kept as you played it, and the line can follow you.
 
 <!-- thread chords -->
@@ -119,7 +123,7 @@ Generate jazz chord progressions, edit them on a leadsheet, play (with) them, un
 
 <!-- card arranger link=apps/arranger/ docs=big-bets runs=web,mac,ipad,linux,cli -->
 Consort
-Chords, then a melody, then five saxes, a barbershop quartet, a choir, or lines against it. Pick the version you like at each step, and your picks teach it your taste. Reads a trad tune’s mode and harmonizes in it. Each voicing says why it sounds the way it does. Every version saves as MIDI as soon as it’s made; also a plugin and a Mac app that play it with your DAW.
+Chords, then a melody, then five saxes, a barbershop quartet, a choir, or lines against it. Pick the version you like at each step, and your picks teach it your taste. Reads a trad tune’s mode and harmonizes in it. Each voicing says why it sounds the way it does. Every version saves as MIDI as soon as it’s made; also a plugin and a Mac app that play it with your DAW. What a part does is a small text file: [write one](apps/write-a-role/).
 
 <!-- card melgen link=https://github.com/Enkerli/MelGen kind=repo -->
 MelGen
@@ -128,6 +132,27 @@ A melody plugin for iPad and Mac (AUv3): type a leadsheet, and Apple’s on-devi
 <!-- card midicurator link=apps/midicurator/ runs=web,mac,ipad,linux,windows -->
 MIDIcurator
 Collect MIDI clips, hear their chords named, tag and search them, and make variations. Its Suite library panel brings in takes as clips and sends learned styles to GloriArp.
+
+<!-- thread listen -->
+Sounds and pitch, learned by listening
+Bring a recording: hear what was learned from it, play it as a sound, follow its pitch without snapping it to a scale. Public-domain material and your own stay on separate routes.
+flow: **Fieldwork** gathers material and learns playable sound studies → the **Lab** makes sounds from a recording or a study, breeds them and pairs them for morphing → **Menagerie** plays them on sixteen engines → **Trace** follows a line's pitch, unquantized, and plays it back on a suite synth
+
+<!-- card fieldwork link=apps/fieldwork/ docs=https://github.com/Enkerli/mtilt-suite/blob/main/docs/FIELDWORK.md runs=web,mac,ipad,linux,windows,cli -->
+Fieldwork
+Gathers material on two routes kept apart: an open one (public domain and CC0 only, each item with its source) and a private one (your takes, ratings and plugin sound). Turns recordings into sound studies you can play, with attack, legato, swell and vibrato, explained in plain words.
+
+<!-- card lab link=apps/lab/ docs=https://github.com/Enkerli/mtilt-suite/blob/main/docs/LAB.md runs=web,mac,ipad,linux,windows -->
+Lab
+Makes sounds on Menagerie's sixteen engines: from a recording or a Fieldwork study (every engine tried, the closest four kept), by breeding a family you rate with stars, and as morph pairs with the steps between them. What it makes is an ordinary Menagerie sound, kept in your library or played in Menagerie.
+
+<!-- card menagerie link=apps/menagerie/ docs=https://github.com/Enkerli/mtilt-suite/blob/main/docs/MENAGERIE.md runs=web,mac,ipad,linux,windows,cli,fm1 -->
+Menagerie
+Sixteen synth engines behind one set of controls, from FM and additive to Karplus-Strong and wavefolding. Play any engine with MPE and breath, morph from one sound to another and let it drift; the sounds the Lab makes play here. Also a built-in sound source in Vane, a firmware on the FM-1 and an app on the Cardenza.
+
+<!-- card trace link=apps/trace/ docs=https://github.com/Enkerli/mtilt-suite/blob/main/docs/TRACE.md runs=web,mac,ipad,linux,windows,cli -->
+Trace
+Turns a recording of a voice, a bass, a sax or a synth lead into a continuous pitch curve, never rounded to a scale: every scoop, glide and vibrato stays. Saves it as CSV, JSON, MIDI with bends or MPE, plays it on Clair or a suite synth, and keeps it as a take.
 
 <!-- thread meet -->
 Where they meet
@@ -214,6 +239,10 @@ A plain-language tour of the whole family — what it is and how the pieces fit 
 Where Each Tool Runs
 Browser, Mac, iPad, Linux, Windows, the Workspace, the command line: one table, piece by piece, with the gaps named.
 
+<!-- doclink licences page=licences -->
+Licences
+What each piece's licence is, the other people's code inside the plugins, and the public-domain sounds and scores the suite uses.
+
 <!-- doclink library-guide page=library-guide -->
 The Shared Library
 Takes, progressions and styles kept in one place every piece can read: where it is, what is private, how to tidy it.
@@ -228,6 +257,10 @@ Pieces in depth
 <!-- doclink twirl-guide page=twirl-guide -->
 Twirl — Guide
 Draw, hear, and play with loops that have a life of their own: every gesture, setting and key. Also in French.
+
+<!-- doclink pd-studies page=pd-studies -->
+Seven small patches
+A lesson path in Pd or plugdata, one idea per patch, from a timbre to a band. Each one stands alone. Also in French.
 
 <!-- doclink proggenie-story page=proggenie-story -->
 ProgGenie — Story
@@ -253,9 +286,13 @@ Four public-domain tunes arranged for saxes, a barbershop quartet and a choir, a
 Chords for a Melody
 A melody in, chords suggested under it in versions, contemporary (colour, Lydian) or functional, each chord with its reasons; the one you pick goes to the arranger.
 
-<!-- doclink practise page=practise -->
-Practise: a Practice Partner
+<!-- doclink practice page=practice -->
+Practice: a Practice Partner
 Play along with a line, or trade phrases with a partner that answers what you play: how it plays, why nothing is scored, and what isn't done yet.
+
+<!-- doclink swoop page=swoop -->
+Swoop: Ribbons over a Chord Chart
+How to play between pitches while following the changes, how it fits the suite, and its Cardenza and FM-1 prototypes.
 
 <!-- docgroup -->
 Plans, people and tests
@@ -343,7 +380,7 @@ fr: Prises | Ce que vous avez gardé avec la suite, rejoué sur l’appareil.
 **Where things run.** Cards marked “Open app” are live builds served from this site, built from source in the [mtilt-suite repo](https://github.com/Enkerli/mtilt-suite) on every change; most plugins show the same page. The MIDI ones need Chrome or Edge, and most don’t work in a browser on iPad (Twirl does). Each card says where else a piece runs; [Where each tool runs](doc.html?p=platforms) has the whole table. Nothing here has an account or a server: everything works offline once installed.
 
 <!-- footer -->
-MTILT · All these tools are Public Domain. ProgGenie uses transition statistics derived from the Impro-Visor imaginary-book corpus (GPL) without publishing the leadsheets. · [github.com/Enkerli/mtilt-suite](https://github.com/Enkerli/mtilt-suite)
+MTILT · The tools’ own code is Public Domain, except Flue and a few firmwares (GPL-3.0); the plugins also hold other people’s code under its own licences ([Licences](doc.html?p=licences)). ProgGenie uses transition statistics derived from the Impro-Visor imaginary-book corpus (GPL) without publishing the leadsheets. · [github.com/Enkerli/mtilt-suite](https://github.com/Enkerli/mtilt-suite)
 
 <!-- page the-story -->
 
@@ -1174,8 +1211,9 @@ you, that's a bug worth reporting, not a fact of life.
 *Words this guide introduced — chord, chord progression, MIDI, MIDI
 file, DAW, plugin, standalone, bus, groove, pattern/onset, scale — live
 in the [glossary](https://github.com/Enkerli/mtilt-suite/blob/main/docs/GLOSSARY.md) with the suite's more technical
-vocabulary. Everything in the suite is Public Domain: use it, change it,
-share it, no permission needed.*
+vocabulary. The suite's own code is Public Domain: use it, change it,
+share it, no permission needed. Flue and a few firmwares are GPL-3.0, and
+[Licences](doc.html?p=licences) has the rest.*
 
 <!-- page control-plane -->
 
@@ -1608,6 +1646,8 @@ The plugin runs a **validation ladder** on every change (from the plugin repo):
 
 <!-- page platforms src=PLATFORMS.md -->
 
+<!-- page licences src=LICENCES.md -->
+
 <!-- page library-guide src=LIBRARY_GUIDE.md -->
 
 <!-- page roadmap src=ROADMAP.md -->
@@ -1625,8 +1665,11 @@ The plugin runs a **validation ladder** on every change (from the plugin repo):
 <!-- page harmonize src=HARMONIZE.md -->
 (This page's body is docs/HARMONIZE.md, read by build-site: edit that file, not this block.)
 
-<!-- page practise src=PRACTICE.md -->
+<!-- page practice src=PRACTICE.md -->
 (This page's body is docs/PRACTICE.md, read by build-site: edit that file, not this block.)
+
+<!-- page swoop src=SWOOP.md -->
+(This page's body is docs/SWOOP.md, read by build-site: edit that file, not this block.)
 
 <!-- page small-local-model src=SMALL_LOCAL_MODEL.md -->
 (This page's body is docs/SMALL_LOCAL_MODEL.md, read by build-site: edit that file, not this block.)
@@ -2550,3 +2593,140 @@ sur son fonctionnement, une
 un [plan d’essais](https://github.com/Enkerli/mtilt-suite/blob/main/apps/twirl/PLAYTESTING.md)
 et un [bilan d’accessibilité](https://github.com/Enkerli/mtilt-suite/blob/main/apps/twirl/A11Y.md)
 (en anglais).
+
+<!-- page pd-studies -->
+# Seven small patches
+
+*[Lire cette page en français](doc.html?p=pd-studies-fr).*
+
+Seven Pd patches, one idea each, that open in [plugdata](https://plugdata.org/) on an iPad, a Mac or a Linux
+computer, or in Pd vanilla. Each file stands alone: it needs no connection to the suite, no samples and no
+network. Lock the canvas to play, unlock it to change a box, and save a copy of anything you like.
+
+They follow one path, from what makes a timbre to a small band that plays together. Each patch asks for one change
+and says what stays fixed, so you can hear exactly what that change does.
+
+## The path
+
+1. **[01 · Family](pd-studies/01-family.pd)** (audio, DSP on). Click a pitch, then switch between A and B while it
+   sounds. Only the balance of eight harmonics changes; the pitch, the envelope and the oscillators stay the same.
+   That balance is what [Ménagerie](apps/menagerie/) and [Fieldwork](apps/fieldwork/) learn from a sound.
+2. **[02 · Two voices](pd-studies/02-two-voices.pd)** (audio). Turn it on, then switch between linked and
+   independent. Two tones that move together can be heard as one; a second vibrato tells your ear there are two.
+   That ambiguity is what [Trace](apps/trace/) faces with a quartet.
+3. **[03 · Destination](pd-studies/03-destination.pd)** (MIDI 1 to 3). Switch between the two routes before you step.
+   The rules for the third and for the note that leads in stay fixed; only where the line is going changes. Tap STEP
+   no faster than once every 1.2 seconds, or use AUTO.
+4. **[04 · Pocket](pd-studies/04-pocket.pd)** (MIDI 10). Change one delay, say the snare by 25 ms, then the same on
+   the hat. The pattern and the velocities stay fixed: this is feel, the part of a groove GloriArp keeps from a take.
+5. **[05 · Melody](pd-studies/05-melody.pd)** (MIDI 4). Repeat the seed and switch rows. Rows A and C draw from the
+   same collection (PCO), A and B from different ones. A pitch written twice gets more chances.
+6. **[06 · Follow](pd-studies/06-follow.pd)** (MIDI 1 to 3). Change the four next-chord tickets in one row. Every
+   chord's voicing stays fixed; only what follows changes, as in [ProgGenie](apps/proggenie/).
+7. **[07 · Together](pd-studies/07-together.pd)** (MIDI 1 to 5 and 10). The band: bass, two guide tones, a lead, the
+   bass's pickup and a kit. With the clock off, click RESET (0), SEED (73), then AUTO (1). Replace the minus-one box
+   on the right with a plus-one box, reset and reseed: the pickup now reaches the same chord from the other side.
+
+For 07, route channels 1 and 5 to a bass, 2 and 3 to a keys sound, 4 to a lead and 10 to a General MIDI drum kit
+(in AUM on an iPad, for instance). One instrument on every channel also shows the logic, though the drums then
+play as pitches.
+
+## Your own sound in patch 01
+
+`family.py` turns one steady note into a patch like 01. Render a note from Ménagerie, or record one of your own, as
+an uncompressed integer PCM WAV, with reverb, chorus and vibrato off, and a known fundamental. Then, on a computer
+with Python 3, for a 220 Hz note at least 520 ms long:
+
+```
+python3 family.py note.wav 220 my-family.pd --a 40 --b 420 --window 100
+```
+
+Each profile is the balance of the first eight harmonics in a window starting at the given millisecond. Move only
+the new `.pd` file to the iPad. Material from private sources stays on your computer; the script keeps no audio.
+[Download family.py](pd-studies/family.py).
+
+## What they are, and aren't
+
+The patches use ordinary MIDI notes with whole-number pitches. They don't implement MPE, continuous tuning, voice
+separation or the suite's full models: each one isolates a single idea. Their connections and message names were
+checked, and the band's MIDI routing was simulated, but they have not yet been played in Pd or plugdata. Try them
+at a low monitor level first.
+
+All seven patches and `family.py` are dedicated to the public domain under
+[CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). Host applications and source recordings keep their
+own terms.
+
+Next steps in the same spirit: [Write a role](apps/write-a-role/) shows any Consort role as Pd, Sonic Pi, MNodes or
+Noemi code.
+
+<!-- page pd-studies-fr lang=fr -->
+# Sept petits patchs
+
+*[Read this page in English](doc.html?p=pd-studies).*
+
+Sept patchs Pd, une idée chacun, qui s’ouvrent dans [plugdata](https://plugdata.org/) sur iPad, sur Mac ou sous
+Linux, ou dans Pd vanilla. Chaque fichier se suffit à lui-même : aucun lien avec la suite, aucun échantillon, aucun
+réseau. Verrouillez le canevas pour jouer, déverrouillez-le pour modifier une boîte, et enregistrez une copie de ce
+qui vous plaît.
+
+Ils suivent un parcours, de ce qui fait un timbre jusqu’à une petite formation qui joue ensemble. Chaque patch
+propose un seul changement et indique ce qui reste fixe, pour que vous entendiez exactement l’effet de ce
+changement.
+
+## Le parcours
+
+1. **[01 · Famille](pd-studies/01-family.pd)** (audio, DSP activé). Cliquez sur une hauteur, puis passez de A à B
+   pendant qu’elle sonne. Seul l’équilibre de huit harmoniques change; la hauteur, l’enveloppe et les oscillateurs
+   restent les mêmes. Cet équilibre, c’est ce que [Ménagerie](apps/menagerie/) et [Fieldwork](apps/fieldwork/)
+   apprennent d’un son.
+2. **[02 · Deux voix](pd-studies/02-two-voices.pd)** (audio). Activez-le, puis passez de liées à indépendantes. Deux
+   sons qui bougent ensemble peuvent s’entendre comme un seul; un second vibrato indique à l’oreille qu’il y en a
+   deux. C’est l’ambiguïté que [Trace](apps/trace/) affronte avec un quatuor.
+3. **[03 · Destination](pd-studies/03-destination.pd)** (MIDI 1 à 3). Changez de parcours avant d’avancer. Les règles
+   pour la tierce et pour la note d’approche restent fixes; seul change l’endroit où va la ligne. Appuyez sur STEP
+   au plus une fois toutes les 1,2 seconde, ou utilisez AUTO.
+4. **[04 · Pocket](pd-studies/04-pocket.pd)** (MIDI 10). Retardez un seul élément, par exemple la caisse claire de
+   25 ms, puis faites de même avec le charleston. Le motif et les vélocités restent fixes : c’est le placement, la
+   part d’un groove que GloriArp retient d’une prise.
+5. **[05 · Mélodie](pd-studies/05-melody.pd)** (MIDI 4). Reprenez la même graine et changez de rangée. Les rangées A
+   et C puisent dans la même collection (PCO), A et B dans des collections différentes. Une hauteur écrite deux fois
+   a plus de chances de sortir.
+6. **[06 · Suivre](pd-studies/06-follow.pd)** (MIDI 1 à 3). Modifiez les quatre billets d’accord suivant dans une
+   rangée. La disposition de chaque accord reste fixe; seul change ce qui suit, comme dans
+   [ProgGenie](apps/proggenie/).
+7. **[07 · Ensemble](pd-studies/07-together.pd)** (MIDI 1 à 5 et 10). La formation : basse, deux notes guides, une
+   voix principale, la note d’approche de la basse et une batterie. Horloge arrêtée, cliquez sur RESET (0), SEED
+   (73), puis AUTO (1). Remplacez la boîte moins un, à droite, par une boîte plus un, réinitialisez et reprenez la
+   graine : la note d’approche rejoint maintenant le même accord par l’autre côté.
+
+Pour 07, dirigez les canaux 1 et 5 vers une basse, 2 et 3 vers un son de clavier, 4 vers une voix principale et 10
+vers une batterie General MIDI (dans AUM sur iPad, par exemple). Un seul instrument sur tous les canaux montre aussi
+la logique, mais la batterie joue alors des hauteurs.
+
+## Votre propre son dans le patch 01
+
+`family.py` transforme une note tenue en un patch comme 01. Exportez une note de Ménagerie, ou enregistrez-en une,
+en WAV PCM entier non compressé, sans réverbération, chorus ni vibrato, avec une fondamentale connue. Ensuite, sur
+un ordinateur avec Python 3, pour une note de 220 Hz d’au moins 520 ms :
+
+```
+python3 family.py note.wav 220 my-family.pd --a 40 --b 420 --window 100
+```
+
+Chaque profil est l’équilibre des huit premières harmoniques dans une fenêtre qui commence à la milliseconde
+indiquée. Déplacez seulement le nouveau fichier `.pd` vers l’iPad. Le matériel de sources privées reste sur votre
+ordinateur; le script ne garde aucun son. [Télécharger family.py](pd-studies/family.py).
+
+## Ce qu’ils sont, et ce qu’ils ne sont pas
+
+Les patchs utilisent des notes MIDI ordinaires, à hauteurs entières. Ils ne mettent en œuvre ni MPE, ni accord
+continu, ni séparation des voix, ni les modèles complets de la suite : chacun isole une seule idée. Leurs connexions
+et leurs noms de messages ont été vérifiés, et l’acheminement MIDI de la formation a été simulé, mais ils n’ont pas
+encore été joués dans Pd ou plugdata. Essayez-les d’abord à faible volume.
+
+Les sept patchs et `family.py` sont versés au domaine public selon
+[CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/deed.fr). Les applications hôtes et les enregistrements
+sources conservent leurs propres conditions.
+
+Dans le même esprit : [Écrire un rôle](apps/write-a-role/) (en anglais) présente n’importe quel rôle de Consort
+sous forme de code Pd, Sonic Pi, MNodes ou Noemi.

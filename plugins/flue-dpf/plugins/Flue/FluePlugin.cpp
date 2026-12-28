@@ -54,7 +54,7 @@ protected:
     const char* getHomePage() const override { return "https://github.com/Enkerli/mtilt-suite"; }
     // The router's core (core/wind.c) is GPL-3.0-only, so the plugin built from it is GPL-3.0.
     const char* getLicense() const override { return "GPL-3.0"; }
-    uint32_t getVersion() const override { return d_version(0, 2, 0); }
+    uint32_t getVersion() const override { return d_version(0, 3, 0); }
 
     void initState(const uint32_t index, State& state) override
     {

@@ -13,12 +13,15 @@ held out (every line of theirs). evaluate.py runs all N and adds them up.
 Without it, whole scores are held out at random, so a held-out piece may be
 by a composer the model trained on.
 
-open=1 trains only on public-domain material (Alex, 2026-12-24): works out of
-copyright whose files are dedicated to the public domain too, which today
-means OpenScore Lieder (CC0, lieder.py) and the Mutopia Project's CC0 pieces
-(mutopia.py): what clearances.json lists, with the evidence. PDMX is left out: its music is public domain, but the dataset is
-CC BY 4.0. So are the folk collections (O'Neill's transcriptions are GPL, the
-Nottingham collection states no licence). The model says which it is
+open=1 trains only on what tools/scores/clearances.json clears for the open
+model, with its evidence: today OpenScore Lieder (CC0, lieder.py), the Mutopia
+Project's CC0 pieces (mutopia.py) and PDMX's kept scores (the music is public
+domain or CC0; the dataset is CC BY 4.0, so a shared model credits it). Which
+licences the open model accepts is that file's "accepts" list: take
+"CC-BY-4.0" out and PDMX goes private, with no code change. The folk
+collections stay private (O'Neill's transcriptions are GPL, the Nottingham
+collection states no licence), and so do lines a private model taught, until
+clearances.json names their teacher. The model says which it is
 ("shareable"). Without open=1 it may learn from anything, and stays private.
 
 Either way every line has to say where it comes from ("source" and "src"), or
@@ -75,6 +78,7 @@ from spec import (CENTER, CORPORA, GATES, INTERVALS, IOI, MODES, N_GATE, N_IN, N
 
 WINDOW = 64
 LICENCES = {"pdmx": "PDMX, CC BY 4.0 (Long et al., 2024); music by composers who died by 1950, and traditional",
+            "pdmx-own": "PDMX, CC BY 4.0 (Long et al., 2024); pieces their uploaders composed and dedicated CC0",
             "lieder": "OpenScore Lieder, CC0 (Gotham and Jonas, 2021)",
             "mutopia": "The Mutopia Project, pieces whose own header says CC0-1.0, composers who died by 1950 (mutopia.py)",
             "oneills": "O'Neill's Music of Ireland, ABC transcriptions by the O'Neill's Project, GPL-2.0-or-later",
@@ -427,6 +431,7 @@ def main() -> None:
                           "corpus": l.get("corpus", "scores"), "source": source,
                           "title": l.get("title", ""), "licence": LICENCES.get(source) or l.get("licence", "not recorded"),
                           "cleared": clear["licence"] if clear else None,
+                          "credit": (clear or {}).get("credit", ""),
                           "density": density(l), "span": span(l)})
     if not stats:
         sys.exit("nothing here is cleared for the open model (clearances.json)" if open_only else "no line here is long enough to train on")
@@ -434,9 +439,10 @@ def main() -> None:
     if holdout.startswith("composers:"):
         # Whole composers held out: none of their lines trains the model.
         k_, n_ = (int(v) for v in holdout.split(":", 1)[1].split("/"))
-        # By surname, so PDMX's "schubert" and Lieder's "schubert, franz" fall
-        # in one group (and both Schumanns with them: the safer side).
-        who = lambda x: (x["composer"] or "traditional").split(",")[0].strip()  # noqa: E731
+        # By surname, so PDMX's "schubert", Lieder's "schubert, franz" and Mutopia's
+        # "SchubertF" fall in one group (and both Schumanns with them: the safer side).
+        from composers import person_key
+        who = lambda x: person_key(x["composer"])  # noqa: E731
         names = sorted({who(x) for x in stats})
         group = {c: j % n_ for j, c in enumerate(names)}
         held_all = [x for x in stats if group[who(x)] == k_]
@@ -483,6 +489,7 @@ def main() -> None:
     by_corpus = Counter(x["corpus"] for x in train_s)
     by_source = Counter(x["source"] for x in train_s)
     shareable = all(x["cleared"] for x in train_s)
+    credits = sorted({x["credit"] for x in train_s if x["cleared"] and x["credit"]})
     print(f"{len(train_s)} lines to train on ({', '.join(f'{k} {v}' for k, v in by_corpus.items())}), {len(held_i)} held out ({n} notes)")
     device = kv.get("device") or ("mps" if torch.backends.mps.is_available() else "cuda" if torch.cuda.is_available() else "cpu")
     net = Net(hidden).to(device)
@@ -587,6 +594,8 @@ def main() -> None:
         "format": "score-line-model", "version": 1, "name": name, "trainedAt": now,
         "spec": spec_json(), "hidden": hidden, "buckets": bk,
         "shareable": shareable,
+        "licence": ("CC-BY-4.0" if credits else "CC0-1.0") if shareable else "NOASSERTION",
+        "credit": credits if shareable else [],
         "sources": {k: {"lines": v, "licence": next(x["licence"] for x in train_s if x["source"] == k)} for k, v in by_source.items()},
         "provenance": {"file": traced.name, "sha256": hashlib.sha256(trace).hexdigest(), "lines": len(train_s) + len(held_i)},
         "trainedOn": {"lines": len(train_s), "notes": n, "corpora": dict(by_corpus), "composers": dict(sorted(composers.items(), key=lambda x: -x[1])[:40])},
@@ -601,8 +610,10 @@ def main() -> None:
     out.write_text(json.dumps(model, separators=(",", ":")), encoding="utf-8")
     traced.write_bytes(trace)
     print(f"saved the model to {out} ({out.stat().st_size // 1024} KB);"
-          + (" it learned only from public-domain material" if shareable
-             else " it learned from " + ", ".join(by_source) + ", so keep it on your own computers"))
+          + ((" it learned only from material cleared for an open model"
+              + (f" (credit {'; '.join(credits)} when sharing it)" if credits else "")) if shareable
+             else " it learned from " + ", ".join(k for k in by_source if not any(x["source"] == k and x["cleared"] for x in train_s))
+             + ", so keep it on your own computers"))
     print(f"every piece it learned from is listed in {traced}")
     if install:
         print(f"put it in the suite library: {install_model(model)}")

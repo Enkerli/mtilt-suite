@@ -30,6 +30,8 @@ own small file, written once.
 A take is bigger than the other kinds: notes, breath, sound, sometimes a video
 or a gesture. Its files sit in a **Takes** folder of their own, and the
 library holds a small item that points to it.
+Which pieces keep takes, where each goes and how they travel:
+[TAKES.md](https://github.com/Enkerli/mtilt-suite/blob/main/docs/TAKES.md).
 
 ## Where it is
 

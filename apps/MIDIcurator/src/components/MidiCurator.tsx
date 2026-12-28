@@ -32,11 +32,30 @@ import type { GrooveClipRequest } from '../lib/gloriarp-clip';
 import { IN_PLUGIN, IS_PLUGIN_BUILD, bridge, b64ToBytes } from '../lib/juce-bridge';
 import { esConfirm, esAlert } from '@enkerli/ui/confirm';
 import { readEmbeddedProgression, leadsheetTextFromProgression } from '../lib/progression-import';
-import { Sidebar } from './Sidebar';
-import type { ClusterMidi } from './SharedFrame';
-import { ClipDetail } from './ClipDetail';
+import { frame, say } from '../lib/frame';
+import { DEFAULT_FAMILY, familyDensities } from '../lib/family';
+import type { FamilyShape } from '../lib/family';
+import { STYLES_CHANGED } from '../lib/suite-library';
+import { serializeLeadsheet } from '../lib/leadsheet-parser';
+import { ClipHead } from './ClipHead';
+import { ClipStage } from './ClipStage';
+import { LeadsheetInput } from './LeadsheetInput';
+import { LibraryCard } from './LibraryCard';
+import { VariantsPanel } from './VariantsPanel';
+import { TagsPanel } from './TagsPanel';
+import { GrooveGenerator } from './GrooveGenerator';
+import { ProgressionGenerator } from './ProgressionGenerator';
+import { Tabs } from './suite';
 import { singleKeyShortcutAllowed, usesArrowKeys, usesOwnKeys } from '@enkerli/ui/keyboard';
 import { KeyboardShortcutsBar } from './KeyboardShortcutsBar';
+
+/** A clip's segments and their chords, from where it is cut; undefined when it isn't. */
+function computeSegmentation(clip: Pick<Clip, 'gesture' | 'harmonic'>, boundaries: number[]): Segmentation | undefined {
+  if (boundaries.length === 0) return undefined;
+  const { onsets, durations, ticks_per_bar, num_bars } = clip.gesture;
+  const segments = detectChordsForSegments(clip.harmonic.pitches, onsets, durations, boundaries, num_bars * ticks_per_bar);
+  return { boundaries, segmentChords: segments.map(s => ({ ...s, chord: toDetectedChord(s.chord) })) };
+}
 
 /**
  * Derive a Segmentation from a leadsheet + gesture, snapping chord boundaries
@@ -53,15 +72,7 @@ function computeSegmentationFromLeadsheet(
   const totalTicks = num_bars * ticks_per_bar;
   const boundaries = segmentFromLeadsheet(leadsheet, ticks_per_bar, ticks_per_beat, totalTicks, onsets, durations);
   if (boundaries.length === 0) return undefined;
-  const segResults = detectChordsForSegments(harmonic.pitches, onsets, durations, boundaries, totalTicks);
-  const segmentChords: SegmentChordInfo[] = segResults.map(sr => ({
-    index: sr.index,
-    startTick: sr.startTick,
-    endTick: sr.endTick,
-    chord: toDetectedChord(sr.chord),
-    pitchClasses: sr.pitchClasses,
-  }));
-  return { boundaries, segmentChords };
+  return computeSegmentation({ gesture, harmonic }, boundaries);
 }
 
 /**
@@ -137,68 +148,61 @@ function parseUjamFilename(filename: string): {
 
 export function MidiCurator() {
   const { db, clips, tagIndex, refreshClips } = useDatabase();
-  const { playbackState, currentTime, play, pause, stop, toggle, midi } = usePlayback();
+  const { playbackState, currentTime, stop, toggle, midi } = usePlayback();
 
-  // Cluster slot 2 — the shared MIDI chip's state, from the same
-  // usePlayback source the old MidiOutBar used. Memoized so playback
-  // ticks don't re-render the cluster.
-  const clusterMidi = useMemo<ClusterMidi | null>(() => {
-    if (!midi) return null;
-    if (midi.error) return { unavailable: true };
-    return {
-      outputs: midi.outputs,
-      selectedOutId: midi.selectedId,
-      noneOption: 'Internal (Clair, an electric piano)',
-      onSelectOut: midi.select,
-    };
-  }, [midi]);
+  // The frame's MIDI chip, from the player's own ports. Its last value is kept, so a playing clip doesn't redraw it.
+  useEffect(() => {
+    frame.cluster?.update({
+      midi: !midi ? null : midi.error ? { unavailable: true } : {
+        outputs: midi.outputs,
+        selectedOutId: midi.selectedId,
+        noneOption: 'Internal (Clair, an electric piano)',
+        onSelectOut: midi.select,
+      },
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `midi` is a new object at each render; these are what it holds
+  }, [midi?.error, midi?.outputs, midi?.selectedId]);
   const [selectedClip, setSelectedClip] = useState<Clip | null>(null);
   const [tags, setTags] = useState<string[]>([]);
   const [filterTag, setFilterTag] = useState('');
   const [newTag, setNewTag] = useState('');
-  const [editingBpm, setEditingBpm] = useState(false);
-  const [bpmValue, setBpmValue] = useState('');
   const [densityMultiplier, setDensityMultiplier] = useState(1.0);
+  const [family, setFamily] = useState<FamilyShape>(DEFAULT_FAMILY);
+  /** The tab under the clip. */
+  const [work, setWork] = useState('variants');
   const [selectionRange, setSelectionRange] = useState<TickRange | null>(null);
   const [scissorsMode, setScissorsMode] = useState(false);
-  const [announcement, setAnnouncement] = useState('');
   const [loopDbFileName, setLoopDbFileName] = useState<string | null>(null);
   const [loopDbStatus, setLoopDbStatus] = useState<'idle' | 'loading' | 'ok' | 'error'>('idle');
   const [loopDbEnriched, setLoopDbEnriched] = useState<number>(0);
   const [importWarnings, setImportWarnings] = useState<string[]>([]);
-  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const selectClip = useCallback(async (clip: Clip) => {
     // Stop playback when switching clips
     stop();
     setSelectedClip(clip);
     setSelectionRange(null);
-    setBpmValue(clip.bpm.toString());
-    setEditingBpm(false);
     if (db) {
       const clipTags = await db.getClipTags(clip.id);
       setTags(clipTags);
     }
   }, [db, stop]);
 
-  const saveBpm = useCallback(async () => {
-    if (!selectedClip || !db) return;
-    const newBpm = parseInt(bpmValue);
-    if (isNaN(newBpm) || newBpm < 1 || newBpm > 999) return;
-
-    const updated = { ...selectedClip, bpm: newBpm };
+  const saveBpm = useCallback(async (bpm: number) => {
+    if (!selectedClip || !db || bpm === selectedClip.bpm) return;
+    const updated = { ...selectedClip, bpm };
     await db.updateClip(updated);
     setSelectedClip(updated);
-    setEditingBpm(false);
     refreshClips();
-  }, [selectedClip, db, bpmValue, refreshClips]);
+  }, [selectedClip, db, refreshClips]);
 
   const addTag = useCallback(async () => {
     if (!selectedClip || !newTag.trim() || !db) return;
     await db.addTag(selectedClip.id, newTag.trim());
     setTags(prev => [...prev, newTag.trim()]);
     setNewTag('');
-  }, [selectedClip, newTag, db]);
+    refreshClips();   // the library's filter reads the tags too
+  }, [selectedClip, newTag, db, refreshClips]);
 
   const toggleFlag = useCallback(async () => {
     if (!selectedClip || !db) return;
@@ -232,69 +236,37 @@ export function MidiCurator() {
     await deleteClipFromLibrary(selectedClip);
   }, [selectedClip, db, deleteClipFromLibrary]);
 
-  const generateVariants = useCallback(async () => {
+  /** Makes a clip at each density, and says so. */
+  const makeVariants = useCallback(async (densities: number[]) => {
     if (!selectedClip || !db) return;
-
-    const densityOptions = [0.5, 0.75, 1.0, 1.25, 1.5];
-
-    for (let i = 0; i < 5; i++) {
-      const densityMult = densityOptions[i]!;
-      const { gesture: transformed, harmonic: transformedHarmonic } = transformGesture(
+    const made: string[] = [];
+    for (const density of densities) {
+      const { gesture, harmonic } = transformGesture(
         selectedClip.gesture,
         selectedClip.harmonic,
-        { densityMultiplier: densityMult, quantizeStrength: 0.5, velocityScale: 1.0 },
+        { densityMultiplier: density, quantizeStrength: 0.5, velocityScale: 1.0 },
       );
-
-      const actualDensity = transformed.density.toFixed(2);
-
+      const actual = gesture.density.toFixed(2);
       const variant: Clip = {
         id: crypto.randomUUID(),
-        filename: `${selectedClip.filename.replace('.mid', '')}_d${actualDensity}.mid`,
+        filename: `${selectedClip.filename.replace('.mid', '')}_d${actual}.mid`,
         imported_at: Date.now(),
         bpm: selectedClip.bpm,
-        gesture: transformed,
-        harmonic: transformedHarmonic,
+        gesture,
+        harmonic,
         rating: null,
-        notes: `Generated from ${selectedClip.filename} (density: ${densityMult}x, actual: ${actualDensity})`,
+        notes: `Generated from ${selectedClip.filename} (density: ${density}x, actual: ${actual})`,
         source: selectedClip.id,
         sourceFilename: selectedClip.filename,
       };
-
       await db.addClip(variant);
+      made.push(actual);
     }
-
     refreshClips();
-    setAnnouncement('Generated 5 variants with different densities');
+    say(made.length === 1 ? `Made a variant with density ${made[0]}.` : `Made ${made.length} variants, with densities ${made.join(', ')}.`);
   }, [selectedClip, db, refreshClips]);
-
-  const generateSingleVariant = useCallback(async () => {
-    if (!selectedClip || !db) return;
-
-    const { gesture: transformed, harmonic: transformedHarmonic } = transformGesture(
-      selectedClip.gesture,
-      selectedClip.harmonic,
-      { densityMultiplier, quantizeStrength: 0.5, velocityScale: 1.0 },
-    );
-
-    const actualDensity = transformed.density.toFixed(2);
-
-    const variant: Clip = {
-      id: crypto.randomUUID(),
-      filename: `${selectedClip.filename.replace('.mid', '')}_d${actualDensity}.mid`,
-      imported_at: Date.now(),
-      bpm: selectedClip.bpm,
-      gesture: transformed,
-      harmonic: transformedHarmonic,
-      rating: null,
-      notes: `Generated from ${selectedClip.filename} (density: ${densityMultiplier.toFixed(2)}x, actual: ${actualDensity})`,
-      source: selectedClip.id,
-      sourceFilename: selectedClip.filename,
-    };
-
-    await db.addClip(variant);
-    refreshClips();
-    setAnnouncement(`Generated 1 variant with density ${actualDensity}`);
-  }, [selectedClip, db, densityMultiplier, refreshClips]);
+  const generateVariants = useCallback(() => makeVariants(familyDensities(family)), [makeVariants, family]);
+  const generateSingleVariant = useCallback(() => makeVariants([densityMultiplier]), [makeVariants, densityMultiplier]);
 
   /** All clips that share the same VP source + pattern as the selected clip. */
   const vpSiblings = useMemo(() => {
@@ -361,7 +333,7 @@ export function MidiCurator() {
     await db.addTag(synthClip.id, `vp-intensity:${targetIntensity}-synth`);
 
     refreshClips();
-    setAnnouncement(`Synthesized intensity ${targetIntensity} (${synthGesture.onsets.length} notes)`);
+    say(`Made intensity ${targetIntensity}, ${synthGesture.onsets.length} notes.`);
   }, [selectedClip, vpSiblings, db, refreshClips]);
 
   /** Synthesize every intensity in `targets` sequentially. */
@@ -411,7 +383,7 @@ export function MidiCurator() {
     await db.addTag(synthClip.id, `intensity-synth:${label}`);
 
     refreshClips();
-    setAnnouncement(`Intensity ${label}: ${synthGesture.onsets.length} notes, vel ${Math.round(synthGesture.avg_velocity)}`);
+    say(`Made intensity ${label}, ${synthGesture.onsets.length} notes, average velocity ${Math.round(synthGesture.avg_velocity)}.`);
   }, [selectedClip, db, refreshClips]);
 
   const handleRealizeForChord = useCallback(async (
@@ -460,7 +432,7 @@ export function MidiCurator() {
     await db.addTag(realClip.id, `realize:${targetChord.symbol}`);
 
     refreshClips();
-    setAnnouncement(`Realized for ${targetChord.symbol}`);
+    say(`Made the clip on ${targetChord.symbol}.`);
   }, [selectedClip, db, refreshClips]);
 
   /**
@@ -656,7 +628,7 @@ export function MidiCurator() {
 
           if (!result.midi) {
             console.warn('Apple Loop has no embedded MIDI:', file.name);
-            warnings.push(`${file.name}: no embedded MIDI found — skipped`);
+            warnings.push(`${file.name}: there is no MIDI in it, so it was left out`);
             continue;
           }
 
@@ -711,10 +683,10 @@ export function MidiCurator() {
         console.error('Error importing', file.name, error);
         let msg: string;
         if (error instanceof DOMException && error.name === 'NotReadableError') {
-          msg = `${file.name}: cannot read file — if stored in iCloud, download it locally first ` +
+          msg = `${file.name}: cannot be read. If it is in iCloud, download it first ` +
                 `(right-click → Download Now in Finder); otherwise the file may be locked or restricted`;
         } else {
-          msg = `${file.name}: error — ${error instanceof Error ? error.message : String(error)}`;
+          msg = `${file.name}: ${error instanceof Error ? error.message : String(error)}`;
         }
         warnings.push(msg);
       }
@@ -726,7 +698,7 @@ export function MidiCurator() {
 
   const clearAllClips = useCallback(async () => {
     if (!db) return;
-    if (await esConfirm('Clear all clips? This removes everything from the library.', { confirmLabel: 'Clear all', danger: true })) {
+    if (await esConfirm('Clear the library? This deletes every clip in it.', { confirmLabel: 'Clear the library', danger: true })) {
       stop();
       setSelectedClip(null);
       setTags([]);
@@ -882,6 +854,12 @@ export function MidiCurator() {
     const updated: Clip = {
       ...selectedClip,
       harmonic: { ...selectedClip.harmonic, barChords: updatedBarChords },
+      // The chord row shows the segments of a clip that is cut: the ones in the selection take the chord too.
+      ...(selectedClip.segmentation && { segmentation: {
+        ...selectedClip.segmentation,
+        segmentChords: selectedClip.segmentation.segmentChords?.map(s =>
+          (s.startTick >= selectionRange.startTick && s.endTick <= selectionRange.endTick ? { ...s, chord: rangeChordInfo.chord } : s)),
+      } }),
     };
 
     await db.updateClip(updated);
@@ -975,6 +953,7 @@ export function MidiCurator() {
     const updated: Clip = {
       ...selectedClip,
       harmonic: { ...updatedHarmonic, barChords: updatedBarChords },
+      segmentation: computeSegmentation({ gesture: selectedClip.gesture, harmonic: updatedHarmonic }, selectedClip.segmentation?.boundaries ?? []),
     };
 
     await db.updateClip(updated);
@@ -1281,8 +1260,8 @@ export function MidiCurator() {
   // handleSynthesizeAllIntensities's "several at once" shape.
   const handleGenerateGrooveVariants = useCallback(async (req: GrooveClipRequest): Promise<string> => {
     if (!db) throw new Error('database not ready');
-    const family = generateDensityFamily(req);
-    for (const { label, density, data } of family) {
+    const made = generateDensityFamily(req);
+    for (const { label, density, data } of made) {
       if (data.notes.length === 0) continue;
       const gesture = extractGesture(data.notes, data.ppq);
       const harmonic = extractHarmonic(data.notes, gesture);
@@ -1304,7 +1283,7 @@ export function MidiCurator() {
       await db.addTag(clip.id, `gloriarp-density:${density}`);
     }
     refreshClips();
-    return `generated ${family.length} variants (${family.map((f) => f.label).join(' ')})`;
+    return `made ${made.length} variants (${made.map((f) => f.label).join(' ')})`;
   }, [db, selectedClip, refreshClips]);
 
   const filteredClips = useMemo(() => {
@@ -1403,7 +1382,7 @@ export function MidiCurator() {
       if (selectedClip?.id === clip.id) setSelectedClip(updated);
     }
     refreshClips();
-    setAnnouncement(`Leadsheet set to ${symbol} for ${filteredClips.length} clip${filteredClips.length !== 1 ? 's' : ''}`);
+    say(`Wrote ${symbol} in ${filteredClips.length} clip${filteredClips.length !== 1 ? 's' : ''}.`);
   }, [db, filteredClips, selectedClip, refreshClips]);
 
   // Escape key clears range selection or exits scissors mode
@@ -1499,35 +1478,6 @@ export function MidiCurator() {
   // ─── Segmentation boundary management ──────────────────────────────
 
   /**
-   * Compute segment chords for a clip given its boundaries.
-   * Returns the full Segmentation object with segmentChords populated.
-   */
-  const computeSegmentation = useCallback((clip: Clip, boundaries: number[]): Segmentation | undefined => {
-    if (boundaries.length === 0) return undefined;
-
-    const { onsets, durations, ticks_per_bar, num_bars } = clip.gesture;
-    const clipEndTick = num_bars * ticks_per_bar;
-
-    const segResults = detectChordsForSegments(
-      clip.harmonic.pitches,
-      onsets,
-      durations,
-      boundaries,
-      clipEndTick,
-    );
-
-    const segmentChords: SegmentChordInfo[] = segResults.map(sr => ({
-      index: sr.index,
-      startTick: sr.startTick,
-      endTick: sr.endTick,
-      chord: toDetectedChord(sr.chord),
-      pitchClasses: sr.pitchClasses,
-    }));
-
-    return { boundaries, segmentChords };
-  }, []);
-
-  /**
    * Update the clip with new boundaries (recomputing segment chords), persist, and refresh.
    */
   const updateBoundaries = useCallback(async (boundaries: number[]) => {
@@ -1539,7 +1489,7 @@ export function MidiCurator() {
     await db.updateClip(updated);
     setSelectedClip(updated);
     refreshClips();
-  }, [selectedClip, db, computeSegmentation, refreshClips]);
+  }, [selectedClip, db, refreshClips]);
 
   const addBoundary = useCallback(async (tick: number) => {
     if (!selectedClip) return;
@@ -1599,134 +1549,72 @@ export function MidiCurator() {
       : {},
   );
 
+  // A style taken from the suite library is picked in the Groove tab: go there.
+  useEffect(() => {
+    const show = (e: Event) => { if ((e as CustomEvent<{ name?: string }>).detail?.name) setWork('groove'); };
+    window.addEventListener(STYLES_CHANGED, show);
+    return () => window.removeEventListener(STYLES_CHANGED, show);
+  }, []);
+
+  const clip = selectedClip;
+  const written = clip?.leadsheet ? serializeLeadsheet(clip.leadsheet) : undefined;
+  const open = <p className="es-empty">Open a clip from the library first.</p>;
+
   return (
-    <div className="mc-app">
-      {/* Live region for accessibility announcements */}
-      <div
-        role="status"
-        aria-live="polite"
-        aria-atomic="true"
-        className="sr-only"
-      >
-        {announcement}
-      </div>
+    <div className="mc-page">
       {importWarnings.length > 0 && (
-        <div className="mc-import-warnings" role="alert">
-          <div className="mc-import-warnings-header">
-            <span>⚠ {importWarnings.length} file{importWarnings.length !== 1 ? 's' : ''} skipped during import</span>
-            <button
-              className="mc-import-warnings-dismiss"
-              onClick={() => setImportWarnings([])}
-              aria-label="Dismiss warnings"
-            >✕</button>
-          </div>
-          <ul className="mc-import-warnings-list">
-            {importWarnings.map((w, i) => <li key={i}>{w}</li>)}
-          </ul>
-        </div>
+        <section className="es-card mc-warnings" role="alert">
+          <header className="mc-head">
+            <strong>{importWarnings.length === 1 ? 'Something did not work' : `${importWarnings.length} things did not work`}</strong>
+            <button type="button" className="es-btn es-small" onClick={() => setImportWarnings([])}>Close</button>
+          </header>
+          <ul>{importWarnings.map((w, i) => <li key={i}>{w}</li>)}</ul>
+        </section>
       )}
-      <div className="mc-layout">
-        <Sidebar
-          clips={filteredClips}
-          allClips={clips}
-          clusterMidi={clusterMidi}
-          selectedClipId={selectedClip?.id ?? null}
-          filterTag={filterTag}
-          onFilterChange={setFilterTag}
-          onSelectClip={selectClip}
-          onDeleteClip={deleteClipFromLibrary}
-          registerClipBrowser={(h) => { clipBrowserRef.current = h; }}
-          onDownloadAll={() => downloadAllAsZip(filteredClips)}
-          onDownloadFlagged={() => downloadAllAsZip(clips.filter(c => c.flagged), 'MIDIcurator-flagged.zip')}
-          onClearAll={clearAllClips}
-          onFilesDropped={handleFileUpload}
-          fileInputRef={fileInputRef}
-          onLoadSamples={samplesAvailable ? handleLoadSamples : undefined}
-          loadingSamples={loadingSamples}
-          onGenerateProgression={handleGenerateProgression}
-          onAddSuiteTake={handleAddSuiteTake}
-          onGenerateGroove={handleGenerateGroove}
-          onLearnGrooveStyle={handleLearnGrooveStyle}
-          onLearnFamilyStyle={handleLearnFamilyStyle}
-          familySize={familySize}
-          onGenerateGrooveVariants={handleGenerateGrooveVariants}
-          {...(selectedClip?.leadsheet?.inputText
-            ? { selectedLeadsheet: selectedClip.leadsheet.inputText }
-            : {})}
-          onLoadLoopDb={handleLoadLoopDb}
-          loopDbFileName={loopDbFileName}
-          loopDbStatus={loopDbStatus}
-          loopDbEnriched={loopDbEnriched}
-          onBulkLeadsheetUpdate={handleBulkLeadsheetUpdate}
-        />
-
-        {selectedClip ? (
-          <ClipDetail
-            clip={selectedClip}
-            clips={clips}
-            tags={tags}
-            newTag={newTag}
-            onNewTagChange={setNewTag}
-            onAddTag={addTag}
-            editingBpm={editingBpm}
-            bpmValue={bpmValue}
-            onBpmChange={setBpmValue}
-            onBpmSave={saveBpm}
-            onStartEditBpm={() => setEditingBpm(true)}
-            densityMultiplier={densityMultiplier}
-            onDensityChange={setDensityMultiplier}
-            onGenerateSingle={generateSingleVariant}
-            onGenerateVariants={generateVariants}
-            onDownload={handleDownloadCurrent}
-            onDelete={deleteClip}
-            onDownloadVariantsZip={handleDownloadVariantsZip}
-            playbackState={playbackState}
-            playbackTime={currentTime}
-            onPlay={() => play(selectedClip)}
-            onPause={pause}
-            onStop={stop}
-            selectionRange={selectionRange}
-            onRangeSelect={setSelectionRange}
-            rangeChordInfo={rangeChordInfo}
-            onOverrideChord={handleOverrideBarChords}
-            onAdaptChord={handleAdaptChord}
-            scissorsMode={scissorsMode}
-            onToggleScissors={() => setScissorsMode(prev => !prev)}
-            onAddBoundary={addBoundary}
-            onRemoveBoundary={removeBoundary}
-            onMoveBoundary={moveBoundary}
-            onFilterByTag={setFilterTag}
-            onLeadsheetChange={handleLeadsheetChange}
-            onLeadsheetBoundaryMove={handleLeadsheetBoundaryMove}
-            onSegmentFromLeadsheet={selectedClip?.leadsheet ? handleSegmentFromLeadsheet : undefined}
-            vpSiblings={vpSiblings}
-            onSynthesizeIntensity={handleSynthesizeIntensity}
-            onSynthesizeAllIntensities={handleSynthesizeAllIntensities}
-            onSynthesizeGeneralIntensity={handleSynthesizeGeneralIntensity}
-            onRealizeForChord={handleRealizeForChord}
-          />
+      <div className="mc-main">
+        {clip ? (
+          <>
+            <ClipHead clip={clip} onStep={(by) => clipBrowserRef.current?.moveSelection(by)} onTempo={saveBpm} onFlag={toggleFlag}
+              onExport={handleDownloadCurrent} onDelete={deleteClip} />
+            <ClipStage clip={clip} playbackState={playbackState} playbackTime={currentTime} onToggle={handleTogglePlayback} onStop={stop}
+              selectionRange={selectionRange} onRangeSelect={setSelectionRange} rangeChord={rangeChordInfo} onSetChord={handleOverrideBarChords} onAdaptChord={handleAdaptChord}
+              scissorsMode={scissorsMode} onScissors={setScissorsMode} onAddBoundary={addBoundary} onRemoveBoundary={removeBoundary} onMoveBoundary={moveBoundary}
+              onSegmentFromLeadsheet={clip.leadsheet ? handleSegmentFromLeadsheet : undefined} onLeadsheetBoundaryMove={handleLeadsheetBoundaryMove} />
+            <LeadsheetInput clip={clip} onSubmit={handleLeadsheetChange} />
+          </>
         ) : (
-          <div className="mc-main">
-            <div className="mc-welcome">
-              <h2>Welcome to MIDI Curator</h2>
-              <p>Drop MIDI files to get started, or select a clip from the sidebar.</p>
-              {/* samplesAvailable is false in any plugin/standalone build
-                  (the manifest can't be fetched there), so this welcome-
-                  screen loader is hidden the same way the sidebar one is. */}
-              {clips.length === 0 && samplesAvailable && (
-                <button
-                  className="mc-btn--samples"
-                  onClick={handleLoadSamples}
-                  disabled={loadingSamples}
-                >
-                  {loadingSamples ? 'Loading...' : 'Load Sample Progressions'}
-                </button>
-              )}
-            </div>
-          </div>
+          <section className="es-card mc-welcome">
+            <h2>Open a clip</h2>
+            <p>Drop MIDI files on the library, import them, or pick one that is there. Then hear it, see what its notes do in its chords, and make variants of it.</p>
+            <p className="es-note">No clip yet? The Groove and Progression tabs make one.</p>
+          </section>
         )}
+        <section className="es-card mc-work" aria-label="Make and note">
+          <Tabs label="Make and note" selected={work} onChange={setWork} tabs={[
+            { id: 'variants', label: 'Variants', content: clip ? (
+              <VariantsPanel clip={clip} sourceClip={clip.source ? clips.find(c => c.id === clip.source) : undefined}
+                variantCount={clips.filter(c => c.source === clip.id).length} density={densityMultiplier} onDensity={setDensityMultiplier}
+                family={family} onFamily={setFamily} onMakeOne={generateSingleVariant} onMakeFamily={generateVariants} onDownloadVariants={handleDownloadVariantsZip}
+                vpSiblings={vpSiblings} onIntensity={handleSynthesizeIntensity} onIntensities={handleSynthesizeAllIntensities}
+                onGeneralIntensity={handleSynthesizeGeneralIntensity} onRealize={handleRealizeForChord} />
+            ) : open },
+            { id: 'groove', label: 'Groove', content: (
+              <GrooveGenerator onGenerate={handleGenerateGroove} {...(written ? { selectedLeadsheet: written } : {})} onLearnStyle={handleLearnGrooveStyle}
+                onLearnFamilyStyle={handleLearnFamilyStyle} familySize={familySize} onGenerateVariants={handleGenerateGrooveVariants} hasSelectedClip={!!clip} />
+            ) },
+            { id: 'progression', label: 'Progression', content: <ProgressionGenerator onGenerate={handleGenerateProgression} /> },
+            { id: 'tags', label: 'Tags and notes', content: clip
+              ? <TagsPanel clip={clip} tags={tags} newTag={newTag} onNewTagChange={setNewTag} onAddTag={addTag} onFilter={setFilterTag} />
+              : open },
+          ]} />
+        </section>
       </div>
-
+      <LibraryCard clips={filteredClips} allClips={clips} selectedClipId={clip?.id ?? null} filter={filterTag} onFilter={setFilterTag}
+        onSelectClip={selectClip} onDeleteClip={deleteClipFromLibrary} registerClipBrowser={(h) => { clipBrowserRef.current = h; }}
+        onDownloadAll={() => downloadAllAsZip(filteredClips)} onDownloadFlagged={() => downloadAllAsZip(clips.filter(c => c.flagged), 'MIDIcurator-flagged.zip')}
+        onClearAll={clearAllClips} onFiles={handleFileUpload} onLoadSamples={samplesAvailable ? handleLoadSamples : undefined} loadingSamples={loadingSamples}
+        onAddSuiteTake={handleAddSuiteTake} onLoadLoopDb={handleLoadLoopDb} loopDbFileName={loopDbFileName} loopDbStatus={loopDbStatus} loopDbEnriched={loopDbEnriched}
+        onBulkLeadsheet={handleBulkLeadsheetUpdate} />
       <KeyboardShortcutsBar />
     </div>
   );

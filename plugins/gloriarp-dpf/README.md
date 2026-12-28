@@ -131,7 +131,7 @@ one. GitHub's `gloriarp-dpf` check compiles the app unsigned on every push.
    play (or a keyboard) steers the groove mid-bar; a chord not on the pads
    joins them (in place of the one chosen longest ago when all eight are
    full).
-8. The page uses the suite's look: light by default, with the theme toggle
+8. The page uses the suite's look: light or dark as the computer is, with the theme choice
    at the top right for dark. The plugin remembers the choice.
 
 ### Names, and the suite library
@@ -222,6 +222,8 @@ host MIDI ──► core (C++)                         page (TypeScript, web vie
   under a namespace of GloriArp's own. Host position comes from DPF's
   bar/beat/tick (CLAP beats are quarter notes; LV2, VST3 and JACK beats are the
   meter's unit, as in Consort's `core/HostTime.hpp`).
+- `page/look.js`: the suite's frame, and its sliders, strips and on/off pills over the page's own fields. `page/index.html`
+  opened from a checkout runs only this, so the page can be looked at without building anything.
 - `page/`: `controller.ts` (no DOM: what to do with each message) and
   `main.ts` (the controls). `make page` (or `node WebUI/build.mjs`) builds the
   packages, then bundles the page into one `WebUI/index.html` as a classic
@@ -243,6 +245,17 @@ hears bars (they wait in the session) and still loops the last take. Learning
 and new takes happen in the page: the bars are learned as soon as the window
 opens. Running the engine headless (QuickJS, as Consort's
 `docs/RISKS.md` weighs) would lift that; it is not done.
+
+## The chords it plays over, sent on
+
+While a take loops, GloriArp also sends the chords it plays over on its MIDI
+output, as the suite's SysEx (packages/protocol): at each chord change a
+`chord` message naming the next chord too, at each of the band's bars its
+`bar-plan`, and the progression when playback starts. A Swoop after it in the
+host follows the changes with the next chord in hand (docs/SWOOP.md). The page
+makes them (`page/cues.ts`); `consort-dpf/core/SuiteCues.hpp` sends them at the
+first frame of the block each falls in. Whether they arrive depends on the
+format and the host (docs/SWOOP.md, *Which hosts pass the suite's SysEx*).
 
 ## Tests
 

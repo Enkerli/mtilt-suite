@@ -36,9 +36,10 @@ def install(model: dict, name: str | None = None) -> Path:
         "envelope": "enkerli-library-item", "envelopeVersion": 1, "id": iid,
         "kind": "style-model", "format": "score-line-model", "formatVersion": 1,
         "title": name, "app": "gloriarp", "savedAt": model["trainedAt"],
-        "provenance": {"license": "CC0-1.0" if shareable else "NOASSERTION",
+        "provenance": {"license": model.get("licence", "CC0-1.0") if shareable else "NOASSERTION",
                        "generator": {"app": "gloriarp", "version": "tools/scores/train.py"},
-                       "notes": "Weights learned from: " + "; ".join(v["licence"] for v in model["sources"].values()) + "."},
+                       "notes": "Weights learned from: " + "; ".join(v["licence"] for v in model["sources"].values()) + "."
+                                + (" Credit when sharing: " + "; ".join(model["credit"]) + "." if shareable and model.get("credit") else "")},
         "facets": {"lines": model["trainedOn"]["lines"], "localOnly": not shareable, "shareable": shareable},
         "tags": ["score-line-model", "gloriarp"] + ([] if shareable else ["local-only"]),
         "payload": model,

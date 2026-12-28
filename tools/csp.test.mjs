@@ -62,9 +62,28 @@ describe("policy text", () => {
   });
 
   it("lets the pages that play Clair build its AudioWorklet from a Blob, and no others", () => {
-    for (const page of ["apps/arranger/index.html", "apps/midicurator/index.html", "apps/twirl/index.html", "excerpts/lab.html", "excerpts/exquelsh-2026-12-05/index.html"])
+    for (const page of ["apps/arranger/index.html", "apps/midicurator/index.html", "apps/twirl/index.html", "apps/fieldwork/index.html", "excerpts/lab.html", "excerpts/exquelsh-2026-12-05/index.html"])
       expect(serialize(policyFor(page, ""))).toMatch(/script-src 'self' blob:/);
     expect(serialize(policyFor("apps/serpe/index.html", ""))).not.toMatch(/script-src[^;]*blob:/);
+  });
+
+  // A worklet loaded from a Blob needs blob: in script-src, and a browser that refuses one shows nothing on the page
+  // and fires no securitypolicyviolation: Swoop went out silent that way (2026-12-27). addModule(someVariable) is
+  // how every Blob worklet here reads once bundled; the ones that load a file say addModule(new URL(…)) or a path.
+  it("lets every page that loads an AudioWorklet from a Blob do so", () => {
+    const found = [], refused = [];
+    for (const file of htmlFiles(ROOT)) {
+      const html = readFileSync(file, "utf8"), rel = relative(ROOT, file).split("\\").join("/");
+      if (hasPolicy(html)) continue;
+      const files = [...html.matchAll(/<script\b[^>]*\bsrc\s*=\s*["']([^"']+)["']/gi)]
+        .map(([, src]) => join(file, "..", src.split(/[?#]/)[0])).filter((f) => existsSync(f));
+      const code = [...inlineScripts(html), ...files.map((f) => readFileSync(f, "utf8"))].join("\n");
+      if (!/audioWorklet\.addModule\(\s*[\w$]+\s*\)/.test(code)) continue;
+      found.push(rel);
+      if (!policyFor(rel, html)["script-src"].includes("blob:")) refused.push(rel);
+    }
+    expect(found).toContain("apps/swoop/index.html");   // the search still finds what it is for
+    expect(refused).toEqual([]);
   });
 
   it("puts the policy first in <head>, keeps a hand-written one, and restamps its own", () => {
@@ -139,6 +158,11 @@ describe("every published page loads under its policy", () => {
     for (const file of htmlFiles(ROOT)) {
       const rel = relative(ROOT, file).split("\\").join("/");
       const page = await ctx.newPage();
+      // A page's own file missing from the published tree: Fieldwork opened with no study, and so no sound, because
+      // the one it asks for wasn't copied. downloads.json is fetched at deploy, so it isn't here.
+      page.on("response", (r) => {
+        if (r.status() >= 400 && r.url().startsWith(base) && !/\/(downloads\.json|favicon\.ico)$/.test(new URL(r.url()).pathname)) problems.push(`${rel}: ${r.status()} for ${new URL(r.url()).pathname}`);
+      });
       try {
         await page.goto(`${base}/${rel}`, { waitUntil: "load", timeout: 20_000 });
         await page.waitForTimeout(800);
@@ -153,4 +177,27 @@ describe("every published page loads under its policy", () => {
     await ctx.close();
     expect(problems).toEqual([]);
   }, 300_000);
+
+  // Loading is not enough: the sound starts on a touch, after the test above has moved on. This plays a pad and
+  // measures what reaches the speakers. It says there is a signal, not that it sounds right.
+  it("and Swoop makes sound when a pad is pressed", async () => {
+    const ctx = await browser.newContext();
+    await ctx.addInitScript(() => {
+      window.__peak = 0;
+      const connect = AudioNode.prototype.connect;
+      AudioNode.prototype.connect = function (to, ...rest) {
+        if (to instanceof AudioDestinationNode) {
+          const meter = this.context.createAnalyser(), buf = new Float32Array(meter.fftSize);
+          connect.call(this, meter);
+          setInterval(() => { meter.getFloatTimeDomainData(buf); for (const x of buf) window.__peak = Math.max(window.__peak, Math.abs(x)); }, 25);
+        }
+        return connect.call(this, to, ...rest);
+      };
+    });
+    const page = await ctx.newPage();
+    await page.goto(`${base}/apps/swoop/index.html`, { waitUntil: "load" });
+    await page.locator("#pads button").first().click();
+    await page.waitForFunction(() => window.__peak > 0.001, null, { timeout: 10_000 });
+    await ctx.close();
+  }, 30_000);
 });

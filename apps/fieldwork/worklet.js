@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: CC0-1.0
-// Fieldwork's two worklet processors: the study's voice, and a recorder for probes.
+// Fieldwork's worklet processors: the study's voice and a recorder for probes. (Making sounds on Menagerie's
+// engines is the Lab's now, apps/lab, with Menagerie's own worklet.)
 import { StudySynth } from "../../packages/fieldwork/src/voice.js";
 
 class FieldworkVoice extends AudioWorkletProcessor {

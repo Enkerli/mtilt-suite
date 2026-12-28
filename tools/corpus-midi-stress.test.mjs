@@ -32,15 +32,15 @@ describe("reading a score for the MIDI pieces", () => {
   });
 });
 
-describe("Consort, Practise and GloriArp on the test corpus's CC0 scores", () => {
+describe("Consort, Practice and GloriArp on the test corpus's CC0 scores", () => {
   const files = readdirSync(corpus).filter((f) => f.endsWith(".mid")).sort();
   const reports = files.map((f) => stressFile(readFileSync(corpus + f), { file: f, consortFixtures, model }));
   const s = summarise(reports);
   it("every check ran", () => {
-    for (const k of ["Consort · satb", "Consort · barbershop", "Consort · sax-soli", "Consort · counter-two-lines", "Practise · reply as lead", "Practise · fill gaps", "GloriArp · score lines (melody)", "GloriArp · analysis (melody)"])
+    for (const k of ["Consort · satb", "Consort · barbershop", "Consort · sax-soli", "Consort · counter-two-lines", "Practice · reply as lead", "Practice · fill gaps", "GloriArp · score lines (melody)", "GloriArp · analysis (melody)"])
       expect(s[k]?.runs, k).toBeGreaterThan(0);
   });
-  it("Practise and GloriArp never fail on real music", () => {
+  it("Practice and GloriArp never fail on real music", () => {
     for (const [k, v] of Object.entries(s)) if (!k.startsWith("Consort")) expect(v.failed, `${k}: ${v.examples.join("; ")}`).toBe(0);
   });
   it("Consort arranges every one of them in every texture once the melody is in the lead's range", () => {
