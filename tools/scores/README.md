@@ -164,7 +164,8 @@ and leaves out any that calls Scheme reaching outside the score, since LilyPond 
 The held-out lines `train.py` reports on are whole scores held out at random,
 so the model may have trained on other pieces by the same composer.
 `evaluate.py` holds out whole composers instead: they are dealt by surname
-into five groups, a model trains on four and is tested on the fifth, five
+(`person_key` in `composers.py`, so PDMX's "bach", Mutopia's "BachJS" and a
+Wikidata "johann sebastian bach" are one composer) into five groups, a model trains on four and is tested on the fifth, five
 times over (`train.py holdout=composers:K/5`). It reports bits per interval
 (how surprised the model is by each real interval; lower is better) against
 two baselines on the same intervals: each part's interval frequencies alone,

@@ -114,6 +114,32 @@ def normalize(s: str) -> str:
     return re.sub(r"[^a-z0-9 ]+", " ", s)
 
 
+# Mutopia names composers by a key such as "BachJS" or "BeethovenLv": the surname, then up to three initials.
+_MUTOPIA_KEY = re.compile(r"((?:[A-Z][a-z]+)+?)(?:[A-Z][a-z]?){1,3}")
+
+
+def person_key(label: str) -> str:
+    """One key per composer, whatever corpus labelled them, so that a held-out composer is held out everywhere.
+
+    "bach" (PDMX), "BachJS" (Mutopia), "bach, johann sebastian" (Lieder) and "johann sebastian bach (Wikidata)"
+    all give "bach". The surname only, so namesakes share a group: the safer side for a held-out test.
+    """
+    s = (label or "").strip()
+    if not s:
+        return "traditional"
+    if s.lower().startswith("own:"):
+        return "own " + normalize(s[4:]).strip()
+    s = re.sub(r"\s*\([^)]*\)\s*$", "", s)  # " (Wikidata)"
+    if "," in s:
+        s = s.split(",")[0]
+    elif " " not in s.strip():
+        m = _MUTOPIA_KEY.fullmatch(s.strip())
+        if m:
+            s = m[1]
+    words = normalize(s).split()
+    return words[-1] if words else "traditional"
+
+
 def composer_of(*fields: str) -> tuple[str, int] | None:
     """The listed composer one of these fields names, with the death year; None when none fits."""
     for field in fields:

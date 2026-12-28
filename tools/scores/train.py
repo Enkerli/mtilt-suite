@@ -429,9 +429,10 @@ def main() -> None:
     if holdout.startswith("composers:"):
         # Whole composers held out: none of their lines trains the model.
         k_, n_ = (int(v) for v in holdout.split(":", 1)[1].split("/"))
-        # By surname, so PDMX's "schubert" and Lieder's "schubert, franz" fall
-        # in one group (and both Schumanns with them: the safer side).
-        who = lambda x: (x["composer"] or "traditional").split(",")[0].strip()  # noqa: E731
+        # By surname, so PDMX's "schubert", Lieder's "schubert, franz" and Mutopia's
+        # "SchubertF" fall in one group (and both Schumanns with them: the safer side).
+        from composers import person_key
+        who = lambda x: person_key(x["composer"])  # noqa: E731
         names = sorted({who(x) for x in stats})
         group = {c: j % n_ for j, c in enumerate(names)}
         held_all = [x for x in stats if group[who(x)] == k_]
