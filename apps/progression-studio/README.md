@@ -1,4 +1,4 @@
-# Progression Studio (ProgGenie)
+# ProgGenie
 
 A jazz chord-progression studio: generate progressions from a corpus of 2,611
 lead sheets, edit them on a leadsheet, hear them, analyze their harmony, and

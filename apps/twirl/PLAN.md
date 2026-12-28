@@ -314,7 +314,7 @@ Ideas: a Suite glossary (5) · readouts (5) · typed input (5) · round trips
 2. Typed input: a field in the Toybox, or a toy that asks? (UPI already
    drives accents.)
 3. Round trips: which first: a rhythm to Serpe, a grid to PickPCS, a
-   progression from Progression Studio?
+   progression from ProgGenie?
 4. The SuiteBus: a Workspace module or its own tab; who's the clock?
 5. Symbols: the design agent's line style, or Twirl's own hand?
 

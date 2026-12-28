@@ -1,6 +1,6 @@
 // clap-chords-check: does a CLAP plug-in send the suite's chords, and does another take them in?
 //
-// A small CLAP host, no DAW: it loads a sender (GloriArp, Progression Studio), restores a saved state (a Bitwig
+// A small CLAP host, no DAW: it loads a sender (GloriArp, ProgGenie), restores a saved state (a Bitwig
 // .clap-preset, or the plug-in's own state bytes), plays the host transport for a while, and lists what came out:
 // notes, the suite's SysEx frames (F0 7D 45 4B ... F7, packages/protocol), and the chords they carry. Then, given a
 // receiver (Cushion), it feeds those events to it block by block and reports whether its note port takes MIDI and

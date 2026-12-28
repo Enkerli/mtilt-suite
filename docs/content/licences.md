@@ -181,7 +181,7 @@ route**, and each item records where its licence was read and when
 
 **Data the suite draws on, with conditions**
 
-- ProgGenie and Progression Studio use counts of chord changes derived from
+- ProgGenie uses counts of chord changes derived from
   Impro-Visor's imaginary-book corpus, which is GPL. No lead sheet is
   published, and the source is credited. Counts drawn from a corpus are not a
   copy of it, which is how the suite treats them; that is a judgement, not a

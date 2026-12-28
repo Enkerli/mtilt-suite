@@ -32,7 +32,7 @@ enum class Shape : uint8_t { Close, Open, Drop2, Drop3, Spread, Rootless, Shell 
 enum class Lead : uint8_t { None, Loose, Strict };
 
 inline constexpr int kBeatsPerBar = 4;
-inline constexpr double kSmartOn = 0.6, kSmartDeep = 1.0;  // Progression Studio's levels
+inline constexpr double kSmartOn = 0.6, kSmartDeep = 1.0;  // ProgGenie's levels
 
 inline int mod12(int n) { return ((n % 12) + 12) % 12; }
 

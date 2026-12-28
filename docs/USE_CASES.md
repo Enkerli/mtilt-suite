@@ -84,14 +84,14 @@ fingering → collection hop that was the open gap is now one continuous flow.
 **Personas:** Facilitator (primary) · Ear player (secondary)
 **Trigger:** Teaching (or grasping) how a chord functions; wants every
 representation to agree.
-**Tools:** Chord Dictionary · PickPCS · Progression Studio · `msuite chord` ·
+**Tools:** Chord Dictionary · PickPCS · ProgGenie · `msuite chord` ·
 the `chord` message.
 
 **Flow**
 1. Identify a chord from notes — in the Chord Dictionary, or headless with
    `msuite chord 60 64 67 71` → `Cmaj7`.
 2. Read it three ways at once: pitch-class set, chord symbol, Roman numeral.
-3. Drop it into a progression in Progression Studio and hear it in context.
+3. Drop it into a progression in ProgGenie and hear it in context.
 
 **Success (observable):** pc-set ↔ symbol ↔ Roman stay consistent as you move
 between tools; a screen reader voices the chord's structure meaningfully.
@@ -163,7 +163,7 @@ apps, and a screen-reader pass on real pages.
 **Personas:** Ear player (primary) · Doodler · Facilitator (secondary)
 **Trigger:** "I want cool progressions without having to know what a seventh
 chord is."
-**Tools:** Progression Studio (generate + playback) · `msuite generate`.
+**Tools:** ProgGenie (generate + playback) · `msuite generate`.
 
 **Flow**
 1. Generate a progression — no vocabulary required (`msuite generate --mode

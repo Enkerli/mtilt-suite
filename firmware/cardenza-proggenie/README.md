@@ -1,6 +1,6 @@
 # ProgGenie for the Cardenza
 
-ProgGenie, the suite's chord-progression generator (Progression Studio's engine, `packages/proggen`), as a firmware
+ProgGenie, the suite's chord-progression generator (ProgGenie's engine, `packages/proggen`), as a firmware
 for the 203 Systems Cardenza (鸣片), built on [CardenzaHAL](https://github.com/203-Systems/CardenzaHAL). It walks
 the corpus's transition statistics to write a progression, voice-leads it, and loops it in Clair's electric piano
 with the bass; at any chord it offers the six chords the corpus most often plays after the one before. On the 203
@@ -19,7 +19,7 @@ community as **ProgGenie**.
 
 ## The walk
 
-As in Progression Studio: a weighted Markov walk from the tonic (Imaj7 in major, Im7 in minor) over the corpus's
+As in ProgGenie: a weighted Markov walk from the tonic (Imaj7 in major, Im7 in minor) over the corpus's
 chord-to-chord counts. **Variety** cuts repeats, quick returns and rote V–I moves (faithful: none; fresh: some;
 bold: more). **Temperature** flattens (above 1) or sharpens (below 1) the odds. **Smart** blends in the
 second-order context (what followed these two chords), trusted by how often the corpus saw it. **Cadence** ends on

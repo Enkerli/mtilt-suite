@@ -91,17 +91,17 @@ are in **§4** below.
 - **This repo** (`mtilt-suite`; your local folder may still be named
   `music-suite`, and every tool accepts either): shared TypeScript packages, the `msuite`
   CLI, and **thirteen** apps under `apps/` — Workspace, MIDIcurator,
-  Progression Studio, PickPCS, Chord Dictionary, Exquisite Fingerings, Style
+  ProgGenie, PickPCS, Chord Dictionary, Exquisite Fingerings, Style
   Gallery, Serpe, PitchFold, Vane, DrawnQurve, RND Companion, Twirl. Twelve
   are on the live site; RND Companion's UI is built only into its plugin.
   Serpe, PitchFold, Vane, DrawnQurve, Workspace and RND Companion are also
-  the WebView UI of their plugins; MIDIcurator and Progression Studio are
+  the WebView UI of their plugins; MIDIcurator and ProgGenie are
   embedded whole by theirs. Twirl is one self-contained HTML file with no
   build step; its plugin is [twirl-dpf](https://github.com/Enkerli/twirl-dpf), below.
 - **Seven separate plugin repos**: JUCE plugins (AU/VST3/AUv3/CLAP/LV2/
   Standalone) — Serpe, PitchFold, Vane, DrawnQurve, MIDIcurator, Progression
   Studio, Suite Workspace. Their WebView UI is the same code as the app of the
-  same name; MIDIcurator's and Progression Studio's plugins embed their whole
+  same name; MIDIcurator's and ProgGenie's plugins embed their whole
   app via a build script, the rest bundle at cmake time. Then
   **`rnd-companion`** (the Cymaforma RND Synth companion, `aumi Rndc`),
   **`Flue`** (the Breath Router as a MIDI effect, its panel from
@@ -111,7 +111,7 @@ are in **§4** below.
   with clap-wrapper for macOS (CLAP/VST3/AUv2) and the iPad (AUv3), each by
   its own `apple/build.sh`. `suite-build` knows all thirteen (`--list`).
 - **`enkerli-juce`**, the shared CMake foundation, is a submodule of **five**
-  of them (Serpe, PitchFold, MIDIcurator, Progression Studio, Suite Workspace).
+  of them (Serpe, PitchFold, MIDIcurator, ProgGenie, Suite Workspace).
   **Vane and DrawnQurve reimplement it inline** and so inherit nothing from it —
   which is where install bugs hide (§4, "the two repos off the shared
   archetype").
@@ -271,7 +271,7 @@ too, so `mtilt-suite` in the paths below stands for whichever you have.
   `$SUITE_ROOT/mtilt-suite`, else `$SUITE_ROOT/music-suite` (or `$SUITE_ROOT`
   itself in the nested layout); override with
   `export MTILT_SUITE=/path/to/the/checkout`
-  — consulted for MIDIcurator's and Progression Studio's WebUI regen. The
+  — consulted for MIDIcurator's and ProgGenie's WebUI regen. The
   other five plugins find the monorepo themselves at CMake time (the
   sibling · nested · `MTILT_SUITE`/`MUSIC_SUITE`-env · `webui.local.cmake` probing in the
   per-repo notes below).
@@ -370,7 +370,7 @@ too, so `mtilt-suite` in the paths below stands for whichever you have.
   |---|---|---|
   | Serpe, PitchFold, DrawnQurve, workspace-plugin | `cmake/write-build-tag.cmake` → esbuild `--inject` | own editor / shared helper |
   | MIDIcurator | vite `define` (shown in its title) | shared helper |
-  | Progression Studio | `WebUI/build.mjs` | shared helper |
+  | ProgGenie | `WebUI/build.mjs` | shared helper |
   | Vane | *none, and correctly so* — `apps/vane/index.html` is embedded verbatim, so there is no bundle to stamp separately | own editor |
   | `msuite` CLI | `msuite --version` | n/a |
 
@@ -551,7 +551,7 @@ is exactly as old as the last time someone ran `node WebUI/build.mjs`.
 `git -C <mtilt-suite> log -1 --format=%ad -- apps/MIDIcurator`). This bit
 twice in July 2026: the plugin shipped without GloriArp for two weeks
 (ProgGenie's bundle was a month stale the same day). Same rule for
-Progression Studio below. `auval -v aumi Mcur Enke` validates.
+ProgGenie below. `auval -v aumi Mcur Enke` validates.
 
 ### ProgGenie (Progression Studio until 2026-12-28)
 

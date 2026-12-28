@@ -28,7 +28,7 @@ struct Settings
     uint8_t minor = 0;
     uint8_t tonic = 0;           // pitch class (C = 0)
     uint8_t method = kMarkov;
-    uint8_t variety = kFresh;    // Progression Studio's defaults
+    uint8_t variety = kFresh;    // ProgGenie's defaults
     uint8_t temperature = 2;     // 1
     uint8_t smart = 0;
     uint8_t rhythm = kHalf;

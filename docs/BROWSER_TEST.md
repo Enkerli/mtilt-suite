@@ -360,7 +360,7 @@ sounds. Requires apps synced after 2026-07-19.*
    it digs in — and each pass re-rolls half its decisions, so the groove
    EVOLVES over repeats without losing its identity. `morph 0` freezes it;
    the same seed still reproduces everything.
-6. **ProgGenie handoff:** open the **Progression Studio** app in a third
+6. **ProgGenie handoff:** open the **ProgGenie** app in a third
    tab, generate a progression, press **→ Workspace**.
    → the GloriArp module's progression field adopts it (status:
    `♪ progression from proggenie — lands at the next pass`) and the looping
