@@ -3,13 +3,13 @@
  * the take's few knobs. Everything it does goes through controller.ts.
  */
 import { type Mode, type ScoreLineResult, type DrumResult, describeAxes, type Axes } from "@enkerli/learner";
-import { resolvedTheme, setTheme as applyTheme } from "@enkerli/ui/theme";
+import { getTheme, setTheme as applyTheme } from "@enkerli/ui/theme";
 import { createTransport, bindPlayKey } from "@enkerli/ui/transport";
 import { createPlayhead } from "@enkerli/ui/playhead";
 import type { PlayState } from "@enkerli/ui/playback";
 import { octaveOf } from "@enkerli/theory";
 import { dressPage, SOURCES } from "./look.js";
-import { Controller, REST_SLOT, SLOTS, SOUNDS, type Direction, type Source, type UiState } from "./controller";
+import { Controller, REST_SLOT, SLOTS, SOUNDS, type Direction, type Source, type Theme, type UiState } from "./controller";
 
 declare global {
   interface Window {
@@ -29,10 +29,17 @@ bridge.receive = (id, payload) => c.receive(id, payload);
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
-// Display and play, in the frame's head. Light unless the musicker chose dark; the choice lives in the plugin's saved
-// state, not the WebView's.
-applyTheme(c.ui.theme);
-frame.cluster?.update({ onThemeChange: (next: "light" | "dark") => c.setTheme(next) } as object);
+// Display and play, in the frame's head. The page follows the computer's light or dark, like every piece's, until the
+// musicker picks one; that choice lives in the plugin's saved state, not only the WebView's. The theme is put on the page
+// only when the saved choice changes, so ?theme=dark in the address holds.
+let shownTheme: Theme = "system";
+function showTheme() {
+  if (c.ui.theme === shownTheme) return;
+  shownTheme = c.ui.theme;
+  applyTheme(shownTheme === "system" ? "auto" : shownTheme);
+}
+showTheme();
+frame.cluster?.update({ onThemeChange: () => { const t = getTheme(); c.setTheme(t === "auto" ? "system" : t); } } as object);
 const LABEL: Record<Mode, string> = { comping: "Comping", bass: "Bass", melody: "Melody", drums: "Drums" };
 
 modeStrip.update({ onChange: (m) => c.setMode(m as Mode) });
@@ -400,7 +407,7 @@ let offeredNow = "", said = "";
 function draw() {
   const mode = c.session.mode;
   $("clockNote").textContent = c.clockWarning();
-  if (resolvedTheme() !== c.ui.theme) applyTheme(c.ui.theme);
+  showTheme();
   modeStrip.update({ value: mode });
   modeStrip.el.title = (Object.keys(LABEL) as Mode[]).map((m) => `${LABEL[m]}: ${c.session.bars(m)} bar(s) learned`).join(", ");
   listen.checked = c.settings.listening;

@@ -151,7 +151,8 @@ export interface ChosenStyle {
   model: StyleModel;
 }
 
-export type Theme = "light" | "dark";
+/** "system" follows the computer (or the suite's own Display and play choice) until the musicker picks one here. */
+export type Theme = "system" | "light" | "dark";
 
 export interface UiState {
   source: Source;
@@ -322,7 +323,7 @@ export const DEFAULT_UI: UiState = {
   drumModel: null, drumStyle: "funk", drumBusy: 1, drumNudge: 0, fillEvery: 4, feel: 1, holdVoice: "", holdUpi: "", outChannel: 0, drumMap: "gm", drumMapNotes: "", drumCopies: 0, pocketLay: 0, pocketSwing: 0, pocketLoose: 0, pocketLean: "backbeat", pocketShape: "even", pocketDrift: 0, pocketKind: "even", pocketLevel: 16, pocketTempo: false, pocketAccent: 0, evolve: true, names: {}, takeName: "",
   bandStyle: "Funk", bandLeader: "kit", bandFollow: 0.75, bandEnergy: 0.55, bandMine: 1, bandParts: ["kit", "bass", "keys"], bandModelDrums: false,
   bandTeachRole: "bass", bandTeachChannel: 0, bandProfile: null,
-  style: null, keepTakes: true, theme: "light", memory: [], idea: "", heardAs: [],
+  style: null, keepTakes: true, theme: "system", memory: [], idea: "", heardAs: [],
 };
 
 /** Something GloriArp saved in the suite library, as the plugin lists it (no payload). */
@@ -553,7 +554,7 @@ export class Controller {
     const st = this.ui.style;
     if (st && !(typeof st === "object" && typeof st.title === "string" && looksLikeModel(st.model) && validateModel(st.model).ok)) this.ui.style = null;
     if (typeof this.ui.keepTakes !== "boolean") this.ui.keepTakes = DEFAULT_UI.keepTakes;
-    if (this.ui.theme !== "light" && this.ui.theme !== "dark") this.ui.theme = DEFAULT_UI.theme;
+    if (!["system", "light", "dark"].includes(this.ui.theme)) this.ui.theme = DEFAULT_UI.theme;
     this.ui.memory = Array.isArray(this.ui.memory) ? this.ui.memory.filter((x) => typeof x === "string").slice(0, SLOTS) : [];
     if (typeof this.ui.idea !== "string") this.ui.idea = "";
     this.ui.heardAs = Array.isArray(this.ui.heardAs)
