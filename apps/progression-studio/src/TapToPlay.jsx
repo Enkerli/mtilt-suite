@@ -8,7 +8,9 @@
  *     the next tap, on the channels the Channels setting picks (choose
  *     All on 16 to steer GloriArp on its chord channel);
  *   - in the plugin: as a held, looping one-bar clip, so the host plays it
- *     from the next bar line, the same way it plays the progression;
+ *     from the next bar line, the same way it plays the progression, with
+ *     its chord message (so the suite folder has it: GloriArp follows it on
+ *     any track);
  *   - otherwise: a short preview through the speakers.
  *
  * GloriArp's Follow at once (with its Tap to play on) switches its groove as
@@ -24,6 +26,7 @@ import { padsFor, tapDurations, leadsheetFromTaps, choicesFromTaps, choiceLogIte
 import { singleKeyShortcutAllowed } from "@enkerli/ui/keyboard";
 import { ChordPads } from "./suite.jsx";
 import { frameSay } from "./frame.js";
+import { progressionCues } from "./suite-cues.js";
 
 const REST_KEY = "0";
 
@@ -73,7 +76,9 @@ export default function TapToPlay({
   const sound = useCallback((pad) => {
     const clip = pad ? voicingsToClip([{ bass: pad.bass, notes: pad.notes, dur: 4, label: pad.label }], channelMode) : null;
     if (inPlugin) {
-      if (clip) bridge.setClip(clip.notes, clip.lengthBeats, { loop: true });
+      // The chord goes with the clip as the suite's chord message, as the progression does (App.jsx), so the
+      // plugin leaves it in the suite folder: GloriArp and Swoop follow it on any track, in any host.
+      if (clip) bridge.setClip(clip.notes, clip.lengthBeats, { loop: true, suite: progressionCues([{ symbol: pad.symbol, dur: 4 }]) });
       else bridge.clearClip();
       return;
     }
