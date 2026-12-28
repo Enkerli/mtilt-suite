@@ -4,12 +4,13 @@ import React, { act } from "react";
 import { createRoot } from "react-dom/client";
 import { beforeEach, expect, it } from "vitest";
 import App from "./App.jsx";
+import { mountFrame } from "./frame.js";
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 const wait = (ms = 60) => act(async () => { await new Promise((r) => setTimeout(r, ms)); });
 const click = async (el) => { await act(async () => { el.dispatchEvent(new MouseEvent("click", { bubbles: true })); }); };
 const button = (text) => [...document.querySelectorAll("button")].find((b) => b.textContent.trim() === text);
-const status = () => document.querySelector(".ar-status [role=status]")?.textContent ?? "";
+const status = () => document.querySelector(".mtf-foot [role=status]")?.textContent ?? "";
 const kept = () => JSON.parse(localStorage.getItem(Object.keys(localStorage).find((k) => localStorage.getItem(k)?.includes('"ownRoles"'))));
 const role = (over = {}) => JSON.stringify({
   schemaVersion: 1, id: "my-bass", name: "My bass",
@@ -20,6 +21,7 @@ beforeEach(() => { localStorage.clear(); window.location.hash = ""; });
 async function mount() {
   window.innerWidth = 1440; window.innerHeight = 900;
   document.body.innerHTML = '<div id="root"></div>';
+  mountFrame();
   const root = createRoot(document.getElementById("root"));
   await act(async () => { root.render(<App />); });
   await wait();

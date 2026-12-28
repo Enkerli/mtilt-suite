@@ -23,7 +23,7 @@
  * (onSelect), and Escape clears it.
  * The rest of the chord row still scrubs; notes keep their own clicks.
  */
-import React, { useEffect, useRef, useSyncExternalStore } from "react";
+import React, { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { playhead } from "./playhead.js";
 import { motionLevel } from "@enkerli/ui/playhead";
 import { NCT_SHORT, NCT_WORDS, lineDirection, moveShort, moveWords, spellOver } from "@enkerli/arrange";
@@ -44,6 +44,7 @@ export const noteName = (n) => `${NAMES[((n % 12) + 12) % 12]}${octaveOf(n)}`;
  *           degrees?: ({degree,chordTone,nct,chord}|null)[][] }} props   (labelLine's, a list per part)
  */
 export default function Grid({ parts, frames, ticksPerBeat = 480, beatsPerBar = 4, barTicks, pickup = 0, height = 180, label, highlight = null, onPick, degrees, playId, onSeek, moves, span, spellKey, onChord, selected = null, onSelect, onOpen, silent = [] }) {
+  const [wrap, seen] = useSeenWidth();
   const all = parts.flatMap((p) => p.notes);
   if (!all.length) return null;
   const end = Math.max(frames[frames.length - 1]?.end ?? 0, ...all.map((n) => n.startTick + n.durationTicks));
@@ -53,7 +54,7 @@ export default function Grid({ parts, frames, ticksPerBeat = 480, beatsPerBar = 
   // so its notes, chords and degrees stay readable at 24 bars; the scroll follows the playhead.
   const barLen = barTicks ?? beatsPerBar * ticksPerBeat;
   const wide = Math.max(1, (end - pickup) / barLen / 8);
-  const W = Math.round(1000 * wide), top = 18, left = 34;
+  const W = Math.round(seen * wide), top = 18, left = 34;
   const LANE = 13;
   const lanes = degrees ? parts.length * LANE + 4 : 0;
   const gridH = height;
@@ -82,7 +83,7 @@ export default function Grid({ parts, frames, ticksPerBeat = 480, beatsPerBar = 
   const cs = [];
   for (let p = Math.ceil(lo / 12) * 12; p <= hi; p += 12) cs.push(p);
   return (
-    <div className="ar-grid-wrap" tabIndex={onChord ? -1 : undefined} onKeyDown={onChord ? (e) => {
+    <div className="ar-grid-wrap" ref={wrap} tabIndex={onChord ? -1 : undefined} onKeyDown={onChord ? (e) => {
       if (e.target !== e.currentTarget || selected === null) return;
       if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onOpen?.(selected); }
       else if (e.key === "ArrowLeft" || e.key === "ArrowRight") { e.preventDefault(); onSelect?.(Math.max(0, Math.min(frames.length - 1, selected + (e.key === "ArrowLeft" ? -1 : 1)))); }
@@ -168,6 +169,22 @@ function Playhead({ id, x, y1, y2, end, beat = 480 }) {
   return <line ref={ref} x1={x(at)} x2={x(at)} y1={y1} y2={y2} className={here ? "ar-grid-playhead" : "ar-grid-cue"} />;
 }
 
+/** The width a grid is drawn at, so its letters are the size they say: drawn wider and shrunk, they fell to 7 px. */
+const LEAST = 640; // the grid scrolls sideways below this (app.css)
+function useSeenWidth() {
+  const el = useRef(null);
+  const [w, setW] = useState(1000); // until it is measured, and where nothing is laid out (the tests)
+  useLayoutEffect(() => {
+    const read = () => { const n = Math.round(el.current?.clientWidth ?? 0); if (n) setW(Math.max(LEAST, n)); };
+    read();
+    if (typeof ResizeObserver === "undefined") return undefined;
+    const seen = new ResizeObserver(read);
+    seen.observe(el.current);
+    return () => seen.disconnect();
+  }, []);
+  return [el, w];
+}
+
 /** The chord row as a strip to scrub along: pointer, or arrow keys (a beat; Shift: a bar's worth of 4). */
 function Scrub({ W, left, top, end, beat, onSeek, label }) {
   const s = useSyncExternalStore(playhead.subscribe, playhead.get);
@@ -233,7 +250,7 @@ function describe(d) {
 /** "Alto 1" → "A1", "Baritone" → "Bari": short enough for the lane's margin, still telling parts apart. */
 const shortName = (name) => { const m = /^(\S)\S*\s+(\d+)$/.exec(name); return m ? m[1] + m[2] : name.slice(0, 4); };
 
-const CHAR = 6.2; // a character's width at the lanes' font size, in viewBox units
+const CHAR = 6.8; // a character's width at the lanes' font size, in viewBox units
 
 /**
  * One part's labels, left to right: the full label ("11 PT") where it fits
