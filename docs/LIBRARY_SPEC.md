@@ -794,7 +794,7 @@ older readers ignore:
   "clock": "steady", "start": 123456789000, "end": 131456789000,
   "group": { "id": "horns", "name": "Horns" },  // absent: no group, as before
   "invite": "members",       // "effects" (the default: pieces with a memory of sound) or "members" (instruments too)
-  "answerBy": 151456789000,  // shared clock: after this the take is closed
+  "answerBy": 151456789000,  // shared clock: after this the take is closed (20 s after the later of the end and the call's writing)
   "title": "Bridge",         // the name given at Keep, when one was
   "host": { "bpm": 96, "meter": "4/4", "beat": 33.0 },  // the host's clock at `start`, when followed
   "from": "…"                // the instance that wrote it, so it never answers itself
