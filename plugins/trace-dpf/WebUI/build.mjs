@@ -24,7 +24,7 @@ const out = await build({
   loader: { ".json": "json" },
 });
 const app = out.outputFiles[0].text.replaceAll("</script", "<\\/script");
-const tokens = readFileSync(join(monorepo, "packages/ui/tokens/tokens.css"), "utf8").replaceAll("</style", "<\\/style");
+const { inlineStyles } = await import(pathToFileURL(join(monorepo, "packages/ui/tools/inline-styles.mjs")).href);
 
 const prelude = `<script>
 window.addEventListener("error", function (e) {
@@ -40,8 +40,7 @@ let html = readFileSync(join(monorepo, "apps/trace/index.html"), "utf8");
 const cut = (re, what) => { if (!re.test(html)) throw new Error(`apps/trace/index.html has no ${what}`); html = html.replace(re, ""); };
 cut(/<script type="module" src="app.js"><\/script>\s*/, "app.js script");
 cut(/<link rel="icon"[^>]*>\s*/, "icon link");
-if (!html.includes('<link rel="stylesheet" href="../../packages/ui/tokens/tokens.css">')) throw new Error("no tokens.css link");
-html = html.replace('<link rel="stylesheet" href="../../packages/ui/tokens/tokens.css">', () => `<style>\n${tokens}\n</style>`);
+html = inlineStyles(html);   // the suite's fonts and tokens, and without what only a checkout loads
 html = html.replace("<head>", () => "<head>" + prelude);
 html = html.replace("</body>", () => `<script>${app}</script>\n</body>`);
 if (/<script[^>]*type="module"/.test(html)) throw new Error("module script in the page");
