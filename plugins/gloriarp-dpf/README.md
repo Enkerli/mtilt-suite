@@ -257,6 +257,14 @@ makes them (`page/cues.ts`); `consort-dpf/core/SuiteCues.hpp` sends them at the
 first frame of the block each falls in. Whether they arrive depends on the
 format and the host (docs/SWOOP.md, *Which hosts pass the suite's SysEx*).
 
+**Chords from ProgGenie, on any track.** The chord ProgGenie plays now reaches
+GloriArp through the suite library folder (`<library>/chords/`), so no routing
+is needed and hosts that drop SysEx (Bitwig) don't matter: GloriArp holds it
+as if it came in on the chord channel. So **Follow the chord channel** plays
+over ProgGenie's progression, and with **Tap to play** and **Follow at once**
+on, each ProgGenie chord switches the groove at once. Setting the chord channel
+to Off stops it. GloriArp leaves out its own chords and other GloriArps'.
+
 ## Tests
 
 - `make test`: the core (plain, ASan, TSan), then the built CLAP through a
