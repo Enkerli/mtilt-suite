@@ -24,6 +24,14 @@ on:
   workflow_dispatch:
 
 # Builds and tests only; nothing here writes to the repository.
+# One build per branch: a newer push (or its pull request) replaces a queued or
+# running build of the same branch, so obsolete builds don't hold the scarce Mac
+# runners (Dec 28: 109 runs queued, 82 of them for merged branches or older
+# commits). On main a newer build only replaces one still waiting, never one running.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.head_ref || github.ref_name }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
 permissions:
   contents: read
   # macOS runners fail to clone public dependencies (JUCE, clap-wrapper:
