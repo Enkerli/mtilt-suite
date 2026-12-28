@@ -220,8 +220,8 @@ A role file, a recipe or a lesson's text is good work to do by hand.
 1. **The open model learns from public-domain material only, for now.** CC0 counts, as a dedication to the public
    domain. CC BY doesn't, so PDMX is private. So is any retraining on the Groove MIDI Dataset: the drum model that
    ships with the suite keeps its credit and stays apart from the open model.
-   *Since 2026-12-28 the open line model also takes PDMX, credited (the wider PDMX work, PRs 243 to 247). Which of the
-   two holds is Alex's to settle: it is one word in the `accepts` list of `tools/scores/clearances.json`.*
+   *Changed 2026-12-28, Alex: "Keep PDMX, credited". The open line model takes CC BY 4.0 material with a credit, so
+   PDMX teaches it and a shared model credits PDMX. It is the `accepts` list of `tools/scores/clearances.json`.*
 2. **The private model can learn from anything, and must trace its sources.** The way from private to open is to clear
    material, piece by piece if needed, and train again. A private model is never relabelled
    ([how](../tools/training/README.md#from-private-to-open)).
