@@ -438,6 +438,14 @@ def main() -> None:
     if not stats:
         sys.exit("nothing here is cleared for the open model (clearances.json)" if open_only else "no line here is long enough to train on")
     holdout = kv.get("holdout", "")
+    # Lines a private model taught (route rank or example) only ever train: the
+    # test is on real music. One whose chords came from a held-out piece is
+    # left out altogether, so nothing of a held-out piece trains the model.
+    taught = lambda x: x["source"] == clearances.TAUGHT  # noqa: E731
+    def base(x):
+        parts = x["src"].split("/")
+        return "/".join(parts[3:] if len(parts) > 3 and parts[1] == "rank" else parts[2:])
+    real = [x for x in stats if not taught(x)]
     if holdout.startswith("composers:"):
         # Whole composers held out: none of their lines trains the model.
         k_, n_ = (int(v) for v in holdout.split(":", 1)[1].split("/"))
@@ -445,22 +453,27 @@ def main() -> None:
         # "SchubertF" fall in one group (and both Schumanns with them: the safer side).
         from composers import person_key
         who = lambda x: person_key(x["composer"])  # noqa: E731
-        names = sorted({who(x) for x in stats})
+        names = sorted({who(x) for x in real})
         group = {c: j % n_ for j, c in enumerate(names)}
-        held_all = [x for x in stats if group[who(x)] == k_]
+        held_all = [x for x in real if group[who(x)] == k_]
         held_who = sorted({who(x) for x in held_all})
         print(f"holding out composer group {k_} of {n_}: {len(held_who)} composers, {len(held_all)} lines"
               f" (most lines: {', '.join(c for c, _ in Counter(who(x) for x in held_all).most_common(6))})")
-        cand = [x for x in stats if group[who(x)] != k_]
+        held_src = {x["src"] for x in held_all}
+        cand = [x for x in real if group[who(x)] != k_]
         held_i = {x["i"] for x in random.Random(seed).sample(held_all, min(3000, len(held_all)))}
     else:
         # Lines from one score stay together, on one side of the split.
-        held_i = {x["i"] for x in stats if zlib.crc32(x["src"].encode()) % 20 == 0}
+        held_i = {x["i"] for x in real if zlib.crc32(x["src"].encode()) % 20 == 0}
         if len(held_i) < 2:
-            held_i = {x["i"] for x in stats[: max(2, len(stats) // 10)]}
+            held_i = {x["i"] for x in real[: max(2, len(real) // 10)]}
         held_i = set(sorted(held_i)[:3000])
-        held_src = {x["src"] for x in stats if x["i"] in held_i}
-        cand = [x for x in stats if x["src"] not in held_src]
+        held_src = {x["src"] for x in real if x["i"] in held_i}
+        cand = [x for x in real if x["src"] not in held_src]
+    taught_in = [x for x in stats if taught(x) and base(x) not in held_src]
+    if len(taught_in) < len(stats) - len(real):
+        print(f"left out {len(stats) - len(real) - len(taught_in)} taught lines over held-out pieces' chords")
+    cand += taught_in
     max_notes = int(kv.get("max_notes", 6_000_000))
     random.shuffle(cand)
     train_s, n = [], 0
@@ -473,7 +486,8 @@ def main() -> None:
         print(f"using {len(train_s)} of {len(cand)} lines (max_notes={max_notes})")
     bk = buckets_of(train_s)
     train_i = {x["i"] for x in train_s}
-    tw, vw, held = [], [], []
+    taught_i = {x["i"] for x in train_s if taught(x)}
+    tw, tw_real, vw, held = [], [], [], []
     if True:
         for i, row in rows():
             if i in train_i:
@@ -481,7 +495,10 @@ def main() -> None:
                 if len(tw) < 64:
                     selftest([l], bk)
                 A = compact(l, bk)
-                tw.extend(A[s0:s0 + WINDOW] for s0 in range(0, len(A), WINDOW) if len(A) - s0 >= 8)
+                ws = [A[s0:s0 + WINDOW] for s0 in range(0, len(A), WINDOW) if len(A) - s0 >= 8]
+                tw.extend(ws)
+                if i not in taught_i:
+                    tw_real.extend(ws)
             elif i in held_i:
                 l = json.loads(row)
                 A = compact(l, bk)
@@ -492,7 +509,8 @@ def main() -> None:
     by_source = Counter(x["source"] for x in train_s)
     shareable = all(x["cleared"] for x in train_s)
     credits = sorted({x["credit"] for x in train_s if x["cleared"] and x["credit"]})
-    print(f"{len(train_s)} lines to train on ({', '.join(f'{k} {v}' for k, v in by_corpus.items())}), {len(held_i)} held out ({n} notes)")
+    print(f"{len(train_s)} lines to train on ({', '.join(f'{k} {v}' for k, v in by_corpus.items())}"
+          + (f", {len(taught_i)} of them taught" if taught_i else "") + f"), {len(held_i)} held out ({n} notes)")
     device = kv.get("device") or ("mps" if torch.backends.mps.is_available() else "cuda" if torch.cuda.is_available() else "cpu")
     net = Net(hidden).to(device)
     opt = torch.optim.Adam(net.parameters(), lr=2e-3, weight_decay=1e-5)
@@ -548,7 +566,8 @@ def main() -> None:
     print("held out, guessing the next step: " + ", ".join(
         f"{n} {a:.0%} (most common alone {b:.0%})" for n, a, b in zip(("when", "interval", "length"), accs, base)))
 
-    bits = {"model": model_bits(net, vw), **interval_baselines(tw, vw), "intervals": int(sum((w[:, -2] >= 0).sum() for w in vw))}
+    # The baselines count real lines only, so runs with and without taught lines compare.
+    bits = {"model": model_bits(net, vw), **interval_baselines(tw_real, vw), "intervals": int(sum((w[:, -2] >= 0).sum() for w in vw))}
     print(f"bits per interval on held-out lines: model {bits['model']:.3f}, pattern counting (Markov) {bits['markov']:.3f},"
           f" frequencies alone {bits['frequencies']:.3f}, over {bits['intervals']} intervals")
 
