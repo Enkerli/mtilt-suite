@@ -4,12 +4,21 @@
 // by the time any import runs.  Design files use React.useState etc. as globals —
 // that's intentional; do not add React imports to the design files.
 
-// ── Design system globals ─────────────────────────────────────────────────────
-import './design/tokens.jsx';       // window.PAPER, LANES, SCALES, PITCH_*
-import './design/engine.jsx';       // window.useDrawnQurveEngine (demo), sampleCurve …
-import './design/ui-primitives.jsx';
+// ── The suite's look ─────────────────────────────────────────────────────────
+// The CSS comes in as text and is added here, so the plugin embeds one bundle.js. The build copies the fonts
+// into dist/fonts, where fonts.css looks for them.
+import fontsCss from '@enkerli/ui/fonts.css';
+import tokensCss from '@enkerli/ui/tokens.css';
+import componentsCss from '@enkerli/ui/components.css';
+import appCss from './app.css';
+import { initTheme } from '@enkerli/ui/theme';
+import { mountFrame } from './frame.js';
+
+// ── The engine and the canvas (they put their functions on window) ───────────
+import './design/tokens.jsx';       // LANES, SCALES, pitchName, recognizeScaleId
+import './design/engine.jsx';       // useDrawnQurveEngine (demo), sampleCurve …
 import './design/curve-canvas.jsx';
-import './design/scale-editor.jsx';
+import { Studio } from './studio.jsx';
 
 // ── JUCE bridge ───────────────────────────────────────────────────────────────
 import { initJuceBridge, sendCurve, sendParam, sendFocus,
@@ -20,8 +29,6 @@ import { initJuceBridge, sendCurve, sendParam, sendFocus,
          sendBeginRecord, sendStopRecord } from './juce-bridge.js';
 
 // ── Patch useDrawnQurveEngine ─────────────────────────────────────────────────
-// Must run before juce-ipad.jsx is imported (esbuild preserves import order in
-// the output bundle, so the IIFE below executes before the juce-ipad.jsx content).
 //
 // Strategy: wrap the demo hook so all mutations also notify JUCE, and overlay
 // JUCE-driven state (phase, lane params) on top of the demo animation state.
@@ -32,15 +39,12 @@ import { initJuceBridge, sendCurve, sendParam, sendFocus,
 // every incoming JUCE event (phase tick, paramChange, stateSnapshot) flows
 // back into React state.
 //
-// Design rule: this IIFE must finish executing BEFORE juce-ipad.jsx is
-// imported.  esbuild preserves import order in the output bundle, so the
-// IIFE runs first automatically — do not reorder the imports.
+// The page reads window.useDrawnQurveEngine when it renders, which is after this block has run.
 //
 // Layering:
 //   design/engine.jsx   — pure demo hook  (no JUCE knowledge)
 //   main.jsx            — JUCE-aware wrapper  (this block)
-//   design/juce-ipad.jsx — layout; calls useDrawnQurveEngine() which by
-//                          the time it runs is already the wrapped version
+//   studio.jsx          — the page; it only ever sees the wrapped version
 (function patchEngine() {
   const demoEngine = window.useDrawnQurveEngine;
 
@@ -249,7 +253,7 @@ import { initJuceBridge, sendCurve, sendParam, sendFocus,
     }, [demo.clearAll, demo.lanes]);
 
     // Apply scaleRoot + scaleMask to every active lane in one operation.
-    // Used by the "↕ All" button in the scale panel.
+    // "Use in every lane" in the scale panel.
     //
     // Correctness note: calling updateLane() per-lane in a forEach inside a
     // click handler triggers multiple demo.updateLane() → setLanes() calls.
@@ -299,28 +303,10 @@ import { initJuceBridge, sendCurve, sendParam, sendFocus,
   };
 })();
 
-// ── iPad layout (must be imported after patchEngine runs) ─────────────────────
-import './design/juce-ipad.jsx';   // Object.assign(window, { JuceIPadStudio, … })
-
-// ── Root component ────────────────────────────────────────────────────────────
-function App() {
-  const [size, setSize] = React.useState({
-    w: window.innerWidth,
-    h: window.innerHeight,
-  });
-
-  React.useEffect(() => {
-    const update = () => setSize({ w: window.innerWidth, h: window.innerHeight });
-    window.addEventListener('resize', update);
-    return () => window.removeEventListener('resize', update);
-  }, []);
-
-  const Studio = window.JuceIPadStudio;
-  return Studio
-    ? React.createElement(Studio, { width: size.w, height: size.h })
-    : React.createElement('div', { style: { padding: 24, fontFamily: 'sans-serif' } }, 'Loading…');
-}
-
-ReactDOM.createRoot(document.getElementById('root')).render(
-  React.createElement(App)
-);
+// ── Start ─────────────────────────────────────────────────────────────────────
+const style = document.createElement('style');
+style.textContent = [fontsCss, tokensCss, componentsCss, appCss].join('\n');
+document.head.append(style);
+initTheme();
+mountFrame();
+ReactDOM.createRoot(document.getElementById('root')).render(<Studio />);

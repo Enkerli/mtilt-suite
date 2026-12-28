@@ -1,5 +1,5 @@
 // CurveCanvas — interactive drawing surface with playhead, ghost lanes, axis labels
-// Supports v1 "Sketchbook" (ruled paper) and v2 "Studio" (scale banding) modes.
+// Its colours are the suite's tokens, and the lanes' own four.
 
 function CurveCanvas({
   width,
@@ -13,10 +13,8 @@ function CurveCanvas({
   setCurve,
   gridX = 8,
   gridY = 8,
-  variant = 'sketchbook',
   showScaleBanding = false,
   showAxisNotes = false,
-  paper = window.PAPER,
   onDraw,
   quantizeY = false,
   quantizeX = false,
@@ -187,7 +185,7 @@ function CurveCanvas({
       style={{
         width, height,
         position: 'relative',
-        background: variant === 'studio' ? paper.bg : paper.card,
+        background: 'var(--es-bg-raised)',
         cursor: 'crosshair',
         userSelect: 'none',
         touchAction: 'none',
@@ -199,7 +197,7 @@ function CurveCanvas({
         // bottom and got clipped by overflow:hidden — the visible
         // "canvas cut off" symptom.
         border: 'none',
-        borderRadius: variant === 'studio' ? 2 : 0,
+        borderRadius: 'inherit',
       }}
     >
       <svg
@@ -233,7 +231,7 @@ function CurveCanvas({
           return (
             <rect key={i}
               x={0} y={Math.min(y1, y2)} width={width} height={Math.max(1, Math.abs(y2 - y1))}
-              fill={b.active ? 'rgba(196,98,74,0.15)' : 'transparent'}
+              fill={b.active ? focusLane.color : 'transparent'} fillOpacity={b.pc === 0 ? 0.24 : 0.12}
             />
           );
         })}
@@ -246,10 +244,10 @@ function CurveCanvas({
             <line key={'h' + i}
               x1={0} x2={width}
               y1={(i / gridY) * height} y2={(i / gridY) * height}
-              stroke={isLocked ? paper.amberInk : (isMid ? paper.rule : '#C8BEA8')}
+              stroke={isLocked ? 'var(--es-fg)' : 'var(--es-border-strong)'}
               strokeWidth={isLocked ? (isMid ? 1.5 : 1) : (isMid ? 1 : 0.5)}
               strokeDasharray={isLocked ? '0' : (i % (gridY / 4) === 0 ? '0' : '3 4')}
-              opacity={isLocked ? 0.6 : 1}
+              opacity={isLocked ? 0.45 : (isMid ? 0.8 : 0.5)}
             />
           );
         })}
@@ -260,10 +258,10 @@ function CurveCanvas({
             <line key={'v' + i}
               x1={(i / gridX) * width} x2={(i / gridX) * width}
               y1={0} y2={height}
-              stroke={isLocked ? paper.amberInk : '#C8BEA8'}
+              stroke={isLocked ? 'var(--es-fg)' : 'var(--es-border-strong)'}
               strokeWidth={isLocked ? 1 : 0.5}
               strokeDasharray={isLocked ? '0' : '3 4'}
-              opacity={isLocked ? 0.5 : 1}
+              opacity={isLocked ? 0.4 : 0.5}
             />
           );
         })}
@@ -329,7 +327,7 @@ function CurveCanvas({
           <polyline
             points={liveStroke.map(p => `${p.x * width},${(1 - p.y) * height}`).join(' ')}
             fill="none"
-            stroke={focusLane?.color || paper.ink}
+            stroke={focusLane?.color || 'var(--es-fg)'}
             strokeWidth={2.5}
             strokeLinecap="round"
             strokeLinejoin="round"
@@ -368,7 +366,7 @@ function CurveCanvas({
                 )}
                 <circle cx={x} cy={y} r={isMain ? 6 : 4} fill={l.color}
                         fillOpacity={l.id === focus && !isMain ? 0.7 : 1}
-                        stroke={paper.bg} strokeWidth={2} />
+                        stroke="var(--es-bg-raised)" strokeWidth={2} />
               </g>
             );
           });
@@ -392,7 +390,7 @@ function CurveCanvas({
         for (const b of ordered) {
           const yMid = height * (1 - b.y);
           // Always keep root pcs; otherwise enforce min spacing.
-          const isRoot = b.pc === focusLane.scaleRoot;
+          const isRoot = b.pc === 0;   // b.pc counts from the root
           if (isRoot || (yMid - lastY) >= minSpacing) {
             // Clamp the LABEL's top so it stays fully inside the canvas.
             // Without this, the bottommost band's label (yMid ≈ canvasH)
@@ -412,12 +410,11 @@ function CurveCanvas({
             {kept.map(b => (
               <div key={b.semi} style={{
                 position: 'absolute', left: 4, top: b.top,
-                fontFamily: '"Instrument Serif", Georgia, serif',
-                fontSize: 12, fontStyle: 'italic', lineHeight: '14px',
-                color: b.pc === focusLane.scaleRoot ? paper.amberInk : paper.ink70,
-                fontWeight: b.pc === focusLane.scaleRoot ? 600 : 400,
+                fontFamily: 'var(--es-font-mono)', fontSize: 11, lineHeight: '14px',
+                color: b.pc === 0 ? 'var(--es-fg)' : 'var(--es-fg-2)',
+                fontWeight: b.pc === 0 ? 700 : 400,
               }}>
-                {window.pitchName(b.pc, useFlats)}
+                {window.pitchName(b.semi, useFlats)}
               </div>
             ))}
           </div>
@@ -453,9 +450,9 @@ function CurveCanvas({
               left: x - (here ? 9 : 6), top: y - (here ? 9 : 6),
               width: here ? 18 : 12, height: here ? 18 : 12,
               borderRadius: '50%',
-              background: here ? (focusLane.color || paper.ink) : paper.card,
-              border: `2px solid ${focusLane.color || paper.ink}`,
-              boxShadow: here ? `0 0 0 2px ${paper.card}, 0 0 0 4px ${paper.ink}` : 'none',
+              background: here ? (focusLane.color || 'var(--es-fg)') : 'var(--es-bg-raised)',
+              border: `2px solid ${focusLane.color || 'var(--es-fg)'}`,
+              boxShadow: here ? '0 0 0 2px var(--es-bg-raised), 0 0 0 5px var(--es-accent)' : 'none',
               opacity: kbFocused ? 1 : 0,
               outline: 'none',
               pointerEvents: 'none',
@@ -469,11 +466,9 @@ function CurveCanvas({
         <div style={{
           position: 'absolute', inset: 0,
           display: 'flex', alignItems: 'center', justifyContent: 'center',
-          color: paper.ink30, pointerEvents: 'none',
-          fontFamily: '"Caveat", cursive', fontSize: variant === 'studio' ? 42 : 28,
-          letterSpacing: 0.5,
+          color: 'var(--es-fg-muted)', pointerEvents: 'none', fontSize: '1rem',
         }}>
-          draw a curve →
+          Draw a curve here, from left to right.
         </div>
       )}
     </div>

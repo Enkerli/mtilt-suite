@@ -9,10 +9,8 @@
  * ("if tokens.css changes, re-sync"). This script turns that comment into a
  * machine check: it fails when any mapped literal drifts from tokens.css.
  *
- * Vane inlines --vn-* literals in its single-file HTML; PitchFold and
- * DrawnQurve inline PAPER/PAPER_DARK objects in design/tokens.jsx (SVG
- * attrs need raw hex). All three carried "re-sync by hand" comment
- * contracts; this checks every one against tokens.css.
+ * PitchFold and DrawnQurve used to be checked here too, for the PAPER objects
+ * in their design/tokens.jsx; both read the tokens themselves now.
  *
  * Run:  node packages/ui/tools/inline-token-sync.mjs
  * (alongside the contrast audit — both are wired as `npm run audit-ui`).
@@ -129,38 +127,8 @@ const check = (theme, vn, es) => {
 check("light", vnLight, esLight);
 check("dark", vnDark, esDark);
 
-// ── PitchFold + DrawnQurve: PAPER/PAPER_DARK object literals ────────────────
-const PAPER_MAP = {
-  bg: "--es-bg", card: "--es-bg-raised", bgDeep: "--es-bg-sunken",
-  rule: "--es-border", ruleFaint: "--es-border-soft",
-  ink: "--es-fg", ink70: "--es-fg-2", ink50: "--es-fg-muted", ink30: "--es-fg-faint",
-};
-function objLiteral(src, name) {
-  const m = src.match(new RegExp(name + "\\s*=\\s*\\{"));
-  if (!m) return null;
-  const start = src.indexOf("{", m.index);
-  const end = src.indexOf("};", start);
-  const body = src.slice(start + 1, end);
-  return new Map([...body.matchAll(/(\w+)\s*:\s*'(#[0-9a-fA-F]{3,6})'/g)].map((x) => [x[1], x[2]]));
-}
-for (const app of ["pitchfold", "drawnqurve"]) {
-  const src = readFileSync(join(here, "..", "..", "..", "apps", app, "design", "tokens.jsx"), "utf8");
-  for (const [objName, es, theme] of [["const PAPER", esLight, "light"], ["const PAPER_DARK", esDark, "dark"]]) {
-    const obj = objLiteral(src, objName);
-    if (!obj) { console.log(`?? ${app} ${objName} not found`); fail++; continue; }
-    for (const [key, esName] of Object.entries(PAPER_MAP)) {
-      const v = obj.get(key);
-      if (v === undefined) continue;
-      const e = es.get(esName) ?? esLight.get(esName);
-      const same = v.toLowerCase() === (e ?? "").toLowerCase();
-      console.log(`${same ? "ok " : "DRIFT"} ${app.padEnd(10)} ${theme.padEnd(5)} ${key} = ${v} ${same ? "==" : "!="} ${esName} = ${e}`);
-      if (!same) fail++;
-    }
-  }
-}
-
 if (fail) {
-  console.error(`\n${fail} drifted value(s). Re-sync the app's inlined literals (Vane index.html / <app>/design/tokens.jsx) to packages/ui/tokens/tokens.css (see its comment block for the mapping).`);
+  console.error(`\n${fail} drifted value(s). Re-sync Vane's inlined literals (apps/vane/index.html) to packages/ui/tokens/tokens.css (see its comment block for the mapping).`);
   process.exit(1);
 }
-console.log("\nAll inlined token copies (Vane · PitchFold · DrawnQurve) in sync with tokens.css.");
+console.log("\nVane's inlined token copies are in sync with tokens.css.");
