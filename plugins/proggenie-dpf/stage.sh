@@ -1,14 +1,13 @@
 #!/bin/bash
-# Copies DPF's builds (bin/) to OUT under the JUCE build's names, "Progression Studio.*", so enkerli-juce's
-# installers (which know each piece by its bundles' names) put them where the JUCE build's went, and remove
-# those. DPF's NAME can't hold a space, so make writes ProgressionStudio.*; the Mac build (apple/) is named
-# "Progression Studio" already. Used by .github/workflows/proggenie-dpf.yml for Linux and Windows.
+# Copies DPF's builds (bin/) to OUT under the name musickers see, "ProgGenie.*" (until 2026-12-28 the JUCE
+# build's "Progression Studio.*", which enkerli-juce's installers now take away as a retired name). make writes
+# ProgressionStudio.* (DPF's NAME, kept so nothing else moves); the Mac build (apple/) is named ProgGenie already. Used by .github/workflows/proggenie-dpf.yml for Linux and Windows.
 #
 #   ./stage.sh OUT            (from plugins/proggenie-dpf, after make)
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")"
 OUT="${1:?usage: stage.sh OUT}"
-OLD=ProgressionStudio NEW="Progression Studio"
+OLD=ProgressionStudio NEW="ProgGenie"
 rm -rf "$OUT"; mkdir -p "$OUT"
 
 # The app (Linux: the JACK program; Windows: the .exe), with its page beside it.

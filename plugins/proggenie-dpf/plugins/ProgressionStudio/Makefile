@@ -1,7 +1,7 @@
 #!/usr/bin/make -f
-# Progression Studio as a DPF plugin: LV2, CLAP, VST3 and a JACK standalone (Linux and Windows). DPF's NAME
+# ProgGenie as a DPF plugin: LV2, CLAP, VST3 and a JACK standalone (Linux and Windows). DPF's NAME
 # can't hold a space, so its files are ProgressionStudio.*; the CI renames the bundles to the JUCE build's names,
-# "Progression Studio.*", for the installers (.github/workflows/proggenie-dpf.yml).
+# "ProgGenie.*", for the installers (.github/workflows/proggenie-dpf.yml).
 # It builds against Consort's DPF (../../../consort-dpf/dpf, at its pin and
 # with its patches), so the two plugins share one DPF.
 

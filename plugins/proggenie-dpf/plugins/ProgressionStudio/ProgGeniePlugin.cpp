@@ -1,10 +1,10 @@
 /*
- * Progression Studio on DPF (DistrhoPluginInfo.h says what it is).
+ * ProgGenie on DPF (DistrhoPluginInfo.h says what it is).
  *
  * A thin shell around core/ProgGenieCore.hpp, which does what the JUCE build's processor and editor did: this file
  * only connects it to DPF (the host's time, MIDI and state) and to the page (Consort's ConsortPage: DPF's web view
  * on Linux and Windows, WKWebView on Apple platforms through ProgGeniePageApple.mm). Consort's ConsortPlugin.cpp,
- * with Progression Studio's core.
+ * with ProgGenie's core.
  *
  * The page speaks the suite's bridge (apps/progression-studio/src/juceBridge.js, its DPF wire): it posts
  * "enkerli {"id", "payload"}"; the shell answers by running window.__ENKERLI__.receive(id, payload) in it.
@@ -58,7 +58,7 @@ protected:
    /* --------------------------------------------------------------------------------------------------------
     * Information */
 
-    const char* getLabel() const override { return "ProgressionStudio"; }
+    const char* getLabel() const override { return "ProgressionStudio"; }   // an id (DPF builds file names from it): kept
     const char* getDescription() const override
     {
         return "Chord progressions from a jazz corpus, generated and curated on the page and played with the host's "

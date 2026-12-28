@@ -1,5 +1,5 @@
 #!/usr/bin/make -f
-# Progression Studio on DPF (Linux). `make` builds bin/: ProgressionStudio (JACK), ProgressionStudio.lv2,
+# ProgGenie on DPF (Linux). `make` builds bin/: ProgressionStudio (JACK), ProgressionStudio.lv2,
 # .clap and .vst3; `make test` runs the core tests and a CLAP host test;
 # `make page` rebuilds WebUI/index.html (committed, like Consort's);
 # `make install` copies the plug-ins into ~/.lv2, ~/.clap and ~/.vst3.

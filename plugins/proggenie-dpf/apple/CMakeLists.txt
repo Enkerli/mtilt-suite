@@ -1,8 +1,8 @@
-# Progression Studio on Apple platforms (Consort's apple/CMakeLists.txt, with Progression Studio's names): DPF's
+# ProgGenie on Apple platforms (Consort's apple/CMakeLists.txt, with ProgGenie's names): DPF's
 # CLAP (the MIDI and the state, without DPF's UI), a window of our own (ProgGenieGlue.cpp on enkerli-dpf's glue,
 # plugins/ProgressionStudio/ProgGeniePageApple.mm), and clap-wrapper for the formats:
-#   macOS:  CLAP, VST3, AUv2 (a MIDI processor, aumi), and "Progression Studio.app"
-#   iPadOS: the AUv3, in an app that is also a standalone Progression Studio (-G Xcode)
+#   macOS:  CLAP, VST3, AUv2 (a MIDI processor, aumi), and "ProgGenie.app"
+#   iPadOS: the AUv3, in an app that is also a standalone ProgGenie (-G Xcode)
 #
 #   cmake -S apple -B build-mac -DCMAKE_BUILD_TYPE=Release && cmake --build build-mac --config Release
 #   cmake -S apple -B build-ios -G Xcode -DCMAKE_SYSTEM_NAME=iOS -DPROGGENIE_IOS_TEAM=XXXXXXXXXX
@@ -12,9 +12,11 @@
 # The page is WebUI/index.html (apps/progression-studio, built by WebUI/build.mjs), committed.
 #
 # The identity is the JUCE Progression Studio's (Enkerli/progression-studio-plugin), which this build replaces
-# (README: "Identity"): the name and its bundles' names ("Progression Studio"), the bundle id
+# (README: "Identity"): the bundle id
 # com.enkerli.progressionstudio, the AU codes aumi Prst Enke, JUCE's VST3 class id and its AU state key, so sessions
-# saved with the JUCE build open here. The CLAP id is in DistrhoPluginInfo.h. DPF is Consort's (../consort-dpf/dpf,
+# saved with the JUCE build open here. Only the name changed: "ProgGenie" since 2026-12-28 (the JUCE build's
+# "Progression Studio" before), for the plug-ins, the apps and their bundles; enkerli-juce's installers take the
+# old bundles away. The CLAP id is in DistrhoPluginInfo.h. DPF is Consort's (../consort-dpf/dpf,
 # a submodule); clap-wrapper comes from a checkout beside mtilt-suite, else is fetched (its `next`), as for Consort.
 
 cmake_minimum_required(VERSION 3.21)
@@ -70,7 +72,7 @@ endif()
 # ── The page, built in ───────────────────────────────────────────────────────
 set(PROGGENIE_PAGE "${PROGGENIE_ROOT}/WebUI/index.html")
 if(NOT EXISTS "${PROGGENIE_PAGE}")
-    message(FATAL_ERROR "Progression Studio's page not found at ${PROGGENIE_PAGE} (node plugins/proggenie-dpf/WebUI/build.mjs makes it)")
+    message(FATAL_ERROR "ProgGenie's page not found at ${PROGGENIE_PAGE} (node plugins/proggenie-dpf/WebUI/build.mjs makes it)")
 endif()
 enkerli_dpf_embed_page(proggenie "${PROGGENIE_PAGE}" PROGGENIE_PAGE_C)   # proggenie_page_html[]
 enkerli_dpf_entry_source(proggenie PROGGENIE_ENTRY)                       # exports clap_entry
@@ -105,7 +107,7 @@ else()
     set(PROGGENIE_FORMATS CLAP VST3 AUV2)
 endif()
 
-# ── The Mac app: Progression Studio without a DAW ─────────────────────────────
+# ── The Mac app: ProgGenie without a DAW ────── ─────────────────────────────
 # clap-wrapper's standalone (CoreAudio and CoreMIDI) around the same CLAP: a
 # window with the page, MIDI in and out picked in its Audio/MIDI settings; the
 # page plays the progression itself there (its own play controls), as the JUCE
@@ -115,7 +117,7 @@ endif()
 set(PROGGENIE_STANDALONE "")
 set(PROGGENIE_ICNS "")
 if(NOT CMAKE_SYSTEM_NAME STREQUAL "iOS")
-    set(PROGGENIE_STANDALONE STANDALONE_CONFIGURATIONS standalone "Progression Studio" "com.enkerli.progressionstudio")
+    set(PROGGENIE_STANDALONE STANDALONE_CONFIGURATIONS standalone "ProgGenie" "com.enkerli.progressionstudio")
     set(_iconset "${CMAKE_CURRENT_BINARY_DIR}/ProgressionStudio.iconset")
     set(PROGGENIE_ICNS "${CMAKE_CURRENT_BINARY_DIR}/ProgressionStudio.icns")
     file(MAKE_DIRECTORY "${_iconset}")
@@ -136,7 +138,7 @@ endif()
 make_clapfirst_plugins(
     TARGET_NAME proggenie
     IMPL_TARGET proggenie-impl
-    OUTPUT_NAME "Progression Studio"   # the JUCE build's bundle names, so installing replaces them
+    OUTPUT_NAME "ProgGenie"   # was "Progression Studio" (the JUCE build's); the ids stay the JUCE build's
     ENTRY_SOURCE "${PROGGENIE_ENTRY}"
     BUNDLE_IDENTIFIER "${PROGGENIE_BUNDLE_ID}"
     BUNDLE_VERSION ${PROJECT_VERSION}
@@ -172,7 +174,7 @@ if(NOT CMAKE_SYSTEM_NAME STREQUAL "iOS")
         -DCLAP_VST3_TUID_STRING="ABCDEF019182FAEB456E6B6550727374")
 endif()
 
-# ── The iPad's app: holds the AUv3, and is a standalone Progression Studio ────
+# ── The iPad's app: holds the AUv3, and is a standalone ProgGenie ────
 if(CMAKE_SYSTEM_NAME STREQUAL "iOS")
     add_executable(proggenie_ios_host)
     # ProgGenieSceneDelegate (enkerli-dpf): iPadOS 27 stops apps without a scene at launch.
@@ -182,7 +184,7 @@ if(CMAKE_SYSTEM_NAME STREQUAL "iOS")
     target_add_auv3_standalone_ios_wrapper(
         TARGET proggenie_ios_host
         AUV3_TARGET proggenie_auv3
-        OUTPUT_NAME "Progression Studio"
+        OUTPUT_NAME "ProgGenie"
         BUNDLE_IDENTIFIER "${PROGGENIE_BUNDLE_ID}"
         BUNDLE_VERSION ${PROJECT_VERSION}
         AU_TYPE "aumi"
@@ -191,7 +193,7 @@ if(CMAKE_SYSTEM_NAME STREQUAL "iOS")
         DEVELOPMENT_TEAM "${PROGGENIE_IOS_TEAM}"
         ICON_ASSET_CATALOG "${CMAKE_CURRENT_SOURCE_DIR}/Assets.xcassets"   # Resources/icon.png
         EXTRA_INFO_PLIST_ENTRIES "${PROGGENIE_SCENE_PLIST}${ENKERLI_SUITE_ICLOUD_PLIST}")
-    # The AUv3 shows Progression Studio's icon too (in AUM and other hosts), as the app does.
+    # The AUv3 shows ProgGenie's icon too (in AUM and other hosts), as the app does.
     target_sources(proggenie_auv3 PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/Assets.xcassets")
     set_target_properties(proggenie_auv3 PROPERTIES XCODE_ATTRIBUTE_ASSETCATALOG_COMPILER_APPICON_NAME "AppIcon")
 endif()

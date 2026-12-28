@@ -1,5 +1,5 @@
 /*
- * Progression Studio's native side, without DPF (so tests/core_test.cpp can drive the same code a host does).
+ * ProgGenie's native side, without DPF (so tests/core_test.cpp can drive the same code a host does).
  * A port of the JUCE build's ProgressionStudioProcessor and ProgressionStudioEditor
  * (Enkerli/progression-studio-plugin, Source/), message for message, on Consort's DPF parts:
  *
@@ -114,7 +114,7 @@ public:
         return handle(m.get("id").asString(), m.get("payload"), shell);
     }
 
-    /** enkerliLibrarySaved { file, ok, error? }: one new item in the suite library, and only Progression Studio's
+    /** enkerliLibrarySaved { file, ok, error? }: one new item in the suite library, and only ProgGenie's
         own (an item envelope that says app "proggenie"), as the JUCE build's save(v, "proggenie"). The page asks for
         nothing else of the library, and the JUCE build answered nothing else. */
     static std::string librarySave(const Json& p)
