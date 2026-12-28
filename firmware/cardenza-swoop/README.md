@@ -14,7 +14,7 @@ ribbon whose keys are its targets, rising from left to right, and plays like one
 
 | | |
 | --- | --- |
-| a key | the row sounds that target (each row is its own MPE channel, so rows bend apart) |
+| a key | the row sounds that target |
 | a second key in the row | the note glides there (60 ms a time constant); letting it go glides back |
 | two neighbours held | the note sits between their targets: the page's curve, halfway |
 | tab (held) | every sounding row bends up a semitone and back: the page's sideways motion |
@@ -30,6 +30,21 @@ ribbon whose keys are its targets, rising from left to right, and plays like one
 | del | the next chart: Turnaround, Side slip, Minor, Blues in F, Rhythm bridge, Modal |
 | esc | everything off |
 | fn (held) | the layout: see below |
+
+### One line, and a row alongside it
+
+Swoop is mainly a monophonic instrument: the rows make **one line**, one voice, so a line can cross from row to row.
+The row whose latest key came down last leads; the line glides to it, and when that row lets go the line glides back
+to the row still held, with no new attack. That is how it is built.
+
+| Hold fn, then | |
+| --- | --- |
+| ctrl | a voice per row instead (each row its own MPE channel, so rows bend apart), or one line again |
+| tab | the bottom row plays **alongside** the line: its own voice on its own channel, for a note now and then with the line; again, it joins the line |
+
+The screen says LINE, LINE+1 (the bottom row alongside, marked + beside its name) or ROWS. Both are kept on the SD
+card (`line`, `along`). The page's ribbons alongside can also follow the line by steps in their set; that has no key
+gesture here yet.
 
 ### Which ribbon each row plays
 
@@ -52,8 +67,9 @@ lets go when they do.
 A held key keeps its column when the pad changes: its note glides to that column's target in the new chord, as a
 held finger lands on its nearest target on the page.
 
-USB MIDI out: Swoop's MPE (lower zone, master channel 1, the rows on 2 to 4, the pads on 5 to 7, ±48 semitones).
-USB MIDI in: notes play the sound. With an SD card, the sound, chart, octave, first row and layout are kept in
+USB MIDI out: Swoop's MPE (lower zone, master channel 1, the line on 2, or the rows on 2 to 4, the pads on 5 to 7,
+±48 semitones).
+USB MIDI in: notes play the sound. With an SD card, the sound, chart, octave, first row, layout, line and row alongside are kept in
 `/sdcard/Apps/swoop/Settings/app.cfg` (`rows`: the lanes' order, 2 bits each, first row lowest; `hidden`: a bit per
 hidden lane).
 

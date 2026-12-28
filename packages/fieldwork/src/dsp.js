@@ -1,14 +1,15 @@
 // SPDX-License-Identifier: CC0-1.0
 /**
- * The small signal tools Fieldwork listens with: an FFT, a Hann window, YIN
- * pitch (de Cheveigné and Kawahara, 2002) and decibels. Plain code, so anyone
- * reading it can follow what "listening" means here.
+ * The small signal tools Fieldwork listens with: an FFT, a Hann window and
+ * decibels. Pitch (YIN, de Cheveigné and Kawahara, 2002) comes from the suite's
+ * one pitch package, packages/pitch, which Trace tracks with too. Plain code, so
+ * anyone reading it can follow what "listening" means here.
  */
 
 export const db = (x) => 20 * Math.log10(Math.max(x, 1e-9));
 export const fromDb = (d) => 10 ** (d / 20);
-export const midiToHz = (n) => 440 * 2 ** ((n - 69) / 12);
-export const hzToMidi = (f) => 69 + 12 * Math.log2(f / 440);
+// hertz and MIDI numbers: the pitch package's, one definition for the suite
+export { midiToHz, hzToMidi } from "../../pitch/src/dsp.js";
 
 const windows = new Map();
 /** A Hann window of length n (cached). */
@@ -60,56 +61,10 @@ export function spectrum(x, start, n) {
 }
 
 /**
- * YIN: the fundamental of x[start .. start+n), between fMin and fMax.
- * Returns { f0, clarity } where clarity is 1 − the dip of the normalised
- * difference (1 = a clean period, near 0 = noise). f0 is 0 when nothing
- * passes the threshold.
+ * YIN for one frame: the suite's pitch package's (packages/pitch, Trace's tracker shared with Fieldwork), kept
+ * here under its old name. Returns { f0, clarity }; f0 is 0 when nothing passes the threshold.
  */
-export function yin(x, start, n, sampleRate, { fMin = 40, fMax = 2000, threshold = 0.15 } = {}) {
-  const W = n >> 1, tauMax = Math.min(W - 1, Math.floor(sampleRate / fMin)), tauMin = Math.max(2, Math.floor(sampleRate / fMax));
-  // The difference function d(τ) = Σ_{i<W} (x_i − x_{i+τ})² = e(0..W) + e(τ..τ+W) − 2 r(τ), with r the
-  // correlation of the first half against the whole frame, computed through one pair of FFTs.
-  let size = 1; while (size < n * 2) size <<= 1;
-  const ar = new Float64Array(size), ai = new Float64Array(size), br = new Float64Array(size), bi = new Float64Array(size);
-  const frame = new Float64Array(n);
-  for (let i = 0; i < n; i++) { const j = start + i; frame[i] = j >= 0 && j < x.length ? x[j] : 0; }
-  for (let i = 0; i < W; i++) ar[i] = frame[i];
-  for (let i = 0; i < n; i++) br[i] = frame[i];
-  fft(ar, ai); fft(br, bi);
-  // conj(A)·B, then an inverse FFT (by conjugating in and out)
-  for (let k = 0; k < size; k++) {
-    const re = ar[k] * br[k] + ai[k] * bi[k], im = ar[k] * bi[k] - ai[k] * br[k];
-    ar[k] = re; ai[k] = -im;
-  }
-  fft(ar, ai);
-  const cum = new Float64Array(n + 1);
-  for (let i = 0; i < n; i++) cum[i + 1] = cum[i] + frame[i] * frame[i];
-  const d = new Float64Array(tauMax + 1);
-  for (let tau = 1; tau <= tauMax; tau++) {
-    const rw = ar[tau] / size;
-    d[tau] = Math.max(0, cum[W] + (cum[W + tau] - cum[tau]) - 2 * rw);
-  }
-  // cumulative mean normalised difference
-  const dn = new Float64Array(tauMax + 1); dn[0] = 1;
-  let run = 0;
-  for (let tau = 1; tau <= tauMax; tau++) { run += d[tau]; dn[tau] = run > 0 ? (d[tau] * tau) / run : 1; }
-  let tau = -1;
-  for (let t = tauMin; t <= tauMax; t++) {
-    if (dn[t] < threshold) { while (t + 1 <= tauMax && dn[t + 1] < dn[t]) t++; tau = t; break; }
-  }
-  if (tau < 0) {
-    let best = tauMin;
-    for (let t = tauMin; t <= tauMax; t++) if (dn[t] < dn[best]) best = t;
-    return { f0: 0, clarity: Math.max(0, 1 - dn[best]) };
-  }
-  // parabolic interpolation around the dip
-  let better = tau;
-  if (tau > 1 && tau < tauMax) {
-    const a = dn[tau - 1], b = dn[tau], c = dn[tau + 1], den = a - 2 * b + c;
-    if (den !== 0) better = tau + (0.5 * (a - c)) / den;
-  }
-  return { f0: sampleRate / better, clarity: Math.max(0, 1 - dn[tau]) };
-}
+export { yin } from "../../pitch/src/frame.js";
 
 /** Median of a list of numbers (copy sorted). */
 export function median(xs) {
