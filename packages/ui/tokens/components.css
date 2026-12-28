@@ -1153,7 +1153,9 @@ svg > .es-pg-held + text { fill: var(--es-bg-raised); }
 /* ── Toast — the ONE destructive-action idiom (Design pass · Q4).
    toast(text, { undo }) in components/toast.js */
 .toasts { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); z-index: 90;
-  display: flex; flex-direction: column; gap: 8px; align-items: center; }
+  display: flex; flex-direction: column; gap: 8px; align-items: center; font-family: var(--es-font-sans); } /* on <body>, whose own font may be the browser's */
+:root:has(.mtf-foot) .toasts { bottom: 64px; } /* above the frame's foot, which goes on speaking */
+.toast button { font-family: inherit; }
 .toast {
   display: flex; align-items: center; gap: 14px; padding: 10px 12px 10px 15px;
   background: var(--es-fg); color: var(--es-bg); border-radius: var(--es-radius-sm);
@@ -1165,9 +1167,10 @@ svg > .es-pg-held + text { fill: var(--es-bg-raised); }
   color: var(--es-bg); font-weight: 600; font-size: var(--es-text-sm); padding: 5px 12px;
   border-radius: 7px; cursor: pointer; }
 .toast .undo:hover { background: color-mix(in oklab, var(--es-bg) 18%, transparent); }
-.toast .x { border: 0; background: transparent; color: color-mix(in oklab, var(--es-bg) 65%, transparent);
-  cursor: pointer; font-size: 15px; width: 22px; height: 22px; border-radius: 5px; }
+.toast .x { border: 0; background: transparent; color: color-mix(in oklab, var(--es-bg) 80%, transparent);
+  cursor: pointer; font-size: 15px; width: 24px; height: 24px; border-radius: 5px; }
 .toast .x:hover { color: var(--es-bg); }
+@media (pointer: coarse) { .toast .undo { min-height: 44px; } .toast .x { width: 44px; height: 44px; } }
 .toast .ttext b { font-weight: 600; }
 
 /* LibraryBrowser · compact — narrow rails (Serpe/MIDIcurator sidebars):

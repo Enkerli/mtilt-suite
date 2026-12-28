@@ -21,6 +21,9 @@
 //   fn (held), the layout:       a key in one row, then let go of fn: only that row plays (the others go silent and
 //                                dark); the same again: every row back. A key in one row, then in another: the two
 //                                rows trade ribbons. fn alone: every row back. fn and esc: the rows as built.
+//   fn and ctrl                  one line (the rows share one voice, the latest key leading: as built) or a voice
+//                                per row
+//   fn and tab                   the bottom row alongside the line (its own voice, with the line) or in it
 // USB MIDI in: notes play the sound (MPE included). USB MIDI out: Swoop's MPE (lower zone, ±48), pads included.
 //
 // Three tasks, as Menagerie's firmware (this file began as firmware/cardenza-menagerie/main/main.cpp): this one
@@ -401,6 +404,8 @@ void Save(const State& s)
     settings.SetInt("chord", s.player.chordFirst() ? 1 : 0);
     settings.SetInt("rows", sw_layout_pack_order(&s.player.layout()));   // the layout: the lanes' order, 2 bits each
     settings.SetInt("hidden", s.player.layout().hidden);                 // and the hidden lanes, a bit each
+    settings.SetInt("line", s.player.line() ? 1 : 0);                     // one line, or a voice per row
+    settings.SetInt("along", s.player.alongside() ? 1 : 0);              // the bottom row alongside the line
 }
 
 void Load(State& s)
@@ -412,6 +417,8 @@ void Load(State& s)
     s.player.setOctave(settings.GetInt("octave", 0, -2, 2), Out);
     if (settings.GetInt("chord", 0, 0, 1) != 0) s.player.toggleChordFirst(Out);
     s.player.setLayout(static_cast<uint8_t>(settings.GetInt("rows", 0xE4, 0, 255)), static_cast<uint8_t>(settings.GetInt("hidden", 0, 0, 14)), Out);
+    s.player.setLine(settings.GetInt("line", 1, 0, 1) != 0, Out);
+    s.player.setAlongside(settings.GetInt("along", 0, 0, 1) != 0, Out);
 }
 
 /** Make the sound the state names and hand it to the audio task. Off the audio task: it allocates. */
@@ -449,6 +456,8 @@ void KeyDown(State& s, int number)
             s.fnDone = true;
         }
         else if (number == Keyboard::kKeyEsc) { s.player.resetLayout(Out); s.fnRow = -1; s.fnDone = true; Save(s); }
+        else if (number == Keyboard::kKeyCtrl) { s.player.setLine(! s.player.line(), Out); s.fnDone = true; Save(s); }
+        else if (number == Keyboard::kKeyTab) { s.player.setAlongside(! s.player.alongside(), Out); s.fnDone = true; Save(s); }
         return;
     }
     if (inGrid)
@@ -625,10 +634,12 @@ void Draw(const State& s, bool usb)
             Text(left + (cellW - 2 - TextWidth(rib.degrees[col])) / 2, y + 15, rib.degrees[col], held ? kBackground : kDim, 1, 3);
         }
         Text(6 + kGridColumns * cellW + 2, y + 2, labels[lane], inks[lane], 1, 8);
-        if (r.sounding)
+        if (p.line() && ! p.inLine(row)) Text(6 + kGridColumns * cellW + 2 + TextWidth(labels[lane]) + 3, y + 2, "+", kInk);   // alongside
+        const float pitch = p.pitchOf(row);   // its own voice's, or the line's when it leads
+        if (pitch >= 0)
         {
-            const int n = static_cast<int>(std::lround(r.pitch));
-            const int cents = static_cast<int>(std::lround((r.pitch - n) * 100));
+            const int n = static_cast<int>(std::lround(pitch));
+            const int cents = static_cast<int>(std::lround((pitch - n) * 100));
             std::snprintf(buffer, sizeof(buffer), "%s%+d", NoteName(n), cents);
             Text(6 + kGridColumns * cellW + 2, y + 14, buffer, kInk, 1, 8);
         }
@@ -640,6 +651,7 @@ void Draw(const State& s, bool usb)
     std::snprintf(buffer, sizeof(buffer), "Oct %+d", p.octave());
     Text(96, by, buffer, kDim);
     if (s.bend) Text(140, by, "BEND", kAccent);
+    Text(176, by, p.line() ? (p.alongside() ? "LINE+1" : "LINE") : "ROWS", kDim);
     const int load = g_loadPermille.load(std::memory_order_relaxed);
     std::snprintf(buffer, sizeof(buffer), "DSP %d%%", (load + 5) / 10);
     Text(Display::WIDTH - 6 - TextWidth(buffer), by, buffer, load > 850 ? kWarm : kDim);
