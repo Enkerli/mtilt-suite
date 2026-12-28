@@ -29,7 +29,13 @@
  *   and back, from idle():             swoopHeard { mask, bass } when the chord held on the input changes
  *                                      swoopSuite { bytes } for each of the suite's SysEx frames heard on the input
  *                                      (F0 7D 'E' 'K' …, packages/protocol: a shared progression, a bar plan with its
- *                                      next chord), which the page puts back together; other SysEx is ignored
+ *                                      next chord), which the page puts back together; other SysEx is ignored.
+ *                                      Also each chord another piece leaves in the suite library folder
+ *                                      (packages/library/native/SuiteChords.hpp: GloriArp, Progression Studio), made
+ *                                      into the same chord message, for hosts that drop SysEx between plug-ins.
+ *
+ * Notes held on channel 16, the suite's chord channel, are the chord when there are any (GloriArp's "Chords as notes
+ * on 16", Progression Studio's chord-channel layout), so a pattern played on other channels doesn't blur it.
  *
  * Messages arrive on the page's thread; render() runs on the audio thread and never allocates, locks or waits.
  */
@@ -37,8 +43,13 @@
 #define SWOOP_CORE_HPP_INCLUDED
 
 #include "../../menagerie-dpf/core/MenagerieCore.hpp"
+#include "../../../packages/library/native/SuiteChords.hpp"
 
 #include <array>
+#include <chrono>
+#include <ctime>
+#include <map>
+#include <vector>
 #include <atomic>
 #include <cstring>
 #include <memory>
@@ -169,6 +180,15 @@ public:
             o.set("bytes", bytes);
             shell.emit("swoopSuite", o.dump());
         }
+        // the chords other pieces left in the suite library folder, ten times a second, as the same frames
+        for (const auto& frame : sharedChordFrames())
+        {
+            Json bytes = Json::array();
+            for (uint8_t b : frame) bytes.push(Json::number(b));
+            Json o = Json::object();
+            o.set("bytes", bytes);
+            shell.emit("swoopSuite", o.dump());
+        }
         const int mask = fHeldMask.load(std::memory_order_acquire), bass = fHeldBass.load(std::memory_order_acquire);
         const int key = (mask << 7) | (bass & 127);
         if (key != fSeen) { fSeen = key; fSteady = 0; return; }   // wait for a chord to settle (fingers land apart)
@@ -214,6 +234,55 @@ public:
         }
     }
 
+    /** The chord another piece last left in the suite library folder, as the suite's frames, when it changed since the
+        last look (at most ten looks a second); none otherwise. The page's thread. */
+    std::vector<std::vector<uint8_t>> sharedChordFrames()
+    {
+        std::vector<std::vector<uint8_t>> out;
+        const int64_t now = enkerli::suitechords::steadyNanos();
+        if (now - fSharedLooked < 100'000'000) return out;
+        fSharedLooked = now;
+        for (const auto& c : enkerli::suitechords::recent(10.0))   // newest change first
+        {
+            if (! c.playing || c.symbol.empty()) continue;
+            if (fSharedFrom == c.instance && fSharedAt == c.at) break;   // already passed on
+            fSharedFrom = c.instance; fSharedAt = c.at;
+            Json body = Json::object();
+            body.set("symbol", Json::string(c.symbol));
+            if (c.pcs > 0) body.set("pcs", Json::number(c.pcs));
+            if (c.root >= 0) body.set("root", Json::number(c.root));
+            if (! c.next.empty()) body.set("next", Json::string(c.next));
+            Json m = Json::object();
+            m.set("protocol", Json::string("enkerli-suite"));
+            m.set("v", Json::number(1));
+            m.set("id", Json::string("swoop-shared-chord-" + std::to_string(++fSharedCount)));
+            m.set("from", Json::string(c.from.empty() ? "gloriarp" : c.from));
+            m.set("to", Json::string("*"));
+            m.set("sentAt", Json::string(isoNow()));
+            m.set("type", Json::string("chord"));
+            m.set("body", body);
+            out.push_back(frameOf(m.dump(), (int) (fSharedCount & 0x3fff)));
+            break;
+        }
+        return out;
+    }
+
+    /** One frame of the suite's SysEx (packages/protocol): F0 7D 45 4B 01, id, index 0, total 1, pack7(text), F7. */
+    static std::vector<uint8_t> frameOf(const std::string& text, int id)
+    {
+        std::vector<uint8_t> f { 0xf0, 0x7d, 0x45, 0x4b, 1, uint8_t((id >> 7) & 127), uint8_t(id & 127), 0, 0, 0, 1 };
+        for (size_t g = 0; g < text.size(); g += 7)
+        {
+            const size_t n = std::min<size_t>(7, text.size() - g);
+            uint8_t msb = 0;
+            for (size_t i = 0; i < n; ++i) if (uint8_t(text[g + i]) & 0x80) msb |= uint8_t(1 << i);
+            f.push_back(msb);
+            for (size_t i = 0; i < n; ++i) f.push_back(uint8_t(text[g + i]) & 0x7f);
+        }
+        f.push_back(0xf7);
+        return f;
+    }
+
     /** For tests and the host's display: the chord held on the input (a mask) and messages dropped (the ring full). */
     int heldMask() const { return fHeldMask.load(); }
     uint32_t outDropped() const { return fOutDropped.load(); }
@@ -231,8 +300,25 @@ private:
     std::atomic<uint32_t> fOutDropped { 0 };
     std::array<float, kMaxFrames> fA {};
 
-    // the host's chord: notes held per channel and key, the mask and lowest note from them
-    std::array<uint8_t, 128> fHeld {};
+    // the host's chord: notes held per key (and on channel 16 alone), the mask and lowest note from them
+    std::array<uint8_t, 128> fHeld {}, fHeld16 {};
+    // the suite library folder's chords (the page's thread)
+    int64_t fSharedLooked = 0, fSharedAt = 0;
+    std::string fSharedFrom;
+    uint32_t fSharedCount = 0;
+    static std::string isoNow()
+    {
+        const auto t = std::chrono::system_clock::to_time_t(std::chrono::system_clock::now());
+        std::tm g {};
+#if defined(_WIN32)
+        gmtime_s(&g, &t);
+#else
+        gmtime_r(&t, &g);
+#endif
+        char b[32];
+        std::strftime(b, sizeof b, "%Y-%m-%dT%H:%M:%SZ", &g);
+        return b;
+    }
     SuiteFrame fFrameIn;                                               // the audio thread's copy of one
     std::atomic<int> fHeldMask { 0 }, fHeldBass { 0 };
     int fSeen = 0, fSteady = 0, fShownMask = -1;
@@ -256,12 +342,25 @@ private:
             return;
         }
         const int kind = d[0] & 0xf0;
-        if (kind == 0x90 && size >= 3 && d[2] > 0) { if (fHeld[d[1] & 127] < 255) fHeld[d[1] & 127]++; }
-        else if ((kind == 0x80 && size >= 2) || (kind == 0x90 && size >= 3 && d[2] == 0)) { if (fHeld[d[1] & 127]) fHeld[d[1] & 127]--; }
-        else if (kind == 0xb0 && size >= 3 && (d[1] == 123 || d[1] == 120)) fHeld.fill(0);
+        const bool on16 = (d[0] & 0x0f) == 15;
+        if (kind == 0x90 && size >= 3 && d[2] > 0)
+        {
+            if (fHeld[d[1] & 127] < 255) fHeld[d[1] & 127]++;
+            if (on16 && fHeld16[d[1] & 127] < 255) fHeld16[d[1] & 127]++;
+        }
+        else if ((kind == 0x80 && size >= 2) || (kind == 0x90 && size >= 3 && d[2] == 0))
+        {
+            if (fHeld[d[1] & 127]) fHeld[d[1] & 127]--;
+            if (on16 && fHeld16[d[1] & 127]) fHeld16[d[1] & 127]--;
+        }
+        else if (kind == 0xb0 && size >= 3 && (d[1] == 123 || d[1] == 120)) { fHeld.fill(0); fHeld16.fill(0); }
         else return;
+        // channel 16's notes are the chord when any are held there; else every note held
+        bool any16 = false;
+        for (int k = 0; k < 128 && ! any16; ++k) any16 = fHeld16[k] != 0;
+        const auto& from = any16 ? fHeld16 : fHeld;
         int mask = 0, bass = -1;
-        for (int k = 0; k < 128; ++k) if (fHeld[k]) { mask |= 1 << (k % 12); if (bass < 0) bass = k % 12; }
+        for (int k = 0; k < 128; ++k) if (from[k]) { mask |= 1 << (k % 12); if (bass < 0) bass = k % 12; }
         fHeldMask.store(mask, std::memory_order_release);
         fHeldBass.store(bass < 0 ? 0 : bass, std::memory_order_release);
     }

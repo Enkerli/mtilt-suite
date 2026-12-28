@@ -7,6 +7,8 @@
 // Build and run: make -C tests   (plain, ASan/UBSan, TSan)
 #include "../core/SwoopCore.hpp"
 
+#include <chrono>
+#include <filesystem>
 #include <cmath>
 #include <cstdio>
 #include <string>
@@ -57,6 +59,11 @@ static Block render(swoopplug::SwoopCore& c, uint32_t frames, const std::vector<
 
 int main()
 {
+    // the suite library folder these tests read (the chords other pieces leave there): an empty one of their own
+    const std::filesystem::path lib = std::filesystem::temp_directory_path() / "swoop-core-test-library";
+    std::filesystem::remove_all(lib);
+    enkerli::suitelib::setLibraryDir(lib);
+
     TestShell sh;
     swoopplug::SwoopCore c(48000);
     const std::string lead = "{\"engine\":\"subtractive\",\"name\":\"Subtractive: Hollow lead\",\"params\":{},\"level\":0}";
@@ -135,6 +142,62 @@ int main()
         render(c5, 64, many);
         c5.idle(sh);
         CHECK(sh.count("swoopSuite") == 1 + 8, "eight wait at most, the rest dropped (%d)", sh.count("swoopSuite") - 1);
+    }
+
+    std::puts("chords held on channel 16 are the chord when there are any; a pattern on other channels doesn't blur it");
+    {
+        swoopplug::SwoopCore c6(48000);
+        sh.emitted.clear();
+        const uint8_t p1[3] = { 0x90, 64, 90 }, p2[3] = { 0x90, 71, 90 };                                   // pattern, channel 1
+        const uint8_t d1[3] = { 0x9f, 50, 64 }, d2[3] = { 0x9f, 53, 64 }, d3[3] = { 0x9f, 57, 64 }, d4[3] = { 0x9f, 60, 64 };   // Dm7 on 16
+        render(c6, 64, { { 0, p1, 3 }, { 1, p2, 3 }, { 2, d1, 3 }, { 3, d2, 3 }, { 4, d3, 3 }, { 5, d4, 3 } });
+        const int dm7 = (1 << 2) | (1 << 5) | (1 << 9) | (1 << 0);
+        CHECK(c6.heldMask() == dm7, "Dm7 from channel 16 alone (%d)", c6.heldMask());
+        const uint8_t o1[3] = { 0x8f, 50, 0 }, o2[3] = { 0x8f, 53, 0 }, o3[3] = { 0x8f, 57, 0 }, o4[3] = { 0x8f, 60, 0 };
+        render(c6, 64, { { 0, o1, 3 }, { 1, o2, 3 }, { 2, o3, 3 }, { 3, o4, 3 } });
+        CHECK(c6.heldMask() == ((1 << 4) | (1 << 11)), "with 16 let go, the notes held elsewhere again (%d)", c6.heldMask());
+    }
+
+    std::puts("a chord left in the suite library folder (a host that drops SysEx) reaches the page as a chord message");
+    {
+        swoopplug::SwoopCore c7(48000);
+        enkerli::suitechords::Chord ch;
+        ch.from = "gloriarp"; ch.instance = "test-sender"; ch.symbol = "G7"; ch.next = "Cmaj7";
+        ch.pcs = (1 << 7) | (1 << 11) | (1 << 2) | (1 << 5); ch.root = 7;
+        ch.at = enkerli::suitechords::steadyNanos(); ch.playing = true;
+        std::string why;
+        CHECK(enkerli::suitechords::write(ch, why), "written (%s)", why.c_str());
+        sh.emitted.clear();
+        c7.idle(sh);
+        CHECK(sh.count("swoopSuite") == 1, "one frame for the page (%d)", sh.count("swoopSuite"));
+        // put the frame back together, as the page does, and read the message
+        bool ok = false;
+        const enkerli::Json o = enkerli::Json::parse(sh.last("swoopSuite"), &ok);
+        std::vector<uint8_t> f;
+        for (const enkerli::Json& b : o.get("bytes").items()) f.push_back(uint8_t(b.asNumber(0)));
+        std::string text;
+        for (size_t i = 11; i + 1 < f.size();)
+        {
+            const uint8_t msb = f[i++];
+            for (int k = 0; k < 7 && i + 1 < f.size(); ++k, ++i) text += char(f[i] | (((msb >> k) & 1) ? 0x80 : 0));
+        }
+        const enkerli::Json m = enkerli::Json::parse(text, &ok);
+        CHECK(ok && m.text("protocol") == "enkerli-suite" && m.text("type") == "chord" && m.text("from") == "gloriarp"
+              && m.text("to") == "*" && m.text("id").size() >= 8 && m.text("sentAt").size() == 20,
+              "a whole suite message: %s", text.c_str());
+        CHECK(m.get("body").text("symbol") == "G7" && m.get("body").text("next") == "Cmaj7" && m.get("body").number("pcs", 0) == ch.pcs,
+              "G7, Cmaj7 next");
+        // the same chord again: nothing new; a tenth of a second later, still nothing; a new change, a new message
+        std::this_thread::sleep_for(std::chrono::milliseconds(120));
+        sh.emitted.clear();
+        c7.idle(sh);
+        CHECK(sh.count("swoopSuite") == 0, "the same change once only (%d)", sh.count("swoopSuite"));
+        ch.symbol = "Cmaj7"; ch.next = "G7"; ch.pcs = 2193; ch.root = 0; ch.at = enkerli::suitechords::steadyNanos();
+        enkerli::suitechords::write(ch, why);
+        std::this_thread::sleep_for(std::chrono::milliseconds(120));
+        c7.idle(sh);
+        CHECK(sh.count("swoopSuite") == 1 && sh.last("swoopSuite").size() > 40, "the next change (%d)", sh.count("swoopSuite"));
+        enkerli::suitechords::forget("test-sender");
     }
 
     std::puts("the session: kept, given back, the level restored");
