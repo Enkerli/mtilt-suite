@@ -34,7 +34,7 @@ export function createSurface({ midi, rig, shell, stored, store, say }) {
   createSegmented($("surfaces"), { label: "Playing surface", options: SURFACES, value: kind, onChange: (v) => { kind = v; draw(); } });
   createSegmented($("side"), { label: "Side motion", options: [{ value: 1, label: "Bends ± 1" }, { value: 2, label: "Bends ± 2" }, { value: 0, label: "Tone only" }], value: bend,
     onChange: (v) => { bend = v; if (kind === "ribbons") part?.update({ bend }); } });
-  createSegmented($("padLayouts"), { label: "Pad layout", options: Object.entries(PAD_LAYOUTS).map(([value, l]) => ({ value, label: l.name, title: l.hint })), value: layout,
+  createSegmented($("padLayouts"), { label: "Pad layout", oneRow: true, options: Object.entries(PAD_LAYOUTS).map(([value, l]) => ({ value, label: l.name, title: l.hint })), value: layout,
     onChange: (v) => { layout = v; store("menagerie.padLayout", v); part?.update({ pads: v }); say(`Pad layout: ${PAD_LAYOUTS[v].name}, ${PAD_LAYOUTS[v].hint}.`); } });
 
   // Hidden until something sends them: a touch on a pad or a key is always the same, so it has nothing to show.
