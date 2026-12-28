@@ -111,13 +111,13 @@ describe("the page", () => {
     for (const [, k] of html.matchAll(/data-w="(\w+)"/g)) expect(WORDS.en[k], k).toBeTypeOf("string");
     for (const [, k] of html.matchAll(/\bt\("(\w+)"\)?[,)]/g)) expect(WORDS.en[k], k).toBeTypeOf("string");
   });
-  it("has a skip link, a live region, and a sheet you can reach by keyboard", () => {
-    expect(html).toMatch(/class="skip" href="#doors"/);
-    expect(html).toMatch(/aria-live="polite"/);
+  it("has a skip link and a sheet you can reach by keyboard", () => {
+    expect(html).toMatch(/id="skip" href="#doors"/);
     expect(html).toMatch(/id="stage" tabindex="0"/);
   });
   it("reads the suite's display choices, motion included", () => {
-    expect(html).toContain("enkerli.prefs.v1");
+    expect(html).toMatch(/motionLevel\(\)/);
+    expect(html).toMatch(/onPrefsChange/);
     expect(html).toMatch(/prefers-reduced-motion/);
   });
 });

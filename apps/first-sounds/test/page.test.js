@@ -36,7 +36,7 @@ class FakeAC {
 let fs;
 beforeAll(async () => {
   const html = readFileSync(join(HERE, "..", "index.html"), "utf8");
-  document.documentElement.innerHTML = html.replace(/^[\s\S]*?<html[^>]*>/, "").replace(/<\/html>\s*$/, "").replace(/<script type="module"[^>]*><\/script>/, "").replace(/<link rel="stylesheet"[^>]*>/, "");
+  document.documentElement.innerHTML = html.replace(/^[\s\S]*?<html[^>]*>/, "").replace(/<\/html>\s*$/, "").replace(/<script type="module"[^>]*><\/script>/g, "").replace(/<link rel="stylesheet"[^>]*>/g, "");
   HTMLElement.prototype.getBoundingClientRect = function () { return { left: 0, top: 0, width: 800, height: 500, right: 800, bottom: 500 }; };
   globalThis.AudioContext = FakeAC;
   globalThis.OfflineAudioContext = FakeAC;
@@ -52,14 +52,17 @@ beforeAll(async () => {
   fs = globalThis.firstSounds;
 });
 
+const playBtn = () => document.querySelector("#playSlot button");
+const said = () => document.querySelector(".mtf-msg").textContent;
 const stage = () => document.getElementById("stage");
-const key = (type, k, extra = {}) => stage().dispatchEvent(new KeyboardEvent(type, { key: k, bubbles: true, ...extra }));
+const key = (type, k, extra = {}) => stage().dispatchEvent(new KeyboardEvent(type, { key: k, bubbles: true, cancelable: true, ...extra }));
 const flush = async () => { for (let i = 0; i < 5; i++) await Promise.resolve(); };
 
 describe("First sounds in a page", () => {
   it("opens on step 1 with an invitation and the sound off", () => {
     expect(document.getElementById("coachTitle").textContent).toBe("Touch anywhere");
-    expect(document.getElementById("soundBtn").getAttribute("aria-pressed")).toBe("false");
+    expect(playBtn().getAttribute("aria-label")).toBe("Play");
+    expect(document.querySelector("#playSlot .es-transport-word").textContent).toBe("Sound off");
     expect(document.getElementById("invite").hidden).toBe(false);
     expect(document.querySelectorAll("#steps button")).toHaveLength(6);
     expect(stage().getAttribute("aria-label")).toBe("Sheet for drawing sounds");
@@ -67,7 +70,8 @@ describe("First sounds in a page", () => {
 
   it("plays on the first key press, with the sound turned on by it", async () => {
     key("keydown", "Enter"); await flush();
-    expect(document.getElementById("soundBtn").getAttribute("aria-pressed")).toBe("true");
+    expect(playBtn().getAttribute("aria-label")).toBe("Pause");
+    expect(said()).toBe("You hear: bell, middle");
     expect(played.length).toBeGreaterThan(0);
     expect(document.getElementById("caption").textContent).toMatch(/You hear: bell/);
     expect(localStorage.getItem("mtilt:first-sounds:seen")).toBeTruthy();
@@ -82,7 +86,7 @@ describe("First sounds in a page", () => {
     const loop = fs.sheet.loops.at(-1);
     expect(loop.events.map((e) => e.voice)).toEqual(expect.arrayContaining(["pluck", "bell", "drum"]));
     expect(loop.beats).toBeGreaterThanOrEqual(1);
-    expect(document.getElementById("live").textContent + document.getElementById("caption").textContent).toMatch(/new loop/i);
+    expect(said()).toMatch(/new loop/i);
   });
 
   it("finds sounds as they're heard, names them only after", () => {
@@ -108,7 +112,7 @@ describe("First sounds in a page", () => {
   it("plays something for whoever would rather listen first", () => {
     fs.playForMe();
     expect(fs.sheet.loops.length).toBeGreaterThanOrEqual(3);
-    expect(document.getElementById("caption").textContent).toMatch(/loop\(s\) playing/);
+    expect(said()).toMatch(/loop\(s\) playing/);
   });
 
   it("keeps what's playing as a WAV to listen back to and save", async () => {
@@ -126,7 +130,7 @@ describe("First sounds in a page", () => {
     for (const c of cards) {
       expect(c.querySelector("video source").getAttribute("src")).toMatch(/media\/\w+\.mp4$/);
       expect(c.querySelectorAll("track")).toHaveLength(2);
-      expect(c.querySelector("a.pill").getAttribute("href")).toMatch(/^\.\.\/\w+\/$/);
+      expect(c.querySelector("a.es-btn").getAttribute("href")).toMatch(/^\.\.\/\w+\/$/);
     }
   });
 
@@ -134,8 +138,37 @@ describe("First sounds in a page", () => {
     document.getElementById("langBtn").click();
     expect(document.documentElement.lang).toBe("fr");
     expect(document.getElementById("doorsTitle").textContent).toBe("Et ensuite");
+    expect(document.querySelector(".mtf-head .nm").textContent).not.toBe("First sounds");
+    expect(document.querySelector("#playSlot .es-transport-word").textContent).toMatch(/^Son /);
     expect(localStorage.getItem("mtilt:first-sounds:lang")).toBe('"fr"');
     document.getElementById("langBtn").click();
     expect(document.documentElement.lang).toBe("en");
+  });
+
+  it("sits in the suite's frame: one live line, the skip link first, no palette or button styles of its own", () => {
+    expect(document.querySelector(".mtf").dataset.app).toBe("first-sounds");
+    expect(document.body.firstElementChild.id).toBe("skip");
+    expect(document.querySelectorAll(".mtf-body [aria-live]:not(.es-transport *)")).toHaveLength(0);
+    const css = readFileSync(join(HERE, "..", "index.html"), "utf8").match(/<style>([\s\S]*?)<\/style>/)[1];
+    expect(css).not.toMatch(/#[0-9a-f]{3,8}\b(?=[;\s,)])/i);
+    expect(css).not.toMatch(/(^|[\s,}])(button|input|select)\s*[{,:[]/m);
+  });
+
+  it("plays and pauses from its own button, and from Space away from the sheet", async () => {
+     playBtn().click(); await flush();
+    expect(playBtn().getAttribute("aria-label")).toBe("Play");
+    document.body.dispatchEvent(new KeyboardEvent("keydown", { key: " ", code: "Space", bubbles: true })); await flush();
+    expect(playBtn().getAttribute("aria-label")).toBe("Pause");
+  });
+
+  it("plays the kept sound back with the same Play and Pause, and quiets the sheet for it", async () => {
+    await fs.keep();
+    const audio = document.querySelector("#kept audio");
+    audio.play = vi.fn(() => Promise.resolve());
+    Object.defineProperty(audio, "paused", { get: () => true });
+    document.querySelector("#kept .es-transport-btn").click(); await flush();
+    expect(audio.play).toHaveBeenCalled();
+    expect(audio.controls).toBe(false);
+    expect(playBtn().getAttribute("aria-label")).toBe("Play");
   });
 });
