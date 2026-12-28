@@ -1,68 +1,59 @@
 <!doctype html>
-<html lang="en" data-theme="light">
+<html lang="en">
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>GloriArp</title>
-<!-- suite tokens -->
+<!-- the build puts these three in the page itself (WebUI/build.mjs) -->
+<link rel="stylesheet" href="../../../packages/ui/fonts.css">
+<link rel="stylesheet" href="../../../packages/ui/tokens/tokens.css">
+<link rel="stylesheet" href="../../../packages/ui/tokens/components.css">
+<!-- from a checkout only: the page's look, without what main.ts does -->
+<script type="module">import { dressPage } from "./look.js"; dressPage();</script>
+<script type="module" src="../../../packages/ui/audit.js"></script>
+<!-- /from a checkout only -->
 <style>
-  /* Suite tokens only (packages/ui/tokens): light paper by default, warm dark on the toggle. */
-  #bandPlan { font: 12px/1.35 ui-monospace, Menlo, monospace; margin: 6px 0 0; white-space: pre-wrap; }
-  * { box-sizing: border-box; }
-  body { margin:0; padding:12px 14px; background:var(--es-bg); color:var(--es-fg);
-         font:var(--es-text-sm)/1.4 var(--es-font-sans); }
-  header { display:flex; align-items:center; justify-content:space-between; gap:10px; margin:0 0 10px; }
-  h1 { font-size:15px; margin:0; font-weight:600; letter-spacing:.02em; }
-  #modes { display:flex; gap:4px; margin-bottom:10px; }
-  #modes button { flex:1; padding:8px 0; font:inherit; font-weight:600; color:var(--es-fg);
-                  background:var(--es-bg-raised); border:1px solid var(--es-border-strong); border-radius:var(--es-radius-sm); cursor:pointer; }
-  #modes button.on { background:var(--es-accent); color:var(--es-accent-fg); border-color:var(--es-accent); }
-  section { background:var(--es-bg-raised); border:1px solid var(--es-border); border-radius:var(--es-radius-sm); padding:8px 10px; margin-bottom:8px; }
-  h2 { font-size:var(--es-text-xs); text-transform:uppercase; letter-spacing:.06em; color:var(--es-fg-muted); margin:0 0 4px; font-weight:600; }
-  .row { display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin:3px 0; }
-  label { display:inline-flex; align-items:center; gap:5px; }
-  input[type=text] { flex:1; min-width:160px; background:var(--es-bg-sunken); color:var(--es-fg); border:1px solid var(--es-border-strong);
-                     border-radius:6px; padding:4px 6px; font:inherit; }
-  select, button { font:inherit; color:var(--es-fg); background:var(--es-bg-raised); border:1px solid var(--es-border-strong); border-radius:6px; padding:3px 8px; }
-  button { cursor:pointer; }
-  button:hover:not(:disabled) { background:var(--es-bg-sunken); }
-  button:disabled, select:disabled, input:disabled { color:var(--es-fg-faint); cursor:default; }
-  input[type=checkbox], input[type=radio], input[type=range] { accent-color:var(--es-accent); }
-  :focus-visible { outline:var(--es-focus-ring); outline-offset:var(--es-focus-offset); }
-  .muted { color:var(--es-fg-muted); }
-  pre#summary { margin:4px 0 0; font:11px/1.35 var(--es-font-mono); color:var(--es-fg-muted); white-space:pre-wrap; max-height:84px; overflow:auto; }
-  #message:empty { display:none; }
-  #message { color:var(--es-accent); }
-  .big label { font-weight:600; }
-  #pads button { min-width:4.2em; padding:8px 6px; font-weight:600; }
-  #pads button.on { background:var(--es-accent); color:var(--es-accent-fg); border-color:var(--es-accent); }
-  .roll { display:block; width:100%; height:72px; background:var(--es-bg-sunken); border:1px solid var(--es-border); border-radius:4px; }
-  .roll rect.n { fill:var(--es-accent); }
-  .roll line.bar { stroke:var(--es-border); stroke-width:1; }
-  #bookList .bookEntry { border:1px solid var(--es-border); border-radius:6px; padding:6px 8px; margin:6px 0; }
-  #bookList .bookEntry p { margin:4px 0; }
+  /* Where things go. How they look is the suite's (packages/ui/tokens). */
+  .mtf-body { display:grid; gap:12px; align-content:start; width:100%; max-width:1080px; margin:0 auto; box-sizing:border-box; }
+  #modes .es-seg { width:100%; }
+  .row { display:flex; align-items:center; gap:10px 14px; flex-wrap:wrap; margin:6px 0; min-width:0; }
+  .row > .es-form-field:has(.es-slider) { flex:1 1 240px; max-width:420px; min-width:0; }
+  .row > label:not([for]) { display:inline-flex; flex-wrap:wrap; align-items:center; gap:4px 8px; min-width:0; max-width:100%; }
+  #tasteLines, #tasteGrooves { display:flex; flex-wrap:wrap; gap:6px; }
+  .row > label[for] { min-width:7.5em; }
+  label > select { max-width:100%; min-width:0; }
+  input[type=text], input:not([type]) { flex:1 1 180px; min-width:0; }
+  .muted { color:var(--es-fg-2); }
+  p.muted, p.note { margin:4px 0; }
+  .row:empty { display:none; }
+  .label { font-weight:600; }
+  pre { margin:4px 0 0; font:400 12px/1.4 var(--es-font-mono); color:var(--es-fg-2); white-space:pre-wrap; overflow-wrap:anywhere; }
+  .roll { display:flex; background:var(--es-bg-sunken); border:1px solid var(--es-border); border-radius:var(--es-radius-sm); overflow:hidden; }
+  .roll svg { flex:1; min-width:0; display:block; height:72px; }
+  .roll ol { flex:none; list-style:none; margin:0; padding:0 6px; font:400 11px/14px var(--es-font-mono); color:var(--es-fg-2); }
+  .roll:has(ol) svg { height:auto; }
+  .roll rect { fill:var(--es-fg); }
+  .roll line { stroke:var(--es-border-strong); stroke-width:1; vector-effect:non-scaling-stroke; }
+  .bookEntry { margin:8px 0; }
+  .bookEntry p { margin:4px 0; }
   #bookList button { margin:2px 4px 2px 0; }
-  #bookList .bookDefs { margin:4px 0; padding-left:18px; }
-  #offers, .offersGrid { display:grid; grid-template-columns:repeat(auto-fit, minmax(190px, 1fr)); gap:8px; margin-top:6px; }
-  .offer { border:1px solid var(--es-border); border-radius:var(--es-radius-sm); padding:6px; display:flex; flex-direction:column; gap:4px; }
-  .offer.on { border-color:var(--es-accent); }
-  .offer h3 { margin:0; font-size:var(--es-text-xs); font-weight:600; }
-  .roll rect.h { fill:var(--es-accent); }
-  .roll text { font-size:7px; fill:var(--es-fg-muted); }
-  .offer .wordPick { font-size:11px; margin-top:4px; }
-  #wordNote, #grooveWordNote { margin:2px 0 6px; font-size:12px; }
-  .offer ul, #lineAnalysis ul, #grooveView ul { margin:0; padding-left:16px; font-size:11px; color:var(--es-fg-muted); }
+  .bookDefs { margin:4px 0; padding-left:18px; }
+  #pads .es-chords:empty { display:none; }
+  #offers, .offersGrid { display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 210px), 1fr)); gap:10px; margin-top:8px; }
+  #offers:empty, .offersGrid:empty { display:none; }
+  .offer { display:flex; flex-direction:column; gap:6px; }
+  .offer.on { border-color:var(--es-fg); }
+  .offer ul, #lineAnalysis ul, #grooveView ul { margin:0; padding-left:16px; font-size:12px; color:var(--es-fg-2); }
+  details > summary { cursor:pointer; min-height:32px; align-content:center; }
+  @media (pointer: coarse) { details > summary { min-height:44px; } }
+  @media (max-width: 560px) { .row > label[for] { flex-basis:100%; } .row > .es-form-field:has(.es-slider) { max-width:none; flex-basis:100%; } }
 </style>
 </head>
 <body>
-<header>
-  <h1>GloriArp</h1>
-  <div id="cluster"></div>
-</header>
-<div id="modes" role="radiogroup" aria-label="Mode"></div>
+<div id="modes"></div>
 
-<section>
-  <div class="row big">
+<section class="es-card">
+  <div class="row">
     <label><input type="checkbox" id="listen" /> Listen</label>
     <label><input type="checkbox" id="play" /> Play</label>
     <label><input type="checkbox" id="thru" /> Pass input through</label>
@@ -74,7 +65,7 @@
   <!-- The suite's shared playback control (@enkerli/ui/transport): under a host, the host's
        clock and where the take is; in the apps, GloriArp's own clock with Play and Pause and its tempo. -->
   <div class="row" id="transport"></div>
-  <div class="row muted" id="clockNote" role="status" aria-live="polite"></div>
+  <div class="row muted" id="clockNote"></div>
   <div class="row">
     <label>Learn from channel <select id="patternCh"></select></label>
     <label>Chord channel <select id="chordCh"></select></label>
@@ -87,17 +78,8 @@
   </div>
 </section>
 
-<section>
-  <div class="row" id="source" role="radiogroup" aria-label="Take from">
-    <span class="muted">Take from</span>
-    <label title="What GloriArp learned in this mode, played over the chords"><input type="radio" name="source" value="learned" /> What it learned</label>
-    <label title="The last bars heard, played again over the chords, GloriArp's way"><input type="radio" name="source" value="replay" /> The bars just heard</label>
-    <label title="A GloriArp style from the suite library or a file, played over the chords"><input type="radio" name="source" value="style" id="sourceStyle" /> A GloriArp style</label>
-    <label title="Chord tones on a Serpe rhythm, in a loop that repeats and drifts as much as Change says, like a Turing Machine; it needs nothing learned"><input type="radio" name="source" value="loop" id="sourceLoop" /> A mutating loop</label>
-    <label title="Grooves for a whole kit from a small model trained on the Groove MIDI Dataset (CC BY 4.0), in drums mode"><input type="radio" name="source" value="beats" id="sourceBeats" /> Beats from the Groove dataset</label>
-    <label title="Lines from a small model trained on public-domain scores (composers who died by 1950, and traditional tunes), played over the chords"><input type="radio" name="source" value="scores" id="sourceScores" /> Lines from public-domain scores</label>
-    <label title="Drums, bass and keys that plan each bar together and follow a leader, on channels 10, 2 and 3, over the chords; in any mode"><input type="radio" name="source" value="band" id="sourceBand" /> The band</label>
-  </div>
+<section class="es-card">
+  <div class="row" id="source"></div>
   <div id="bandBox">
     <div class="row" role="group" aria-label="The band">
       <label title="The feel: Swing plays in triplets, the others in sixteenths">Feel <select id="bandStyle"><option value="Funk">Funk</option><option value="Swing">Swing</option><option value="Rock">Rock</option><option value="New Orleans">New Orleans</option></select></label>
@@ -155,7 +137,7 @@
       <label title="How swing spreads across the kit">Across the kit <select id="pocketKind"></select></label>
       <label title="Lighter swing as the tempo rises, wider below 120 BPM"><input type="checkbox" id="pocketTempo" /> Follows the tempo</label>
       <label title="Swing is loudness too: swung off-beats louder, the downbeats between softer, the backbeat firmer">Accents <input type="range" id="pocketAccent" min="0" max="1" step="0.05" /></label>
-      <p class="note" id="pocketNote" aria-live="polite"></p>
+      <p class="note" id="pocketNote"></p>
     </div>
     <div class="row" id="holdRow" role="group" aria-label="Hold a piece of the kit to a pattern">
       <label title="One piece of the kit plays a pattern you choose (Serpe's, or typed); the model plays the rest around it">Hold <select id="holdVoice"><option value="">nothing</option></select></label>
@@ -175,18 +157,18 @@
       </div>
       <div class="row">
         <span class="muted">This groove is</span>
-        <button type="button" id="gwNot" data-amount="-1"></button>
+        <button type="button" id="gwNot" data-amount="-1">not at all</button>
         <button type="button" id="gwBit" data-amount="0.33">a bit</button>
         <button type="button" id="gwVery" data-amount="0.67">very</button>
         <button type="button" id="gwAll" data-amount="1">all in</button>
         <span class="muted">This much works here?</span>
         <button type="button" id="gwNo">No</button>
         <button type="button" id="gwYes">Yes</button>
-        <button type="button" id="gwGreat"></button>
+        <button type="button" id="gwGreat">So much it's good</button>
       </div>
       <div class="row">
         <label title="Plays many grooves and keeps the one at this place along the word: to the left the least so, to the right all in"><input type="checkbox" id="grooveSteerOn" /> Steer</label>
-        <span class="muted">less</span> <input type="range" id="grooveSteer" min="0" max="1" step="0.05" aria-label="Along the word" /> <span class="muted">all in</span>
+        <input type="range" id="grooveSteer" min="0" max="1" step="0.05" aria-label="Along the word" />
       </div>
       <div class="row"><span class="muted">Taste:</span> <span id="tasteGrooves"></span></div>
       <p class="muted" id="grooveWordNote"></p>
@@ -229,7 +211,7 @@
         <datalist id="wordList"></datalist>
         <label title="What the word is mostly about, if you know: those measures weigh more in what it learns from your answers. Your answers still decide which way.">Mostly about <select id="wordHint"><option value="">your answers alone</option><option value="returns">leaving and not coming back</option><option value="surprise">how surprising it is to the model</option></select></label>
         <span class="muted">This line is</span>
-        <button type="button" id="wordNot" data-amount="-1"></button>
+        <button type="button" id="wordNot" data-amount="-1">not at all</button>
         <button type="button" id="wordBit" data-amount="0.33">a bit</button>
         <button type="button" id="wordVery" data-amount="0.67">very</button>
         <button type="button" id="wordAll" data-amount="1">all in</button>
@@ -238,11 +220,11 @@
         <span class="muted" id="worksLead">Does this much work here?</span>
         <button type="button" id="worksNo">No</button>
         <button type="button" id="worksYes">Yes</button>
-        <button type="button" id="worksGreat"></button>
+        <button type="button" id="worksGreat">So much it's good</button>
       </div>
       <div class="row">
         <label title="Plays many lines and keeps the one at this place along the word: to the left the least so, to the right all in"><input type="checkbox" id="wordSteerOn" /> Steer</label>
-        <span class="muted">less</span> <input type="range" id="wordSteer" min="0" max="1" step="0.05" aria-label="Along the word" /> <span class="muted">all in</span>
+        <input type="range" id="wordSteer" min="0" max="1" step="0.05" aria-label="Along the word" />
       </div>
       <div class="row"><span class="muted">Taste:</span> <span id="tasteLines"></span></div>
       <p class="muted" id="wordNote"></p>
@@ -261,7 +243,7 @@
   </div>
 </section>
 
-<section id="harmony">
+<section class="es-card" id="harmony">
   <div class="row"><label for="progression">Play over</label><input type="text" id="progression" spellcheck="false" /></div>
   <div class="row"><label title="Progressions ProgGenie kept in the suite library">From ProgGenie <select id="libProgression"><option value="">choose…</option></select></label></div>
   <div class="row"><label><input type="checkbox" id="follow" /> Follow the chord channel instead</label></div>
@@ -269,12 +251,12 @@
   <div class="row muted" id="over"></div>
 </section>
 
-<section id="tapping">
+<section class="es-card" id="tapping">
   <h2>Tap to play</h2>
   <div class="row">
     <label title="Notes on the tap channel choose one of the chords below, at once, in the take's groove"><input type="checkbox" id="tapOn" /> Tap to play</label>
     <label>Tap channel <select id="tapCh"></select></label>
-    <label title="The note for the first chord; the next seven play the others and the one after them rests">First pad <input type="number" id="tapBase" min="0" max="119" step="1" style="width:4.5em" /></label>
+    <label title="The note for the first chord; the next seven play the others and the one after them rests">First pad <input type="number" id="tapBase" min="0" max="119" step="1" /></label>
     <label title="A chord on the chord channel switches the groove at once, as a tap does; a chord not below joins them"><input type="checkbox" id="steerOn" /> Follow at once</label>
   </div>
   <div class="row">
@@ -282,7 +264,7 @@
     <input type="text" id="memory" spellcheck="false" placeholder="up to eight, like Dm7 G7 Cmaj7 A7" />
     <button type="button" id="fillMemory" title="Each chord played over, once, in order">From the chords</button>
   </div>
-  <div class="row" id="pads" role="group" aria-label="Chords to tap"></div>
+  <div id="pads"></div>
   <div class="row">
     <label for="idea">Idea</label>
     <input type="text" id="idea" spellcheck="false" placeholder="what these takes are of, like verse groove" />
@@ -291,7 +273,7 @@
   <div class="row muted" id="tapNote"></div>
 </section>
 
-<section>
+<section class="es-card">
   <h2>Take</h2>
   <div class="row">
     <label>Bars <select id="bars"><option>1</option><option>2</option><option>4</option><option>8</option><option>16</option></select></label>
@@ -303,7 +285,7 @@
     <label id="changeLabel" title="How likely each step is to change on each pass: at the left the loop repeats exactly, at the right every step is new every pass">Change <span class="muted">repeat</span> <input type="range" id="change" min="0" max="1" step="0.05" /> <span class="muted">new</span></label>
     <button type="button" id="holdPass" title="Keep the pass playing now as the loop's start; with Change at repeat it stays exactly">Hold this pass</button>
     <button type="button" id="releasePass" title="Let go of the held pass: the loop starts fresh from its seed">Let go</button>
-    <span class="muted" id="loopNote" aria-live="polite"></span>
+    <span class="muted" id="loopNote"></span>
   </div>
   <div class="row" id="shaping" role="group" aria-label="GloriArp's shaping">
     <label title="Push and pull in time, with dynamics: 0 plays on the grid">Pocket <input type="range" id="pocket" min="0" max="1" step="0.05" /></label>
@@ -327,7 +309,7 @@
   <div class="row muted" id="take"></div>
 </section>
 
-<section id="model">
+<section class="es-card" id="model">
   <h2>Model</h2>
   <div class="row">
     <label for="modelName">Model name</label>
@@ -345,7 +327,7 @@
   <div class="row muted" id="libraryDir"></div>
 </section>
 
-<section>
+<section class="es-card">
   <h2>Files</h2>
   <div class="row">
     <button type="button" id="open">Open .mid, model or style…</button>
@@ -356,7 +338,6 @@
   </div>
   <p class="muted">Save and Keep put things in the suite library, where the rest of the suite finds them. Export also writes a file where you choose.</p>
   <pre id="summary"></pre>
-  <div class="row" id="message" role="status" aria-live="polite"></div>
 </section>
 </body>
 </html>

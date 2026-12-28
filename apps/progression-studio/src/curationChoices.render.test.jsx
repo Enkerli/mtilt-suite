@@ -20,8 +20,8 @@ describe("ProgGenie: likes and cuts become choices to keep", () => {
     await act(async () => { root.render(<App />); });
     expect(keepButton().disabled).toBe(true);
     await click(byText("New take")); // a progression to rate
-    await click(byText("👍 More like this"));
-    await click(byText("👎 Bit meh"));
+    await click(byText("More like this"));
+    await click(byText("Less like this"));
     expect(keepButton().textContent).toBe("Save these choices (2)");
     expect(JSON.parse(localStorage.getItem("proggenie.pending-choices.v1"))).toHaveLength(2);
     await click(keepButton());

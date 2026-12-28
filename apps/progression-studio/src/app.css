@@ -1,0 +1,55 @@
+/* ProgGenie: its layout. Every colour, size and font is a token (packages/ui/DESIGN.md). */
+.pg-app { max-width: 1160px; margin: 0 auto; padding: var(--es-space-3) var(--es-space-4) var(--es-space-6, 2rem); box-sizing: border-box; display: grid; gap: var(--es-space-3); grid-template-columns: minmax(0, 1fr); font-size: 0.875rem; }
+.pg-app p { margin: 0; }
+.pg-app code { font-family: var(--es-font-mono); }
+.pg-small { color: var(--es-fg-2); font-size: var(--es-text-sm); }
+.pg-error { color: var(--es-danger); font-size: var(--es-text-sm); padding-top: var(--es-space-2); }
+.pg-end { margin-left: auto; }
+span.pg-end { display: flex; flex-wrap: wrap; gap: 8px; }
+.pg-title input { min-width: 14rem; }
+.pg-actions { padding-top: var(--es-space-3); }
+/* What opens under the title: the paste box, the library */
+.pg-drawer { margin-top: var(--es-space-3); padding-top: var(--es-space-3); border-top: 1px solid var(--es-border-soft); display: grid; gap: var(--es-space-2); }
+.pg-paste { display: grid; gap: var(--es-space-1); font-size: 0.875rem; }
+.pg-paste textarea { width: 100%; box-sizing: border-box; font-family: var(--es-font-mono); }
+.pg-library { height: min(56vh, 480px); border: 1px solid var(--es-border); border-radius: var(--es-radius-md); overflow: hidden; background: var(--es-bg); }
+/* The settings, in named groups */
+.pg-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr)); gap: var(--es-space-3); margin-bottom: var(--es-space-3); }
+.pg-group { margin: 0; min-width: 0; padding: var(--es-space-2) var(--es-space-3) var(--es-space-3); border: 1px solid var(--es-border-soft); border-radius: var(--es-radius-md); }
+.pg-group legend { padding: 0 var(--es-space-1); font-weight: 600; }
+.pg-group > .es-row { gap: 12px 16px; }
+.pg-strip { min-width: 0; max-width: 100%; }
+.pg-slider { flex: 1 1 15rem; min-width: 0; max-width: 24rem; }
+.pg-tools { gap: 10px 16px; margin-bottom: var(--es-space-2); }
+/* The chord that sounds, and the next */
+.pg-now { display: flex; flex-wrap: wrap; align-items: center; gap: var(--es-space-3) var(--es-space-4); }
+.pg-now-chord { display: grid; min-width: 7rem; }
+.pg-now-chord strong { font: 700 1.75rem/1.15 var(--es-font-mono); }
+.pg-next { margin-left: auto; text-align: right; }
+.pg-next strong { font-size: 1.25rem; color: var(--es-fg-2); }
+.pg-now-scale { display: grid; gap: var(--es-space-2); max-width: 18rem; }
+/* Moves from chord to chord */
+.pg-stats, .pg-moves { list-style: none; margin: var(--es-space-3) 0 0; padding: 0; display: grid; gap: 6px; }
+.pg-moves { grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr)); gap: 6px var(--es-space-4); margin-bottom: var(--es-space-3); }
+.pg-moves li { display: flex; align-items: center; gap: var(--es-space-2); min-width: 0; }
+.pg-moves li > .es-num:first-child { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.pg-stats li { display: grid; grid-template-columns: 6rem minmax(2rem, 1fr) 3.5rem 3.5rem auto; gap: var(--es-space-2); align-items: center; }
+.pg-stats .es-bar > div { background: var(--es-fg-2); }
+.pg-stats li > .es-badge { grid-column: 4; justify-self: start; }
+.pg-stats li > .pg-rate { grid-column: 5; }
+.pg-stats li > .pg-small { text-align: right; }
+.pg-rate { display: flex; gap: 6px; }
+.pg-profile { display: grid; gap: var(--es-space-2); grid-template-columns: minmax(0, 1fr); }
+.pg-profile > .es-btn { justify-self: start; }
+.pg-profile h3 { padding-top: var(--es-space-2); }
+.pg-tap { display: grid; gap: var(--es-space-3); grid-template-columns: minmax(0, 1fr); }
+.pg-rest { min-width: 7rem; min-height: 56px; touch-action: manipulation; }
+@media (max-width: 640px) {
+  .pg-app { padding-inline: 12px; }
+  .pg-end { margin-left: 0; }
+  .pg-title, .pg-title input { width: 100%; }
+  .pg-stats li { grid-template-columns: 5rem minmax(1rem, 1fr) 3rem auto; }
+  .pg-stats li > .es-badge { grid-column: 1; grid-row: 2; }
+  .pg-stats li > .pg-rate { grid-column: 4; }
+  .pg-next { margin-left: 0; text-align: left; }
+}

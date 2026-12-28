@@ -25,50 +25,59 @@ same on the site, in the plugin and in the apps. It is a *study* piece, with a v
 - **The status row** says only what the page can observe. On the site: *Input · Web MIDI (the port) or
   Computer keys*, *Output · This browser*, *Clock · Own tempo · 84 BPM*. In the plugin and the apps:
   *Input · Host MIDI* (and *notes seen* once some come), *Output · Local preview · this window, not the
-  host*, *Clock · Own tempo, not the host's*. Before Start the plugin also says it plainly, beside Start:
+  host*, *Clock · Own tempo, not the host's*. Before play the plugin also says it plainly, under the transport:
   *Local preview · own tempo*. The sound is the page's own, not the host track's (see What isn't done).
-- **Two big choices first**: *Play along* or *Trade phrases*. What belongs to the other way is out of
-  sight: the trading controls (phrase length, *I'll start*, *Keep trading*, *Reply with*, *Echo* to
-  *Wander*) only when trading; *Hear the line as I play* and *Let the line follow my changes* only when
-  playing along. They sit in their own section, *Trading settings* or *Play-along settings*, open to begin
-  with.
-- **Settings in collapsible sections** (since 27 December 2026): every group of settings is a section that
-  opens and closes from its heading (a `<details>` and its `<summary>`: Enter or Space from the keyboard),
-  never tabs and never always open: the way of playing's settings, *Guides*, *Also show the line*, *Teach
-  this feel*, *Pass it round the band*, and *Timing, sound and turns*. Each stays open or closed as the
-  musicker left it, with the other settings.
+- **The page is five cards** (the suite's design language, since 27 December 2026): the turn, the line, your
+  part, what was heard from you, and the settings.
+- **The turn** holds the choice *Play along* or *Trade phrases*, the turn clock, the suite's three-way
+  transport, the tempo, *Count in* and *Beat click*. What belongs to the other way of playing is out of sight.
+- **The transport plays and pauses in three directions** (reverse, ping-pong, forward), like every other
+  piece's. Press the lit direction to pause; Space does the same outside a field or a ribbon. *Reverse* plays
+  the line turned around, its last note first; *ping-pong* plays one round as written and one turned around.
+  What you play is compared with the line as it played, a note added from a turned round lands where it
+  belongs in the line as written, and turned rounds give no hints and change nothing by themselves. While
+  trading, the call is turned around and your turn runs forward.
+- **Your part** is four ribbons that follow the chords as they pass: *Guides* (the third and the seventh),
+  *Chord*, *Scale* and *Next* (the chord to come), each with its own stability. What you play there is heard
+  and kept like notes from an instrument. A drum part has no ribbons: play it from pads or the keyboard.
+- **Settings in collapsible sections**: *The line and the chords*, *Guides* (hints and the feel), *Turns and
+  announcements* (the way of playing's settings, the voice, sound and timing) and *Pass it round the band*.
+  Each is a `<details>` that opens from its heading, all closed to begin with, and each stays as the musicker
+  left it, with the other settings.
 - **Start from** holds the starters, *Open a MIDI file…*, *Choose one of your takes…* (in the plugin and
   the apps) and *Write a call*, together. An imported take is moved through with **From bar** (since 27
   December 2026), a number field: type any bar of the take (bounded by its bar count, *of 12*) and the line
   is up to four bars from there (*bars 6–9 make the line*; fewer near the end, so no empty bars). It takes
   effect on Enter or on leaving the field, not at each digit. *‹ Earlier bars* and *Later bars ›* step four
-  bars and change the same field; *Hear these bars* plays them, and the roll shows them before Start. A line
+  bars and change the same field; *Hear these bars* plays them, and the roll shows them before play. A line
   received from another piece offers *Choose other bars*, which goes to the field.
-- **The turn, always in view**: beside Start (44 px), a sticky bar under the frame's head says what is
+- **The turn, always in view**: in the middle of the turn clock, over the transport, it says what is
   happening in words: *Count in · 3*, *Listen · 2 bars left*, *Your turn · bar 1 of 2*, *Reply · 1 bar
-  left*, *Play along · bar 2 of 4*, then *Stopped*. A dot pulses on each beat, ringed on the bar's first
+  left*, *Play along · bar 2 of 4*, then *Paused*. The ring is one part per bar, and a hand moves round
+  it. A dot pulses on each beat, ringed on the bar's first
   (it changes without motion when the system asks for reduced motion).
 - **Turns said aloud** (since 27 December 2026): the computer's voice says *Count in*, *Listen*, *Your
-  turn*, *Reply*, *Play along* and *Stopped*, once per phase, never each bar, over the music. It is on by
-  default, from the switch *Say each turn aloud* beside Start. *Announce each turn to a screen reader* (under
-  *Timing, sound and turns*) sends the same words, with the bar, to a screen reader; both are switches, and
+  turn*, *Reply*, *Play along* and *Paused*, once per phase, never each bar, over the music. It is on by
+  default, from *Say each turn aloud* under *Turns and announcements*. *Announce each turn to a screen reader* (in
+  the same section) sends the same words, with the bar, to a screen reader; both are toggles, and
   the note under them says what each does. Where the window has no voice (a plugin window without speech, a
   browser without `speechSynthesis`, or a voice that fails), a turn meant to be said aloud goes to the screen
   reader instead, and the note says so. A musicker who turns the voice off keeps it off; settings kept before
   then, where off was only the default, turn it on.
-- **The computer keyboard is offered before Start** while no instrument has sent a note: *Play with the
+- **The computer keyboard is offered before you play** while no instrument has sent a note: *Play with the
   computer keyboard* turns it on and shows the keys (A to K, W E T Y U for the black keys, Z and X for the
   octave, Shift to accent).
-- **My additions**, in both ways of playing: after each time round (along), or after each of your turns
+- **Heard from you**, in both ways of playing: after each time round (along), or after each of your turns
   when trading phrases (since 27 December 2026), each note of your own is listed by pitch, bar and beat
-  (*D5 · beat 4 of bar 1*) with *Listen* and *Add to line*. Trading, a note of your own is one that isn't in
+  (*D5 · beat 4 of bar 1*) with *Listen*, *Keep* (the note
+  goes to your library as MIDI; on the site it downloads) and *Add to line*. Trading, a note of your own is one that isn't in
   the line's phrase (the line, not the call just heard, which may be a reply), and adding it changes the line
   while the trading goes on. The arrow keys move between rows, and the row in focus is ringed on the roll.
   *Add them all to the line*, *Undo the last change to the line* and *Back to the starting line* sit with the
   list. Tapping a ◆ on the roll still adds it, and the list follows. *Use my take* and *Trade from the reply*
   make a new line, so the list starts afresh.
 - **Received from another piece**: a MIDI line handed on with *Continue with…* (from Trace, for example)
-  opens as the line, with *From Trace: sax line · 4 bars at 120 BPM* above the panel and *Start* and
+  opens as the line, with *From Trace: sax line · 4 bars at 120 BPM* above the panel and *Play* and
   *Choose other bars*. Anything else (a Fieldwork study, a Menagerie sound) is named, with the piece that
   reads it, and changes nothing.
 - Messages (what was kept, what changed in the line) appear in the frame's foot, once.
@@ -87,7 +96,7 @@ musicker and the model.
 So:
 
 - **Nothing is scored.** No points, streaks, percentages or red notes. A note of one's own is marked
-  with a ◆ in a neutral colour and listed under *My additions*, where each can be heard and added to the
+  with a ◆ in a neutral colour and listed under *Heard from you*, where each can be heard and added to the
   line by itself, from the keyboard (or with a tap on the roll). A note of the line left unplayed is "open": there whenever it's wanted.
 - **One quiet hint at most**, and only for something that keeps happening: the same note arriving early
   (or late), the same way, in two of the last three passes. Leaning both ways is feel, and says nothing.
@@ -228,7 +237,7 @@ the line*):
 | | |
 |---|---|
 | `docs/excerpts/practice.mjs` | the pure part: chords and scales, charts, calls, guides, marks, hearings, the hint, the line following, the reply, the taught feel, the MIDI file |
-| `docs/excerpts/practice-panel.mjs` | the panel: the two choices, Start from, the turn beside Start, my additions, clock, sound, grid, input |
+| `docs/excerpts/practice-panel.mjs` | the panel: the two choices, the turn clock and transport, the ribbons, Start from, heard from you, clock, sound, grid, input |
 | `apps/practice/` | the page around the panel, the same in a browser (`app.js`) and in the plugin: the plugin frame, its status row and Continue with…, a MIDI file or a take to start from, a line received from another piece; `build.mjs` makes it one file |
 | `plugins/practice-dpf/` | the plugin and the apps ([its README](../plugins/practice-dpf/README.md)): `core/PracticeCore.hpp` (the session, the library, the takes folders), `core/HeardNotes.hpp` (notes and breath in) |
 | `plugins/practice-dpf/page/main.mjs` | the shell for the page: your takes, the dialogs, the models, the band, keeping a practice as a take |
@@ -260,7 +269,7 @@ the line*):
   practice; a new project starts from this computer's last practice.
 - Not yet tried in a browser or a host since the frame and the turn indicator (27 December 2026): only in
   tests (vitest with jsdom) and a headless load of both built pages. The same goes for the spoken turns,
-  the From bar field, My additions while trading and the collapsible sections (also 27 December).
+  the From bar field, the list of your own notes while trading and the collapsible sections (also 27 December).
 - **Whether each plugin window has a voice is unchecked**: the tests use a pretend `speechSynthesis`. A
   window without one (a web view built without speech, or with no voices installed) falls back to the screen
   reader, as described above, but which of the Mac, iPad, Windows and Linux web views speak is not known.

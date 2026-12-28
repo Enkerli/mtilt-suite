@@ -1,8 +1,9 @@
 // @vitest-environment happy-dom
 import { readFileSync } from "node:fs";
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 import { DEGREES, readRole } from "@enkerli/arrange";
 import * as L from "./lesson.js";
+import { makePlayer } from "./sound.js";
 import { readRoleText, roleInHash } from "../arranger/src/roles.js";
 
 const kindsOf = (part) => readRole({ ...L.FIRST_ROLE, [part]: { kind: "?" } }).errors[0].message.replace("one of ", "").split(", ").sort();
@@ -53,6 +54,26 @@ describe("the text", () => {
   });
 });
 
+describe("the role as code", () => {
+  it("every shipped role and the first role, in every target, with this tune's notes when it needs them", () => {
+    for (const role of [L.FIRST_ROLE, ...L.SHIPPED]) {
+      for (const t of L.CODE_TARGETS) {
+        const c = L.codeFor(role, t.id);
+        expect(c.text, `${role.id} ${t.id}`).not.toMatch(/undefined|NaN|\[object/);
+        expect(c.form).toBe(L.canRule(role).ok ? "rule" : "notes");
+        if (c.form === "notes") expect(c.text).toContain("the tune in Write a role");
+      }
+    }
+    expect(L.codeFile(L.FIRST_ROLE, "pd")).toBe("my-bass.pd");
+  });
+  it("takes a role handed over in the address, and nothing else", () => {
+    const funky = L.SHIPPED.find((r) => r.id === "funky");
+    expect(L.roleFromHash(`#role=${encodeURIComponent(JSON.stringify(funky))}`)).toEqual(funky);
+    expect(L.roleFromHash("#role=%7B")).toBe(null);
+    expect(L.roleFromHash("#other")).toBe(null);
+  });
+});
+
 describe("why this note", () => {
   it("a turn, a landing and an approach", () => {
     const fifth = { ...L.FIRST_ROLE, rhythm: { kind: "beats", every: 1 }, duration: { kind: "untilNext" }, pitch: { kind: "degrees", cycle: ["R", "5"] } };
@@ -68,7 +89,7 @@ describe("the page", () => {
   const fire = (e, type) => e.dispatchEvent(new Event(type, { bubbles: true }));
   beforeAll(async () => {
     const html = readFileSync(`${import.meta.dirname}/index.html`, "utf8");
-    document.body.innerHTML = html.slice(html.indexOf("<body>") + 6, html.indexOf("<script type=\"module\""));
+    document.body.innerHTML = html.slice(html.indexOf("<body>") + 6, html.lastIndexOf("<script type=\"module\""));
     localStorage.clear();
     await import("./app.js");
   });
@@ -100,11 +121,64 @@ describe("the page", () => {
     $("rollbox").dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
     expect($("why").textContent).toMatch(/bar 1, beat 1.*lands on the root of C/);
   });
+  it("takes the role to code, and says why a listening role shows its notes", () => {
+    $("code-target").value = "sonic-pi"; fire($("code-target"), "change");
+    const kind = document.querySelector('[data-kind="pitch"]');
+    kind.value = "degrees"; fire(kind, "change");
+    expect($("code").value).toMatch(/live_loop :role do/);
+    expect(document.querySelector('#code-form [value="rule"]').disabled).toBe(false);
+    kind.value = "walk"; fire(kind, "change");
+    expect(document.querySelector('#code-form [value="rule"]').disabled).toBe(true);
+    expect($("code-why").textContent).toMatch(/next chord/);
+    expect($("code").value).toMatch(/notes = \[/);
+    $("code-target").value = "pd"; fire($("code-target"), "change");
+    expect($("code").value).toMatch(/^#N canvas/);
+  });
   it("goes through the steps", () => {
     for (let i = 1; i < L.STEPS.length; i++) {
-      document.querySelector("#step .primary").click();
+      document.querySelector("#step .es-primary").click();
       expect($("step-title").textContent).toBe(L.STEPS[i].title);
     }
     expect($("yours").classList.contains("lit")).toBe(true);
+  });
+  it("ranges are the suite's sliders, short choices strips, and each still writes the text", () => {
+    const kind = document.querySelector('[data-kind="rhythm"]');
+    kind.value = "pattern"; fire(kind, "change");
+    const range = document.querySelector('[data-field="rhythm.phase"]'), beats = document.querySelector('[data-field="rhythm.cycleBeats"]');
+    const slider = range.closest(".es-slider, .es-form-field, .words-field").querySelector("[role=slider]");
+    slider.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true, cancelable: true }));
+    expect($("text").value).toContain('"phase": 1');
+    beats.closest(".words-field").querySelectorAll("input[type=radio]")[1].click();
+    expect($("text").value).toContain('"cycleBeats": 2');
+  });
+  it("sits in the suite's frame: the role's name in the head, the foot the one live line, no button styles of its own", () => {
+    expect(document.querySelector(".mtf").dataset.app).toBe("write-a-role");
+    expect(document.querySelector(".mtf-cur-label").textContent).toBe(JSON.parse($("text").value).name);
+    expect(document.querySelectorAll(".mtf-body :is([aria-live], [role=status])")).toHaveLength(0);
+    expect(document.querySelector(".mtf-msg").textContent).toMatch(/^The bass/);
+    const css = readFileSync(`${import.meta.dirname}/index.html`, "utf8").match(/<style>([\s\S]*?)<\/style>/)[1];
+    expect(css).not.toMatch(/#[0-9a-f]{3,8}\b(?=[;\s,)])/i);
+    expect(css).not.toMatch(/(^|[\s,}])(button|input|select|textarea)\s*[{,:[]/m);
+  });
+});
+
+describe("the sound", () => {
+  it("a pause holds the tune's place, and rewind starts it over", async () => {
+    vi.useFakeTimers();
+    const param = () => ({ value: 0, setValueAtTime() {}, linearRampToValueAtTime() {}, setTargetAtTime() {} });
+    const node = () => ({ connect: (n) => n, disconnect() {}, start() {}, stop() {}, frequency: param(), gain: param() });
+    const ac = { currentTime: 0, resume: async () => {}, createGain: node, createOscillator: node, createBiquadFilter: node, destination: {} };
+    vi.stubGlobal("AudioContext", function () { return ac; });
+    const p = makePlayer({ beat: 480, end: 1920, bpm: 60, notes: () => [] });
+    expect(p.tick()).toBe(null);
+    await p.start();
+    ac.currentTime = 2.08; p.pause();
+    expect(p.tick()).toBeCloseTo(960);
+    ac.currentTime = 9; await p.start();
+    ac.currentTime = 10.08;
+    expect(p.tick()).toBeCloseTo(1440);
+    p.rewind();
+    expect(p.tick()).toBeLessThan(1);
+    p.pause(); vi.unstubAllGlobals(); vi.useRealTimers();
   });
 });

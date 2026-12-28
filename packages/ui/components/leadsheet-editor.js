@@ -65,6 +65,7 @@ function parseChordToken(text, key) {
  * @param {string} [opts.text] bar notation to parse with `key`
  * @param {object} [opts.key] { tonic, mode } (default C major)
  * @param {boolean} [opts.showKey] render the key toolbar for a single section (default true)
+ * @param {boolean} [opts.degrees] with display "absolute", show each chord's degree under its name (default true)
  * @param {boolean} [opts.editable] (default true)
  * @param {(prog:object)=>void} [opts.onChange]
  * @param {(ctx:{before:object|null,atEnd:boolean,key:object})=>Array<{label:string,symbol:string,notes?:number[],movement?:number,kind?:string}>} [opts.suggest]
@@ -98,6 +99,8 @@ export function createLeadsheetEditor(el, opts = {}) {
     /** Which reading leads in each chip: "functional" (degrees) | "absolute"
      *  (chord names). A global toggle, per the critique's functional/absolute call. */
     display: opts.display ?? "functional",
+    /** False: names only, for a page that doesn't know the key the degrees would be read in. */
+    degrees: opts.degrees !== false,
     /** Implied modulations (design B, subtle): flat-index chord spans that
      *  re-spell in a local key — { start, end, key } inclusive. Lighter than a
      *  section: a quiet per-chord key tag, can start mid-bar, no divider. */
@@ -598,7 +601,7 @@ export function createLeadsheetEditor(el, opts = {}) {
     let primary, secondary;
     if (state.display === "absolute") {
       primary = nameText || degreeText;
-      secondary = nameText ? degreeText : "";
+      secondary = nameText && state.degrees ? degreeText : "";
     } else {
       primary = degreeText || nameText;
       secondary = degreeText ? nameText : "";

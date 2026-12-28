@@ -342,3 +342,10 @@ once rather than one plugin. PitchFold's `voiceMode`/`monoSelect` params
 remain exactly the theater this audit found; nothing here changes that
 finding, it routes around it. Full writeup: `docs/DESIGN_AGENT_ANSWERS.md`
 §4's implementation notes.
+
+## The page since this audit (December 2026)
+
+The page was rebuilt on the suite's shared parts, and three things above changed with it. A pad can hold any
+set, made with the same ring, grid and menus as the main one. The Time tab in a browser says that timing is the
+plugin's, instead of showing sliders that move nothing. The plugin's swing and "One voice" (Mono Merge) are
+still not played by the engine; the page says so beside each.

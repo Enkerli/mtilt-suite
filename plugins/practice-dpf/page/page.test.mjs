@@ -39,12 +39,12 @@ beforeAll(async () => {
 describe("Practice's page in the plugin", () => {
   it("asks for the session before it shows the panel", () => {
     expect(wire().map((m) => m.id)).toEqual(["practiceHello"]);
-    expect($("pr-start")).toBe(null);
+    expect($("pr-transport")).toBe(null);
   });
 
   it("opens on what the project kept, and keeps a change with the project", async () => {
     window.__ENKERLI__.receive("practiceSession", { store: { "tp-practice": JSON.stringify({ bpm: 97, mode: "exchange" }) } });
-    await until(() => $("pr-start"));
+    await until(() => $("pr-transport"));
     expect($("pr-bpm").value).toBe("97");
     expect($("pr-exchange").checked).toBe(true);
     $("pr-bpm").value = "101"; $("pr-bpm").dispatchEvent(new Event("input")); $("pr-bpm").dispatchEvent(new Event("change"));

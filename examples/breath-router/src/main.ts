@@ -32,6 +32,17 @@ import {
   PLUGIN_MAX_DEST, PLUGIN_MAX_DROP, clockMapper, fromPlugin, inPlugin, saveInPlugin, toPlugin, type PluginTick,
 } from "./plugin.ts";
 
+import { mountPluginFrame } from "../../../packages/ui/components/plugin-frame.js";
+import { createSlider, type SliderHandle } from "../../../packages/ui/components/slider.js";
+import { createSegmented } from "../../../packages/ui/components/segmented.js";
+import { stripField, toggleField } from "../../../packages/ui/components/form-fields.js";
+import { toast } from "../../../packages/ui/components/toast.js";
+import { onPrefsChange } from "../../../packages/ui/prefs.js";
+
+// The suite's frame: the page is Flue in the plugin and Breath Router in a browser. Its status row says where the
+// breath comes from and goes to; its foot says what just happened, the page's one live line.
+const frame = mountPluginFrame({ app: "flue", shell: inPlugin, ...(inPlugin ? {} : { name: "Breath Router" }) });
+
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
 // ─── Config (persisted per viewer; in the plugin, the plugin's state) ────
@@ -80,6 +91,7 @@ async function enableMidi() {
   fill();
   access.onstatechange = fill;
   ($("enable") as HTMLButtonElement).disabled = true;
+  showRoute();
   status("Choose the controller as input and a virtual port (IAC Driver, loopMIDI) as output.");
 }
 
@@ -87,9 +99,19 @@ function chooseIn() {
   if (inPort) inPort.onmidimessage = null;
   inPort = access?.inputs.get(($("in-port") as HTMLSelectElement).value) ?? null;
   if (inPort) inPort.onmidimessage = (e) => { if (e.data) onInput(e.timeStamp, Array.from(e.data)); };
+  showRoute();
 }
 function chooseOut() {
   outPort = access?.outputs.get(($("out-port") as HTMLSelectElement).value) ?? null;
+  showRoute();
+}
+/** The status row: where the breath comes from, and where it goes. */
+function showRoute() {
+  if (inPlugin) { frame.setStatus({ input: "The host's MIDI", output: "The instrument on this track" }); return; }
+  frame.setStatus({
+    input: [demo.on && "Demo", inPort?.name].filter(Boolean).join(" and ") || "None",
+    output: outPort?.name ?? "None",
+  });
 }
 
 // Frames go out up to a frame ahead, with timestamps; a message passed straight through must never overtake one
@@ -355,12 +377,11 @@ const WINDOW = 3000;
 // (custom properties can hold var() or color-mix(), which canvas can't parse).
 const swatch = document.createElement("span");
 swatch.hidden = true;
-document.body.append(swatch);
+document.querySelector(".br")!.append(swatch);
 function css(name: string) { swatch.style.color = `var(${name})`; return getComputedStyle(swatch).color; }
 
 function drawScope() {
-  const c = $("scope") as HTMLCanvasElement, g = c.getContext("2d")!;
-  const W = c.width, H = c.height, now = performance.now(), t0 = now - WINDOW;
+  const { g, W, H } = sheet("scope"), now = performance.now(), t0 = now - WINDOW;
   for (const tr of [rawTrace, outTrace]) while (tr.length && tr[0]![0] < t0 - 500) tr.shift();
   while (gateEvents.length > 1 && gateEvents[1]![0] < t0) gateEvents.shift();
   g.clearRect(0, 0, W, H);
@@ -391,11 +412,22 @@ function drawScope() {
   requestAnimationFrame(drawScope);
 }
 
+/** A canvas ready to draw on in CSS pixels, as sharp as the screen allows: its lines and letters keep their size
+ *  whatever the width of the page. */
+function sheet(id: string): { g: CanvasRenderingContext2D; W: number; H: number } {
+  const c = $<HTMLCanvasElement>(id), g = c.getContext("2d")!, dpr = window.devicePixelRatio || 1;
+  const W = c.clientWidth || 600, H = c.clientHeight || 160;
+  const w = Math.round(W * dpr), h = Math.round(H * dpr);
+  if (c.width !== w) c.width = w;
+  if (c.height !== h) c.height = h;
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  return { g, W, H };
+}
+
 function drawCurve() {
-  const c = $("curve") as HTMLCanvasElement, g = c.getContext("2d")!;
-  const W = c.width, H = c.height;
+  const { g, W, H } = sheet("curve");
   g.clearRect(0, 0, W, H);
-  g.strokeStyle = css("--grid"); g.lineWidth = 1;
+  g.strokeStyle = css("--grid"); g.lineWidth = 2;
   g.beginPath(); g.moveTo(4, H - 4); g.lineTo(W - 4, 4); g.stroke(); // linear reference
   g.strokeStyle = css("--es-accent"); g.lineWidth = 2.5; g.beginPath();
   for (let i = 0; i <= 100; i++) {
@@ -421,16 +453,19 @@ function renderFlubs() {
     : "No notes yet.";
   $("flub-list").innerHTML = s.flubs.slice(-6).reverse().map((f) =>
     `<li>${noteName(f.prev)} → <strong>${noteName(f.note)}</strong> (${Math.round(f.lenMs)} ms) → ${noteName(f.next)}</li>`).join("");
-  const c = $("flub-hist") as HTMLCanvasElement, g = c.getContext("2d")!;
-  const W = c.width, H = c.height, n = s.histogram.length, max = Math.max(1, ...s.histogram.map((h) => h.count));
+  const { g, W, H } = sheet("flub-hist"), n = s.histogram.length, max = Math.max(1, ...s.histogram.map((h) => h.count));
   g.clearRect(0, 0, W, H);
-  g.font = `${Math.round(H / 8)}px ${getComputedStyle(document.body).fontFamily}`;
+  g.font = `11px ${css("--es-font-mono") || "monospace"}`;
+  g.textAlign = "center";
   s.histogram.forEach((h, i) => {
     const bw = W / n, x = i * bw, bh = ((H - 28) * h.count) / max;
-    g.fillStyle = h.upTo <= cfg.flubMs ? css("--es-danger") : css("--es-accent");
-    g.fillRect(x + 3, H - 18 - bh, bw - 6, bh);
+    // A flub's bar is hollow as well as red: the difference is not in the colour alone.
+    if (h.upTo <= cfg.flubMs) {
+      g.strokeStyle = css("--es-danger"); g.lineWidth = 2;
+      if (bh > 0) g.strokeRect(x + 4, H - 17 - bh, bw - 8, Math.max(0, bh - 2));
+    } else { g.fillStyle = css("--es-fg-2"); g.fillRect(x + 3, H - 18 - bh, bw - 6, bh); }
     g.fillStyle = css("--es-fg-muted");
-    g.fillText(h.upTo === Infinity ? "more" : `<${h.upTo}`, x + 4, H - 4);
+    g.fillText(h.upTo === Infinity ? "more" : (n * 30 > W ? "" : "<") + h.upTo, x + bw / 2, H - 5);
   });
 }
 
@@ -465,11 +500,11 @@ function renderCaptures() {
     const row = document.createElement("div");
     row.className = "capture";
     const file = p.name.replace(/[^a-z0-9]+/gi, "-");
-    row.innerHTML = `<canvas width="240" height="48" aria-label="Shape of ${p.name}"></canvas>
+    row.innerHTML = `<canvas class="es-well" width="240" height="48" aria-label="Shape of ${p.name}"></canvas>
       <span class="cap-name">${p.name} · ${(p.durationMs / 1000).toFixed(2)} s · ${p.notes.length} notes</span>
-      <button type="button" class="btn" data-f="json">JSON</button>
-      <button type="button" class="btn" data-f="csv">CSV</button>
-      <button type="button" class="btn" data-f="mid">MIDI</button>`;
+      <button type="button" class="es-btn es-small" data-f="json">JSON</button>
+      <button type="button" class="es-btn es-small" data-f="csv">CSV</button>
+      <button type="button" class="es-btn es-small" data-f="mid">MIDI</button>`;
     const g = row.querySelector("canvas")!.getContext("2d")!;
     g.strokeStyle = css("--es-accent"); g.lineWidth = 2; g.beginPath();
     p.curve256.forEach((v, k) => { const x = (k / 255) * 240, y = 46 - v * 44; k ? g.lineTo(x, y) : g.moveTo(x, y); });
@@ -483,62 +518,72 @@ function renderCaptures() {
 
 // ─── Form ───────────────────────────────────────────────────────────────
 
-const SLIDERS: Array<[keyof RouterConfig, string, number, number, number, (v: number) => string]> = [
-  ["deadzone", "Deadzone", 0, 0.2, 0.005, (v) => `${Math.round(v * 127)} of 127`],
-  ["curve", "Curve", 0.5, 3, 0.05, (v) => (v === 1 ? "linear" : v > 1 ? `${v.toFixed(2)} (quieter low/mid)` : `${v.toFixed(2)} (louder low/mid)`)],
+type Row = [keyof RouterConfig, string, number, number, number, (v: number) => string, [string, string]?];
+const SLIDERS: Row[] = [
+  ["deadzone", "Deadzone", 0, 0.2, 0.005, (v) => `${Math.round(v * 127)}/127`],
+  ["curve", "Curve", 0.5, 3, 0.05, (v) => (v === 1 ? "linear" : v.toFixed(2)), ["low breath louder", "quieter"]],
   ["ceiling", "Ceiling", 0.3, 1, 0.01, (v) => `${Math.round(v * 100)}%`],
   ["attackMs", "Attack", 0, 30, 0.5, (v) => `${v} ms`],
   ["releaseMs", "Release", 0, 80, 1, (v) => `${v} ms`],
   ["dropoutMs", "Glitch window", 0, 30, 1, (v) => (v ? `${v} ms` : "off")],
-  ["frameMs", "Frame", 1, 10, 0.5, (v) => `${v} ms (${Math.round(1000 / v)} /s)`],
+  ["frameMs", "Time between messages", 1, 10, 0.5, (v) => `${v} ms`],
 ];
 
 /** Under a semitone in cents, above it in semitones. */
 function cents(v: number) { return v === 0 ? "none" : v < 1 ? `${Math.round(v * 100)} cents` : `${Math.round(v * 100) / 100} st`; }
 
-const BEND_SLIDERS: typeof SLIDERS = [
+const BEND_SLIDERS: Row[] = [
   ["bendZero", "Rest point", -1, 1, 0.005, (v) => v.toFixed(3)],
-  ["bendDeadzone", "Deadzone", 0, 0.5, 0.005, (v) => `${Math.round(v * 100)}% of travel`],
+  ["bendDeadzone", "Deadzone", 0, 0.5, 0.005, (v) => `${Math.round(v * 100)}%`],
   ["bendInUp", "Travel above rest", 0.02, 2, 0.01, (v) => v.toFixed(2)],
   ["bendInDown", "Travel below rest", 0.02, 2, 0.01, (v) => v.toFixed(2)],
   ["bendUpSemis", "Up", 0, 4, 0.01, cents],
   ["bendDownSemis", "Down", 0, 4, 0.01, cents],
-  ["bendCurve", "Curve", 0.5, 3, 0.05, (v) => (v === 1 ? "linear" : v > 1 ? `${v} (fine near rest)` : `${v} (quick off rest)`)],
+  ["bendCurve", "Curve", 0.5, 3, 0.05, (v) => (v === 1 ? "linear" : v.toFixed(2)), ["quick off rest", "fine near rest"]],
   ["bendRangeSemis", "Synth's bend range", 1, 48, 1, (v) => `${v} st`],
   ["bendSmoothMs", "Smoothing", 0, 30, 1, (v) => (v ? `${v} ms` : "off")],
 ];
 
-const NOTE_SLIDERS: typeof SLIDERS = [
+const NOTE_SLIDERS: Row[] = [
   ["keyDelayMs", "Key delay", 0, 30, 1, (v) => (v ? `${v} ms` : "off")],
-  ["flubMs", "Flub threshold", 10, 80, 1, (v) => `notes under ${v} ms`],
+  ["flubMs", "A flub is shorter than", 10, 80, 1, (v) => `${v} ms`],
 ];
 
+const sliders = new Map<keyof RouterConfig, SliderHandle>();
+
+/** Typed text to a setting's value: a plain number, in the unit the slider shows. */
+function typed(key: keyof RouterConfig, text: string): number | null {
+  if (/^(off|none)$/i.test(text.trim())) return 0;
+  if (/^linear$/i.test(text.trim())) return 1;
+  const n = parseFloat(text.replace("\u2212", "-").replace(",", "."));
+  if (!Number.isFinite(n)) return null;
+  if (key === "deadzone") return n / 127;
+  if (key === "ceiling" || key === "bendDeadzone") return n / 100;
+  if (/cents?/i.test(text)) return n / 100;
+  return n;
+}
+
 function buildSliders() {
+  const start = { ...DEFAULT_CONFIG, ...(inPlugin ? PRESETS.diosynth : PRESETS.zefiro) } as unknown as Record<string, number>;
   for (const [hostId, list] of [["sliders", SLIDERS], ["note-sliders", NOTE_SLIDERS], ["bend-sliders", BEND_SLIDERS]] as const) {
-  const host = $(hostId);
-  for (const [key, label, min, max, step, fmt] of list) {
-    const id = `s-${key}`;
-    const row = document.createElement("div");
-    row.className = "slider";
-    row.innerHTML = `<label for="${id}">${label}</label><input type="range" id="${id}" min="${min}" max="${max}" step="${step}"><output id="${id}-v"></output>`;
-    host.append(row);
-    const inp = row.querySelector("input")!;
-    inp.addEventListener("input", () => {
-      (cfg as unknown as Record<string, number>)[key] = Number(inp.value);
-      ($(`${id}-v`) as HTMLOutputElement).textContent = fmt(Number(inp.value));
-      if (key === "frameMs") startTicker();
-      drawCurve(); saveConfig();
-    });
-  }
+    for (const [key, label, min, max, step, format, ends] of list) {
+      const box = document.createElement("div");
+      $(hostId).append(box);
+      sliders.set(key, createSlider(box, {
+        label, min, max, step, format, ends: ends ?? null, default: start[key], value: Number(cfg[key]),
+        bipolar: key === "bendZero", parse: (text) => typed(key, text),
+        onChange: (v) => {
+          (cfg as unknown as Record<string, number>)[key] = v;
+          if (key === "frameMs") startTicker();
+          drawCurve(); saveConfig();
+        },
+      }));
+    }
   }
 }
 
 function syncForm() {
-  for (const [key, , , , , fmt] of [...SLIDERS, ...NOTE_SLIDERS, ...BEND_SLIDERS]) {
-    const inp = $(`s-${key}`) as HTMLInputElement;
-    inp.value = String(cfg[key]);
-    ($(`s-${key}-v`) as HTMLOutputElement).textContent = fmt(Number(cfg[key]));
-  }
+  for (const [key, slider] of sliders) slider.update({ value: Number(cfg[key]) });
   ($("src-ch") as HTMLSelectElement).value = String(cfg.sourceChannel);
   ($("src") as HTMLInputElement).value = cfg.source === "pressure" ? "pressure" : String(cfg.source);
   ($("src14") as HTMLInputElement).checked = cfg.source14;
@@ -572,46 +617,53 @@ function readSource() {
   saveConfig();
 }
 
+const KINDS = [{ value: "cc14", label: "14-bit CC" }, { value: "cc7", label: "7-bit CC" }, { value: "pressure", label: "Channel pressure" }];
+
+/** One row for each destination. A slider changes its destination in place; only a new kind, an addition or a removal
+ *  builds the rows again, so what is being moved is never taken from under the hand. */
 function renderDestinations() {
   const host = $("dests");
   host.replaceChildren();
   cfg.destinations.forEach((d, i) => {
     const row = document.createElement("div");
     row.className = "dest";
-    row.innerHTML = `
-      <select aria-label="Message type" data-f="kind">
-        <option value="cc14">14-bit CC</option><option value="cc7">7-bit CC</option><option value="pressure">Channel pressure</option>
-      </select>
-      <label>Ch <input type="number" min="1" max="16" data-f="channel" value="${d.channel}"></label>
-      <label class="cc">CC <input type="number" min="0" max="${d.kind === "cc14" ? 31 : 127}" data-f="cc" value="${"cc" in d ? d.cc : ""}" ${d.kind === "pressure" ? "disabled" : ""}></label>
-      <label>Min <input type="number" min="0" max="100" data-f="min" value="${Math.round(d.min * 100)}">%</label>
-      <label>Max <input type="number" min="0" max="100" data-f="max" value="${Math.round(d.max * 100)}">%</label>
-      <button type="button" class="btn" data-f="remove" aria-label="Remove destination ${i + 1}">Remove</button>`;
-    (row.querySelector('[data-f="kind"]') as HTMLSelectElement).value = d.kind;
-    row.addEventListener("change", (e) => {
-      const f = (e.target as HTMLElement).dataset.f!;
-      const v = (e.target as HTMLInputElement).value;
-      const cur = cfg.destinations[i]!;
-      let next: Destination;
-      if (f === "kind") {
-        const cc = "cc" in cur ? cur.cc : 2;
-        next = v === "pressure" ? { kind: "pressure", channel: cur.channel, min: cur.min, max: cur.max }
-          : { kind: v as "cc7" | "cc14", channel: cur.channel, cc: v === "cc14" ? Math.min(31, cc) : cc, min: cur.min, max: cur.max };
-      } else {
-        next = { ...cur, [f]: f === "min" || f === "max" ? Number(v) / 100 : Number(v) } as Destination;
-      }
-      cfg.destinations[i] = next;
-      st.lastSent.clear();
-      saveConfig(); renderDestinations();
-    });
-    row.querySelector('[data-f="remove"]')!.addEventListener("click", () => {
-      cfg.destinations.splice(i, 1); saveConfig(); renderDestinations();
-    });
+    row.setAttribute("role", "group");
+    row.setAttribute("aria-label", `Destination ${i + 1}`);
+    const head = document.createElement("div"), kind = document.createElement("div"), remove = document.createElement("button");
+    head.className = "kind";
+    remove.type = "button"; remove.className = "es-btn es-small"; remove.textContent = "Remove";
+    remove.setAttribute("aria-label", `Remove destination ${i + 1}`);
+    head.append(kind, remove);
+    row.append(head);
     host.append(row);
+    const change = (next: Destination) => { cfg.destinations[i] = next; st.lastSent.clear(); saveConfig(); };
+    createSegmented(kind, { label: `Destination ${i + 1} sends`, options: KINDS, value: d.kind, onChange: (v) => {
+      const cur = cfg.destinations[i]!, cc = "cc" in cur ? cur.cc : 2;
+      change(v === "pressure" ? { kind: "pressure", channel: cur.channel, min: cur.min, max: cur.max }
+        : { kind: v as "cc7" | "cc14", channel: cur.channel, cc: v === "cc14" ? Math.min(31, cc) : cc, min: cur.min, max: cur.max });
+      renderDestinations();
+      (host.children[i]?.querySelector("input:checked") as HTMLElement | null)?.focus();
+    } });
+    const slider = (label: string, min: number, max: number, value: number, set: (v: number) => Partial<Destination>, format = (v: number) => String(Math.round(v))) => {
+      const box = document.createElement("div");
+      row.append(box);
+      createSlider(box, { label, min, max, step: 1, curve: "int", value, default: value, format, parse: (text) => { const n = parseFloat(text); return Number.isFinite(n) ? n : null; },
+        onChange: (v) => change({ ...cfg.destinations[i]!, ...set(v) } as Destination) });
+    };
+    slider("Channel", 1, 16, d.channel, (channel) => ({ channel }));
+    if ("cc" in d) slider("CC", 0, d.kind === "cc14" ? 31 : 127, d.cc, (cc) => ({ cc }) as Partial<Destination>);
+    slider("No breath sends", 0, 100, Math.round(d.min * 100), (v) => ({ min: v / 100 }), (v) => `${Math.round(v)}%`);
+    slider("Full breath sends", 0, 100, Math.round(d.max * 100), (v) => ({ max: v / 100 }), (v) => `${Math.round(v)}%`);
+    remove.addEventListener("click", () => {
+      const [gone] = cfg.destinations.splice(i, 1);
+      st.lastSent.clear(); saveConfig(); renderDestinations();
+      $("add-dest").focus();
+      toast(`Destination ${i + 1} removed.`, { undo: () => { cfg.destinations.splice(i, 0, gone!); st.lastSent.clear(); saveConfig(); renderDestinations(); } });
+    });
   });
 }
 
-function status(s: string) { $("status").textContent = s; }
+function status(s: string) { frame.say(s); }
 
 function applyPreset(name: keyof typeof PRESETS) {
   cfg = { ...cfg, ...PRESETS[name] };
@@ -625,6 +677,12 @@ function wire() {
   ch.add(new Option("Any", "0"));
   for (let i = 1; i <= 16; i++) ch.add(new Option(String(i), String(i)));
   for (const id of ["src-ch", "src", "src14", "gate", "drop", "pass", "dq", "smooth2", "bend-mode", "bend-inv"]) $(id).addEventListener("change", readSource);
+  for (const id of ["demo", "src14", "pass", "dq", "smooth2", "bend-inv"]) toggleField($<HTMLInputElement>(id));
+  stripField($<HTMLSelectElement>("bend-mode"));
+  const redraw = () => { drawCurve(); renderFlubs(); };
+  onPrefsChange(redraw);   // Display and play: light or dark
+  window.matchMedia?.("(prefers-color-scheme: dark)").addEventListener?.("change", redraw);
+  window.addEventListener("resize", redraw);
   $("bend-learn").addEventListener("click", learnBite);
   $("panic").addEventListener("click", panic);
   $("bend-lipzero").addEventListener("click", () => {
@@ -645,6 +703,7 @@ function wire() {
     demo.on = ($("demo") as HTMLInputElement).checked;
     demo.t0 = demo.nextAt = performance.now();
     reset();
+    showRoute();
   });
   $("capture").addEventListener("click", captureNow);
   $("flub-reset").addEventListener("click", () => {
@@ -665,10 +724,10 @@ function wire() {
 
 function wirePlugin() {
   // The host routes the MIDI: no ports to choose, and no demo (its notes would go to the synth).
-  for (const id of ["enable", "in-port", "out-port", "demo"]) {
-    const el = $(id);
-    (el.closest("label") ?? el).style.display = "none";   // (`hidden` loses to the page's label styles)
-  }
+  for (const id of ["enable", "in-port", "out-port"]) { const el = $(id); (el.closest("label") ?? el).style.display = "none"; }
+  $("demo").hidden = true;   // (its pill goes with it)
+  $("demo-note").hidden = true;
+  showRoute();
   status("Flue: play into this track; the plugin shapes the breath on the way to the instrument.");
   fromPlugin<PluginTick>("tick", onPluginTick);
   fromPlugin<Partial<RouterConfig> | null>("config", (saved) => {

@@ -1,24 +1,15 @@
 import { describe, it, expect } from "vitest";
-import { sliderToNative, nativeToSlider, paramSet, commandInvoke, formatValue } from "./model.js";
+import { groupParams, paramSet, commandInvoke, formatValue } from "./model.js";
 
 const cutoff = { id: "filter-cutoff", label: "Filter Cutoff", unit: "hz", min: 20, max: 20000, default: 1128, step: 10, scale: "log" };
 const morph = { id: "morph", label: "Morph", unit: "ratio", min: 0, max: 1, default: 0, step: 0.001 };
 
-describe("slider ↔ native mapping (scale-aware, via @enkerli/control)", () => {
-  it("maps endpoints", () => {
-    expect(sliderToNative(0, cutoff)).toBe(20);
-    expect(sliderToNative(1, cutoff)).toBe(20000);
-    expect(sliderToNative(0, morph)).toBe(0);
-    expect(sliderToNative(1, morph)).toBe(1);
-  });
-  it("a log cutoff's midpoint is geometric, not arithmetic", () => {
-    const mid = sliderToNative(0.5, cutoff);
-    expect(mid).toBeGreaterThan(600);   // ≈ sqrt(20*20000) = 632, not 10010
-    expect(mid).toBeLessThan(680);
-  });
-  it("round-trips native → slider → native within a step", () => {
-    const u = nativeToSlider(1000, cutoff);
-    expect(Math.abs(sliderToNative(u, cutoff) - 1000)).toBeLessThanOrEqual(cutoff.step * 2);
+describe("groups of settings", () => {
+  const p = (label) => ({ label });
+  it("puts three or more that begin alike together, and the rest under Main, in the manifest's order", () => {
+    const groups = groupParams(["Morph", "Vowel", "Vowel Front", "Filter Cutoff", "Vowel Round", "Filter Resonance"].map(p));
+    expect(groups.map((g) => [g.title, g.params.map((x) => x.label)])).toEqual([
+      ["Main", ["Morph", "Filter Cutoff", "Filter Resonance"]], ["Vowel", ["Vowel", "Vowel Front", "Vowel Round"]]]);
   });
 });
 

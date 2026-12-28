@@ -5,9 +5,10 @@
  *
  *   trace <file.wav> [--preset any|voice|bass|sax|lead] [--fmin Hz] [--fmax Hz]
  *         [--out <base>] [--csv] [--json] [--mid] [--svg] [--one-channel [--bend 12]]
- *   trace voices <file.wav> --voices 2…6 [--fmin Hz] [--fmax Hz] [--out <base>] [--frames]
+ *   trace voices <file.wav> --voices 2…6 [--sung] [--fmin Hz] [--fmax Hz] [--out <base>] [--frames]
  *                            every voice of an ensemble, lowest first, and its chords with
- *                            their voicings (docs/TRACE.md); --frames: the older frame-by-frame way
+ *                            their voicings (docs/TRACE.md); --sung: singers (finds a voice an
+ *                            octave or twelfth above another); --frames: the older frame-by-frame way
  *   trace train [folder…] [--bench] [--noisy] [--preset sax] [--middle-c C3] [--name "…"] [--out p.json]
  *                            learn a profile from material whose answer is known: folders of single
  *                            notes named by pitch (VCSL, VSCO), the benchmark's lines, the noisier ones
@@ -60,6 +61,7 @@ if (args[0] === "bench") {
   const { sampleRate, channels } = readWav(new Uint8Array(readFileSync(file)));
   const x = mixDown(channels);
   const o = { voices: Number(opt("--voices", 4)) };
+  if (flag("--sung")) o.preset = "sung";
   if (opt("--fmin")) o.fMin = Number(opt("--fmin"));
   if (opt("--fmax")) o.fMax = Number(opt("--fmax"));
   const t0 = Date.now();
