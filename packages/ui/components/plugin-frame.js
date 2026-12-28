@@ -56,6 +56,7 @@ export const FRAME_PIECES = Object.freeze({
 const SIDE_WORD = { play: "Play", study: "Study" };
 
 const FRAME_CSS = `
+body:has(> .mtf) { margin: 0; } /* the frame reaches the window's edges, with no browser margin around it */
 .mtf { --mtf-accent: var(--es-accent); min-height: 100vh; display: flex; flex-direction: column; background: var(--es-bg); color: var(--es-fg);
   font-family: var(--es-font-sans, system-ui, sans-serif); }
 .mtf[data-app="trace"] { --es-accent: #7d5c0f; --es-accent-fg: #fff; }

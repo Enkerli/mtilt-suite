@@ -381,6 +381,7 @@ public:
         const double blockBeats = beatsPerFrame * frames;
 
         double blockStart;
+        double onsFrom = -1.0;   // where this block's notes start, when the host's position runs on from the last block
         if (hostPlaying)
         {
             // A host's position decides; a piece's own clock may carry an offset from a change of
@@ -395,12 +396,20 @@ public:
                 fTravelOffset = 0.0;
                 blockStart = t.ppq;
             }
+            else if (fPositionValid)
+            {
+                // The host's position runs on, give or take its rounding: a note on the boundary between two
+                // blocks belongs to one of them. Take the notes from where the last block ended, so a host
+                // position a hair behind doesn't strike one twice, nor a hair ahead skip one.
+                onsFrom = fExpectedNext;
+            }
             fSeek.store(-1.0, std::memory_order_relaxed);
             if (fTurned && t.own)
             {
                 const double to = turnedTravel(blockStart);
                 fTravelOffset += to - blockStart;
                 blockStart = to;
+                onsFrom = -1.0;
             }
         }
         else
@@ -440,7 +449,7 @@ public:
                             : clipPosition(std::min(wrapped, fCurrent->lengthBeats), fCurrent->baseLength(), fCurrent->direction),
                         std::memory_order_relaxed);
 
-        emitWindow(blockStart, blockEnd, beatsPerFrame, frames, out);
+        emitWindow(blockStart, blockEnd, beatsPerFrame, frames, out, onsFrom);
 
         fInternalBeat = blockEnd;
         fExpectedNext = blockEnd;
@@ -505,8 +514,12 @@ private:
         delete fPending.exchange(fresh, std::memory_order_acq_rel); // the audio thread never took it
     }
 
-    void emitWindow(double startBeat, double endBeat, double beatsPerFrame, uint32_t frames, EventBlock& out) noexcept
+    /** The notes of [startBeat, endBeat) into this block (frame 0 is startBeat); with onsFrom >= 0, the ons of
+        [onsFrom, endBeat) instead, any before startBeat at frame 0. */
+    void emitWindow(double startBeat, double endBeat, double beatsPerFrame, uint32_t frames, EventBlock& out,
+                    double onsFrom = -1.0) noexcept
     {
+        const double from = onsFrom >= 0.0 ? onsFrom : startBeat;
         const Clip& clip = *fCurrent;
         auto toFrame = [&](double beat) -> uint32_t {
             const double f = std::floor((beat - startBeat) / beatsPerFrame);
@@ -525,12 +538,12 @@ private:
             double start = note.startBeat;
             if (clip.loop)
             {
-                const double offset = std::floor((startBeat - note.startBeat) / clip.lengthBeats) * clip.lengthBeats;
+                const double offset = std::floor((from - note.startBeat) / clip.lengthBeats) * clip.lengthBeats;
                 start = note.startBeat + offset;
-                if (start < startBeat)
+                if (start < from)
                     start += clip.lengthBeats;
             }
-            if (! (start >= startBeat && start < endBeat))
+            if (! (start >= from && start < endBeat))
                 continue;
             if (! clip.loop && note.startBeat != start)
                 continue;
