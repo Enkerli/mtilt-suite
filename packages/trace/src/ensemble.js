@@ -28,6 +28,7 @@
 import { fft, hzToMidi } from "./dsp.js";
 import { assign } from "./poly.js";
 import { candFeatures, looSalience, predict, CAND_MODEL } from "./candmodel.js";
+import { findHidden } from "./separate.js";
 
 export const ENSEMBLE_DEFAULTS = {
   voices: 4,
@@ -53,7 +54,22 @@ export const ENSEMBLE_DEFAULTS = {
   fateVibCents: 5,     // the lower line must move at least this much (spread, cents) for the test to say anything
   fateRatio: 0.4,      // the multiple counts as the lower line's harmonic where the two differ by under this share of its movement
   fateWeight: 0.03,    // and then counts for this much
+  hidden: 0,           // >0: look for voices hidden on another voice's harmonics (src/separate.js findHidden), at this weight
+  hiddenOpts: null,    // options for findHidden
+  twinCents: 0,        // two candidates closer than this at one moment: the weaker is a stray beside a voice…
+  twinWeight: 0.05,    // …and counts for this much
+  preset: null,        // "sung": the settings for singers (ENSEMBLE_PRESETS), under any given here
   floorDb: -60,
+};
+
+/**
+ * Settings for kinds of ensemble, under any options given. "sung" (a choir, a quartet of singers) looks for voices
+ * hidden on another voice's harmonics (an octave or a twelfth above it), which singers' own vibrato and drift give
+ * away (src/separate.js), and keeps strays just beside a voice from taking their place. On a piano's block chords
+ * and on reeds it finds more wrong pitches than right ones, so it isn't the default.
+ */
+export const ENSEMBLE_PRESETS = {
+  sung: { hidden: 0.4, twinCents: 80 },
 };
 
 const hann = (n) => Float64Array.from({ length: n }, (_, i) => 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / n));
@@ -185,18 +201,18 @@ function refine(mag, binHz, hz, others, H) {
 
 /** Trace every voice of an ensemble (the number of voices given). */
 export function trackEnsemble(x, sampleRate, opts = {}) {
-  const o = { ...ENSEMBLE_DEFAULTS, ...opts };
+  const o = { ...ENSEMBLE_DEFAULTS, ...(opts.preset ? ENSEMBLE_PRESETS[opts.preset] ?? {} : {}), ...opts };
   const { mags, level, hop, binHz } = spectraOf(x, sampleRate, o);
   const frames = mags.length;
   const grid = []; for (let c = 0; ; c += o.gridCents) { const f = o.fMin * 2 ** (c / 1200); if (f > o.fMax) break; grid.push(f); }
   const G = grid.length;
   let peak = -Infinity; for (const l of level) peak = Math.max(peak, l);
   const gate = Math.max(o.floorDb, peak - 50);
-  const work = mags.map((m) => Float32Array.from(m));
   const S = new Float32Array(frames * G), row = new Float32Array(G);
   const firstTop = new Float32Array(frames);
-  const lines = [];
   const nLines = o.lines ?? o.voices + o.extraLines;
+  const away = o.awayCents / o.gridCents;
+  const work = mags.map((m) => Float32Array.from(m)), lines = [];
   for (let v = 0; v < nLines; v++) {
     for (let k = 0; k < frames; k++) {
       if (level[k] < gate) { S.fill(0, k * G, (k + 1) * G); continue; }
@@ -204,7 +220,6 @@ export function trackEnsemble(x, sampleRate, opts = {}) {
       if (v === 0) { let t = 0; for (const s of row) t = Math.max(t, s); firstTop[k] = t || 1; }
       for (let g = 0; g < G; g++) S[k * G + g] = row[g] / firstTop[k];
     }
-    const away = o.awayCents / o.gridCents;
     const forbid = lines.length ? (k, g) => lines.some((L) => L.idx[k] >= 0 && Math.abs(L.idx[k] - g) < away) : null;
     const idx = bestLine(S, frames, G, o, o.gridCents, forbid);
     const hz = new Float32Array(frames), sal = new Float32Array(frames);
@@ -274,7 +289,35 @@ export function trackEnsemble(x, sampleRate, opts = {}) {
       return { hz: c.hz, salience: c.salience * w };
     }).sort((a, b) => a.hz - b.hz);
   });
-  const paths = assign(cands, o.voices, o.jumpCents ?? 250, { missing: o.model ? o.missingCost : 6, leapCap: o.leapCap ?? Infinity });
+  if (o.twinCents > 0) {
+    // two pitches this close at one moment are one voice whose harmonics spread past what was taken out (vibrato
+    // over the window), not two: the weaker counts for little
+    for (const row of cands) for (let i = 0; i + 1 < row.length; i++) {
+      const a = row[i], b = row[i + 1];
+      if (Math.abs(1200 * Math.log2(b.hz / a.hz)) < o.twinCents) (a.salience < b.salience ? a : b).salience *= o.twinWeight;
+    }
+  }
+  const assignOpts = { missing: o.model ? o.missingCost : 6, leapCap: o.leapCap ?? Infinity };
+  let paths = assign(cands, o.voices, o.jumpCents ?? 250, assignOpts);
+  if (o.hidden > 0) {
+    // voices hidden on the chosen voices' harmonics: added as candidates where they hold, and the voices chosen again
+    const vs = Array.from({ length: o.voices }, (_, v) => Float32Array.from(paths, (row) => row[v] || 0));
+    const found = findHidden(mags, binHz, vs, { ...o, ...(o.hiddenOpts ?? {}) });
+    if (o.debug) o.debug.hidden = found;
+    if (found.length) {
+      for (let k = 0; k < frames; k++) {
+        for (const H of found) {
+          if (!(H.hz[k] > 0)) continue;
+          const sal = o.hidden * H.conf[k];
+          const near = cands[k].find((c) => Math.abs(1200 * Math.log2(c.hz / H.hz[k])) < 50);
+          if (near) near.salience = Math.max(near.salience, sal);
+          else cands[k].push({ hz: H.hz[k], salience: sal });
+        }
+        cands[k].sort((a, b) => a.hz - b.hz);
+      }
+      paths = assign(cands, o.voices, o.jumpCents ?? 250, assignOpts);
+    }
+  }
   const out = Array.from({ length: o.voices }, () => new Float32Array(frames));
   for (let k = 0; k < frames; k++) {
     const row = paths[k];

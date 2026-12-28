@@ -43,6 +43,23 @@ describe("Flue's page in the plugin", () => {
     await new Promise((r) => setTimeout(r, 10));
     expect(wire().filter((m) => m.id === "setConfig").every((m) => m.payload.sourceChannel === 1)).toBe(true);
   });
+  it("wears the suite's frame, with one live line for what just happened", () => {
+    expect(document.querySelector(".mtf-body .br")).toBeTruthy();
+    expect(document.body.textContent).toContain("The instrument on this track");
+    expect(document.querySelectorAll("[role=status], [aria-live=polite]").length).toBe(1);
+  });
+  it("sends the config when a slider moves, and when a destination goes and comes back", async () => {
+    const last = async () => { await new Promise((r) => setTimeout(r, 400)); return wire().filter((m) => m.id === "setConfig").at(-1)?.payload; };
+    sent.length = 0;
+    const curve = document.querySelector('#sliders [role=slider][aria-label="Curve"]') ?? [...document.querySelectorAll("#sliders [role=slider]")][1];
+    const before = Number(curve.getAttribute("aria-valuenow"));
+    curve.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true, cancelable: true }));
+    expect((await last()).curve).toBeGreaterThan(before);
+    document.querySelector('[aria-label="Remove destination 1"]').click();
+    expect((await last()).destinations).toEqual([]);
+    [...document.querySelectorAll(".toast button")].find((b) => b.textContent === "Undo").click();
+    expect((await last()).destinations).toHaveLength(1);
+  });
   it("takes ticks from the plugin without an error", async () => {
     window.__ENKERLI__.receive("tick", {
       now: 1000, ev: [[990, 0xb4, 2, 64], [995, 0x94, 60, 100]], fr: [[991, 0.4, 0], [994, 0.45, 0]],

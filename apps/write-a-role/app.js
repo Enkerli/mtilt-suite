@@ -1,10 +1,14 @@
 // SPDX-License-Identifier: CC0-1.0
 // "Write a role", the page: the text is the role. Everything else (menus, buttons, picture, sound) reads or writes it.
 import {
-  BAR, BEAT, END, FIRST_ROLE, PARTS, SHIPPED, STEPS, WORDS, check, consortLink, frames, idFrom, noteName, playRole,
-  roleText, sentence, why, withField, withKind,
+  BAR, BEAT, END, CODE_TARGETS, FIRST_ROLE, PARTS, SHIPPED, STEPS, WORDS, canRule, check, codeFile, codeFor, consortLink,
+  frames, idFrom, noteName, playRole, roleFromHash, roleText, sentence, why, withField, withKind,
 } from "./lesson.js";
 import { makePlayer } from "./sound.js";
+import { mountPluginFrame } from "../../packages/ui/components/plugin-frame.js";
+import { createTransport, bindPlayKey } from "../../packages/ui/components/transport.js";
+import { initialPlayState, playReducer } from "../../packages/ui/playback.js";
+import { sliderField, stripField, toggleField } from "../../packages/ui/components/form-fields.js";
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
@@ -18,6 +22,9 @@ let picked = -1;             // the bass note asked about
 let step = 0;
 const past = [];             // texts to go back to
 const text = $("text");
+/* The suite's frame around the lesson: Play in its head with the role's name, and what just happened in its foot,
+   the one line a screen reader is told. */
+const frame = mountPluginFrame({ app: "write-a-role", shell: false, idle: "Press Play, then change a word of the role." });
 const bass = () => parts.find((p) => p.id === "bass").notes;
 
 // ── Sound ──
@@ -26,10 +33,16 @@ const player = makePlayer({
   notes: () => parts.flatMap((p) => (p.id === "bass" ? p.notes.map((n) => ({ ...n, bass: true, loud: 0.3 }))
     : $("others").checked ? p.notes.map((n) => ({ ...n, loud: p.id === "soprano" ? 0.1 : 0.05 })) : [])),
 });
+let playState = initialPlayState();
+const transport = createTransport($("playSlot"), { directions: ["forward"], clock: null, state: playState, onToggle: togglePlay });
+frame.slot.append($("playSlot"));
+bindPlayKey(togglePlay, { onRestart: () => { player.rewind(); if (!player.playing) togglePlay(); } });
+toggleField($("others"));
 async function togglePlay() {
-  if (player.playing) player.stop(); else await player.start();
-  $("play").textContent = player.playing ? "Stop" : "Play";
-  if (player.playing) requestAnimationFrame(movePlayhead); else $("playhead")?.setAttribute("visibility", "hidden");
+  if (player.playing) player.pause(); else await player.start();
+  playState = playReducer(playState, { type: "toggle" });
+  transport.update({ state: playState });
+  if (player.playing) requestAnimationFrame(movePlayhead);
 }
 function movePlayhead() {
   const t = player.tick(), line = $("playhead");
@@ -37,7 +50,7 @@ function movePlayhead() {
   line.setAttribute("visibility", "visible");
   line.setAttribute("transform", `translate(${x(t)} 0)`);
   bassRects.forEach((r, i) => { const n = bass()[i]; r.classList.toggle("now", !!n && t >= n.startTick && t < n.startTick + n.durationTicks); });
-  requestAnimationFrame(movePlayhead);
+  if (player.playing) requestAnimationFrame(movePlayhead);   // paused, the line waits where the tune will go on
 }
 
 // ── The picture ──
@@ -68,26 +81,28 @@ function draw() {
     return r;
   });
   svg.append(shape("line", { id: "playhead", x1: 0, x2: 0, y1: 0, y2: HEIGHT, class: "playhead", visibility: "hidden" }));
+  if (player.tick() !== null) movePlayhead();
 }
-function ask(i) {
+function ask(i, aloud = false) {
   picked = i;
   bassRects.forEach((r, k) => r.classList.toggle("picked", k === i));
   const box = $("why");
-  if (i < 0 || !bass()[i]) { picked = -1; box.replaceChildren(el("p", { className: "quiet", textContent: "Click a bass note to see why it is there. On a keyboard: go to the picture, then use the left and right arrows." })); return; }
+  if (i < 0 || !bass()[i]) { picked = -1; box.replaceChildren(el("p", { className: "es-note", textContent: "Click a bass note to see why it is there. On a keyboard: go to the picture, then use the left and right arrows." })); return; }
   const w = why(role, bass(), i);
   box.replaceChildren(el("h3", { textContent: w.what }), ...[["When", w.when], ["Which", w.which], ["How long", w.long]].map(([k, v]) => el("p", {}, el("b", { textContent: `${k}. ` }), v)));
+  if (aloud) frame.say(`${w.what}. ${w.when} ${w.which} ${w.long}`);
 }
 $("rollbox").addEventListener("keydown", (e) => {
   const n = bass().length, to = { ArrowRight: picked + 1, ArrowLeft: picked < 0 ? n - 1 : picked - 1, Home: 0, End: n - 1, Escape: -1 }[e.key];
   if (to === undefined || !n) return;
   e.preventDefault();
-  ask(e.key === "Escape" ? -1 : Math.min(n - 1, Math.max(0, to)));
+  ask(e.key === "Escape" ? -1 : Math.min(n - 1, Math.max(0, to)), true);
   const box = $("rollbox"), note = bass()[picked];
   if (note) box.scrollLeft = (x(note.startTick) / WIDTH) * box.scrollWidth - box.clientWidth / 2;
 });
 
 // ── The words, as menus that write the text ──
-let shownKinds = "";
+let shownKinds = "", fields = [];
 function words() {
   const kinds = PARTS.map((p) => role[p].kind).join();
   if (kinds !== shownKinds) buildWords();
@@ -99,19 +114,31 @@ function words() {
     const v = role[part][field] ?? f.fallback;
     if (f.choices && ![...c.options].some((o) => o.value === JSON.stringify(v))) c.append(option(String(v), JSON.stringify(v)));
     c.value = f.choices ? JSON.stringify(v) : Array.isArray(v) ? v.join(" ") : v ?? "";
-    const n = c.parentElement.querySelector("output");
-    if (n) n.textContent = v;
   }
 }
+/** A few short choices go on a strip, a range on a slider, and a long list stays a menu; each is still its own form
+ *  field underneath, so what it writes and how it is read back is one thing. */
+function dress(c, field, f, help) {
+  const label = field, common = { label };
+  if (f.range) {
+    const whole = Number.isInteger(f.range[2]);
+    return sliderField(c, { ...common, default: f.fallback, format: whole ? String : (v) => v.toFixed(2) });
+  }
+  const short = f.choices && f.choices.length <= 5 && f.choices.every(([, w]) => w.length <= 14);
+  return short ? stripField(c, common) : null;
+}
 function buildWords() {
+  for (const d of fields) d.destroy();
+  fields = [];
+
   $("words").replaceChildren(...PARTS.map((part) => {
-    const kind = el("select", { ariaLabel: WORDS[part].question });
+    const kind = el("select", { ariaLabel: WORDS[part].question, className: "es-control" });
     kind.dataset.kind = part;
     for (const [id, k] of Object.entries(WORDS[part].kinds)) kind.append(option(`${id}: ${k.words}`, id, id === role[part].kind));
     kind.addEventListener("change", () => { write(withKind(role, part, kind.value)); document.querySelector(`[data-kind="${part}"]`).focus(); });
-    const box = el("fieldset", {}, el("legend", { textContent: WORDS[part].question }), kind);
+    const box = el("fieldset", { className: "words-part es-card" }, el("legend", { textContent: WORDS[part].question }), kind);
     for (const [field, f] of Object.entries(WORDS[part].kinds[role[part].kind].fields)) {
-      const c = f.choices ? el("select") : el("input", f.range ? { type: "range", min: f.range[0], max: f.range[1], step: f.range[2] } : { type: "text", spellcheck: false, autocomplete: "off" });
+      const c = f.choices ? el("select", { className: "es-control" }) : el("input", f.range ? { type: "range", min: f.range[0], max: f.range[1], step: f.range[2] } : { type: "text", className: "es-control", spellcheck: false, autocomplete: "off" });
       if (f.choices) for (const [v, w] of f.choices) c.append(option(w, JSON.stringify(v)));
       c.dataset.field = `${part}.${field}`;
       const help = `help-${part}-${field}`;
@@ -121,7 +148,13 @@ function buildWords() {
           : f.number ? (Number.isFinite(Number(c.value)) && c.value.trim() ? Number(c.value) : c.value) : c.value;
         write(withField(role, part, field, v), `${part}.${field}`);
       });
-      box.append(el("label", {}, el("code", { textContent: field }), c, ...(f.range ? [el("output")] : [])), el("p", { id: help, className: "quiet", textContent: `${f.words}.` }));
+      const row = el("div", { className: "words-field" });
+      box.append(row);
+      row.append(c);
+      const d = dress(c, field, f, help);
+      if (d) fields.push(d);
+      else { c.id = `word-${part}-${field}`; row.prepend(el("label", { htmlFor: c.id }, el("code", { textContent: field }))); }
+      row.append(el("p", { id: help, className: "es-note", textContent: `${f.words}.` }));
     }
     return box;
   }));
@@ -135,7 +168,7 @@ function remember(from) {
   if (past.at(-1) !== current) past.push(current);
   if (past.length > 100) past.shift();
 }
-let current = "";
+let current = "", readable = true;
 /** A role from a button or a menu, written out as text. */
 function write(next, from) {
   remember(from);
@@ -155,8 +188,10 @@ function read() {
   if (!r.ok) {
     box.replaceChildren(...r.errors.slice(0, 4).map((e) => el("p", {},
       ...(e.field ? [el("code", { textContent: e.field }), " needs "] : []), e.field ? e.message.replace(/^required$/, "to be there") : e.message, ". ",
-      ...(e.line ? [el("button", { type: "button", className: "link", textContent: `Go to line ${e.line}`, onclick: () => goTo(e.line) })] : []))),
-    el("p", { className: "quiet", textContent: "The last version that worked is still the one playing." }));
+      ...(e.line ? [el("button", { type: "button", className: "es-btn es-small", textContent: `Go to line ${e.line}`, onclick: () => goTo(e.line) })] : []))),
+    el("p", { className: "es-note", textContent: "The last version that worked is still the one playing." }));
+    if (readable) frame.say("The role can't be read yet: what is missing is under the text.");
+    readable = false;
     return;
   }
   box.replaceChildren();
@@ -164,10 +199,15 @@ function read() {
   role = r.role;
   parts = playRole(role);
   if (JSON.stringify(was) !== JSON.stringify(bass())) { before = was; picked = -1; }
-  $("sentence").textContent = sentence(role);
+  const says = sentence(role);
+  if (says !== $("sentence").textContent && $("sentence").textContent) frame.say(says);
+  else if (!readable) frame.say("The role reads again.");
+  readable = true;
+  $("sentence").textContent = says;
+  frame.setCurrent({ label: role.name, changed: current !== roleText(FIRST_ROLE) });
   if (document.activeElement !== $("name")) $("name").value = role.name;
   $("count").textContent = `${bass().length} notes`;
-  words(); draw(); ask(picked);
+  words(); draw(); ask(picked); showCode();
 }
 function goTo(line) {
   const lines = text.value.split("\n"), from = lines.slice(0, line - 1).join("\n").length + (line > 1 ? 1 : 0);
@@ -183,7 +223,7 @@ $("again").addEventListener("click", () => write(FIRST_ROLE));
 function showStep(i, focus) {
   step = i;
   $("steps").replaceChildren(...STEPS.map((s, k) => {
-    const b = el("button", { type: "button", textContent: `${k + 1}. ${s.title}`, onclick: () => showStep(k, true) });
+    const b = el("button", { type: "button", className: "es-btn es-small", textContent: `${k + 1}. ${s.title}`, onclick: () => showStep(k, true) });
     if (k === step) b.setAttribute("aria-current", "step");
     return el("li", {}, b);
   }));
@@ -191,9 +231,9 @@ function showStep(i, focus) {
   $("step").replaceChildren(
     el("h2", { id: "step-title", tabIndex: -1, textContent: s.title }),
     ...s.text.map((t) => el("p", { textContent: t })),
-    ...(s.tries.length ? [el("div", { className: "row" }, el("span", { className: "quiet", textContent: "Or try:" }),
-      ...s.tries.map(([label, fn]) => el("button", { type: "button", textContent: label, onclick: () => write(fn(role)) })))] : []),
-    el("div", { className: "row" }, ...(i + 1 < STEPS.length ? [el("button", { type: "button", className: "primary", textContent: `Next: ${STEPS[i + 1].title.toLowerCase()}`, onclick: () => showStep(i + 1, true) })] : [])),
+    ...(s.tries.length ? [el("div", { className: "es-row" }, el("span", { className: "es-note", textContent: "Or try:" }),
+      ...s.tries.map(([label, fn]) => el("button", { type: "button", className: "es-btn", textContent: label, onclick: () => write(fn(role)) })))] : []),
+    el("div", { className: "es-row" }, ...(i + 1 < STEPS.length ? [el("button", { type: "button", className: "es-btn es-primary", textContent: `Next: ${STEPS[i + 1].title.toLowerCase()}`, onclick: () => showStep(i + 1, true) })] : [])),
   );
   $("yours").classList.toggle("lit", i === STEPS.length - 1);
   if (focus) $("step-title").focus();
@@ -211,14 +251,49 @@ $("save").addEventListener("click", () => {
   const a = el("a", { href: URL.createObjectURL(new Blob([roleText(role)], { type: "application/json" })), download: `${role.id}.role.json` });
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-  $("saved").textContent = `Saved ${role.id}.role.json. In Consort, open it with Open, or from Section, More.`;
+  frame.say(`Saved ${role.id}.role.json. In Consort, open it with Open, or from Section, More.`);
 });
-$("play").addEventListener("click", togglePlay);
+
+// ── Take it to code ──
+for (const t of CODE_TARGETS) $("code-target").append(option(t.name, t.id));
+const codeForm = $("code-form");
+let wantedForm = "rule";     // what was asked for: a role that has no rule shows its notes, and the rule comes back with the next one
+function showCode() {
+  const target = $("code-target").value || CODE_TARGETS[0].id, rule = canRule(role);
+  codeForm.querySelector('[value="rule"]').disabled = !rule.ok;
+  codeForm.value = rule.ok ? wantedForm : "notes";
+  const c = codeFor(role, target, codeForm.value);
+  $("code").value = c.text;
+  $("code-how").textContent = CODE_TARGETS.find((t) => t.id === target).how;
+  $("code-why").textContent = c.why ?? (c.form === "rule" ? "Consort also places each note in its register and follows the chords: the rule keeps every note on one root, over one chord, so it stays short enough to read." : "");
+}
+$("code-target").addEventListener("change", showCode);
+codeForm.addEventListener("change", () => { wantedForm = codeForm.value; showCode(); });
+stripField($("code-target"));
+stripField(codeForm);
+$("code-copy").addEventListener("click", async () => {
+  try { await navigator.clipboard.writeText($("code").value); frame.say("Copied."); }
+  catch { $("code").select(); frame.say("Selected: copy it with your keyboard."); }
+});
+$("code-save").addEventListener("click", () => {
+  const name = codeFile(role, $("code-target").value);
+  const a = el("a", { href: URL.createObjectURL(new Blob([$("code").value], { type: "text/plain" })), download: name });
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  frame.say(`Saved ${name}.`);
+});
 
 let kept = null;
 try { kept = localStorage.getItem(KEPT); } catch { /* private window */ }
 text.value = roleText(FIRST_ROLE);
 read();
 if (kept && kept !== text.value) { past.push(current); text.value = kept; read(); }
+// A role from Consort's "Take it to code": taken once, then the address is cleaned so a reload doesn't take it again.
+const handed = roleFromHash(location.hash);
+if (handed) {
+  write(handed);
+  history.replaceState(null, "", location.pathname + location.search);
+  requestAnimationFrame(() => $("as-code").scrollIntoView({ block: "start" }));
+}
 before = null;
 draw(); ask(-1); showStep(0);

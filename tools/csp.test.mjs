@@ -196,7 +196,7 @@ describe("every published page loads under its policy", () => {
     });
     const page = await ctx.newPage();
     await page.goto(`${base}/apps/swoop/index.html`, { waitUntil: "load" });
-    await page.locator("nav button").first().click();
+    await page.locator("#pads button").first().click();
     await page.waitForFunction(() => window.__peak > 0.001, null, { timeout: 10_000 });
     await ctx.close();
   }, 30_000);

@@ -36,8 +36,11 @@ export async function launch() {
  * A fresh Twirl in its own context (so its own localStorage: no scene, toy or
  * level leaks between tests). Fonts are blocked: the tests don't need them
  * and CI shouldn't depend on Google being reachable.
+ * Twirl opens on an empty sheet; most tests need loops to work on, so three
+ * are put there (chimes, a drop, a shaker), unless `examples` is false or
+ * the sheet already has something on it.
  */
-export async function openTwirl(browser, { colorScheme = "light", viewport = { width: 1280, height: 800 }, reducedMotion = "no-preference", hasTouch = false, initScript, query = "" } = {}) {
+export async function openTwirl(browser, { colorScheme = "light", viewport = { width: 1280, height: 800 }, reducedMotion = "no-preference", hasTouch = false, initScript, query = "", examples = true } = {}) {
   const context = await browser.newContext({ colorScheme, viewport, reducedMotion, hasTouch });
   if (initScript) await context.addInitScript(initScript);   // runs before the page's own script (as DPF's injected functions do)
   const page = await context.newPage();
@@ -50,18 +53,37 @@ export async function openTwirl(browser, { colorScheme = "light", viewport = { w
   // fonts. Wait until all four are decoded, or a canvas drawn before and after
   // a font swaps in differs by its labels alone (the Layers check did).
   await page.evaluate(() => Promise.all([...document.fonts].map((f) => f.load())));
-  await page.waitForFunction(() => typeof loops !== "undefined" && loops.length > 0);
+  await page.waitForFunction(() => typeof loops !== "undefined");
+  if (examples) { await dropExamples(page); await page.waitForFunction(() => loops.length > 0); }
   return { page, context, errors };
 }
+
+/** Chimes, a drop and a shaker on an empty sheet, played plainly. */
+export const dropExamples = (page) => page.evaluate(() => {
+  if (loops.length || shareToken()?.[0] === "s") return;       // a shared sheet is on its way
+  const W = sheet.clientWidth, H = sheet.clientHeight, dice = state.dice;
+  state.dice = false;
+  try {
+    dropToy("chimes", [W * 0.2, H * 0.24], 0.6);
+    dropToy("drop", [W * 0.7, H * 0.5]);
+    dropToy("shaker", [W * 0.52, H * 0.22]);
+  } finally { state.dice = dice; }
+  renderLoopList();
+});
 
 /** Screen position (px) of point `j` of loop `i`, wherever the loop is now. */
 export const loopPoint = (page, i, j = 0) => page.evaluate(([i, j]) => {
   const lp = loops[i], p = lp.pts[Math.min(j, lp.pts.length - 1)];
-  return place(lp, p.x, p.y, sheet.clientWidth, sheet.clientHeight);
+  const [x, y] = place(lp, p.x, p.y, sheet.clientWidth, sheet.clientHeight);
+  return [x + sheetLeft, y + sheetTop];
 }, [i, j]);
 
-/** Draw a curved stroke with the mouse: down, `steps` moves over `ms`, up. */
+/** The sheet starts below the frame's head: a place on the sheet, as a place on the screen. */
+export const clickSheet = async (page, x, y) => page.mouse.click(x, y + await page.evaluate(() => sheetTop));
+
+/** Draw a curved stroke with the mouse (x and y on the sheet): down, `steps` moves over `ms`, up. */
 export async function drawStroke(page, { x = 260, y = 420, w = 360, h = 160, steps = 36, ms = 900, beforeUp } = {}) {
+  y += await page.evaluate(() => sheetTop);
   await page.mouse.move(x, y);
   await page.mouse.down();
   for (let k = 1; k <= steps; k++) {

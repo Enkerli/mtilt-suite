@@ -15,7 +15,7 @@ that adds or removes a deliverable. Vocabulary lives in
 | Serpe | `aumi RPEd` | AU·VST3·Standalone·AUv3; LV2·VST3·CLAP·Standalone on Linux | Rhythm-pattern engine; UPI notation; engine-authoritative WebView UI |
 | DrawnQurve | — | AU·AUv3·VST3·Standalone (macOS/iPadOS); VST3·LV2·Standalone (Linux) | Draw/record gesture curves ("qurves") that drive MIDI; polyphonic lanes |
 | PitchFold | `aumi Pqf1` | AU·VST3·Standalone·AUv3·LV2 | Folds incoming pitch into a chosen pitch-class set |
-| ProgGenie | `aumi Prst` | AU·VST3·Standalone·AUv3 | Chord-progression generator/editor over corpus statistics |
+| ProgGenie (Progression Studio, on DPF since 2026-12-24) | `aumi Prst` | CLAP·VST3·AUv2 and an app (macOS) and an AUv3 with an app (iPadOS), through clap-wrapper; LV2·VST3·CLAP·JACK on Linux (`plugins/proggenie-dpf`, on DPF; CI `proggenie-dpf.yml`). Took over the JUCE build's identity (Enkerli/progression-studio-plugin) | Chord-progression generator/editor over corpus statistics |
 | MIDIcurator | `aumi Mcur` | AU·VST3·Standalone·AUv3 | Clip library and curation; host-synced auditioning; file-backed library |
 | Suite Workspace | `aumi Wksp` | AU·VST3·Standalone·AUv3; LV2·VST3·CLAP·Standalone on Linux | The workspace webapp in a DAW: bus notes out as host MIDI, host MIDI in to bindings |
 | Consort (formerly the Arranger) | `aumi Arrg` | AU·VST3·CLAP (macOS) and AUv3 with a standalone (iPadOS), through clap-wrapper; LV2·VST3·CLAP·JACK on Linux (in this repo, `plugins/consort-dpf`, on DPF; CI `consort-dpf.yml`; `suite-build consort`). Took over the JUCE build's identity on 2026-12-07 | The Consort page in a DAW: the chosen version plays with the host, a MIDI channel per part; records a line from MIDI in |
@@ -49,7 +49,7 @@ directory, `apps/rnd-companion`, is the RND Companion plugin's UI and is not
 on Pages. The slugs above are checked against `scripts/sync-apps.mjs`'s
 `MANIFEST` by `npm run check-inventory`.
 
-## Packages (29, `@enkerli/*`, TypeScript/JS)
+## Packages (30, `@enkerli/*`, TypeScript/JS)
 
 | Package | One line (from its manifest) |
 |---|---|
@@ -66,6 +66,7 @@ on Pages. The slugs above are checked against `scripts/sync-apps.mjs`'s
 | fieldwork | Fieldwork: gathers material for an open model (public domain and CC0 only, with provenance) and a private one (takes, ratings, plugin sound), and learns playable, explainable sound studies with their articulations from audio (`apps/fieldwork`, `fieldwork` command; FIELDWORK.md) |
 | trace | Trace: unquantized pitch tracking. Continuous pitch curves from a recording (voice, bass, sax, synth lead), never snapped to notes, with CSV, JSON, MIDI-with-bends and SVG exports, and an experiment that splits two or three voices (`apps/trace`, `plugins/trace-dpf`, `trace` command; TRACE.md) |
 | pitch | Pitch tracking shared by Trace and Fieldwork (2026-12-27): Trace's monophonic tracker (pYIN candidates, a Viterbi line, refinement between samples, salience, corrections) and one-frame YIN, never snapped to a scale (`packages/trace` and `packages/fieldwork` read it; packages/pitch/README.md) |
+| learn-once | Learn once, play locally: a groove fitted from a short drum loop and a breath voice fitted from one probe render, carried as small readable tables to Pd vanilla patches (Pocket, Breath), an offline page (Together) and MIDI; no dependencies (`learn-once` command; LEARN_ONCE.md) |
 | learner | Learns a pattern bar by bar in one of four modes (comping, bass, melody, drums) and plays new takes over any chords, or replays the bars just heard over new chords through GloriArp's engine (the Learner plugin, `plugins/learner-dpf`) |
 | arrange | One line in, an ensemble out: a melody voiced for a section (sax soli first), whole-phrase search, traced ([ARRANGE.md](ARRANGE.md)) |
 | consort-engine | Consort's one engine API: a JSON request in, versions and diagnostics out; the same seeded code in the page, Node and QuickJS (the DPF plugin). Stage E0 wraps `arrange` unchanged and adds the first validator check |

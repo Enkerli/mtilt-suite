@@ -93,7 +93,7 @@ describe("Practice's page", () => {
     expect(document.querySelector(".mtf-cont").hidden).toBe(false);   // Continue with… (greyed until something is played)
   });
 
-  it("starts from a line another piece sent, says where it came from, and offers Start", async () => {
+  it("starts from a line another piece sent, says where it came from, and offers Play", async () => {
     const mem = new Map();
     const st = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, String(v)), removeItem: (k) => mem.delete(k), key: (i) => [...mem.keys()][i], get length() { return mem.size; } };
     const r = stash("practice", { from: "trace", kind: "midi", name: "sax line", filename: "sax line.mid", mime: "audio/midi", bytes: midi }, { store: st, base: "https://x.test/apps/trace/" });
@@ -102,7 +102,7 @@ describe("Practice's page", () => {
     await page.ready;
     const box = document.querySelector(".mtf-arrival");
     expect(box.querySelector("p").textContent).toBe("From Trace: sax line · 1 bar at 90 BPM");
-    expect([...box.querySelectorAll("button")].map((b) => b.textContent)).toEqual(["Start", "Close"]);
+    expect([...box.querySelectorAll("button")].map((b) => b.textContent)).toEqual(["Play", "Close"]);
     expect(page.practice.state().line.notes.map((n) => n.pitch)).toEqual([62, 65, 69, 72]);
     expect(mem.size).toBe(0);                                          // taken once
   });
@@ -115,7 +115,8 @@ describe("Practice's page", () => {
     const box = document.querySelector(".mtf-arrival");
     expect(box.querySelector("p").textContent).toBe("From Trace: long line · 4 bars at 90 BPM (bars 1–4 of 10)");
     [...box.querySelectorAll("button")].find((b) => b.textContent === "Choose other bars").click();
-    expect(document.activeElement).toBe($("pr-from-bar"));
+    expect(document.activeElement).toBe($("pr-from-bar").parentElement.querySelector("[role=slider]"));
+    expect($("pr-line-set").open).toBe(true);
     $("pr-from-bar").value = "9"; $("pr-from-bar").dispatchEvent(new Event("change"));
     expect(page.practice.state().line.notes.map((n) => n.pitch)).toEqual([68, 69]);
     expect(page.practice.state().line.bars).toBe(2);

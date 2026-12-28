@@ -1,8 +1,9 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { createGlobalCluster } from "@enkerli/ui/global-cluster";
-import appIcon from "@enkerli/ui/icons/chord-dictionary.svg";
-import { broadcastChord } from "./control.js";
 import { createPitchGrid } from "@enkerli/ui/pitch-grid";
+import { createSegmented } from "@enkerli/ui/segmented";
+import { reactParts } from "@enkerli/ui/react-parts";
+import { broadcastChord } from "./control.js";
+import { frameCurrent, frameSay } from "./frame.js";
 import { nextIndex } from "@enkerli/ui/keyboard";
 import { chordCircleSVG } from "./chordCircle.js";
 import { forteName } from "./forte.js";
@@ -23,9 +24,11 @@ const ROOTS = [
 ];
 const ROOT_PC = Object.fromEntries(ROOTS.map((r) => [r, spelledToPc(parseSpelled(r))]));
 
-const cell = { padding: "var(--es-space-2) var(--es-space-3)", borderBottom: "1px solid var(--es-border)", textAlign: "left", verticalAlign: "top" };
-const th = { ...cell, position: "sticky", top: 0, background: "var(--es-bg-raised)", fontSize: "var(--es-text-sm)", color: "var(--es-fg-muted)" };
-const mono = { fontFamily: "var(--es-font-mono)", fontSize: "var(--es-text-sm)", fontVariantNumeric: "tabular-nums" };
+const Segmented = reactParts(React)(createSegmented);
+/** Two or three choices in view. `options`: [value, words] pairs. */
+const Strip = ({ label, options, value, onChange }) => (
+  <Segmented label={label} showLabel value={value} onChange={onChange} options={options.map(([v, words]) => ({ value: v, label: words }))} />
+);
 
 function exportJson(qualities) {
   const blob = new Blob([JSON.stringify(qualities, null, 2)], { type: "application/json" });
@@ -35,6 +38,7 @@ function exportJson(qualities) {
   a.download = "chord_dictionary.json";
   a.click();
   URL.revokeObjectURL(url);
+  frameSay(`Exported ${qualities.length} chord qualities as chord_dictionary.json, in your downloads`);
 }
 
 function setsEqual(a, b) {
@@ -85,12 +89,12 @@ function ChordView({ mode, root, rootPc, intervals, notes, pcs, names, posOffset
   if (mode === "circle") {
     return (
       <div
-        style={{ width: 252 }}
+        className="cd-circle"
         dangerouslySetInnerHTML={{ __html: chordCircleSVG({ root, intervals, notes, showOnlyChordTones }) }}
       />
     );
   }
-  return <div ref={hostRef} style={{ display: "inline-block" }} />;
+  return <div ref={hostRef} />;
 }
 
 /** MIDIsplainer-style chord-symbol resolution: "Bb7", "F#m7", or a bare
@@ -125,27 +129,12 @@ function resolveChordSymbol(input, qualities) {
   return q ? { root, qualityKey: q.key, hadRoot: true } : null;
 }
 
-/** The shared frame's global cluster as a React island (theme · density —
- *  this app has no MIDI and no saved collections, so slots 2 and 4 are
- *  omitted; nothing reflows). Trimmed from Progression Studio's mount. */
-function GlobalClusterMount({ densityTargetRef }) {
-  const hostRef = useRef(null);
-  useEffect(() => {
-    const cluster = createGlobalCluster(hostRef.current, {
-      midi: null, densityTarget: densityTargetRef.current, library: null,
-    });
-    return () => cluster.destroy();
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps -- mounts once
-  return <div ref={hostRef} />;
-}
-
 export default function App() {
   const [root, setRoot] = useState("C");
   const [query, setQuery] = useState("");
   const [mode, setMode] = useState("circle"); // circle | square | hex
   const [secondPosition, setSecondPosition] = useState(false);
   const [showAllNotes, setShowAllNotes] = useState(false);
-  const appRef = useRef(null); // the shared frame's density target (.es-dense)
 
   const qualities = useMemo(() => getAllQualities(), []);
   const rootPc = ROOT_PC[root];
@@ -193,7 +182,6 @@ export default function App() {
       .map((c) => ({
         quality: c,
         tones: spellChordTones(root, c.intervals, c.pcs) ?? [],
-        hex: "0x" + c.decimal.toString(16).toUpperCase(),
       }));
   }, [qualities, root, query]);
 
@@ -221,9 +209,20 @@ export default function App() {
   );
   const forte = (selected && forteName(selected.pcs)) || "—";
 
-  // Bring the selected row into view (e.g. when an alias search jumps to it).
+  // The frame's head names the chord that is open.
+  useEffect(() => { if (selected) frameCurrent({ label: `${root}${selected.displayName}`, detail: selected.fullName }); }, [root, selected]);
+
+  // Bring the selected row into view in its list (e.g. when an alias search jumps to it). Only the list scrolls: the
+  // page stays where it is, so the search box and the chord never slide away under a hand that types.
   const activeRowRef = useRef(null);
-  useEffect(() => { activeRowRef.current?.scrollIntoView({ block: "nearest" }); }, [activeKey]);
+  const listRef = useRef(null);
+  useEffect(() => {
+    const row = activeRowRef.current, list = listRef.current;
+    if (!row || !list) return;
+    const head = list.querySelector("thead")?.offsetHeight ?? 0;
+    if (row.offsetTop - head < list.scrollTop) list.scrollTop = row.offsetTop - head;
+    else if (row.offsetTop + row.offsetHeight > list.scrollTop + list.clientHeight) list.scrollTop = row.offsetTop + row.offsetHeight - list.clientHeight;
+  }, [activeKey, rows]);
 
   // Keyboard: the table is ONE tab stop, on the selected row's symbol
   // button. Up/Down (and Home/End, Page Up/Down) move the selection and
@@ -236,7 +235,7 @@ export default function App() {
   useEffect(() => {
     if (!focusAfterMove.current) return;
     focusAfterMove.current = false;
-    stopBtnRef.current?.focus();
+    stopBtnRef.current?.focus({ preventScroll: true });
   }, [activeKey]);
   const onRowKey = (e, i) => {
     let j;
@@ -254,178 +253,122 @@ export default function App() {
     <button
       key={`${e.root}-${e.quality.key}`}
       onClick={() => jumpTo(e)}
-      className="es-link"
-      style={{ background: "none", border: 0, padding: 0, cursor: "pointer", color: "var(--es-accent)", font: "inherit" }}
+      className="es-btn es-small es-num"
+      aria-label={`${e.root}${e.quality.displayName}: ${e.notes.join(" ")}${withInterval ? `, its root ${e.interval} semitones up` : ""}`}
       title={e.notes.join(" ")}
     >
-      {withInterval ? `(${e.interval}) ` : ""}{e.root}{e.quality.displayName}
+      {e.root}{e.quality.displayName}{withInterval ? <small>+{e.interval}</small> : null}
     </button>
   );
 
-  return (
-    <div className="es-app" ref={appRef}>
-      {/* The shared frame: brand (left) · the global cluster (right) — same
-          chrome as every suite app; MIDI and Library slots omitted here. */}
-      <div className="es-shellbar">
-        <div className="brand">
-          <img src={appIcon} alt="" />
-          <span className="nm">Chord Dictionary</span>
-        </div>
-        <div className="mid"></div>
-        <GlobalClusterMount densityTargetRef={appRef} />
-      </div>
-      <div style={{ maxWidth: 1100, margin: "0 auto", padding: "var(--es-space-4)" }}>
-        <header style={{ display: "flex", flexWrap: "wrap", gap: "var(--es-space-3)", alignItems: "baseline", marginBottom: "var(--es-space-4)" }}>
-          <h1 style={{ fontSize: "var(--es-text-xl)", margin: 0 }}>Chord Dictionary</h1>
-          <span style={{ color: "var(--es-fg-muted)", fontSize: "var(--es-text-sm)" }}>
-            {rows.length} of {dictionarySize()} qualities · type a chord or alias to jump · pick a row to inspect (arrow keys move through the rows)
-          </span>
-        </header>
+  const facts = selected && [
+    ["Notes", selTones.join(" ")],
+    ["Intervals", selected.intervals.join(" ")],
+    ["Pitch classes", [...selPcs].sort((a, b) => a - b).join(", ")],
+    ["Forte", forte],
+    ["Binary", selected.binary],
+    ["Decimal", selected.decimal],
+    ["Hex", `0x${selected.decimal.toString(16).toUpperCase()}`],
+    ...(selected.aliases.length ? [["Aliases", selected.aliases.join(", ")]] : []),
+  ];
 
-        <div style={{ display: "flex", flexWrap: "wrap", gap: "var(--es-space-3)", marginBottom: "var(--es-space-4)", alignItems: "center" }}>
-          <label style={{ display: "flex", gap: "var(--es-space-2)", alignItems: "center" }}>
-            <span>Root</span>
-            <select value={root} onChange={(e) => setRoot(e.target.value)} className="es-control">
+  return (
+    <div className="cd-app">
+      <section className="es-card" aria-label="Find a chord">
+        <div className="es-row cd-find">
+          <label className="es-field">
+            Root
+            <select value={root} onChange={(e) => setRoot(e.target.value)} className="es-control es-num">
               {ROOTS.map((r) => (<option key={r} value={r}>{r}</option>))}
             </select>
           </label>
-          <input
-            type="search"
-            placeholder="Type a chord or alias (Bb7, F#m7, min7)…"
-            value={query}
-            onChange={(e) => onQuery(e.target.value)}
-            aria-label="Type a chord symbol or alias to jump, or filter the table"
-            className="es-control"
-            style={{ flex: "1 1 220px" }}
-          />
-          <button onClick={() => exportJson(qualities)} className="es-btn es-primary">Export JSON</button>
+          <label className="es-field cd-search">
+            Chord or alias
+            <input
+              type="search" className="es-control" value={query} onChange={(e) => onQuery(e.target.value)}
+              placeholder="B♭7, F♯m7, min7…" aria-describedby="cd-count"
+            />
+          </label>
+          <button type="button" onClick={() => exportJson(qualities)} className="es-btn">Export as JSON</button>
         </div>
+        <p className="es-note" id="cd-count">
+          <span className="es-num">{rows.length}</span> of <span className="es-num">{dictionarySize()}</span> chord qualities. Type a chord to go to it, or pick a row below; the up and down arrows move through the rows.
+        </p>
+      </section>
 
-        {/* Per-quality inspector — the MIDIsplainer-style explainer with
-            square / hex / circle display options. */}
-        {selected && (
-          <div className="es-panel" style={{ display: "flex", flexWrap: "wrap", gap: "var(--es-space-4)", marginBottom: "var(--es-space-4)", alignItems: "flex-start" }}>
-            <div style={{ minWidth: 200, flex: "1 1 280px" }}>
-              <div style={{ fontSize: "var(--es-text-2xl, 2rem)", fontWeight: 700, lineHeight: 1.05 }}>{root}{selected.displayName}</div>
-              <div style={{ color: "var(--es-fg-2)", marginBottom: "var(--es-space-2)" }}>{selected.fullName}</div>
-              <dl style={{ display: "grid", gridTemplateColumns: "auto 1fr", gap: "2px var(--es-space-3)", margin: 0, fontSize: "var(--es-text-sm)" }}>
-                <dt style={{ color: "var(--es-fg-muted)" }}>Notes</dt><dd style={{ margin: 0, fontWeight: 600 }}>{selTones.join(" ")}</dd>
-                <dt style={{ color: "var(--es-fg-muted)" }}>Intervals</dt><dd style={{ margin: 0, ...mono }}>{selected.intervals.join(" ")}</dd>
-                <dt style={{ color: "var(--es-fg-muted)" }}>Pitch classes</dt><dd style={{ margin: 0, ...mono }}>{[...selPcs].sort((a, b) => a - b).join(",")}</dd>
-                <dt style={{ color: "var(--es-fg-muted)" }}>Forte</dt><dd style={{ margin: 0, ...mono }}>{forte}</dd>
-                <dt style={{ color: "var(--es-fg-muted)" }}>Binary</dt><dd style={{ margin: 0, ...mono }}>{selected.binary}</dd>
-                <dt style={{ color: "var(--es-fg-muted)" }}>Decimal</dt><dd style={{ margin: 0, ...mono }}>{selected.decimal}</dd>
-                {selected.aliases.length > 0 && (<>
-                  <dt style={{ color: "var(--es-fg-muted)" }}>Aliases</dt>
-                  <dd style={{ margin: 0, color: "var(--es-fg-muted)" }}>{selected.aliases.join(", ")}</dd>
-                </>)}
-                {equivalents.alt.length > 0 && (<>
-                  <dt style={{ color: "var(--es-fg-muted)" }}>Alt. spellings</dt>
-                  <dd style={{ margin: 0, display: "flex", flexWrap: "wrap", gap: "0 var(--es-space-2)" }}>
-                    {equivalents.alt.map((e) => eqLink(e, false))}
-                  </dd>
-                </>)}
-                {equivalents.inv.length > 0 && (<>
-                  <dt style={{ color: "var(--es-fg-muted)" }}>Inversions</dt>
-                  <dd style={{ margin: 0, display: "flex", flexWrap: "wrap", gap: "0 var(--es-space-2)" }}>
-                    {equivalents.inv.map((e) => eqLink(e, true))}
-                  </dd>
-                </>)}
-              </dl>
-            </div>
-            <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "var(--es-space-2)" }}>
-              <div style={{ display: "flex", gap: 4 }}>
-                {[["circle", "◯ circle"], ["square", "▦ square"], ["hex", "⬡ hex"]].map(([m, label]) => (
-                  <button key={m} className={`es-btn es-small ${mode === m ? "es-primary" : ""}`} onClick={() => setMode(m)}>{label}</button>
-                ))}
-              </div>
-              {/* Contextual toggle: circle → note visibility; grids → position */}
-              <div style={{ minHeight: 28 }}>
-                {mode === "circle" ? (
-                  <button className={`es-btn es-small ${showAllNotes ? "es-primary" : ""}`} onClick={() => setShowAllNotes((v) => !v)}>
-                    {showAllNotes ? "all notes" : "chord tones"}
-                  </button>
-                ) : (
-                  <button className={`es-btn es-small ${secondPosition ? "es-primary" : ""}`} onClick={() => setSecondPosition((v) => !v)}>
-                    {secondPosition ? "2nd position" : "1st position"}
-                  </button>
-                )}
-              </div>
-              <ChordView
-                mode={mode} root={root} rootPc={rootPc}
-                intervals={selected.intervals} notes={selTones} pcs={selPcs} names={selNames}
-                posOffset={secondPosition ? 2 : 0} showOnlyChordTones={!showAllNotes}
-              />
-            </div>
+      {selected && (
+        <section className="es-card cd-chord" aria-labelledby="cd-name">
+          <div className="cd-facts">
+            <h2 id="cd-name" className="es-num">{root}{selected.displayName}</h2>
+            <p className="cd-full">{selected.fullName}</p>
+            <dl>
+              {facts.map(([k, v]) => (<React.Fragment key={k}><dt>{k}</dt><dd className="es-num">{v}</dd></React.Fragment>))}
+              {equivalents.alt.length > 0 && (<><dt>Other spellings</dt><dd className="cd-links">{equivalents.alt.map((e) => eqLink(e, false))}</dd></>)}
+              {equivalents.inv.length > 0 && (<><dt>Same notes as</dt><dd className="cd-links">{equivalents.inv.map((e) => eqLink(e, true))}</dd></>)}
+            </dl>
           </div>
-        )}
+          <div className="cd-view">
+            <div className="es-row">
+              <Strip label="Drawn as" value={mode} onChange={setMode} options={[["circle", "Circle"], ["square", "Squares"], ["hex", "Hexagons"]]} />
+              {mode === "circle"
+                ? <Strip label="Notes" value={showAllNotes ? "all" : "chord"} onChange={(v) => setShowAllNotes(v === "all")} options={[["chord", "Chord tones"], ["all", "All twelve"]]} />
+                : <Strip label="Position" value={secondPosition ? "2" : "1"} onChange={(v) => setSecondPosition(v === "2")} options={[["1", "First"], ["2", "Second"]]} />}
+            </div>
+            <ChordView
+              mode={mode} root={root} rootPc={rootPc}
+              intervals={selected.intervals} notes={selTones} pcs={selPcs} names={selNames}
+              posOffset={secondPosition ? 2 : 0} showOnlyChordTones={!showAllNotes}
+            />
+          </div>
+        </section>
+      )}
 
-        <div className="es-panel" style={{ overflowX: "auto", padding: 0 }}>
-          <table style={{ borderCollapse: "collapse", width: "100%" }}>
-            <thead>
-              <tr>
-                <th style={th} scope="col">Symbol</th>
-                <th style={th} scope="col">Full name</th>
-                <th style={th} scope="col">Tones (from {root})</th>
-                <th style={th} scope="col">Intervals</th>
-                <th style={th} scope="col">PCS</th>
-                <th style={th} scope="col">Binary</th>
-                <th style={th} scope="col">Dec</th>
-                <th style={th} scope="col">Hex</th>
-                <th style={th} scope="col">Aliases</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map(({ quality: c, tones, hex }, i) => {
-                const active = c.key === activeKey;
-                const isStop = c.key === stopKey;
-                return (
-                  <tr
-                    key={c.key}
-                    ref={active ? activeRowRef : undefined}
-                    onClick={() => setSelectedKey(c.key)}
-                    style={{
-                      cursor: "pointer",
-                      background: active ? "var(--es-bg-sunken)" : undefined,
-                      // Not colour alone: the selected row also gets a bar
-                      // down its left edge and a ▸ before its symbol.
-                      boxShadow: active ? "inset 4px 0 0 var(--es-accent)" : undefined,
-                    }}
-                  >
-                    <td style={{ ...cell, fontWeight: 600, whiteSpace: "nowrap" }}>
-                      <button
-                        type="button"
-                        ref={isStop ? stopBtnRef : undefined}
-                        tabIndex={isStop ? 0 : -1}
-                        aria-pressed={active}
-                        aria-label={`${root}${c.displayName}, ${c.fullName}`}
-                        onClick={(e) => { e.stopPropagation(); setSelectedKey(c.key); }}
-                        onKeyDown={(e) => onRowKey(e, i)}
-                        style={{ background: "none", border: 0, padding: 0, font: "inherit", color: "inherit", cursor: "pointer", textAlign: "left" }}
-                      >
-                        <span aria-hidden="true" style={{ display: "inline-block", width: "1em", color: "var(--es-accent)" }}>{active ? "▸" : ""}</span>
-                        {root}{c.displayName}
-                      </button>
-                    </td>
-                    <td style={cell}>{c.fullName}</td>
-                    <td style={{ ...cell, whiteSpace: "nowrap" }}>{tones.join(" ")}</td>
-                    <td style={{ ...cell, ...mono }}>{c.intervals.join(" ")}</td>
-                    <td style={{ ...cell, ...mono }}>{c.pcs.join(",")}</td>
-                    <td style={{ ...cell, ...mono }}>{c.binary}</td>
-                    <td style={{ ...cell, ...mono }}>{c.decimal}</td>
-                    <td style={{ ...cell, ...mono }}>{hex}</td>
-                    <td style={{ ...cell, fontSize: "var(--es-text-sm)", color: "var(--es-fg-muted)" }}>{c.aliases.join(", ")}</td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-
-        <footer style={{ marginTop: "var(--es-space-4)", color: "var(--es-fg-muted)", fontSize: "var(--es-text-sm)" }}>
-          Successor to the MIDIsplainer Chord-Dictionary branch — all data from <code style={mono}>@enkerli/theory</code>. CC0.
-        </footer>
-      </div>
+      <section className="es-card cd-list" aria-label="Every chord quality" ref={listRef}>
+        {rows.length === 0 && <p className="es-empty">No chord goes by “{query}”. Try a symbol (m7), a name (minor), or part of either.</p>}
+        <table hidden={rows.length === 0}>
+          <thead>
+            <tr>
+              <th scope="col">Symbol</th>
+              <th scope="col">Full name</th>
+              <th scope="col">Notes from {root}</th>
+              <th scope="col" className="cd-wide">Intervals</th>
+              <th scope="col" className="cd-wide">Pitch classes from the root</th>
+              <th scope="col" className="cd-wide">Decimal</th>
+              <th scope="col" className="cd-wide">Aliases</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map(({ quality: c, tones }, i) => {
+              const active = c.key === activeKey;
+              const isStop = c.key === stopKey;
+              return (
+                <tr key={c.key} ref={active ? activeRowRef : undefined} className={active ? "cd-on" : undefined} onClick={() => setSelectedKey(c.key)}>
+                  <td>
+                    <button
+                      type="button" className="cd-pick es-num"
+                      ref={isStop ? stopBtnRef : undefined}
+                      tabIndex={isStop ? 0 : -1}
+                      aria-pressed={active}
+                      aria-label={`${root}${c.displayName}, ${c.fullName}`}
+                      onClick={(e) => { e.stopPropagation(); setSelectedKey(c.key); }}
+                      onKeyDown={(e) => onRowKey(e, i)}
+                    >
+                      {root}{c.displayName}
+                    </button>
+                  </td>
+                  <td>{c.fullName}</td>
+                  <td className="es-num">{tones.join(" ")}</td>
+                  <td className="es-num cd-wide">{c.intervals.join(" ")}</td>
+                  <td className="es-num cd-wide">{c.pcs.join(",")}</td>
+                  <td className="es-num cd-wide">{c.decimal}</td>
+                  <td className="cd-wide cd-quiet">{c.aliases.join(", ")}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </section>
+      <p className="es-note">All of it comes from the suite's own chord dictionary, <code className="es-num">@enkerli/theory</code>. Public domain (CC0).</p>
     </div>
   );
 }

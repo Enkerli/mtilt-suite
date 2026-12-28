@@ -72,7 +72,7 @@ const PARAM_MAP = { Cutoff: 1, Reso: 2, Output: 8, VelVCA: 9, Glide: 10,
                     SbMode: 55, SbAtk: 56, SbDec: 57, SbSus: 58, SbRel: 59,
                     // Waveguide model (0 MiniSax, 1 WindCore) and WindCore's character controls, each 0..1, in
                     // Vane's WindCore/character.json order (vane-dsp.cpp: kWindParam0 = 61).
-                    // The voice on the microphone (vane-dsp.cpp: [88..94]); the mic itself is the header's Mic chip.
+                    // The voice on the microphone (vane-dsp.cpp: [88..94]); the mic itself is the Microphone button at the foot of Play.
                     VoiceTongue: 88, VoiceChiff: 89, VoiceVowel: 90, VoiceUpper: 91, VoiceBreath: 92, VoicePitch: 93, VoiceTranspose: 94, VoicePitchBend: 95, VoicePitchSlew: 96,
                     WgModel: 60,
                     WindMouth: 61, WindMouthDepth: 62, WindBite: 63, WindResponse: 64, WindWeight: 65, WindAir: 66, WindReed: 67, WindChamber: 68, WindBaffle: 69, WindCone: 70, WindHoles: 71, WindBell: 72, WindBody: 73, WindBodySize: 74, WindFingers: 75, WindTongue: 76, WindChiff: 77, WindChiffColor: 78, WindBloom: 79, WindScoop: 80, WindKeyNoise: 81, WindWobble: 82, WindShimmer: 83, WindDrift: 84, WindVibrato: 85, WindVibRate: 86, WindSlur: 87 };
@@ -470,9 +470,9 @@ async function startMidi() {
   midi.onPortsChanged(refreshDevices);
 }
 
-// ── MIDI-in selector, injected into the existing header so it flows with the
-//    other controls (no overlap) and inherits the page's .chip styling. Falls
-//    back to a non-overlapping fixed pill only if the header isn't found. ───────
+// ── What only this browser version has: a MIDI input to choose, the microphone,
+//    two aids for comparing with the plugin. They go in #vBrowser, the row the page
+//    keeps for them at the foot of Play, in the suite's own controls. ───────────────
 let statusEl, selectEl;
 function setStatus(t) { if (statusEl) statusEl.textContent = t; }
 
@@ -511,14 +511,16 @@ function refreshDevices() {
   midi.selectInput(pick ? pick.id : null);
 }
 function buildChrome() {
-  const chip = document.createElement('span');
-  chip.title = 'Standalone Web Audio synth — MIDI input';
-  const label = document.createElement('span');
-  label.textContent = 'MIDI';
-  label.style.cssText = 'color:var(--vn-muted);font-size:10px;text-transform:uppercase;letter-spacing:.06em;margin-right:5px';
+  const button = (text, title) => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'es-btn es-small'; b.textContent = text; b.title = title;
+    return b;
+  };
+
+  const field = document.createElement('label');
+  field.className = 'es-field';
   selectEl = document.createElement('select');
-  selectEl.setAttribute('aria-label', 'MIDI input device');
-  selectEl.style.cssText = 'background:transparent;color:inherit;border:none;font:inherit;cursor:pointer;max-width:130px;min-height:24px;padding:2px 0';
+  selectEl.className = 'es-control';
   selectEl.onchange = () => {
     startAudio();
     if (!midi) return;
@@ -526,70 +528,52 @@ function buildChrome() {
     const name = midi.inputs.find((p) => p.id === selectEl.value)?.name;
     try { if (name) localStorage.setItem(MIDI_IN_KEY, name); else localStorage.removeItem(MIDI_IN_KEY); } catch {}
   };
+  field.append('MIDI input', selectEl);
   statusEl = document.createElement('span');
-  statusEl.style.cssText = 'color:var(--vn-muted);font-size:10px;margin-left:6px';
+  statusEl.className = 'es-note';
   statusEl.textContent = 'click to enable';
-  chip.append(label, selectEl, statusEl);
 
   // Velocity->Cutoff brightness toggle: a REAL factory mod-matrix route
   // (0.15 lin — PluginProcessor.cpp kFactory[9]) that fires from the raw MIDI
   // velocity byte independent of breath, so a wind controller with a fixed/high
   // note-on velocity gets an unwanted brightness kick on every attack. Default
-  // OFF (matches the other Vane versions); this standalone-only checkbox lets
+  // OFF (matches the other Vane versions); this standalone-only switch lets
   // it be switched on, since it's an interesting effect worth keeping available.
   // No real UI knob exists for this (it isn't a user-facing param in index.html),
   // so it lives here rather than intercepting a page control that doesn't exist.
-  const velChip = document.createElement('label');
-  velChip.title = "Velocity->Cutoff brightness kick (off by default to match the other Vane versions; the real factory mod-matrix route, but it fires from raw MIDI velocity independent of breath)";
-  velChip.style.cssText = 'display:inline-flex;align-items:center;gap:5px;cursor:pointer';
-  const velLabel = document.createElement('span');
-  velLabel.textContent = 'Vel→brightness';
-  velLabel.style.cssText = 'color:var(--vn-muted);font-size:10px;text-transform:uppercase;letter-spacing:.06em';
-  const velCheckbox = document.createElement('input');
-  velCheckbox.type = 'checkbox';
-  velCheckbox.onchange = () => post({ type: 'param', id: 11, value: velCheckbox.checked ? 1 : 0 });
-  velChip.append(velCheckbox, velLabel);
+  const velBtn = button('Velocity brightens', 'A harder note-on opens the filter a little. Off by default, as in the other Vane versions.');
+  velBtn.setAttribute('aria-pressed', 'false');
+  velBtn.onclick = () => {
+    const on = velBtn.getAttribute('aria-pressed') !== 'true';
+    velBtn.setAttribute('aria-pressed', String(on));
+    post({ type: 'param', id: 11, value: on ? 1 : 0 });
+  };
 
-  // Build-id chip — this is a prototype and it's been too easy to test a stale
-  // cached build without knowing. Shows exactly which build is running (the
-  // timestamp injected at build time), so "am I current?" is answerable at a
-  // glance, no DevTools. 'dev' = unbuilt source.
-  const buildChip = document.createElement('span');
-  buildChip.title = 'Running build id (cache-bust tag). If this is not the latest, hard-reload.';
-  buildChip.textContent = 'build ' + ASSET_V;
-  buildChip.style.cssText = 'color:var(--vn-muted);font-size:10px;font-variant-numeric:tabular-nums;letter-spacing:.02em';
+  // Mic: the voice input (off by default; the browser asks for permission the first time)
+  const micBtn = button('Microphone', 'Use the microphone as the voice input (Audio in, Voice Pitch, Input 1/2). Headphones please.');
+  micBtn.setAttribute('aria-pressed', 'false');
+  micBtn.onclick = async () => micBtn.setAttribute('aria-pressed', String(!!(await setMic(!micStream))));
 
   // Copy the recent raw MIDI stream (pressure/notes + timing) to the clipboard,
   // so the exact controller behaviour at a note transition can be shared and
   // compared against the JUCE plugin.
-  const midiBtn = document.createElement('span');
-  midiBtn.textContent = '⧉ MIDI';
-  midiBtn.title = 'Copy the last ~6s of raw MIDI (notes + pressure + timing) to the clipboard';
-  midiBtn.style.cssText = 'color:var(--vn-muted);font-size:10px;cursor:pointer;text-transform:uppercase;letter-spacing:.04em';
-  midiBtn.onclick = async () => { const n = await copyMidiLog(); const o = midiBtn.textContent; midiBtn.textContent = 'copied ' + n; setTimeout(() => { midiBtn.textContent = o; }, 1400); };
+  const midiBtn = button('Copy recent MIDI', 'Copy the last ~6 s of raw MIDI (notes, pressure, timing) to the clipboard');
+  midiBtn.onclick = async () => {
+    const n = await copyMidiLog();
+    midiBtn.textContent = `Copied ${n}`;
+    setTimeout(() => { midiBtn.textContent = 'Copy recent MIDI'; }, 1400);
+  };
 
-  // Mic: the voice input (off by default; the browser asks for permission the first time)
-  const micBtn = document.createElement('span');
-  micBtn.textContent = '○ Mic';
-  micBtn.title = 'Use the microphone as the voice input (Voice controls in the WindCore panel, Voice Pitch, Input 1/2). Headphones please.';
-  micBtn.style.cssText = 'color:var(--vn-muted);font-size:10px;cursor:pointer;text-transform:uppercase;letter-spacing:.04em';
-  micBtn.onclick = async () => { const on = await setMic(!micStream); micBtn.textContent = on ? '● Mic' : '○ Mic'; micBtn.style.color = on ? 'var(--vn-text)' : 'var(--vn-muted)'; };
+  // The build id: this is a prototype and it's been too easy to test a stale
+  // cached build without knowing. Shows exactly which build is running (the
+  // timestamp injected at build time), so "am I current?" is answerable at a
+  // glance, no DevTools. 'dev' = unbuilt source.
+  const buildEl = document.createElement('span');
+  buildEl.className = 'es-note';
+  buildEl.title = 'The build that is running. If this is not the latest, reload without the cache.';
+  buildEl.textContent = 'build ' + ASSET_V;
 
-  const header = document.querySelector('.header');
-  if (header) {
-    micBtn.className = 'chip';
-    chip.className = 'chip'; chip.style.cursor = 'default';                 // reuse the page's chip styling
-    velChip.className = 'chip';
-    buildChip.className = 'chip';
-    midiBtn.className = 'chip';
-    header.append(chip, velChip, micBtn, midiBtn, buildChip);
-  } else {                                   // defensive fallback — bottom corner, out of the way
-    const bar = document.createElement('div');
-    bar.style.cssText = 'position:fixed;bottom:8px;right:8px;z-index:9999;display:flex;gap:8px;align-items:center;' +
-      'font:11px/1.4 system-ui;background:rgba(20,18,16,.85);color:#e8e2d6;padding:6px 10px;border-radius:8px';
-    bar.append(chip, velChip, micBtn, midiBtn, buildChip);
-    document.body.appendChild(bar);
-  }
+  document.getElementById('vBrowser').append(field, statusEl, micBtn, velBtn, midiBtn, buildEl);
 }
 
 // Hide Patch-tab controls the WASM voice doesn't implement YET (Transient

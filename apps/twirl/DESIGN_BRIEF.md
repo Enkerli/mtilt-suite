@@ -36,8 +36,9 @@ life of its own, and you can step back in at any moment.
    nothing stands between opening Twirl and drawing. The splash ("Draw
    something. Tap anywhere to start the sound.") goes on the first tap.
 2. **The sheet is the instrument.** Paper and hand-drawn feel on the sheet
-   (Caveat for display, Inter Tight for controls, JetBrains Mono for
-   readouts; the suite's paper-and-ink tokens). Controls sit around it, never
+   (Inter Tight for words, JetBrains Mono for readouts, the suite's
+   paper-and-ink tokens; Caveat went with the suite's design language,
+   2026-12-28). Controls sit around it, never
    over the middle of it while you play.
 3. **Two modes, Simple and Everything** (decided 2026-10-25; it replaces the
    old Simple / More / Everything). Simple is the minimum. Everything is the

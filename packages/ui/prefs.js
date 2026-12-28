@@ -86,6 +86,15 @@ function writeLegacyTheme(scheme) {
   } catch { /* storage unavailable */ }
 }
 
+/** ?theme=dark (or light) in the page's address: that scheme for this visit, whatever is saved, and nothing is saved.
+ *  For screenshots and links; choosing a scheme in Display and play ends it. */
+let addressScheme = (() => {
+  try {
+    const t = new URLSearchParams(globalThis.location?.search ?? "").get("theme");
+    return t === "light" || t === "dark" ? t : null;
+  } catch { return null; }
+})();
+
 const valid = (key, value) => PREF_CHOICES[key]?.includes(value) ?? false;
 
 /**
@@ -101,6 +110,7 @@ export function getPrefs() {
   // "enkerli.theme" (Vane, Twirl, DrawnQurve) must be able to change it.
   const legacy = readLegacyTheme();
   if (legacy) out.colorScheme = legacy;
+  if (addressScheme) out.colorScheme = addressScheme;
   return out;
 }
 
@@ -119,7 +129,7 @@ export function setPrefs(changes = {}) {
     rec[key] = value;
     applied[key] = value;
   }
-  if ("colorScheme" in applied) writeLegacyTheme(applied.colorScheme);
+  if ("colorScheme" in applied) { addressScheme = null; writeLegacyTheme(applied.colorScheme); }
   writeRecord(rec);
   const now = getPrefs();
   applyPrefs(now);

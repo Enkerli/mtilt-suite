@@ -24,12 +24,11 @@ const result = await build({
   minify: !process.env.FLUE_DEBUG, write: false, logLevel: "warning",
 });
 const js = result.outputFiles[0].text.replace(/<\/script/gi, "<\\/script");
-const tokens = readFileSync(join(suite, "packages/ui/tokens/tokens.css"), "utf8");
+const { inlineStyles } = await import(pathToFileURL(join(suite, "packages/ui/tools/inline-styles.mjs")).href);
 
-let html = readFileSync(join(page, "src/template.html"), "utf8");
+let html = inlineStyles(readFileSync(join(page, "src/template.html"), "utf8"));   // the suite's tokens and fonts, inside the page
 if (!html.includes('<script type="module">\n/*__SCRIPT__*/')) throw new Error("template.html: the script slot moved; update WebUI/build.mjs");
 html = html
-  .replace("/*__TOKENS__*/", () => tokens)
   .replace('<script type="module">\n/*__SCRIPT__*/', () => `<script>\n${js}`);
 if (/<script[^>]*type="module"/.test(html)) throw new Error("module script remains: WKWebView/custom-scheme hazard");
 

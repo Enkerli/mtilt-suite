@@ -2,38 +2,9 @@ import { useEffect, useRef, useState } from 'react';
 import { allStyleNames, importStyleFromJson } from '../lib/gloriarp-clip';
 import type { GrooveClipRequest } from '../lib/gloriarp-clip';
 import { bridge, IN_PLUGIN, b64ToBytes } from '../lib/juce-bridge';
-import { createKnob } from '@enkerli/ui/knob';
 import { STYLES_CHANGED } from '../lib/suite-library';
-
-/**
- * A knob as a React island (docs/DESIGN_AGENT_ANSWERS.md §3 — "a slider
- * that looks like a knob") — same wrap-a-vanilla-component pattern as
- * SharedFrame.tsx's GlobalClusterMount: mount once, sync live value
- * changes in a second effect, route onChange through a ref so the mount
- * effect never needs to re-run just because a fresh closure came in.
- */
-function KnobField({ value, onChange, label, hue, format, title }: {
-  value: number; onChange: (v: number) => void; label: string; hue: string;
-  format: (v: number) => string; title?: string;
-}) {
-  const hostRef = useRef<HTMLDivElement>(null);
-  const knobRef = useRef<ReturnType<typeof createKnob> | null>(null);
-  const onChangeRef = useRef(onChange);
-  onChangeRef.current = onChange;
-  useEffect(() => {
-    knobRef.current = createKnob(hostRef.current!, {
-      min: 0, max: 1, step: 0.01, value, label, hue, format,
-      onChange: (v) => onChangeRef.current(v),
-    });
-    return () => knobRef.current?.destroy();
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- mounts once; value syncs below
-  }, []);
-  useEffect(() => {
-    if (knobRef.current && knobRef.current.value !== value) knobRef.current.update({ value });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [value]);
-  return <div ref={hostRef} className="mc-knob-field" title={title} />;
-}
+import { say } from '../lib/frame';
+import { pct, Slider, Strip } from './suite';
 
 interface GrooveGeneratorProps {
   onGenerate: (req: GrooveClipRequest) => void;
@@ -57,19 +28,23 @@ interface GrooveGeneratorProps {
 }
 
 /**
- * The GloriArp panel: a prog goes in, an accompaniment comes out — as a
+ * The Groove tab, on GloriArp's engine: a progression goes in, an accompaniment comes out — as a
  * regular clip, so the plugin's host-synced playback (and the iPad share
- * sheet) apply to it like any other. Sits beside the progression generator.
+ * sheet) apply to it like any other. 
  *
  * "Learn" (docs/GLORIARP_NEXT.md slice C): the selected clip becomes a
  * style — curated capture through extractPhrase, persisted locally, offered
  * in the same dropdown as the bundled styles.
  */
+const GATES = [
+  { value: '', label: "The style's" }, { value: 'staccato', label: 'Staccato' }, { value: 'tenuto', label: 'Tenuto' },
+  { value: 'legato', label: 'Legato' }, { value: 'mixed', label: 'Mixed' },
+];
+
 export function GrooveGenerator({
   onGenerate, selectedLeadsheet, onLearnStyle, onLearnFamilyStyle, familySize = 0,
   onGenerateVariants, hasSelectedClip,
 }: GrooveGeneratorProps) {
-  const [expanded, setExpanded] = useState(false);
   const [progression, setProgression] = useState('Dm7 | G7 | Cmaj7 | A7');
   const [styleNames, setStyleNames] = useState<string[]>(() => allStyleNames());
   const [style, setStyle] = useState('walking-bass');
@@ -84,11 +59,8 @@ export function GrooveGenerator({
   const [pocket, setPocket] = useState(0);
   const [inflect, setInflect] = useState(0);
   const [pass, setPass] = useState(0);
-  // Continuous mutation (docs/GLORIARP_NEXT.md §3e/§3f) — independent
-  // per-pass re-roll of each dimension, plus slide promotion. Collapsed by
-  // default (morphExpanded): 6 more controls would clutter the common path,
-  // and none of them matter until `pass` is actually stepping through takes.
-  const [morphExpanded, setMorphExpanded] = useState(false);
+  // Continuous mutation (docs/GLORIARP_NEXT.md §3e/§3f): an independent re-roll of each dimension per take, plus slide
+  // promotion. None of them matter until `pass` is stepping through takes, so they sit in a section of their own.
   const [morphNotes, setMorphNotes] = useState(0);
   const [morphPocket, setMorphPocket] = useState(0);
   const [morphRests, setMorphRests] = useState(0);
@@ -96,9 +68,6 @@ export function GrooveGenerator({
   const [slide, setSlide] = useState(0);
   const [glideMs, setGlideMs] = useState(120);
   const [learnName, setLearnName] = useState('');
-  const [learnMsg, setLearnMsg] = useState('');
-  const [importMsg, setImportMsg] = useState('');
-  const [variantsMsg, setVariantsMsg] = useState('');
   const [variantsBusy, setVariantsBusy] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -108,16 +77,15 @@ export function GrooveGenerator({
       const kind = importStyleFromJson(text, name);
       setStyleNames(allStyleNames());
       setStyle(name);
-      setImportMsg(`⬆ imported "${name}" — a ${kind === 'model' ? 'style MODEL' : 'source phrase'}`);
+      say(`Imported “${name}”, ${kind === 'model' ? 'a style model' : 'a source phrase'}.`);
     } catch (err) {
-      setImportMsg(`✗ import "${filename}": ${err instanceof Error ? err.message : err}`);
+      say(`Could not import “${filename}”: ${err instanceof Error ? err.message : err}`);
     }
   };
 
   // Plugin: the native picker answers bridge.openFile('*.json') with a
   // fileOpened event ({ name, b64 }). Only .json is ours — .mid imports are
-  // handled by MidiCurator's own fileOpened listener. Hooks must sit above
-  // the collapsed-state early return (hooks order is per-render).
+  // handled by MidiCurator's own fileOpened listener.
   const importJsonRef = useRef(importJsonText);
   importJsonRef.current = importJsonText;
   useEffect(() => {
@@ -134,32 +102,11 @@ export function GrooveGenerator({
     const onStyles = (e: Event) => {
       const name = (e as CustomEvent<{ name?: string }>).detail?.name;
       setStyleNames(allStyleNames());
-      if (name) { setStyle(name); setExpanded(true); }
+      if (name) setStyle(name);
     };
     window.addEventListener(STYLES_CHANGED, onStyles);
     return () => window.removeEventListener(STYLES_CHANGED, onStyles);
   }, []);
-
-  if (!expanded) {
-    return (
-      <button className="mc-btn--gen-toggle" onClick={() => setExpanded(true)}>
-        + GloriArp groove
-      </button>
-    );
-  }
-
-  const feelNum = (label: string, value: number, set: (v: number) => void) => (
-    <label className="mc-groove-gen__feel">
-      {label}
-      <input
-        type="number" min={0} max={1} step={0.1} value={value}
-        onChange={e => set(Math.min(1, Math.max(0, Number(e.target.value) || 0)))}
-        className="mc-groove-gen__num"
-      />
-    </label>
-  );
-
-  const pct = (v: number) => `${Math.round(v * 100)}%`;
 
   /** The morph/slide fields, only included when nonzero — same
    *  spreading discipline as the rest of this component's request
@@ -177,43 +124,45 @@ export function GrooveGenerator({
    *  behavior); an explicit slider value always overrides that default. */
   const anyAliasableMorph = () => !!(morphNotes || morphPocket || morphRests);
 
+  /** What is on the panel, as the engine takes it: anything at zero is left out, which means off. */
+  const request = (): GrooveClipRequest => ({
+    progression, style, seed, bpm,
+    ...(rhythm.trim() ? { rhythm: rhythm.trim() } : {}),
+    ...(gate ? { gate } : {}),
+    ...(dynamics ? { dynamics } : {}),
+    ...(rests ? { rests } : {}),
+    ...(anticipation ? { anticipation } : {}),
+    ...(variety ? { variety } : {}),
+    ...(pocket ? { pocket } : {}),
+    ...(inflect ? { inflect } : {}),
+    ...morphFields(),
+  });
+
   const learn = (fn: ((name: string) => string) | undefined, kind: 'clip' | 'family') => {
     if (!fn) return;
     const name = learnName.trim().toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/^-+|-+$/g, '');
-    if (!name) { setLearnMsg('give the style a name first'); return; }
+    if (!name) { say('Give the style a name first.'); return; }
     try {
       const saved = fn(name);
       setStyleNames(allStyleNames());
       setStyle(saved);
       setLearnName('');
-      setLearnMsg(kind === 'family'
-        ? `☆ learned "${saved}" from the whole variant family (${familySize} clip${familySize === 1 ? '' : 's'}) — a style MODEL, sampled fresh per pass`
-        : `☆ learned "${saved}" — it's in the style list now`);
+      say(kind === 'family'
+        ? `Learned “${saved}” from the whole family of ${familySize} clip${familySize === 1 ? '' : 's'}. It plays differently at each take.`
+        : `Learned “${saved}”. It is in the list of styles.`);
     } catch (err) {
-      setLearnMsg(err instanceof Error ? err.message : 'could not learn from this clip');
+      say(err instanceof Error ? err.message : 'Could not learn from this clip.');
     }
   };
 
   const generateVariants = async () => {
     if (!onGenerateVariants) return;
     setVariantsBusy(true);
-    setVariantsMsg('');
     try {
-      const summary = await onGenerateVariants({
-        progression, style, seed, bpm,
-        ...(rhythm.trim() ? { rhythm: rhythm.trim() } : {}),
-        ...(gate ? { gate } : {}),
-        ...(dynamics ? { dynamics } : {}),
-        ...(rests ? { rests } : {}),
-        ...(anticipation ? { anticipation } : {}),
-        ...(variety ? { variety } : {}),
-        ...(pocket ? { pocket } : {}),
-        ...(inflect ? { inflect } : {}),
-        ...morphFields(),
-      });
-      setVariantsMsg(`✓ ${summary}`);
+      const summary = await onGenerateVariants(request());
+      say(`${summary[0]?.toUpperCase() ?? ''}${summary.slice(1)}.`);
     } catch (err) {
-      setVariantsMsg(`✗ ${err instanceof Error ? err.message : 'could not generate variants'}`);
+      say(`Could not make the family: ${err instanceof Error ? err.message : 'something went wrong'}`);
     } finally {
       setVariantsBusy(false);
     }
@@ -230,245 +179,90 @@ export function GrooveGenerator({
     reader.readAsText(file);
   };
 
+  /** 0 to 100 %, and what it does when somebody asks. */
+  const amount = (label: string, value: number, onChange: (v: number) => void, title?: string) => (
+    <Slider label={label} min={0} max={1} step={0.05} value={value} default={0} format={pct} compact onChange={onChange} hostProps={title ? { title } : {}} />
+  );
+
   return (
-    <div className="mc-progression-gen mc-groove-gen">
-      <div className="mc-progression-gen__row">
-        <input
-          type="text"
-          value={progression}
-          onChange={e => setProgression(e.target.value)}
-          placeholder="Dm7 | G7 | Cmaj7 | A7"
-          aria-label="Progression (bar notation)"
-          className="mc-groove-gen__text"
-        />
-      </div>
-      {selectedLeadsheet && selectedLeadsheet.trim() && selectedLeadsheet !== progression && (
-        <div className="mc-progression-gen__row">
-          <button
-            className="mc-groove-gen__from-clip"
-            onClick={() => setProgression(selectedLeadsheet)}
-            title="Use the selected clip's leadsheet as the progression"
-          >
-            ⤷ from selected clip
-          </button>
+    <>
+      <div className="mc-block">
+        <p className="es-note">An accompaniment over a progression, as a new clip.</p>
+        <label className="es-field mc-wide">Progression
+          <input type="text" className="es-control" value={progression} onChange={e => setProgression(e.target.value)} placeholder="Dm7 | G7 | Cmaj7 | A7" spellCheck={false} />
+        </label>
+        {selectedLeadsheet?.trim() && selectedLeadsheet !== progression && (
+          <div><button type="button" className="es-btn es-small" onClick={() => setProgression(selectedLeadsheet)}>Use the open clip's written chords</button></div>
+        )}
+        <div className="es-row">
+          <label className="es-field">Style
+            <select className="es-control" value={style} onChange={e => setStyle(e.target.value)}>{styleNames.map(s => <option key={s} value={s}>{s}</option>)}</select>
+          </label>
+          <button type="button" className="es-btn es-small" title="A phrase or a style model saved by GloriArp, the workspace or msuite"
+            onClick={() => (IN_PLUGIN ? bridge.openFile('*.json') : fileInputRef.current?.click())}>Import a style, .json…</button>
+          {/* The plugin's web view has no working file input: the native picker answers there. */}
+          <input ref={fileInputRef} type="file" hidden accept=".json,application/json" aria-label="Style file"
+            onChange={e => { const file = e.target.files?.[0]; if (file) importFile(file); e.target.value = ''; }} />
         </div>
-      )}
-      <div className="mc-progression-gen__row">
-        <select
-          value={style}
-          onChange={e => setStyle(e.target.value)}
-          aria-label="Style"
-          className="mc-progression-gen__select"
-        >
-          {styleNames.map(s => <option key={s} value={s}>{s}</option>)}
-        </select>
-        <select
-          value={gate}
-          onChange={e => setGate(e.target.value)}
-          aria-label="Gate"
-          className="mc-progression-gen__select"
-        >
-          <option value="">gate: default</option>
-          <option value="staccato">staccato</option>
-          <option value="tenuto">tenuto</option>
-          <option value="legato">legato</option>
-          <option value="mixed">mixed</option>
-        </select>
-      </div>
-      <div className="mc-progression-gen__row">
-        <input
-          type="text"
-          value={rhythm}
-          onChange={e => setRhythm(e.target.value)}
-          placeholder="rhythm UPI, e.g. E(3,8) — optional"
-          aria-label="Rhythm (UPI, optional)"
-          className="mc-groove-gen__text"
-        />
-      </div>
-      <div className="mc-progression-gen__row">
-        <label className="mc-groove-gen__feel">
-          seed
-          <input
-            type="number" min={0} step={1} value={seed}
-            onChange={e => setSeed(Math.max(0, Math.round(Number(e.target.value) || 0)))}
-            className="mc-groove-gen__num"
-          />
-        </label>
-        <label className="mc-groove-gen__feel">
-          bpm
-          <input
-            type="number" min={20} max={300} step={1} value={bpm}
-            onChange={e => setBpm(Math.min(300, Math.max(20, Math.round(Number(e.target.value) || 120))))}
-            className="mc-groove-gen__num"
-          />
-        </label>
-        <label className="mc-groove-gen__feel" title="Loop-pass to render (with variety/pocket, each pass is a take — the cheap variant axis)">
-          take
-          <input
-            type="number" min={0} step={1} value={pass}
-            onChange={e => setPass(Math.max(0, Math.round(Number(e.target.value) || 0)))}
-            className="mc-groove-gen__num"
-          />
-        </label>
-      </div>
-      <div className="mc-progression-gen__row">
-        {feelNum('dyn', dynamics, setDynamics)}
-        {feelNum('rests', rests, setRests)}
-        {feelNum('push', anticipation, setAnticipation)}
-      </div>
-      <div className="mc-progression-gen__row">
-        {feelNum('vary', variety, setVariety)}
-        {feelNum('pocket', pocket, setPocket)}
-        {feelNum('inflect', inflect, setInflect)}
-      </div>
-      <div className="mc-progression-gen__row">
-        <button
-          className="mc-groove-gen__from-clip"
-          onClick={() => setMorphExpanded(v => !v)}
-          aria-expanded={morphExpanded}
-          title="Continuous mutation: re-roll each dimension independently per take, instead of a wholesale regenerate"
-        >
-          {morphExpanded ? '▾' : '▸'} morph (per-take mutation)
-        </button>
-      </div>
-      {morphExpanded && (
-        <>
-          {/* Four knobs, one dial row (docs/DESIGN_AGENT_ANSWERS.md §3) —
-              each dimension gets its own --es-dim-* hue from the Vane
-              vocabulary, "slide" being the one exact name match. */}
-          <div className="mc-progression-gen__row mc-knob-row">
-            <KnobField label="notes" value={morphNotes} onChange={setMorphNotes} hue="var(--es-dim-vel)" format={pct}
-              title="Re-roll note choice (passing tones, octave pops, chord-tone reselection) this much per take" />
-            <KnobField label="pocket" value={morphPocket} onChange={setMorphPocket} hue="var(--es-dim-pressure)" format={pct}
-              title="Re-roll timing/dynamics micro-variation this much per take" />
-            <KnobField label="rests" value={morphRests} onChange={setMorphRests} hue="var(--es-dim-expr)" format={pct}
-              title="Re-roll WHICH steps drop this much per take" />
-            <KnobField label="accents" value={morphAccents} onChange={setMorphAccents} hue="var(--es-dim-bend)" format={pct}
-              title="Re-roll inflect's own articulation choices (sforzando/marcato, staccato/tenuto) and slide promotion this much per take — needs inflect > 0" />
-          </div>
-          {/* slide is a real 0..1 PROBABILITY (an eligible legato transition
-              becomes an audible portamento glide), not literally binary —
-              kept as a knob rather than converted to a toggle/switch, so it
-              doesn't lose that fine control; set in its own row, apart from
-              the 4-dial row above, which is what actually mattered about
-              "shouldn't read as a fifth dial". */}
-          <div className="mc-progression-gen__row mc-knob-row">
-            <KnobField label="slide" value={slide} onChange={setSlide} hue="var(--es-dim-slide)" format={pct}
-              title="Probability an eligible legato transition becomes an audible portamento glide instead of an instant pitch join — needs inflect > 0" />
-            <label className="mc-groove-gen__feel" title="Portamento time (ms) for a promoted slide">
-              glide ms
-              <input
-                type="number" min={0} max={2000} step={10} value={glideMs}
-                onChange={e => setGlideMs(Math.min(2000, Math.max(0, Math.round(Number(e.target.value) || 0))))}
-                className="mc-groove-gen__num"
-              />
-            </label>
-          </div>
-        </>
-      )}
-      <div className="mc-progression-gen__row mc-progression-gen__actions">
-        <button
-          className="mc-btn--generate"
-          onClick={() => onGenerate({
-            progression,
-            style,
-            seed,
-            bpm,
-            ...(rhythm.trim() ? { rhythm: rhythm.trim() } : {}),
-            ...(gate ? { gate } : {}),
-            ...(dynamics ? { dynamics } : {}),
-            ...(rests ? { rests } : {}),
-            ...(anticipation ? { anticipation } : {}),
-            ...(variety ? { variety } : {}),
-            ...(pocket ? { pocket } : {}),
-            ...(inflect ? { inflect } : {}),
-            // A nonzero take only differs when something re-rolls per pass —
-            // default to morph:1 unless a specific dimension slider is set,
-            // which always wins over that default.
-            ...(pass ? { pass, ...(anyAliasableMorph() ? {} : { morph: 1 }) } : {}),
-            ...morphFields(),
-          })}
-        >
-          Generate
-        </button>
-        <button className="mc-btn--gen-cancel" onClick={() => setExpanded(false)}>
-          Cancel
-        </button>
-      </div>
-      {onGenerateVariants && (
-        <div className="mc-progression-gen__row">
-          <button
-            className="mc-groove-gen__from-clip"
-            disabled={variantsBusy}
-            title="Generate a density family (×¼ ×½ ×¾ ×1 ×1½) from the chosen style in one action — needs a style MODEL, not a single phrase"
-            onClick={generateVariants}
-          >
-            {variantsBusy ? '… generating' : '⚡ generate variant family'}
-          </button>
+        <Strip label="Note lengths" showLabel options={GATES} value={gate} onChange={setGate} />
+        <div className="es-row">
+          <label className="es-field mc-rhythm">Rhythm, if not the style's
+            <input type="text" className="es-control" value={rhythm} onChange={e => setRhythm(e.target.value)} placeholder="E(3,8)" spellCheck={false} />
+          </label>
+          <label className="es-field" title="The same seed makes the same groove">Seed
+            <input type="number" className="es-control mc-seed" min={0} step={1} value={seed} onChange={e => setSeed(Math.max(0, Math.round(Number(e.target.value) || 0)))} />
+          </label>
         </div>
-      )}
-      {variantsMsg && <div className="mc-progression-gen__row mc-groove-gen__msg">{variantsMsg}</div>}
-      <div className="mc-progression-gen__row">
-        <input
-          ref={fileInputRef}
-          type="file"
-          accept=".json,application/json"
-          style={{ display: 'none' }}
-          onChange={e => {
-            const file = e.target.files?.[0];
-            if (file) importFile(file);
-            e.target.value = ''; // allow re-importing the same filename later
-          }}
-        />
-        <button
-          className="mc-groove-gen__from-clip"
-          title="Import a phrase.json or style-model.json (msuite style learn, a workspace export…)"
-          onClick={() => {
-            // WKWebView has no working <input type=file> — go through the
-            // native document picker in the plugin (TESTING.md trap list).
-            if (IN_PLUGIN) bridge.openFile('*.json');
-            else fileInputRef.current?.click();
-          }}
-        >
-          ⬆ import .json
-        </button>
       </div>
-      {importMsg && <div className="mc-progression-gen__row mc-groove-gen__msg">{importMsg}</div>}
+      <div className="mc-block mc-sliders">
+        <Slider label="Tempo" min={20} max={300} step={1} curve="int" value={bpm} default={120} compact format={(v) => `${Math.round(v)} BPM`} onChange={setBpm} />
+        <Slider label="Take" min={0} max={64} step={1} curve="int" value={pass} default={0} compact onChange={setPass}
+          hostProps={{ title: 'Which time through the loop to write down. Later takes differ by the amounts under Change each take.' }} />
+        {amount('Dynamics', dynamics, setDynamics)}
+        {amount('Rests', rests, setRests)}
+        {amount('Push', anticipation, setAnticipation, 'Notes that come in ahead of the beat')}
+        {amount('Variety', variety, setVariety)}
+        {amount('Pocket', pocket, setPocket, 'Small changes of timing and loudness')}
+        {amount('Inflection', inflect, setInflect, 'Accents, short notes and held ones')}
+      </div>
+      <details className="mc-more">
+        <summary>Change each take</summary>
+        <div className="mc-sliders">
+          {amount('Notes', morphNotes, setMorphNotes, 'How much the choice of notes changes from take to take')}
+          {amount('Pocket changes', morphPocket, setMorphPocket, 'How much timing and loudness change from take to take')}
+          {amount('Rest changes', morphRests, setMorphRests, 'How much the steps left out change from take to take')}
+          {amount('Accents', morphAccents, setMorphAccents, 'How much the accents and the slides change from take to take. Needs some Inflection.')}
+          {amount('Slides', slide, setSlide, 'How likely two joined notes are to slide. Needs some Inflection.')}
+          <Slider label="Glide" min={0} max={2000} step={10} value={glideMs} default={120} compact format={(v) => `${Math.round(v)} ms`} onChange={(v) => setGlideMs(Math.round(v))}
+            hostProps={{ title: 'How long a slide takes' }} />
+        </div>
+      </details>
+      <div className="es-row">
+        <button type="button" className="es-btn es-primary es-big"
+          // A later take only differs when something changes from take to take: all of it, unless an amount was set.
+          onClick={() => onGenerate({ ...(pass ? { pass, ...(anyAliasableMorph() ? {} : { morph: 1 }) } : {}), ...request() })}>Make the groove</button>
+        {onGenerateVariants && (
+          <button type="button" className="es-btn" disabled={variantsBusy} onClick={generateVariants}
+            title="Needs a style model: a single phrase has no family to draw from">{variantsBusy ? 'Making them…' : 'Make a family, ×¼ to ×1½'}</button>
+        )}
+      </div>
       {onLearnStyle && (
-        <div className="mc-progression-gen__row">
-          <input
-            type="text"
-            value={learnName}
-            onChange={e => setLearnName(e.target.value)}
-            placeholder="new style name…"
-            aria-label="New style name"
-            className="mc-groove-gen__text"
-          />
-          <button
-            className="mc-groove-gen__from-clip"
-            disabled={!hasSelectedClip}
-            title={hasSelectedClip
-              ? 'Capture the selected clip as a GloriArp style (it needs a chord — leadsheet or detected)'
-              : 'Select a clip first'}
-            onClick={() => learn(onLearnStyle, 'clip')}
-          >
-            ☆ learn clip as style
-          </button>
-          {onLearnFamilyStyle && (
-            <button
-              className="mc-groove-gen__from-clip"
-              disabled={!hasSelectedClip}
-              title={hasSelectedClip
-                ? `Learn a style MODEL from the selected clip's whole variant family (${familySize} clip${familySize === 1 ? '' : 's'} — VP intensity siblings, density variants…), not just this one clip. A clip whose leadsheet has more than one chord learns real voice leading between them, not just one chord's vocabulary.`
-                : 'Select a clip first'}
-              onClick={() => learn(onLearnFamilyStyle, 'family')}
-            >
-              ☆ learn family ({familySize}) as style
-            </button>
-          )}
+        <div className="mc-block">
+          <h3>Learn a style from the open clip</h3>
+          <div className="es-row">
+            <label className="es-field">Name
+              <input type="text" className="es-control" value={learnName} onChange={e => setLearnName(e.target.value)} placeholder="my-comping" />
+            </label>
+            <button type="button" className="es-btn" disabled={!hasSelectedClip} onClick={() => learn(onLearnStyle, 'clip')}>From this clip</button>
+            {onLearnFamilyStyle && (
+              <button type="button" className="es-btn" disabled={!hasSelectedClip} onClick={() => learn(onLearnFamilyStyle, 'family')}
+                title="Learns what changes and what stays across the clip and its variants. With several written chords it learns how the voices lead between them too.">
+                From its family ({familySize})</button>
+            )}
+          </div>
+          <p className="es-note">{hasSelectedClip ? 'The clip needs a chord, written or found.' : 'Open a clip first.'}</p>
         </div>
       )}
-      {learnMsg && <div className="mc-progression-gen__row mc-groove-gen__msg">{learnMsg}</div>}
-    </div>
+    </>
   );
 }

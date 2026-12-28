@@ -6,7 +6,7 @@
  *
  *   - browser or standalone with a MIDI output chosen: at once, held until
  *     the next tap, on the channels the Channels setting picks (choose
- *     "whole chord on 16" to steer GloriArp on its chord channel);
+ *     All on 16 to steer GloriArp on its chord channel);
  *   - in the plugin: as a held, looping one-bar clip, so the host plays it
  *     from the next bar line, the same way it plays the progression;
  *   - otherwise: a short preview through the speakers.
@@ -21,8 +21,10 @@
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { padsFor, tapDurations, leadsheetFromTaps, choicesFromTaps, choiceLogItem, PADS } from "./tapChords.js";
+import { singleKeyShortcutAllowed } from "@enkerli/ui/keyboard";
+import { ChordPads } from "./suite.jsx";
+import { frameSay } from "./frame.js";
 
-const PAD_KEYS = ["1", "2", "3", "4", "5", "6", "7", "8"];
 const REST_KEY = "0";
 
 export default function TapToPlay({
@@ -96,6 +98,7 @@ export default function TapToPlay({
     const pad = index == null ? null : pads[index];
     if (index != null && !pad) return;
     sound(pad);
+    if (!pad) frameSay("A rest.");
     setTaps((list) => [...list, {
       label: pad?.label ?? null,
       symbol: pad?.symbol ?? null,
@@ -106,13 +109,17 @@ export default function TapToPlay({
     }]);
   }, [pads, sound]);
 
-  // Number keys 1–8 tap the pads, 0 rests, while the panel has focus.
-  const onKeyDown = (e) => {
-    if (e.target.tagName === "INPUT" || e.metaKey || e.ctrlKey || e.altKey) return;
-    const i = PAD_KEYS.indexOf(e.key);
-    if (i >= 0) { e.preventDefault(); tap(i); }
-    else if (e.key === REST_KEY) { e.preventDefault(); tap(null); }
-  };
+  // 0 rests from anywhere on the page while the panel is open, as 1 to 8 tap (ChordPads).
+  const rest = useRef(null); rest.current = () => tap(null);
+  useEffect(() => {
+    if (!tapping) return undefined;
+    const onKeyDown = (e) => {
+      if (e.key !== REST_KEY || e.repeat || e.defaultPrevented || !singleKeyShortcutAllowed(e)) return;
+      e.preventDefault(); rest.current();
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [tapping]);
 
   const chordTaps = taps.filter((t) => t.label);
   const durations = useMemo(() => tapDurations(taps, bpm), [taps, bpm]);
@@ -137,52 +144,39 @@ export default function TapToPlay({
   }
 
   return (
-    <details className="es-section" open={tapping} style={{ marginTop: "var(--es-space-3)" }}
-      onToggle={(e) => onTapping(e.currentTarget.open)}>
+    <details className="es-section" open={tapping} onToggle={(e) => onTapping(e.currentTarget.open)}>
       <summary>Tap to play</summary>
-      <div className="es-section-body" tabIndex={-1} onKeyDown={onKeyDown}>
-        <p style={{ margin: "0 0 var(--es-space-2)", color: "var(--es-fg-muted)", fontSize: "var(--es-text-sm)" }}>
+      <div className="es-section-body pg-tap">
+        <p className="pg-small">
           Tap a chord to hear it; the pads then offer what could follow it. Keys 1 to 8 tap, 0 rests.
-          {channelMode !== "chordChannel" && " To steer GloriArp, set Channels to whole chord on 16."}
+          {channelMode !== "chordChannel" && " To steer GloriArp, set Channels to All on 16."}
           {" "}In GloriArp, turn on Tap to play and Follow at once to change its groove as each chord arrives.
         </p>
-        <div role="group" aria-label="Chords on offer"
-          style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(6.5rem, 1fr))", gap: "var(--es-space-2)" }}>
-          {pads.map((p, i) => (
-            <button key={p.id} type="button" className="es-btn"
-              style={{ minHeight: "3.5rem", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", touchAction: "manipulation" }}
-              onPointerDown={(e) => { e.preventDefault(); tap(i); }}
-              onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); tap(i); } }}
-              aria-label={`${p.symbol}, ${p.label}, key ${i + 1}`}>
-              <strong>{p.symbol}</strong>
-              <span style={{ fontSize: "var(--es-text-sm)", color: "var(--es-fg-muted)" }}>{p.label} · {i + 1}</span>
-            </button>
-          ))}
-          <button type="button" className="es-btn" style={{ minHeight: "3.5rem", touchAction: "manipulation" }}
+        <ChordPads label="Chords on offer" value={null} numberKeys={tapping} onChoose={(i) => tap(i)}
+          chords={pads.map((p) => ({ symbol: p.symbol, detail: p.label }))} />
+        <div className="es-row">
+          <button type="button" className="es-btn pg-rest"
             onPointerDown={(e) => { e.preventDefault(); tap(null); }}
-            onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); tap(null); } }}
+            onClick={(e) => { if (e.detail === 0) tap(null); /* a key, a switch or a voice: no press came before it */ }}
             aria-label="Rest, key 0">
-            Rest · 0
+            Rest <span className="es-num" aria-hidden="true">0</span>
           </button>
+          <span className="pg-small">
+            {chordTaps.length
+              ? <>Tapped: <span className="es-num">{chordTaps.slice(-12).map((t) => t.symbol).join(" · ")}{chordTaps.length > 12 ? " …" : ""}</span></>
+              : "Nothing tapped yet."}
+          </span>
         </div>
-
-        <div style={{ marginTop: "var(--es-space-2)", fontSize: "var(--es-text-sm)" }} aria-live="polite">
-          {chordTaps.length
-            ? <>Tapped: {chordTaps.slice(-12).map((t) => t.symbol).join(" · ")}{chordTaps.length > 12 ? " …" : ""}</>
-            : <span style={{ color: "var(--es-fg-muted)" }}>Nothing tapped yet.</span>}
-        </div>
-
-        <div style={{ display: "flex", gap: "var(--es-space-2)", flexWrap: "wrap", alignItems: "center", marginTop: "var(--es-space-2)" }}>
-          <label style={{ display: "flex", gap: "var(--es-space-1)", alignItems: "center" }}>
-            Idea
+        <div className="es-row">
+          <label className="es-field">Idea
             <input className="es-control" value={idea} onChange={(e) => setIdea(e.target.value)} placeholder="what these takes share" />
           </label>
           <button type="button" className="es-btn es-small" disabled={!chordTaps.length} onClick={writeChords}
-            title="Write the tapped chords into the leadsheet, each held as long as you held it (in half bars)">
+            title="Write the tapped chords into the leadsheet, each held as long as you held it, in half bars">
             Use these chords
           </button>
           <button type="button" className="es-btn es-small" disabled={!taps.length} onClick={keepChoices}
-            title="Save which chord you picked at each tap, and what else was on offer, in your library (it stays on this device)">
+            title="Save which chord you picked at each tap, and what else was on offer, in your library. It stays on this device">
             Save these choices ({taps.length})
           </button>
           <button type="button" className="es-btn es-small" disabled={!taps.length} onClick={startOver}>Start over</button>

@@ -131,7 +131,7 @@ one. GitHub's `gloriarp-dpf` check compiles the app unsigned on every push.
    play (or a keyboard) steers the groove mid-bar; a chord not on the pads
    joins them (in place of the one chosen longest ago when all eight are
    full).
-8. The page uses the suite's look: light by default, with the theme toggle
+8. The page uses the suite's look: light or dark as the computer is, with the theme choice
    at the top right for dark. The plugin remembers the choice.
 
 ### Names, and the suite library
@@ -222,6 +222,8 @@ host MIDI ──► core (C++)                         page (TypeScript, web vie
   under a namespace of GloriArp's own. Host position comes from DPF's
   bar/beat/tick (CLAP beats are quarter notes; LV2, VST3 and JACK beats are the
   meter's unit, as in Consort's `core/HostTime.hpp`).
+- `page/look.js`: the suite's frame, and its sliders, strips and on/off pills over the page's own fields. `page/index.html`
+  opened from a checkout runs only this, so the page can be looked at without building anything.
 - `page/`: `controller.ts` (no DOM: what to do with each message) and
   `main.ts` (the controls). `make page` (or `node WebUI/build.mjs`) builds the
   packages, then bundles the page into one `WebUI/index.html` as a classic

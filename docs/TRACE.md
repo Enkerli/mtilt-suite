@@ -226,6 +226,46 @@ git able to push for `--push`:
 ( crontab -l 2>/dev/null; echo "0 3 * * 0 cd $HOME/mtilt-suite && $(command -v node) packages/trace/tools/train-round.mjs --pieces 40 --jobs 4 --commit --push >> build/trace-rounds/cron.log 2>&1" ) | crontab -
 ```
 
+### Voices hidden on another voice's harmonics (sung ensembles)
+
+Looking at where the 20-piece test's errors come from: in the choral pieces, a voice sitting an octave, a
+twelfth or two octaves above another was lost 52 to 91% of the time (Tallis sung: 91%), and the first search
+held it as a line only 4 to 9% of the time. Taking out the lower voice took the upper one with it, and a stray
+line a few dozen cents beside a real voice took its place (85% of Tallis's frames had one).
+
+Two separation-style answers were tried (`src/separate.js`):
+
+1. **Each voice's own tone colour**, learned over the surrounding second in sixth-octave bands, so only what it
+   predicts is taken out of a shared harmonic. No gain: two partials on one frequency beat within a frame, so
+   the shared harmonic can come out softer than the lower voice alone, and loudness can't split them. Dropped
+   (it's in the branch's history).
+2. **Where the shared harmonics sit** (`findHidden`, kept). Two singers never move exactly together: each has
+   their own vibrato and drift. A lower voice's free harmonics sit on its series to a fraction of a cent, while
+   those an upper voice shares are pulled off it, all the same way. Measured: about 10 cents for the synthetic
+   choir (none for the same voice alone), 4 cents on the recorded saxophones (half a cent alone), nothing on the
+   piano. Where the pull holds for 80 ms or more, the upper voice is added as a candidate, its pitch read from
+   those same harmonics, and the voices are chosen again; a candidate within 80 cents of a stronger one counts
+   for little, so strays beside a voice stop taking the hidden voice's place.
+
+It helps singers and hurts block chords (a piano's held chords and the sax soli, where the voices found first
+are often wrong and the pull comes from beating instead), so it's a setting, not the default:
+`trace voices take.wav --voices 4 --sung`, or `{ preset: "sung" }` in code (`ENSEMBLE_PRESETS`).
+
+`tools/choir-eval.mjs` sings each CC0 score in full, as a trio (lowest three voices) and as a duet (outer
+voices), with nothing needed outside the repository:
+
+| Synthetic choir, within 50 · 10 cents | Default | `--sung` |
+|---|---|---|
+| Full (five scores and the benchmark quartet) | 77 · 64% | 80 · 69% |
+| Trios | 82 · 72% | 88 · 80% |
+| Duets | 93 · 87% | 95 · 89% |
+
+On the 20-piece test, `--sung` gives within 50 cents 64% (63), within 10 51% (49), chord names 69% (70) and
+voicings 43% (35). Sung: Tallis 62 to 69 (voicings 0 to 47%), Gibbons 48 to 59, BWV 347 80 to 86 (voicings 60 to
+90%); O Haupt and BWV 269 dip 2 points. Saxes: BWV 347 73 to 80, Tallis 70 to 65. Block chords: five-note piano
+chords 40 to 31, sax soli 21 to 17. The synthetic choir's vibratos are independent by design; a real choir's
+should be too, but no recording with per-singer pitch has been tried yet.
+
 ### What it hasn't heard yet
 
 No recording of a real solo voice or vocal ensemble with a known pitch curve: none that is public domain or
@@ -346,36 +386,39 @@ plugin in the suite's frame, the same on the site, in the plug-in and in the app
   (the RMS as a bar, the peak as a tick and in words, "clip" at 0 dBFS; measured by `core/TraceCore.hpp` on the
   audio thread and sent at most 20 times a second while it moves), *Output · passes audio through*, *Clock · host*.
   The site opens files and test lines only, so it has no input to meter.
-- **After a trace**: "3 phrases · from D4 to A5" with *Hear both* and *Review phrases*; then a playback strip
-  (*Recording / Trace / Both*, which opens on what the musicker chose last, kept in the browser and, in the
-  plug-in, with the host's project; *Whole line / Selection*, *Loop*, *Play*, *Stop*, the range in seconds); the curve;
-  the **phrases** (number, start, end, length, span: Up and Down select one as the passage without correcting
-  anything, Enter plays it); and **Correct a passage**.
+- **After a trace** (in the suite's design language since 27 December 2026): first **hearing** it, with the suite's
+  transport (reverse, ping-pong and forward, over the recording and the line alike; the lit direction plays and
+  pauses, Space does too, Shift-Space starts over), *Recording / Trace / Both* (which opens on what the musicker
+  chose last, kept in the browser and, in the plug-in, with the host's project), *Only the passage*, *Loop*, and
+  what was found ("3 phrases · from D4 to A5"). Then **the line**, in Trace's colour, with its readout and the view
+  buttons in a bar above it; the **phrases**, each a button on a strip where it falls in the line (press one to make
+  it the passage without correcting anything, press it again to hear it; Left and Right go from one to the next); and
+  **Correct a passage**, beside the line on a wide screen.
 - **Choosing a passage without dragging**: the curve's cursor owns its focus. Left and Right move it by a
   hundredth of the view, rounded to 1, 2 or 5 (Shift: a tenth), so the steps follow the zoom: 50 ms with a 4 s line
   in view, 10 ms with 1 s, never under 1 ms; the curve's help says the step in use. + and − zoom at the cursor,
   Home and End go to the ends, Enter reads the time, hertz and pitch out once, `[` and `]` set
-  the start and end. The *Start* and *End* fields (seconds, with steppers and *from cursor* buttons) do the
-  same; so do two single taps on the curve, or a drag with Shift or *Drag to mark*. The page checks that the
-  start comes before the end and explains the 20 ms minimum (shorter marks are taken as stray taps).
+  the start and end. The passage is also a slider with two ends, each with a value field in seconds and
+  steppers, and *Start at the cursor* and *End at the cursor* do the same; so do two single taps on the curve, or a drag with Shift or *Drag to mark*. The ends can meet and never
+  cross, and the page explains the 20 ms minimum (shorter marks are taken as stray taps).
 - **Correcting**: an octave lower or higher, nothing sounds, something sounds, or *This pitch* typed as hertz or
-  a note with cents ("A4 −15"). *Preview* loops the passage with 0.3 s either side and lets you switch
+  a note with cents ("A4 −15"). *Hear the change* loops the passage with 0.3 s either side and lets you switch
   *Recording / Before / After* at the same place; *Apply to this line* keeps it, *Cancel* or Escape drops it;
   *Undo* (or Ctrl/Cmd-Z) puts the line back and keeps the zoom. *Drag to mark* goes back off after Apply or
   Undo unless pinned. *Learn settings for future lines* is separate, and names the settings in use.
-- **What it heard**, with a *Reference*. By default it is **the set's pitch classes**: Trace has no key or scale
+- **What it heard**, read against *Lines behind it*. By default it is **the set's pitch classes**: Trace has no key or scale
   of its own, so the set is the pitch classes the line dwells on (each voiced frame counts for its nearest
   equal-tempered class; a class holding at least 3% of the voiced time is in, so a passing glide or grace note is
-  not), listed from the one it dwells on most. The curve shows lines for those classes only, the most-dwelt one
-  stronger; the cursor reads the nearest note of the set and the cents from it; the words say how often the line
-  sits within 10 cents of one (a reading, not a grade). The musicker can type another set as note names
-  (*Set*: "D E F♯ A B") and go back with *From the line*; a new line brings its own set. The other references:
+  not), listed from the one it dwells on most. There is a line behind the curve for every pitch in view:
+  solid for the set, dashed for the rest, the most-dwelt one heavier; the cursor reads the nearest note of the set and the cents from it; the words say how often the line
+  sits within 10 cents of one (a reading, not a grade). The set is a button that names it
+  and opens the pitch-class ring, to choose another, and the musicker can go back with *From the line*; a new line brings its own set. The other references:
   all twelve semitones (equal temperament), cents above a drone, or none. A test line's true pitch is drawn wide
   and dashed, and labelled.
-- **Settings** (what it is, the range in hertz, *Trace again*, learned settings) sit in a disclosure after the
+- **Tracking settings** (what it is, the range in hertz, *Trace again*, learned settings) sit in a disclosure after the
   result. **Export** (MIDI, CSV, JSON, SVG, *Keep as a take* in the plug-in) and *Continue with…* (*Play this line
   in Menagerie*, *Practise these bars in Practice*, as MPE MIDI) use the range chosen in the strip: the whole
-  line, or the selection cut to start at 0 s. Each confirms in the frame's foot with the file and its kind; in
+  line, or the passage cut to start at 0 s. Each confirms in the frame's foot with the file and its kind; in
   the plug-in, *Continue with…* keeps a copy in the suite library, which the other piece offers when it next opens
   (docs/UX_MODEL.md, "Carrying a thing to another piece").
 
@@ -402,7 +445,8 @@ plugins/trace-dpf/page/page.test.mjs (the page in the plug-in).
 ## Next
 
 1. **Five voices and inner voices**: common fate (partials of one voice move together; two voices' vibratos
-   differ) as the grouping cue, which is what the sax section needs.
+   differ) as the grouping cue, which is what the sax section needs. `--sung` uses it for voices hidden on
+   another's harmonics; block chords still need something else (they have no vibrato to go by).
 2. **Your recordings**: a real voice, an electric bass, a quartet; your fixes on them are the first training
    material that isn't synthesised or a single note.
 3. **Recordings with per-singer pitch** (Dagstuhl ChoirSet, CC BY 4.0) to measure the ensemble tracker on real

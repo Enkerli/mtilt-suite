@@ -29,6 +29,7 @@ function fakeBridge() {
 }
 
 const pads = () => [...document.querySelectorAll('[aria-label="Chords on offer"] button')];
+const rest = () => document.querySelector(".pg-rest");
 const press = async (el) => { await act(async () => { el.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true })); }); };
 const byText = (text) => [...document.querySelectorAll("button")].find((b) => b.textContent.trim().startsWith(text));
 
@@ -50,7 +51,7 @@ describe("ProgGenie's tap to play panel", () => {
   it("sounds a tapped chord on the chord channel, holds it until the next tap, and refills the pads", async () => {
     const midi = fakeMidi();
     const { root } = await mount({ inPlugin: false, bridge: fakeBridge(), midiOut: midi });
-    expect(pads()).toHaveLength(9); // eight chords and Rest
+    expect(pads()).toHaveLength(8);
     expect(pads()[0].textContent).toContain("Cmaj7");
 
     await press(pads()[1]); // IIm7 → Dm7
@@ -68,7 +69,7 @@ describe("ProgGenie's tap to play panel", () => {
     expect(midi.log.findIndex((e) => e[0] === "on")).toBeGreaterThan(midi.log.findIndex((e) => e[0] === "off"));
 
     midi.log.length = 0;
-    await press(pads()[8]); // Rest
+    await press(rest()); // Rest
     expect(midi.log.every((e) => e[0] === "off")).toBe(true);
     expect(document.body.textContent).toContain("Tapped: Dm7 · G7");
     await act(async () => root.unmount());
@@ -81,8 +82,20 @@ describe("ProgGenie's tap to play panel", () => {
     expect(bridge.log[0].len).toBe(4);
     expect(bridge.log[0].opts).toEqual({ loop: true });
     expect(bridge.log[0].notes.every((n) => n.channel === 16 && n.startBeat === 0 && n.lengthBeats === 4)).toBe(true);
-    await press(pads()[8]);
+    await press(rest());
     expect(bridge.log[1]).toBe("clear");
+    await act(async () => root.unmount());
+  });
+
+  it("taps from the number keys anywhere on the page while open, and rests on 0", async () => {
+    const midi = fakeMidi();
+    const { root } = await mount({ inPlugin: false, bridge: fakeBridge(), midiOut: midi });
+    expect(pads()[1].getAttribute("aria-label")).toBe("Dm7, IIm7, key 2");
+    const key = async (k) => act(async () => { for (const t of ["keydown", "keyup"]) document.body.dispatchEvent(new KeyboardEvent(t, { key: k, bubbles: true, cancelable: true })); });
+    await key("2"); await key("1"); await key("0");
+    expect(document.body.textContent).toContain("Tapped: Dm7 · G7");
+    expect(midi.log.at(-1)[0]).toBe("off");
+    expect(byText("Save these choices").textContent).toContain("(3)");
     await act(async () => root.unmount());
   });
 

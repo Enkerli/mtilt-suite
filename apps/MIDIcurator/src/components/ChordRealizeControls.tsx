@@ -35,11 +35,7 @@ export function ChordRealizeControls({ clip, onRealize }: ChordRealizeControlsPr
   // Requires a known source chord with a quality key to map degrees from
   if (!sourceChord?.qualityKey) return null;
 
-  const hasInput   = targetInput.trim().length > 0;
-  const inputClass = [
-    'mc-chord-input',
-    hasInput ? (parsedTarget ? 'mc-chord-input--valid' : 'mc-chord-input--invalid') : '',
-  ].filter(Boolean).join(' ');
+  const wrong = targetInput.trim() !== '' && !parsedTarget;
 
   function commit() {
     if (parsedTarget) {
@@ -49,33 +45,17 @@ export function ChordRealizeControls({ clip, onRealize }: ChordRealizeControlsPr
   }
 
   return (
-    <div className="mc-transform-section">
-      <h3>Chord Realization</h3>
-      <div className="mc-transform-panel">
-        <p className="mc-realize-source">
-          Source: <span className="mc-realize-source-chord">{sourceChord.symbol}</span>
-        </p>
-        <div className="mc-realize-target-row">
-          <label htmlFor="mc-realize-target">Target</label>
-          <input
-            id="mc-realize-target"
-            type="text"
-            className={inputClass}
-            value={targetInput}
-            placeholder="e.g. Fm7, Bb7, Abmaj7"
-            onChange={e => setTargetInput(e.target.value)}
-            onKeyDown={e => { if (e.key === 'Enter') commit(); }}
-            autoComplete="off"
-            spellCheck={false}
-          />
-          <button
-            className="mc-realize-btn"
-            disabled={!parsedTarget}
-            onClick={commit}
-          >
-            Realize
-          </button>
-        </div>
+    <div className="mc-block">
+      <h3>On another chord</h3>
+      <p className="es-note">Each note keeps what it does in <strong>{sourceChord.symbol}</strong> and moves to the chord you name, as a new clip.</p>
+      <div className="es-row">
+        <label className="es-field">Chord
+          <input type="text" className="es-control mc-chordfield" value={targetInput} placeholder="Fm7" aria-invalid={wrong}
+            onChange={e => setTargetInput(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') commit(); }}
+            autoComplete="off" spellCheck={false} />
+        </label>
+        <button type="button" className="es-btn" disabled={!parsedTarget} onClick={commit}>{parsedTarget ? `Make it on ${parsedTarget.symbol}` : 'Make it'}</button>
+        {wrong && <span className="es-note">Not a chord yet. Try Fm7, Bb7 or Abmaj7.</span>}
       </div>
     </div>
   );
