@@ -879,6 +879,8 @@ svg > .es-pg-held + text { fill: var(--es-bg-raised); }
 .es-cluster .es-btn { display: inline-flex; align-items: center; gap: 7px;
   font-size: var(--es-text-sm); font-weight: 500; white-space: nowrap; cursor: pointer; }
 .es-cluster .glyph { font-size: 13px; line-height: 1; }
+/* On the narrowest phones the Library chip is its icon and count, so the three stay on one row; its name is still read. */
+@media (max-width: 360px) { .es-cluster .lib-word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
 
 /* archetype D — chrome-less canvas gets a floating cluster */
 .es-float-bar {
