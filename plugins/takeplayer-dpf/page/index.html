@@ -86,12 +86,28 @@ body.tp-lib-off .tp-lib { display: none; }
   .tp-lib .lab-takes, .tp-lib .mg-list { max-height: none; }
   body.tp-lib-off .tp { grid-template-columns: minmax(0, 1fr); }
 }
+.lab-find, .lab-found { display: grid; gap: 10px; align-content: start; min-width: 0; }
+/* Before a take is open there is nothing to put beside the takes, so they have the whole frame: what finds them on
+   one card, the takes on the other, as many across as fit. */
+.lab-none { display: none; }
+.tp:has(#player:empty) .lab-found:has(#lib-list[hidden]):has(#mg[hidden]):has(#takes-need[hidden]) .lab-none { display: block; }
+body:has(#player:empty) #tp-toggle { display: none; }
+@media (min-width: 760px) {
+  .tp:has(#player:empty) { display: flex; flex-direction: column; gap: 14px; align-items: stretch; }
+  .tp:has(#player:empty) .tp-main { order: -1; overflow: visible; flex: none; padding-bottom: 0; }
+  .tp:has(#player:empty) .tp-main:has(#tp-bar[hidden]) { display: none; }
+  .tp:has(#player:empty) .tp-lib { flex: 1 1 0; border: 0; }
+  .tp:has(#player:empty) .lab-lib { grid-template-columns: minmax(280px, 380px) minmax(0, 1fr); gap: 14px; align-items: start; }
+  .tp:has(#player:empty) :is(.lab-find, .lab-found) { padding: 16px; background: var(--es-bg-raised); border: 1px solid var(--es-border); border-radius: var(--es-radius-lg); }
+  .tp:has(#player:empty) :is(.lab-takes, .mg-list) { max-height: none; grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr)); }
+}
 </style>
 </head>
 <body>
 <div class="tp" id="tp">
 <aside class="tp-lib lab" id="tp-lib" aria-label="Takes">
   <section class="lab-lib" aria-labelledby="lib-h">
+    <div class="lab-find">
     <h1 id="lib-h">Takes</h1>
     <p>Every take the suite's pieces kept, from the suite library and the takes folders on this computer. Choose one to play it with its lanes; rate it, tag it, and share it as a .zip or as one HTML file anyone can open.</p>
     <p class="es-note" id="where"></p>
@@ -113,7 +129,10 @@ body.tp-lib-off .tp-lib { display: none; }
       <label class="es-field">Order <select class="es-control" id="lib-sort"><option value="newest">newest first</option><option value="rating">best rated first</option></select></label>
       <div class="lab-filter" id="lib-tags" role="group" aria-label="Show only the takes tagged" hidden></div>
     </div>
+    </div>
+    <div class="lab-found">
     <p class="es-note" id="lib-status" role="status"></p>
+    <p class="es-note lab-none">Your takes show here, one card each, to play, rate and share. Keep one in any of the suite's pieces, or open a file or a shared take.</p>
     <ul class="lab-takes" id="lib-list" aria-label="Takes in the library" hidden></ul>
     <!-- Manage the library (page/manage.mjs, LIBRARY_SPEC §11): every item, many at once, and the trash. -->
     <section class="mg" id="mg" aria-labelledby="mg-h" hidden>
@@ -174,6 +193,7 @@ body.tp-lib-off .tp-lib { display: none; }
       <button type="button" class="es-btn" id="takes-open">Open the takes folder…</button>
       <button type="button" class="es-btn" id="takes-reopen" hidden>Use the takes folder from last time</button>
       <input id="takes-input" type="file" webkitdirectory multiple hidden>
+    </div>
     </div>
   </section>
 </aside>
