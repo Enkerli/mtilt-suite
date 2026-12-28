@@ -4,12 +4,14 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <link rel="icon" type="image/svg+xml" href="./assets/style-gallery-CD4cLDfm.svg" />
-<title>Enkerli suite — style gallery</title>
+<title>MTILT Suite — style gallery</title>
 <!-- Dependency-free on purpose: this page is the design system's mirror.
      If it looks wrong, the tokens are wrong. Serve from the repo
      (npx vite apps/style-gallery) or open the file directly. -->
 <!-- The leadsheet editor imports @enkerli/theory (bare specifier); this
-     bundler-less gallery resolves it to the built dist via an import map. -->
+     bundler-less gallery resolves it to the built dist via an import map.
+     The range slider needs one line of it, which theory-stand-in.js gives, so
+     everything but the leadsheet editor shows from a checkout with no build. -->
 
 <style>
   body { margin: 0; padding: var(--es-space-6); display: grid; gap: var(--es-space-6);
@@ -28,13 +30,27 @@
              padding: 3px 10px 3px 5px; font-size: var(--es-text-sm);
              background: var(--es-bg-raised); }
   .pc-chip i { width: 16px; height: 16px; border-radius: 50%; display: inline-block; }
-  header { display: flex; justify-content: space-between; align-items: center; }
+  header { display: flex; flex-wrap: wrap; gap: var(--es-gap); justify-content: space-between; align-items: center; }
+  body { align-content: start; } /* a tall window leaves its spare height at the end, not between the parts */
+  body, main { min-width: 0; }
+  main { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--es-space-6); }
+  main > * { min-width: 0; overflow-wrap: break-word; }
+  @media (max-width: 600px) { body { padding: var(--es-space-3); } }
+  /* the shared controls, each in every state */
+  .note { color: var(--es-fg-muted); font-size: var(--es-text-sm); margin: 0 0 var(--es-space-3); }
+  .states { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr)); gap: 20px 28px; align-items: start; }
+  .states + h3, .row + h3, #ribbons + h3, #pads-words + h3 { margin-top: var(--es-space-6); }
+  h3 { font-size: 1rem; margin: 0 0 var(--es-space-1); }
+  .state { min-width: 0; }
+  .state > .es-eyebrow { margin-bottom: var(--es-space-2); }
+  #tab-panels { margin-top: var(--es-space-2); }
 </style>
 <script type="importmap">
-{ "imports": { "@enkerli/theory": "../../packages/theory/dist/index.js" } }
+{ "imports": { "@enkerli/theory": "../../packages/theory/dist/index.js" },
+  "scopes": { "../../packages/ui/components/range-slider.js": { "@enkerli/theory": "./theory-stand-in.js" } } }
 </script>
-  <script type="module" crossorigin src="./assets/index-Bxl474DC.js"></script>
-  <link rel="stylesheet" crossorigin href="./assets/index-BT9sg_Np.css">
+  <script type="module" crossorigin src="./assets/index-CCM8En4k.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-CZYysryN.css">
 </head>
 <body class="es-app">
 
@@ -44,11 +60,78 @@
     <h1>Style gallery</h1>
   </div>
   <!-- The shared frame's global-controls cluster — the gallery adopts it
-       first, as the living spec. theme · MIDI · density · Library. -->
+       first, as the living spec. Display and play · MIDI · Library. -->
   <div id="cluster-host"></div>
 </header>
 
 <main>
+
+<section class="es-panel" id="controls" aria-labelledby="controls-h">
+  <h2 id="controls-h">Shared controls</h2>
+  <p class="note" id="controls-said" role="status">Every state of each part. What you change is said here.</p>
+
+  <h3>Ribbons</h3>
+  <p class="note">Slide up and down for pitch, sideways to bend. With the keys: Up and Down choose a note, hold Space to play, Left and Right bend. No sound on this page.</p>
+  <div id="ribbons"></div>
+
+  <h3>Pads</h3>
+  <p class="note">Four layouts, none skipping a note. They fill the width, 44 to 55 px a pad and up to 18 across, and never scroll. One Tab stop; the arrows move between pads and Space plays. No sound on this page.</p>
+  <div id="pads-layout" style="margin-bottom:12px"></div>
+  <div id="pads"></div>
+  <p class="note" id="pads-words" style="margin-top:8px"></p>
+
+  <h3>Chord pads</h3>
+  <p class="note">Press a pad, or its number key from anywhere on the page. One Tab stop; the arrows move between pads and Space plays. No sound on this page.</p>
+  <div id="chords"></div>
+  <div class="es-eyebrow" style="margin:12px 0 var(--es-space-2)">long names, without number keys, none chosen</div>
+  <div id="chords-long"></div>
+  <div class="es-eyebrow" style="margin:12px 0 var(--es-space-2)">disabled</div>
+  <div id="chords-off" style="max-width:360px; margin-bottom:var(--es-space-4)"></div>
+
+  <h3>Piano roll with note functions</h3>
+  <p class="note">What each note does in the chord of its bar. The high C is held over the bar line: outside G7, then the root of C. The switch turns the marks off.</p>
+  <div id="roll-roles"></div>
+
+  <h3>Slider with steppers</h3>
+  <p class="note">Drag sideways, or type a value. Shift, or a vertical pull, is finer. Right-click or a long press: Reset to default.</p>
+  <div class="states" id="sliders"></div>
+
+  <h3>Range slider with steppers</h3>
+  <p class="note">Drag either end, or the band to move both. Each end has its own value and its own − and +.</p>
+  <div class="states" id="ranges"></div>
+
+  <h3>Segmented strip</h3>
+  <p class="note">Two to five choices of one setting. One Tab stop; the arrows choose.</p>
+  <div class="states" id="segs"></div>
+
+  <h3>Pill tabs</h3>
+  <p class="note">The sections of one panel. On a phone, the first set is the bar at the bottom of the window.</p>
+  <div class="states">
+    <div class="state"><div class="es-eyebrow">a bar on phones</div><div id="tabs-bar"></div>
+      <div id="tab-panels"><p id="tab-play">Play: what you touch.</p><p id="tab-shape">Shape: how it sounds.</p><p id="tab-keep">Keep: what you saved.</p></div></div>
+    <div class="state"><div class="es-eyebrow">pills everywhere, one tab off</div><div id="tabs-plain"></div></div>
+  </div>
+
+  <h3>Title pill</h3>
+  <p class="note">The thing that is open. The dot, in the piece’s accent, appears once it differs from what was saved.</p>
+  <div class="states" id="titles"></div>
+
+  <h3>Pill toggle</h3>
+  <p class="note">Ink when on, and the state is a word in its name.</p>
+  <div class="states" id="toggles"></div>
+
+  <h3>Meter</h3>
+  <p class="note">What a controller is sending. It only shows: nothing here can be moved.</p>
+  <div class="states">
+    <div class="state"><div class="es-eyebrow">each dimension</div><div class="es-meters" id="meters"></div></div>
+    <div class="state"><div class="es-eyebrow">a source of your own · nothing sent · past its range</div><div class="es-meters" id="meters-more"></div></div>
+    <div class="state"><div class="es-eyebrow">hidden until a controller sends</div><div id="meter-try"></div><div class="es-meters" id="meters-sent" style="margin-top:12px"></div></div>
+  </div>
+
+  <h3>Dimension inks</h3>
+  <p class="note">For thin strokes and fills: 3:1 or better on a sunken track, in both themes.</p>
+  <div class="row" id="inks"></div>
+</section>
 
 <section class="es-panel">
   <h2>Surfaces &amp; ink</h2>
@@ -92,11 +175,11 @@
 <section class="es-panel">
   <h2>The shared frame <span style="color:var(--es-fg-muted);font-size:var(--es-text-sm)">(one cluster, same slots in all ten apps)</span></h2>
   <p style="color:var(--es-fg-muted); font-size:var(--es-text-sm); margin-top:0">
-    The live cluster is in this page's header ↑ — <b>theme · MIDI · density · Library</b>, in that
-    order, always top-right (or rail-header). Stable ids: <code>#theme-toggle</code>
-    <code>#midi-chip</code> <code>#density-toggle</code> <code>#library-toggle</code>. The theme
-    label names the <em>target</em> mode; the MIDI chip's LED always rides with a word; density
-    toggles <code>.es-dense</code> on the whole page; Library opens the LibraryBrowser
+    The live cluster is in this page's header ↑ — <b>Display and play · MIDI · Library</b>, in that
+    order, always top-right (or rail-header). Stable ids: <code>#display-toggle</code>
+    <code>#midi-chip</code> <code>#library-toggle</code>. Display and play opens in place
+    (colour scheme, text size, spacing, motion; saved in <code>enkerli.prefs.v1</code> for the
+    whole suite); the MIDI chip's LED always rides with a word; Library opens the LibraryBrowser
     (below — the two design efforts converged on that one surface). Apps without MIDI simply
     omit slot 2 — nothing reflows.
   </p>
@@ -163,7 +246,7 @@
   </div>
   <div style="margin-top:var(--es-space-4)">
     <div class="es-eyebrow">piano roll (ii–V–I shape, animated playhead)</div>
-    <div id="roll" style="max-width:560px"></div>
+    <div id="roll"></div>
   </div>
   <div style="margin-top:var(--es-space-4); max-width:560px">
     <div class="es-eyebrow">collapsible sections — <label><input type="checkbox" id="dense"> dense (stage)</label></div>
