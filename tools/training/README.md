@@ -145,13 +145,30 @@ grey zone, not a clean one.
 `kit.py teach` (the private model playing lines itself, with a guard against copying) is kept for the record.
 `clearances.json` allows teaching by ranking only, so its lines can't reach the open model.
 
+## On the Mac, beside other work
+
+Run the kit from a worktree of its own, so another task switching the suite folder's branch can't pull the files out
+from under a run. The material and the runs can stay in the suite folder:
+
+```sh
+cd /Users/alex/Documents/Coding/mtilt-suite
+git fetch origin
+git worktree add ../mtilt-suite-models models/open-private-split 2>/dev/null || true
+cd ../mtilt-suite-models && git pull --ff-only
+export MTILT_MATERIAL=/Users/alex/Documents/Coding/mtilt-suite/build/scores
+export MTILT_RUNS=/Users/alex/Documents/Coding/mtilt-suite/build/training
+py=/Users/alex/Documents/Coding/mtilt-suite/build/lines-venv/bin/python
+$py tools/training/kit.py check
+```
+
 ## Hear it
 
 Copy the run's `model.json` to the Mac, then:
 
 ```sh
 cd /Users/alex/Documents/Coding/mtilt-suite
-git switch models/open-private-split
+git worktree add ../mtilt-suite-models models/open-private-split 2>/dev/null || true
+cd ../mtilt-suite-models
 python3 tools/scores/install.py path/to/model.json name="Open lines, January"
 ```
 
