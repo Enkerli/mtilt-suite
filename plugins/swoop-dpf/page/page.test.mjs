@@ -63,8 +63,8 @@ describe("Swoop's page in the plugin", () => {
     const { makeBarPlan, encodeMessage } = await import("@enkerli/protocol");
     const plan = makeBarPlan("gloriarp", { v: 1, bar: 0, steps: 16, chords: [{ symbol: "E7", step: 0 }], next: "Am7", seed: 1, energy: 0.5, leader: "kit", follow: 0.5, fill: false, accents: {} });
     for (const f of encodeMessage(plan)) w.__ENKERLI__.receive("swoopSuite", { bytes: Array.from(f) });
-    expect(w.document.querySelector("nav .host").textContent).toContain("E7");
-    expect(w.document.querySelectorAll("article .head")[3].textContent).toContain("→ Am7");
+    expect(w.document.querySelector("#hostChord").textContent).toBe("E7 from GloriArp");
+    expect(w.document.querySelectorAll(".es-ribbon-head")[3].textContent).toContain("Next: Am7");
   });
   it("as Swoop MIDI, shows no sound of its own", async () => {
     const w = dom.window;
