@@ -59,7 +59,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.goto(PAGE + "?lang=fr");
-  await page.waitForFunction(() => typeof loops !== "undefined" && loops.length > 0);
+  await page.waitForFunction(() => typeof loops !== "undefined");
   const left = await frenchLeft(page);
   console.log(left.join("\n"));
   console.error(`${left.length} left${errors.length ? " · errors: " + errors.join(" | ") : ""}`);

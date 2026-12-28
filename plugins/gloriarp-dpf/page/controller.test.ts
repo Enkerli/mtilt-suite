@@ -348,10 +348,10 @@ describe.skipIf(!existsSync(FUNKA))("the GloriArp page", () => {
     expect([...chans()]).toEqual([3]);
   });
 
-  it("starts light, and keeps the chosen theme", () => {
+  it("follows the computer's light or dark at first, and keeps the chosen theme", () => {
     const h = fakeHost();
     const c = new Controller(h);
-    expect(c.ui.theme).toBe("light");
+    expect(c.ui.theme).toBe("system");
     c.setTheme("dark");
     const again = new Controller(fakeHost());
     again.receive("gloriarpSession", { settings: {}, ui: h.last("gloriarpUi"), live: null, pending: [], clip: null });
@@ -369,29 +369,29 @@ describe.skipIf(!existsSync(WEBUI))("the built page", () => {
       beforeParse(w: any) { w.__ENKERLI__ = { framework: "test", post: (s: string) => posted.push(s) }; },
     });
     const doc = dom.window.document;
-    expect(doc.querySelectorAll("#modes button")).toHaveLength(4);
+    expect(doc.querySelectorAll("#modes input[type=radio]")).toHaveLength(4);
     expect(posted.map((s) => JSON.parse(s.slice("enkerli ".length)).id)).toContain("uiReady");
     (dom.window as any).__ENKERLI__.receive("gloriarpSession", { settings: { playing: true }, ui: { bars: 8 }, live: null, pending: [], clip: null });
     expect((doc.getElementById("play") as HTMLInputElement).checked).toBe(true);
     expect((doc.getElementById("bars") as HTMLSelectElement).value).toBe("8");
-    (doc.querySelector('#modes button[data-mode="drums"]') as HTMLButtonElement).click();
+    choose(doc, "modes", "Drums");
     expect((doc.getElementById("harmony") as HTMLElement).hidden).toBe(true);
-    expect((doc.getElementById("sourceStyle") as HTMLInputElement).disabled).toBe(true);   // drums play no style
+    expect(offered(doc, "source")).not.toContain("A style");   // drums play no style
 
     // GloriArp's shaping shows for the bars just heard, not for the learned take, nor for drums.
     const shaping = doc.getElementById("shaping") as HTMLElement;
     expect(shaping.hidden).toBe(true);
-    (doc.querySelector('#modes button[data-mode="bass"]') as HTMLButtonElement).click();
+    choose(doc, "modes", "Bass");
     expect(shaping.hidden).toBe(true);
-    (doc.querySelector('#source input[value="replay"]') as HTMLInputElement).click();
+    choose(doc, "source", "The bars just heard");
     expect(shaping.hidden).toBe(false);
     expect((doc.getElementById("rhythmRow") as HTMLElement).hidden).toBe(false);
     expect((doc.getElementById("gate") as HTMLSelectElement).options).toHaveLength(5);
-    (doc.querySelector('#modes button[data-mode="drums"]') as HTMLButtonElement).click();
+    choose(doc, "modes", "Drums");
     expect(shaping.hidden).toBe(true);
 
-    // Light by default, the suite's tokens, and the theme toggle; dark sticks.
-    expect(doc.documentElement.getAttribute("data-theme")).toBe("light");
+    // No theme forced on the page, so the tokens follow the computer; the suite's tokens, and the theme choice; dark sticks.
+    expect(doc.documentElement.getAttribute("data-theme")).toBeNull();
     expect(readFileSync(WEBUI, "utf8")).toContain("--es-bg-raised");
     // The cluster's theme button became the Display and play panel's colour
     // scheme choice (packages/ui, "ui/display-and-play"); main's committed
@@ -423,6 +423,11 @@ describe.skipIf(!existsSync(WEBUI))("the built page", () => {
     dom.window.close();
   });
 });
+
+/** The suite's strips on the built page: the choices one offers, and choosing one by its name. */
+const choices = (doc: Document, id: string) => [...doc.querySelectorAll<HTMLLabelElement>(`#${id} label`)];
+const offered = (doc: Document, id: string) => choices(doc, id).map((l) => l.textContent!.trim());
+const choose = (doc: Document, id: string, name: string) => choices(doc, id).find((l) => l.textContent!.trim() === name)!.querySelector("input")!.click();
 
 describe("the second source: the bars just heard, played again over the chords", () => {
   const n = (start: number, pitch: number): CapturedNote => ({ start, len: 0.9, pitch, vel: 90, ch: 1 });
@@ -1004,10 +1009,10 @@ describe("the mutating loop source", () => {
     const doc = dom.window.document;
     const receive = (dom.window as any).__ENKERLI__.receive;
     receive("gloriarpSession", { settings: {}, ui: { progression: "Dm7 | G7", bars: 2, rounds: 4 }, live: null, pending: [], clip: null });
-    (doc.querySelector('#modes button[data-mode="bass"]') as HTMLButtonElement).click();
+    choose(doc, "modes", "Bass");
     const loopRow = doc.getElementById("loopRow") as HTMLElement;
     expect(loopRow.hidden).toBe(true);
-    (doc.querySelector('#source input[value="loop"]') as HTMLInputElement).click();
+    choose(doc, "source", "A mutating loop");
     expect(loopRow.hidden).toBe(false);
     expect((doc.getElementById("variationLabel") as HTMLElement).hidden).toBe(true);
     expect((doc.getElementById("rhythmRow") as HTMLElement).hidden).toBe(false);
@@ -1207,9 +1212,9 @@ describe("the scores source: lines from a model trained on public-domain scores"
     const doc = dom.window.document;
     const receive = (dom.window as any).__ENKERLI__.receive;
     receive("gloriarpSession", { settings: {}, ui: { progression: "Dm7 | G7" }, live: null, pending: [], clip: null });
-    (doc.querySelector('#modes button[data-mode="melody"]') as HTMLButtonElement).click();
+    choose(doc, "modes", "Melody");
     receive("enkerliLibrary", { dir: "/lib", items: [entry] });
-    (doc.querySelector('#source input[value="scores"]') as HTMLInputElement).click();
+    choose(doc, "source", "Lines from scores");
     expect((doc.getElementById("scoresRow") as HTMLElement).hidden).toBe(false);
     expect((doc.getElementById("wanderLabel") as HTMLElement).hidden).toBe(true);
     expect((doc.getElementById("shaping") as HTMLElement).hidden).toBe(true);
@@ -1220,7 +1225,7 @@ describe("the scores source: lines from a model trained on public-domain scores"
     sel.value = entry.file;
     sel.dispatchEvent(new dom.window.Event("change"));
     receive("enkerliLibraryItem", { file: entry.file, text: JSON.stringify(item) });
-    expect(doc.querySelector("#lineAnalysis svg.roll")).not.toBeNull();
+    expect(doc.querySelector("#lineAnalysis .roll svg")).not.toBeNull();
     expect(doc.querySelector("#lineAnalysis li")!.textContent).toMatch(/notes a beat/);
     (doc.getElementById("offerLines") as HTMLButtonElement).click();
     expect(doc.querySelectorAll("#offers .offer")).toHaveLength(3);
@@ -1476,17 +1481,17 @@ describe("the beats source: whole-kit grooves from a model trained on the Groove
     const doc = dom.window.document;
     const receive = (dom.window as any).__ENKERLI__.receive;
     receive("gloriarpSession", { settings: {}, ui: { progression: "C | F" }, live: null, pending: [], clip: null });
-    (doc.querySelector('#modes button[data-mode="melody"]') as HTMLButtonElement).click();
-    expect((doc.querySelector('#source input[value="beats"]') as HTMLInputElement).disabled).toBe(true);
-    (doc.querySelector('#modes button[data-mode="drums"]') as HTMLButtonElement).click();
+    choose(doc, "modes", "Melody");
+    expect(offered(doc, "source")).not.toContain("Beats");
+    choose(doc, "modes", "Drums");
     receive("enkerliLibrary", { dir: "/lib", items: [entry] });
-    (doc.querySelector('#source input[value="beats"]') as HTMLInputElement).click();
+    choose(doc, "source", "Beats");
     expect((doc.getElementById("beatsBox") as HTMLElement).hidden).toBe(false);
     const sel = doc.getElementById("drumModel") as HTMLSelectElement;
     sel.value = entry.file;
     sel.dispatchEvent(new dom.window.Event("change"));
     receive("enkerliLibraryItem", { file: entry.file, text: JSON.stringify(item) });
-    expect(doc.querySelector("#grooveView svg.roll")).not.toBeNull();
+    expect(doc.querySelector("#grooveView .roll svg")).not.toBeNull();
     expect([...(doc.getElementById("drumStyle") as HTMLSelectElement).options].length).toBeGreaterThan(3);
     (doc.getElementById("offerGrooves") as HTMLButtonElement).click();
     expect(doc.querySelectorAll("#grooveOffers .offer")).toHaveLength(3);
@@ -1576,9 +1581,9 @@ describe("a word on the score lines: say it, compare, and steer from less to all
     const doc = dom.window.document;
     const receive = (dom.window as any).__ENKERLI__.receive;
     receive("gloriarpSession", { settings: {}, ui: { progression: "C | Am | F | G7" }, live: null, pending: [], clip: null });
-    (doc.querySelector('#modes button[data-mode="melody"]') as HTMLButtonElement).click();
+    choose(doc, "modes", "Melody");
     receive("enkerliLibrary", { dir: "/lib", items: [entry] });
-    (doc.querySelector('#source input[value="scores"]') as HTMLInputElement).click();
+    choose(doc, "source", "Lines from scores");
     const sel = doc.getElementById("scoreModel") as HTMLSelectElement;
     sel.value = entry.file;
     sel.dispatchEvent(new dom.window.Event("change"));
@@ -1687,9 +1692,9 @@ describe("words for grooves on the beats", () => {
     const doc = dom.window.document;
     const receive = (dom.window as any).__ENKERLI__.receive;
     receive("gloriarpSession", { settings: {}, ui: { progression: "C | F" }, live: null, pending: [], clip: null });
-    (doc.querySelector('#modes button[data-mode="drums"]') as HTMLButtonElement).click();
+    choose(doc, "modes", "Drums");
     receive("enkerliLibrary", { dir: "/lib", items: [entry] });
-    (doc.querySelector('#source input[value="beats"]') as HTMLInputElement).click();
+    choose(doc, "source", "Beats");
     const sel = doc.getElementById("drumModel") as HTMLSelectElement;
     sel.value = entry.file;
     sel.dispatchEvent(new dom.window.Event("change"));
@@ -1814,9 +1819,9 @@ describe("the band: drums, bass and keys that plan each bar together (docs/BAND.
     const doc = dom.window.document;
     const receive = (dom.window as any).__ENKERLI__.receive;
     receive("gloriarpSession", { settings: {}, ui: { progression: "Dm7 | G7" }, live: null, pending: [], clip: null });
-    (doc.querySelector('#modes button[data-mode="drums"]') as HTMLButtonElement).click();
+    choose(doc, "modes", "Drums");
     expect((doc.getElementById("bandBox") as HTMLElement).hidden).toBe(true);
-    (doc.querySelector('#source input[value="band"]') as HTMLInputElement).click();
+    choose(doc, "source", "The band");
     expect((doc.getElementById("bandBox") as HTMLElement).hidden).toBe(false);
     expect((doc.getElementById("harmony") as HTMLElement).hidden).toBe(false);   // the band needs chords, even in drums mode
     expect(doc.getElementById("bandPlan")!.textContent).toMatch(/^Bar 1 as planned: Dm7 → G7\nKick/);

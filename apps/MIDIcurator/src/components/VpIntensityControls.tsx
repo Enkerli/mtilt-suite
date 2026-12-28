@@ -30,45 +30,10 @@ function fmtDelta(delta: number): string {
 
 const METRIC_LABELS: Record<string, string> = {
   noteCount:    'Notes',
-  velMean:      'Vel mean',
-  onsetDensity: 'Onset/bar',
+  velMean:      'Velocity',
+  onsetDensity: 'Onsets a bar',
   pitchRange:   'Pitch range',
 };
-
-/** Renders a row of synthesis buttons for one direction. */
-function IntensityButtonRow({
-  label,
-  targets,
-  synthByIntensity,
-  onSynthesize,
-}: {
-  label: string;
-  targets: readonly KnownIntensity[];
-  synthByIntensity: Map<string, Clip>;
-  onSynthesize: (t: string) => void;
-}) {
-  if (targets.length === 0) return null;
-  return (
-    <div className="mc-intensity-direction">
-      <span className="mc-intensity-direction-label">{label}</span>
-      <div className="mc-density-presets">
-        {targets.map(target => {
-          const already = synthByIntensity.has(target);
-          return (
-            <button
-              key={target}
-              className={`mc-preset-btn${already ? ' mc-preset-btn--active' : ''}`}
-              title={already ? `Re-synthesize intensity ${target}` : `Synthesize intensity ${target}`}
-              onClick={() => onSynthesize(target)}
-            >
-              {target}
-            </button>
-          );
-        })}
-      </div>
-    </div>
-  );
-}
 
 export function VpIntensityControls({ clip, siblings, onSynthesize, onSynthesizeAll }: VpIntensityControlsProps) {
   // Always call hooks — conditional rendering happens after.
@@ -120,57 +85,35 @@ export function VpIntensityControls({ clip, siblings, onSynthesize, onSynthesize
 
   // All synth variants across both directions, sorted by intensity number
   const allSynthTargets = ALL_INTENSITIES.filter(i => synthByIntensity.has(i));
+  const pending = ALL_INTENSITIES.filter((i): i is KnownIntensity => i !== baseIntensity && !synthByIntensity.has(i));
 
   return (
-    <div className="mc-transform-section">
-      <h3>Intensity Variants</h3>
-      <div className="mc-transform-panel">
-        <p className="mc-note-count-preview">
-          Source: intensity {baseIntensity}{isSynth ? ' (synth)' : ''} — {sourceStats.noteCount} notes,
-          {' '}vel {sourceStats.velMean.toFixed(1)},
-          {' '}{sourceStats.onsetDensity.toFixed(2)} onset/bar
-        </p>
+    <div className="mc-block">
+      <h3>Intensity</h3>
+      <p className="es-note">
+        This clip: intensity {baseIntensity}{isSynth ? ', made here' : ''}, {sourceStats.noteCount} notes, average velocity {sourceStats.velMean.toFixed(1)},
+        {' '}{sourceStats.onsetDensity.toFixed(2)} onsets a bar. Each button makes a clip.
+      </p>
+      <div className="es-row" role="group" aria-label="Make a clip at another intensity">
+        {[...lowerTargets, ...higherTargets].map(target => (
+          <button key={target} type="button" className="es-btn" onClick={() => onSynthesize(target)}>
+            {parseInt(target) < baseInt ? 'Lighter' : 'Stronger'} {target}{synthByIntensity.has(target) ? ', again' : ''}
+          </button>
+        ))}
+        {onSynthesizeAll && pending.length > 1 && (
+          <button type="button" className="es-btn" onClick={() => onSynthesizeAll(pending)}>The {pending.length} missing ones</button>
+        )}
+      </div>
 
-        <IntensityButtonRow
-          label="↑"
-          targets={higherTargets}
-          synthByIntensity={synthByIntensity}
-          onSynthesize={onSynthesize}
-        />
-        <IntensityButtonRow
-          label="↓"
-          targets={lowerTargets}
-          synthByIntensity={synthByIntensity}
-          onSynthesize={onSynthesize}
-        />
-
-        {/* Generate-all button: only pending (non-existing) variants */}
-        {onSynthesizeAll && (() => {
-          const pending = ALL_INTENSITIES.filter(
-            (i): i is KnownIntensity =>
-              i !== baseIntensity && !synthByIntensity.has(i),
-          );
-          return pending.length > 0 ? (
-            <div style={{ marginTop: 8 }}>
-              <button
-                className="mc-preset-btn"
-                onClick={() => onSynthesizeAll(pending)}
-                title={`Synthesize all ${pending.length} missing intensity variant(s)`}
-              >
-                Generate all ({pending.length})
-              </button>
-            </div>
-          ) : null;
-        })()}
-
-        {/* Comparison table: one row per synthesized variant (either direction) */}
+      {/* Comparison table: one row per synthesized variant (either direction) */}
         {allSynthTargets.length > 0 && (
-          <table className="mc-intensity-compare">
+          <div className="mc-tablewrap"><table className="mc-table">
+            <caption className="es-note">Made here, with the difference from the original in brackets</caption>
             <thead>
               <tr>
-                <th>Intensity</th>
+                <th scope="col">Intensity</th>
                 {Object.values(METRIC_LABELS).map(label => (
-                  <th key={label}>{label}</th>
+                  <th key={label} scope="col">{label}</th>
                 ))}
               </tr>
             </thead>
@@ -183,20 +126,16 @@ export function VpIntensityControls({ clip, siblings, onSynthesize, onSynthesize
 
                 return (
                   <tr key={target}>
-                    <td>{target}</td>
+                    <th scope="row">{target}</th>
                     {(Object.keys(METRIC_LABELS) as (keyof typeof METRIC_LABELS)[]).map(metric => {
                       const sVal  = synthStats[metric as keyof typeof synthStats] as number;
                       const oVal  = origStats?.[metric as keyof typeof origStats] as number | undefined;
                       const delta = oVal !== undefined ? sVal - oVal : null;
                       return (
-                        <td
-                          key={metric}
-                          className={delta !== null && Math.abs(delta) > 0 ? 'mc-intensity-delta' : ''}
-                        >
+                        <td key={metric}>
                           {fmtStat(metric, sVal)}
                           {oVal !== undefined && (
                             <span
-                              className="mc-intensity-orig"
                               title={`Original intensity ${target}: ${fmtStat(metric, oVal)}`}
                             >
                               {' '}({fmtDelta(delta!)})
@@ -209,9 +148,8 @@ export function VpIntensityControls({ clip, siblings, onSynthesize, onSynthesize
                 );
               })}
             </tbody>
-          </table>
+          </table></div>
         )}
-      </div>
     </div>
   );
 }

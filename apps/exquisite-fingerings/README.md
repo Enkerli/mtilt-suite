@@ -2,70 +2,33 @@
 
 An interactive web application for exploring fingerings on the Intuitive Instruments Exquis controller.
 
-## Features
+## What it does
 
-### Grid Display
-- Accurate hex grid representation of the Exquis controller
-- **Portrait mode** (peaks up/down): 11 chromatic rows alternating 6 and 5 pads
-- **Landscape mode** (flats up/down): Same layout rotated 90° clockwise
-- Interval layout: Northwest diagonal = minor third up, Northeast diagonal = major third up
+### The pads
+- Exquis's sixty-one pads, on the suite's shared pitch grid: a semitone to the right, a minor third up and to the left, a major third up and to the right
+- **Tall** or **On its side**, as the controller stands in front of you, or a square of pads with rows a fourth apart
+- Pitch classes, note names or MIDI numbers on the pads
+- One Tab stop for all the pads, arrow keys to move between them, Enter to press one
 
-### Musical Highlighting
-- Select key and scale/chord type to highlight pads
-- Supported types: Major scale, Natural minor, Major triad, Minor 7th, Dominant 7th
-- Custom pitch class support (0-11, comma-separated)
-- Three label modes: Pitch class (0-11), Note names, MIDI numbers
+### What to light
+- Pick a key and a scale or chord, or type your own pitch classes
+- Lit pads have a heavy ring, and each pad's name says that it's lit
 
-### Fingering System
-- **Enable Fingering Mode** to assign finger numbers (1-5) to pads
-- Choose between **Left hand** (blue) and **Right hand** (red) fingerings
-- Click pads to assign the currently selected finger
-- Keyboard shortcuts: Press keys 1-5 to select finger number
-- Click the same fingering to remove it
-- Visual display: Fingering numbers appear above pad labels
+### Fingers
+- Turn on **Assign fingers**, pick a hand and a finger (or press 1 to 5), then press pads. Pressing again takes the finger away
+- A solid badge is the right hand, an outlined one the left
+- **Suggest fingers for the lit pads** proposes a fingering, and **Check how it sits in the hand** scores one and says what looks awkward
 
-### Pattern Management
-- Save fingering patterns with custom names
-- Patterns store: fingerings, key, scale/chord type, and base MIDI note
-- Load saved patterns from dropdown
-- Delete patterns you no longer need
-- Patterns are stored in browser localStorage
+### Keep and share
+- **Save to library** keeps the fingering in the shared library, under the name you give it
+- **Export to a file** and **Open a file** move fingerings between machines
 
-### MIDI Output
-- **WebMIDI support** for Chromium-based browsers (Chrome, Brave, Edge)
-- Send MIDI notes to connected devices (highlights pads on physical Exquis)
-- Click pads to play individual MIDI notes
-- Optional: Auto-send all highlighted notes when changing scale/chord
-- **Safari-compatible**: App works fully in Safari (except MIDI Out)
+### Play over MIDI
+- Browsers with Web MIDI (Chrome, Brave, Edge) can send what you press, or everything that's lit, to Exquis or another instrument
 
-## Usage
-
-### Basic Navigation
-1. Choose orientation: Portrait or Landscape
-2. Select a key and scale/chord type
-3. Adjust base MIDI note if needed (default: 48 = C3)
-4. Switch between label modes to see different information
-
-### Creating Fingerings
-1. Enable Fingering Mode checkbox
-2. Select a hand (Left or Right)
-3. Click finger buttons 1-5 (or press keys 1-5)
-4. Click pads to assign the selected finger
-5. Click again on a pad with the same fingering to remove it
-6. Click "Clear All Fingerings" to start over
-
-### Saving Patterns
-1. Create your fingering pattern
-2. Enter a descriptive name (e.g., "C Major Scale - Right Hand")
-3. Click "Save Pattern"
-4. Pattern is saved and can be loaded later
-
-### MIDI Setup (Chromium browsers only)
-1. Connect your Exquis controller via USB
-2. Click "Enable MIDI Output" and grant permission
-3. Select "Exquis" from the MIDI Device dropdown
-4. Click pads to hear notes and see them light up on the controller
-5. Enable "Send MIDI on pad highlight" to automatically light up all pads in a scale/chord
+### Capture a chord fingering, and handprints
+- Play a chord on Exquis to record which pads you used, and give each its finger
+- A **handprint** is five pads set down under your five fingers, with how comfortable it was. A few of them let the app suggest fingerings from your own reach. Without a controller, the pads on the page work too
 
 ## Browser Compatibility
 
@@ -90,19 +53,15 @@ This layout is optimized for stacked thirds (triads, 7ths, 9ths, etc.) and makes
 ## Future Plans
 
 - Integration with the MIDIsplainer chord dictionary
-- Export fingering patterns as JSON
 - Import community-contributed patterns
 - Plugin versions (AUv3, VST3, AU)
 - More chord/scale presets
-- Fingering recommendations based on common patterns
 
-## Technical Details
+## Technical details
 
-- Single HTML file with embedded CSS and JavaScript
-- No external dependencies
-- Uses SVG for grid rendering
-- LocalStorage for pattern persistence
-- WebMIDI API for MIDI communication
+- Plain JavaScript modules, built with Vite. The look, the pads, the slider, the switches and the library come from `packages/ui`
+- `src/ui/pads.js` draws the pads and the fingering overlay, `src/ui/look.js` puts the suite's controls over the page's fields, and `src/core/` holds the fingering logic
+- `npm run build` writes to `docs/`
 
 ## License
 

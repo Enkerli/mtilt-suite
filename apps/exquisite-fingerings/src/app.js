@@ -8,36 +8,49 @@ import '@enkerli/ui/fonts.css';
 import '@enkerli/ui/components.css';
 import { initTheme } from '@enkerli/ui/theme';
 import { broadcastFingering } from './control.js';
-import { createGlobalCluster } from '@enkerli/ui/global-cluster';
 import { createLibraryBrowser } from '@enkerli/ui/library-browser';
+import { createSlider } from '@enkerli/ui/slider';
+import { singleKeyShortcutAllowed } from '@enkerli/ui/keyboard';
 import { toast } from '@enkerli/ui/toast';
-import { GridRenderer } from './ui/svg-grid.js';
+import { createPads } from './ui/pads.js';
+import { dressPage } from './ui/look.js';
+import { NOTE_NAMES } from './ui/notes.js';
 import { midiManager } from './core/midi.js';
 import { FingeringPattern, ergoAnalyzer } from './core/fingering.js';
-import { getPitchClasses, getSpelledNoteNames, parseCustomPitchClasses, PITCH_CLASS_SETS } from './core/music.js';
-import { getRowCol, getPadIndex, setGridMode, ROW_COUNT, getRowLength } from './core/grid.js';
-import { createPitchGrid, layoutCells } from '@enkerli/ui/pitch-grid';
+import { getPitchClasses, getSpelledNoteNames, parseCustomPitchClasses } from './core/music.js';
+import { getRowCol, getPadIndex, setGridMode } from './core/grid.js';
 import { savePattern, loadPattern, deletePattern, getPatternNames, saveSettings, loadSettings } from './utils/storage.js';
 import { debugLog } from './utils/debug.js';
 import { findChordFingerings } from './analysis/chord-matcher.js';
 import { rankFingerings } from './analysis/fingering-scorer.js';
 import { synthesizeFingerings } from './analysis/fingering-synthesizer.js';
-import { getChordPitchClasses, getChordName, analyzeVoicing } from './core/chord-dictionary.js';
+import { getChordPitchClasses, getChordName } from './core/chord-dictionary.js';
+
+const $ = (id) => document.getElementById(id);
+/** An element with its class and its text, for the lists the app writes. */
+function el(tag, className = '', text = '') {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text !== '') node.textContent = text;
+  return node;
+}
+function button(words, onClick, className = 'es-btn es-small') {
+  const b = el('button', className, words);
+  b.type = 'button';
+  b.addEventListener('click', onClick);
+  return b;
+}
+const namesOf = (pcs) => [...new Set(pcs)].sort((a, b) => a - b).map((pc) => NOTE_NAMES[pc]).join(' ');
 
 /**
  * Main App class
  */
 class ExquisFingerings {
   constructor() {
-    debugLog('app', '[APP] Constructor started');
-
-    // Apply the persisted theme choice on load (the cluster's toggle only
-    // covers subsequent flips) — was never applied at startup before.
     initTheme();
 
-    // Ensure grid starts in intervals mode FIRST (before any grid calculations)
+    // The grid starts in intervals mode, before anything counts pads.
     setGridMode('intervals');
-    debugLog('app', '[APP] Grid mode set to intervals');
 
     // State
     this.settings = loadSettings();
@@ -45,6 +58,7 @@ class ExquisFingerings {
     this.currentFinger = 1;
     this.currentHand = 'right';
     this.fingeringMode = false;
+    this.litInstead = null; // a suggestion's own notes, lit in place of the key and set until either changes
 
     // Handprint capture state
     this.handprintMode = false;
@@ -60,8 +74,6 @@ class ExquisFingerings {
     this.currentSuggestions = [];  // Array of synthesized suggestions
     this.currentSuggestionIndex = 0;  // Current suggestion being displayed
     this.currentSuggestionRating = 3;  // User rating for current suggestion
-    this.suggestionEditMode = false;  // Whether we're editing the current suggestion
-    this.editingPad = null;  // Which pad is being edited {row, col}
 
     // Chord capture state
     this.chordCaptureActive = false;  // Whether chord capture is active
@@ -72,171 +84,114 @@ class ExquisFingerings {
     this.chordCaptureQuality = 'dom7';  // Chord quality
     this.savedChordFingerings = this.settings.chordFingerings || [];  // Saved chord fingerings
 
-    // UI Elements
-    this.gridElement = document.getElementById('grid');
-    debugLog('app', '[APP] Grid element:', this.gridElement);
-    this.gridRenderer = new GridRenderer(this.gridElement);
-    debugLog('app', '[APP] GridRenderer created');
-
-    // Square layout (shared @enkerli/ui pitch-grid) — a second, fourths-based
-    // view of the same chord/scale + fingerings. Hex stays on the bespoke
-    // Exquis renderer (the real 66-pad hardware geometry the scoring/SysEx
-    // depend on); see DESIGN_DECISIONS G1. Created lazily on first square render.
-    this.gridSquareElement = document.getElementById('gridSquare');
-    this.squareGrid = null;
     if (!this.settings.layout) this.settings.layout = 'hex';
 
-    // Initialize
+    this.pads = createPads($('pads'), { onPad: (pad) => this.pressPad(pad) });
     this.initUI();
     this.loadStoredSettings();
     this.updatePatternMetadata();
     this.updateHandprintList();
-
-    // Initial render to ensure grid displays immediately
-    debugLog('app', '[APP] About to call initial render()');
+    this.updateChordFingeringList();
     this.render();
-    debugLog('app', '[APP] Constructor completed');
   }
 
-  /**
-   * Initialize UI event handlers
-   */
-  initUI() {
-    // The shared frame (consistency pass): the global cluster owns theme ·
-    // MIDI · density · Library — same slots and ids as every suite app.
-    this.initSharedFrame();
+  /** What happened, or why nothing did: in the frame's foot, and read aloud. */
+  say(words) {
+    this.frame?.say(words);
+  }
 
-    // Layout: square (shared fourths grid) vs hex (Exquis hardware). G1/G5 —
-    // "Layout" names the grid structure; "Orientation" is a hex-only rotation.
-    document.querySelectorAll('input[name="layout"]').forEach(el => {
-      el.addEventListener('change', () => {
-        this.settings.layout = el.value;
+  /** Initialize UI event handlers */
+  initUI() {
+    this.frame = dressPage();
+    this.initLibrary();
+    const head = document.querySelector('.mtf-head');
+    if (head && typeof ResizeObserver === 'function') {
+      new ResizeObserver(() => document.documentElement.style.setProperty('--ef-head', `${head.offsetHeight}px`)).observe(head);
+    }
+
+    const on = (id, type, run) => $(id).addEventListener(type, run);
+
+    // How the pads look
+    for (const id of ['layout', 'orientation', 'labelMode']) {
+      on(id, 'change', (e) => {
+        this.settings[id] = e.target.value;
         this.updateOrientationVisibility();
         this.render();
         saveSettings(this.settings);
       });
-    });
-
-    // Orientation (hex rotation only — gated by layout)
-    document.querySelectorAll('input[name="ori"]').forEach(el => {
-      el.addEventListener('change', () => {
-        this.settings.orientation = el.value;
-        this.render();
-        saveSettings(this.settings);
-      });
-    });
-
-    // Labels
-    document.querySelectorAll('input[name="lab"]').forEach(el => {
-      el.addEventListener('change', () => {
-        this.settings.labelMode = el.value;
-        this.render();
-        saveSettings(this.settings);
-      });
-    });
-
-    // Key and Set
-    document.getElementById('key').addEventListener('change', () => {
-      this.updatePatternMetadata();
-      this.render();
-      this.updateMIDIHoldIfActive();
-    });
-    document.getElementById('set').addEventListener('change', (e) => {
-      const isCustom = e.target.value === 'custom';
-      document.getElementById('customPC').disabled = !isCustom;
-      this.updatePatternMetadata();
-      this.render();
-      this.updateMIDIHoldIfActive();
-    });
-    document.getElementById('customPC').addEventListener('input', () => {
-      this.render();
-      this.updateMIDIHoldIfActive();
-    });
-    document.getElementById('baseMidi').addEventListener('input', (e) => {
-      this.settings.baseMidi = parseInt(e.target.value);
+    }
+    on('baseMidi', 'input', (e) => {
+      this.settings.baseMidi = Math.round(Number(e.target.value));
       this.render();
       this.updateMIDIHoldIfActive();
       saveSettings(this.settings);
     });
 
-    // Fingering Mode
-    document.getElementById('fingeringMode').addEventListener('change', (e) => {
-      this.fingeringMode = e.target.checked;
-      document.getElementById('fingeringModeInfo').style.display = this.fingeringMode ? 'block' : 'none';
-      document.querySelectorAll('.finger-btn').forEach(btn => {
-        btn.disabled = !this.fingeringMode;
-      });
-      this.render();
-    });
-
-    // Hand selection
-    document.getElementById('fingeringHand').addEventListener('change', (e) => {
-      this.currentHand = e.target.value;
-    });
-
-    // Finger buttons
-    for (let i = 1; i <= 5; i++) {
-      const btn = document.getElementById(`fingBtn${i}`);
-      btn.addEventListener('click', () => {
-        this.currentFinger = i;
-        this.updateFingerButtonState();
+    // Key and set
+    for (const id of ['key', 'set']) {
+      on(id, 'change', () => {
+        $('customRow').hidden = $('set').value !== 'custom';
+        this.litInstead = null;
+        this.updatePatternMetadata();
+        this.render();
+        this.updateMIDIHoldIfActive();
+        if ($('autoSuggestChords').checked) this.generateChordSuggestion();
       });
     }
-
-    // Keyboard shortcuts
-    document.addEventListener('keydown', (e) => {
-      if (this.fingeringMode && e.key >= '1' && e.key <= '5') {
-        this.currentFinger = parseInt(e.key);
-        this.updateFingerButtonState();
-      }
+    on('customPC', 'input', () => {
+      this.litInstead = null;
+      this.render();
+      this.updateMIDIHoldIfActive();
     });
 
-    // Clear fingerings
-    document.getElementById('clearFingerings').addEventListener('click', () => {
-      this.currentPattern.clearAll();
+    // Fingers
+    on('fingeringMode', 'change', (e) => {
+      this.fingeringMode = e.target.checked;
+      $('fingeringModeInfo').hidden = !this.fingeringMode;
+      $('finger').disabled = !this.fingeringMode;
       this.render();
     });
-
-    // Suggest fingerings
-    document.getElementById('suggestFingerings').addEventListener('click', () => {
-      this.suggestFingerings();
+    on('fingeringHand', 'change', (e) => { this.currentHand = e.target.value; });
+    on('finger', 'change', (e) => { this.currentFinger = Number(e.target.value); });
+    document.addEventListener('keydown', (e) => {
+      if (this.fingeringMode && /^[1-5]$/.test(e.key) && singleKeyShortcutAllowed(e)) {
+        this.currentFinger = Number(e.key);
+        $('finger').value = e.key;
+      }
+    });
+    on('clearFingerings', 'click', () => this.clearFingerings());
+    on('suggestFingerings', 'click', () => this.suggestFingerings());
+    on('analyzeErgo', 'click', () => this.analyzeErgonomics());
+    on('handSize', 'change', (e) => {
+      ergoAnalyzer.setHandSize(e.target.value);
+      this.settings.handSize = e.target.value;
+      saveSettings(this.settings);
+    });
+    on('fingeringType', 'change', (e) => {
+      this.settings.fingeringType = e.target.value;
+      saveSettings(this.settings);
     });
 
-    // Pattern save/load/delete moved to the Library drawer (cluster slot 4);
-    // file export/import stays as the sharing path.
-    document.getElementById('exportPattern').addEventListener('click', () => this.exportPattern());
-    document.getElementById('importPatternBtn').addEventListener('click', () => {
-      document.getElementById('importPattern').click();
-    });
-    document.getElementById('importPattern').addEventListener('change', (e) => this.importPattern(e));
+    // Keep and share
+    on('savePattern', 'click', () => this.saveCurrentPattern());
+    on('exportPattern', 'click', () => this.exportPattern());
+    on('importPatternBtn', 'click', () => $('importPattern').click());
+    on('importPattern', 'change', (e) => this.importPattern(e));
 
-    // MIDI device selection moved to the cluster's chip (slot 2).
-
-    // MIDI Hold Duration
-    const holdDurationSlider = document.getElementById('midiHoldDuration');
-    const holdDurationValue = document.getElementById('holdDurationValue');
-    holdDurationSlider?.addEventListener('input', (e) => {
-      const value = parseInt(e.target.value);
-      holdDurationValue.textContent = `${(value / 1000).toFixed(1)}s`;
+    // MIDI (the output is chosen in the frame's head)
+    on('midiHoldDuration', 'input', (e) => {
+      const value = Math.round(Number(e.target.value));
       midiManager.setHoldDuration(value);
       this.settings.midiHoldDuration = value;
       saveSettings(this.settings);
     });
-
-    // MIDI Octave Range
-    const octaveRangeSlider = document.getElementById('midiOctaveRange');
-    const octaveRangeValue = document.getElementById('octaveRangeValue');
-    octaveRangeSlider?.addEventListener('input', (e) => {
-      const value = parseInt(e.target.value);
-      octaveRangeValue.textContent = value === 0 ? '0 (none)' : `±${value}`;
+    on('midiOctaveRange', 'input', (e) => {
+      const value = Math.round(Number(e.target.value));
       midiManager.setOctaveRange(value);
       this.settings.midiOctaveRange = value;
       saveSettings(this.settings);
     });
-
-    // MIDI Hold Toggle
-    const holdToggle = document.getElementById('midiHoldToggle');
-    holdToggle?.addEventListener('change', (e) => {
+    on('midiHoldToggle', 'change', (e) => {
       if (e.target.checked) {
         midiManager.enableHold();
         this.sendHighlightedNotes();
@@ -244,329 +199,109 @@ class ExquisFingerings {
         midiManager.disableHold();
       }
     });
+    on('midiSendHighlighted', 'click', () => this.sendHighlightedNotes());
 
-    // MIDI Send Highlighted
-    document.getElementById('midiSendHighlighted')?.addEventListener('click', () => {
-      this.sendHighlightedNotes();
-    });
+    // Chord capture
+    on('captureHand', 'change', (e) => { this.chordCaptureHand = e.target.value; });
+    on('startChordCapture', 'click', () => this.startChordCapture());
+    on('stopChordCapture', 'click', () => this.stopChordCapture());
+    on('saveCapturedFingering', 'click', () => this.saveChordFingering());
+    on('discardCapturedFingering', 'click', () => this.discardChordFingering());
+    on('exportChordFingerings', 'click', () => this.exportChordFingerings());
 
-    // Ergonomics analysis
-    document.getElementById('analyzeErgo')?.addEventListener('click', () => {
-      this.analyzeErgonomics();
-    });
+    // Handprints
+    on('printHand', 'change', (e) => { this.handprintCaptureHand = e.target.value; });
+    on('startHandprintCapture', 'click', () => this.startHandprintCapture());
+    on('exportHandprints', 'click', () => this.exportHandprints());
 
-    // Hand size
-    document.getElementById('handSize')?.addEventListener('change', (e) => {
-      const value = e.target.value;
-      ergoAnalyzer.setHandSize(value);
-      this.settings.handSize = value;
-      saveSettings(this.settings);
+    // Fingerings from handprints
+    on('generateSuggestion', 'click', () => this.generateChordSuggestion());
+    on('saveSuggestion', 'click', () => this.saveSuggestionAsPattern());
+    on('nextSuggestion', 'click', () => this.showNextSuggestion());
+    on('comfortRating', 'input', (e) => { this.currentSuggestionRating = Math.round(Number(e.target.value)); });
+    NOTE_NAMES.forEach((name, pc) => {
+      const b = button(name, () => b.setAttribute('aria-pressed', String(b.getAttribute('aria-pressed') !== 'true')));
+      b.dataset.pc = pc;
+      b.setAttribute('aria-pressed', 'false');
+      $('chordNotes').append(b);
     });
-
-    // Chord capture - Hand selection
-    document.getElementById('captureLeftHand')?.addEventListener('click', () => {
-      this.selectChordCaptureHand('left');
+    on('clearChordNotes', 'click', () => {
+      for (const b of $('chordNotes').children) b.setAttribute('aria-pressed', 'false');
+      $('suggestionsList').replaceChildren();
+      $('chordSuggestionsStatus').textContent = '';
     });
-
-    document.getElementById('captureRightHand')?.addEventListener('click', () => {
-      this.selectChordCaptureHand('right');
-    });
-
-    // Chord capture - Start
-    document.getElementById('startChordCapture')?.addEventListener('click', () => {
-      this.startChordCapture();
-    });
-
-    // Chord capture - Stop
-    document.getElementById('stopChordCapture')?.addEventListener('click', () => {
-      this.stopChordCapture();
-    });
-
-    // Chord capture - Save
-    document.getElementById('saveCapturedFingering')?.addEventListener('click', () => {
-      this.saveChordFingering();
-    });
-
-    // Chord capture - Discard
-    document.getElementById('discardCapturedFingering')?.addEventListener('click', () => {
-      this.discardChordFingering();
-    });
-
-    // Chord capture - Comfort rating
-    document.getElementById('captureComfort')?.addEventListener('input', (e) => {
-      document.getElementById('captureComfortValue').textContent = e.target.value;
-    });
-
-    // Hand selection for handprint capture
-    document.getElementById('selectLeftHand')?.addEventListener('click', () => {
-      this.selectHandForCapture('left');
-    });
-
-    document.getElementById('selectRightHand')?.addEventListener('click', () => {
-      this.selectHandForCapture('right');
-    });
-
-    // Start handprint capture
-    document.getElementById('startHandprintCapture')?.addEventListener('click', () => {
-      this.startHandprintCapture();
-    });
-
-    // Export handprints
-    document.getElementById('exportHandprints')?.addEventListener('click', () => {
-      this.exportHandprints();
-    });
-
-    // Clear handprints
-    document.getElementById('clearHandprints')?.addEventListener('click', () => {
-      this.clearAllHandprints();
-    });
-
-    // Chord suggestion - Clear notes
-    document.getElementById('clearChordNotes')?.addEventListener('click', () => {
-      document.querySelectorAll('input[name="chordNote"]').forEach(checkbox => {
-        checkbox.checked = false;
-      });
-    });
-
-    // Chord suggestion - Find fingerings
-    document.getElementById('findChordFingerings')?.addEventListener('click', () => {
-      this.findChordFingeringSuggestions();
-    });
-
-    // Suggestion synthesis - Generate button
-    document.getElementById('generateSuggestion')?.addEventListener('click', () => {
-      this.generateChordSuggestion();
-    });
-
-    // Suggestion synthesis - Save button
-    document.getElementById('saveSuggestion')?.addEventListener('click', () => {
-      this.saveSuggestionAsPattern();
-    });
-
-    // Suggestion synthesis - Next button
-    document.getElementById('nextSuggestion')?.addEventListener('click', () => {
-      this.showNextSuggestion();
-    });
-
-    // Suggestion synthesis - Comfort rating
-    document.getElementById('comfortRating')?.addEventListener('input', (e) => {
-      this.currentSuggestionRating = parseInt(e.target.value);
-      document.getElementById('comfortRatingValue').textContent = e.target.value;
-    });
-
-    // Auto-suggest on key/set change
-    document.getElementById('key')?.addEventListener('change', () => {
-      if (document.getElementById('autoSuggestChords')?.checked) {
-        this.generateChordSuggestion();
-      }
-    });
-
-    document.getElementById('set')?.addEventListener('change', () => {
-      if (document.getElementById('autoSuggestChords')?.checked) {
-        this.generateChordSuggestion();
-      }
-    });
-
-    // Fingering type
-    document.getElementById('fingeringType')?.addEventListener('change', (e) => {
-      this.settings.fingeringType = e.target.value;
-      saveSettings(this.settings);
-    });
-
-    // Grid click handler
-    this.gridRenderer.setPadClickHandler((row, col, midiNote, pc) => {
-      if (this.handprintMode) {
-        this.handleHandprintClick(row, col);
-      } else if (this.suggestionEditMode) {
-        this.handleSuggestionEditClick(row, col);
-      } else if (this.fingeringMode) {
-        this.handleFingeringClick(row, col);
-      } else {
-        // Play MIDI note
-        midiManager.playNote(midiNote);
-      }
-    });
+    on('findChordFingerings', 'click', () => this.findChordFingeringSuggestions());
   }
 
-  /**
-   * Load stored settings
-   */
+  /** A pad was pressed: a finger for it, a step of a capture, or its note. */
+  pressPad({ row, col, midi, hex }) {
+    if (this.handprintMode) this.handleHandprintClick(row, col);
+    else if (this.fingeringMode && hex) this.handleFingeringClick(row, col);
+    else {
+      if (this.fingeringMode) this.say('Fingers are given to Exquis’s own pads: choose Exquis under Pads, Layout.');
+      midiManager.playNote(midi);
+    }
+  }
+
+  /** Load stored settings */
   loadStoredSettings() {
-    // Layout
-    const layoutRadio = document.querySelector(`input[name="layout"][value="${this.settings.layout}"]`);
-    if (layoutRadio) layoutRadio.checked = true;
+    const s = this.settings;
+    $('layout').value = s.layout;
+    $('orientation').value = s.orientation;
+    // An older version could store the numbering it used only while capturing.
+    if (!['pc', 'note', 'midi'].includes(s.labelMode)) s.labelMode = 'pc';
+    $('labelMode').value = s.labelMode;
+    $('baseMidi').value = s.baseMidi;
+    $('midiHoldDuration').value = s.midiHoldDuration;
+    midiManager.setHoldDuration(s.midiHoldDuration);
+    $('midiOctaveRange').value = s.midiOctaveRange;
+    midiManager.setOctaveRange(s.midiOctaveRange);
+    $('handSize').value = s.handSize;
+    ergoAnalyzer.setHandSize(s.handSize);
+    if (s.fingeringType) $('fingeringType').value = s.fingeringType;
     this.updateOrientationVisibility();
-
-    // Orientation
-    const oriRadio = document.querySelector(`input[name="ori"][value="${this.settings.orientation}"]`);
-    if (oriRadio) oriRadio.checked = true;
-
-    // Label mode
-    const labRadio = document.querySelector(`input[name="lab"][value="${this.settings.labelMode}"]`);
-    if (labRadio) labRadio.checked = true;
-
-    // Base MIDI
-    const baseMidiInput = document.getElementById('baseMidi');
-    if (baseMidiInput) baseMidiInput.value = this.settings.baseMidi;
-
-    // MIDI settings
-    const holdDurationSlider = document.getElementById('midiHoldDuration');
-    if (holdDurationSlider) {
-      holdDurationSlider.value = this.settings.midiHoldDuration;
-      document.getElementById('holdDurationValue').textContent = `${(this.settings.midiHoldDuration / 1000).toFixed(1)}s`;
-      midiManager.setHoldDuration(this.settings.midiHoldDuration);
-    }
-
-    const octaveRangeSlider = document.getElementById('midiOctaveRange');
-    if (octaveRangeSlider) {
-      octaveRangeSlider.value = this.settings.midiOctaveRange;
-      const value = this.settings.midiOctaveRange;
-      document.getElementById('octaveRangeValue').textContent = value === 0 ? '0 (none)' : `±${value}`;
-      midiManager.setOctaveRange(value);
-    }
-
-    // Hand size
-    const handSizeSelect = document.getElementById('handSize');
-    if (handSizeSelect) {
-      handSizeSelect.value = this.settings.handSize;
-      ergoAnalyzer.setHandSize(this.settings.handSize);
-    }
-
-    // Update pattern list
     this.updatePatternList();
   }
 
-  /**
-   * Render the grid
-   */
-  /** Hide the Orientation control in square layout (it's a hex-only rotation). */
+  /** Which way Exquis stands means nothing on the square. */
   updateOrientationVisibility() {
-    const group = document.getElementById('orientationGroup');
-    if (group) group.style.display = this.settings.layout === 'square' ? 'none' : '';
+    $('orientation').hidden = this.settings.layout === 'square';
   }
 
+  /** Draw the pads: what is lit, and which finger plays which. */
   render() {
-    debugLog('app', '[APP] render() called');
-
-    // Layout switch: square uses the shared pitch-grid; hex uses the Exquis
-    // hardware renderer below. Toggle which canvas is visible.
-    const square = this.settings.layout === 'square';
-    if (this.gridElement) this.gridElement.style.display = square ? 'none' : '';
-    if (this.gridSquareElement) this.gridSquareElement.style.display = square ? '' : 'none';
-    if (square) { this.renderSquare(); debugLog('app', '[APP] square render done'); return; }
-
-    this.gridRenderer.setOrientation(this.settings.orientation);
-    this.gridRenderer.setLabelMode(this.settings.labelMode);
-    this.gridRenderer.setBaseMidi(this.settings.baseMidi);
-
-    // During handprint capture, show no pitch class highlights (plain chromatic grid)
-    if (this.handprintMode) {
-      this.gridRenderer.setHighlightedPCs(new Set());
-      this.gridRenderer.setSpelledNames(null);
+    const capturing = this.handprintMode;
+    const pcs = this.litInstead ?? this.getHighlightedPCs();
+    let pattern = this.currentPattern;
+    if (capturing) {
+      pattern = new FingeringPattern('handprint');
+      for (const cap of this.handprintCaptures) pattern.setFingering(cap.row, cap.col, this.handprintCaptureHand, cap.finger);
     } else {
-      const pcs = this.getHighlightedPCs();
-      this.gridRenderer.setHighlightedPCs(pcs);
-      this.gridRenderer.setSpelledNames(this.getSpelledNames());
-      // Control plane: broadcast the highlighted collection as a `scale`, on
-      // change only, so PitchFold / PickPCS / the workspace can act on it.
+      // Control plane: broadcast the lit collection as a `scale`, on change
+      // only, so PitchFold / PickPCS / the workspace can act on it.
       const mask = [...pcs].reduce((m, pc) => m | (1 << (pc % 12)), 0);
       if (mask && mask !== this._lastScaleMask) {
         this._lastScaleMask = mask;
         broadcastFingering(pcs, `${pcs.size}-note fingering`);
       }
     }
-
-    // During handprint capture, show captured fingers or empty pattern
-    if (this.handprintMode) {
-      if (this.handprintCaptures.length > 0) {
-        const tempPattern = new FingeringPattern('temp_handprint');
-        this.handprintCaptures.forEach(cap => {
-          tempPattern.setFingering(cap.row, cap.col, this.handprintCaptureHand, cap.finger);
-        });
-        this.gridRenderer.setFingeringPattern(tempPattern);
-      } else {
-        // Show empty pattern during capture (no existing fingerings)
-        this.gridRenderer.setFingeringPattern(new FingeringPattern('empty'));
-      }
-    } else {
-      this.gridRenderer.setFingeringPattern(this.currentPattern);
-    }
-
-    this.gridRenderer.setFingeringMode(this.fingeringMode || this.handprintMode);
-    this.gridRenderer.render();
-    debugLog('app', '[APP] render() completed');
+    this.pads.draw({
+      // A handprint is a shape on Exquis's own pads, whatever the page shows otherwise.
+      layout: capturing ? 'hex' : this.settings.layout,
+      turned: this.settings.orientation === 'landscape',
+      labels: this.settings.labelMode,
+      baseMidi: this.settings.baseMidi,
+      highlight: capturing ? [] : pcs,
+      names: capturing ? null : this.getSpelledNames(),
+      pattern,
+      inOrder: capturing,
+    });
+    $('pads').classList.toggle('ef-assigning', this.fingeringMode || capturing);
+    this.frame?.setCurrent(this.litInstead
+      ? { label: namesOf(pcs), detail: 'a suggested fingering' }
+      : { label: $('set').value === 'custom' ? namesOf(pcs) || 'No notes' : `${$('key').value} ${$('set').selectedOptions[0].textContent}`.replace(/ [A-Z]/g, (m) => m.toLowerCase()) });
   }
 
-  // ── Square layout (shared @enkerli/ui pitch-grid) ────────────────────────
-  // Geometry constants for the 5×5 fourths grid (chromatic rows in fourths).
-  static get SQUARE() { return { layout: 'square', rows: 5, cols: 5, rowStep: 5, colStep: 1, cellSize: 50 }; }
-
-  /** Render the square fourths view: same chord/scale highlight + the current
-   *  fingering, drawn on the shared pitch-grid and keyed by pitch class. */
-  renderSquare() {
-    const base = this.settings.baseMidi;
-    const highlight = this.handprintMode ? new Set() : this.getHighlightedPCs();
-    const names = this.handprintMode ? null : this.getSpelledNames();
-    const opts = {
-      ...ExquisFingerings.SQUARE,
-      baseMidi: base,
-      colorByPc: true,                 // canonical Exquis pad colours
-      highlight: [...highlight],       // chord/scale tones get the ring
-      labels: this.settings.labelMode, // pc | note | midi
-      // names override the label text in createPitchGrid regardless of mode,
-      // so only supply them when actually showing note names.
-      names: this.settings.labelMode === 'note' ? (names || undefined) : undefined,
-    };
-    if (!this.squareGrid) this.squareGrid = createPitchGrid(this.gridSquareElement, opts);
-    else this.squareGrid.update(opts);
-    this.decorateSquareFingerings(base);
-  }
-
-  /** Overlay finger badges on the square grid. Fingerings live on physical hex
-   *  pads (row,col); map them to pitch classes so they show on the fourths
-   *  grid too — same chord, same fingering, the other geometry (G1 figure). */
-  decorateSquareFingerings(base) {
-    const svg = this.gridSquareElement.querySelector('svg');
-    if (!svg) return;
-    const pattern = this.handprintMode ? null : this.currentPattern;
-    const fingerByPc = new Map();
-    if (pattern) {
-      for (const [key, val] of pattern.fingerings) {
-        const [row, col] = key.split(',').map(Number);
-        const pc = ((base + getPadIndex(row, col)) % 12 + 12) % 12;
-        if (!fingerByPc.has(pc)) fingerByPc.set(pc, val);
-      }
-    }
-    if (fingerByPc.size === 0) return;
-    const { cellSize: unit } = ExquisFingerings.SQUARE;
-    const NS = 'http://www.w3.org/2000/svg';
-    for (const cell of layoutCells({ ...ExquisFingerings.SQUARE, baseMidi: base })) {
-      const f = fingerByPc.get(cell.pc);
-      if (!f) continue;
-      const cx = cell.x * unit + unit / 2 + unit * 0.3;
-      const cy = cell.y * unit + unit / 2 - unit * 0.3;
-      const right = f.hand === 'right';
-      const g = document.createElementNS(NS, 'g');
-      const c = document.createElementNS(NS, 'circle');
-      c.setAttribute('cx', cx); c.setAttribute('cy', cy); c.setAttribute('r', unit * 0.2);
-      c.setAttribute('fill', right ? 'var(--es-fg)' : 'var(--es-bg-raised)');
-      c.setAttribute('stroke', 'var(--es-fg)'); c.setAttribute('stroke-width', '2');
-      const t = document.createElementNS(NS, 'text');
-      t.setAttribute('x', cx); t.setAttribute('y', cy);
-      t.setAttribute('text-anchor', 'middle'); t.setAttribute('dominant-baseline', 'central');
-      t.setAttribute('font-size', String(unit * 0.26));
-      t.setAttribute('font-family', 'var(--es-font-mono)'); t.setAttribute('font-weight', '700');
-      t.setAttribute('fill', right ? 'var(--es-bg-raised)' : 'var(--es-fg)');
-      t.setAttribute('pointer-events', 'none');
-      t.textContent = String(f.finger);
-      g.append(c, t);
-      svg.appendChild(g);
-    }
-  }
-
-  /**
-   * Get currently highlighted pitch classes
-   */
   /** Properly spelled names for the current key/set, or null (chromatic fallback). */
   getSpelledNames() {
     try {
@@ -605,14 +340,14 @@ class ExquisFingerings {
     this.render();
   }
 
-  /**
-   * Update finger button visual state
-   */
-  updateFingerButtonState() {
-    for (let i = 1; i <= 5; i++) {
-      const btn = document.getElementById(`fingBtn${i}`);
-      btn.style.opacity = i === this.currentFinger ? '1' : '0.5';
-    }
+  /** Take every finger off, with the suite's one way back. */
+  clearFingerings() {
+    const was = this.currentPattern;
+    if (!was.fingerings.size) { this.say('No fingers to clear.'); return; }
+    this.currentPattern = new FingeringPattern();
+    this.updatePatternMetadata();
+    this.render();
+    toast({ text: 'Fingers cleared', undo: () => { this.currentPattern = was; this.render(); } });
   }
 
   /**
@@ -621,7 +356,7 @@ class ExquisFingerings {
   suggestFingerings() {
     const pcs = this.getHighlightedPCs();
     if (pcs.size === 0) {
-      alert('No notes highlighted. Please select a key and scale/chord first.');
+      this.say('Nothing is lit yet: pick a scale or a set first.');
       return;
     }
 
@@ -639,7 +374,7 @@ class ExquisFingerings {
     }
 
     if (highlightedPads.length === 0) {
-      alert('No pads match the selected notes in the current range.');
+      this.say('None of these notes are on the pads.');
       return;
     }
 
@@ -666,22 +401,12 @@ class ExquisFingerings {
     });
 
     this.render();
-    alert(`Suggested fingerings for ${suggestions.length} pads (${hand} hand)`);
+    this.say(`Fingers suggested for ${suggestions.length} pads, ${hand} hand.`);
   }
 
-  /**
-   * Save current pattern
-   */
-  // ── The shared frame: cluster + the one Library (Design pass · Q2) ──────
+  // ── The library, and the frame's MIDI and Library buttons ───────────────
 
-  /** Mount the global cluster (Display and play · MIDI · Library) in the rail
-   *  header, and the Library browser (hidden until toggled) right below it.
-   *  Theme is the shared mechanism; MIDI feeds from midiManager (permission
-   *  probed only if already granted — the send/capture flows still prompt
-   *  on first use, then the chip refreshes); density targets the whole
-   *  document; Library is the shared LibraryBrowser (compact, for the rail),
-   *  the same pattern ProgGenie/Serpe/MIDIcurator use. */
-  initSharedFrame() {
+  initLibrary() {
     // One-time migration: the old "Save as Pattern" suggestion path wrote an
     // orphan localStorage key ('fingeringPatterns') that nothing read — fold
     // any stranded entries into the real store, then retire the key.
@@ -693,53 +418,41 @@ class ExquisFingerings {
       }
     } catch { /* unreadable — leave it */ }
 
-    const host = document.getElementById('clusterHost');
-    if (!host) return;
-    this.cluster = createGlobalCluster(host, {
-      midi: this.clusterMidiState(),
-      densityTarget: document.body,
-      library: { count: this.libraryItems().length, onToggle: () => this.toggleLibrary() },
+    this.library = createLibraryBrowser($('library'), {
+      items: this.libraryItems(),
+      title: 'Library',
+      compact: true,
+      favorites: false,
+      frontDoors: false,
+      openOnRowClick: true,
+      keys: { name: 'name', date: 'savedAt' },
+      sorts: [{ value: 'recent', label: 'Recent' }, { value: 'name', label: 'Name A–Z' }],
+      facets: [
+        { key: 'kind', label: 'Kind', kind: 'multi', badge: true,
+          accessor: (it) => (it.kind === 'patch' ? 'Handprint' : it.id.startsWith('cf:') ? 'Chord fingering' : 'Pattern') },
+      ],
+      rowActionsFor: (it) => (it.id.startsWith('pat:') ? ['open', 'delete'] : ['delete']),
+      emptyHint: 'Save a fingering, or capture a handprint or a chord fingering.',
+      onOpen: (it) => { if (it.id.startsWith('pat:')) this.loadPatternByName(it.id.slice(4)); },
+      onDelete: (it) => this.deleteLibraryItem(it),
     });
 
-    const libHost = document.getElementById('libraryHost');
-    if (libHost) {
-      this.library = createLibraryBrowser(libHost, {
-        items: this.libraryItems(),
-        title: 'Library',
-        compact: true,
-        favorites: false,
-        frontDoors: false,
-        openOnRowClick: true,
-        keys: { name: 'name', date: 'savedAt' },
-        sorts: [{ value: 'recent', label: 'Recent' }, { value: 'name', label: 'Name A–Z' }],
-        facets: [
-          { key: 'kind', label: 'Kind', kind: 'multi', badge: true,
-            accessor: (it) => (it.kind === 'patch' ? 'Handprint' : it.id.startsWith('cf:') ? 'Chord fingering' : 'Pattern') },
-        ],
-        rowActionsFor: (it) => (it.id.startsWith('pat:') ? ['open', 'delete'] : ['delete']),
-        emptyHint: 'Save a pattern, or capture a handprint / chord fingering.',
-        onOpen: (it) => { if (it.id.startsWith('pat:')) this.loadPatternByName(it.id.slice(4)); },
-        onDelete: (it) => this.deleteLibraryItem(it),
-      });
-    }
-
-    // Probe MIDI at startup only when SysEx permission is ALREADY granted
-    // (permission is a panel state, not a page-load prompt).
+    // Ask for MIDI at startup only where it was already allowed; otherwise the
+    // first send or capture asks.
     (async () => {
       if (!midiManager.isSupported) return;
       try {
         const st = await navigator.permissions?.query?.({ name: 'midi', sysex: true });
         if (st?.state === 'granted') await this.initMIDI();
-      } catch { /* permissions API absent — the first send/capture prompts */ }
+      } catch { /* permissions API absent */ }
     })();
   }
 
-  /** The cluster's MIDI opts, derived from midiManager's current state. */
+  /** The frame's MIDI button, from midiManager's current state. */
   clusterMidiState() {
     if (!midiManager.isSupported) return { unavailable: true };
-    const outputs = midiManager.getOutputDevices();
     return {
-      outputs,
+      outputs: midiManager.getOutputDevices(),
       selectedOutId: midiManager.selectedOutput?.id ?? null,
       sysex: true,
       onSelectOut: async (id) => {
@@ -750,9 +463,9 @@ class ExquisFingerings {
     };
   }
 
-  /** Push current MIDI + Library state into the cluster + browser. */
+  /** Push the current MIDI and library state into the frame and the browser. */
   refreshSharedFrame() {
-    this.cluster?.update({
+    this.frame?.cluster?.update({
       midi: this.clusterMidiState(),
       library: { count: this.libraryItems().length, onToggle: () => this.toggleLibrary() },
     });
@@ -784,11 +497,11 @@ class ExquisFingerings {
   }
 
   toggleLibrary() {
-    const libHost = document.getElementById('libraryHost');
-    if (!libHost) return;
-    const open = libHost.style.display === 'none';
-    libHost.style.display = open ? '' : 'none';
-    if (open) this.library?.setItems(this.libraryItems());
+    const host = $('library');
+    host.hidden = !host.hidden;
+    if (host.hidden) return;
+    this.library?.setItems(this.libraryItems());
+    host.scrollIntoView?.({ block: 'nearest' });
   }
 
   /** Delete with the suite's one destructive idiom (Q4): optimistic + undo toast. */
@@ -829,9 +542,9 @@ class ExquisFingerings {
     this.refreshSharedFrame();
   }
 
+  /** Save the fingers on the pads: under the name given, else under the date and time. */
   saveCurrentPattern() {
-    // Name from the Patterns card's field when given, else timestamped —
-    // never a blocking prompt (the drawer's save must always succeed).
+    if (!this.currentPattern.fingerings.size) { this.say('No fingers to save yet: turn on Assign fingers and press some pads.'); return; }
     const name = document.getElementById('patternName')?.value.trim()
       || `Pattern ${new Date().toISOString().slice(5, 16).replace('T', ' ')}`;
 
@@ -846,6 +559,7 @@ class ExquisFingerings {
     this.updatePatternList();
     const nameEl = document.getElementById('patternName');
     if (nameEl) nameEl.value = '';
+    this.say(`Saved “${name}” to the library.`);
   }
 
   /**
@@ -854,7 +568,7 @@ class ExquisFingerings {
   loadPatternByName(name) {
     const patternData = loadPattern(name);
     if (!patternData) {
-      alert(`Pattern "${name}" not found`);
+      this.say(`“${name}” isn’t in the library any more.`);
       return;
     }
 
@@ -863,19 +577,19 @@ class ExquisFingerings {
     document.getElementById('set').value = patternData.set;
     this.settings.baseMidi = patternData.baseMidi;
     document.getElementById('baseMidi').value = patternData.baseMidi;
+    $('customRow').hidden = patternData.set !== 'custom';
+    this.litInstead = null;
 
     this.render();
+    this.say(`Opened “${name}”.`);
   }
-
-  // (deleteCurrentPattern retired — the Library drawer's two-tap delete
-  // owns pattern deletion now.)
 
   /**
    * Export current pattern to JSON file
    */
   exportPattern() {
     if (this.currentPattern.fingerings.size === 0) {
-      alert('No fingerings to export. Create a fingering pattern first.');
+      this.say('No fingers to export yet: turn on Assign fingers and press some pads.');
       return;
     }
 
@@ -915,7 +629,7 @@ class ExquisFingerings {
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
 
-    alert(`Exported "${this.currentPattern.name}" to JSON file`);
+    this.say(`Exported to ${a.download}.`);
   }
 
   /**
@@ -937,12 +651,12 @@ class ExquisFingerings {
 
         // Render and update UI
         this.render();
-        alert(`Imported "${pattern.name}" with ${pattern.fingerings.size} fingerings`);
+        this.say(`Opened “${pattern.name}”, ${pattern.fingerings.size} fingers.`);
 
         // Reset file input
         event.target.value = '';
       } catch (err) {
-        alert(`Error importing file: ${err.message}`);
+        this.say(`That file couldn’t be read as a fingering (${err.message}).`);
         console.error('Import error:', err);
       }
     };
@@ -998,6 +712,7 @@ class ExquisFingerings {
       }
     }
 
+    if (!midiManager.selectedOutput) this.say('Choose a MIDI output at the top of the page to hear these.');
     // Send as chord with stagger
     midiManager.playChord(notes, 100, null, 20);
   }
@@ -1034,23 +749,16 @@ class ExquisFingerings {
   analyzeErgonomics() {
     const result = ergoAnalyzer.analyzePattern(this.currentPattern);
 
-    // Display results
-    const resultEl = document.getElementById('ergoResult');
-    if (resultEl) {
-      resultEl.innerHTML = `
-        <div class="score-display">
-          <div class="score-label">Ergonomic Score</div>
-          <div class="score-value">${result.score}</div>
-          <div class="score-recommendation">${result.recommendation}</div>
-        </div>
-        ${result.issues.length > 0 ? `
-          <h4>Issues Found:</h4>
-          <ul class="issue-list">
-            ${result.issues.map(issue => `<li class="issue-item">${this.formatIssue(issue)}</li>`).join('')}
-          </ul>
-        ` : '<div class="success-box">No ergonomic issues found!</div>'}
-      `;
+    const out = $('ergoResult');
+    const score = el('div', 'ef-score');
+    score.append(el('strong', '', String(result.score)), el('span', '', result.recommendation));
+    out.replaceChildren(score);
+    if (result.issues.length) {
+      const list = el('ul');
+      list.append(...result.issues.map((issue) => el('li', '', this.formatIssue(issue))));
+      out.append(list);
     }
+    this.say(`Comfort score ${result.score}. ${result.issues.length ? `${result.issues.length} thing${result.issues.length === 1 ? '' : 's'} to look at.` : 'Nothing awkward found.'}`);
   }
 
   /**
@@ -1059,32 +767,13 @@ class ExquisFingerings {
   formatIssue(issue) {
     switch (issue.type) {
       case 'excessive_stretch':
-        return `Excessive stretch between fingers ${issue.fingers.join(' and ')} (${issue.hand} hand)`;
+        return `A stretch too far between fingers ${issue.fingers.join(' and ')} (${issue.hand} hand)`;
       case 'uncomfortable_stretch':
-        return `Uncomfortable stretch between fingers ${issue.fingers.join(' and ')} (${issue.hand} hand)`;
+        return `An uncomfortable stretch between fingers ${issue.fingers.join(' and ')} (${issue.hand} hand)`;
       case 'finger_crossing':
-        return `Possible finger crossing: fingers ${issue.fingers.join(' and ')} (${issue.hand} hand)`;
+        return `Fingers that may cross: ${issue.fingers.join(' and ')} (${issue.hand} hand)`;
       default:
         return JSON.stringify(issue);
-    }
-  }
-
-  /**
-   * Select hand for handprint capture
-   */
-  selectHandForCapture(hand) {
-    this.handprintCaptureHand = hand;
-
-    // Update button states
-    const leftBtn = document.getElementById('selectLeftHand');
-    const rightBtn = document.getElementById('selectRightHand');
-
-    if (hand === 'left') {
-      leftBtn?.classList.add('active');
-      rightBtn?.classList.remove('active');
-    } else {
-      rightBtn?.classList.add('active');
-      leftBtn?.classList.remove('active');
     }
   }
 
@@ -1100,9 +789,7 @@ class ExquisFingerings {
     }
 
     // Change button immediately to show we're starting
-    const startBtn = document.getElementById('startHandprintCapture');
-    startBtn.textContent = 'Stop Capture';
-    startBtn.style.background = '#c44';
+    $('startHandprintCapture').textContent = 'Stop capture';
 
     // Auto-enable MIDI if not enabled
     if (!midiManager.getStatus().isInitialized) {
@@ -1122,7 +809,7 @@ class ExquisFingerings {
           this.updateMIDIStatus(); // the cluster's chip shows the selection
         }
       } catch (err) {
-        alert(`Cannot enable MIDI: ${err.message}\n\nFallback: You can click pads on the grid instead.`);
+        this.say(`No MIDI here (${err.message}): press the pads on the page instead.`);
       }
     }
 
@@ -1136,10 +823,6 @@ class ExquisFingerings {
     this.handprintSessionCount = 0;
     this.lastHandprintNoteTime = 0;  // For debouncing
 
-    // Store original label mode and switch to chromatic (index) display
-    this.preCaptureLabelMode = this.settings.labelMode;
-    this.settings.labelMode = 'index';
-
     // Switch grid to chromatic mode (sequential pad numbering)
     setGridMode('chromatic');
 
@@ -1148,19 +831,7 @@ class ExquisFingerings {
 
     this.render();
 
-    const statusEl = document.getElementById('handprintCaptureStatus');
-    if (statusEl) {
-      statusEl.innerHTML = `
-        <div style="background:#334; padding:12px; border-radius:4px; margin-top:8px;">
-          <strong>Calibration - ${this.handprintCaptureHand.toUpperCase()} hand</strong><br/>
-          <strong style="color:#6f6;">Press bottom-left pad (0,0) to calibrate</strong><br/>
-          <span style="font-size:0.85em; opacity:0.7;">This sets the reference point for your handprint</span>
-          <div style="margin-top:8px; font-size:1.2em; color:#6af;">
-            <strong id="handprintCounter">Waiting for calibration...</strong>
-          </div>
-        </div>
-      `;
-    }
+    this.tellHandprint('Press the pad at the bottom left', 'on Exquis or here, so the pads can be counted from it.');
 
     // Listen for MIDI input in Developer Mode (channel 16, pad IDs)
     midiManager.setNoteHandler((padID, velocity) => {
@@ -1179,7 +850,7 @@ class ExquisFingerings {
    * Stop handprint capture session
    */
   stopHandprintSession() {
-    const hasCaptures = this.handprintSessionCount > 0;
+    const captured = this.handprintSessionCount;
 
     // Exit Exquis Developer Mode
     midiManager.exitExquisDeveloperMode();
@@ -1193,35 +864,28 @@ class ExquisFingerings {
     this.handprintSessionCount = 0;
     midiManager.setNoteHandler(null);
 
-    // Restore original label mode
-    if (this.preCaptureLabelMode) {
-      this.settings.labelMode = this.preCaptureLabelMode;
-      this.preCaptureLabelMode = null;
-    }
-
     // Restore grid to intervals mode (musical thirds layout)
     setGridMode('intervals');
 
-    const statusEl = document.getElementById('handprintCaptureStatus');
-    if (statusEl) {
-      statusEl.innerHTML = `
-        <div style="padding:8px; opacity:0.7;">
-          ${hasCaptures ? `Session complete. Captured ${hasCaptures} handprint${hasCaptures > 1 ? 's' : ''}.` : 'Session cancelled.'}
-        </div>
-      `;
-
-      // Clear message after 2 seconds
-      setTimeout(() => {
-        statusEl.innerHTML = '';
-      }, 2000);
-    }
-
-    // Reset button
-    const startBtn = document.getElementById('startHandprintCapture');
-    startBtn.textContent = 'Start Capture';
-    startBtn.style.background = '';
+    $('handprintCaptureStatus').replaceChildren();
+    this.say(captured ? `${captured} handprint${captured > 1 ? 's' : ''} captured.` : 'Capture stopped, nothing kept.');
+    $('startHandprintCapture').textContent = 'Capture handprints';
 
     this.render();
+  }
+
+  /** Where a capture stands, beside its button and in the frame's foot. */
+  tellHandprint(what, more = '', ...controls) {
+    const box = el('div', 'es-well ef-found');
+    box.append(el('strong', '', what));
+    if (more) box.append(el('span', '', more));
+    box.append(...controls);
+    $('handprintCaptureStatus').replaceChildren(box);
+    this.say(more ? `${what}: ${more}`.replace(/: on/, ', on') : what);
+  }
+  tellFingers() {
+    const n = this.handprintCaptures.length;
+    this.tellHandprint(`${this.handprintCaptureHand === 'left' ? 'Left' : 'Right'} hand, ${n} of 5 fingers`, n < 5 ? `press a pad with finger ${n + 1}.` : '');
   }
 
   /**
@@ -1236,19 +900,7 @@ class ExquisFingerings {
 
       debugLog('handprint', `[HANDPRINT] Developer Mode calibrated: pad 0,0 has ID ${padID}`);
 
-      const statusEl = document.getElementById('handprintCaptureStatus');
-      if (statusEl) {
-        statusEl.innerHTML = `
-          <div style="background:#334; padding:12px; border-radius:4px; margin-top:8px;">
-            <strong>Capture Active - ${this.handprintCaptureHand.toUpperCase()} hand</strong><br/>
-            <strong style="color:#6f6;">Press 5 fingers in order 👍 1 → 2 → 3 → 4 → 5 🤙</strong>
-            <div style="margin-top:8px; font-size:1.2em; color:#6af;">
-              <strong id="handprintCounter">Captured: 0/5</strong>
-            </div>
-          </div>
-        `;
-      }
-
+      this.tellFingers();
       this.render();
       return;
     }
@@ -1279,11 +931,7 @@ class ExquisFingerings {
         timestamp: Date.now()
       });
 
-      // Update counter
-      const counterEl = document.getElementById('handprintCounter');
-      if (counterEl) {
-        counterEl.textContent = `Captured: ${this.handprintCaptures.length}/5`;
-      }
+      this.tellFingers();
 
       // Visual feedback on grid (show numbered fingers)
       this.render();
@@ -1300,10 +948,15 @@ class ExquisFingerings {
    * Handle pad click during handprint capture (fallback if no MIDI/Developer Mode)
    */
   handleHandprintClick(row, col) {
+    const padIndex = getPadIndex(row, col);
+    if (this.handprintCaptureState === 'waiting_basenote') { // the page's own pads count from 0
+      this.handprintSessionPadOffset = 0;
+      this.handprintCaptureState = 'capturing_fingers';
+      this.tellFingers();
+      return;
+    }
     if (this.handprintCaptureState !== 'capturing_fingers') return;
     if (this.handprintCaptures.length >= 5) return;
-
-    const padIndex = getPadIndex(row, col);
 
     // Check if this pad has already been captured
     if (this.handprintCaptures.some(cap => cap.padIndex === padIndex)) {
@@ -1322,11 +975,7 @@ class ExquisFingerings {
       timestamp: Date.now()
     });
 
-    // Update counter
-    const counterEl = document.getElementById('handprintCounter');
-    if (counterEl) {
-      counterEl.textContent = `Captured: ${this.handprintCaptures.length}/5 (click)`;
-    }
+    this.tellFingers();
 
     // Visual feedback on grid (show numbered fingers)
     this.render();
@@ -1342,52 +991,17 @@ class ExquisFingerings {
   finishHandprintCapture() {
     this.handprintCaptureState = 'rating';
 
-    // Show comfort rating UI
-    const statusEl = document.getElementById('handprintCaptureStatus');
-    if (statusEl) {
-      statusEl.innerHTML = `
-        <div style="background:#243; padding:12px; border-radius:4px; margin-top:8px;">
-          <strong>Handprint Captured!</strong><br/>
-          How comfortable was this position?
-          <div style="margin-top:12px;">
-            <input type="range" id="comfortRating" min="0" max="100" value="100"
-                   style="width:100%;" />
-            <div style="display:flex; justify-content:space-between; font-size:0.85em; opacity:0.7;">
-              <span>Uncomfortable</span>
-              <span id="comfortValue">100</span>
-              <span>Very Comfortable</span>
-            </div>
-          </div>
-          <button id="saveHandprintWithRating" style="width:100%; margin-top:12px; background:#4a6;">
-            Save Handprint
-          </button>
-          <button id="discardHandprint" style="width:100%; margin-top:4px; background:#666;">
-            Discard
-          </button>
-        </div>
-      `;
-
-      // Update comfort value display
-      const slider = document.getElementById('comfortRating');
-      const valueDisplay = document.getElementById('comfortValue');
-      slider?.addEventListener('input', (e) => {
-        valueDisplay.textContent = e.target.value;
-      });
-
-      // Save button
-      document.getElementById('saveHandprintWithRating')?.addEventListener('click', () => {
-        const comfort = parseInt(slider?.value || '100');
-        this.saveHandprint(comfort);
-      });
-
-      // Discard button
-      document.getElementById('discardHandprint')?.addEventListener('click', () => {
-        this.discardHandprint();
-      });
-    }
+    let comfort = 100;
+    const slider = el('div'), row = el('div', 'es-row');
+    row.append(button('Save the handprint', () => this.saveHandprint(comfort), 'es-btn es-small es-primary'), button('Discard', () => this.discardHandprint()));
+    this.tellHandprint('Five fingers down', 'how comfortable was it?', slider, row);
+    createSlider(slider, {
+      label: 'Comfort', min: 0, max: 100, step: 5, value: comfort, curve: 'int', ends: ['awkward', 'easy'],
+      format: (v) => `${Math.round(v)}%`, onChange: (v) => { comfort = Math.round(v); },
+    });
 
     // NOTE: Don't reset button here - we're still in the capture session!
-    // The button should stay "Stop Capture" until stopHandprintSession() is called.
+    // The button stays "Stop capture" until stopHandprintSession() is called.
 
     this.render();
   }
@@ -1440,30 +1054,11 @@ class ExquisFingerings {
     // Update UI
     this.updateHandprintList();
 
-    const statusEl = document.getElementById('handprintCaptureStatus');
-    if (statusEl) {
-      statusEl.innerHTML = `
-        <div style="background:#243; padding:12px; border-radius:4px; margin-top:8px; color:#6f6;">
-          ✓ Handprint ${this.handprintSessionCount} Saved!<br/>
-          <strong>Comfort:</strong> ${comfortRating}/100<br/>
-          <strong>Session total:</strong> ${this.handprintSessionCount} handprint(s)
-          <div style="margin-top:8px; border-top:1px solid #444; padding-top:8px;">
-            Press another pad to capture next handprint,<br/>
-            or click "Stop Capture" to finish.
-          </div>
-        </div>
-      `;
-    }
-
     // Clear captures and prepare for next handprint (reuse basenote)
     this.handprintCaptures = [];
     this.handprintCaptureState = 'capturing_fingers';
 
-    // Update counter for next capture
-    const counterEl = document.getElementById('handprintCounter');
-    if (counterEl) {
-      counterEl.textContent = `Captured: 0/5`;
-    }
+    this.tellHandprint(`Handprint ${this.handprintSessionCount} saved`, 'press five more pads for another, or stop the capture.');
 
     this.render();
   }
@@ -1475,22 +1070,7 @@ class ExquisFingerings {
     this.handprintCaptures = [];
     this.handprintCaptureState = 'capturing_fingers';
 
-    const statusEl = document.getElementById('handprintCaptureStatus');
-    if (statusEl) {
-      // Show the active capture UI again (session still active)
-      statusEl.innerHTML = `
-        <div style="background:#334; padding:12px; border-radius:4px; margin-top:8px;">
-          <strong>Capture Active - ${this.handprintCaptureHand.toUpperCase()} hand</strong><br/>
-          <strong style="color:#6f6;">Press 5 fingers in order 👍 1 → 2 → 3 → 4 → 5 🤙</strong>
-          <div style="margin-top:8px; font-size:1.2em; color:#6af;">
-            <strong id="handprintCounter">Captured: 0/5</strong>
-          </div>
-          <div style="margin-top:8px; padding-top:8px; border-top:1px solid #444; font-size:0.9em; opacity:0.7;">
-            Previous handprint discarded. Ready for next capture.
-          </div>
-        </div>
-      `;
-    }
+    this.tellHandprint('Discarded', 'press five pads again, from finger 1.');
 
     this.render();
   }
@@ -1501,189 +1081,65 @@ class ExquisFingerings {
   updateHandprintList() {
     // The list lives in the Library drawer now; here we only gate the
     // file-export sharing button and refresh the drawer/cluster.
-    const exportBtn = document.getElementById('exportHandprints');
-    if (exportBtn) exportBtn.style.display = this.savedHandprints.length ? 'block' : 'none';
+    $('exportHandprints').hidden = !this.savedHandprints.length;
     this.refreshSharedFrame();
   }
 
-  /**
-   * Clear all saved handprints
-   */
-  clearAllHandprints() {
-    if (!confirm(`Clear all ${this.savedHandprints.length} handprint(s)?\n\nThis cannot be undone!`)) {
-      return;
-    }
-
-    this.savedHandprints = [];
-    this.settings.handprints = [];
-    saveSettings(this.settings);
-
-    this.updateHandprintList();
-    alert('All handprints cleared.');
+  /** Save something to a JSON file. */
+  download(name, data) {
+    const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
+    const a = el('a');
+    a.href = url;
+    a.download = `${name}_${new Date().toISOString().slice(0, 19).replace(/:/g, '')}.json`;
+    document.body.append(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+    this.say(`Exported to ${a.download}.`);
   }
 
-  /**
-   * Export all handprints to JSON
-   */
   exportHandprints() {
-    if (this.savedHandprints.length === 0) {
-      alert('No handprints to export.');
-      return;
-    }
+    this.download('handprints', { exportedAt: new Date().toISOString(), handprints: this.savedHandprints });
+  }
 
-    const data = {
-      exportedAt: new Date().toISOString(),
-      handprints: this.savedHandprints
-    };
-
-    const json = JSON.stringify(data, null, 2);
-    const blob = new Blob([json], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `handprints_${new Date().toISOString().slice(0, 19).replace(/:/g, '')}.json`;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
-
-    alert(`Exported ${this.savedHandprints.length} handprint(s) to JSON file.`);
+  exportChordFingerings() {
+    this.download('chord_fingerings', { exportedAt: new Date().toISOString(), chordFingerings: this.savedChordFingerings });
   }
 
   /**
    * Find chord fingering suggestions based on selected notes
    */
   findChordFingeringSuggestions() {
-    // Get selected chord notes
-    const selectedNotes = [];
-    document.querySelectorAll('input[name="chordNote"]:checked').forEach(checkbox => {
-      selectedNotes.push(parseInt(checkbox.value));
-    });
-
-    // Validate input
-    if (selectedNotes.length < 3) {
-      const statusEl = document.getElementById('chordSuggestionsStatus');
-      statusEl.innerHTML = `
-        <div class="warning-box" style="margin-top:8px;">
-          Please select at least 3 notes for a chord.
-        </div>
-      `;
-      return;
-    }
-
-    if (selectedNotes.length > 5) {
-      const statusEl = document.getElementById('chordSuggestionsStatus');
-      statusEl.innerHTML = `
-        <div class="warning-box" style="margin-top:8px;">
-          Please select no more than 5 notes for block chords.
-        </div>
-      `;
-      return;
-    }
-
-    // Check if we have handprints
-    if (this.savedHandprints.length === 0) {
-      const statusEl = document.getElementById('chordSuggestionsStatus');
-      statusEl.innerHTML = `
-        <div class="warning-box" style="margin-top:8px;">
-          No handprints available. Please capture some handprints first.
-        </div>
-      `;
-      return;
-    }
-
-    // Find matching fingerings
-    const matches = findChordFingerings(
-      selectedNotes,
-      this.savedHandprints,
-      this.settings.baseMidi
-    );
-
-    if (matches.length === 0) {
-      const statusEl = document.getElementById('chordSuggestionsStatus');
-      statusEl.innerHTML = `
-        <div class="info-box" style="margin-top:8px;">
-          No matching fingerings found in your handprints.
-          Try capturing more handprint positions.
-        </div>
-      `;
-      document.getElementById('chordSuggestions').style.display = 'none';
-      return;
-    }
-
-    // Rank by score
-    const ranked = rankFingerings(matches);
-
-    // Display suggestions
-    this.displayChordSuggestions(ranked, selectedNotes);
+    const notes = [...$('chordNotes').querySelectorAll('[aria-pressed="true"]')].map((b) => Number(b.dataset.pc));
+    const tell = (words) => { $('chordSuggestionsStatus').textContent = words; this.say(words); $('suggestionsList').replaceChildren(); };
+    if (notes.length < 3 || notes.length > 5) { tell('Choose three to five notes.'); return; }
+    if (!this.savedHandprints.length) { tell('Capture some handprints first.'); return; }
+    const matches = findChordFingerings(notes, this.savedHandprints, this.settings.baseMidi);
+    if (!matches.length) { tell('None of your handprints play this chord. More of them would help.'); return; }
+    this.displayChordSuggestions(rankFingerings(matches));
   }
 
-  /**
-   * Display chord fingering suggestions
-   */
-  displayChordSuggestions(fingerings, targetNotes) {
-    const statusEl = document.getElementById('chordSuggestionsStatus');
-    const suggestionsEl = document.getElementById('chordSuggestions');
-    const listEl = document.getElementById('suggestionsList');
-
-    // Show success message
-    statusEl.innerHTML = `
-      <div class="success-box" style="margin-top:8px;">
-        Found ${fingerings.length} matching fingering${fingerings.length > 1 ? 's' : ''}!
-      </div>
-    `;
-
-    // Show top 5 suggestions
-    const topSuggestions = fingerings.slice(0, 5);
-
-    listEl.innerHTML = topSuggestions.map((fingering, index) => {
-      const fingerList = fingering.positions
-        .sort((a, b) => a.finger - b.finger)
-        .map(p => `F${p.finger}`)
-        .join('-');
-
-      const noteList = [...new Set(fingering.positions.map(p => p.pitchClass))]
-        .sort((a, b) => a - b)
-        .map(pc => ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'][pc])
-        .join('-');
-
-      return `
-        <div class="suggestion-item" style="
-          background: ${index === 0 ? '#eef' : '#f5f5f5'};
-          border: 2px solid ${index === 0 ? '#6aa5ff' : '#ddd'};
-          border-radius: 6px;
-          padding: 12px;
-          margin-bottom: 8px;
-          cursor: pointer;
-        " data-suggestion-index="${index}">
-          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-            <strong style="color:#446; font-size:1.1em;">#${index + 1} ${noteList}</strong>
-            <span style="background:#446; color:#fff; padding:4px 8px; border-radius:12px; font-size:0.9em; font-weight:bold;">
-              ${fingering.score}
-            </span>
-          </div>
-          <div style="font-size:0.85em; opacity:0.8; margin-bottom:4px;">
-            Fingers: ${fingerList} (${fingering.hand} hand)
-          </div>
-          <div style="display:flex; gap:8px; font-size:0.75em; opacity:0.7;">
-            <span title="Comfort">💆 ${fingering.comfortScore}</span>
-            <span title="Geometry">📐 ${fingering.geometricScore}</span>
-            <span title="Ergonomics">✋ ${fingering.ergonomicScore}</span>
-          </div>
-          ${index === 0 ? '<div style="margin-top:8px; font-size:0.85em; color:#446;">⭐ Best match - Click to view on grid</div>' : ''}
-        </div>
-      `;
-    }).join('');
-
-    // Add click handlers
-    listEl.querySelectorAll('.suggestion-item').forEach((item, index) => {
-      item.addEventListener('click', () => {
-        this.showSuggestionOnGrid(topSuggestions[index]);
-      });
+  /** The five best matches, best first; press one to see it on the pads. */
+  displayChordSuggestions(fingerings) {
+    const words = `${fingerings.length} fingering${fingerings.length > 1 ? 's' : ''} found. Press one to see it on the pads.`;
+    $('chordSuggestionsStatus').textContent = words;
+    this.say(words);
+    const rows = fingerings.slice(0, 5).map((f) => {
+      const row = button('', () => {
+        for (const other of rows) other.removeAttribute('aria-current');
+        row.setAttribute('aria-current', 'true');
+        this.showSuggestionOnGrid(f);
+      }, 'es-list-row');
+      const fingers = [...f.positions].sort((a, b) => a.finger - b.finger).map((p) => p.finger).join(' ');
+      row.append(
+        el('span', 'es-num', namesOf(f.positions.map((p) => p.pitchClass))),
+        el('span', 'es-note', `${f.hand} hand, fingers ${fingers}`),
+        el('span', 'es-num', `${f.score}`),
+      );
+      row.title = `Score ${f.score}: comfort ${f.comfortScore}, geometry ${f.geometricScore}, ergonomics ${f.ergonomicScore}`;
+      return row;
     });
-
-    suggestionsEl.style.display = 'block';
+    $('suggestionsList').replaceChildren(...rows);
   }
 
   /**
@@ -1697,22 +1153,9 @@ class ExquisFingerings {
       pattern.setFingering(pos.row, pos.col, fingering.hand, pos.finger);
     });
 
-    // Update current pattern and render
     this.currentPattern = pattern;
+    this.litInstead = new Set(fingering.positions.map(p => p.pitchClass));
     this.render();
-
-    // Highlight the notes
-    const pitchClasses = new Set(fingering.positions.map(p => p.pitchClass));
-    this.gridRenderer.setHighlightedPCs(pitchClasses);
-    this.gridRenderer.render();
-
-    // Show feedback
-    const statusEl = document.getElementById('chordSuggestionsStatus');
-    statusEl.innerHTML = `
-      <div class="success-box" style="margin-top:8px;">
-        ✓ Showing suggestion on grid. Click "Find Fingerings" to see other options.
-      </div>
-    `;
   }
 
   /**
@@ -1722,7 +1165,7 @@ class ExquisFingerings {
     // Get target pitch classes from selected key/set
     const pcs = this.getHighlightedPCs();
     if (pcs.size === 0) {
-      alert('No chord selected. Please select a key and chord type first.');
+      this.say('Nothing is lit yet: pick a scale or a set first.');
       return;
     }
 
@@ -1730,7 +1173,7 @@ class ExquisFingerings {
 
     // Check if we have handprints
     if (this.savedHandprints.length === 0) {
-      alert('No handprints available. Please capture some handprints first.');
+      this.say('Capture some handprints first: suggestions come from them.');
       return;
     }
 
@@ -1747,7 +1190,7 @@ class ExquisFingerings {
     );
 
     if (suggestions.length === 0) {
-      alert('Could not generate suggestions for this chord. Try a different range or capture more handprints.');
+      this.say('No fingering found for these notes. Try another lowest pad, or capture more handprints.');
       return;
     }
 
@@ -1773,65 +1216,22 @@ class ExquisFingerings {
       pattern.setFingering(pos.row, pos.col, suggestion.hand, pos.finger);
     });
 
-    // Update current pattern and render
     this.currentPattern = pattern;
+    this.litInstead = new Set(suggestion.targetPitchClasses);
     this.render();
 
-    // Highlight the chord notes
-    const pitchClasses = new Set(suggestion.targetPitchClasses);
-    this.gridRenderer.setHighlightedPCs(pitchClasses);
-    this.gridRenderer.render();
-
-    // Update suggestion display
-    const displayEl = document.getElementById('suggestionDisplay');
-    const noteNames = suggestion.targetPitchClasses
-      .sort((a, b) => a - b)
-      .map(pc => ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'][pc])
-      .join('-');
-
-    const fingerList = suggestion.positions
-      .sort((a, b) => a.finger - b.finger)
-      .map(p => {
-        const padKey = `${p.row},${p.col}`;
-        return `
-          <div style="display:flex; align-items:center; gap:8px; margin:4px 0;">
-            <span style="font-weight:bold;">Finger ${p.finger}:</span>
-            <span>r${p.row}c${p.col}</span>
-            <button class="change-finger-btn" data-row="${p.row}" data-col="${p.col}" data-current-finger="${p.finger}"
-              style="padding:2px 8px; background:#446; color:#fff; border:none; border-radius:3px; cursor:pointer; font-size:0.8em;">
-              Change
-            </button>
-          </div>
-        `;
-      })
-      .join('');
-
-    displayEl.innerHTML = `
-      <div style="margin-bottom:8px;">
-        <strong style="color:#446;">${noteNames}</strong> (${suggestion.hand} hand)
-      </div>
-      <div style="font-size:0.85em;">
-        ${fingerList}
-      </div>
-      <div style="margin-top:8px; font-size:0.85em; opacity:0.7;">
-        Suggestion ${this.currentSuggestionIndex + 1} of ${this.currentSuggestions.length}
-        • Score: ${Math.round(suggestion.score)}
-      </div>
-    `;
-
-    // Add click handlers for change buttons
-    displayEl.querySelectorAll('.change-finger-btn').forEach(btn => {
-      btn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        const row = parseInt(btn.dataset.row);
-        const col = parseInt(btn.dataset.col);
-        const currentFinger = parseInt(btn.dataset.currentFinger);
-        this.showFingerSelector(row, col, currentFinger);
-      });
-    });
-
-    // Show the suggestion UI
-    document.getElementById('currentSuggestion').style.display = 'block';
+    const which = `Suggestion ${this.currentSuggestionIndex + 1} of ${this.currentSuggestions.length}, score ${Math.round(suggestion.score)}`;
+    const list = el('ol');
+    for (const p of [...suggestion.positions].sort((a, b) => a.finger - b.finger)) {
+      const item = el('li');
+      const change = button('Change', () => this.showFingerSelector(p.row, p.col, p.finger));
+      change.setAttribute('aria-label', `Change finger ${p.finger}, row ${p.row + 1}, pad ${p.col + 1}`);
+      item.append(el('span', '', `Finger ${p.finger}: row ${p.row + 1}, pad ${p.col + 1}`), change);
+      list.append(item);
+    }
+    $('suggestionDisplay').replaceChildren(el('strong', 'es-num', namesOf(suggestion.targetPitchClasses)), el('span', 'es-note', `${which}, ${suggestion.hand} hand`), list);
+    $('currentSuggestion').hidden = false;
+    this.say(`${which}.`);
   }
 
   /**
@@ -1891,7 +1291,7 @@ class ExquisFingerings {
     this.updatePatternList();
 
     // Show feedback
-    alert(`Saved as "${patternName}" with comfort rating ${this.currentSuggestionRating}/5`);
+    this.say(`Saved “${patternName}” to the library, comfort ${this.currentSuggestionRating} of 5.`);
   }
 
   /**
@@ -1905,61 +1305,21 @@ class ExquisFingerings {
     // Remove current finger from used set (since we're changing it)
     usedFingers.delete(currentFinger);
 
-    // Create finger selector buttons
-    const buttons = [];
+    const dialog = el('dialog', 'es-dialog');
+    dialog.append(el('h2', '', `Row ${row + 1}, pad ${col + 1}: which finger?`));
+    const fingers = el('div', 'es-row');
     for (let f = 1; f <= 5; f++) {
-      const isUsed = usedFingers.has(f);
-      const isCurrent = f === currentFinger;
-      const label = isCurrent ? `${f} (current)` : isUsed ? `${f} (used)` : `${f}`;
-      const disabled = isUsed ? 'disabled' : '';
-      const style = isCurrent ? 'background:#6aa5ff;' : isUsed ? 'opacity:0.3;' : '';
-
-      buttons.push(`
-        <button onclick="window.app.changeSuggestionFinger(${row}, ${col}, ${f})"
-          ${disabled}
-          style="padding:12px 20px; margin:4px; font-size:1.2em; cursor:pointer; border:2px solid #446; border-radius:4px; ${style}">
-          ${label}
-        </button>
-      `);
+      const b = button(String(f), () => { dialog.close(); this.changeSuggestionFinger(row, col, f); }, 'es-btn es-big');
+      b.setAttribute('aria-pressed', String(f === currentFinger));
+      b.disabled = usedFingers.has(f);
+      if (b.disabled) b.title = 'On another pad already';
+      fingers.append(b);
     }
-
-    // Show modal dialog
-    const modal = document.createElement('div');
-    modal.id = 'fingerSelectorModal';
-    modal.style.cssText = `
-      position: fixed;
-      top: 0;
-      left: 0;
-      right: 0;
-      bottom: 0;
-      background: rgba(0,0,0,0.5);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      z-index: 10000;
-    `;
-
-    modal.innerHTML = `
-      <div style="background:#fff; padding:24px; border-radius:8px; box-shadow:0 4px 12px rgba(0,0,0,0.3); max-width:400px;">
-        <h3 style="margin:0 0 16px 0; color:#446;">Select Finger for r${row}c${col}</h3>
-        <div style="display:flex; flex-wrap:wrap; justify-content:center;">
-          ${buttons.join('')}
-        </div>
-        <button onclick="document.getElementById('fingerSelectorModal').remove()"
-          style="width:100%; margin-top:16px; padding:8px; background:#666; color:#fff; border:none; border-radius:4px; cursor:pointer;">
-          Cancel
-        </button>
-      </div>
-    `;
-
-    document.body.appendChild(modal);
-
-    // Close on outside click
-    modal.addEventListener('click', (e) => {
-      if (e.target === modal) {
-        modal.remove();
-      }
-    });
+    dialog.append(fingers, button('Cancel', () => dialog.close()));
+    dialog.addEventListener('close', () => dialog.remove());
+    dialog.addEventListener('click', (e) => { if (e.target === dialog) dialog.close(); });
+    document.body.append(dialog);
+    dialog.showModal();
   }
 
   /**
@@ -1977,45 +1337,15 @@ class ExquisFingerings {
     // Check if new finger is already used
     const fingerUsed = suggestion.positions.some((p, i) => i !== posIndex && p.finger === newFinger);
     if (fingerUsed) {
-      alert(`Finger ${newFinger} is already assigned to another pad. Please choose a different finger.`);
+      this.say(`Finger ${newFinger} is on another pad already.`);
       return;
     }
 
     // Update the finger
     suggestion.positions[posIndex].finger = newFinger;
 
-    // Close modal
-    document.getElementById('fingerSelectorModal')?.remove();
-
     // Refresh display
     this.displayCurrentSuggestion();
-  }
-
-  /**
-   * Handle suggestion edit click (not currently used, but kept for potential alternative approach)
-   */
-  handleSuggestionEditClick(row, col) {
-    // This could be used for a click-on-grid editing mode
-    // Currently we use the Change buttons instead
-    if (this.currentSuggestions.length === 0) return;
-
-    const suggestion = this.currentSuggestions[this.currentSuggestionIndex];
-    const pos = suggestion.positions.find(p => p.row === row && p.col === col);
-
-    if (pos) {
-      this.showFingerSelector(row, col, pos.finger);
-    }
-  }
-
-  /**
-   * Select hand for chord capture
-   */
-  selectChordCaptureHand(hand) {
-    this.chordCaptureHand = hand;
-
-    // Update UI
-    document.getElementById('captureLeftHand').classList.toggle('active', hand === 'left');
-    document.getElementById('captureRightHand').classList.toggle('active', hand === 'right');
   }
 
   /**
@@ -2055,14 +1385,14 @@ class ExquisFingerings {
           console.log('[ChordCapture] Auto-selected MIDI device:', selectedDevice.name);
         }
       } catch (err) {
-        alert(`Cannot enable MIDI: ${err.message}`);
+        this.say(`A capture needs Exquis over MIDI, and MIDI didn’t open: ${err.message}.`);
         return;
       }
     }
 
     // Check if device is selected (Fix #1)
     if (!midiManager.selectedOutput) {
-      alert('Please select a MIDI output device first.');
+      this.say('Choose Exquis as the MIDI output, at the top of the page, first.');
       return;
     }
 
@@ -2094,17 +1424,13 @@ class ExquisFingerings {
       console.log('[ChordCapture] Enabled MIDI input handler for dev mode');
 
       // Update UI
-      document.getElementById('chordCaptureStatus').innerHTML = `
-        <div class="success-box">
-          ✓ Capturing ${chordName} - Press pads in finger sequence (1→5)
-        </div>
-      `;
-      document.getElementById('chordCaptureActive').style.display = 'block';
+      this.tellCapture(`Capturing ${chordName}.`);
+      $('chordCaptureActive').hidden = false;
       this.updateCaptureProgress();
 
     } catch (err) {
       this.chordCaptureActive = false;
-      alert(`Failed to enter developer mode: ${err.message}`);
+      this.say(`Exquis didn’t answer: ${err.message}.`);
       console.error('Dev mode error:', err);
     }
   }
@@ -2151,18 +1477,20 @@ class ExquisFingerings {
     }
   }
 
+  tellCapture(words) {
+    $('chordCaptureStatus').textContent = words;
+    this.say(words);
+  }
+
   /**
    * Update capture progress display
    */
   updateCaptureProgress() {
     const progress = document.getElementById('captureProgress');
     const captured = this.chordCaptureSequence.length;
-    const fingers = this.chordCaptureSequence.map(p => `F${p.finger}:Pad${p.padId}`).join(', ');
+    const fingers = this.chordCaptureSequence.map(p => `finger ${p.finger} on pad ${p.padId}`).join(', ');
 
-    progress.innerHTML = `
-      Captured: ${captured}/5 fingers<br>
-      ${fingers || 'Press first pad with finger 1...'}
-    `;
+    progress.textContent = captured ? `${captured} of 5 fingers: ${fingers}` : 'Press the first pad, with finger 1.';
   }
 
   /**
@@ -2185,12 +1513,8 @@ class ExquisFingerings {
       this.showChordCaptureRating();
     } else {
       // Not enough fingers, just clear
-      document.getElementById('chordCaptureStatus').innerHTML = `
-        <div class="warning-box">
-          Capture stopped. Need at least 3 fingers for a valid fingering.
-        </div>
-      `;
-      document.getElementById('chordCaptureActive').style.display = 'none';
+      this.tellCapture('Capture stopped. A fingering needs three fingers or more.');
+      $('chordCaptureActive').hidden = true;
       this.chordCaptureSequence = [];
     }
   }
@@ -2199,28 +1523,17 @@ class ExquisFingerings {
    * Show rating UI for captured fingering
    */
   showChordCaptureRating() {
-    document.getElementById('chordCaptureActive').style.display = 'none';
-
-    // Filter to only chord tones (remove skips)
-    const chordTones = this.chordCaptureSequence.filter(pad => {
-      const pc = pad.padId % 12; // Simplified - assumes pad IDs map directly to pitch classes
-      return this.chordCapturePitchClasses.includes(pc);
-    });
-
-    // Display fingering
-    const display = document.getElementById('capturedFingeringDisplay');
+    $('chordCaptureActive').hidden = true;
+    const list = el('ul');
+    list.append(...this.chordCaptureSequence.map((p) => {
+      // Simplified: assumes pad IDs map directly to pitch classes
+      const inChord = this.chordCapturePitchClasses.includes(p.padId % 12);
+      return el('li', '', `Finger ${p.finger}: pad ${p.padId}${inChord ? '' : ', outside the chord, skipped'}`);
+    }));
     const chordName = getChordName(this.chordCaptureRoot, this.chordCaptureQuality);
-
-    display.innerHTML = `
-      <strong>${chordName}</strong> (${this.chordCaptureHand} hand)<br>
-      ${this.chordCaptureSequence.map(p => {
-        const isChordTone = this.chordCapturePitchClasses.includes(p.padId % 12);
-        const label = isChordTone ? `Finger ${p.finger}: Pad ${p.padId}` : `Finger ${p.finger}: SKIP (Pad ${p.padId})`;
-        return `<div style="opacity:${isChordTone ? 1 : 0.5}">${label}</div>`;
-      }).join('')}
-    `;
-
-    document.getElementById('chordCaptureRate').style.display = 'block';
+    $('capturedFingeringDisplay').replaceChildren(el('strong', '', `${chordName}, ${this.chordCaptureHand} hand`), list);
+    $('chordCaptureRate').hidden = false;
+    this.tellCapture('Captured. How comfortable was it?');
   }
 
   /**
@@ -2255,14 +1568,10 @@ class ExquisFingerings {
 
     // Show success
     const chordName = getChordName(this.chordCaptureRoot, this.chordCaptureQuality);
-    document.getElementById('chordCaptureStatus').innerHTML = `
-      <div class="success-box">
-        ✓ Saved ${chordName} fingering (comfort: ${comfort}/5)
-      </div>
-    `;
+    this.tellCapture(`Saved ${chordName} to the library, comfort ${comfort} of 5.`);
 
     // Clear UI
-    document.getElementById('chordCaptureRate').style.display = 'none';
+    $('chordCaptureRate').hidden = true;
     this.chordCaptureSequence = [];
 
     // Update list
@@ -2273,8 +1582,8 @@ class ExquisFingerings {
    * Discard captured chord fingering
    */
   discardChordFingering() {
-    document.getElementById('chordCaptureRate').style.display = 'none';
-    document.getElementById('chordCaptureStatus').innerHTML = '';
+    $('chordCaptureRate').hidden = true;
+    $('chordCaptureStatus').textContent = '';
     this.chordCaptureSequence = [];
   }
 
@@ -2284,8 +1593,7 @@ class ExquisFingerings {
   updateChordFingeringList() {
     // The list lives in the Library drawer now; here we only gate the
     // file-export sharing button and refresh the drawer/cluster.
-    const exportBtn = document.getElementById('exportChordFingerings');
-    if (exportBtn) exportBtn.style.display = this.savedChordFingerings.length ? 'block' : 'none';
+    $('exportChordFingerings').hidden = !this.savedChordFingerings.length;
     this.refreshSharedFrame();
   }
 }

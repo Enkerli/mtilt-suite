@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Phone widths · MTILT Suite</title>
+<link rel="stylesheet" href="../../packages/ui/fonts.css">
+<link rel="stylesheet" href="../../packages/ui/tokens/tokens.css">
+<link rel="stylesheet" href="../../packages/ui/tokens/components.css">
+<!-- SPDX-License-Identifier: CC0-1.0
+     A headless browser won't make its window narrower than 500 px, so phone widths are checked here instead: one page
+     in two frames, exactly 390 and 320 px wide and as tall as the page, each saying whether the page fits.
+       ?page=apps/menagerie/index.html   the page, from the repository's root (this folder's gallery by default)
+       ?theme=dark                       (or light) for this page and the one in the frames
+     Serve it from the repository's root: python3 -m http.server -->
+<style>
+  body { margin: 0; padding: 16px 20px 40px; font-size: 14px; line-height: 1.45; }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  p { margin: 0 0 16px; }
+  .note { color: var(--es-fg-muted); }
+  .over { color: var(--es-danger); }
+  .sum, figcaption { font: 600 13px var(--es-font-mono); }
+  .frames { display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start; }
+  figure { margin: 0; display: grid; gap: 6px; }
+  iframe { box-sizing: content-box; display: block; height: 900px; border: 1px solid var(--es-border-strong); background: var(--es-bg); }
+</style>
+</head>
+<body class="es-app">
+<h1>Phone widths</h1>
+<p class="note">Each frame is exactly as wide as it says and as tall as its page: <span id="which"></span></p>
+<p class="sum" id="sum" role="status">Measuring…</p>
+<div class="frames" id="frames"></div>
+<script type="module">
+  import "../../packages/ui/audit.js";
+  import { initTheme } from "../../packages/ui/theme.js";
+  initTheme();
+
+  const q = new URLSearchParams(location.search);
+  const repo = new URL("../../", location.href);
+  const page = new URL(q.get("page") || "apps/style-gallery/index.html", repo);
+  const which = document.getElementById("which"), sum = document.getElementById("sum");
+  which.textContent = page.pathname;
+  const theme = ["dark", "light"].includes(q.get("theme")) ? q.get("theme") : null;
+  if (theme) page.searchParams.set("theme", theme);
+
+  if (page.origin !== location.origin) sum.textContent = "Only pages from this repository can be measured.";
+  else {
+    const found = new Map();
+    for (const w of [390, 320]) {
+      const fig = document.createElement("figure"), read = document.createElement("figcaption"), f = document.createElement("iframe");
+      read.textContent = `${w} px · loading`;
+      f.style.width = `${w}px`;
+      f.title = `The page at ${w} px`;
+      const measure = () => {
+        const d = f.contentDocument?.documentElement;
+        if (!d) return;
+        if (theme) d.dataset.theme = theme; // a page without audit.js still follows
+        const over = d.scrollWidth - w;
+        f.style.height = `${Math.max(600, d.scrollHeight)}px`;
+        read.textContent = `${w} px · scrollWidth ${d.scrollWidth} · ${over > 0 ? `${over} px too wide` : "fits"}`;
+        read.classList.toggle("over", over > 0);
+        found.set(w, over);
+        const wide = [...found].filter(([, o]) => o > 0);
+        sum.textContent = found.size < 2 ? "Measuring…" : wide.length ? wide.map(([k, o]) => `${k} px: ${o} px too wide`).join(" · ") : "390 px fits · 320 px fits";
+        sum.classList.toggle("over", wide.length > 0);
+      };
+      f.addEventListener("load", () => { for (const ms of [300, 1200, 2500, 4500]) setTimeout(measure, ms); });
+      f.src = page.href;
+      fig.append(read, f);
+      document.getElementById("frames").append(fig);
+    }
+  }
+</script>
+</body>
+</html>

@@ -1,22 +1,11 @@
 // Chromatic-circle chord view — a faithful port of MIDIsplainer's
 // createChordCircle (Chord-Dictionary branch): note-name bubbles around a
-// chromatic rim (C at top, clockwise), coloured by circle-of-fifths, with the
+// chromatic rim (C at top, clockwise), in the suite's note colours, with the
 // chord's intervals drawn as a spiral of nodes inside — root innermost,
 // extensions outermost — connected in order. Returns an SVG string.
 //
-// Structural strokes use suite tokens so it reads in light and dark; the note
-// colours stay the circle-of-fifths rainbow because here the colour *is* the
-// information (it places each note on the cycle of fifths).
-
-const fifthsColors = {
-  F: "#00FF00", C: "#FFFF00", G: "#FFC000", D: "#FF8000", A: "#FF0000",
-  E: "#FF00FF", B: "#8000FF", "F♯": "#0000FF", "C♯": "#0080FF", "G♯": "#00C0FF",
-  "D♯": "#00FFFF", "A♯": "#40FFC0", "B♭": "#40FFC0", "E♭": "#00FFFF",
-  "A♭": "#00C0FF", "D♭": "#0080FF", "G♭": "#0000FF",
-};
-const pitchClassColors = {
-  "B♯": fifthsColors.C, "E♯": fifthsColors.F, "F♭": fifthsColors.E, "C♭": fifthsColors.B,
-};
+// Every colour is a token: a note's is --es-pc-pad-N, the one it has on the
+// Exquis and on the suite's grids. Its name is always written on it.
 
 // Where each interval sits around the chromatic circle (0 = C at top).
 const intervalToPosition = {
@@ -39,13 +28,6 @@ const allSpellings = [
   ["C"], ["C♯", "D♭"], ["D"], ["D♯", "E♭"], ["E"], ["F"],
   ["F♯", "G♭"], ["G"], ["G♯", "A♭"], ["A"], ["A♯", "B♭"], ["B"],
 ];
-
-function isColorDark(hex) {
-  const r = parseInt(hex.slice(1, 3), 16);
-  const g = parseInt(hex.slice(3, 5), 16);
-  const b = parseInt(hex.slice(5, 7), 16);
-  return (r * 299 + g * 587 + b * 114) / 1000 < 128;
-}
 
 const radius = 100, centerX = 150, centerY = 150, noteRadius = 12;
 const minRadius = -90, maxRadius = -10;
@@ -74,10 +56,10 @@ export function chordCircleSVG({ root, intervals, notes, showOnlyChordTones = tr
     const position = ((intervalToPosition[interval] ?? 0) + rootPos) % 12;
     const radialPos = intervalRadialPosition[interval] ?? 0;
     const radiusOffset = minRadius + (maxRadius - minRadius) * radialPos;
-    return { ...notePosition(position, radiusOffset), interval, note: notes[i] };
+    return { ...notePosition(position, radiusOffset), interval, pc: position };
   });
 
-  let svg = `<svg viewBox="0 0 300 300" style="width:100%;max-width:300px;height:auto;">`;
+  let svg = `<svg viewBox="0 0 300 300" role="img" aria-label="${root}: ${notes.join(", ")}, on the chromatic circle">`;
 
   // Reference spokes + main rim, using theme tokens so dark mode works.
   svg += allSpellings.map((_, i) => {
@@ -99,10 +81,8 @@ export function chordCircleSVG({ root, intervals, notes, showOnlyChordTones = tr
       const xOffset = sorted.length > 1 ? (spellIndex === 0 ? -8 : 8) : 0;
       const base = notePosition(i, 20);
       const x = base.x + xOffset, y = base.y;
-      const color = fifthsColors[note] || pitchClassColors[note] || "#888";
-      const textColor = isColorDark(color) ? "#fff" : "#000";
-      svg += `<g><circle cx="${x}" cy="${y}" r="${noteRadius}" fill="${color}" stroke="${isChordTone ? "var(--es-fg)" : "none"}" stroke-width="${isChordTone ? 2.5 : 0}" opacity="${isChordTone ? 0.95 : 0.4}"/>`;
-      svg += `<text x="${x}" y="${y}" text-anchor="middle" dominant-baseline="central" font-size="12" fill="${textColor}">${note}</text></g>`;
+      svg += `<g><circle cx="${x}" cy="${y}" r="${noteRadius}" fill="var(--es-pc-pad-${i})" stroke="${isChordTone ? "var(--es-fg)" : "none"}" stroke-width="${isChordTone ? 2.5 : 0}" opacity="${isChordTone ? 0.95 : 0.4}"/>`;
+      svg += `<text x="${x}" y="${y}" text-anchor="middle" dominant-baseline="central" font-size="12" fill="var(--es-pc-pad-ink-${i})">${note}</text></g>`;
     });
   });
 
@@ -112,10 +92,8 @@ export function chordCircleSVG({ root, intervals, notes, showOnlyChordTones = tr
     svg += `<line x1="${c.x}" y1="${c.y}" x2="${n.x}" y2="${n.y}" stroke="var(--es-fg-muted)" stroke-width="2"/>`;
   }
   intervalNodes.forEach((node) => {
-    const color = fifthsColors[node.note] || pitchClassColors[node.note] || "#888";
-    const textColor = isColorDark(color) ? "#fff" : "#000";
-    svg += `<g><circle cx="${node.x}" cy="${node.y}" r="${noteRadius}" fill="${color}" stroke="var(--es-fg)" stroke-width="2"/>`;
-    svg += `<text x="${node.x}" y="${node.y}" text-anchor="middle" dominant-baseline="central" font-size="12" font-weight="bold" fill="${textColor}">${node.interval}</text></g>`;
+    svg += `<g><circle cx="${node.x}" cy="${node.y}" r="${noteRadius}" fill="var(--es-pc-pad-${node.pc})" stroke="var(--es-fg)" stroke-width="2"/>`;
+    svg += `<text x="${node.x}" y="${node.y}" text-anchor="middle" dominant-baseline="central" font-size="12" font-weight="bold" fill="var(--es-pc-pad-ink-${node.pc})">${node.interval}</text></g>`;
   });
 
   svg += `</svg>`;

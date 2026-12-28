@@ -17,26 +17,27 @@ beforeAll(async () => {
 
 const $ = (id) => document.getElementById(id);
 const until = async (f, ms = 30000) => { const t = Date.now(); while (!f()) { if (Date.now() - t > ms) throw new Error("timed out"); await new Promise((r) => setTimeout(r, 20)); } };
-const checked = () => $("what").querySelector('[aria-checked="true"]').dataset.what;
+const checked = () => $("what").value;
+const choose = (words) => [...$("what").parentElement.querySelectorAll("label")].find((l) => l.textContent === words).querySelector("input").click();
+const press = () => document.querySelector("#transport .es-transport-btn.es-active").click();
 
 describe("what Play sounds, remembered", () => {
   it("opens on the choice made last time", () => {
     expect(page.hear).toBe("trace");
     expect(checked()).toBe("trace");
-    expect($("what").querySelector('[data-what="trace"]').tabIndex).toBe(0);
   });
   it("plays it", async () => {
     $("demo").value = "voice"; $("demo").dispatchEvent(new Event("change"));
     await until(() => /^Traced/.test($("status").textContent));
-    $("play").click();
+    press();
     expect(page.lastPlay.which).toBe("trace");
   }, 40000);
   it("keeps a new choice for next time", () => {
-    $("what").querySelector('[data-what="sound"]').click();
+    choose("Recording");
     expect(localStorage.getItem("trace.hear")).toBe("sound");
-    $("play").click();
+    press();
     expect(page.lastPlay.which).toBe("sound");
-    $("hearBoth").click(); // Hear both is a choice too
+    choose("Both");
     expect(localStorage.getItem("trace.hear")).toBe("both");
     expect(checked()).toBe("both");
   });

@@ -23,7 +23,8 @@ describe("the built page", () => {
     for (const s of scripts) (0, eval)(s);
     expect(document.querySelector(".mtf[data-app=menagerie]").dataset.context).toBe("shell");
     expect(document.querySelector(".mtf-icon svg")).not.toBeNull();
-    expect(document.querySelector(".mtf-slot #sound")).not.toBeNull();
+    expect(document.querySelector("#title .es-title-name").textContent).toMatch(/Clearwater/);
+    expect(built).not.toMatch(/audit\.js/);
     expect(document.getElementById("save").textContent).toBe("Export sound file…");
     expect(sent).toContain("menagerieHello");
   });

@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: CC0-1.0
-// Menagerie's page: a synth you play first, in the suite's frame (packages/ui/components/plugin-frame.js). The first
-// screen is the player: a display with the sound's name, what it's for, engine and route, its main controls as knobs
-// (the host's Macro 1 to 4), the morph from this sound to another, "Let it wander" and the level as play controls,
-// the keys, a phrase and a take to hear it with; the sounds sit beside it (below on a narrow screen), by what they're
-// for first, and fold away. Every setting and how it plays are one tab away. Keep sound puts the sound among your
-// sounds (the library); Undo and Redo walk back through every change and every sound you chose. A recorded take
-// plays through any sound and keeps its place when you switch.
+// Menagerie's page: a synth you play first, in the suite's frame (packages/ui/components/plugin-frame.js). The page
+// opens on the sound's name and something to play it with (surface.mjs: the suite's pads, ribbons, keys or a
+// controller); then hearing and saving it; then Shape, its four strongest settings (the host's Macro 1 to 4), "Let
+// it wander" and the morph from this sound to another; then the sounds, by what they're for first. Every setting and
+// how it plays are one tab away. Save sound puts the sound among your sounds (the library); Undo and Redo walk back
+// through every change and every sound you chose. A recorded take plays through any sound and keeps its place when
+// you switch.
 //
 // Breeding, morph pairs and making a sound from a recording are the Lab's, a piece of its own since 2026-12-27
 // (apps/lab, docs/LAB.md): "Make new sounds in the Lab" hands it a copy of this sound (packages/ui/handoff.js). What arrives
@@ -17,7 +17,7 @@
 // main.mjs) give it their own: the C++ engines through the shell, the same worker built in, the shell's dialogs and
 // the suite library folder. startPage returns sounds() and choose(id) for anything else that lists sounds.
 import { getEngine } from "../../packages/menagerie/src/engines/index.js";
-import { fill, toUnit, fromUnit, renderNote } from "../../packages/menagerie/src/engine.js";
+import { fill, fromUnit, renderNote } from "../../packages/menagerie/src/engine.js";
 import { makePreset, inherit, wrapPreset, unwrapPreset } from "../../packages/menagerie/src/preset.js";
 import { describe } from "../../packages/menagerie/src/words.js";
 import { stateAt } from "../../packages/menagerie/src/morph.js";
@@ -28,8 +28,15 @@ import { ENGINES } from "../../packages/menagerie/src/engines/index.js";
 import { readSmf, thinTake, TakeCursor } from "../../packages/menagerie/src/takes.js";
 import { mountPluginFrame } from "../../packages/ui/components/plugin-frame.js";
 import { createPresetBrowser } from "../../packages/ui/components/preset-browser.js";
+import { createSegmented } from "../../packages/ui/components/segmented.js";
+import { createSlider } from "../../packages/ui/components/slider.js";
+import { createTabs } from "../../packages/ui/components/tabs.js";
+import { createTitlePill } from "../../packages/ui/components/title-pill.js";
+import { createToggle } from "../../packages/ui/components/toggle.js";
+import { bindPlayKey, createTransport } from "../../packages/ui/components/transport.js";
+import { createSurface } from "./surface.mjs";
 import { ICONS } from "../../packages/ui/components/frame-assets.js";
-import { offer, receive, arrivals, PIECES } from "../../packages/ui/handoff.js";
+import { inShell, offer, receive, arrivals, PIECES } from "../../packages/ui/handoff.js";
 import { recognize, refusal } from "./recognize.mjs";
 import { TAKES } from "./takes.js";
 
@@ -85,14 +92,14 @@ let env = browser, starting = null;
 function start() {
   starting ??= (async () => {
     port = await env.connect((m) => {
-      if (m.t !== undefined) { $("morphT").value = m.t; showT(); }
+      if (m.t !== undefined) showT(m.t);
       // the host's parameters, moved in the host (the plugin): Macro 1–4, Drift, Level
       if (m.macro) hostMacro(m.macro.index, m.macro.u);
       if (m.hostDrift !== undefined) showDrift(m.hostDrift);
       if (m.level !== undefined) showLevel(m.level);
       if (m.params) {
         load(makePreset({ engine: current.engine, params: m.params, name: `${baseName(current.name)} (wandered)`, ...inherit([current]), assets: current.assets, play: current.play, lineage: { op: "drifted", parents: [current.id] } }));
-        tell(`Took where it wandered: ${current.name} · a sound, not kept yet`, [{ label: "Keep sound", run: keepCurrent }, { label: "Undo", run: undo }]);
+        tell(`Took where it wandered: ${current.name} · a sound, not saved yet`, [{ label: "Save sound", run: keepCurrent }, { label: "Undo", run: undo }]);
       }
     });
     $("start").textContent = "Sound on"; $("start").disabled = true;
@@ -100,26 +107,49 @@ function start() {
     post({ level: level() });
     post({ tuning: { name: tuning.pitches ? tuning.name : "", pitches: tuning.pitches, followMts } });
     send();
+    flushEarly();
     if (env.midi) connectMidi();
     showStatus(); scopeLoop();
   })();
   return starting;
 }
 const post = (m) => port?.post(m);
-function send(extra = {}) { post({ preset: current, drift: $("drift").checked ? driftOpts() : null, ...extra }); }
-const driftOpts = () => ({ width: Number($("driftWidth").value), rate: Number($("driftRate").value) });
+function send(extra = {}) { post({ preset: current, drift: driftOpts(), ...extra }); }
+
+// ── The controls that stay the same whatever sound is chosen ────────────────
+const pct = (v) => `${Math.round(v * 100)}%`;
+const drift = createToggle($("drift"), { label: "Let it wander", onChange: (on) => { $("keepDrift").disabled = !on; post({ drift: driftOpts() }); say(on ? "The sound wanders while you play. Keep where it wandered to make that the sound." : "The sound stays where it is."); } });
+const driftWidth = createSlider($("driftWidth"), { label: "How far", min: 0.01, max: 0.3, step: 0.01, value: 0.08, format: pct, ends: ["a little", "a lot"], onChange: () => drift.pressed && post({ drift: driftOpts() }) });
+const driftRate = createSlider($("driftRate"), { label: "How fast", min: 0.05, max: 2, step: 0.05, value: 0.3, ends: ["slowly", "quickly"], onChange: () => drift.pressed && post({ drift: driftOpts() }) });
+const driftOpts = () => (drift.pressed ? { width: driftWidth.value, rate: driftRate.value } : null);
 function showDrift(opts) {
-  $("drift").checked = Boolean(opts);
-  if (opts) { $("driftWidth").value = opts.width; $("driftRate").value = opts.rate; }
+  drift.update({ pressed: Boolean(opts) });
+  $("keepDrift").disabled = !opts;
+  if (opts) { driftWidth.update({ value: opts.width }); driftRate.update({ value: opts.rate }); }
 }
 // the output's level, in dB after the sound's own trim (the host's Level parameter in the plugin; −60 is silence)
-const level = () => Number($("level").value);
-function showLevel(db) {
-  $("level").value = String(db);
-  const words = db <= -60 ? "silent" : `${db > 0 ? "+" : ""}${Number(db).toFixed(1)} dB`;
-  $("levelOut").textContent = words; $("level").setAttribute("aria-valuetext", words);
+const levelWords = (db) => (db <= -60 ? "silent" : `${db > 0 ? "+" : db < 0 ? "−" : ""}${Math.abs(db).toFixed(1)} dB`);
+const levelSlider = createSlider($("level"), { label: "Level", min: -60, max: 6, step: 0.5, value: 0, default: 0, hue: "var(--es-ink-vel)", format: levelWords,
+  parse: (t) => (/^\s*silent\s*$/i.test(t) ? -60 : Number.isFinite(parseFloat(t.replace("−", "-"))) ? parseFloat(t.replace("−", "-")) : null),
+  onChange: (db) => { post({ level: db }); if (!inShellNow()) store("menagerie.level", db); } });
+const level = () => levelSlider.value;
+const showLevel = (db) => levelSlider.update({ value: Number(db) });
+
+// A note played while the sound is still starting waits for it, so the first touch is heard; its end waits a little
+// longer, so it is heard as a note.
+let early = [];
+function midi(d) {
+  if (port) { post({ midi: d }); return; }
+  early.push(d);
+  start();
 }
-const midi = (d) => post({ midi: d });
+function flushEarly() {
+  const all = early; early = [];
+  for (const d of all) if ((d[0] & 0xf0) === 0x80) setTimeout(() => post({ midi: d }), 300); else post({ midi: d });
+}
+const surface = createSurface({ midi, rig, shell: inShell(), stored, store, say });
+const title = createTitlePill($("title"), { kind: "sound", onPrev: () => step(-1), onNext: () => step(1),
+  onOpen: () => { showSounds(true); document.querySelector("#browser .pb-q")?.focus(); } });
 const baseName = (n) => String(n).replace(/ \((wandered|edited)\)$/, "");
 const engineName = (id) => { try { return getEngine(id).name; } catch { return "unknown engine"; } };
 
@@ -147,20 +177,10 @@ function fillChooser() {
   const groups = new Map();
   for (const s of palette()) { const g = functionFor(s); if (!groups.has(g)) groups.set(g, []); groups.get(g).push(s); }
   const opt = (s) => `<option value="${esc(s.id)}">${esc(s.name)}${s.yours ? " (yours)" : ""}</option>`;
-  const html = FUNCTIONS.filter((g) => groups.has(g)).map((g) => `<optgroup label="${esc(g)}">${groups.get(g).map(opt).join("")}</optgroup>`).join("");
-  $("sound").innerHTML = html;
-  $("morphTarget").innerHTML = `<option value="">Choose a sound</option>` + html;
-  showChosenInMenu();
+  $("morphTarget").innerHTML = `<option value="">Choose a sound</option>` + FUNCTIONS.filter((g) => groups.has(g)).map((g) => `<optgroup label="${esc(g)}">${groups.get(g).map(opt).join("")}</optgroup>`).join("");
   browserView?.setPresets(views());
   drawExperiments();
   syncBrowser(true);
-}
-function showChosenInMenu() {
-  const sel = $("sound"), id = current?.soundId;
-  sel.querySelector("option[data-current]")?.remove();
-  if (id && [...sel.options].some((o) => o.value === id)) { sel.value = id; return; }
-  const o = document.createElement("option"); o.dataset.current = "1"; o.value = ""; o.textContent = current ? current.name : "";
-  sel.prepend(o); sel.value = "";
 }
 /** A sound from the list, as a preset (a kept one is read from the library). */
 async function presetFor(id) {
@@ -227,20 +247,19 @@ function mountBrowser() {
       if (p.id !== current?.soundId) choose(p.id);
     },
   });
-  $("groupBy").value = grouping;
+  groupBy.update({ value: grouping });
   shownEdited = null; syncBrowser(true);
 }
-$("groupBy").onchange = () => {
-  if (!GROUPINGS[$("groupBy").value]) return;
-  grouping = $("groupBy").value; store("menagerie.groupBy", grouping);
+const groupBy = createSegmented($("groupBy"), { label: "Group the sounds by", options: Object.entries(GROUPINGS).map(([value, g]) => ({ value, label: g.label })), value: grouping, onChange: (v) => {
+  grouping = v; store("menagerie.groupBy", grouping);
   mountBrowser();
   say(`Sounds grouped by ${GROUPINGS[grouping].label.toLowerCase()}.`);
-};
+} });
 function showSounds(open, { remember = true } = {}) {
   $("soundsBody").hidden = !open;
   $("soundsToggle").setAttribute("aria-expanded", String(open));
   $("soundsToggle").textContent = open ? "Hide the sounds" : "Show the sounds";
-  document.querySelector(".mg-rack")?.classList.toggle("sounds-hidden", !open);
+  $("mg").classList.toggle("sounds-hidden", !open);
   if (remember) store("menagerie.soundsOpen", open);
 }
 $("soundsToggle").onclick = () => showSounds($("soundsBody").hidden);
@@ -250,8 +269,8 @@ function drawExperiments() {
   $("experimentsBox").hidden = !list.length;
   $("experimentsN").textContent = `(${list.length})`;
   $("experimentsList").innerHTML = list.map((s) => `<li>
-    <button type="button" data-play="${esc(s.id)}"${s.id === current?.soundId ? ' aria-current="true"' : ""}>${esc(s.name)}</button>
-    <button type="button" data-adopt="${esc(s.id)}" aria-label="Keep ${esc(s.name)} in your sounds">Keep in your sounds</button></li>`).join("");
+    <button type="button" class="es-list-row" style="flex:1 1 9rem" data-play="${esc(s.id)}"${s.id === current?.soundId ? ' aria-current="true"' : ""}>${esc(s.name)}</button>
+    <button type="button" class="es-btn" data-adopt="${esc(s.id)}" aria-label="Save ${esc(s.name)} to your sounds">Save to your sounds</button></li>`).join("");
 }
 function showExperiments(open) {
   $("experiments").hidden = !open;
@@ -286,101 +305,63 @@ function load(preset, { record = true } = {}) {
   env.last?.set(current);
 }
 function drawAll() {
-  drawStage(); drawSettings(); words(); showPlay(current.play); showChosenInMenu(); undoButtons(); syncBrowser();
+  controls.clear(); drawMacros(); drawStage(); drawSettings(); words(); showPlay(current.play); undoButtons(); syncBrowser();
   if (!plan) $("nameA").textContent = current.name;
 }
 function kindOf(p) {
   if (p.soundId?.startsWith("builtin:")) return KIND_BY_PRESET[p.soundId.slice(8)] ?? "";
   return p.kind ?? "";
 }
-/** What the display says the sound is: its function (and whose), an experiment from Fieldwork, or not kept yet. */
+/** What the display says the sound is: its function (and whose), an experiment from Fieldwork, or not saved yet. */
 function familyNow() {
   const s = current.soundId && soundList().find((x) => x.id === current.soundId);
   if (s?.experiment || (!s && current.engine === "study")) return "Experiment from Fieldwork";
   if (s) return s.yours ? `${functionFor(s)} · yours` : functionFor(s);
-  return `${functionOf({ kind: kindOf(current) })} · not kept yet`;
+  return `${functionOf({ kind: kindOf(current) })} · not saved yet`;
 }
 const routeWords = (p) => (p.route === "open" ? "open route (CC0)" : "private route (stays with you)");
 function drawStage() {
   const e = getEngine(current.engine), d = describe(current);
-  $("soundName").textContent = current.name;
   $("soundFamily").textContent = familyNow();
   const made = current.lineage?.op && current.lineage.op !== "made" ? current.lineage.op : null;
   $("soundMeta").textContent = [e.name, made, current.play.mode !== "poly" ? current.play.mode : null, d.fit ? `match: ${d.fit}` : null, routeWords(current)]
     .filter(Boolean).join(" · ");
   markUnsaved();
-  drawMacros();
   drawShapeSoon();
 }
 function markUnsaved() {
   const changed = Boolean(chosen) && chosen !== current;
-  $("unsaved").hidden = !changed;
+  title.update({ name: current.name, changed });
   frame?.setCurrent({ label: current.name, detail: `${familyNow()} · ${engineName(current.engine)}`, changed });
   syncBrowser();
 }
 
-// the few settings that change the sound most, as knobs, with the engine's own words for their two ends
-const KNOB = { start: Math.PI * 0.75, sweep: Math.PI * 1.5, r: 18, c: 22 };
-function arcPath(u) {
-  const p = (a) => [KNOB.c + KNOB.r * Math.cos(a), KNOB.c + KNOB.r * Math.sin(a)].map((x) => x.toFixed(2)).join(" ");
-  const a1 = KNOB.start + KNOB.sweep * Math.min(1, Math.max(0, u));
-  if (u <= 0.001) return `M ${p(KNOB.start)}`;
-  return `M ${p(KNOB.start)} A ${KNOB.r} ${KNOB.r} 0 ${KNOB.sweep * u > Math.PI ? 1 : 0} 1 ${p(a1)}`;
+// Every setting is the suite's slider; the few that change the sound most are in Shape, in the ink of a dimension each,
+// with the engine's own words for their two ends. Slider k there is the host's Macro k (the plugin's parameters 2 to
+// 5, after Morph), and says so where there is a host.
+const HUES = ["var(--es-ink-expr)", "var(--es-ink-pressure)", "var(--es-ink-slide)", "var(--es-ink-breath)"];
+const controls = new Map();   // setting id → its slider, strip or menu: { update({ value }) }
+const cellIn = (box) => box.appendChild(document.createElement("div"));
+function settingSlider(box, q, value, more = {}) {
+  const cell = cellIn(box);
+  cell.dataset.id = q.id;
+  controls.set(q.id, createSlider(cell, { label: q.label, min: q.min, max: q.max, value, default: q.def, curve: q.curve, ends: q.ends, onChange: (v) => setParam(q.id, v), ...more }));
 }
-const dialSvg = (u) => `<svg viewBox="0 0 44 44"><path class="well" d="${arcPath(1)}"/><path class="arc" d="${arcPath(u)}"/></svg>`;
 function drawMacros() {
-  const e = getEngine(current.engine), p = fill(e, current.params);
-  // knob k is the host's Macro k (the plugin's parameters 2 to 5, after Morph)
-  $("macros").innerHTML = mainControls(e.id).map((q, k) => {
-    const u = toUnit(q, p[q.id]), v = fmt(p[q.id]);
-    return `<div class="mg-knob">
-      <span class="mg-macro-n" aria-hidden="true">Macro ${k + 1}</span>
-      <div class="mg-dial" data-dial="${esc(q.id)}" aria-hidden="true">${dialSvg(u)}<span class="val">${esc(v)}</span></div>
-      <label for="mk-${esc(q.id)}">${esc(q.label)}<span class="sr-only">, macro ${k + 1}</span></label>
-      <input type="range" id="mk-${esc(q.id)}" data-id="${esc(q.id)}" min="0" max="1" step="0.001" value="${u}" aria-valuetext="${esc(v)}">
-      ${q.ends ? `<span class="ends" aria-hidden="true"><span>${esc(q.ends[0])}</span><span>${esc(q.ends[1])}</span></span>` : ""}</div>`;
-  }).join("");
+  const e = getEngine(current.engine), p = fill(e, current.params), box = $("macros");
+  $("shapeNote").textContent = `${e.name}'s strongest settings`;
+  box.replaceChildren();
+  mainControls(e.id).forEach((q, k) => settingSlider(box, q, p[q.id], { hue: HUES[k % HUES.length], ...(inShellNow() ? { label: `${q.label} · Macro ${k + 1}` } : {}) }));
 }
-function paintDial(id, u, v) {
-  const dial = $("macros").querySelector(`[data-dial="${id}"]`);
-  if (!dial) return;
-  dial.querySelector(".arc")?.setAttribute("d", arcPath(u));
-  const val = dial.querySelector(".val"); if (val) val.textContent = fmt(v);
-}
-/** The host moved Macro k (the plugin has already changed the sound): the knob and the sound here follow, unsaved. */
+/** The host moved Macro k (the plugin has already changed the sound): the slider and the sound here follow, unsaved. */
 function hostMacro(k, u) {
   const q = mainControls(current.engine)[k];
   if (!q || plan) return;
   const v = fromUnit(q, u);
   current = { ...current, params: { ...current.params, [q.id]: v }, lineage: { op: "edited", parents: [chosen?.id ?? current.id] } };
-  for (const el of document.querySelectorAll(`[data-id="${q.id}"]`)) { if (el.tagName !== "SELECT") { el.value = String(toUnit(q, v)); el.setAttribute("aria-valuetext", fmt(v)); } }
-  paintDial(q.id, toUnit(q, v), v);
+  controls.get(q.id)?.update({ value: v });
   markUnsaved();
 }
-// a dial turns by dragging up and down (shift for fine steps), as the suite's knobs do; a double click goes back to
-// the engine's own value; the range input under it is what keys and screen readers use
-$("macros").addEventListener("pointerdown", (e) => {
-  const dial = e.target.closest?.("[data-dial]");
-  if (!dial) return;
-  const input = dial.parentElement.querySelector("input[type=range]");
-  e.preventDefault();
-  try { dial.setPointerCapture(e.pointerId); } catch { /* fine */ }
-  input.focus({ preventScroll: true });
-  const y0 = e.clientY, u0 = Number(input.value);
-  const move = (ev) => {
-    const u = Math.min(1, Math.max(0, u0 + ((y0 - ev.clientY) / 200) * (ev.shiftKey ? 0.25 : 1)));
-    input.value = String(u); input.dispatchEvent(new Event("input", { bubbles: true }));
-  };
-  const up = () => { dial.removeEventListener("pointermove", move); dial.removeEventListener("pointerup", up); dial.removeEventListener("pointercancel", up); input.dispatchEvent(new Event("change", { bubbles: true })); };
-  dial.addEventListener("pointermove", move); dial.addEventListener("pointerup", up); dial.addEventListener("pointercancel", up);
-});
-$("macros").addEventListener("dblclick", (e) => {
-  const dial = e.target.closest?.("[data-dial]");
-  if (!dial) return;
-  const q = getEngine(current.engine).params.find((x) => x.id === dial.dataset.dial), input = dial.parentElement.querySelector("input[type=range]");
-  if (!q || !input) return;
-  input.value = String(toUnit(q, q.def)); input.dispatchEvent(new Event("input", { bubbles: true })); input.dispatchEvent(new Event("change", { bubbles: true }));
-});
 
 // ── The display's picture: the sound's output while it plays (the browser can hear it), else the shape of a note ─
 let shapeTimer = null, scopeTimer = null;
@@ -427,22 +408,17 @@ function scopeLoop() {
 
 // ── Changing a sound: every setting, undo and redo ──────────────────────────
 let editFrom = null;   // the sound before a drag started (one undo step for the whole drag)
-function setParam(id, raw, isChoice) {
-  const e = getEngine(current.engine), q = e.params.find((x) => x.id === id);
-  if (!q) return;
-  const v = isChoice ? Number(raw) : fromUnit(q, Number(raw));
+let editTimer = null;
+function setParam(id, v) {
   editFrom ??= current;
   current = { ...current, params: { ...current.params, [id]: v }, lineage: { op: "edited", parents: [chosen?.id ?? current.id] } };
-  post({ params: fill(e, current.params) });
-  // the same setting on the stage and in All settings move together
-  for (const el of document.querySelectorAll(`[data-id="${id}"]`)) {
-    if (el.tagName === "SELECT") el.value = String(v);
-    else { if (el !== document.activeElement) el.value = String(toUnit(q, v)); el.setAttribute("aria-valuetext", fmt(v)); }
-  }
-  if (!isChoice) paintDial(id, toUnit(q, v), v);
-  markUnsaved(); undoButtons();
+  post({ params: fill(getEngine(current.engine), current.params) });
+  markUnsaved(); undoButtons(); commitSoon();
 }
+/** One undo step for a whole drag or a run of key presses: it ends when the setting has been still for a moment. */
+function commitSoon() { clearTimeout(editTimer); editTimer = setTimeout(commitEdit, 600); }
 function commitEdit(remember = true) {
+  clearTimeout(editTimer);
   if (!editFrom) return;
   past.push(editFrom); future = []; if (past.length > 100) past.shift();
   editFrom = null;
@@ -461,71 +437,80 @@ function redo() {
 }
 function undoButtons() { $("undo").disabled = !past.length && !editFrom; $("redo").disabled = !future.length; }
 
-function onSetting(ev) {
-  const id = ev.target.dataset?.id; if (!id) return;
-  setParam(id, ev.target.value, ev.target.tagName === "SELECT");
-  if (ev.type === "change") commitEdit();
-}
-for (const box of ["macros", "settings"]) { $(box).addEventListener("input", onSetting); $(box).addEventListener("change", onSetting); }
-
 function words() {
   const d = describe(current);
   $("about").innerHTML = `${esc(d.engine)} ${d.standouts.length ? `Stands out: ${esc(d.standouts.join("; "))}.` : ""}<br><i>${esc(d.lesson)}</i>`;
 }
 
 function drawSettings() {
-  const e = getEngine(current.engine), p = fill(e, current.params), box = $("settings");
-  const groups = [...new Set(e.params.map((q) => q.group))];
-  box.innerHTML = "";
-  for (const g of groups) {
-    const h = document.createElement("h3"); h.textContent = g; box.append(h);
-    const grid = document.createElement("div"); grid.className = "controls"; box.append(grid);
-    for (const q of e.params.filter((x) => x.group === g)) {
-      const lab = document.createElement("label");
-      if (q.choices) {
-        lab.innerHTML = `${esc(q.label)}<select data-id="${esc(q.id)}">${q.choices.map((c, i) => `<option value="${i + q.min}">${esc(c)}</option>`).join("")}</select>`;
-        lab.querySelector("select").value = String(p[q.id]);
+  const e = getEngine(current.engine), p = fill(e, current.params), box = $("settings"), main = new Set(mainControls(e.id).map((q) => q.id));
+  const rest = e.params.filter((q) => !main.has(q.id));
+  box.replaceChildren();
+  for (const g of new Set(rest.map((q) => q.group))) {
+    const h = document.createElement("h3"); h.textContent = g;
+    const grid = document.createElement("div"); grid.className = "sliders";
+    box.append(h, grid);
+    for (const q of rest.filter((x) => x.group === g)) {
+      if (!q.choices) { settingSlider(grid, q, p[q.id], { compact: true }); continue; }
+      const cell = cellIn(grid);
+      cell.dataset.id = q.id;
+      // a strip for a few short choices, a menu for a long list
+      if (q.choices.length <= 5 && q.choices.join("").length <= 30) {
+        controls.set(q.id, createSegmented(cell, { label: q.label, showLabel: true, options: q.choices.map((label, i) => ({ value: i + q.min, label })), value: p[q.id], onChange: (v) => setParam(q.id, v) }));
       } else {
-        lab.innerHTML = `${esc(q.label)} <input type="range" data-id="${esc(q.id)}" min="0" max="1" step="0.001" value="${toUnit(q, p[q.id])}" aria-valuetext="${esc(fmt(p[q.id]))}">${q.ends ? `<small>${esc(q.ends[0])} · ${esc(q.ends[1])}</small>` : ""}`;
+        cell.innerHTML = `<label class="es-field">${esc(q.label)} <select class="es-control">${q.choices.map((c, i) => `<option value="${i + q.min}">${esc(c)}</option>`).join("")}</select></label>`;
+        const menu = cell.querySelector("select");
+        menu.value = String(p[q.id]);
+        menu.onchange = () => setParam(q.id, Number(menu.value));
+        controls.set(q.id, { update: ({ value }) => { menu.value = String(value); } });
       }
-      grid.append(lab);
     }
   }
 }
-const fmt = (v) => (Math.abs(v) >= 100 ? v.toFixed(0) : Math.abs(v) >= 1 ? v.toFixed(2) : v.toFixed(3));
-
 // ── How it plays: the sound's play settings, the controller's, the tuning ────
-const PLAY_RANGES = ["pressTone", "timbreTone", "modWheel", "breathLevel", "breathTone"];
-const cap = (k) => `p${k[0].toUpperCase()}${k.slice(1)}`;
+const NOT_FULLY = ["not at all", "fully"];
+const playBox = $("playControls"), rigBox = $("rigControls");
+const playSlider = (key, opts) => createSlider(cellIn(playBox), { min: 0, max: 1, step: 0.01, value: 1, format: pct, ends: NOT_FULLY, onChange: (v) => setPlay({ [key]: v }), ...opts });
+const pMode = createSegmented(cellIn(playBox), { label: "Mode", showLabel: true, options: [
+  { value: "poly", label: "Poly", title: "Every key its own note" }, { value: "mono", label: "Mono", title: "One note, each key strikes" }, { value: "legato", label: "Legato", title: "One note, overlapping keys slur" }], onChange: (mode) => setPlay({ mode }) });
+const play = {
+  voices: playSlider("voices", { label: "Voices", min: 1, max: 16, step: 1, curve: "int", ends: null, format: (v) => `${v} at once` }),
+  glide: playSlider("glide", { label: "Glide", max: 0.5, step: 0.005, hue: "var(--es-ink-bend)", ends: ["jumps", "slides"], format: (v) => (v > 0 ? `${Math.round(v * 1000)} ms` : "none"), parse: (t) => { const n = parseFloat(t); return /^\s*none\s*$/i.test(t) ? 0 : Number.isFinite(n) ? (/\ds\s*$|\d\s+s\s*$/.test(t) ? n : n / 1000) : null; } }),
+  pressTone: playSlider("pressTone", { label: "Pressure opens it", hue: "var(--es-ink-pressure)" }),
+  timbreTone: playSlider("timbreTone", { label: "Slide (CC74) moves it", hue: "var(--es-ink-slide)" }),
+  modWheel: playSlider("modWheel", { label: "Mod wheel moves it" }),
+  breathLevel: playSlider("breathLevel", { label: "Breath sets the loudness", hue: "var(--es-ink-breath)", ends: ["not at all", "no breath, no sound"] }),
+  breathTone: playSlider("breathTone", { label: "Breath opens it", hue: "var(--es-ink-breath)" }),
+};
+const pGlideAlways = createToggle(cellIn(playBox), { label: "Glide on every note", words: ["only when keys overlap", "always"], onChange: (glideAlways) => setPlay({ glideAlways }) });
 function showPlay(p) {
-  $("pMode").value = p.mode; $("pVoices").value = p.voices; $("pGlide").value = p.glide; $("pGlideAlways").checked = p.glideAlways;
-  for (const k of PLAY_RANGES) $(cap(k)).value = p[k];
+  pMode.update({ value: p.mode });
+  for (const [key, slider] of Object.entries(play)) slider.update({ value: p[key], default: p[key] });
   playWords(p);
 }
 function playWords(p) {
-  $("pVoicesOut").textContent = p.mode === "poly" ? `${p.voices} at once` : "one at a time";
-  $("pGlideOut").textContent = p.glide > 0 ? `${Math.round(p.glide * 1000)} ms` : "none";
-  $("pVoices").disabled = p.mode !== "poly";
-  $("pVoices").setAttribute("aria-valuetext", $("pVoicesOut").textContent);
-  $("pGlide").setAttribute("aria-valuetext", $("pGlideOut").textContent);
+  play.voices.update({ disabled: p.mode !== "poly", format: p.mode === "poly" ? (v) => `${v} at once` : () => "one at a time" });
+  pGlideAlways.update({ pressed: p.glideAlways });
 }
-function readPlay() {
-  const p = { mode: $("pMode").value, voices: Number($("pVoices").value), glide: Number($("pGlide").value), glideAlways: $("pGlideAlways").checked };
-  for (const k of PLAY_RANGES) p[k] = Number($(cap(k)).value);
-  return normalizePlay(p);
-}
-const onPlay = (ev) => {
+function setPlay(change) {
   editFrom ??= current;
-  current = { ...current, play: readPlay() }; playWords(current.play);
-  post({ play: current.play }); markUnsaved(); undoButtons();
-  if (ev?.type === "change") { commitEdit(); drawStage(); }
-};
-$("playControls").addEventListener("input", onPlay); $("playControls").addEventListener("change", onPlay);
-function showRig() { $("rMpe").checked = rig.mpe; $("rBend").value = rig.bend; $("rMemberBend").value = rig.memberBend; $("rBreath").value = rig.breath; $("rMemberBend").disabled = !rig.mpe; }
-for (const id of ["rMpe", "rBend", "rMemberBend", "rBreath"]) $(id).onchange = () => {
-  rig = normalizeRig({ mpe: $("rMpe").checked, bend: Number($("rBend").value), memberBend: Number($("rMemberBend").value), breath: $("rBreath").value });
-  showRig(); store("menagerie.rig", rig); post({ rig });
-};
+  current = { ...current, play: normalizePlay({ ...current.play, ...change }) };
+  playWords(current.play);
+  post({ play: current.play }); markUnsaved(); undoButtons(); commitSoon();
+  if (change.mode) drawStage();
+}
+const rMpe = createToggle(cellIn(rigBox), { label: "MPE", words: ["off: one channel", "a channel for each note"], onChange: (mpe) => setRig({ mpe }) });
+const semitones = (v) => `${v} ${v === 1 ? "semitone" : "semitones"}`;
+const rBend = createSlider(cellIn(rigBox), { label: "Bend range", min: 0, max: 96, step: 1, curve: "int", value: 2, default: 2, hue: "var(--es-ink-bend)", format: semitones, onChange: (bend) => setRig({ bend }) });
+const rMemberBend = createSlider(cellIn(rigBox), { label: "Bend range of MPE notes", min: 0, max: 96, step: 1, curve: "int", value: 48, default: 48, hue: "var(--es-ink-bend)", format: semitones, onChange: (memberBend) => setRig({ memberBend }) });
+const rBreath = createSegmented(cellIn(rigBox), { label: "Breath comes from", showLabel: true, options: [
+  { value: "cc2", label: "CC2", title: "Breath, with CC34 for fine steps, as Flue sends it" }, { value: "cc11", label: "CC11", title: "Expression" },
+  { value: "pressure", label: "Pressure", title: "Channel pressure" }, { value: "off", label: "None", title: "No breath controller" }], onChange: (breath) => setRig({ breath }) });
+function showRig() {
+  rMpe.update({ pressed: rig.mpe }); rBend.update({ value: rig.bend }); rMemberBend.update({ value: rig.memberBend, disabled: !rig.mpe }); rBreath.update({ value: rig.breath });
+  surface.rig(rig);
+}
+function setRig(change) { rig = normalizeRig({ ...rig, ...change }); showRig(); store("menagerie.rig", rig); post({ rig }); }
 function fillTunings() {
   $("tuning").innerHTML = TUNINGS.map((t) => `<option value="${t.id}">${esc(t.name)}</option>`).join("") + (tuning.id === "scala" ? `<option value="scala">${esc(tuning.name)}</option>` : "");
   $("tuning").value = tuning.id;
@@ -536,7 +521,7 @@ function tuningWords() {
   const st = mtsState;
   $("mtsRow").hidden = !st?.mtsAvailable;
   $("tuningStatus").textContent = st?.mts && followMts
-    ? `Playing the MTS-ESP master's tuning${st.mtsName ? `: ${st.mtsName}` : ""}. Untick to play the one chosen here.`
+    ? `Playing the MTS-ESP master's tuning${st.mtsName ? `: ${st.mtsName}` : ""}. Turn that off to play the one chosen here.`
     : `Playing ${tuning.pitches ? tuning.name : "twelve equal steps"}.${st?.mtsAvailable ? " No MTS-ESP master is running." : ""}`;
 }
 $("tuning").onchange = () => {
@@ -550,44 +535,18 @@ const openScala = async (f) => {
 };
 $("scala").onchange = () => { const f = $("scala").files[0]; if (f) openScala(f); };
 $("scala").onclick = (e) => { if (env.pickFile) { e.preventDefault(); env.pickFile("*.scl", openScala); } };
-$("followMts").onchange = () => { followMts = $("followMts").checked; sendTuning(); };
+const followToggle = createToggle($("mtsRow"), { label: "Follow an MTS-ESP master", pressed: followMts, onChange: (on) => { followMts = on; sendTuning(); } });
 
-// ── Keys, computer keyboard and MIDI ────────────────────────────────────────
+// ── The computer's keyboard and MIDI ────────────────────────────────────────
 const KEYMAP = { a: 0, w: 1, s: 2, e: 3, d: 4, f: 5, t: 6, g: 7, y: 8, h: 9, u: 10, j: 11, k: 12 };
-const NAMES = ["C", "C sharp", "D", "E flat", "E", "F", "F sharp", "G", "A flat", "A", "B flat", "B"];
-const isBlack = (n) => [1, 3, 6, 8, 10].includes(n % 12);
-const narrow = () => Boolean(globalThis.matchMedia?.("(max-width: 600px)")?.matches);
-/** Two octaves from C3 (one, from C4, on a narrow screen): white keys in a row, black ones over them. One tab stop; arrows move. */
-function drawKeys() {
-  const box = $("keys"), lo = narrow() ? 60 : 48, hi = 72;
-  const whites = []; for (let n = lo; n <= hi; n++) if (!isBlack(n)) whites.push(n);
-  box.innerHTML = "";
-  for (let n = lo; n <= hi; n++) {
-    const b = document.createElement("button"), black = isBlack(n);
-    b.type = "button"; b.className = black ? "black" : ""; b.dataset.n = n; b.tabIndex = n === 60 ? 0 : -1;
-    if (black) { const k = whites.filter((w) => w < n).length; b.style.left = `${(k / whites.length) * 100}%`; b.style.width = `${(62 / whites.length).toFixed(2)}%`; }
-    else if (n % 12 === 0) b.textContent = `C${n / 12 - 1}`;
-    b.setAttribute("aria-label", `${NAMES[n % 12]} ${Math.floor(n / 12) - 1}`);
-    const on = () => { start(); midi([0x90, n, 100]); b.classList.add("down"); };
-    const off = () => { midi([0x80, n, 0]); b.classList.remove("down"); };
-    b.onpointerdown = on; b.onpointerup = off; b.onpointerleave = (e) => { if (e.buttons) off(); };
-    b.onkeydown = (e) => {
-      if ((e.key === " " || e.key === "Enter") && !e.repeat) { e.preventDefault(); on(); return; }
-      const all = [...box.querySelectorAll("button")], i = all.indexOf(b), j = e.key === "ArrowRight" ? i + 1 : e.key === "ArrowLeft" ? i - 1 : -9;
-      if (all[j]) { e.preventDefault(); b.tabIndex = -1; all[j].tabIndex = 0; all[j].focus(); }
-    };
-    b.onkeyup = (e) => { if (e.key === " " || e.key === "Enter") off(); };
-    box.append(b);
-  }
-}
-const typing = (el) => el && (el.tagName === "INPUT" && el.type !== "range" && el.type !== "checkbox" || el.tagName === "SELECT" || el.tagName === "TEXTAREA");
+const typing = (el) => el && (el.tagName === "INPUT" && el.type !== "radio" || el.tagName === "SELECT" || el.tagName === "TEXTAREA");
 window.addEventListener("keydown", (e) => {
   if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z" && !typing(document.activeElement)) { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
   if (e.defaultPrevented || e.repeat || e.metaKey || e.ctrlKey || e.altKey || typing(document.activeElement)) return;
   const k = e.key.toLowerCase();
   if (k === "z") { octave = Math.max(-3, octave - 1); return; }
   if (k === "x") { octave = Math.min(3, octave + 1); return; }
-  if (k in KEYMAP) { start(); midi([0x90, 60 + octave * 12 + KEYMAP[k], 100]); }
+  if (k in KEYMAP) { midi([0x90, 60 + octave * 12 + KEYMAP[k], 100]); }
 });
 window.addEventListener("keyup", (e) => { const k = e.key.toLowerCase(); if (k in KEYMAP && !e.metaKey && !e.ctrlKey) midi([0x80, 60 + octave * 12 + KEYMAP[k], 0]); });
 
@@ -604,8 +563,9 @@ const midiInputs = () => (midiAccess ? [...midiAccess.inputs.values()] : []);
 function hookMidi() {
   const ins = midiInputs();
   if (midiIn !== "all" && !ins.some((i) => i.id === midiIn)) midiIn = "all";
-  for (const i of ins) i.onmidimessage = midiIn === "all" || i.id === midiIn ? (m) => { if (!midiSeen) { midiSeen = true; showStatus(); } midi(Array.from(m.data)); } : null;
+  for (const i of ins) i.onmidimessage = midiIn === "all" || i.id === midiIn ? (m) => { if (!midiSeen) { midiSeen = true; showStatus(); } midi(Array.from(m.data)); surface.heard(m.data); } : null;
   $("midiStatus").textContent = ins.length ? `MIDI from: ${(midiIn === "all" ? ins : ins.filter((i) => i.id === midiIn)).map((i) => i.name).join(", ")}.` : "No MIDI input found yet.";
+  surface.inputs($("midiStatus").textContent);
   showStatus(); frame?.cluster?.update({ midi: midiChip() });
 }
 function midiChip() {
@@ -629,39 +589,19 @@ function showStatus() {
 }
 
 $("start").onclick = start;
-$("panic").onclick = () => { stopTake(); post({ stop: true }); };
-$("sound").onchange = () => { if ($("sound").value) choose($("sound").value); };
-$("prev").onclick = () => step(-1);
-$("next").onclick = () => step(1);
+$("panic").onclick = () => { stopTake(); surface.release(); post({ stop: true }); };
 $("undo").onclick = undo;
 $("redo").onclick = redo;
 const PHRASE = [0, 4, 7, 12, 7, 4, 0].map((d, i) => [{ t: i * 0.3, midi: [0x90, 60 + d, 80 + i * 5] }, { t: i * 0.3 + 0.26, midi: [0x80, 60 + d, 0] }]).flat()
   .concat([{ t: 2.2, midi: [0x90, 48, 90] }, { t: 2.2, midi: [0x90, 64, 80] }, { t: 2.2, midi: [0x90, 67, 80] }, { t: 3.8, midi: [0x80, 48, 0] }, { t: 3.8, midi: [0x80, 64, 0] }, { t: 3.8, midi: [0x80, 67, 0] }]);
 $("phrase").onclick = async () => { await start(); post({ schedule: PHRASE }); };
-for (const id of ["drift", "driftWidth", "driftRate"]) $(id).onchange = () => post({ drift: $("drift").checked ? driftOpts() : null });
-$("level").oninput = () => { showLevel(level()); post({ level: level() }); };
-$("level").onchange = () => { if (!inShellNow()) store("menagerie.level", level()); };
 $("keepDrift").onclick = () => post({ report: true }); // the worklet answers with where the sound has wandered to
 
 // ── The tabs: one step away ─────────────────────────────────────────────────
-const TABS = [...document.querySelectorAll('.mg [role="tab"]')];
-function showTab(tab, focus = false) {
-  for (const t of TABS) {
-    const on = t === tab;
-    t.setAttribute("aria-selected", String(on)); t.tabIndex = on ? 0 : -1;
-    $(t.getAttribute("aria-controls")).hidden = !on;
-  }
-  if (focus) tab.focus();
-}
-for (const t of TABS) {
-  t.onclick = () => showTab(t);
-  t.onkeydown = (e) => {
-    const i = TABS.indexOf(t), j = e.key === "ArrowRight" ? (i + 1) % TABS.length : e.key === "ArrowLeft" ? (i - 1 + TABS.length) % TABS.length : e.key === "Home" ? 0 : e.key === "End" ? TABS.length - 1 : -1;
-    if (j >= 0) { e.preventDefault(); showTab(TABS[j], true); }
-  };
-}
+createTabs($("tabs"), { label: "More", selected: "settings", tabs: [
+  { id: "settings", label: "All settings", panel: $("panel-settings") }, { id: "perform", label: "How it plays", panel: $("panel-perform") }] });
 
-// ── Keep sound: into the library, among your sounds ─────────────────────────────────────────────
+// ── Save sound: into the library, among your sounds ─────────────────────────────────────────────
 const stripRecordings = (p) => (p?.assets?.samples ? { ...p, assets: { ...p.assets, samples: p.assets.samples.map(({ data, ...z }) => z) } } : p);
 function itemFor(p, { facets = {}, tags = [] } = {}) {
   // a built-in or kept sound, changed, is a new sound: it gets its own id
@@ -688,8 +628,8 @@ async function keepCurrent() {
     const item = await keepPreset(current);
     current = { ...current, id: item.id, soundId: `kept:${item.id}` }; chosen = current;
     fillChooser(); drawStage();
-    tell(`Kept ${item.title} · a sound · ${libraryWhere()}`, [{ label: "Make new sounds from it in the Lab", run: toLab }]);
-  } catch (e) { tell(`Not kept: ${e.message}. The sound still plays as it is.`); }
+    tell(`Saved ${item.title} · a sound · ${libraryWhere()}`, [{ label: "Make new sounds from it in the Lab", run: toLab }]);
+  } catch (e) { tell(`Not saved: ${e.message}. The sound still plays as it is.`); }
 }
 $("keep").onclick = keepCurrent;
 async function listKept() { try { return await env.library.list(); } catch { return []; } }
@@ -741,7 +681,7 @@ function openLab() {
 
 // ── Hear it with a take ─────────────────────────────────────────────────────
 const takes = TAKES.map((t) => ({ id: t.id, title: t.title, about: t.about, events: t.rows.map(([ms, ...m]) => ({ t: ms / 1000, midi: m })) }));
-let take = null, takeTimer = null, takeAt = 0, takeClock = 0;
+let take = null, takeTimer = null, takeAt = 0, takeClock = 0, takeFrom = 0;   // takeFrom: where Play picks up after a pause
 function fillTakes() { $("take").innerHTML = takes.map((t) => `<option value="${esc(t.id)}">${esc(t.title)}: ${esc(t.about)}</option>`).join(""); }
 const LOOK = 0.15;   // seconds of the take sent ahead
 const now = () => performance.now() / 1000;
@@ -760,15 +700,21 @@ async function playTake(from = 0) {
   take = new TakeCursor(t.events); take.title = t.title; take.sent = from;
   takeAt = from; takeClock = now();
   takeTimer = setInterval(tick, 50); tick();
-  $("takePlay").textContent = "Stop the take";
+  showTake();
 }
+/** Pause: the notes stop and the take keeps its place. */
+function pauseTake() { const at = takePos(); stopTake(); takeFrom = at; $("takeStatus").textContent = `Paused at ${at.toFixed(1)} s`; }
+const takeTransport = createTransport($("takeTransport"), { directions: ["forward"], clock: null, label: "The take", onToggle: () => (take ? pauseTake() : playTake(takeFrom)) });
+function showTake() { takeTransport.update({ state: { external: false, clockRunning: Boolean(take), userPaused: !take && takeFrom > 0, started: take || takeFrom ? 1 : 0 } }); }
+bindPlayKey(() => (take ? pauseTake() : playTake(takeFrom)));
 function stopTake(ended = false) {
   if (!take) return;
   clearInterval(takeTimer); takeTimer = null;
   post({ stop: true });
+  takeFrom = 0;
   $("takeStatus").textContent = "";
   if (ended) say(`${take.title} played to the end, through ${current.name}.`);
-  take = null; $("takePlay").textContent = "Play the take";
+  take = null; showTake();
 }
 /** A new sound while a take plays: it carries on from where it is, notes held and controllers as they were. */
 function reTake() {
@@ -778,8 +724,7 @@ function reTake() {
   post({ schedule: take.restore(at).map((m) => ({ t: 0, midi: m })) });
   take.sent = at;
 }
-$("takePlay").onclick = () => (take ? stopTake() : playTake());
-$("take").onchange = () => { if (take) playTake(); };
+$("take").onchange = () => { takeFrom = 0; if (take) playTake(); else { $("takeStatus").textContent = ""; showTake(); } };
 /** A MIDI file as a take to hear the sound with. Returns null when it played (or waits), else why not. */
 async function openTake(f, { play = true, title } = {}) {
   try {
@@ -796,23 +741,21 @@ $("takeFile").onchange = () => { const f = $("takeFile").files[0]; if (f) openTa
 $("takeFile").onclick = (e) => { if (env.pickFile) { e.preventDefault(); env.pickFile("*.mid;*.midi", openTake); } };
 
 // ── Morph: from this sound to another, a play control ───────────────────────
-function showT() {
-  const pct = Math.round($("morphT").value * 100);
-  $("morphOut").textContent = `${pct}%`;
-  $("morphT").setAttribute("aria-valuetext", plan ? `${pct}% from ${plan.a.name} toward ${plan.b.name}` : `${pct}%`);
-}
+const morphT = createSlider($("morphT"), { label: "Morph amount", min: 0, max: 1, step: 0.01, value: 0, default: 0, disabled: true, format: pct, onChange: (t) => post({ t }) });
+const showT = (t) => morphT.update({ value: t });
+const morphing = (on) => { morphT.update({ disabled: !on }); for (const id of ["holdChord", "morphToPlay", "stopMorph"]) $(id).disabled = !on; };
 function showMorph(p, t) {
   plan = p;
   $("nameA").textContent = p.a.name; $("nameB").textContent = p.b.name;
-  $("morphT").value = t; showT();
-  for (const id of ["morphT", "holdChord", "morphToPlay", "stopMorph"]) $(id).disabled = false;
+  morphT.update({ value: t, ends: [`${p.a.name}`, `${p.b.name}`] });
+  morphing(true);
   if (p.b.soundId && [...$("morphTarget").options].some((o) => o.value === p.b.soundId)) $("morphTarget").value = p.b.soundId;
 }
 function resetMorph() {
   plan = null;
   if (held) { held = false; for (const n of [55, 60, 64]) midi([0x80, n, 0]); $("holdChord").textContent = "Hold a chord"; $("holdChord").setAttribute("aria-pressed", "false"); }
-  for (const id of ["morphT", "holdChord", "morphToPlay", "stopMorph"]) $(id).disabled = true;
-  $("morphT").value = 0; showT();
+  morphing(false);
+  morphT.update({ value: 0, ends: null });
   $("nameB").textContent = "Choose one"; $("morphTarget").value = "";
   if (current) $("nameA").textContent = current.name;
 }
@@ -822,7 +765,7 @@ async function buildMorph(targetId) {
   await start();
   const A = { ...current, params: fill(getEngine(current.engine), current.params) };
   const B = { ...target, params: fill(getEngine(target.engine), target.params) };
-  const ready = (p) => { showMorph(p, Number($("morphT").value)); post({ plan, t: Number($("morphT").value) }); };
+  const ready = (p) => { showMorph(p, morphT.value); post({ plan, t: morphT.value }); };
   if (A.engine === B.engine) {
     ready({ kind: "glide", a: A, b: B });
     $("morphStatus").textContent = `A glide on ${getEngine(A.engine).name}. The slider, the mod wheel and the host's Morph setting move it.`;
@@ -842,7 +785,6 @@ async function buildMorph(targetId) {
   }).postMessage({ bridge: { from: A, to: B.engine, budget: 40 } });
 }
 $("morphTarget").onchange = () => { if ($("morphTarget").value) buildMorph($("morphTarget").value); };
-$("morphT").oninput = () => { showT(); post({ t: Number($("morphT").value) }); };
 let held = false;
 $("holdChord").onclick = () => {
   held = !held; for (const n of [55, 60, 64]) midi(held ? [0x90, n, 90] : [0x80, n, 0]);
@@ -850,9 +792,9 @@ $("holdChord").onclick = () => {
   $("holdChord").setAttribute("aria-pressed", String(held));
 };
 $("morphToPlay").onclick = () => {
-  const st = stateAt(plan, Number($("morphT").value)), main = st.reduce((x, y) => (y.gain > x.gain ? y : x));
-  load(makePreset({ engine: main.engine, params: main.params, name: `${plan.a.name} → ${plan.b.name} ${Math.round($("morphT").value * 100)}%`, ...inherit([plan.a, plan.b]), lineage: { op: "morphed", parents: [plan.a.id, plan.b.id], amount: Number($("morphT").value) } }));
-  tell(`Now playing ${current.name} · a sound, not kept yet`, [{ label: "Keep sound", run: keepCurrent }, { label: "Undo", run: undo }]);
+  const st = stateAt(plan, morphT.value), main = st.reduce((x, y) => (y.gain > x.gain ? y : x));
+  load(makePreset({ engine: main.engine, params: main.params, name: `${plan.a.name} → ${plan.b.name} ${Math.round(morphT.value * 100)}%`, ...inherit([plan.a, plan.b]), lineage: { op: "morphed", parents: [plan.a.id, plan.b.id], amount: morphT.value } }));
+  tell(`Now playing ${current.name} · a sound, not saved yet`, [{ label: "Save sound", run: keepCurrent }, { label: "Undo", run: undo }]);
 };
 $("stopMorph").onclick = () => { resetMorph(); send(); $("morphStatus").textContent = ""; say("Morph stopped: the sound is as it was before the morph."); };
 
@@ -892,7 +834,7 @@ async function arrive(got) {
   if (r.ok) {
     load(r.preset);
     frame.arrival(`${from} · ${r.kind === "fieldwork-study" ? "a Fieldwork study, playing as a study sound" : "a sound"}. ${before.name} is one Undo away.`,
-      [{ label: `Undo: back to ${before.name}`, run: undo }, { label: "Keep sound", run: keepCurrent }]);
+      [{ label: `Undo: back to ${before.name}`, run: undo }, { label: "Save sound", run: keepCurrent }]);
     return;
   }
   frame.arrival(`${from} · ${r.what}${r.why ? `, but ${r.why}` : ""}. The sound is still ${current.name}.`,
@@ -907,7 +849,7 @@ async function arrive(got) {
  */
 export function startPage(what = {}) {
   env = { ...browser, ...what };
-  frame = mountPluginFrame({ app: "menagerie", midi: env.midi ? midiChip() : null, idle: "Play the keys, or ▶ Play a phrase, to hear the sound." });
+  frame = mountPluginFrame({ app: "menagerie", midi: env.midi ? midiChip() : null, idle: "Play the pads, or ▶ Hear a phrase, to hear the sound." });
   frame.slot.append($("chooser"));
   if (!frame.shell) {
     // the tab's icon, inline (no file to fetch: the audit found /packages/ui/icons/menagerie.svg answering 404)
@@ -922,9 +864,8 @@ export function startPage(what = {}) {
     { label: "Export sound file", note: "A .preset.json file for elsewhere", shellLabel: "Export sound file…", run: exportFile },
     { label: "Play this sound in Vane", unavailable: "Not yet: Vane plays Menagerie's engines and their own presets, not kept sounds" },
   ]);
-  drawKeys(); fillTakes(); fillTunings(); showRig(); tuningWords();
+  fillTakes(); fillTunings(); showRig(); tuningWords();
   showLevel(frame.shell ? 0 : Number(stored("menagerie.level", 0)) || 0);
-  globalThis.matchMedia?.("(max-width: 600px)")?.addEventListener?.("change", drawKeys);
   const last = unwrapPreset(env.last?.get?.());
   const e = getEngine(FIRST_SOUND.engine), firstId = soundId(e.id, FIRST_SOUND.preset);
   let first = null;
@@ -944,7 +885,7 @@ export function startPage(what = {}) {
     rig(r) { rig = normalizeRig(r); showRig(); },
     tuning(t) {
       if (!t) return;
-      followMts = t.followMts !== false; $("followMts").checked = followMts;
+      followMts = t.followMts !== false; followToggle.update({ pressed: followMts });
       if (t.pitches) { const known = TUNINGS.find((x) => x.name === t.name); tuning = { id: known ? known.id : "scala", name: t.name || "Tuning", pitches: t.pitches }; }
       fillTunings(); tuningWords();
     },

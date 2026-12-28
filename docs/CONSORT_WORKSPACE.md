@@ -24,6 +24,12 @@ Widths (by the window, not the device):
 The page's `index.html` root is now a plain `div`: the app renders its own `header` (with the `h1`),
 `main` and `aside`, so landmarks don't nest.
 
+Since the suite's design language (December 2026) the frame around the page, the sliders, strips, on/off pills, meters,
+pitch ranges and the chart of the bars are the suite's shared ones (`apps/arranger/src/suite.jsx`). Messages are said in
+the frame's foot, Undo and Redo sit with the transport, and the bars can be edited chord by chord or as text. The
+arrangement's lanes (`Grid.jsx`) stay Consort's own; they are now drawn at the size they are seen, so their letters are
+11 px instead of about 7.
+
 ## The rule of time (§2)
 
 - Every control that changes what versions are made from (section, busier lines, counterpoint, the

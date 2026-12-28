@@ -103,7 +103,7 @@ ideas from [BACKLOG.md](BACKLOG.md) as they are added.
 | A `jam` verb for `msuite` | INTENT H1 | Open; no such command | code | |
 | Morphing between accompaniment patterns | INTENT H2 | Faded | not rechecked | |
 | MIDIcurator variants with GloriArp | INTENT H3 | Partly: styles travel through the library | code | `apps/MIDIcurator/src/components/SuiteLibraryPanel.tsx` |
-| Serpe concentric circles | INTENT H4 | Built; never tried with anyone | code | `apps/serpe/main.jsx#polyView === 'circle'` |
+| Serpe concentric circles | INTENT H4 | Built; never tried with anyone | code | `apps/serpe/panels.jsx#polyView === 'circle'` |
 | Exquisite fingerings as a plugin | INTENT H5 | Faded | not rechecked | |
 | A Linux validation ladder | INTENT H6 | Open; `validate.sh` covers macOS and iOS only | code | `enkerli-juce:tools/validate.sh#macOS + iOS compile` |
 | The blog series | INTENT H8 | Started (the Frankensax post) | not rechecked | |

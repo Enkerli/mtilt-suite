@@ -4,6 +4,11 @@ import {
   noteAt, hz, band, voiceOfMove, isScribble, loopBeats, notesBetween, nextBeat, beatSeconds,
   wavBytes, describeSheet, wordsFor, pickLanguage, ROOTS, ROWS, VOICES, DIRECTION_OF,
 } from "./core.js";
+import { mountPluginFrame } from "../../packages/ui/components/plugin-frame.js";
+import { createTransport, bindPlayKey } from "../../packages/ui/components/transport.js";
+import { initialPlayState } from "../../packages/ui/playback.js";
+import { ICONS } from "../../packages/ui/components/frame-assets.js";
+import { motionLevel, onPrefsChange } from "../../packages/ui/prefs.js";
 
 /* ── 0. Words and settings ─────────────────────────────────────────────── */
 const $ = (id) => document.getElementById(id);
@@ -16,10 +21,20 @@ const SAVE_KEY = "mtilt:first-sounds:v1";
 const SEEN_KEY = "mtilt:first-sounds:seen";
 let lang = pickLanguage(location.search, store.get("mtilt:first-sounds:lang"), navigator.languages || [navigator.language || "en"]);
 let t = wordsFor(lang);
-const motion = () => document.documentElement.dataset.esMotion || "full";   // full | reduced | still
-const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+const motion = () => motionLevel();   // full | reduced | still
 const SHAPES = { pluck: "●", bell: "○", blip: "▲", drum: "■", shaker: "◆" };
 const BPM = 96;
+
+/* The suite's frame around the page: its head has Play, the language, and Display and play; its foot says what
+   just happened, and is the one line a screen reader is told. */
+const frame = mountPluginFrame({ app: "first-sounds", shell: false });
+document.body.prepend($("skip"));   // the skip link comes before the frame's head
+const css = (name) => getComputedStyle(document.querySelector(".fs")).getPropertyValue(name).trim();
+const playWords = () => ({ play: t("play"), pause: t("pause"), ready: t("soundOff"), playing: t("soundOn"), paused: t("soundOff") });
+const playState = (playing) => ({ ...initialPlayState({ playing }) });
+const transport = createTransport($("playSlot"), { directions: ["forward"], clock: null, state: playState(false), words: playWords(), onToggle: () => toggleSound() });
+frame.slot.append($("playSlot"), $("langBtn"));
+bindPlayKey(() => toggleSound());
 
 /* ── 1. The sheet's data ───────────────────────────────────────────────── */
 // A loop: what you drew (points, 0..1 across and down the sheet, ms from the
@@ -121,14 +136,13 @@ async function startSound() {
 }
 function setSound(on) {
   soundOn = on;
-  $("soundBtn").setAttribute("aria-pressed", String(on));
-  $("soundLabel").textContent = on ? t("soundOn") : t("soundOff");
+  transport.update({ state: playState(on) });
   $("invite").hidden = on || sheet.loops.length > 0;
 }
-$("soundBtn").addEventListener("click", async () => {
+async function toggleSound() {
   if (!ctx || !soundOn) { await startSound(); return; }
   await ctx.suspend(); setSound(false);
-});
+}
 
 /* ── 3. Playing the loops on one clock ─────────────────────────────────── */
 const flashes = [];      // {x, y, voice, at}: drawn when the sound arrives
@@ -167,16 +181,17 @@ let hold = 0;           // timer that turns a press on a loop into a move
 let cursor = { x: 0.5, y: 0.5 }, cursorShown = false, selected = -1;
 let lastCaption = 0;
 
-function caption(text, announce = false) {
-  $("caption").innerHTML = text;
-  if (announce) { $("live").textContent = ""; setTimeout(() => { $("live").textContent = text.replace(/<[^>]+>/g, ""); }, 30); }
-}
+/** The line under the sheet: the note that sounds now. */
+function caption(html) { $("caption").innerHTML = html; }
+/** What just happened, in the frame's foot. */
+function say(text) { frame.say(text); }
 function sayNote(voice, y, announce = false) {
   const now = performance.now();
   if (!announce && now - lastCaption < 220) return;
   lastCaption = now;
   const what = t("noteWords", { voice: `<b>${t("v_" + voice)}</b> ${SHAPES[voice]}`, band: t("b_" + band(y)) });
-  caption(t("youHear", { what }), announce);
+  caption(t("youHear", { what }));
+  if (announce) say(t("youHear", { what: t("noteWords", { voice: t("v_" + voice), band: t("b_" + band(y)) }) }));
 }
 function sound(voice, x, y, vel = 0.8) {
   if (!ctx || !soundOn) return;
@@ -255,7 +270,8 @@ function finish(ms) {
   let extra = "";
   if (sheet.loops.length > 8) { sheet.loops.shift(); extra = " " + t("tooMany"); }
   save();
-  caption(t("loopMade", { voice: `<b>${t("v_" + voice)}</b> ${SHAPES[voice]}`, sheet: describeSheet(sheet.loops, t) }) + extra, true);
+  caption("");
+  say(t("loopMade", { voice: `${t("v_" + voice)} ${SHAPES[voice]}`, sheet: describeSheet(sheet.loops, t) }) + extra);
   $("invite").hidden = true;
   advanceWhen(1);
   if (sheet.step === 2 || sheet.step === 4) renderCoach();
@@ -305,12 +321,12 @@ function pointerEnd(e) {
     const d = drag; drag = null;
     if (d.held && d.moved) {
       const mid = d.loop.pts[Math.floor(d.loop.pts.length / 2)];
-      caption(t("loopMoved", { band: t("b_" + band(mid.y + d.loop.dy)) }), true);
+      say(t("loopMoved", { band: t("b_" + band(mid.y + d.loop.dy)) }));
       sheet.done.add(3); save(); renderCoach();
     } else if (!d.held) {
       // a quick tap on a loop quiets it or wakes it; a hold that didn't move only picks it
       d.loop.muted = !d.loop.muted;
-      caption(d.loop.muted ? t("loopQuiet") : t("loopAwake"), true);
+      say(d.loop.muted ? t("loopQuiet") : t("loopAwake"));
       sheet.done.add(3); save(); renderCoach();
     }
     return;
@@ -342,7 +358,7 @@ stage.addEventListener("keydown", async (e) => {
       if (k === "ArrowUp") l.dy = Math.max(-1, (l.dy || 0) - dy * step);
       if (k === "ArrowDown") l.dy = Math.min(1, (l.dy || 0) + dy * step);
       const mid = l.pts[Math.floor(l.pts.length / 2)];
-      caption(t("loopMoved", { band: t("b_" + band(mid.y + l.dy)) }), true);
+      say(t("loopMoved", { band: t("b_" + band(mid.y + l.dy)) }));
       sheet.done.add(3); save(); renderCoach();
       return;
     }
@@ -363,14 +379,14 @@ stage.addEventListener("keydown", async (e) => {
   if (key === "l" && sheet.loops.length) {
     selected = (selected + 1) % sheet.loops.length;
     const l = sheet.loops[selected], mid = l.pts[Math.floor(l.pts.length / 2)];
-    caption(t("loopPicked", { i: selected + 1, n: sheet.loops.length, voice: t("v_" + l.voice), band: t("b_" + band(mid.y + (l.dy || 0))) }), true);
+    say(t("loopPicked", { i: selected + 1, n: sheet.loops.length, voice: t("v_" + l.voice), band: t("b_" + band(mid.y + (l.dy || 0))) }));
   } else if (key === "escape") { selected = -1; }
   else if (key === "m" && sheet.loops.length) {
     const l = sheet.loops[selected >= 0 ? selected : sheet.loops.length - 1];
-    l.muted = !l.muted; caption(l.muted ? t("loopQuiet") : t("loopAwake"), true); sheet.done.add(3); save(); renderCoach();
+    l.muted = !l.muted; say(l.muted ? t("loopQuiet") : t("loopAwake")); sheet.done.add(3); save(); renderCoach();
   } else if ((k === "Delete" || k === "Backspace") && sheet.loops.length) {
     sheet.loops.splice(selected >= 0 ? selected : sheet.loops.length - 1, 1); selected = -1;
-    caption(t("loopGone") + " " + describeSheet(sheet.loops, t), true); save();
+    say(t("loopGone") + " " + describeSheet(sheet.loops, t)); save();
   }
 });
 stage.addEventListener("keyup", (e) => {
@@ -381,6 +397,7 @@ stage.addEventListener("keyup", (e) => {
 const voiceColour = () => Object.fromEntries(VOICES.map((v) => [v, css("--v-" + v)]));
 let colours = voiceColour();
 matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { colours = voiceColour(); });
+onPrefsChange(() => { colours = voiceColour(); renderDoors(); });   // Display and play: the scheme, and whether clips may move
 function shape(x, y, r, voice, fill) {
   g2.beginPath();
   if (voice === "blip") { g2.moveTo(x, y - r); g2.lineTo(x + r * 0.95, y + r * 0.7); g2.lineTo(x - r * 0.95, y + r * 0.7); g2.closePath(); }
@@ -404,8 +421,8 @@ function headOf(l, now) {
   const a = l.pts[i - 1], b = l.pts[Math.min(i, l.pts.length - 1)], f = b.t > a.t ? (into - a.t) / (b.t - a.t) : 0;
   return { x: (a.x + (b.x - a.x) * f) * W, y: (a.y + (b.y - a.y) * f + (l.dy || 0)) * H };
 }
-function frame() {
-  requestAnimationFrame(frame);
+function draw() {
+  requestAnimationFrame(draw);
   const m = motion();
   g2.clearRect(0, 0, W, H);
   // rows: one line for each note, a stronger one at each octave
@@ -417,7 +434,7 @@ function frame() {
   const now = ctx ? ctx.currentTime : 0;
   sheet.loops.forEach((l, i) => {
     g2.globalAlpha = l.muted ? 0.3 : 1;
-    g2.strokeStyle = colours[l.voice] || css("--ink2");
+    g2.strokeStyle = colours[l.voice] || css("--es-fg-2");
     g2.lineWidth = i === selected || (drag && drag.loop === l && drag.held) ? 6 : 3.5;
     g2.lineCap = "round"; g2.lineJoin = "round";
     if (l.muted) g2.setLineDash([6, 8]);
@@ -426,12 +443,12 @@ function frame() {
     for (const e of l.events) { g2.fillStyle = g2.strokeStyle = colours[e.voice]; shape(e.x * W, (e.y + (l.dy || 0)) * H, 4.5, e.voice, true); }
     if (ctx && soundOn && m !== "still" && !l.muted) {
       const h = headOf(l, now);
-      if (h) { g2.fillStyle = css("--ink"); g2.beginPath(); g2.arc(h.x, h.y, 6, 0, Math.PI * 2); g2.fill(); }
+      if (h) { g2.fillStyle = css("--es-fg"); g2.beginPath(); g2.arc(h.x, h.y, 6, 0, Math.PI * 2); g2.fill(); }
     }
     g2.globalAlpha = 1;
   });
   if (stroke && stroke.pts.length > 1) {
-    g2.strokeStyle = css("--ink2"); g2.lineWidth = 3.5; g2.lineCap = "round";
+    g2.strokeStyle = css("--es-fg-2"); g2.lineWidth = 3.5; g2.lineCap = "round";
     g2.beginPath(); stroke.pts.forEach((q, i) => (i ? g2.lineTo(q.x * W, q.y * H) : g2.moveTo(q.x * W, q.y * H))); g2.stroke();
   }
   // a mark where each sound arrives: a ring that grows (full), a still mark (reduced, still)
@@ -445,11 +462,11 @@ function frame() {
     g2.globalAlpha = 1;
   }
   if (cursorShown && document.activeElement === stage) {
-    g2.strokeStyle = css("--focus"); g2.lineWidth = 3;
+    g2.strokeStyle = css("--es-accent"); g2.lineWidth = 3;
     g2.beginPath(); g2.arc(cursor.x * W, cursor.y * H, 14, 0, Math.PI * 2); g2.stroke();
   }
 }
-requestAnimationFrame(frame);
+requestAnimationFrame(draw);
 
 /* ── 6. Play me something: a sheet to start from ───────────────────────── */
 // For anyone who'd rather listen first, or can't draw just now: three loops
@@ -483,7 +500,7 @@ function playForMe() {
   while (sheet.loops.length > 8) sheet.loops.shift();
   $("invite").hidden = true;
   save();
-  caption(t("played") + " " + describeSheet(sheet.loops, t), true);
+  say(t("played") + " " + describeSheet(sheet.loops, t));
 }
 
 /* ── 7. Keep ───────────────────────────────────────────────────────────── */
@@ -492,7 +509,7 @@ function playForMe() {
 let keptUrl = null;
 async function keep() {
   const playing = sheet.loops.filter((l) => !l.muted);
-  if (!playing.length) { caption(t("s5Empty"), true); return; }
+  if (!playing.length) { say(t("s5Empty")); return; }
   const beat = beatSeconds(BPM), longest = Math.max(...playing.map((l) => l.beats)) * beat;
   const secs = Math.min(24, Math.max(8, longest * 2)) + 1.5, rate = 44100;
   const OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
@@ -513,21 +530,31 @@ async function keep() {
   const box = $("kept");
   if (!box) { btn.disabled = false; return; }
   box.hidden = false; box.innerHTML = "";
-  const label = document.createElement("p"); label.textContent = t("kept", { secs: Math.round(secs) }); label.style.margin = "0";
-  const audio = document.createElement("audio"); audio.controls = true; audio.src = keptUrl;
-  const row = document.createElement("div"); row.className = "row";
-  const a = document.createElement("a"); a.className = "pill"; a.href = keptUrl; a.download = name; a.textContent = t("save");
+  const label = para(t("kept", { secs: Math.round(secs) }));
+  const audio = document.createElement("audio"); audio.src = keptUrl;
+  const player = document.createElement("div");
+  // the kept sound, played by the suite's own Play and Pause; the sheet falls quiet for it
+  const listen = createTransport(player, { directions: ["forward"], clock: null, state: playState(false), label: t("listenBack"),
+    words: { play: t("listenBack"), pause: t("pause"), ready: t("listenBack"), playing: t("listening"), paused: t("listenBack") },
+    onToggle: async () => {
+      if (!audio.paused) { audio.pause(); return; }
+      if (soundOn) await toggleSound();
+      audio.play().catch(() => {});
+    } });
+  for (const [type, on] of [["play", true], ["pause", false], ["ended", false]]) audio.addEventListener(type, () => listen.update({ state: playState(on) }));
+  const row = document.createElement("div"); row.className = "es-row";
+  const a = document.createElement("a"); a.className = "es-btn"; a.href = keptUrl; a.download = name; a.textContent = t("save");
   row.append(a);
   const file = new File([blob], name, { type: "audio/wav" });
   if (navigator.canShare && navigator.canShare({ files: [file] })) {
-    const s = document.createElement("button"); s.className = "pill"; s.type = "button"; s.textContent = t("share");
+    const s = document.createElement("button"); s.className = "es-btn"; s.type = "button"; s.textContent = t("share");
     s.addEventListener("click", () => navigator.share({ files: [file], title: t("title") }).catch(() => {}));
     row.append(s);
   }
-  box.append(label, audio, row);
+  box.append(label, player, audio, row);
   btn.disabled = false; btn.textContent = t("keep");
   sheet.done.add(4); save(); renderSteps();
-  $("live").textContent = t("kept", { secs: Math.round(secs) });
+  say(t("kept", { secs: Math.round(secs) }));
 }
 
 /* ── 8. The coach: six short steps, in any order ───────────────────────── */
@@ -546,8 +573,8 @@ function renderSteps() {
   const ol = $("steps"); ol.innerHTML = "";
   STEPS.forEach((s, i) => {
     const li = document.createElement("li"), b = document.createElement("button");
-    b.type = "button"; b.textContent = String(i + 1);
-    b.setAttribute("aria-label", `${t("stepOf", { n: i + 1, total: STEPS.length })}: ${t(s + "Title")}`);
+    b.type = "button"; b.className = "es-btn es-small"; b.textContent = String(i + 1);
+    b.setAttribute("aria-label", `${t("stepOf", { n: i + 1, total: STEPS.length })}: ${t(s + "Title")}${sheet.done.has(i) ? `, ${t("stepDone")}` : ""}`);
     if (i === sheet.step) b.setAttribute("aria-current", "step");
     if (sheet.done.has(i)) b.classList.add("done");
     b.addEventListener("click", () => go(i));
@@ -556,7 +583,7 @@ function renderSteps() {
   $("stepOf").textContent = t("stepOf", { n: sheet.step + 1, total: STEPS.length });
 }
 function pill(text, primary, onClick, id) {
-  const b = document.createElement("button"); b.type = "button"; b.className = "pill" + (primary ? " primary" : ""); b.textContent = text;
+  const b = document.createElement("button"); b.type = "button"; b.className = "es-btn" + (primary ? " es-primary" : ""); b.textContent = text;
   if (id) b.id = id; b.addEventListener("click", onClick); return b;
 }
 function para(text, cls) { const p = document.createElement("p"); p.textContent = text; if (cls) p.className = cls; return p; }
@@ -567,10 +594,10 @@ function renderCoach() {
   body.innerHTML = ""; row.innerHTML = "";
   const did = sheet.done.has(sheet.step);
   if (s === "s1") {
-    body.append(para(did ? t("s1After") : t("s1Text")), para(t("s1Keys"), "keys"));
+    body.append(para(did ? t("s1After") : t("s1Text")), para(t("s1Keys"), "es-note"));
     row.append(pill(t("next"), did, () => go(1)), pill(t("playForMe"), false, async () => { if (!ctx || !soundOn) await startSound(); playForMe(); sheet.done.add(0); go(1, false); }));
   } else if (s === "s2") {
-    body.append(para(did ? t("s2After") : t("s2Text")), para(t("s2Keys"), "keys"));
+    body.append(para(did ? t("s2After") : t("s2Text")), para(t("s2Keys"), "es-note"));
     row.append(pill(t("back"), false, () => go(0)), pill(t("next"), did, () => go(2)));
     if (!sheet.loops.length) row.append(pill(t("playForMe"), false, async () => { if (!ctx || !soundOn) await startSound(); playForMe(); }));
   } else if (s === "s3") {
@@ -578,41 +605,41 @@ function renderCoach() {
     const ul = document.createElement("ul"); ul.className = "found";
     for (const v of VOICES) {
       const li = document.createElement("li"), yes = sheet.found.has(v);
-      li.className = yes ? "yes" : "";
+      li.className = "es-well" + (yes ? " yes" : "");
       // the sound comes first: its name shows only once you've heard it
-      li.innerHTML = `<span class="shape" style="color:var(--v-${v})" aria-hidden="true">${yes ? SHAPES[v] : "·"}</span><span>${t("d_" + DIRECTION_OF[v])}</span><b style="margin-left:auto">${yes ? t("v_" + v) : "?"}</b>`;
+      li.innerHTML = `<span class="shape" style="color:var(--v-${v})" aria-hidden="true">${yes ? SHAPES[v] : "·"}</span><span>${t("d_" + DIRECTION_OF[v])}</span><b>${yes ? t("v_" + v) : "?"}</b>`;
       ul.append(li);
     }
     body.append(ul, para(sheet.found.size >= 5 ? t("s3All") : t("s3Found", { n: sheet.found.size })));
     if (sheet.found.size >= 3) sheet.done.add(2);
     row.append(pill(t("back"), false, () => go(1)), pill(t("next"), sheet.found.size >= 3, () => go(3)));
   } else if (s === "s4") {
-    body.append(para(t("s4Text")), para(t("s4Keys"), "keys"));
+    body.append(para(t("s4Text")), para(t("s4Keys"), "es-note"));
     row.append(pill(t("back"), false, () => go(2)), pill(t("next"), did, () => go(4)));
-    if (sheet.loops.length) row.append(pill(t("clear"), false, () => { sheet.loops.length = 0; selected = -1; save(); caption(t("cleared"), true); renderCoach(); }));
+    if (sheet.loops.length) row.append(pill(t("clear"), false, () => { sheet.loops.length = 0; selected = -1; save(); say(t("cleared")); renderCoach(); }));
   } else if (s === "s5") {
     body.append(para(sheet.loops.length ? t("s5Text") : t("s5Empty")));
     const box = document.createElement("div"); box.id = "kept"; box.className = "kept"; box.hidden = true;
-    body.append(box, para(t("s5Everywhere"), "keys"));
+    body.append(box, para(t("s5Everywhere"), "es-note"));
     row.append(pill(t("keep"), true, keep, "keepBtn"), pill(t("back"), false, () => go(3)), pill(t("next"), did, () => go(5)));
   } else {
     body.append(para(t("s6Text")));
-    row.append(pill(t("back"), false, () => go(4)), pill(t("startAgain"), false, () => { sheet.loops.length = 0; sheet.found.clear(); sheet.done.clear(); sheet.taps = 0; go(0); caption(t("cleared"), true); }));
+    row.append(pill(t("back"), false, () => go(4)), pill(t("startAgain"), false, () => { sheet.loops.length = 0; sheet.found.clear(); sheet.done.clear(); sheet.taps = 0; go(0); say(t("cleared")); }));
   }
 }
 
 /* ── 9. Where next: the doors, with silent captioned clips ─────────────── */
 const DOORS = [
-  { id: "twirl", name: "doorTwirl", text: "doorTwirlText", href: "../twirl/", icon: "../../assets/icons/twirl.svg" },
-  { id: "proggenie", name: "doorProgGenie", text: "doorProgGenieText", href: "../proggenie/", icon: "../../assets/icons/proggenie.svg" },
-  { id: "serpe", name: "doorSerpe", text: "doorSerpeText", href: "../serpe/", icon: "../../assets/icons/serpe.svg" },
+  { id: "twirl", name: "doorTwirl", text: "doorTwirlText", href: "../twirl/", icon: "twirl" },
+  { id: "proggenie", name: "doorProgGenie", text: "doorProgGenieText", href: "../proggenie/", icon: "proggenie" },
+  { id: "serpe", name: "doorSerpe", text: "doorSerpeText", href: "../serpe/", icon: "mtilt" },
 ];
 function renderDoors() {
   const box = $("cards"); box.innerHTML = "";
   const still = motion() !== "full";
   $("motionNote").hidden = !still;
   for (const d of DOORS) {
-    const card = document.createElement("article"); card.className = "card";
+    const card = document.createElement("article"); card.className = "card es-card";
     const v = document.createElement("video");
     v.muted = true; v.loop = true; v.playsInline = true; v.controls = true; v.preload = "none";
     v.poster = `media/${d.id}.jpg`;
@@ -624,9 +651,9 @@ function renderDoors() {
     }
     if (!still) { v.autoplay = true; v.preload = "metadata"; }
     const body = document.createElement("div"); body.className = "body";
-    body.innerHTML = `<h3><img src="${d.icon}" alt="">${t(d.name)}</h3>`;
+    body.innerHTML = `<h3><span class="icon" aria-hidden="true">${ICONS[d.icon] ?? ""}</span>${t(d.name)}</h3>`;
     body.append(para(t(d.text)));
-    const a = document.createElement("a"); a.className = "pill primary"; a.href = d.href; a.textContent = t("open", { name: t(d.name) });
+    const a = document.createElement("a"); a.className = "es-btn es-primary"; a.href = d.href; a.textContent = t("open", { name: t(d.name) });
     body.append(a);
     card.append(v, body); box.append(card);
   }
@@ -642,13 +669,16 @@ function applyWords() {
   document.documentElement.lang = lang;
   document.title = `${t("title")} · MTILT`;
   document.querySelectorAll("[data-w]").forEach((n) => { n.textContent = t(n.dataset.w); });
-  document.querySelector(".brand").title = t("home");
+  frame.head.querySelector(".nm").textContent = t("title");
+  frame.head.querySelector(".k").textContent = t("kind");
+  frame.head.querySelector(".mtf-cluster").lang = "en";   // Display and play has only English words so far
+  transport.update({ words: playWords(), label: t("sound") });
   stage.setAttribute("aria-label", t("stageLabel"));
   const other = lang === "en" ? "fr" : "en";
   $("langBtn").textContent = t("other"); $("langBtn").lang = other;
-  $("soundLabel").textContent = soundOn ? t("soundOn") : t("soundOff");
   renderCoach(); renderDoors();
-  caption(sheet.loops.length ? describeSheet(sheet.loops, t) : "");
+  frame.foot.querySelector(".mtf-msg").dataset.idle = describeSheet(sheet.loops, t);
+  caption("");
 }
 $("langBtn").addEventListener("click", () => {
   lang = lang === "en" ? "fr" : "en"; t = wordsFor(lang); store.set("mtilt:first-sounds:lang", lang); applyWords();

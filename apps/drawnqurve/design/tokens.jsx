@@ -1,60 +1,15 @@
-// Design tokens — migrated onto @enkerli/ui "paper & ink" (shared-frame pass).
-// Surfaces and inks below ARE the --es-* token values (light + WARM dark;
-// the old cool blue-violet dark is retired, per the signed-off pass).
-// Accents and lane colours stay app-local ("one language, per-app voice").
-// If packages/ui/tokens/tokens.css changes, re-sync these literals.
-// Shared between v1 "Sketchbook" and v2 "Studio"
+// The lanes and the scales. Surfaces, ink, type and sizes are the suite's tokens (packages/ui/tokens); the four
+// lane colours are DrawnQurve's own and stand in app.css as --dq-lane-1 to 4, so light and dark need no code here.
+// Each lane also has its own dash, so no curve is told apart by colour alone.
 
-const PAPER = {
-  // surfaces — hex for SVG compat; oklch for CSS vars
-  bg:      '#f5f2eb',
-  bgDeep:  '#efebe2',
-  card:    '#fcfbf7',
-  rule:    '#ddd6ca',
-  ruleFaint:'#eae3d4',
-  // ink
-  ink:     '#2d2b27',
-  ink70:   '#4b463e',
-  ink50:   '#6b665b',  // --es-fg-muted (AA on bg, card and bgDeep)
-  ink30:   '#b3ac9e',  // --es-fg-faint (disabled ink only)
-  // accents
-  amber:   '#C4873A',
-  amberInk:'#8A5520',
-  // lanes
-  laneInk:   '#3A4060',
-  laneRose:  '#C4624A',
-  laneMoss:  '#4A7A55',
-  lanePlum:  '#6B4F7C',
-};
-
-const PAPER_DARK = {
-  bg:       '#1a1814',
-  bgDeep:   '#14130f',
-  card:     '#221f1a',
-  rule:     '#38332b',
-  ruleFaint:'#2b2620',
-  ink:      '#e8e1d2',
-  ink70:    '#cfc7b5',
-  ink50:    '#908672',  // --es-fg-muted (AA)
-  ink30:    '#5f584a',  // --es-fg-faint (disabled ink only)
-  amber:    '#E8A838',
-  amberInk: '#E8C878',
-  laneInk:  '#4A90E2',
-  laneRose: '#E8A838',
-  laneMoss: '#5CB85C',
-  lanePlum: '#B888D4',
-};
-
-// Each lane has light + dark color variants so the theme toggle can update
-// rendering without reinitialising the engine.  dash is shared across themes.
 const LANES = [
-  { id: 0, name: 'One',   color: PAPER.laneInk,  colorDark: PAPER_DARK.laneInk,  tint: 'oklch(88% 0.02 250)', tintDark: 'rgba(74,144,226,0.13)',  dash: '0'       }, // solid
-  { id: 1, name: 'Two',   color: PAPER.laneRose, colorDark: PAPER_DARK.laneRose, tint: 'oklch(92% 0.03  25)', tintDark: 'rgba(232,168,56,0.13)',  dash: '10 4'    }, // long-dash
-  { id: 2, name: 'Three', color: PAPER.laneMoss, colorDark: PAPER_DARK.laneMoss, tint: 'oklch(91% 0.03 145)', tintDark: 'rgba(92,184,92,0.13)',   dash: '6 3 2 3' }, // dash-dot
-  { id: 3, name: 'Four',  color: PAPER.lanePlum, colorDark: PAPER_DARK.lanePlum, tint: 'oklch(90% 0.03 295)', tintDark: 'rgba(184,136,212,0.13)', dash: '3 4'     }, // short-dot
+  { id: 0, name: '1', color: 'var(--dq-lane-1)', dash: '0'       }, // solid
+  { id: 1, name: '2', color: 'var(--dq-lane-2)', dash: '10 4'    }, // long dash
+  { id: 2, name: '3', color: 'var(--dq-lane-3)', dash: '6 3 2 3' }, // dash and dot
+  { id: 3, name: '4', color: 'var(--dq-lane-4)', dash: '3 4'     }, // short dash
 ];
 
-// Scale presets — pitch-class bitmasks (MSB = root, bit 11 = interval 0).
+// Scale presets — pitch-class bitmasks (bit 0 = the root, bit i = i semitones above it).
 // Masks are INTERVAL-based.  The engine looks up (semi - scaleRoot) % 12 before
 // pcActive(mask, …), so the same mask transposes when scaleRoot changes — the
 // wheel UI must therefore also rotate by scaleRoot before display (see
@@ -157,8 +112,14 @@ function togglePc(mask, pc) {
   return mask ^ (1 << (pc));
 }
 
+// The preset a mask happens to be, so toggling notes onto a known scale names it.
+// Mirrors the C++ pcsRecognise() in ScaleData.h.
+function recognizeScaleId(mask) {
+  return SCALES.find((s) => s.mask === (mask & 0xFFF))?.id ?? 'custom';
+}
+
 Object.assign(window, {
-  PAPER, PAPER_DARK, LANES, SCALES,
+  LANES, SCALES, recognizeScaleId,
   PITCH_NAMES, PITCH_SHORT, PITCH_SHARP, PITCH_FLAT,
   pitchName,
   pcActive, togglePc,

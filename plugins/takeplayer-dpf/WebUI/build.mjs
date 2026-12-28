@@ -56,7 +56,8 @@ window.addEventListener("error", function (e) {
 });
 <\/script>`;
 
-let html = readFileSync(join(pageDir, "index.html"), "utf8");
+const { inlineStyles } = await import(pathToFileURL(join(monorepo, "packages/ui/tools/inline-styles.mjs")).href);
+let html = inlineStyles(readFileSync(join(pageDir, "index.html"), "utf8"));   // the suite's tokens and fonts, inside the page
 for (const m of ["<!-- player css -->", "<!-- player js -->"]) if (!html.includes(m)) throw new Error(`page/index.html has no ${m} marker`);
 html = html.replace("<head>", () => "<head>" + prelude);
 html = html.replace("<!-- player css -->", () => `<style>\n${playerCss}\n</style>`);
