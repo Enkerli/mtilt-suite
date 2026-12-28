@@ -1,76 +1,13 @@
-// Design tokens — migrated onto @enkerli/ui "paper & ink" (shared-frame pass).
-// The PAPER object keeps its shape (SVG attrs need concrete hex values), but
-// every SURFACE and INK value below IS the corresponding --es-* token value
-// (packages/ui/tokens/tokens.css) per the consistency-pass mapping:
-//   bg→--es-bg · bgDeep→--es-bg-sunken · card→--es-bg-raised ·
-//   rule→--es-border · ruleFaint→--es-border-soft · ink→--es-fg ·
-//   ink70→--es-fg-2 · ink50→--es-fg-muted · ink30→--es-fg-faint
-// PAPER_DARK adopts the suite's WARM dark (the old cool blue-violet dark is
-// retired — flagged and signed off in the pass). The amber accent and the
-// four lane colours stay app-local by design ("one language, per-app voice").
-// If tokens.css changes, re-sync these literals.
+/** The scales PitchFold names, note names, and a set in words. Plain functions, no page needed. */
 
-const PAPER = {
-  // surfaces — the es light theme, verbatim
-  bg:      '#f5f2eb',
-  bgDeep:  '#efebe2',
-  card:    '#fcfbf7',
-  rule:    '#ddd6ca',
-  ruleFaint:'#eae3d4',
-  // ink
-  ink:     '#2d2b27',
-  ink70:   '#4b463e',
-  ink50:   '#6b665b',  // ≥4.5:1 on bg, card AND bgDeep (AA, machine-checked in ui)
-  ink30:   '#b3ac9e',  // disabled ink only (--es-fg-faint)
-  // accents — PitchFold's per-app voice (NOT system tokens)
-  amber:   '#C4873A',
-  amberInk:'#8A5520',
-  // lanes — working-surface colours, app-local
-  laneInk:   '#3A4060',
-  laneRose:  '#C4624A',
-  laneMoss:  '#4A7A55',
-  lanePlum:  '#6B4F7C',
-};
-
-const PAPER_DARK = {
-  // surfaces — the es WARM dark theme, verbatim
-  bg:       '#1a1814',
-  bgDeep:   '#14130f',
-  card:     '#221f1a',
-  rule:     '#38332b',
-  ruleFaint:'#2b2620',
-  ink:      '#e8e1d2',
-  ink70:    '#cfc7b5',
-  ink50:    '#908672',  // ≥4.5:1 on bg and card (AA)
-  ink30:    '#5f584a',  // disabled ink only (--es-fg-faint)
-  amber:    '#E8A838',
-  amberInk: '#E8C878',
-  laneInk:  '#4A90E2',
-  laneRose: '#E8A838',
-  laneMoss: '#5CB85C',
-  lanePlum: '#B888D4',
-};
-
-// Each lane has light + dark color variants so the theme toggle can update
-// rendering without reinitialising the engine.  dash is shared across themes.
-const LANES = [
-  { id: 0, name: 'One',   color: PAPER.laneInk,  colorDark: PAPER_DARK.laneInk,  tint: 'oklch(88% 0.02 250)', tintDark: 'rgba(74,144,226,0.13)',  dash: '0'       }, // solid
-  { id: 1, name: 'Two',   color: PAPER.laneRose, colorDark: PAPER_DARK.laneRose, tint: 'oklch(92% 0.03  25)', tintDark: 'rgba(232,168,56,0.13)',  dash: '10 4'    }, // long-dash
-  { id: 2, name: 'Three', color: PAPER.laneMoss, colorDark: PAPER_DARK.laneMoss, tint: 'oklch(91% 0.03 145)', tintDark: 'rgba(92,184,92,0.13)',   dash: '6 3 2 3' }, // dash-dot
-  { id: 3, name: 'Four',  color: PAPER.lanePlum, colorDark: PAPER_DARK.lanePlum, tint: 'oklch(90% 0.03 295)', tintDark: 'rgba(184,136,212,0.13)', dash: '3 4'     }, // short-dot
-];
-
-// Scale presets — pitch-class bitmasks (MSB = root, bit 11 = interval 0).
-// Masks are INTERVAL-based.  The engine looks up (semi - scaleRoot) % 12 before
-// pcActive(mask, …), so the same mask transposes when scaleRoot changes — the
-// wheel UI must therefore also rotate by scaleRoot before display (see
-// ChromaticWheel in scale-editor.jsx).
+// Scale presets. A mask counts steps above the root (bit i = i semitones up), so the same mask moves with
+// the root; the ring shows absolute notes and goes through the root both ways (set-editor.jsx).
 //
 // This is the SAME taxonomy as Source/ScaleData.h (8 families, 47 scales) so
 // the JS UI shows everything the C++ engine recognises.  Hex masks match
 // dcScale::kFamilies entries exactly — keep them in sync if either side
 // adds a scale.
-const SCALES = [
+export const SCALES = [
   // Diatonic — 7 modes of the major scale
   { id: 'ionian',        name: 'Ionian',          mask: 0xAB5, family: 'Diatonic' }, // 0 2 4 5 7 9 11  (Major)
   { id: 'dorian',        name: 'Dorian',          mask: 0x6AD, family: 'Diatonic' }, // 0 2 3 5 7 9 10
@@ -143,35 +80,40 @@ const SCALES = [
 const PITCH_SHARP = ['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'];
 const PITCH_FLAT  = ['C','D♭','D','E♭','E','F','G♭','G','A♭','A','B♭','B'];
 
-// Backward-compat: PITCH_SHORT used to be a mixed-spelling array (sharps for
-// C♯/F♯, flats for E♭/A♭/B♭).  Keep it pointing at the sharps table so any
-// stale call site degrades to a sensible default; new code should call
-// pitchName(pc, useFlats) instead.
-const PITCH_NAMES = PITCH_SHARP;
-const PITCH_SHORT = PITCH_SHARP;
-
 // Resolve a pitch class index (0..11) to a name using the active spelling.
-function pitchName(pc, useFlats) {
+export function pitchName(pc, useFlats) {
   return (useFlats ? PITCH_FLAT : PITCH_SHARP)[((pc % 12) + 12) % 12];
 }
 
-// Utility: bit i of mask (i=0 → C, i=11 → B when MSB order)
-function pcActive(mask, pc) {
-  return (mask >> (11 - pc)) & 1;
-}
-function togglePc(mask, pc) {
-  return mask ^ (1 << (11 - pc));
-}
-
 // Group SCALES into families for the family-picker dropdown.
-const SCALE_FAMILIES = [...new Set(SCALES.map(s => s.family))].map(family => ({
+export const SCALE_FAMILIES = [...new Set(SCALES.map(s => s.family))].map(family => ({
   name:  family,
   modes: SCALES.filter(s => s.family === family),
 }));
 
-Object.assign(window, {
-  PAPER, PAPER_DARK, LANES, SCALES, SCALE_FAMILIES,
-  PITCH_NAMES, PITCH_SHORT, PITCH_SHARP, PITCH_FLAT,
-  pitchName,
-  pcActive, togglePc,
-});
+const MASK = 0xFFF;
+/** Whether a set holds the note `steps` semitones above its root. */
+export const hasStep = (mask, steps) => ((mask >> (((steps % 12) + 12) % 12)) & 1) === 1;
+/** The set's notes as pitch classes, C = 0. */
+export const pcsOf = (mask, root) => Array.from({ length: 12 }, (_, pc) => pc).filter((pc) => hasStep(mask, pc - root));
+/** The set with one note, given as a pitch class, added or removed. */
+export const togglePc = (mask, root, pc) => (mask ^ (1 << ((((pc - root) % 12) + 12) % 12))) & MASK;
+export const countNotes = (mask) => pcsOf(mask, 0).length;
+export const scaleOf = (mask) => SCALES.find((s) => s.mask === (mask & MASK)) ?? null;
+
+/** A set's name away from its family's heading, where "Minor" alone could be a scale, a pentatonic or a chord. */
+export function setName(mask) {
+  const s = scaleOf(mask);
+  if (!s) return 'own set';
+  if (s.family === 'Pentatonic' && /^(Major|Minor)$/.test(s.name)) return `${s.name} pentatonic`;
+  return { Bebop: `${s.name} bebop`, Chordal: `${s.name} chord` }[s.family] ?? s.name;
+}
+export const notesWords = (n) => (n === 1 ? '1 note' : `${n} notes`);
+export const noteName = (midi, flats) => pitchName(midi, flats) + (Math.floor(midi / 12) - 1);
+
+/** "C4", "eb3" or a note number, typed; null for anything else. */
+export function readNote(text) {
+  const m = /^\s*([a-g])([#♯b♭]?)(-?\d+)\s*$/i.exec(text);
+  if (!m) { const n = Number(text); return text.trim() && Number.isInteger(n) ? n : null; }
+  return 'c d ef g a b'.indexOf(m[1].toLowerCase()) + (/[#♯]/.test(m[2]) ? 1 : m[2] ? -1 : 0) + (Number(m[3]) + 1) * 12;
+}
