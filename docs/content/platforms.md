@@ -45,6 +45,7 @@ not exist. *Notes* says anything unusual.
 | **Take Player** | ✓ `excerpts/lab.html` | ✓ | ✓ | ✓ | ✓ | – | `mtilt-library` for the library around it; `tools/player-kit` makes excerpt pages | DPF. An instrument (`aumu`), so its sound reaches the host |
 | **Fieldwork** (sound studies; open and private material) | ✓ `apps/fieldwork` (Chrome, Edge, Brave for probes) | ✓ | ✓ | ✓ | ✓ | – | `fieldwork`: `sources`, `fetch`, `gather`, `study`, `learn`, `play`, `export` | DPF. An instrument (`aumu`): the study it learned plays into the host. Keeps studies in the shared library |
 | **Menagerie** (sixteen synth engines) | ✓ `apps/menagerie` | ✓ | ✓ | ✓ | ✓ | – | `menagerie`: `engines`, `render`, `match`, `morph`, `evolve`, `drift` | DPF. An instrument (`aumu`) with MPE, breath, legato and MTS-ESP. Also a sound source inside Vane, a firmware for the FM-1 (mvane-yard) and an app for the Cardenza |
+| **Lab** (makes sounds on Menagerie's engines) | ✓ `apps/lab` | ✓ | ✓ | ✓ | ✓ | – | – (Menagerie's `match`, `morph` and `evolve` do the same work on the command line) | DPF, playing Menagerie's core. An instrument (`aumu MLab`): hears what it makes; Fieldwork's Sound lab until 2026-12-27 |
 | **Trace** (unquantized pitch tracking) | ✓ `apps/trace` | ✓ | ✓ | ✓ | ✓ | – | `trace`: a file to a curve, `voices` (ensembles and their chords), `train`, `learn`, `bench` | DPF. An effect (`aufx`) that records its track on request; keeps a line as a take for the Take Player; sends MPE to Menagerie, Vane or Clair |
 | **Excerpts** | ✓ `excerpts/` | – | – | – | – | – | `tools/player-kit` | Pages, one per excerpt |
 | **Serpe** (rhythm) | ✓ `apps/serpe` | ✓ | ✓ | ✓ | ✓ | Pattern (UPI), Pattern Transforms, Pattern Player, Rhythm Analysis | `msuite upi`, `msuite pattern` | |
@@ -68,7 +69,7 @@ not exist. *Notes* says anything unusual.
 | | Mac | iPad | Linux | Windows |
 |---|---|---|---|---|
 | **JUCE pieces** (Vane, Flue, DrawnQurve, Serpe, ProgGenie, MIDIcurator, PitchFold, Workspace, RND Companion) | AU, VST3, CLAP, app | AUv3 in an app | LV2, VST3, CLAP, app | VST3, CLAP, app |
-| **DPF pieces** (Consort, GloriArp, Take Player, Twirl, Fieldwork, Menagerie, Trace) | AU, VST3, CLAP, app | AUv3 in an app | LV2, VST3, CLAP, JACK app | VST3, CLAP, app |
+| **DPF pieces** (Consort, GloriArp, Take Player, Twirl, Fieldwork, Lab, Menagerie, Trace) | AU, VST3, CLAP, app | AUv3 in an app | LV2, VST3, CLAP, JACK app | VST3, CLAP, app |
 
 ## The shared library, by platform
 

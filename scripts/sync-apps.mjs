@@ -77,17 +77,21 @@ const MANIFEST = [
   // build.mjs writes one self-contained dist/index.html (Menagerie's worklet inside it, Web MIDI out).
   { slug: "swoop",            title: "Swoop",                kind: "built-file",  script: join(ROOT, "apps", "swoop", "build.mjs"),
     file: join(ROOT, "apps", "swoop", "dist", "index.html") },
-  // Fieldwork, Menagerie and Trace: plain ES-module pages that import the packages by relative path (the plugins
+  // Fieldwork, Menagerie, Trace and the Lab: plain ES-module pages that import the packages by relative path (the plugins
   // bundle the same page). "bundle" runs esbuild on each entry (the page, its AudioWorklet, its Worker) into the
   // app's folder, keeping file names so `new URL("./worklet.js", import.meta.url)` still finds them, and copies
   // index.html with its import map removed (the bundle carries what it pointed at). `copy` lists files the page
   // fetches by a path from the repo root; they land at the same path under docs/, so the page finds them there.
   { slug: "fieldwork",        title: "Fieldwork",            kind: "bundle", dir: join(ROOT, "apps", "fieldwork"),
-    entries: ["app.js", "worklet.js", "work.js"], copy: ["packages/fieldwork/examples/vsco-solo-violin.study.json"] },
+    entries: ["app.js", "worklet.js"], copy: ["packages/fieldwork/examples/vsco-solo-violin.study.json"] },
   { slug: "menagerie",        title: "Menagerie",            kind: "bundle", dir: join(ROOT, "apps", "menagerie"),
     entries: ["page.js", "worklet.js", "work.js"] },
   { slug: "trace",            title: "Trace",                kind: "bundle", dir: join(ROOT, "apps", "trace"),
     entries: ["app.js"] },
+  // The Lab: makes sounds on Menagerie's engines (docs/LAB.md). Its worklet is Menagerie's (bundled in), its worker
+  // matches and builds bridges; the plugin bundles the same page (plugins/lab-dpf).
+  { slug: "lab",              title: "Lab",                  kind: "bundle", dir: join(ROOT, "apps", "lab"),
+    entries: ["app.js", "worklet.js", "work.js"] },
   // Write a role: a lesson page (docs/ROLES.md). Consort's engine and one role as text; it hands the role to Consort
   // in the address (../arranger/#role=…). Page only, no plugin twin.
   { slug: "write-a-role",     title: "Write a role",         kind: "bundle", dir: join(ROOT, "apps", "write-a-role"),
