@@ -1,12 +1,21 @@
 /**
  * Workspace module factories — the DOM-building logic, kept free of CSS/asset
- * imports so it runs under happy-dom in tests (main.js adds the shell, styles,
- * and drag). Each factory fills a body element from a bus + module state and
- * returns an optional cleanup fn. These are the plane's citizens: a
+ * imports so it runs under happy-dom in tests (main.js adds the frame and the
+ * styles). Each factory fills a body element from a bus + module state and
+ * returns an optional cleanup fn. The controls are the suite's own, through
+ * parts.js; ctx.say (the frame's foot) and ctx.players (the Space bar) are the
+ * page's, and a module works without them. These are the plane's citizens: a
  * manifest-driven control surface, a @enkerli/upi pattern module, a bus
  * monitor — all talking SuiteMessages over the shared bus.
  */
-import { sliderToNative, nativeToSlider, paramSet, commandInvoke, formatValue } from "./model.js";
+import { paramSet, commandInvoke, formatValue, groupParams } from "./model.js";
+import { button, el, menu, number, onOff, player, readout, row, share, sliders, strip, text } from "./parts.js";
+import { createTimeline } from "./timeline.js";
+import { createSlider } from "@enkerli/ui/slider";
+import { createSection } from "@enkerli/ui/section";
+import { createChordPads } from "@enkerli/ui/chord-pads";
+import { createPitchGrid } from "@enkerli/ui/pitch-grid";
+import { FRAME_PIECES } from "@enkerli/ui/plugin-frame";
 import { makeMessage, makeNote } from "@enkerli/protocol";
 import { VoiceSplitter, MonoMerge } from "@enkerli/voice-routing";
 import { APPS } from "@enkerli/library";
@@ -33,17 +42,9 @@ import serpeManifest from "../serpe/manifest.json";
 export const MANIFESTS = { vane: vaneManifest, serpe: serpeManifest };
 export const FROM = "external"; // the workspace is an external control surface on the plane
 
-export const el = (tag, attrs = {}, ...kids) => {
-  const e = document.createElement(tag);
-  for (const [k, v] of Object.entries(attrs)) {
-    if (k === "class") e.className = v;
-    else if (k === "text") e.textContent = v;
-    else if (k.startsWith("on") && typeof v === "function") e.addEventListener(k.slice(2), v);
-    else if (v != null) e.setAttribute(k, v);
-  }
-  for (const kid of kids) if (kid != null) e.append(kid);
-  return e;
-};
+/** A piece by its name, not its id on the bus. */
+const pieceName = (id) => FRAME_PIECES[id]?.name ?? id;
+const pieces = (ids) => ids.map((id) => [id, pieceName(id)]);
 
 export function summarize(m) {
   const route = `${m.from}→${m.to}`;
@@ -56,50 +57,50 @@ export function summarize(m) {
   return `${m.type} [${route}]`;
 }
 
+/** Every setting a piece declares in its manifest, and every command, sent as they are moved and pressed. */
 export function controlSurfaceModule(ctx, bodyEl, state) {
-  const app = state.app ?? "vane";
-  const select = el("select", { class: "ws-select", "aria-label": "Target tool",
-    onchange: () => { state.app = select.value; ctx.save(); render(); } },
-    ...Object.keys(MANIFESTS).map((a) => el("option", { value: a, text: a, ...(a === app ? { selected: "" } : {}) })));
-  select.value = app;
   const controls = el("div", { class: "ws-controls" });
-  bodyEl.append(el("div", { class: "ws-row" }, el("span", { class: "ws-label", text: "tool" }), select), controls);
+  const names = Object.keys(MANIFESTS);
+  const tool = strip("Piece", pieces(names), names.includes(state.app) ? state.app : "vane",
+    (v) => { state.app = v; ctx.save(); render(); });
+  bodyEl.append(tool.el, controls);
+  let made = [];
 
   function render() {
-    const m = MANIFESTS[select.value];
+    const app = tool.value, m = MANIFESTS[app];
+    for (const c of made) c.destroy();
+    made = [];
     controls.replaceChildren();
-    for (const spec of m.params) {
-      const readout = el("span", { class: "ws-readout", text: formatValue(spec, spec.default) });
-      const slider = el("input", { type: "range", min: "0", max: "1", step: "0.0001",
-        value: String(nativeToSlider(spec.default, spec)), class: "ws-slider", "aria-label": spec.label,
-        "data-param": spec.id });
-      slider.addEventListener("input", () => {
-        const native = sliderToNative(+slider.value, spec);
-        readout.textContent = formatValue(spec, native);
-        ctx.bus.publish(paramSet(FROM, select.value, spec.id, native));
-      });
-      controls.append(el("label", { class: "ws-param" },
-        el("span", { class: "ws-param-name", text: spec.label }), slider, readout));
-    }
-    if (m.commands.length) {
-      const row = el("div", { class: "ws-cmds" });
-      for (const c of m.commands) {
-        const args = (c.args ?? []).reduce((o, a) => (o[a.id] = a.default, o), {});
-        row.append(el("button", { class: "ws-btn", text: c.label, "data-cmd": c.name,
-          onclick: () => ctx.bus.publish(commandInvoke(FROM, select.value, c.name, Object.keys(args).length ? args : undefined)) }));
+    const groups = groupParams(m.params);
+    groups.forEach(({ title, params }, i) => {
+      // One group needs no heading; of several, the first is open and the rest wait behind their names.
+      const host = groups.length > 1 ? createSection(controls, { title: `${title} (${params.length})`, open: i === 0 }).body : controls;
+      const list = el("div", { class: "ws-sliders" });
+      host.append(list);
+      for (const spec of params) {
+        const box = el("div", { class: "ws-number", "data-param": spec.id });
+        list.append(box);
+        made.push(createSlider(box, { label: spec.label, min: spec.min, max: spec.max, step: spec.step, value: spec.default, default: spec.default,
+          curve: spec.scale === "log" ? "exp" : spec.unit === "count" ? "int" : "lin", bipolar: spec.min < 0, format: (v) => formatValue(spec, v),
+          onChange: (v) => ctx.bus.publish(paramSet(FROM, app, spec.id, v)) }));
       }
-      controls.append(row);
-    }
+    });
+    if (m.commands.length) controls.append(row(...m.commands.map((c) => {
+      const args = (c.args ?? []).reduce((o, a) => (o[a.id] = a.default, o), {});
+      const b = button(c.label, () => ctx.bus.publish(commandInvoke(FROM, app, c.name, Object.keys(args).length ? args : undefined)));
+      b.dataset.cmd = c.name;
+      return b;
+    })));
   }
   render();
+  return () => { for (const c of made) c.destroy(); };
 }
 
 export function patternModule(ctx, bodyEl, state) {
-  const input = el("input", { class: "ws-text", type: "text", value: state.upi ?? "E(3,8)",
-    "aria-label": "UPI notation", spellcheck: "false" });
+  const input = text("Rhythm, in UPI notation", state.upi ?? "E(3,8)", { mono: true });
   const lanes = el("div", { class: "ws-lanes", "aria-hidden": "true" });
   const ring = el("div", { class: "ws-ring" });
-  const info = el("div", { class: "ws-readout", role: "status", "aria-live": "polite" });
+  const info = readout(ctx);
 
   // Steps AND circle, both wanted (DESIGN_BRIEF §3.4). The renderers are
   // Serpe's, now shared from @enkerli/ui/rhythm-views rather than
@@ -165,14 +166,14 @@ export function patternModule(ctx, bodyEl, state) {
       : { ...lane, triggerIndex: trigger }));
   }
 
-  function send() {
+  function send(asked = true) {
     // parsePolyUPI, not parseUPI: the mono parser rejects '|' outright and
     // knows nothing of lanes or progression, so this module could take none of
     // the notation the rest of the suite plays. Layering rule — anything
     // reading USER INPUT uses parsePolyUPI; only library internals use the
     // single-body parser (SERPE_DAW_FINDINGS F7).
     const p = parsePolyUPI(input.value, { n: 16 });
-    if (!p.ok) { info.textContent = p.error ?? "unparsed"; return; }
+    if (!p.ok) { info.tell(`This rhythm can’t be read: ${p.error ?? "check its notation"}`); return; }
     state.upi = input.value; ctx.save();
 
     // Everything below reads the SOUNDING lanes — draw, readout and bus alike.
@@ -189,8 +190,8 @@ export function patternModule(ctx, bodyEl, state) {
       if (l.sceneCount > 1) extra.push(`scene ${(l.sceneIndex ?? 0) + 1}/${l.sceneCount}`);
       if (l.progressive) extra.push(l.progressive.kind);
       if (l.accentPattern?.length) extra.push(`{${l.accentPattern.join("")}}`);
-      return `${p.lanes.length > 1 ? `lane ${i + 1}: ` : ""}${a.n} steps · ${a.k} onsets`
-        + (extra.length ? ` · ${extra.join(" · ")}` : "");
+      return `${p.lanes.length > 1 ? `lane ${i + 1}: ` : ""}${a.n} steps, ${a.k} onsets`
+        + (extra.length ? `, ${extra.join(", ")}` : "");
     });
     const anyProg = p.lanes.some((l) => l.progressive);
     // lcm of the SOUNDING lengths, not the typed ones. A lengthening lane is
@@ -199,13 +200,14 @@ export function patternModule(ctx, bodyEl, state) {
     // grown to 12 and 5.
     const gcd = (a, b) => (b ? gcd(b, a % b) : a);
     const lcm = sp.lanes.reduce((m, l) => (m * l.steps.length) / gcd(m, l.steps.length), 1);
-    info.textContent = parts.join("   |   ")
-      + (sp.lanes.length > 1 ? `   ·   realign every ${lcm}` : "")
-      + (anyProg ? `   ·   trigger ${trigger}${trigger === 1 ? " (base)" : ""}` : "");
+    const words = parts.join("; ")
+      + (sp.lanes.length > 1 ? `; the lanes meet again every ${lcm} steps` : "")
+      + (anyProg ? `; time round ${trigger}${trigger === 1 ? ", as written" : ""}` : "");
+    if (asked) info.tell(`Sent: ${words}`); else info.textContent = words;
     // Both controls are meaningless without progression — hidden rather than
     // disabled, since a permanently dead button reads as broken.
-    advBtn.style.display = anyProg ? "" : "none";
-    resetBtn.style.display = anyProg ? "" : "none";
+    advBtn.hidden = !anyProg;
+    resetBtn.hidden = !anyProg;
 
     // Every lane goes on the bus (protocol PatternLane, 2026-08-02). steps/mask
     // stay LANE 1 so a mono receiver written before poly existed still hears
@@ -245,20 +247,11 @@ export function patternModule(ctx, bodyEl, state) {
     if (p.ok && p.lanes.some((l) => l.progressive) && input.value === state.upi) trigger += 1;
     send();
   });
-  const advBtn = el("button", {
-    class: "ws-btn", text: "↻ advance", title: "Next trigger — the pattern's progression moves on",
-    style: "display:none",
-    onclick: () => { trigger += 1; send(); },
-  });
-  const resetBtn = el("button", {
-    class: "ws-btn ghost", text: "⤺ base", title: "Back to trigger 1, the bare base",
-    style: "display:none",
-    onclick: () => { trigger = 1; send(); },
-  });
+  const advBtn = button("Next time round", () => { trigger += 1; send(); }, { title: "The pattern changes a little each time round: go to the next one" });
+  const resetBtn = button("Back to the first", () => { trigger = 1; send(); }, { kind: "es-quiet", title: "The pattern as written, before it changes" });
   bodyEl.append(
-    el("div", { class: "ws-row" }, input, el("button", { class: "ws-btn", text: "▶ send", onclick: send })),
-    el("div", { class: "ws-row" }, advBtn, resetBtn),
-    ring, lanes, info);
+    el("div", { class: "ws-entry" }, input, button("Send", () => send(), { kind: "es-primary" })),
+    row(advBtn, resetBtn), ring, lanes, info);
 
   const off = ctx.bus.subscribe((m) => {
     if (m.type !== "pattern") return;
@@ -284,12 +277,10 @@ export function patternModule(ctx, bodyEl, state) {
       lcm: src.reduce((acc, L) => (acc * L.steps) / gcd(acc, L.steps), 1),
     };
     drawLanes(asPoly); showRing(asPoly);
-    info.textContent = `via bus ← ${m.from}: ${m.body.name ?? ""}`
-      + (asPoly.lanes.length > 1
-        ? `   ·   ${asPoly.lanes.map((l) => `${l.label} ${l.steps.filter(Boolean).length}/${l.steps.length}`).join("  ")}`
-        : `   ·   ${asPoly.lanes[0].steps.filter(Boolean).length}/${asPoly.lanes[0].steps.length}`);
+    info.textContent = `From ${pieceName(m.from)}: ${m.body.name ?? "a pattern"}, `
+      + asPoly.lanes.map((l) => `${asPoly.lanes.length > 1 ? `${l.label} ` : ""}${l.steps.filter(Boolean).length} of ${l.steps.length}`).join(", ");
   });
-  send();
+  if (ctx.whenLaid) ctx.whenLaid(() => send(false)); else send(false);
   return off;
 }
 
@@ -301,8 +292,7 @@ export function patternModule(ctx, bodyEl, state) {
 // KNOWLEDGE_TRANSFER.md item 8 ("might fit well in… the Workspace").
 //
 // Rather than reimplementing PitchFold's own pad-mask editor (a real UI
-// investment — ChordPadBank + a wheel/lattice), pads here are populated by
-// "learn": grab the last `scale` message heard on the bus (from PickPCS,
+// investment), pads here are populated by "learn": grab the last `scale` message heard on the bus (from PickPCS,
 // PitchFold, another Workspace instance…) and store it. The bus IS the
 // scale-editing surface already; this just gives it a memory.
 //
@@ -343,50 +333,50 @@ export function pcsPadsModule(ctx, bodyEl, state) {
     ctx.save();
   }
   if (typeof state.selected !== "number") state.selected = -1;
-  let lastHeard = null; // { mask, root, name } — most recent `scale` seen on the bus
+  let lastHeard = null; // { mask, root, name } — most recent `scale` another piece put on the bus
+  let sending = false;  // our own broadcast comes back to us, and is not something to learn
 
-  const grid = el("div", { class: "ws-pads" });
-  const status = el("div", { class: "ws-readout", text: "tap a pad to broadcast · ↓ learns the last scale heard · a progression on the bus loads its chords" });
+  const status = readout(ctx, "Press a pad to send its set to every piece. A progression on the bus loads its chords here.");
+  const rootOf = (pad) => PC_NAMES[((pad.root % 12) + 12) % 12];
 
-  function broadcast(pad) {
+  // Learning is one switch and then a pad, not a second button on each of the eight: eight small arrows beside eight
+  // pads were sixteen stops for the keyboard, and half of them did nothing until something had been heard.
+  const learn = onOff("Learn", false, (on) => {
+    if (!on) { status.tell("Pads send again."); return; }
+    if (!lastHeard) { learn.value = false; status.tell("Nothing to learn yet: send a scale from PickPCS or PitchFold first."); return; }
+    status.tell(`Choose the pad that should hold ${lastHeard.name || "the last scale heard"}.`);
+  });
+
+  function choose(i) {
+    const pad = state.pads[i];
+    if (learn.value && lastHeard) {
+      state.pads[i] = { mask: lastHeard.mask, root: lastHeard.root ?? 0, label: lastHeard.name || "Custom" };
+      learn.value = false; ctx.save(); render();
+      status.tell(`Pad ${i + 1} now holds ${state.pads[i].label}.`);
+      return;
+    }
+    state.selected = i; ctx.save();
+    sending = true;
     ctx.bus.publish(makeMessage(FROM, "scale", { mask: pad.mask, root: pad.root, name: pad.label }, { to: "*" }));
+    sending = false;
+    status.tell(`Sent ${pad.label} on ${rootOf(pad)}.`);
+    render();
   }
 
+  const board = el("div");
+  const pads = createChordPads(board, { label: "Sets", numberKeys: false, onChoose: choose });
+  bodyEl.append(board, row(learn.el), status);
   function render() {
-    grid.replaceChildren(...state.pads.map((pad, i) => el("div", { class: "ws-pad" + (state.selected === i ? " active" : "") },
-      el("button", { class: "ws-pad-main", title: "Broadcast this scale",
-        onclick: () => {
-          state.selected = i; ctx.save();
-          broadcast(pad);
-          status.textContent = `sent ${pad.label} (root ${PC_NAMES[((pad.root % 12) + 12) % 12]})`;
-          render();
-        } },
-        el("div", { class: "ws-pad-name", text: pad.label }),
-        el("div", { class: "ws-pad-sub", text: `${PC_NAMES[((pad.root % 12) + 12) % 12]} · ${countBits(pad.mask)} notes` })),
-      // Named per PAD. Eight buttons all announcing "Learn: store the last
-      // scale heard on the bus into this pad" gave a screen-reader user eight
-      // identical stops with nothing to tell them apart — the same shape as
-      // MIDIcurator's kebabs, and axe passes it for the same reason: the button
-      // HAS a name.
-      el("button", { class: "ws-pad-learn", text: "↓",
-        title: `Learn into ${pad.label}: store the last scale heard on the bus`,
-        "aria-label": `Learn into pad ${i + 1}, ${pad.label}`,
-        onclick: () => {
-          if (!lastHeard) { status.textContent = "nothing heard on the bus yet"; return; }
-          state.pads[i] = { mask: lastHeard.mask, root: lastHeard.root ?? 0, label: lastHeard.name || "Custom" };
-          ctx.save();
-          status.textContent = `pad ${i + 1} learned ${state.pads[i].label}`;
-          render();
-        } }))));
+    pads.update({ value: state.selected >= 0 ? state.selected : null,
+      chords: state.pads.map((pad) => ({ symbol: pad.label, detail: `on ${rootOf(pad)}, ${countBits(pad.mask)} note${countBits(pad.mask) === 1 ? "" : "s"}` })) });
   }
-
-  bodyEl.append(grid, status);
   render();
 
   const off = ctx.bus.subscribe((m) => {
     if (m.type === "scale" && m.body && typeof m.body.mask === "number") {
+      if (sending) return;
       lastHeard = m.body;
-      status.textContent = `heard ${m.body.name || "a scale"} from ${m.from} — tap ↓ on a pad to learn it`;
+      status.textContent = `Heard ${m.body.name || "a scale"} from ${pieceName(m.from)}. Turn Learn on and choose a pad to keep it.`;
       return;
     }
     // Progression-to-pads: a progression IS a sequence of chords, so a
@@ -397,21 +387,21 @@ export function pcsPadsModule(ctx, bodyEl, state) {
     if (m.type === "progression" && m.body?.prog) {
       try {
         const chords = chordsFromProgression(m.body.prog);
-        if (!chords.length) { status.textContent = `${m.from}'s progression has no chords to load`; return; }
+        if (!chords.length) { status.textContent = `The progression from ${pieceName(m.from)} has no chords to load.`; return; }
         const n = Math.min(chords.length, state.pads.length);
         for (let i = 0; i < n; i++) state.pads[i] = chords[i];
         state.selected = -1;
         ctx.save();
         const overflow = chords.length - n;
-        status.textContent = `loaded ${n} pad${n === 1 ? "" : "s"} from ${m.from}'s progression`
-          + (overflow > 0 ? ` (${overflow} more chord${overflow === 1 ? "" : "s"} didn't fit)` : "");
+        status.textContent = `Loaded ${n} pad${n === 1 ? "" : "s"} from the progression ${pieceName(m.from)} sent.`
+          + (overflow > 0 ? ` ${overflow} more chord${overflow === 1 ? "" : "s"} didn’t fit.` : "");
         render();
       } catch (err) {
-        status.textContent = `couldn't read ${m.from}'s progression: ${err instanceof Error ? err.message : err}`;
+        status.textContent = `The progression from ${pieceName(m.from)} can’t be read: ${err instanceof Error ? err.message : err}`;
       }
     }
   });
-  return () => off();
+  return () => { off(); pads.destroy(); };
 }
 
 // ── Voice Split: round-robin channel distribution over the bus, using
@@ -433,52 +423,33 @@ export function voiceSplitModule(ctx, bodyEl, state) {
   // identity, not a musical source/destination.
   const appIds = APPS.filter((a) => a !== "external");
 
-  const fromSel = el("select", { class: "ws-select", "aria-label": "Split notes from" },
-    el("option", { value: "*", text: "any app" }),
-    ...appIds.map((a) => el("option", { value: a, text: a })));
-  const toSel = el("select", { class: "ws-select", "aria-label": "Send split notes to" },
-    ...appIds.map((a) => el("option", { value: a, text: a })));
-  const baseCh = el("input", { class: "ws-text ws-num", type: "number", min: 1, max: 16, "aria-label": "Base channel" });
-  const spanInput = el("input", { class: "ws-text ws-num", type: "number", min: 1, max: 16, "aria-label": "Span" });
-  const status = el("div", { class: "ws-readout", text: "waiting for notes…" });
-
-  fromSel.value = state.listenFrom ?? "*";
-  toSel.value = state.sendTo ?? appIds[0];
-  baseCh.value = state.baseChannel ?? 1;
+  const from = menu("Notes from", [["*", "any piece"], ...pieces(appIds)], state.listenFrom ?? "*", persist);
+  const to = menu("Send to", pieces(appIds), state.sendTo ?? appIds[0], persist);
+  const channel = (v) => `channel ${v}`;
+  const base = number("First channel", state.baseChannel ?? 1, { min: 1, max: 16, format: channel, onChange: persist });
   // NOT `state.span` — the module-slot object already reserves that key for
   // panel layout size ("s"/"m"/"l", set by main.js's addModule). Collided
-  // with it here once (the string "s" landed in a type=number input, which
-  // silently renders blank) — channelSpan avoids it for good.
-  spanInput.value = state.channelSpan ?? 4;
+  // with it here once (the string "s" landed in a number box, which silently
+  // rendered blank) — channelSpan avoids it for good.
+  const across = number("How many channels", state.channelSpan ?? 4, { min: 1, max: 16, onChange: persist });
+  const status = readout(ctx, "Waiting for notes.");
 
   function persist() {
-    Object.assign(state, {
-      listenFrom: fromSel.value, sendTo: toSel.value,
-      baseChannel: Number(baseCh.value) || 1, channelSpan: Number(spanInput.value) || 1,
-    });
+    Object.assign(state, { listenFrom: from.value, sendTo: to.value, baseChannel: base.value, channelSpan: across.value });
     ctx.save();
   }
-  for (const input of [fromSel, toSel, baseCh, spanInput]) input.addEventListener("change", persist);
 
-  bodyEl.append(
-    el("div", { class: "ws-row", style: "flex-wrap:wrap" },
-      el("label", { class: "ws-ctl", text: "from " }, fromSel),
-      el("label", { class: "ws-ctl", text: "to " }, toSel)),
-    el("div", { class: "ws-row" },
-      el("label", { class: "ws-ctl", text: "base ch " }, baseCh),
-      el("label", { class: "ws-ctl", text: "span " }, spanInput),
-      el("button", { class: "ws-btn ghost", text: "⟲ reset", title: "Restart the rotation",
-        onclick: () => { splitter.reset(); status.textContent = "rotation reset"; } })),
+  bodyEl.append(row(from.el, to.el), sliders(base, across),
+    row(button("Start again at the first channel", () => { splitter.reset(); status.tell("The next note goes to the first channel."); }, { kind: "es-quiet" })),
     status);
 
   const off = ctx.bus.subscribe((m) => {
     if (m.type !== "note" || !m.body || !Array.isArray(m.body.notes)) return;
     if (m.from === FROM) return; // never re-process our own output — loop guard
-    const want = fromSel.value;
-    if (want !== "*" && m.from !== want) return;
-    const channel = splitter.next(Number(baseCh.value) || 1, Number(spanInput.value) || 1);
-    ctx.bus.publish(makeNote(FROM, { ...m.body, channel }, { to: toSel.value }));
-    status.textContent = `${m.from} → ch ${channel} → ${toSel.value} (${m.body.notes.join(",")})`;
+    if (from.value !== "*" && m.from !== from.value) return;
+    const channel = splitter.next(base.value, across.value);
+    ctx.bus.publish(makeNote(FROM, { ...m.body, channel }, { to: to.value }));
+    status.textContent = `${noteWords(m.body.notes)} from ${pieceName(m.from)}, to ${pieceName(to.value)} on channel ${channel}`;
   });
   return () => off();
 }
@@ -493,6 +464,10 @@ const svgEl = (tag, attrs = {}) => {
 const MONO_PRIORITIES = [
   ["last", "Last"], ["lowest", "Lowest"], ["highest", "Highest"], ["first", "First"],
 ];
+const HOLD_WORDS = "Notes pass through as they come. Hold the pad to keep one at a time.";
+
+/** Notes as a musicker reads them: C4 E4 G4. */
+const noteWords = (notes) => notes.map((n) => `${rootName(((n % 12) + 12) % 12)}${octaveOf(n)}`).join(" ");
 
 // ── Mono Merge: hold to force monophonic — a live performance gesture, not
 // a passthrough setting (docs/DESIGN_AGENT_ANSWERS.md §4). PitchFold's own
@@ -528,22 +503,16 @@ export function monoMergeModule(ctx, bodyEl, state) {
   const noteAttrs = new Map(); // note number -> last-seen { velocity, channel, articulation }
   let engaged = false; // live gesture state — deliberately NOT persisted (§4: momentary, not a setting)
 
-  const fromSel = el("select", { class: "ws-select", "aria-label": "Merge notes from" },
-    el("option", { value: "*", text: "any app" }),
-    ...appIds.map((a) => el("option", { value: a, text: a })));
-  const toSel = el("select", { class: "ws-select", "aria-label": "Send merged notes to" },
-    ...appIds.map((a) => el("option", { value: a, text: a })));
-  fromSel.value = state.listenFrom ?? "*";
-  toSel.value = state.sendTo ?? appIds[0];
-
-  const status = el("div", { class: "ws-readout", text: "hold the pad to force monophonic" });
+  const from = menu("Notes from", [["*", "any piece"], ...pieces(appIds)], state.listenFrom ?? "*", persist);
+  const to = menu("Send to", pieces(appIds), state.sendTo ?? appIds[0], persist);
+  const status = readout(ctx, HOLD_WORDS);
 
   function publishDecision(decision) {
     if (decision.release != null) {
       const attrs = noteAttrs.get(decision.release) ?? {};
       ctx.bus.publish(makeNote(FROM,
         { notes: [decision.release], gate: "off", ...(attrs.channel != null ? { channel: attrs.channel } : {}) },
-        { to: toSel.value }));
+        { to: to.value }));
     }
     if (decision.attack != null) {
       const attrs = noteAttrs.get(decision.attack) ?? {};
@@ -552,30 +521,24 @@ export function monoMergeModule(ctx, bodyEl, state) {
         ...(attrs.velocity != null ? { velocity: attrs.velocity } : {}),
         ...(attrs.channel != null ? { channel: attrs.channel } : {}),
         ...(attrs.articulation ? { articulation: attrs.articulation } : {}),
-      }, { to: toSel.value }));
+      }, { to: to.value }));
     }
     if (decision.attack != null || decision.release != null) {
-      status.textContent = `mono · sounding ${decision.attack ?? "—"} (held: ${merge.heldNotes.join(",") || "none"})`;
+      const down = merge.heldNotes;
+      status.textContent = `One at a time: ${decision.attack == null ? "nothing sounds" : `${noteWords([decision.attack])} sounds`}${down.length ? `, held ${noteWords(down)}` : ""}`;
     }
   }
 
-  const priorityBtns = MONO_PRIORITIES.map(([v, label]) =>
-    el("button", { class: "ws-btn ghost", "aria-pressed": String(v === merge.mode), text: label }));
-  priorityBtns.forEach((btn, i) => {
-    btn.addEventListener("click", () => {
-      const mode = MONO_PRIORITIES[i][0];
-      publishDecision(merge.setMode(mode));
-      state.priority = mode;
-      ctx.save();
-      priorityBtns.forEach((b, j) => b.setAttribute("aria-pressed", String(j === i)));
-    });
+  const priority = strip("Which note wins", MONO_PRIORITIES, merge.mode, (mode) => {
+    publishDecision(merge.setMode(mode));
+    state.priority = mode;
+    ctx.save();
   });
 
   function persist() {
-    Object.assign(state, { listenFrom: fromSel.value, sendTo: toSel.value });
+    Object.assign(state, { listenFrom: from.value, sendTo: to.value });
     ctx.save();
   }
-  for (const input of [fromSel, toSel]) input.addEventListener("change", persist);
 
   // ── The hold pad (docs/DESIGN_AGENT_ANSWERS.md §4): momentary, not a
   // toggle — engaged only while actively held (pointer down / key down),
@@ -583,7 +546,7 @@ export function monoMergeModule(ctx, bodyEl, state) {
   const ring = svgEl("svg", { viewBox: "0 0 40 40", class: "ws-hold-pad-ring", "aria-hidden": "true" });
   ring.append(svgEl("circle", { cx: 20, cy: 20, r: 16, class: "ws-hold-pad-ring-stroke" }));
   const pad = el("button", { type: "button", class: "ws-hold-pad", "aria-pressed": "false",
-    "aria-label": "Hold to force monophonic (momentary)" }, "HOLD → MONO");
+    "aria-label": "Hold for one note at a time" }, "Hold for one note at a time");
   pad.append(ring);
 
   function engage() {
@@ -591,7 +554,7 @@ export function monoMergeModule(ctx, bodyEl, state) {
     engaged = true;
     pad.classList.add("held");
     pad.setAttribute("aria-pressed", "true");
-    status.textContent = "engaged — monophonic";
+    status.textContent = "One note at a time while you hold.";
   }
   function disengage() {
     if (!engaged) return;
@@ -599,7 +562,7 @@ export function monoMergeModule(ctx, bodyEl, state) {
     pad.classList.remove("held");
     pad.setAttribute("aria-pressed", "false");
     publishDecision({ attack: null, release: merge.releaseAll() });
-    status.textContent = "hold the pad to force monophonic";
+    status.textContent = HOLD_WORDS;
   }
   pad.addEventListener("pointerdown", (e) => { e.preventDefault(); try { pad.setPointerCapture(e.pointerId); } catch { /* no-op */ } engage(); });
   pad.addEventListener("pointerup", disengage);
@@ -609,23 +572,16 @@ export function monoMergeModule(ctx, bodyEl, state) {
   pad.addEventListener("keyup", (e) => { if (e.key === " " || e.key === "Enter") { e.preventDefault(); disengage(); } });
   pad.addEventListener("blur", () => { if (engaged) disengage(); });
 
-  bodyEl.append(
-    el("div", { class: "ws-row", style: "flex-wrap:wrap" },
-      el("label", { class: "ws-ctl", text: "from " }, fromSel),
-      el("label", { class: "ws-ctl", text: "to " }, toSel)),
-    el("div", { class: "ws-row", style: "flex-wrap:wrap" }, ...priorityBtns),
-    pad,
-    status);
+  bodyEl.append(row(from.el, to.el), priority.el, pad, status);
 
   const off = ctx.bus.subscribe((m) => {
     if (m.type !== "note" || !m.body || !Array.isArray(m.body.notes)) return;
     if (m.from === FROM) return; // never re-process our own output — loop guard
-    const want = fromSel.value;
-    if (want !== "*" && m.from !== want) return;
+    if (from.value !== "*" && m.from !== from.value) return;
 
     if (m.body.durationMs != null || !engaged) {
       // one-shot notes, or simply disengaged: pass through unchanged.
-      ctx.bus.publish(makeNote(FROM, { ...m.body }, { to: toSel.value }));
+      ctx.bus.publish(makeNote(FROM, { ...m.body }, { to: to.value }));
       return;
     }
 
@@ -639,10 +595,14 @@ export function monoMergeModule(ctx, bodyEl, state) {
 }
 
 export function monitorModule(ctx, bodyEl) {
-  const log = el("div", { class: "ws-log", role: "log", "aria-live": "polite" });
-  bodyEl.append(log);
+  // A list to read, not a live region: a groove puts a dozen messages a second here.
+  const log = el("ol", { class: "ws-log", tabindex: "0", "aria-label": "Messages, newest first" });
+  const none = el("p", { class: "es-empty", text: "Every message between the modules shows here." });
+  bodyEl.append(none, log);
+  log.hidden = true;
   return ctx.bus.subscribe((m) => {
-    const line = el("div", { class: "ws-logline", text: `${new Date().toLocaleTimeString()}  ${summarize(m)}` });
+    none.hidden = true; log.hidden = false;
+    const line = el("li", { class: "ws-logline", text: `${new Date().toLocaleTimeString()}  ${summarize(m)}` });
     log.prepend(line);
     while (log.childElementCount > 60) log.lastElementChild.remove();
   });
@@ -682,8 +642,14 @@ function comboFromKeyEvent(e) {
 const isTyping = (t) => !!t && (/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)
   || t.isContentEditable === true
   || t.getAttribute?.("role") === "textbox");
-const actionLabel = (a) => a.command ? `${a.app}.${a.command}${a.args ? `(${Object.entries(a.args).map(([k, v]) => `${k}=${v}`).join(",")})` : ""}` : `${a.app}.${a.param}=${a.value}`;
+const actionLabel = (a) => {
+  const m = MANIFESTS[a.app], name = pieceName(a.app);
+  if (!a.command) { const p = m?.params.find((x) => x.id === a.param); return `${name}: ${p?.label ?? a.param} to ${p ? formatValue(p, a.value) : a.value}`; }
+  const words = Object.entries(a.args ?? {}).map(([k, v]) => `${k} ${v}`).join(", ");
+  return `${name}: ${m?.commands.find((c) => c.name === a.command)?.label ?? a.command}${words ? `, ${words}` : ""}`;
+};
 
+let bindingsCount = 0;
 function bindingsModule(ctx, bodyEl, state) {
   let map = state.map ?? DEFAULT_BINDINGS;
   const manifests = Object.values(MANIFESTS);
@@ -699,13 +665,13 @@ function bindingsModule(ctx, bodyEl, state) {
   };
   if (typeof window !== "undefined") window.addEventListener("enkerli-midi", onMidi);
 
-  const list = el("div", { class: "ws-controls" });
+  const list = el("ul", { class: "es-list" });
   const captured = { combo: "" };
   // A label NAMES; a description EXPLAINS. The hint went into the aria-label
   // briefly and made the announcement a sentence — and broke a test that looked
   // the field up by its name, which is a fair thing for a test to do.
-  const keyHint = el("div", { class: "ws-readout", id: "ws-keyhint", style: "text-align:left",
-    text: "Tab moves on · Escape clears" });
+  const hintId = `ws-keyhint-${++bindingsCount}`;
+  const keyHint = el("p", { class: "es-note", id: hintId, text: "Tab moves on. Escape clears." });
   // The defaults are EXAMPLES, and saying so matters more than it looks. They
   // act on Serpe, which is only listening if a Serpe tab is open, and `[` / `]`
   // need AltGr on many layouts — which makes the combo `alt+[`, so the bare
@@ -716,13 +682,11 @@ function bindingsModule(ctx, bodyEl, state) {
   // The bare-letter line is the a11y half: a screen reader in browse mode
   // intercepts single letters before the page sees them, so such a binding
   // simply never fires for that user. A modifier is the thing to reach for.
-  const notes = el("div", { class: "ws-readout", style: "text-align:left" },
-    el("div", { text: "The three defaults are examples — they act on Serpe, so they do nothing unless a Serpe tab is open." }),
-    el("div", { text: "Prefer a modifier: a bare letter never reaches a screen-reader user in browse mode, and a key needing AltGr (like [ or ]) arrives as alt+[ and will not match." }));
-  const keyInput = el("input", { class: "ws-text", type: "text", readonly: "",
-    placeholder: "press a key…", "aria-label": "Trigger key",
-    "aria-describedby": "ws-keyhint",
-    title: "Press the key you want to bind. Tab moves on; Escape clears." });
+  const notes = el("p", { class: "es-note",
+    text: "The first three are examples for Serpe, and do nothing unless Serpe is open in another tab. Prefer a key with Ctrl or Alt: a screen reader keeps bare letters for itself, and a key that needs AltGr (like [ or ] on many keyboards) arrives as alt+[." });
+  const keyInput = text("Trigger key", "", { mono: true, placeholder: "press a key", hint: "Press the key you want to bind. Tab moves on; Escape clears." });
+  keyInput.readOnly = true;
+  keyInput.setAttribute("aria-describedby", hintId);
   keyInput.addEventListener("keydown", (e) => {
     // Tab and Escape are NOT capturable, and that is the whole point.
     //
@@ -740,48 +704,47 @@ function bindingsModule(ctx, bodyEl, state) {
     captured.combo = comboFromKeyEvent(e);
     keyInput.value = captured.combo;
   });
-  const appSel = el("select", { class: "ws-select", "aria-label": "Target app", onchange: () => fillActions() },
-    ...Object.keys(MANIFESTS).map((a) => el("option", { value: a, text: a })));
-  const actSel = el("select", { class: "ws-select", "aria-label": "Action" });
+  const names = Object.keys(MANIFESTS);
+  const piece = strip("Piece", pieces(names), names[0], fillActions);
+  const action = menu("Does", [], null);
   function fillActions() {
-    const m = MANIFESTS[appSel.value];
-    actSel.replaceChildren(
-      ...m.commands.map((c) => el("option", { value: `cmd:${c.name}`, text: `⚡ ${c.label}` })),
-      ...m.params.map((p) => el("option", { value: `param:${p.id}`, text: `▸ ${p.label}` })));
+    const m = MANIFESTS[piece.value];
+    action.fill([...m.commands.map((c) => [`cmd:${c.name}`, c.label]), ...m.params.map((p) => [`param:${p.id}`, `${p.label} to its default`])]);
   }
   fillActions();
-  const addBtn = el("button", { class: "ws-btn", text: "+ add", onclick: () => {
-    if (!captured.combo || !actSel.value) return;
-    const [kind, id] = actSel.value.split(":");
-    let action;
+  const say = (words) => ctx.say?.(words);
+  const addBtn = button("Add", () => {
+    if (!captured.combo) { say("Press a key for the trigger first."); keyInput.focus(); return; }
+    if (!action.value) return;
+    const app = piece.value, [kind, id] = action.value.split(":");
+    let does;
     if (kind === "cmd") {
-      const cmd = MANIFESTS[appSel.value].commands.find((c) => c.name === id);
+      const cmd = MANIFESTS[app].commands.find((c) => c.name === id);
       const args = (cmd.args ?? []).reduce((o, a) => (o[a.id] = a.default, o), {});
-      action = { app: appSel.value, command: id, ...(Object.keys(args).length ? { args } : {}) };
-    } else {
-      const p = MANIFESTS[appSel.value].params.find((x) => x.id === id);
-      action = { app: appSel.value, param: id, value: p.default };
-    }
-    map = addBinding(map, { trigger: { kind: "key", combo: captured.combo }, action });
+      does = { app, command: id, ...(Object.keys(args).length ? { args } : {}) };
+    } else does = { app, param: id, value: MANIFESTS[app].params.find((x) => x.id === id).default };
+    map = addBinding(map, { trigger: { kind: "key", combo: captured.combo }, action: does });
+    say(`${captured.combo} now does ${actionLabel(does)}.`);
     captured.combo = ""; keyInput.value = "";
     persist();
-  } });
+  }, { kind: "es-primary" });
 
-  const clearBtn = el("button", { class: "ws-btn ghost", text: "clear all",
-    title: "Remove every binding, including the examples",
-    onclick: () => { map = { ...map, bindings: [] }; persist(); } });
-  bodyEl.append(list,
-    el("div", { class: "ws-row", style: "flex-wrap:wrap" }, keyInput, appSel, actSel, addBtn, clearBtn),
-    keyHint, notes);
+  const change = (next, words) => {
+    const before = map;
+    map = next; persist();
+    ctx.undo?.(words, () => { map = before; persist(); });
+  };
+  const clearBtn = button("Remove all", () => change({ ...map, bindings: [] }, "Every key binding removed."), { kind: "es-quiet", title: "The examples too" });
+  bodyEl.append(list, el("div", { class: "ws-entry" }, keyInput, addBtn), keyHint, row(piece.el, action.el, clearBtn), notes);
 
   function persist() { state.map = map; engine.setMap(map); ctx.save(); render(); }
   function render() {
-    list.replaceChildren(...map.bindings.map((b, i) => el("div", { class: "ws-param" },
-      el("span", { class: "ws-readout", style: "text-align:left", text: b.trigger.combo }),
-      el("span", { class: "ws-param-name", style: "overflow:visible", text: actionLabel(b.action) }),
-      el("button", { class: "ws-x", text: "✕", title: "Remove binding", "aria-label": `Remove ${b.trigger.combo}`,
-        onclick: () => { map = removeBinding(map, i); persist(); } }))));
-    if (!map.bindings.length) list.append(el("div", { class: "ws-readout", text: "no bindings — add one below" }));
+    list.replaceChildren(...map.bindings.map((b, i) => el("li", { class: "es-list-row ws-binding" },
+      el("kbd", { class: "es-num", text: b.trigger.combo }),
+      el("span", { class: "ws-grow", text: actionLabel(b.action) }),
+      button("Remove", () => change(removeBinding(map, i), `${b.trigger.combo} removed.`), { kind: "es-quiet es-small", label: `Remove ${b.trigger.combo}` }))));
+    if (!map.bindings.length) list.append(el("li", { class: "es-empty", text: "No bindings yet." }));
+    clearBtn.disabled = !map.bindings.length;
   }
   render();
 
@@ -846,15 +809,14 @@ function bridgeModule(ctx, bodyEl, state) {
   // exactly the kind of cross-scheme WebView behavior TESTING.md says never
   // to assume — and the plugin already IS a bridge (bus notes → host MIDI).
   if (juceAvailable()) {
-    bodyEl.append(el("div", { class: "ws-readout",
-      text: "browser-only — in the plugin, the host is the bridge: bus notes go out as MIDI, host MIDI feeds the bindings" }));
+    bodyEl.append(el("p", { class: "es-note ws-readout",
+      text: "Only in the browser. In the plugin the host is the bridge: notes on the bus go out as MIDI, and the host’s MIDI reaches the key bindings." }));
     return () => {};
   }
-  const urlInput = el("input", { class: "ws-text", type: "text",
-    value: state.url ?? "http://localhost:8765", "aria-label": "Bridge URL", spellcheck: "false" });
-  const status = el("span", { class: "ws-readout", text: "not connected" });
-  const info = el("div", { class: "ws-readout",
-    text: "msuite accompany --play | msuite bridge  ·  full duplex: this tab's own actions POST back" });
+  const urlInput = text("Bridge address", state.url ?? "http://localhost:8765", { mono: true });
+  const status = readout(ctx, "Not connected.");
+  const info = el("p", { class: "es-note" }, "Joins this page to the command line, both ways. In a terminal: ",
+    el("code", { class: "es-num", text: "msuite accompany --play | msuite bridge" }));
   let source = null;
   let offForward = null;
   let inCount = 0, outCount = 0;
@@ -866,44 +828,43 @@ function bridgeModule(ctx, bodyEl, state) {
     recentlyIn.set(id, now);
     for (const [k, t] of recentlyIn) if (now - t > 5000) recentlyIn.delete(k);
   }
-  const paint = (label) => { status.textContent = `${label} · in ${inCount} · out ${outCount}`; };
+  const paint = (label) => { status.textContent = `${label}: ${inCount} in, ${outCount} out.`; };
 
   function disconnect() {
     source?.close();
     source = null;
     offForward?.();
     offForward = null;
-    btn.textContent = "connect";
-    status.textContent = "not connected";
+    btn.textContent = "Connect";
+    status.textContent = "Not connected.";
   }
   function connect() {
-    if (typeof EventSource === "undefined") { status.textContent = "no EventSource in this browser"; return; }
+    if (typeof EventSource === "undefined") { status.tell("This browser can’t connect (no EventSource)."); return; }
     disconnect();
     state.url = urlInput.value; ctx.save();
     inCount = 0; outCount = 0;
     const base = urlInput.value.replace(/\/$/, "");
     source = new EventSource(`${base}/events`);
-    btn.textContent = "disconnect";
-    status.textContent = "connecting…";
-    source.onopen = () => paint("connected");
-    source.onerror = () => { status.textContent = "retrying… (is the bridge running?)"; };
+    btn.textContent = "Disconnect";
+    status.tell("Connecting.");
+    source.onopen = () => { paint("Connected"); ctx.say?.("The bridge is connected."); };
+    source.onerror = () => { status.textContent = "Trying again. Is the bridge running?"; };
     source.onmessage = (e) => {
       let msg;
       try { msg = JSON.parse(e.data); } catch { return; }
       remember(msg.id);
-      if (republishBridgeText(ctx.bus, e.data)) { inCount++; paint("connected"); }
+      if (republishBridgeText(ctx.bus, e.data)) { inCount++; paint("Connected"); }
     };
     offForward = ctx.bus.subscribe((msg, meta) => {
       if (typeof fetch !== "function" || !shouldForwardToBridge(msg, meta, recentlyIn)) return;
       fetch(`${base}/send`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(msg) })
-        .then(() => { outCount++; paint("connected"); })
+        .then(() => { outCount++; paint("Connected"); })
         .catch(() => {});
     });
   }
-  const btn = el("button", { class: "ws-btn", text: "connect",
-    onclick: () => (source ? disconnect() : connect()) });
+  const btn = button("Connect", () => { if (source) { disconnect(); ctx.say?.("The bridge is disconnected."); } else connect(); }, { kind: "es-primary" });
 
-  bodyEl.append(el("div", { class: "ws-row" }, urlInput, btn), status, info);
+  bodyEl.append(el("div", { class: "ws-entry" }, urlInput, btn), status, info);
   return () => disconnect();
 }
 
@@ -936,19 +897,22 @@ export const GROOVE_STYLES = {
  * knob changes, a new progression off the bus, and per-pass morphing all
  * take effect at the end of the current loop — no stop/regenerate. A pass
  * whose regeneration throws keeps the previous phrase sounding (mid-edit
- * errors never silence a groove — the Serpe rule, applied here).
+ * errors never silence a groove — the Serpe rule, applied here). hold and
+ * resume keep the place, mid-bar (timeline.js).
  */
-export function createGroovePlayer({ bus, now = () => Date.now(), schedule = (fn, ms) => setTimeout(fn, ms), clear = clearTimeout }) {
-  let timers = [];
+export function createGroovePlayer({ bus, now, schedule, clear }) {
+  const time = createTimeline({ now, schedule, clear });
   let running = false;
-  const stop = () => { running = false; timers.forEach(clear); timers = []; };
+  const stop = () => { running = false; time.clear(); };
   // `extra` is read FRESH per note, like every other knob: it is a function so
   // turning timbre mid-loop lands on the next note rather than the next start.
-  function start(phraseOrFn, { bpm = 100, loop = false, to = "vane", onPass, extra } = {}) {
+  function start(phraseOrFn, { bpm = 100, loop = false, to = "vane", onPass, onEnd, extra } = {}) {
     stop();
     running = true;
     const build = typeof phraseOrFn === "function" ? phraseOrFn : () => phraseOrFn;
-    const t0 = now();
+    // Read at every pass boundary, so that the tempo and Loop land with the other settings.
+    const tempo = typeof bpm === "function" ? bpm : () => bpm;
+    const again = typeof loop === "function" ? loop : () => loop;
     let lastTake = null;
     const schedulePass = (pass, startAt) => {
       let take;
@@ -958,18 +922,17 @@ export function createGroovePlayer({ bus, now = () => Date.now(), schedule = (fn
         // inflections, each note ships its own articulation envelope.
         take = built && built.phrase ? built : { phrase: built };
       } catch (e) { take = lastTake; if (onPass) onPass(pass, null, e); }
-      if (!take || !take.phrase) { running = false; return; }
+      if (!take || !take.phrase) { running = false; onEnd?.(); return; }
       lastTake = take;
       const phrase = take.phrase;
       const infByIndex = new Map((take.inflections || []).map((n) => [n.index, n]));
-      const msPerTick = 60000 / (bpm * phrase.ticksPerBeat);
+      const msPerTick = 60000 / (tempo() * phrase.ticksPerBeat);
       const periodMs = phrase.lengthTicks * msPerTick;
       if (onPass) onPass(pass, phrase, null);
       phrase.events.forEach((e, i) => {
         if (e.note === undefined) return;
-        const at = startAt + e.onset * msPerTick;
         const inf = infByIndex.get(i);
-        timers.push(schedule(() => {
+        time.at(startAt + e.onset * msPerTick, () => {
           if (!running) return;
           bus.publish(makeNote("external", {
             notes: [e.note], velocity: e.velocity,
@@ -977,19 +940,22 @@ export function createGroovePlayer({ bus, now = () => Date.now(), schedule = (fn
             ...(inf && { articulation: inf.articulation, env: inf.envelope, attack: inf.attack, glideMs: inf.glideMs ?? 0 }),
             ...(extra ? extra() : null),
           }, { to }));
-        }, Math.max(0, at - now())));
+        });
       });
-      if (loop) timers.push(schedule(() => { if (running) { timers = timers.filter(Boolean); schedulePass(pass + 1, startAt + periodMs); } }, Math.max(0, startAt + periodMs - now())));
+      if (again() || onEnd) time.at(startAt + periodMs, () => {
+        if (!running) return;
+        if (again()) schedulePass(pass + 1, startAt + periodMs); else { running = false; onEnd?.(); }
+      });
     };
-    schedulePass(0, t0);
+    schedulePass(0, time.now());
   }
-  return { start, stop, isRunning: () => running };
+  return { start, stop, hold: () => time.hold(), resume: () => time.resume(), isRunning: () => running && !time.held };
 }
 
 function gloriarpModule(ctx, bodyEl, state) {
   const S = (k, d) => state[k] ?? d;
-  const player = createGroovePlayer({ bus: ctx.bus });
-  const status = el("div", { class: "ws-readout", text: "set a progression, press ▶" });
+  const groovePlayer = createGroovePlayer({ bus: ctx.bus });
+  const status = readout(ctx, "Type a progression and press Play.");
 
   // Imported sources (phrase.json OR model.json — msuite style learn output,
   // a MIDIcurator export, anything honoring the contracts): session-local,
@@ -998,13 +964,16 @@ function gloriarpModule(ctx, bodyEl, state) {
   // --source` dispatch); a PHRASE is used exactly like a bundled style.
   const imported = new Map(); // name → { kind: "phrase"|"model", value }
 
-  const progression = el("input", { class: "ws-text", type: "text", value: S("progression", "Dm7 | G7 | Cmaj7 | A7"), "aria-label": "Progression (bar notation)", spellcheck: "false" });
-  const style = el("select", { class: "ws-select", "aria-label": "Style" },
-    ...Object.keys(GROOVE_STYLES).map((s) => el("option", { value: s, text: s, ...(s === S("style", "walking-bass") ? { selected: "" } : {}) })));
-  const addStyleOption = (name, select = true) => {
-    style.append(el("option", { value: name, text: name, ...(select ? { selected: "" } : {}) }));
-    if (select) style.value = name;
-  };
+  const progression = text("Progression, a bar between each |", S("progression", "Dm7 | G7 | Cmaj7 | A7"), { mono: true });
+  const style = strip("Style", Object.keys(GROOVE_STYLES).map((s) => [s, s.replace(/-/g, " ")]), GROOVE_STYLES[S("style", "")] ? state.style : "walking-bass");
+  // Styles from files join the four that come with the module; from the sixth on, a menu shows them all.
+  let styles = style;
+  const styleHost = el("div", {}, style.el);
+  function addStyle(name) {
+    const known = [...Object.keys(GROOVE_STYLES), ...imported.keys()].map((s) => [s, GROOVE_STYLES[s] ? s.replace(/-/g, " ") : s]);
+    styles = known.length > 5 ? menu("Style", known, name) : strip("Style", known, name);
+    styleHost.replaceChildren(styles.el);
+  }
   function importJsonText(text, filename) {
     const name = filename.replace(/\.json$/i, "");
     try {
@@ -1013,16 +982,15 @@ function gloriarpModule(ctx, bodyEl, state) {
       if (looksLikeModel(parsed)) {
         const model = parseModel(text);
         imported.set(name, { kind: "model", value: model });
-        status.textContent = `imported "${name}" — a style MODEL (${model.takes} takes against ${model.frame.symbol}); every pass samples a fresh take`;
+        status.tell(`Opened “${name}”, a style learned from ${model.takes} takes over ${model.frame.symbol}: a fresh take each time round.`);
       } else {
         const phrase = parsePhrase(text);
         imported.set(name, { kind: "phrase", value: phrase });
-        status.textContent = `imported "${name}" — a source phrase (${phrase.events.length} events, ${phrase.role})`;
+        status.tell(`Opened “${name}”, a phrase of ${phrase.events.length} notes (${phrase.role}).`);
       }
-      const exists = [...style.options].some((o) => o.value === name);
-      if (!exists) addStyleOption(name); else style.value = name;
+      addStyle(name);
     } catch (err) {
-      status.textContent = `✗ import "${filename}": ${(err && err.message) || err}`;
+      status.tell(`“${filename}” can’t be opened: ${(err && err.message) || err}`);
     }
   }
   // Plugin: <input type="file"> doesn't work under WKWebView (enkerli-juce
@@ -1035,7 +1003,7 @@ function gloriarpModule(ctx, bodyEl, state) {
     if (!name || !b64 || !/\.json$/i.test(name)) return;
     importJsonText(new TextDecoder().decode(b64ToBytes(b64)), name);
   });
-  const fileInput = el("input", { type: "file", accept: ".json,application/json", style: "display:none", onchange: (e) => {
+  const fileInput = el("input", { type: "file", accept: ".json,application/json", hidden: "", "aria-label": "Style file", onchange: (e) => {
     const file = e.target.files && e.target.files[0];
     if (!file) return;
     const reader = new FileReader();
@@ -1043,93 +1011,94 @@ function gloriarpModule(ctx, bodyEl, state) {
     reader.readAsText(file);
     fileInput.value = ""; // allow re-importing the same filename later
   } });
-  const importBtn = el("button", { class: "ws-btn ghost", text: "⬆ import .json", title: "Import a phrase.json or style-model.json (msuite style learn, MIDIcurator export…)",
-    onclick: () => { if (!openFileNative("*.json")) fileInput.click(); } });
-  const rhythm = el("input", { class: "ws-text", type: "text", value: S("rhythm", ""), placeholder: "rhythm UPI (E(3,8)…)", "aria-label": "Rhythm UPI", spellcheck: "false" });
-  const seed = el("input", { class: "ws-text ws-num", type: "number", value: S("seed", 42), "aria-label": "Seed" });
-  const bpm = el("input", { class: "ws-text ws-num", type: "number", min: 30, max: 300, value: S("bpm", 100), "aria-label": "BPM" });
-  const gate = el("select", { class: "ws-select", "aria-label": "Gate" },
-    ...["legato", "tenuto", "staccato", "mixed"].map((g) => el("option", { value: g, text: g, ...(g === S("gate", "legato") ? { selected: "" } : {}) })));
-  const knob = (key, label, dflt) => {
-    const input = el("input", { class: "ws-text ws-num", type: "number", min: 0, max: 1, step: 0.1, value: S(key, dflt), "aria-label": label });
-    return { input, row: el("label", { class: "ws-ctl", text: label + " " }, input) };
-  };
-  const dynamics = knob("dynamics", "dynamics", 0.6);
-  const rests = knob("rests", "rests", 0);
-  const anticipation = knob("anticipation", "push", 0);
-  const variety = knob("variety", "variety", 0);
-  const pocket = knob("pocket", "pocket", 0);
-  const morph = knob("morph", "morph", 0);
-  const inflect = knob("inflect", "inflect", 0);
+  const importBtn = button("Open a style…", () => { if (!openFileNative("*.json")) fileInput.click(); },
+    { title: "A phrase.json or style-model.json file, from msuite style learn or MIDIcurator" });
+  const rhythm = text("Rhythm, in UPI notation", S("rhythm", ""), { mono: true, placeholder: "the style’s own, or E(3,8)" });
+  const seed = number("Take", S("seed", 42), { min: 0, max: 9999 });
+  const bpm = number("Tempo", S("bpm", 100), { min: 30, max: 300, format: (v) => `${Math.round(v)} BPM` });
+  const gate = strip("Note lengths", ["legato", "tenuto", "staccato", "mixed"], S("gate", "legato"));
+  const dynamics = share("Dynamics", S("dynamics", 0.6), { ends: ["even", "wide"] });
+  const rests = share("Rests", S("rests", 0), { ends: ["none", "many"] });
+  const anticipation = share("Push", S("anticipation", 0), { ends: ["on the beat", "ahead of it"] });
+  const variety = share("Variety", S("variety", 0));
+  const pocket = share("Pocket", S("pocket", 0), { ends: ["on the grid", "loose"] });
+  const morph = share("Change each time", S("morph", 0), { ends: ["the same", "all new"] });
+  const inflect = share("Articulation", S("inflect", 0));
   // Timbre: how far the ARTICULATION colours Vane's tone, on top of tonguing.
   // 0 by default, so Vane sounds exactly as it did until this is turned up.
   // It rides on the note (like attack/glide/env), so it only reaches an
   // instrument that knows what to do with it.
-  const timbre = knob("timbre", "timbre", 0);
-  const loopBox = el("input", { type: "checkbox", ...(S("loop", true) ? { checked: "" } : {}), "aria-label": "Loop" });
+  const timbre = share("Tone follows articulation", S("timbre", 0));
+  const loop = onOff("Loop", S("loop", true));
 
   function build(pass = 0) {
     // Read every control LIVE: this runs at each pass boundary, so a knob
     // turned (or a progression received off the bus) lands on the next loop.
     const opts = {
       progression: progression.value,
-      seed: Number(seed.value) || 42,
-      bpm: Number(bpm.value) || 100,
+      seed: seed.value,
+      bpm: bpm.value,
       gate: gate.value,
-      dynamics: Number(dynamics.input.value) || 0,
-      rests: Number(rests.input.value) || 0,
-      anticipation: Number(anticipation.input.value) || 0,
-      variety: Number(variety.input.value) || 0,
-      pocket: Number(pocket.input.value) || 0,
-      morph: Number(morph.input.value) || 0,
-      inflect: Number(inflect.input.value) || 0,
+      dynamics: dynamics.value,
+      rests: rests.value,
+      anticipation: anticipation.value,
+      variety: variety.value,
+      pocket: pocket.value,
+      morph: morph.value,
+      inflect: inflect.value,
       pass,
       ...(rhythm.value.trim() && { rhythm: rhythm.value.trim() }),
     };
-    Object.assign(state, opts, { style: style.value, loop: loopBox.checked });
+    Object.assign(state, opts, { style: styles.value, loop: loop.value, timbre: timbre.value });
     ctx.save();
-    const im = imported.get(style.value);
-    const source = !im ? GROOVE_STYLES[style.value]
+    const im = imported.get(styles.value);
+    const source = !im ? GROOVE_STYLES[styles.value]
       : im.kind === "model" ? samplePhrase(im.value, { seed: opts.seed, pass })
       : im.value;
-    if (!source) throw new Error(`unknown style "${style.value}"`);
+    if (!source) throw new Error(`unknown style “${styles.value}”`);
     return groove(source, opts);
   }
-  // Where the loop currently is. The player counts its own passes from 0, so
-  // starting elsewhere is an OFFSET rather than a change to the player: it
-  // asks for pass i, it gets `passNo + i`. Persisted, so closing the panel
+  // The time round being heard, from 0. The player counts from where it was
+  // started, so starting elsewhere is an OFFSET rather than a change to it: it
+  // asks for pass i, it gets `from + i`. Persisted, so closing the panel
   // mid-drift and coming back does not silently rewind the groove.
   let passNo = Number(S("passNo", 0)) || 0;
+  const keepPass = (p) => { passNo = Math.max(0, p); state.passNo = passNo; ctx.save(); };
 
-  function playFrom(p) {
-    passNo = Math.max(0, p);
-    Object.assign(state, { passNo });
-    ctx.save();
-    player.stop();
+  function startFrom(p) {
+    const from = Math.max(0, p);
+    keepPass(from);
+    groovePlayer.stop();
     try {
-      build(passNo); // validate now so an immediate error is immediate
-      player.start((i) => build(passNo + i), {
-        bpm: Number(bpm.value) || 100, loop: loopBox.checked,
-        extra: () => {
-          const t = Number(timbre.input.value) || 0;
-          return t > 0 ? { timbre: t } : null;
-        },
+      build(from); // validate now so an immediate error is immediate
+      groovePlayer.start((i) => build(from + i), {
+        bpm: () => bpm.value, loop: () => loop.value,
+        extra: () => (timbre.value > 0 ? { timbre: timbre.value } : null),
+        onEnd: () => { transport.ended(); status.textContent = `Played once: time round ${passNo + 1}.`; },
         onPass: (i, phrase, err) => {
-          const n = passNo + i;
-          if (err) { status.textContent = `✗ pass ${n + 1}: ${err.message || err} — keeping last good take`; return; }
+          const n = from + i;
+          if (err) { status.textContent = `Time round ${n + 1} can’t be made (${err.message || err}), so the last one plays again.`; return; }
+          if (n !== passNo) keepPass(n);
           /* Timbre rides on the ARTICULATION, and articulations only ship on
              inflected notes — so timbre with inflect at 0 is a knob doing
              nothing. Same trap as morph with nothing to re-roll: say so. */
-          const timbreInert = Number(timbre.input.value) > 0 && !Number(inflect.input.value);
-          status.textContent = `▶ pass ${n + 1} · seed ${seed.value} · ${phrase.events.length} notes · ${progression.value}`
-            + (Number(morph.input.value) > 0 ? " · morphing" : "") + (loopBox.checked ? " · looping (tweaks land next pass)" : "")
-            + (timbreInert ? " · timbre needs inflect > 0" : "");
+          const inert = timbre.value > 0 && !inflect.value;
+          status.textContent = `Time round ${n + 1} of take ${seed.value}: ${phrase.events.length} notes over ${progression.value}.`
+            + (loop.value ? " What you change lands the next time round." : "")
+            + (inert ? " Tone follows articulation needs Articulation above 0." : "");
         },
       });
-    } catch (e) { status.textContent = "✗ " + (e && e.message || e); }
+      return true;
+    } catch (e) { status.tell(`This can’t be played: ${e && e.message || e}`); return false; }
   }
-  function play() { playFrom(passNo); }
-  function stop() { player.stop(); status.textContent = `stopped at pass ${passNo + 1}`; }
+  const jump = (p) => { if (startFrom(p)) { ctx.players?.used(transport); transport.going(); } else transport.ended(); };
+  const transport = player(ctx, {
+    label: "GloriArp",
+    start: () => startFrom(passNo),
+    hold: () => { groovePlayer.hold(); status.textContent = `Paused in time round ${passNo + 1}.`; },
+    resume: () => { groovePlayer.resume(); status.textContent = `Time round ${passNo + 1} of take ${seed.value}.`; },
+    back: () => { groovePlayer.stop(); keepPass(0); status.textContent = "Back to the first time round."; },
+  });
 
   // ProgGenie (or anything) → this module: a `progression` message on the bus
   // carries the canonical Progression; adopt it as the bar-notation text. If
@@ -1141,24 +1110,22 @@ function gloriarpModule(ctx, bodyEl, state) {
       if (!text.trim()) return;
       progression.value = text;
       state.progression = text; ctx.save();
-      status.textContent = player.isRunning()
-        ? `♪ progression from ${msg.from} — lands at the next pass`
-        : `♪ progression from ${msg.from} — press ▶`;
+      status.textContent = `A progression from ${pieceName(msg.from)}. ` + (transport.playing ? "It lands the next time round." : "Press Play to hear it.");
     } catch { /* not a formattable progression — leave the field alone */ }
   });
   function download() {
     try {
-      // The pass you are HEARING, not pass 0 — now that ↻ pass moves the loop,
-      // exporting the first take instead would quietly hand back a different
-      // groove from the one that made you reach for the button.
+      // The pass you are HEARING, not pass 0: exporting the first take instead
+      // would quietly hand back a different groove from the one that made you
+      // reach for the button.
       const r = build(passNo);
-      const safeStyle = style.value.replace(/[^A-Za-z0-9_-]+/g, "-");
+      const safeStyle = styles.value.replace(/[^A-Za-z0-9_-]+/g, "-");
       const name = `gloriarp-${safeStyle}-s${seed.value}${passNo ? `p${passNo}` : ""}.mid`;
       // Plugin: a blob: anchor kills the page under the juce:// scheme
       // (TESTING.md) — the bytes go over the bridge to a native save
       // (FileChooser on desktop, share sheet on iPadOS) instead.
       if (saveFileNative(name, r.smf)) {
-        status.textContent = `⬇ ${name} — native save (share sheet on iPad)`;
+        status.tell(`Saving ${name}.`);
         return;
       }
       const blob = new Blob([r.smf], { type: "audio/midi" });
@@ -1167,57 +1134,38 @@ function gloriarpModule(ctx, bodyEl, state) {
       a.download = name;
       a.click();
       URL.revokeObjectURL(a.href);
-      status.textContent = `⬇ ${a.download} — drop it in a DAW / plugin`;
-    } catch (e) { status.textContent = "✗ " + (e && e.message || e); }
+      status.tell(`Downloaded ${a.download}, for a DAW or another piece.`);
+    } catch (e) { status.tell(`This can’t be saved: ${e && e.message || e}`); }
   }
 
-  bodyEl.append(
-    el("div", { class: "ws-row" }, progression),
-    el("div", { class: "ws-row", style: "flex-wrap:wrap" }, style, rhythm, importBtn, fileInput),
-    el("div", { class: "ws-row", style: "flex-wrap:wrap" },
-      el("label", { class: "ws-ctl", text: "seed " }, seed),
-      el("label", { class: "ws-ctl", text: "bpm " }, bpm),
-      el("label", { class: "ws-ctl", text: "gate " }, gate),
-      dynamics.row, rests.row, anticipation.row),
-    el("div", { class: "ws-row", style: "flex-wrap:wrap" },
-      variety.row, pocket.row, morph.row, inflect.row, timbre.row),
-    el("div", { class: "ws-row", style: "flex-wrap:wrap" },
-      el("button", { class: "ws-btn", text: "▶ play", onclick: play }),
-      el("button", { class: "ws-btn", text: "■ stop", onclick: stop }),
-      el("label", { class: "ws-ctl" }, loopBox, " loop"),
-      // The same three questions Drum Style answers, asked of a groove that
-      // LOOPS rather than fires once — so they jump the loop instead of
-      // re-sending. Pass is "come round again"; seed is "a different take of
-      // the same style", back at the start; morph steps the DIAL, and since
-      // morph is how much re-rolls BETWEEN passes it only shows once the loop
-      // moves on, which is why it lands next pass rather than restarting.
-      el("button", { class: "ws-btn ghost", text: "↻ pass",
-        title: "Jump to the next pass — with morph above 0 the groove drifts",
-        onclick: () => playFrom(passNo + 1) }),
-      el("button", { class: "ws-btn ghost", text: "↻ seed",
-        title: "A different take of the same style, back at pass 1",
-        onclick: () => { seed.value = String((Number(seed.value) || 0) + 1); playFrom(0); } }),
-      el("button", { class: "ws-btn ghost", text: "↻ morph",
-        title: "More drift per pass — steps 0 → 0.25 → 0.5 → 0.75 → 1 → 0; lands on the next pass",
-        onclick: () => {
-          const next = (Number(morph.input.value) || 0) + 0.25;
-          morph.input.value = String(next > 1 ? 0 : next);
-          Object.assign(state, { morph: Number(morph.input.value) }); ctx.save();
-          /* Morph re-rolls the expression stage, and that stage only runs when
-             something is there to vary. With variety, pocket and rests all at
-             0 — the defaults — morph has nothing to act on and every pass comes
-             out identical, which reads as a dead button rather than a groove
-             that was never going to move. Say so instead. */
-          const inert = !Number(variety.input.value) && !Number(pocket.input.value) && !Number(rests.input.value);
-          status.textContent = inert
-            ? `morph ${morph.input.value} — but nothing to re-roll yet: raise variety, pocket or rests`
-            : player.isRunning()
-              ? `morph ${morph.input.value} — lands at the next pass`
-              : `morph ${morph.input.value} — press ▶ or ↻ pass to hear it`;
-        } }),
-      el("button", { class: "ws-btn", text: "⬇ .mid", title: "Download the identical take the CLI would write — for a DAW or plugin", onclick: download })),
-    status);
-  return () => { player.stop(); offProg && offProg(); offFileOpened(); };
+  // The same three questions Drum Style answers, asked of a groove that LOOPS
+  // rather than fires once — so they jump the loop instead of re-sending. Morph
+  // is how much re-rolls BETWEEN passes, so it only shows once the loop moves
+  // on, which is why it lands next pass rather than restarting.
+  const moreChange = button("More change", () => {
+    const next = morph.value + 0.25;
+    morph.value = next > 1 ? 0 : next;
+    state.morph = morph.value; ctx.save();
+    /* Morph re-rolls the expression stage, and that stage only runs when
+       something is there to vary. With variety, pocket and rests all at 0 — the
+       defaults — morph has nothing to act on and every pass comes out
+       identical, which reads as a dead button rather than a groove that was
+       never going to move. Say so instead. */
+    const now = `Change each time: ${Math.round(morph.value * 100)}%.`;
+    status.tell(!variety.value && !pocket.value && !rests.value ? `${now} Nothing to change yet: raise Variety, Pocket or Rests.`
+      : transport.playing ? `${now} It lands the next time round.` : now);
+  }, { title: "A quarter more change each time round, then back to none" });
+
+  const how = el("div", {});
+  const section = createSection(how, { title: "How it plays", open: false });
+  section.body.append(gate.el, sliders(dynamics, rests, anticipation, variety, pocket, morph, inflect, timbre), rhythm);
+  bodyEl.append(progression, styleHost, row(transport.el, loop.el), status,
+    row(button("Next time round", () => jump(passNo + 1), { title: "With Change each time above 0, the groove drifts" }),
+      button("Another take", () => { seed.value = seed.value >= 9999 ? 0 : seed.value + 1; jump(0); }, { title: "A different take of the same style, from the first time round" }),
+      moreChange),
+    sliders(bpm, seed), how,
+    row(importBtn, button("Save as MIDI", download, { title: "The take you are hearing, for a DAW or another piece" })), fileInput);
+  return () => { groovePlayer.stop(); transport.destroy(); offProg && offProg(); offFileOpened(); };
 }
 
 // ── Progression: ProgGenie-lite — generate or type changes, put them on the
@@ -1225,90 +1173,85 @@ function gloriarpModule(ctx, bodyEl, state) {
 // so the compose→accompany loop closes INSIDE the workspace.
 export function progressionModule(ctx, bodyEl, state) {
   const S = (k, d) => state[k] ?? d;
-  const text = el("input", { class: "ws-text", type: "text", value: S("text", ""),
-    placeholder: "Dm7 | G7 | Cmaj7  (or generate →)", "aria-label": "Progression (bar notation)", spellcheck: "false" });
-  const tonic = el("select", { class: "ws-select", "aria-label": "Tonic" },
-    ...["C", "D♭", "D", "E♭", "E", "F", "F♯", "G", "A♭", "A", "B♭", "B"].map((t) =>
-      el("option", { value: t, text: t, ...(t === S("tonic", "C") ? { selected: "" } : {}) })));
-  const mode = el("select", { class: "ws-select", "aria-label": "Mode" },
-    ...["major", "minor"].map((m) => el("option", { value: m, text: m, ...(m === S("mode", "major") ? { selected: "" } : {}) })));
-  const len = el("input", { class: "ws-text ws-num", type: "number", min: 2, max: 32, value: S("len", 4), "aria-label": "Length (bars)" });
-  const seed = el("input", { class: "ws-text ws-num", type: "number", value: S("seed", 1), "aria-label": "Seed" });
-  const status = el("div", { class: "ws-readout", text: "type changes, or generate from the corpus statistics" });
+  const chords = text("Progression, a bar between each |", S("text", ""), { mono: true, placeholder: "Dm7 | G7 | Cmaj7" });
+  const tonic = menu("Tonic", ["C", "D♭", "D", "E♭", "E", "F", "F♯", "G", "A♭", "A", "B♭", "B"], S("tonic", "C"));
+  const mode = strip("Mode", ["major", "minor"], S("mode", "major"));
+  const len = number("Bars", S("len", 4), { min: 2, max: 32 });
+  const seed = number("Take", S("seed", 1), { min: 0, max: 9999 });
+  const status = readout(ctx, "Type chords, or let it write some.");
 
   function persist() {
-    Object.assign(state, { text: text.value, tonic: tonic.value, mode: mode.value,
-      len: Number(len.value) || 4, seed: Number(seed.value) || 1 });
+    Object.assign(state, { text: chords.value, tonic: tonic.value, mode: mode.value, len: len.value, seed: seed.value });
     ctx.save();
   }
   function generate() {
     try {
       const labels = generateLabels(transitionTables[mode.value], mode.value,
-        { length: Number(len.value) || 4, seed: Number(seed.value) || 1 });
+        { length: len.value, seed: seed.value });
       const key = { tonic: tonic.value, mode: mode.value };
-      text.value = labels.map((l) => realizeLabel(l, key)?.symbol ?? l).join(" | ");
+      chords.value = labels.map((l) => realizeLabel(l, key)?.symbol ?? l).join(" | ");
       persist();
-      status.textContent = `generated (seed ${seed.value}) — same seed, same changes`;
-    } catch (e) { status.textContent = "✗ " + (e && e.message || e); }
+      status.tell(`Take ${seed.value}: ${chords.value}`);
+    } catch (e) { status.tell(`No progression made: ${e && e.message || e}`); }
   }
   function publish() {
     try {
-      const prog = parseLeadsheet(text.value, { tonic: tonic.value, mode: mode.value });
-      if (!prog.sections.some((s) => s.bars.length)) { status.textContent = "✗ no bars parsed"; return; }
+      const prog = parseLeadsheet(chords.value, { tonic: tonic.value, mode: mode.value });
+      if (!prog.sections.some((s) => s.bars.length)) { status.tell("There are no chords to send yet."); return; }
       persist();
       ctx.bus.publish(makeMessage(FROM, "progression", { prog }));
-      status.textContent = "♪ on the bus — GloriArp (and friends) pick it up";
-    } catch (e) { status.textContent = "✗ " + (e && e.message || e); }
+      status.tell("Sent. GloriArp and PCS Pads pick it up.");
+    } catch (e) { status.tell(`These chords can’t be read: ${e && e.message || e}`); }
   }
 
   bodyEl.append(
-    el("div", { class: "ws-row" }, text),
-    el("div", { class: "ws-row", style: "flex-wrap:wrap" },
-      el("label", { class: "ws-ctl", text: "tonic " }, tonic),
-      el("label", { class: "ws-ctl", text: "mode " }, mode),
-      el("label", { class: "ws-ctl", text: "bars " }, len),
-      el("label", { class: "ws-ctl", text: "seed " }, seed)),
-    el("div", { class: "ws-row" },
-      el("button", { class: "ws-btn", text: "⚄ generate", onclick: generate }),
-      el("button", { class: "ws-btn", text: "→ bus", title: "Publish as a progression message", onclick: publish })),
-    status);
+    el("div", { class: "ws-entry" }, chords, button("Send", publish, { kind: "es-primary" })),
+    status, row(button("Write one", generate, { title: "From how often each chord follows another in the corpus" }), tonic.el, mode.el),
+    sliders(len, seed));
 }
 
-// ── Keys: a playable surface — clicks/taps become bus `note` messages
-// (Vane tab in the browser; real host MIDI in the plugin, for free).
+const TARGETS = [["vane", "Vane"], ["drums", "Drum Kit"], ["*", "all"]];
+// `drums` addresses the Drum Kit module specifically. Without it the only way
+// to reach the kit was `all`, which also sounds Vane — so a drum pattern played
+// a pitched reed alongside it.
+const target = (state, save) => strip("Send to", TARGETS, TARGETS.some(([v]) => v === state.to) ? state.to : "vane", save);
+
+// ── Keys: a playable surface — presses become bus `note` messages (Vane tab in
+// the browser; real host MIDI in the plugin, for free). The pads are the
+// suite's pitch grid: rows a fourth apart, one Tab stop, arrows between pads.
 export function keysModule(ctx, bodyEl, state) {
   const S = (k, d) => state[k] ?? d;
-  const NAMES = ["C", "C♯", "D", "D♯", "E", "F", "F♯", "G", "G♯", "A", "A♯", "B"];
-  const octave = el("input", { class: "ws-text ws-num", type: "number", min: 0, max: 8, value: S("octave", 4), "aria-label": "Octave" });
-  const vel = el("input", { class: "ws-text ws-num", type: "number", min: 1, max: 127, value: S("vel", 96), "aria-label": "Velocity" });
-  const dur = el("input", { class: "ws-text ws-num", type: "number", min: 30, max: 4000, value: S("dur", 300), "aria-label": "Duration (ms)" });
-  const to = el("select", { class: "ws-select", "aria-label": "Send to" },
-    // `drums` addresses the Drum Kit module specifically. Without it the only
-    // way to reach the kit was `all`, which also sounds Vane — so a drum
-    // pattern played a pitched reed alongside it.
-    ...[["vane", "vane"], ["drums", "drums"], ["*", "all"]].map(([v, t]) => el("option", { value: v, text: t, ...(v === S("to", "vane") ? { selected: "" } : {}) })));
-  const keys = el("div", { class: "ws-keys", role: "group", "aria-label": "Keyboard" });
-
-  function playPc(pc) {
-    const note = Math.max(0, Math.min(127, (Number(octave.value) + 1) * 12 + pc));
-    Object.assign(state, { octave: Number(octave.value), vel: Number(vel.value), dur: Number(dur.value), to: to.value });
+  const down = new Map(); // a held pad → the note it started, until it comes up
+  const save = () => {
+    Object.assign(state, { octave: octave.value, vel: vel.value, dur: dur.value, to: to.value });
     ctx.save();
-    ctx.bus.publish(makeNote(FROM, {
-      notes: [note], velocity: Number(vel.value) || 96,
-      durationMs: Number(dur.value) || 300,
-    }, { to: to.value }));
-  }
-  NAMES.forEach((n, pc) => keys.append(
-    el("button", { class: "ws-key" + (n.includes("♯") ? " black" : ""), text: n,
-      "aria-label": `Play ${n}`, onclick: () => playPc(pc) })));
+  };
+  const octave = number("Lowest octave", S("octave", 4), { min: 0, max: 8, onChange: (v) => { pads.update({ baseMidi: (v + 1) * 12 }); save(); } });
+  const vel = number("Velocity", S("vel", 96), { min: 1, max: 127, onChange: save });
+  // At its left end a note lasts as long as the pad is held, which is what Mono
+  // Merge listens for. The host MIDI of the plugin has no held notes yet
+  // (juce-bridge.js), so a set length stays the default.
+  const dur = number("Note length", S("dur", 300), { min: 0, max: 4000, step: 10, format: (v) => (v ? `${v} ms` : "while held"), ends: ["while held", "long"], onChange: save });
+  const to = target(state, save);
 
-  bodyEl.append(
-    keys,
-    el("div", { class: "ws-row", style: "flex-wrap:wrap" },
-      el("label", { class: "ws-ctl", text: "oct " }, octave),
-      el("label", { class: "ws-ctl", text: "vel " }, vel),
-      el("label", { class: "ws-ctl", text: "ms " }, dur),
-      el("label", { class: "ws-ctl", text: "to " }, to)));
+  const send = (body, dest) => ctx.bus.publish(makeNote(FROM, body, { to: dest }));
+  function release(id) {
+    const n = down.get(id);
+    if (!n) return;
+    down.delete(id);
+    send({ notes: [n.note], gate: "off" }, n.to);
+  }
+  function play({ type, id, pitch }) {
+    if (type === "off") { release(id); return; }
+    if (type !== "on") return;
+    const note = Math.max(0, Math.min(127, Math.round(pitch)));
+    if (dur.value) send({ notes: [note], velocity: vel.value, durationMs: dur.value }, to.value);
+    else { release(id); down.set(id, { note, to: to.value }); send({ notes: [note], velocity: vel.value, gate: "on" }, to.value); }
+  }
+  const board = el("div", { class: "ws-pitches" });
+  bodyEl.append(board, to.el, sliders(octave, vel, dur));
+  const pads = createPitchGrid(board, { pads: "chromatic-square", rows: 3, baseMidi: (octave.value + 1) * 12, labels: "note", label: "Pads", onNote: play });
+  return () => { for (const id of [...down.keys()]) release(id); pads.destroy(); };
 }
 
 // ── Pattern Player: makes the Pattern module AUDIBLE — the latest `pattern`
@@ -1317,30 +1260,23 @@ export function keysModule(ctx, bodyEl, state) {
 export function playerModule(ctx, bodyEl, state) {
   const S = (k, d) => state[k] ?? d;
   // One entry per lane: its steps, its accents, and its own phase. Lanes
-  // advance INDEPENDENTLY (INTENT D5) — each gets its own timer chain rather
+  // advance INDEPENDENTLY (INTENT D5) — each gets its own chain of times rather
   // than sharing one counter, which is what makes 3-against-4 actually
   // interlock instead of quantising to a common grid.
   let lanes = [], label = "—";
-  let timers = [], running = false;
+  const time = createTimeline();
+  let running = false;
 
-  const bpm = el("input", { class: "ws-text ws-num", type: "number", min: 30, max: 300, value: S("bpm", 120), "aria-label": "BPM" });
-  // Labelled as a fallback, because for most patterns it now IS one: a lane
-  // that names its drum carries its own GM note, and this is only consulted for
-  // lanes that do not. It read "note 37" while playing a full GM-mapped kit,
-  // which invited the reasonable conclusion that everything was on note 37.
-  const note = el("input", { class: "ws-text ws-num", type: "number", min: 0, max: 127, value: S("note", 37),
-    "aria-label": "Base MIDI note for lanes that do not name one",
-    title: "Used only by lanes with no note of their own; lane 2 gets this +1, and so on" });
-  const noteWrap = el("label", { class: "ws-ctl", text: "note " }, note);
-  const lock = el("select", { class: "ws-select", "aria-label": "Lane lock" },
-    ...[["cycle", "polyrhythm"], ["step", "polymeter"]].map(([v, t]) =>
-      el("option", { value: v, text: t, ...(v === S("lock", "cycle") ? { selected: "" } : {}) })));
-  const to = el("select", { class: "ws-select", "aria-label": "Send to" },
-    // `drums` addresses the Drum Kit module specifically. Without it the only
-    // way to reach the kit was `all`, which also sounds Vane — so a drum
-    // pattern played a pitched reed alongside it.
-    ...[["vane", "vane"], ["drums", "drums"], ["*", "all"]].map(([v, t]) => el("option", { value: v, text: t, ...(v === S("to", "vane") ? { selected: "" } : {}) })));
-  const status = el("div", { class: "ws-readout", text: "waiting for a pattern on the bus…" });
+  const save = () => { Object.assign(state, { bpm: bpm.value, note: note.value, to: to.value, lock: lock.value }); ctx.save(); };
+  const bpm = number("Tempo", S("bpm", 120), { min: 30, max: 300, format: (v) => `${Math.round(v)} BPM`, onChange: save });
+  // Shown only when it is used: a lane that names its drum carries its own GM
+  // note. It read "note 37" while playing a full GM-mapped kit, which invited
+  // the reasonable conclusion that everything was on note 37.
+  const note = number("Note for lanes that name none", S("note", 37), { min: 0, max: 127, format: (v) => `${v}, ${noteWords([v])}`, onChange: save });
+  note.el.title = "The second such lane gets the next note up, and so on";
+  const lock = strip("Lanes", [["cycle", "share the cycle", "Every lane fits the first lane’s length: polyrhythm"], ["step", "share the step", "Every step is a 16th, and lanes of other lengths drift: polymeter"]], S("lock", "cycle"), save);
+  const to = target(state, save);
+  const status = readout(ctx, "Waiting for a pattern on the bus.");
 
   const bits = (mask, n) => Array.from({ length: n }, (_, i) => Math.floor(mask / 2 ** i) % 2); // leftmost = LSB
 
@@ -1361,18 +1297,16 @@ export function playerModule(ctx, bodyEl, state) {
       note: Number.isInteger(L.note) ? L.note : null,
       idx: -1,
     }));
-    // Say whether the base note is in play at all, so "note 37" stops looking
-    // like a claim about the whole pattern.
-    const named = lanes.filter((l) => l.note != null).length;
-    noteWrap.style.opacity = named === lanes.length ? "0.45" : "1";
-    noteWrap.title = named === lanes.length
-      ? "unused — every lane names its own drum"
-      : `used by ${lanes.length - named} of ${lanes.length} lanes`;
+    note.el.hidden = lanes.every((l) => l.note != null);
     label = b.name || `${b.steps} steps`;
-    if (!running) status.textContent = `pattern: ${label}${lanes.length > 1 ? ` · ${lanes.length} lanes` : ""} — press ▶`;
+    const words = `${label}${lanes.length > 1 ? `, ${lanes.length} lanes` : ""}`;
+    // New lanes start from the top: at once while playing, or when a pause ends.
+    if (!running) status.textContent = `${words}. Press Play.`;
+    else if (time.held) { time.clear(); time.hold(); time.at(time.now(), rolling); status.textContent = `Paused. ${words} plays next.`; }
+    else { rolling(); status.textContent = `Playing ${words}.`; }
   });
 
-  const stepMs = () => 60000 / (Number(bpm.value) || 120) / 4;   // a 16th
+  const stepMs = () => 60000 / bpm.value / 4;   // a 16th
 
   /**
    * How long ONE step of this lane lasts.
@@ -1411,7 +1345,7 @@ export function playerModule(ctx, bodyEl, state) {
       // Accent = louder AND transposed, matching the plugin and `upi --midi`
       // (accentVelocity / accentPitchOffset +5). A receiver that only heard a
       // velocity change would not match a capture.
-      const base = lane.note ?? (Number(note.value) || 37) + li;
+      const base = lane.note ?? note.value + li;
       ctx.bus.publish(makeNote(FROM, {
         notes: [Math.min(127, base + (accented ? 5 : 0))],
         velocity: accented ? 127 : 100,
@@ -1421,53 +1355,50 @@ export function playerModule(ctx, bodyEl, state) {
         durationMs: Math.max(20, Math.round(laneStepMs(lane) * 0.9 * longScale(lane))),
       }, { to: to.value }));
     }
-    if (li === 0) {
-      Object.assign(state, { bpm: Number(bpm.value), note: Number(note.value), to: to.value, lock: lock.value });
-      ctx.save();
-      status.textContent = `▶ ${label} · `
-        + lanes.map((l) => `${l.idx + 1}/${l.steps.length}`).join(" · ");
-    }
     const next = at + laneStepMs(lane);
-    timers[li] = setTimeout(() => tickLane(li, next), Math.max(0, next - Date.now()));
+    time.at(next, () => tickLane(li, next));
   }
 
-  function play() {
-    if (!lanes.length) { status.textContent = "no pattern yet — send one from the Pattern module"; return; }
-    stop();
-    running = true;
-    const now = Date.now();
+  /** Every lane from its first step, now. */
+  function rolling() {
+    time.clear();
+    const now = time.now();
     lanes.forEach((l, i) => { l.idx = -1; tickLane(i, now); });
   }
-  function stop() { running = false; timers.forEach(clearTimeout); timers = []; }
+  const transport = player(ctx, {
+    label: "Pattern Player",
+    start() {
+      if (!lanes.length) { status.tell("No pattern yet: send one from the Pattern module."); return false; }
+      running = true; rolling();
+      status.textContent = `Playing ${label}.`;
+      return true;
+    },
+    hold() { time.hold(); status.textContent = `Paused in ${label}, at step ${lanes[0].idx + 1} of ${lanes[0].steps.length}.`; },
+    resume() { time.resume(); status.textContent = `Playing ${label}.`; },
+    back() { running = false; time.clear(); status.textContent = lanes.length ? `${label}, from the start.` : "Waiting for a pattern on the bus."; },
+  });
 
-  bodyEl.append(
-    el("div", { class: "ws-row", style: "flex-wrap:wrap" },
-      el("label", { class: "ws-ctl", text: "bpm " }, bpm),
-      noteWrap,
-      el("label", { class: "ws-ctl", text: "lanes " }, lock),
-      el("label", { class: "ws-ctl", text: "to " }, to)),
-    el("div", { class: "ws-row" },
-      el("button", { class: "ws-btn", text: "▶ play", onclick: play }),
-      el("button", { class: "ws-btn", text: "■ stop", onclick: () => { stop(); status.textContent = "stopped"; } })),
-    status);
-  return () => { stop(); off(); };
+  bodyEl.append(row(transport.el), status, to.el, sliders(bpm, note), lock.el);
+  return () => { running = false; time.clear(); transport.destroy(); off(); };
 }
 
 // ── Rhythm Analysis: the UPI lens on whatever pattern crosses the bus —
 // evenness, balance, syncopation, notations. Analysis as a bus citizen.
 export function rhythmAnalysisModule(ctx, bodyEl) {
-  const out = el("div", { class: "ws-readout", text: "waiting for a pattern on the bus…" });
-  const detail = el("div", { class: "ws-readout" });
+  const out = readout(ctx, "Waiting for a pattern on the bus.");
+  const detail = el("dl", { class: "ws-facts" });
   const off = ctx.bus.subscribe((m) => {
     if (m.type !== "pattern" || !m.body) return;
     const n = m.body.steps;
     const steps = Array.from({ length: n }, (_, i) => Math.floor(m.body.mask / 2 ** i) % 2);
     const a = analyse(steps);
     const s = analyzeSyncopation(steps, n);
-    out.textContent = `${m.body.name || "pattern"} · ${a.k}/${n} onsets · ${a.hex} · dec ${a.decimal}`;
-    detail.textContent = `evenness ${a.evenness.toFixed(3)} · balanced ${a.balanced}`
-      + ` · syncopation ${typeof s?.overallSyncopation === "number" ? s.overallSyncopation.toFixed(3) : "—"}${s?.level ? ` (${s.level})` : ""}`
-      + ` · intervals ${a.intervals.join(" ")}`;
+    out.textContent = `${m.body.name || "Pattern"}: ${a.k} onsets in ${n} steps`;
+    const sync = s?.overallSyncopation;
+    detail.replaceChildren(...[["Evenness", a.evenness.toFixed(3)], ["Balanced", a.balanced ? "yes" : "no"],
+      ["Syncopation", typeof sync === "number" ? `${sync.toFixed(3)}${s.level ? `, ${s.level}` : ""}` : "none"],
+      ["Steps between onsets", a.intervals.join(" ")], ["Hex", a.hex], ["Decimal", String(a.decimal)]]
+      .flatMap(([k, v]) => [el("dt", { text: k }), el("dd", { class: "es-num", text: v })]));
   });
   bodyEl.append(out, detail);
   return () => off();
@@ -1476,16 +1407,16 @@ export function rhythmAnalysisModule(ctx, bodyEl) {
 // ── Chord Namer: names what flows by — `note` and `chord` messages get the
 // theory dictionary's verdict (the MIDIsplainer instinct, as a module).
 export function chordNamerModule(ctx, bodyEl) {
-  const out = el("div", { class: "ws-readout ws-chordname", text: "—" });
-  const info = el("div", { class: "ws-readout", text: "plays a chord on the bus (Keys, GloriArp…) and I name it" });
+  const out = el("p", { class: "ws-chordname", text: "No chord yet" });
+  const info = readout(ctx, "Play a chord on the bus and its name shows here.");
   const off = ctx.bus.subscribe((m) => {
     let pitches = null;
     if (m.type === "note" && Array.isArray(m.body?.notes)) pitches = m.body.notes;
     else if (m.type === "chord" && Array.isArray(m.body?.notes)) pitches = m.body.notes;
     if (!pitches || !pitches.length) return;
     const match = detectChord(pitches);
-    const names = pitches.map((p) => `${rootName(((p % 12) + 12) % 12)}${octaveOf(p)}`).join(" ");
-    out.textContent = match ? match.symbol : (pitches.length === 1 ? names : "?");
+    const names = noteWords(pitches);
+    out.textContent = match ? match.symbol : (pitches.length === 1 ? names : "No name for this one");
     info.textContent = names;
   });
   bodyEl.append(out, info);
@@ -1497,59 +1428,69 @@ export function chordNamerModule(ctx, bodyEl) {
 // rides, notes, whole scenes: if it crossed the bus, it can come back.
 export function recorderModule(ctx, bodyEl, state) {
   let tape = state.tape ?? [];   // { atMs, msg }
+  let kept = [];                 // the tape before the one being made
   let recording = false, recT0 = 0, playing = false;
-  let timers = [];
-  const status = el("div", { class: "ws-readout", text: tape.length ? `${tape.length} messages on tape` : "empty tape" });
-  const loopBox = el("input", { type: "checkbox", ...(state.loop ? { checked: "" } : {}), "aria-label": "Loop" });
+  const time = createTimeline();
+  const count = (n) => `${n} message${n === 1 ? "" : "s"}`;
+  const about = () => (tape.length ? `${count(tape.length)} on tape, ${(tape[tape.length - 1].atMs / 1000).toFixed(1)} seconds.` : "The tape is empty.");
+  const status = readout(ctx, about());
+  const loop = onOff("Loop", Boolean(state.loop), (on) => { state.loop = on; ctx.save(); });
 
   const off = ctx.bus.subscribe((m) => {
     if (!recording || playing) return;
     if (m.type === "manifest") return; // chatter, not performance
     tape.push({ atMs: Date.now() - recT0, msg: m });
-    status.textContent = `● ${tape.length} messages…`;
+    status.textContent = `Recording: ${count(tape.length)}.`;
   });
 
-  function record() {
-    playing = false; timers.forEach(clearTimeout); timers = [];
-    tape = []; recording = true; recT0 = Date.now();
-    status.textContent = "● recording the bus…";
+  function record(on) {
+    if (on) {
+      playing = false; time.clear(); transport.ended(); // a tape can't play while it is made
+      kept = tape; tape = []; recording = true; recT0 = Date.now();
+      status.tell("Recording what crosses the bus.");
+      return;
+    }
+    recording = false;
+    // An empty take over a full tape is a slip, not a wish.
+    if (!tape.length && kept.length) { tape = kept; status.tell(`Nothing crossed the bus, so the last tape stays: ${about()}`); }
+    else status.tell(about());
+    state.tape = tape; ctx.save();
   }
-  function stopAll() {
-    recording = false; playing = false;
-    timers.forEach(clearTimeout); timers = [];
-    state.tape = tape; state.loop = loopBox.checked; ctx.save();
-    status.textContent = tape.length ? `${tape.length} messages on tape` : "empty tape";
-  }
-  function play() {
-    if (!tape.length) { status.textContent = "empty tape — record something first"; return; }
-    recording = false; playing = true;
-    timers.forEach(clearTimeout); timers = [];
-    const t0 = Date.now();
+  const rec = onOff("Record", false, record);
+
+  function roll() {
     const span = Math.max(tape[tape.length - 1].atMs + 50, 100);
     const schedulePass = (passStart) => {
-      for (const { atMs, msg } of tape) {
-        timers.push(setTimeout(() => {
-          if (!playing) return;
-          // Re-identify: the bus dedupes by id, so a replay must be a NEW message.
-          ctx.bus.publish({ ...msg, id: `rec-${Math.random().toString(36).slice(2)}`,
-            sentAt: new Date().toISOString().replace(/\.\d{3}Z$/, "Z") });
-        }, Math.max(0, passStart + atMs - Date.now())));
-      }
-      if (loopBox.checked) timers.push(setTimeout(() => { if (playing) schedulePass(passStart + span); },
-        Math.max(0, passStart + span - Date.now())));
+      for (const { atMs, msg } of tape) time.at(passStart + atMs, () => {
+        if (!playing) return;
+        // Re-identify: the bus dedupes by id, so a replay must be a NEW message.
+        ctx.bus.publish({ ...msg, id: `rec-${Math.random().toString(36).slice(2)}`,
+          sentAt: new Date().toISOString().replace(/\.\d{3}Z$/, "Z") });
+      });
+      time.at(passStart + span, () => {
+        if (!playing) return;
+        if (loop.value) { schedulePass(passStart + span); return; }
+        playing = false; transport.ended(); status.textContent = `Played once. ${about()}`;
+      });
     };
-    schedulePass(t0);
-    status.textContent = `▶ replaying ${tape.length} messages${loopBox.checked ? " · looping" : ""}`;
+    schedulePass(time.now());
   }
+  const transport = player(ctx, {
+    label: "Recorder",
+    start() {
+      if (recording) { rec.value = false; record(false); }
+      if (!tape.length) { status.tell("The tape is empty: record something first."); return false; }
+      playing = true; time.clear(); roll();
+      status.textContent = `Playing ${count(tape.length)}.`;
+      return true;
+    },
+    hold() { time.hold(); status.textContent = "Paused."; },
+    resume() { time.resume(); status.textContent = `Playing ${count(tape.length)}.`; },
+    back() { playing = false; time.clear(); status.textContent = about(); },
+  });
 
-  bodyEl.append(
-    el("div", { class: "ws-row" },
-      el("button", { class: "ws-btn", text: "● rec", onclick: record }),
-      el("button", { class: "ws-btn", text: "▶ play", onclick: play }),
-      el("button", { class: "ws-btn", text: "■ stop", onclick: stopAll }),
-      el("label", { class: "ws-ctl" }, loopBox, " loop")),
-    status);
-  return () => { playing = false; recording = false; timers.forEach(clearTimeout); off(); };
+  bodyEl.append(row(rec.el, transport.el, loop.el), status);
+  return () => { playing = false; recording = false; time.clear(); transport.destroy(); off(); };
 }
 
 // ── Vane Synth: the SYNTH ITSELF in the page — the plugin's real DSP
@@ -1569,45 +1510,29 @@ export function wireVaneBus(bus, post) {
 }
 
 /**
- * A power button that LOOKS like what it is.
+ * The switch for a module that makes sound: "Sound, off" and "Sound, on".
  *
- * `.ws-btn` is filled accent by default and `.ws-btn.ghost` is transparent, so
- * a filled blue "power" sitting beside ghost buttons reads as already-on —
- * which is exactly how Alex read it (2026-08-02), concluding the Vane module
- * was broken when it had simply never been switched on. Filled means ON here,
- * ghost means OFF, and the label says which.
- *
- * It is also a REAL toggle now. It only ever turned audio on before, so a
- * control that looked like a switch had one position; pressing it again did
- * nothing visible and taught nothing. Off suspends the context, which is also
- * the polite thing to do with an audio graph nobody is listening to.
- *
- * `aria-pressed` because a toggle button is a toggle button.
+ * It shows the REAL state of the audio, never the wish: a context we asked to
+ * resume and that is still suspended must not read as on. Alex once took a
+ * filled "power" button for already-on (2026-08-02) and concluded that a module
+ * that had never been switched on was broken. Off suspends the context, which
+ * is also the polite thing to do with an audio graph nobody is listening to.
  */
-function powerButton(onToggle) {
-  const btn = el("button", { class: "ws-btn ghost", text: "⏻ power on",
-    "aria-pressed": "false", title: "Start audio (needs a click — browsers require a gesture)" });
-  btn.onclick = () => onToggle(btn.getAttribute("aria-pressed") !== "true");
-  /** Reflect the REAL context state, never the intent — a suspended context
-   *  that we asked to resume must not show as on. */
-  btn.setState = (on) => {
-    btn.className = on ? "ws-btn" : "ws-btn ghost";
-    btn.textContent = on ? "● audio on" : "⏻ power on";
-    btn.setAttribute("aria-pressed", on ? "true" : "false");
-    btn.title = on ? "Audio is running — click to suspend" : "Start audio (needs a click — browsers require a gesture)";
-  };
-  return btn;
+function soundSwitch(turn) {
+  const s = onOff("Sound", false, (on) => { s.value = !on; turn(on); });
+  s.toggle.el.title = "Browsers start sound only when you press something";
+  return s;
 }
 
 export function vaneSynthModule(ctx, bodyEl) {
   let audioCtx = null, node = null, offBus = null;
-  const status = el("div", { class: "ws-readout", text: "off — click power, then play the bus (Keys, GloriArp, Player…)" });
+  const status = readout(ctx, "Turn Sound on, then play Keys, GloriArp or the Pattern Player.");
   const post = (msg) => { if (node) node.port.postMessage(msg); };
 
   // The hard-won Vane lesson (apps/vane/synth-main.js): building once is not
   // enough — a suspended AudioContext must be resumed on a USER GESTURE, and
   // the status must stay honest (never claim ready while suspended).
-  const powerBtn = powerButton(async (wantOn) => {
+  const sound = soundSwitch(async (wantOn) => {
     if (!wantOn) { post({ type: "allOff" }); await audioCtx?.suspend(); paint(); return; }
     await power();
   });
@@ -1630,24 +1555,19 @@ export function vaneSynthModule(ctx, bodyEl) {
       }
       if (audioCtx.state !== "running") await audioCtx.resume();
       paint();
-    } catch (e) { status.textContent = "✗ audio: " + (e && e.message || e); }
+    } catch (e) { status.tell(`Sound can’t start: ${e && e.message || e}`); }
   }
   function paint() {
     if (!audioCtx) return;
     const on = audioCtx.state === "running";
-    powerBtn.setState(on);
+    sound.value = on;
     status.textContent = on
-      ? "voice live — bus notes and Vane knobs sound here"
-      : "suspended — click power to start";
+      ? "Sound is on: notes for Vane, and its settings, sound here."
+      : "Sound is off.";
   }
 
-  bodyEl.append(
-    el("div", { class: "ws-row" },
-      powerBtn,
-      el("button", { class: "ws-btn ghost", text: "silence", title: "All notes off",
-        onclick: () => post({ type: "allOff" }) })),
-    status,
-    el("div", { class: "ws-readout", text: "the plugin's own DSP (wasm) — one voice, everywhere" }));
+  bodyEl.append(row(sound.el, button("All notes off", () => post({ type: "allOff" }), { kind: "es-quiet" })), status,
+    el("p", { class: "es-note", text: "The same sound engine as the Vane plugin." }));
   return () => { offBus && offBus(); try { audioCtx && audioCtx.close(); } catch { /* already gone */ } };
 }
 
@@ -1670,19 +1590,14 @@ export function transformsModule(ctx, bodyEl, state) {
   // rebuilding its own scope selector underneath the user. The Pattern module
   // already solved this with a signature; same approach.
   let lastSent = null;
-  const scope = el("select", { class: "ws-select", "aria-label": "Apply transform to",
-    onchange: () => { if (state) { state.scope = scope.value; ctx.save(); } } });
-  const status = el("div", { class: "ws-readout", text: "waiting for a pattern on the bus\u2026" });
+  const scope = menu("Change", [["all", "all lanes"]], "all", (v) => { if (state) { state.scope = v; ctx.save(); } });
+  const status = readout(ctx, "Waiting for a pattern on the bus.");
   const bits = (mask, n) => Array.from({ length: n }, (_, i) => Math.floor(mask / 2 ** i) % 2);
   const maskOf = (arr) => arr.reduce((m, v, i) => m + (v ? 2 ** i : 0), 0);
 
   function fillScope() {
-    const want = S("scope", "all");
-    scope.replaceChildren(
-      el("option", { value: "all", text: "all lanes", ...(want === "all" ? { selected: "" } : {}) }),
-      ...(lanes ?? []).map((l, i) => el("option", { value: String(i), text: l.label,
-        ...(want === String(i) ? { selected: "" } : {}) })));
-    scope.style.display = (lanes?.length ?? 0) > 1 ? "" : "none";
+    scope.fill([["all", "all lanes"], ...(lanes ?? []).map((l, i) => [String(i), l.label])], S("scope", "all"));
+    scope.el.hidden = (lanes?.length ?? 0) < 2;
   }
   fillScope();
 
@@ -1697,12 +1612,12 @@ export function transformsModule(ctx, bodyEl, state) {
     }));
     name = m.body.name || `${m.body.steps} steps`;
     fillScope();
-    status.textContent = `pattern: ${name}${lanes.length > 1 ? ` \u00b7 ${lanes.length} lanes` : ""}`;
+    status.textContent = `${name}${lanes.length > 1 ? `, ${lanes.length} lanes` : ""}`;
   });
 
   /** Apply `fn` to every lane, or only the selected one. */
-  function apply(fn, label) {
-    if (!lanes) { status.textContent = "no pattern yet \u2014 send one first"; return; }
+  function apply(fn, label, words) {
+    if (!lanes) { status.tell("No pattern yet: send one first."); return; }
     const which = scope.value === "all" ? lanes.map((_, i) => i) : [Number(scope.value)];
     // A transform that throws used to take the whole click with it, silently:
     // the error went to the console and the module looked inert.
@@ -1739,30 +1654,28 @@ export function transformsModule(ctx, bodyEl, state) {
         ...(l.accents != null ? { accents: l.accents } : {}),
       })),
     }));
-    status.textContent = failed ? `\u2717 ${label} could not be applied to this pattern`
-      : `\u2192 ${name}` + (clearedAccents ? " \u00b7 accents cleared (onsets moved)" : "");
+    status.tell(failed ? `${words} could not be applied to this pattern.`
+      : `${words}${scopeLabel}. Sent ${name}.` + (clearedAccents ? " Its accents are gone, since the onsets moved." : ""));
   }
 
-  const btn = (text, title, fn) => el("button", { class: "ws-btn", text, title, onclick: fn });
   const kOf = (st) => st.reduce((a, x) => a + x, 0);
+  // label is short, for the pattern's name on the bus; the words are the button's.
+  const verb = (words, title, label, fn) => button(words, () => apply(fn, label, words), { title });
 
-  bodyEl.append(
-    el("div", { class: "ws-row" }, el("label", { class: "ws-ctl", text: "apply to " }, scope)),
-    el("div", { class: "ws-row", style: "flex-wrap:wrap" },
-      btn("\u27f2", "Rotate one step earlier", () => apply((st) => rotate(st, -1), "rot\u22121")),
-      btn("\u27f3", "Rotate one step later", () => apply((st) => rotate(st, 1), "rot+1")),
-      btn("\u00ac", "Complement (onsets \u2194 rests)", () => apply((st) => complement(st), "comp")),
-      btn("\u2194", "Reverse (retrograde)", () => apply((st) => invert(st), "rev")),
-      btn("\u22121", "Barlow dilute: drop the most dispensable onset",
-        () => apply((st) => (kOf(st) > 1 ? barlowTransform(st, kOf(st) - 1) : st), "dilute")),
-      btn("+1", "Barlow concentrate: add at the most indispensable rest",
-        () => apply((st) => (kOf(st) < st.length ? barlowTransform(st, kOf(st) + 1) : st), "concen")),
+  bodyEl.append(scope.el,
+    row(verb("Turn earlier", "Every onset one step earlier", "rot\u22121", (st) => rotate(st, -1)),
+      verb("Turn later", "Every onset one step later", "rot+1", (st) => rotate(st, 1)),
+      verb("Swap hits and rests", "The complement", "comp", (st) => complement(st)),
+      verb("Backwards", "The retrograde", "rev", (st) => invert(st)),
+      verb("One hit fewer", "Drops the onset the beat needs least (Barlow)", "dilute",
+        (st) => (kOf(st) > 1 ? barlowTransform(st, kOf(st) - 1) : st)),
+      verb("One hit more", "Adds an onset where the beat needs one most (Barlow)", "concen",
+        (st) => (kOf(st) < st.length ? barlowTransform(st, kOf(st) + 1) : st)),
       // mutatePattern returns { mutated, ... }, NOT an array — so this used to
       // hand an object to the publisher and throw "Invalid original pattern"
       // into the console while the button appeared to do nothing. Broken in the
       // mono module too, before any of the poly work.
-      btn("\u2684", "Mutate (balanced, 30%)",
-        () => apply((st) => mutatePattern(st, 0.3).mutated, "mut"))),
+      verb("Mutate", "Moves about a third of the onsets", "mut", (st) => mutatePattern(st, 0.3).mutated)),
     status);
   return () => off();
 }
@@ -1779,8 +1692,8 @@ export function libraryModule(ctx, bodyEl) {
   const store = (items) => { try { localStorage.setItem(LIB_KEY, JSON.stringify(items)); } catch { /* private mode */ } };
   let items = load();
 
-  const list = el("div", { class: "ws-controls" });
-  const status = el("div", { class: "ws-readout", text: items.length ? `${items.length} saved` : "capture something off the bus" });
+  const list = el("ul", { class: "es-list" });
+  const status = readout(ctx, "Keeps the last progression or pattern heard on the bus.");
 
   const off = ctx.bus.subscribe((m) => {
     if (m.type === "progression" && m.body?.prog) last.progression = m;
@@ -1797,37 +1710,34 @@ export function libraryModule(ctx, bodyEl) {
   }
   function save(kind) {
     const m = last[kind];
-    if (!m) { status.textContent = `no ${kind} heard on the bus yet`; return; }
+    if (!m) { status.tell(`No ${kind} heard on the bus yet.`); return; }
     items.push({ id: `ws-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
       kind, title: titleOf(m), savedAt: new Date().toISOString(), msg: m });
     store(items); render();
-    status.textContent = `saved: ${items[items.length - 1].title}`;
+    status.tell(`Kept ${items[items.length - 1].title}.`);
   }
   function replay(item) {
     // Re-identify: the bus dedupes by id — a shelf item must return as new.
     ctx.bus.publish({ ...item.msg, id: `lib-${Math.random().toString(36).slice(2)}`,
       sentAt: new Date().toISOString().replace(/\.\d{3}Z$/, "Z") });
-    status.textContent = `▶ ${item.title}`;
+    status.tell(`Sent ${item.title}.`);
   }
-  function remove(id) {
-    items = items.filter((x) => x.id !== id);
+  function remove(item) {
+    const before = items;
+    items = items.filter((x) => x !== item);
     store(items); render();
+    ctx.undo?.(`${item.title} deleted.`, () => { items = before; store(items); render(); });
   }
   function render() {
-    list.replaceChildren(...items.map((item) => el("div", { class: "ws-param" },
-      el("span", { class: "ws-param-name", text: `${item.kind === "pattern" ? "▦" : "♪"} ${item.title}` }),
-      el("button", { class: "ws-btn", text: "▶", title: "Put it back on the bus", "aria-label": `Load ${item.title}`,
-        onclick: () => replay(item) }),
-      el("button", { class: "ws-x", text: "✕", title: "Delete", "aria-label": `Delete ${item.title}`,
-        onclick: () => remove(item.id) }))));
+    list.replaceChildren(...items.map((item) => el("li", { class: "es-list-row" },
+      el("span", { class: "ws-grow" }, el("span", { class: "ws-what", text: item.title }), el("span", { class: "es-note", text: item.kind === "pattern" ? "Pattern" : "Progression" })),
+      button("Send", () => replay(item), { kind: "es-small", label: `Send ${item.title}` }),
+      button("Delete", () => remove(item), { kind: "es-quiet es-small", label: `Delete ${item.title}` }))));
+    if (!items.length) list.append(el("li", { class: "es-empty", text: "Nothing kept yet." }));
   }
   render();
 
-  bodyEl.append(
-    el("div", { class: "ws-row" },
-      el("button", { class: "ws-btn", text: "+ progression", title: "Save the last progression heard on the bus", onclick: () => save("progression") }),
-      el("button", { class: "ws-btn", text: "+ pattern", title: "Save the last pattern heard on the bus", onclick: () => save("pattern") })),
-    list, status);
+  bodyEl.append(row(button("Keep the progression", () => save("progression")), button("Keep the pattern", () => save("pattern"))), list, status);
   return () => off();
 }
 
@@ -1840,32 +1750,30 @@ export function libraryModule(ctx, bodyEl) {
 export function drumStyleModule(ctx, bodyEl, state) {
   const S = (k, d) => state[k] ?? d;
   const ids = Object.keys(DRUM_STYLES).sort();
-  const pick = el("select", { class: "ws-select", "aria-label": "Style" },
-    ...ids.map((id) => el("option", { value: id, text: id, ...(id === S("style", ids[0]) ? { selected: "" } : {}) })));
-  const seed = el("input", { class: "ws-text ws-num", type: "number", min: 0, max: 9999, value: S("seed", 1), "aria-label": "Seed" });
-  const pass = el("input", { class: "ws-text ws-num", type: "number", min: 0, max: 999, value: S("pass", 0), "aria-label": "Pass" });
-  const morph = el("input", { class: "ws-slider", type: "range", min: 0, max: 1, step: 0.05,
-    value: S("morph", 0), "aria-label": "Morph" });
-  const status = el("div", { class: "ws-readout", role: "status", "aria-live": "polite", text: "pick a style and send" });
-  const upiOut = el("div", { class: "ws-readout", style: "word-break:break-all" });
+  const pick = menu("Style", ids.map((id) => [id, id.replace(/-/g, " ")]), ids.includes(S("style", "")) ? state.style : ids[0]);
+  const seed = number("Take", S("seed", 1), { min: 0, max: 9999 });
+  const pass = number("Time round", S("pass", 0), { min: 0, max: 999, format: (v) => String(v + 1), parse: (t) => (Number.isFinite(parseInt(t, 10)) ? parseInt(t, 10) - 1 : null) });
+  const morph = share("Change each time", S("morph", 0), { ends: ["the same", "all new"] });
+  const status = readout(ctx, "Choose a style and send it.");
+  const upiOut = el("p", { class: "es-note es-num ws-upi" });
 
   function send() {
     const style = DRUM_STYLES[pick.value];
     if (!style) return;
-    Object.assign(state, { style: pick.value, seed: +seed.value, pass: +pass.value, morph: +morph.value });
+    Object.assign(state, { style: pick.value, seed: seed.value, pass: pass.value, morph: morph.value });
     ctx.save();
     let take, out;
     try {
-      take = drumGenerate(style, { bars: 1, seed: +seed.value, pass: +pass.value, morph: +morph.value });
+      take = drumGenerate(style, { bars: 1, seed: seed.value, pass: pass.value, morph: morph.value });
       out = drumToUPI(take);
-    } catch (e) { status.textContent = "✗ " + (e && e.message || e); return; }
+    } catch (e) { status.tell(`This style can’t be played: ${e && e.message || e}`); return; }
 
     // Published as a `pattern` with LANES, the same shape the Pattern module
     // sends — so the Player and anything else on the bus need know nothing
     // about styles. Each lane states its drum's GM note, so the Kit hears a
     // kick as a kick rather than by position.
     const poly = parsePolyUPI(out.upi, { n: take.slotsPerBar });
-    if (!poly.ok) { status.textContent = "✗ generated pattern did not parse: " + (poly.error ?? ""); return; }
+    if (!poly.ok) { status.tell(`The pattern it made can’t be read: ${poly.error ?? ""}`); return; }
     const maskOf = (arr) => arr.reduce((m, v, i) => m + (v ? 2 ** i : 0), 0);
     const first = poly.lanes[0];
     ctx.bus.publish(makeMessage(FROM, "pattern", {
@@ -1882,36 +1790,17 @@ export function drumStyleModule(ctx, bodyEl, state) {
     }, { to: "*" }));
 
     upiOut.textContent = out.upi;
-    status.textContent = `${style.id} · ${take.slotsPerBar} slots (${style.grid.beatsPerBar}/4) · `
-      + `seed ${take.seed} pass ${take.pass}${take.morph.hits ? ` morph ${take.morph.hits}` : ""}`;
+    status.tell(`Sent ${style.id.replace(/-/g, " ")}, take ${take.seed}, time round ${take.pass + 1}: ${take.slotsPerBar} steps in ${style.grid.beatsPerBar}/4.`);
   }
 
-  bodyEl.append(
-    el("div", { class: "ws-row", style: "flex-wrap:wrap" },
-      el("label", { class: "ws-ctl", text: "style " }, pick),
-      el("label", { class: "ws-ctl", text: "seed " }, seed),
-      el("label", { class: "ws-ctl", text: "pass " }, pass)),
-    el("div", { class: "ws-row" },
-      el("label", { class: "ws-ctl", text: "morph " }, morph),
-      el("button", { class: "ws-btn", text: "▶ send", onclick: send }),
-      // Three "next" buttons, because they answer different questions. Pass is
-      // "the loop comes round again". Seed is "a different take of the same
-      // style". Morph steps the DIAL rather than the take, so you can hear the
-      // drift open up without typing numbers.
-      el("button", { class: "ws-btn ghost", text: "↻ pass",
-        title: "Next loop pass — with morph above 0 the groove drifts",
-        onclick: () => { pass.value = String((+pass.value || 0) + 1); send(); } }),
-      el("button", { class: "ws-btn ghost", text: "↻ seed",
-        title: "A different take of the same style, back at pass 0",
-        onclick: () => { seed.value = String((+seed.value || 0) + 1); pass.value = "0"; send(); } }),
-      el("button", { class: "ws-btn ghost", text: "↻ morph",
-        title: "More drift per pass — steps 0 → 0.25 → 0.5 → 0.75 → 1 → 0",
-        onclick: () => {
-          const next = +(+morph.value || 0) + 0.25;
-          morph.value = String(next > 1 ? 0 : next); send();
-        } })),
-    status, upiOut,
-    el("div", { class: "ws-readout", text: "statistics learned from MIDI — seed names the take, morph is how much re-rolls per pass" }));
+  // Three "next" buttons, because they answer different questions: the loop
+  // comes round again; a different take of the same style; and more drift, which
+  // steps the DIAL rather than the take, so you can hear it open up.
+  bodyEl.append(row(pick.el, button("Send", send, { kind: "es-primary" })),
+    row(button("Next time round", () => { pass.value += 1; send(); }, { title: "With Change each time above 0, the groove drifts" }),
+      button("Another take", () => { seed.value += 1; pass.value = 0; send(); }, { title: "A different take of the same style, from the first time round" }),
+      button("More change", () => { const next = morph.value + 0.25; morph.value = next > 1 ? 0 : next; send(); }, { title: "A quarter more change each time round, then back to none" })),
+    status, upiOut, sliders(seed, pass, morph));
   return () => {};
 }
 
@@ -1922,14 +1811,13 @@ export function drumStyleModule(ctx, bodyEl, state) {
 export function drumKitModule(ctx, bodyEl, state) {
   const S = (k, d) => state[k] ?? d;
   let audioCtx = null, gain = null, offBus = null, hits = 0;
-  const status = el("div", { class: "ws-readout", text: "off — click power, then send to \u2018drums\u2019 (Pattern Player, Keys…)" });
-  const powerBtn = powerButton(async (wantOn) => {
+  const status = readout(ctx, "Turn Sound on, then send to Drum Kit from Keys or the Pattern Player.");
+  const sound = soundSwitch(async (wantOn) => {
     if (!wantOn) { await audioCtx?.suspend(); paint(); return; }
     await power();
   });
-  const level = el("input", { class: "ws-range", type: "range", min: 0, max: 1, step: 0.01,
-    value: S("level", 0.8), "aria-label": "Level",
-    oninput: () => { if (gain) gain.gain.value = Number(level.value); Object.assign(state, { level: Number(level.value) }); ctx.save(); } });
+  const level = share("Level", S("level", 0.8), { step: 0.01, ends: ["silent", "full"],
+    onChange: (v) => { if (gain) gain.gain.value = v; state.level = v; ctx.save(); } });
 
   /**
    * Play one hit.
@@ -1961,7 +1849,7 @@ export function drumKitModule(ctx, bodyEl, state) {
         audioCtx = new (window.AudioContext || window.webkitAudioContext)();
         audioCtx.onstatechange = paint;
         gain = audioCtx.createGain();
-        gain.gain.value = Number(level.value);
+        gain.gain.value = level.value;
         gain.connect(audioCtx.destination);
         offBus = ctx.bus.subscribe((m) => {
           // `drums` and `all` only. It used to accept `vane` too, so that the
@@ -1983,29 +1871,23 @@ export function drumKitModule(ctx, bodyEl, state) {
       }
       if (audioCtx.state !== "running") await audioCtx.resume();
       paint();
-    } catch (e) { status.textContent = "✗ audio: " + (e && e.message || e); }
+    } catch (e) { status.tell(`Sound can’t start: ${e && e.message || e}`); }
   }
   function paint() {
     if (!audioCtx) return;
     const on = audioCtx.state === "running";
-    powerBtn.setState(on);
+    sound.value = on;
     status.textContent = on
-      ? "kit live — listening on \u2018drums\u2019 and \u2018all\u2019"
-      : "suspended — click power to start";
+      ? "Sound is on: it plays what is sent to Drum Kit or to all."
+      : "Sound is off.";
   }
 
   // The kit, so it is obvious which note is which drum without reading a doc.
-  // One readout line rather than per-sound elements: there is no chip style in
-  // workspace.css and inventing one here is how a design language rots.
-  const legend = el("div", { class: "ws-readout",
-    text: Object.values(KIT).map((d) => `${d.note} ${d.label.toLowerCase()}`).join("  ·  ") });
+  const legend = createSection(el("div"), { title: "Which note is which drum", open: false });
+  legend.body.append(el("dl", { class: "ws-facts" }, ...Object.values(KIT).flatMap((d) => [el("dt", { text: d.label }), el("dd", { class: "es-num", text: String(d.note) })])));
 
-  bodyEl.append(
-    el("div", { class: "ws-row" }, powerBtn,
-      el("label", { class: "ws-ctl", text: "level " }, level)),
-    status,
-    legend,
-    el("div", { class: "ws-readout", text: "synthesised, no samples — note length drives the decay, so an open hat rings" }));
+  bodyEl.append(row(sound.el), status, sliders(level), legend.details,
+    el("p", { class: "es-note", text: "Made on the spot, no samples. A longer note rings longer, so an open hat rings." }));
   return () => { offBus && offBus(); try { audioCtx && audioCtx.close(); } catch { /* already gone */ } };
 }
 
@@ -2024,32 +1906,22 @@ export function drumKitModule(ctx, bodyEl, state) {
 // anything gets refused out of reflex.
 export function midiIoModule(ctx, bodyEl, state = {}) {
   const S = (k, d) => state[k] ?? d;
-  const status = el("div", { class: "ws-readout", role: "status", "aria-live": "polite",
-    text: midiSupported() ? "off — enable to route real MIDI" : "Web MIDI is not available in this browser" });
-  const inSel = el("select", { class: "ws-select", "aria-label": "MIDI input",
-    onchange: () => { selectMidiInput(inSel.value); Object.assign(state, { input: inSel.value }); ctx.save(); } });
-  const outSel = el("select", { class: "ws-select", "aria-label": "MIDI output",
-    onchange: () => { selectMidiOutput(outSel.value); Object.assign(state, { output: outSel.value }); ctx.save(); } });
+  const OFF = midiSupported() ? "MIDI is off. Turn it on to play and hear real instruments." : "This browser has no Web MIDI. Chrome, Edge, Brave and Firefox do.";
+  const status = readout(ctx, OFF);
+  const none = [["", "none"]];
+  const outPort = menu("Output", none, "", (v) => { selectMidiOutput(v); state.output = v; ctx.save(); paint(); });
+  const inPort = menu("Input", none, "", (v) => { selectMidiInput(v); state.input = v; ctx.save(); paint(); });
   let offBus = null, sent = 0, received = 0;
 
-  const fill = (sel, ports, want) => {
-    sel.replaceChildren(el("option", { value: "", text: "— none —" }),
-      ...ports.map((p) => el("option", { value: p.id, text: p.name || p.id })));
-    if (want && ports.some((p) => p.id === want)) sel.value = want;
-  };
+  const fill = (part, ports, want) => part.fill([...none, ...ports.map((p) => [p.id, p.name || p.id])], want);
   const paint = () => {
-    status.textContent = midiActive()
-      ? `on — out ${outSel.selectedOptions[0]?.text ?? "none"} · in ${inSel.selectedOptions[0]?.text ?? "none"}`
-        + ` · ${sent} sent, ${received} received`
-      : (midiSupported() ? "off — enable to route real MIDI" : "Web MIDI is not available in this browser");
+    status.textContent = midiActive() ? `Out to ${outPort.words}, in from ${inPort.words}: ${sent} sent, ${received} received.` : OFF;
   };
 
-  const enableBtn = el("button", { class: "ws-btn", text: "⏻ enable MIDI",
-    title: "Asks the browser for MIDI access",
-    onclick: async () => {
+  const enableBtn = button("Turn MIDI on", async () => {
       enableBtn.disabled = true;
       const r = await startWebMidi({
-        onDevices: (ports) => { fill(inSel, ports.inputs, inSel.value); fill(outSel, ports.outputs, outSel.value); paint(); },
+        onDevices: (ports) => { fill(inPort, ports.inputs, inPort.value); fill(outPort, ports.outputs, outPort.value); paint(); },
         onMidiIn: (detail) => {
           received++;
           /* The same event the plugin relays, so Bindings needs no branch. */
@@ -2057,11 +1929,11 @@ export function midiIoModule(ctx, bodyEl, state = {}) {
           paint();
         },
       });
-      if (!r.ok) { status.textContent = r.error; enableBtn.disabled = false; return; }
-      fill(inSel, r.ports.inputs, S("input", ""));
-      fill(outSel, r.ports.outputs, S("output", ""));
-      selectMidiInput(inSel.value); selectMidiOutput(outSel.value);
-      enableBtn.textContent = "⏻ MIDI on";
+      if (!r.ok) { status.tell(r.error); enableBtn.disabled = false; return; }
+      fill(inPort, r.ports.inputs, S("input", ""));
+      fill(outPort, r.ports.outputs, S("output", ""));
+      selectMidiInput(inPort.value); selectMidiOutput(outPort.value);
+      enableBtn.textContent = "MIDI is on";
       /* Subscribe only once MIDI is live: subscribing earlier would count
          notes as "sent" that went nowhere. */
       offBus ??= ctx.bus.subscribe((m) => {
@@ -2071,16 +1943,11 @@ export function midiIoModule(ctx, bodyEl, state = {}) {
         paint();
       });
       paint();
-    } });
+      ctx.say?.("MIDI is on.");
+    }, { kind: "es-primary", title: "Your browser asks whether this page may use MIDI" });
+  enableBtn.disabled = !midiSupported();
 
-  bodyEl.append(
-    el("div", { class: "ws-row" }, enableBtn,
-      el("button", { class: "ws-btn ghost", text: "✋ all off",
-        title: "Panic — note-offs on every sounding note",
-        onclick: () => { sendAllOff(); paint(); } })),
-    el("div", { class: "ws-row" }, el("span", { class: "ws-label", text: "out" }), outSel),
-    el("div", { class: "ws-row" }, el("span", { class: "ws-label", text: "in" }), inSel),
-    status);
+  bodyEl.append(row(enableBtn, button("All notes off", () => { sendAllOff(); paint(); }, { kind: "es-quiet" })), row(outPort.el, inPort.el), status);
 
   /* Leave nothing ringing when the panel closes. */
   return () => { offBus?.(); sendAllOff(); };
@@ -2104,42 +1971,33 @@ export function rndCompanionModule(ctx, bodyEl, state) {
   let status = rndEmptyStatus();
   let lastPublishedSeed = null;
 
-  const statusEl = el("div", { class: "ws-readout", "aria-live": "polite", text: "not connected" });
-  const seedEl = el("div", { class: "ws-mono ws-seed", text: "--" });
-  const seedInput = el("input", { type: "text", class: "ws-input", "aria-label": "Seed",
-    placeholder: "0x00000000 or a decimal number", value: state.seed ?? "" });
+  const statusEl = readout(ctx, "Not connected.");
+  const seedEl = el("p", { class: "ws-seed es-num", text: "No seed yet" });
+  const seedInput = text("Seed", state.seed ?? "", { mono: true, placeholder: "0x00000000, or a number" });
 
-  const connectBtn = el("button", { class: "ws-btn", text: "Connect",
-    onclick: () => connect().catch((e) => setStatus(String(e.message ?? e))) });
-
-  const sendBtn = el("button", { class: "ws-btn", text: "Send", disabled: "",
-    onclick: () => {
-      const value = rndParseSeed(seedInput.value);
-      if (value === null) { setStatus(`"${seedInput.value}" is not a seed`); return; }
-      state.seed = rndFormatSeed(value); ctx.save();
-      send(rndEncodeSeed(value));
-      setStatus(`sent ${rndFormatSeed(value)}`);
-    } });
-
+  const connectBtn = button("Connect", () => connect().catch((e) => setStatus(String(e.message ?? e), true)), { kind: "es-primary" });
+  const sendBtn = button("Send", () => {
+    const value = rndParseSeed(seedInput.value);
+    if (value === null) { setStatus(`“${seedInput.value}” is not a seed.`, true); return; }
+    state.seed = rndFormatSeed(value); ctx.save();
+    send(rndEncodeSeed(value));
+    setStatus(`Sent ${rndFormatSeed(value)}.`, true);
+  });
   // Costs a brief audible mute, so it is a button and never a timer.
-  const readBtn = el("button", { class: "ws-btn", text: "Read", disabled: "",
-    onclick: () => { send(rndEncodeUnlockAndDump()); setStatus("asked for a dump (device mutes briefly)"); } });
+  const readBtn = button("Read its seed", () => { send(rndEncodeUnlockAndDump()); setStatus("Asked the RND for its seed. It goes quiet for a moment.", true); });
+  sendBtn.disabled = readBtn.disabled = true;
 
-  bodyEl.append(
-    el("div", { class: "ws-row" }, connectBtn, statusEl),
-    seedEl,
-    el("div", { class: "ws-row" }, seedInput, sendBtn, readBtn),
-  );
+  bodyEl.append(row(connectBtn, readBtn), statusEl, seedEl, el("div", { class: "ws-entry" }, seedInput, sendBtn));
 
-  function setStatus(text) { statusEl.textContent = text; }
+  function setStatus(words, asked = false) { if (asked) statusEl.tell(words); else statusEl.textContent = words; }
 
   function send(bytes) {
-    if (!output) { setStatus("no RND output — Connect first"); return; }
+    if (!output) { setStatus("No RND to send to: connect it first.", true); return; }
     output.send(Uint8Array.from(bytes));
   }
 
   async function connect() {
-    if (!navigator.requestMIDIAccess) throw new Error("Web MIDI unavailable (use Chromium)");
+    if (!navigator.requestMIDIAccess) throw new Error("This browser has no Web MIDI with SysEx. Chrome, Edge or Brave do.");
 
     access = await navigator.requestMIDIAccess({ sysex: true });
     access.onstatechange = bind;
@@ -2159,7 +2017,7 @@ export function rndCompanionModule(ctx, bodyEl, state) {
     const ready = Boolean(input && output);
     sendBtn.disabled = !ready;
     readBtn.disabled = !ready;
-    setStatus(ready ? (output.name ?? "connected") : "no port named RND");
+    setStatus(ready ? `Connected to ${output.name ?? "the RND"}.` : "No MIDI port has RND in its name.", true);
   }
 
   function onMidi(ev) {
@@ -2174,21 +2032,19 @@ export function rndCompanionModule(ctx, bodyEl, state) {
     // other module on the plane.
     if (status.seed !== undefined && status.seed !== lastPublishedSeed) {
       lastPublishedSeed = status.seed;
-      ctx.bus.publish(makeMessage("param", FROM, "*", {
-        id: "rnd.seed", value: status.seed, label: rndFormatSeed(status.seed),
-      }));
+      ctx.bus.publish(makeMessage(FROM, "param", { mode: "set", id: "rnd.seed", value: status.seed, label: rndFormatSeed(status.seed) }));
     }
   }
 
   function render() {
-    seedEl.textContent = status.seed === undefined ? "--" : rndFormatSeed(status.seed);
+    seedEl.textContent = status.seed === undefined ? "No seed yet" : rndFormatSeed(status.seed);
 
     const bits = [];
     if (status.scaleIndex !== undefined) bits.push(rndScaleName(status.scaleIndex));
     if (status.root !== undefined) bits.push(`root ${rndRootName(status.root)} when read`);
     if (status.tempoBpm !== undefined) bits.push(`${status.tempoBpm} BPM as reported`);
     if (status.engines.length) bits.push(status.engines.map((e) => e.name).join(", "));
-    if (bits.length) setStatus(bits.join(" · "));
+    if (bits.length) setStatus(bits.join(", "));
   }
 
   return () => {

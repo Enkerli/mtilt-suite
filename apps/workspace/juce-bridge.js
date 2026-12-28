@@ -49,8 +49,12 @@ if (typeof window !== "undefined" && !window.__wsLogPatched && juceAvailable()) 
   }
 }
 
-/** A bus `note` message crossing to the plugin's MIDI out. */
+/**
+ * A bus `note` message crossing to the plugin's MIDI out. The C++ side knows notes with a length only: a held note
+ * (gate "on") sounds for the default length, and its release crosses as nothing. It used to cross as a second note.
+ */
 export function sendNoteOut(body) {
+  if (body.gate === "off") return;
   juceEmit("noteOut", {
     notes: body.notes ?? [],
     velocity: body.velocity ?? 96,
