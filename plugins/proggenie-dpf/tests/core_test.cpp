@@ -546,6 +546,62 @@ static void testSuiteCues()
     if (! same) for (auto& g : got) std::printf("    got (%d,%d)\n", g.first, g.second);
     CHECK(same, "the progression once, then each chord at its beat, the first again as the loop comes round (%zu)", got.size());
 
+    {
+        // Around hosts that drop SysEx: the chord now goes to <library>/chords/ (its own thread), and with
+        // "chordNotes" on the clip, the chord is held on channel 16 too, never allocating.
+        const std::filesystem::path lib = std::filesystem::temp_directory_path() / "proggenie-chords-test";
+        std::filesystem::remove_all(lib);
+        enkerli::suitelib::setLibraryDir(lib);
+        {
+            // {"v":1,"type":"chord","body":{"symbol":"Cmaj7","next":"F"}} packed in sevens (ASCII: every msb 0)
+            const std::string json = R"({"v":1,"type":"chord","body":{"symbol":"Cmaj7","next":"F"}})";
+            std::string bytes = "[240,125,69,75,1,0,5,0,0,0,1";
+            for (size_t g = 0; g < json.size(); g += 7)
+            {
+                bytes += ",0";
+                for (size_t i = g; i < std::min(json.size(), g + 7); ++i) bytes += "," + std::to_string((int) json[i]);
+            }
+            bytes += ",247]";
+            bool ok2 = false;
+            const Json cc = Json::parse("{\"notes\":[" + note(0, 4, 48) + "],\"lengthBeats\":8,\"loop\":true,\"chordNotes\":true,"
+                                        "\"cues\":[{\"q\":0,\"bytes\":" + bytes + "}]}", &ok2);
+            CHECK(ok2, "the chord clip parses");
+            ProgGenieCore r;
+            r.startSharingChords();
+            r.setClip(cc);
+            Host hr; hr.playing = true;
+            std::vector<int> held;
+            gAllocs = 0;
+            for (int b = 0; b < 4; ++b)
+            {
+                enkerli::Transport t; t.valid = true; t.playing = true; t.ppq = hr.ppq; t.bpm = hr.bpm;
+                hr.block->clear();
+                gCounting = true;
+                r.process(t, hr.sr, 512, nullptr, 0, *hr.block);
+                gCounting = false;
+                for (uint32_t k = 0; k < r.sysexCount(); ++k)
+                    if (r.sysex(k).size == 3 && r.sysex(k).data[0] == 0x9f) held.push_back(r.sysex(k).data[1]);
+                hr.ppq += 512 * hr.bpm / 60.0 / hr.sr;
+            }
+            CHECK(gAllocs == 0, "holding the chord never allocates (%ld)", gAllocs.load());
+            CHECK((held == std::vector<int> { 48, 52, 55, 59 }), "Cmaj7 held on channel 16 (%zu notes)", held.size());
+            std::string text;
+            for (int tries = 0; tries < 40 && text.empty(); ++tries)
+            {
+                std::this_thread::sleep_for(std::chrono::milliseconds(25));
+                if (std::filesystem::exists(lib / "chords"))
+                    for (auto& e : std::filesystem::directory_iterator(lib / "chords"))
+                    { std::ifstream in(e.path()); text.assign(std::istreambuf_iterator<char>(in), {}); }
+            }
+            bool ok3 = false;
+            const Json now = Json::parse(text, &ok3);
+            CHECK(ok3 && now.text("symbol") == "Cmaj7" && now.text("from") == "proggenie" && now.number("pcs", 0) == 2193,
+                  "the chord now is in the library folder (%s)", text.c_str());
+        }
+        CHECK(std::filesystem::is_empty(lib / "chords"), "and goes when the plug-in does");
+        enkerli::suitelib::setLibraryDir({});
+    }
+
     // Stopped, nothing; playing again, the progression goes out once more.
     h.playing = false;
     CHECK(listen(p, h, 50).empty(), "nothing while the host is stopped");

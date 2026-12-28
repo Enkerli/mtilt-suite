@@ -27,6 +27,7 @@
 
 #include "../../consort-dpf/core/ClipScheduler.hpp"
 #include "../../consort-dpf/core/SuiteCues.hpp"
+#include "../../consort-dpf/core/ChordShare.hpp"
 #include "../../consort-dpf/core/Json.hpp"
 #include "../../consort-dpf/core/LibraryMessages.hpp"
 
@@ -319,7 +320,7 @@ public:
 
     /** The suite's SysEx for this block (the progression's chords, SuiteCues.hpp): the shell writes them at the
         block's first frame, ahead of its notes. Valid until the next process(). Audio thread. */
-    static constexpr uint32_t kMaxSysex = 16;
+    static constexpr uint32_t kMaxSysex = 32;   // frames, and the chord's held notes with chordNotes
     uint32_t sysexCount() const noexcept { return fSysexCount; }
     const enkerli::SuiteSysex& sysex(uint32_t i) const noexcept { return fSysex[i]; }
 
@@ -341,6 +342,7 @@ private:
                                                              (int) n.number("channel", 1)));
         fScheduler.setClip(std::move(clip));
         fCues.set(v.get("cues").isArray() ? v : Json());   // { cues, once } ride with the clip (page: suite-cues.js)
+        if (v.get("chordNotes").isBool()) fCues.setHeldNotes(v.flag("chordNotes", false));   // held on channel 16 too
     }
 
     void push(const NoteIn& n) noexcept
@@ -356,6 +358,12 @@ private:
     enkerli::ClipScheduler fScheduler;
     enkerli::SuiteCues fCues;
     enkerli::SuiteSysex fSysex[kMaxSysex];   // audio thread
+public:
+    /** The chord now, in the suite library folder for Cushion and Swoop (ChordShare.hpp), on a thread of its own: this
+        plug-in has no worker, and its page's idle stops when the page closes. */
+    void startSharingChords() { fChordShare.start(fCues); }
+private:
+    enkerli::ChordShare fChordShare { "proggenie" };   // after fCues: it reads them, and stops before they go
     uint32_t fSysexCount = 0;
 
     mutable std::mutex fMutex;
