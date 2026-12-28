@@ -870,6 +870,7 @@ a manifest and no item (the host quit first) is still a take.
 |---|---|---|---|
 | Vane, Frankensax | under Keep more, saved with the session (not in presets or takes) | writes the group take and calls its members (`invite: "members"`, closes 20 s after the end) | as a member: MIDI, sound, Sounds |
 | Cushion | beside its hints | (later: GROUP_TAKES.md slice 3) | as an effect, its group's calls and takes it heard; `member.follows` |
+| Swoop, Swoop MIDI (2026-12-28, branch `swoop/group-takes`) | in *MPE out*, kept with the session | no Keep of its own | as a member: its MPE out (zone and bend range first, notes sounding at the start begun there), its sound (Swoop), its session; from a thread of its own, window open or not (`plugins/swoop-dpf/core/SwoopTakes.hpp`, DPF's shared parts in `plugins/consort-dpf/core/KeepAnswer.hpp`) |
 | Others | not yet | not yet | Cushion-style effects only |
 
 Schemas: `docs/schemas/mtilt-take.schema.json` (`group`, `state`),
