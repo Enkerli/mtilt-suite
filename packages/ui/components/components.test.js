@@ -167,7 +167,8 @@ describe("pitch grid", () => {
     expect(fitPads("chromatic-square", 230).id).toBe("exquis");
     expect(fitPads("exquis", 170).id).toBe("scale-square");
     for (const id of Object.keys(PAD_LAYOUTS)) for (let w = 160; w <= 1300; w += 10) expect(fitPads(id, w).px, `${id} at ${w}`).toBeGreaterThanOrEqual(44);
-    expect(fitPads("scale-hex", 1300).cols).toBe(12);
+    for (let w = 600; w <= 1400; w += 20) expect(fitPads("chromatic-square", w).px, `at ${w}`).toBeLessThanOrEqual(55.01); // wide: more columns, not bigger pads
+    expect(fitPads("scale-hex", 1300).cols).toBe(18);
     expect(fitPads("exquis", 100).px * 3).toBeLessThan(100); // too narrow for anything: smaller, not wider
   });
 
@@ -200,6 +201,12 @@ describe("pitch grid", () => {
       const box = el.querySelector("svg").getAttribute("viewBox").split(" ").map(Number);
       expect(box[2]).toBeCloseTo(340);
       expect(grid.layout).toMatchObject({ wanted: "chromatic-square", shown: "chromatic-square", cols: 5 });
+    });
+    it("stops at the last MIDI note, and keeps pads at 55 px with room at the sides past 18 columns", () => {
+      const { el } = make({ pads: "scale-square", set: { pcs: [0, 4, 7], tonic: 0, name: "C major triad" } }, 1300);
+      expect(Math.max(...[...el.querySelectorAll("[data-midi]")].map((p) => Number(p.dataset.midi)))).toBeLessThanOrEqual(127);
+      const wide = make({}, 1300).el.querySelector("svg");
+      expect(parseFloat(wide.style.maxWidth)).toBeLessThan(1300);
     });
     it("says when another layout stands in", () => {
       const onLayout = vi.fn(), { grid } = make({ onLayout }, 230);
