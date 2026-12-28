@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MTILT • Together, again</title>
+<style>
+*{box-sizing:border-box}body{background:#f5f3ec;color:#183d36;margin:0 auto;max-width:990px;padding:clamp(12px,3vw,32px);font:16px/1.45 system-ui,sans-serif}
+h1,h2,p{margin:0}h1{font:normal clamp(34px,6vw,60px)/1.05 Georgia;letter-spacing:-.04em}h2{font:normal 28px Georgia}
+small,.eyebrow{font:600 12px/1.55 ui-monospace,monospace;letter-spacing:.06em;color:#50645e}
+.eyebrow{color:#a04023;text-transform:uppercase}header,.row,nav{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+header{padding:6px 0 20px;border-bottom:2px solid;margin-bottom:16px}section{margin-top:14px;border:1px solid #d6dad0;background:#fffef9;padding:clamp(12px,2.3vw,24px);border-radius:15px}
+button,select,input{font:inherit;color:inherit;min-height:42px;border:1px solid #b6c2ba;border-radius:8px;background:white;padding:7px 11px;max-width:100%}button{font-weight:600;cursor:pointer;touch-action:manipulation}
+button:hover{background:#f8eedf}.main,button.active{background:#155849;color:white;border-color:#155849}.main:hover{background:#1e715e}button.chosen{outline:2px solid #be542f;outline-offset:1px}
+nav{justify-content:flex-start}input[type=range]{width:100%;accent-color:#155849;padding:0;background:none;display:block}label{font-size:14px;font-weight:600}output{color:#ad4523;float:right;font:600 15px ui-monospace,monospace}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(158px,1fr));gap:15px;margin:16px 0 6px}
+#chords{display:grid;grid-template-columns:repeat(8,1fr);gap:6px;margin-top:14px}#chords button{padding:8px 1px;font-size:18px}button span{font:12px monospace;display:block;opacity:.81;margin-bottom:4px}
+p{font-size:15px;color:#426059}.detail{color:#a04023;margin:10px 0 0;font-weight:550}svg{display:block;width:100%;height:auto;margin:8px auto}#chart{background:#f4f6f0;border-radius:9px}
+input[type=text]{width:100%;margin-top:5px;font:16px ui-monospace,monospace}summary{cursor:pointer}details{margin:12px 0 0;font-size:15px}a{color:inherit}#status{font-size:14px}
+@media(max-width:720px){#chords{grid-template-columns:repeat(4,1fr)}.grid{grid-template-columns:1fr 1fr;gap:10px}button,select{font-size:15px}#chords button{font-size:16px}}
+</style>
+<header><div><div class="eyebrow">MTILT &nbsp; / &nbsp; 07 &nbsp; · &nbsp; local study</div><h1>Together, again</h1></div><small id="take"></small></header>
+<nav><button class="main" id="play">▶ Play 8 bars</button><button id="stop">Stop</button><button id="again">New take</button><button id="save">Save MIDI ↓</button><span id="status" role="status"></span></nav>
+<section><div class="row"><h2>Where is the bass going?</h2><small>TAP A BAR TO INSPECT</small></div>
+<div id="chords"></div><p class="detail" id="movement"></p>
+<details><summary>Change the progression or the passing tones</summary>
+<label>One chord per bar, eight bars<input id="route" type="text" value="Dm7 G7 Cmaj7 Am7 Dm7 Db7 Cmaj7 A7"></label>
+<div class="row"><button id="apply">Apply chords</button><label>Bass approach <select id="approach"><option value="-1">Vary by context</option><option value="0">Below</option><option value="1">Above</option><option value="2">Enclose</option><option value="3">Leave space</option></select></label></div>
+<p id="hint">Use A to G with optional b or # followed by maj7, m7, 7 or m7b5. The final bar points back to bar one.</p></details>
+<div class="grid"><label>Timing <output id="timeValue"></output><input id="time" type="range" min="0" max="150" value="100"></label>
+<label>Drum accents <output id="velValue"></output><input id="vel" type="range" min="0" max="125" value="100"></label>
+<label>Tempo <output id="bpmValue"></output><input id="bpm" type="range" min="65" max="160" value="104"></label>
+<label>Listen to<br><select id="solo"><option>Everyone</option><option>Kit alone</option><option>Bass + kit</option><option>Guide tones</option><option>Lead alone</option></select></label></div>
+<div class="row"><small id="cell"></small><small>DOT SIZE = VELOCITY</small></div><div id="chart"></div>
+<p id="explain"></p><p id="source"></p>
+</section>
+<section><div class="row"><h2>One breath, six partials</h2><button id="test">▶ Hear one note</button></div>
+<div class="grid"><label>Breath · CC2 <output id="ccValue"></output><input id="cc" type="range" min="0" max="127" value="85"></label>
+<label>Test note <output id="pitchValue"></output><input id="pitch" type="range" min="43" max="72" value="55"></label>
+<label>Lead colour<br><select id="scale"><option value="3542">PCO · 3542</option><option value="3314">Noodling · 3314</option></select></label>
+<label>Voice model<br><select id="fixed"><option>Follow breath</option><option>Fixed at 70</option><option>Steady only</option></select></label></div>
+<div id="partials"></div><p id="voiceSource"></p>
+<details><summary>What did the computer learn?</summary>
+<p>The kit chooses a whole recorded bar from a table of measured transitions. The bass anticipates the next root. Guide tones move by short steps and tie common pitches. The lead repeats a rhythmic idea with changing endings. Chord choice, pitch weights, phrasing and bass rules are editable in the player code. Only the kit and six-partial sound come from fitted data.</p>
+<p>The lead uses the selected collection relative to each root, giving chord tones priority on strong beats. Out-of-collection chord tones remain available. Playback uses an octave fold for the spectral lookup of the high lead. MIDI carries notes and velocities. Recreate the timbre separately.</p></details>
+</section>
+<p style="margin-top:14px">Local playback · Controls update the next take. Stop and play again to compare the same seed. New take changes the seed. Save MIDI includes the selected parts.</p>
+<script>
+'use strict'
+const [G,V]=/*MODELS*/null;
+const $=id=>document.getElementById(id), val=id=>Number($(id).value), clamp=(x,a,b)=>Math.max(a,Math.min(b,x))
+const names='C Db D Eb E F Gb G Ab A Bb B'.split(' '), note=n=>names[(n+120)%12]+(Math.floor(n/12)-1)
+const Q=480,B=4*Q, kinds={maj7:[4,11],m7:[3,10],7:[4,10],m7b5:[3,10]}
+let seed=73,focusBar=0,score,route,ctx,timer,master
+function parse(str){
+ let items=str.trim().split(/\s+/)
+ if(items.length!==8)throw Error('Please give eight chords.')
+ return items.map(name=>{
+ let m=name.match(/^([A-G])([b#]?)(maj7|m7b5|m7|7)$/)
+ if(!m)throw Error('Check the chord '+name)
+ let pc=({C:0,D:2,E:4,F:5,G:7,A:9,B:11}[m[1]]+(m[2]=='b'?-1:m[2]=='#'?1:0)+12)%12
+ let [third,seventh]=kinds[m[3]],fifth=m[3]=='m7b5'?6:7
+ return {name,pc,root:36+pc,tones:[0,third,fifth,seventh],guides:[third,seventh].map(n=>n+pc)}
+ })
+}
+function compose(){
+ let state=seed,rand=()=>((state=(Math.imul(1664525,state)+1013904223)>>>0)/4294967296)
+ function choose(weights){let r=rand()*weights.reduce((a,b)=>a+b,0);for(let i=0;i<weights.length;i++)if((r-=weights[i])<0)return i;return 0}
+ let cell=G.start,notes=[],info=[],prev=[53,60],held=[],last=69
+ const pct=val('time')/100, accent=val('vel')/100
+ const near=(a,b)=>a+12*Math.round((b-a)/12)
+ function put(ch,t,p,v,d){
+   let e={ch,t:Math.max(0,Math.round(t)),p,v:clamp(Math.round(v),1,127),d:Math.max(1,Math.round(d))}
+   notes.push(e);return e
+ }
+ // Two occurrences of each question, with a shorter answer every fourth bar.
+ const rhythms=[[0,3,6,7,10],[2,5,6,10,14],[0,3,6,7,12],[2,6,8]]
+ for(let i=0;i<8;i++){
+   let c=route[i],dest=route[(i+1)%8],base=i*B,kit=G.cells[cell]
+   let time=(s,preferred)=>{
+    let at=kit.filter(h=>h[0]===s)
+    return base+120*s+pct*((at.find(h=>h[1]==preferred)||at[0]||[0,0,0,0])[3])
+   }
+   for(let [s,p,v,d] of kit)put(10,base+s*120+pct*d,p,76+(v-76)*accent,52)
+   let voicings=[]
+   for(let a=49;a<=61;a++)for(let b=a+2;b<=68;b++)
+    if(c.guides.every(g=>[a%12,b%12].includes(g%12)))voicings.push([a,b])
+   let cost=pair=>Math.abs(pair[0]-prev[0])+Math.abs(pair[1]-prev[1])+.08*Math.abs(pair[1]-pair[0]-6)
+   let pair=voicings.sort((a,b)=>cost(a)-cost(b))[0]
+   pair.forEach((p,k)=>{if(held[k]&&prev[k]===p)held[k].d+=B;else held[k]=put(k+2,base,p,52+4*k,B-35)})
+   prev=pair
+   let target=dest.root, sign=Math.sign(target-c.root)
+   let approach=val('approach')
+   if(approach<0)approach=i%4===3?3:(i%4===1||sign===0)?2:(sign>0?0:1)
+   let steps=[[-1],[1],[1,-1],[]][approach]
+   let mid=near(c.pc+c.tones[1],c.root+3), fifth=near(c.pc+c.tones[2],target)
+   put(1,time(0,36),c.root,98,345)
+   if(i%4!==3)put(1,time(4,38),mid,68,i%2?208:298)
+   put(1,time(8,36),fifth,84,approach===3?478:335)
+   steps.forEach((delta,j)=>put(5,time(steps.length==2?12+2*j:14,42),target+delta,64+j*11,155))
+   let motif=rhythms[i%4],lead=[]
+   for(let j=0;j<motif.length;j++){
+    let s=motif[j],strong=s%4===0||j===motif.length-1
+    let choices=[],weights=[],contour=[0,3,-1,-2,3][j]*(i>=4?-1:1)
+    for(let p=62;p<=78;p++){
+      let pc=(p-c.pc+120)%12,ct=c.tones.includes(pc)
+      if(!ct&&!(val('scale')&(2048>>pc)))continue
+      let w=pc===0?8:pc===c.tones[2]?6:ct?4:pc<=2?.65:1.8
+      if(strong&&!ct)w*=.2
+      if(p===last)w*=.25
+      choices.push(p);weights.push(w*Math.exp(-Math.abs(p-last-contour)/2.25))
+    }
+    last=choices[choose(weights)];lead.push(last)
+    let gap=(motif[j+1]??16)-s
+    put(4,time(s,42),last,[93,61,81,57,94][j],gap*120*[.64,.51,.78,.48,.74][j])
+   }
+   info.push({cell,approach,steps:steps.map(d=>target+d),target,lead,pair})
+   cell=choose(G.nextCounts[cell])
+ }
+ // Resolve repeated keys with early hits before writing MIDI.
+ notes.sort((a,b)=>a.t-b.t);let active={}
+ for(let e of notes){let k=e.ch+'-'+e.p,pr=active[k];if(pr)pr.d=Math.min(pr.d,e.t-pr.t);active[k]=e;e.d=Math.min(e.d,B*8-e.t)}
+ return {info,notes:notes.filter(e=>e.d>0)}
+}
+function spectrum(p,b,fold=false){
+ if(fold)while(p>62)p-=12
+ let k=p<52?0:p<59?1:2
+ if($('fixed').selectedIndex===1)b=70
+ let lo=b<70?0:1,t=clamp((b-30)/40-lo,0,1),a=V.amplitudes[k]
+ return [0,1].map(z=>{if($('fixed').selectedIndex===2)z=1
+ return a[lo][z].map((x,i)=>(x*(1-t)+a[lo+1][z][i]*t)*Math.min(1,b/30))})
+}
+function inspect(i){
+ focusBar=i
+ ;[...$('chords').children].forEach((el,j)=>el.classList.toggle('chosen',i===j))
+ let a=score.info[i],hits=G.cells[a.cell],lanes=[...new Set(hits.map(x=>x[1]))].sort((a,b)=>a-b)
+ $('movement').textContent=['From below','From above','Enclosure','Space before the change'][a.approach]+'   ·   '+[...a.steps,a.target].map(note).join(' → ')+'   /   guides '+a.pair.map(note).join(' + ')
+ $('cell').textContent='BAR '+(i+1)+'   /   SOURCE BAR '+G.representativeBars[a.cell]
+ let h=42*Math.max(1,lanes.length)+14
+ let svg='<svg viewBox="0 0 830 '+h+'">'
+ for(let s=0;s<=16;s++)svg+='<path d="M'+(94+s*45)+' 6v'+(h-12)+'" stroke="'+(s%4?'#dce2d9':'#95a99d')+'"/>'
+ lanes.forEach((p,k)=>{
+  let y=k*42+28
+  svg+='<text x="9" y="'+(y+5)+'" fill="#35594e" font-size="16">'+({36:'Kick',38:'Snare',42:'Hat'}[p]||p)+'</text>'
+  for(let [s,n,v,d] of hits)if(p===n){
+   let x=94+s*45,actual=x+d/120*45*val('time')/100
+   svg+='<circle cx="'+x+'" cy="'+y+'" r="10" fill="none" stroke="#92a99c"/><circle cx="'+actual+'" cy="'+y+'" r="'+(3+clamp(76+(v-76)*val('vel')/100,1,127)/13)+'" fill="'+(p===38?'#bf522a':'#136453')+'"/>'
+  }
+ })
+ $('chart').innerHTML=svg+'</svg>'
+ let hit=hits.filter(h=>h[3]).sort((a,b)=>Math.abs(b[3])-Math.abs(a[3]))[0]
+ $('explain').textContent=hit?'The largest shift here is '+Math.abs(hit[3]*val('time')/100*60000/(480*val('bpm'))).toFixed(1)+' ms '+(hit[3]<0?'early':'late')+'. The rings mark straight sixteenths.':'This source bar is on the grid.'
+}
+function showVoice(){
+ let a=spectrum(val('pitch'),val('cc')),svg='<svg viewBox="0 0 800 83">'
+ for(let k=0;k<6;k++){
+ let x=13+k*132
+ svg+='<text x="'+x+'" y="20" font-size="15" fill="#36554e">H'+(k+1)+'</text>'
+ for(let j=0;j<2;j++)svg+='<rect x="'+x+'" y="'+(31+20*j)+'" width="'+(115*Math.sqrt(a[j][k]/peak))+'" height="13" rx="3" fill="'+(j?'#136453':'#bf522a')+'"/>'
+ }
+ $('partials').innerHTML=svg+'</svg>'
+ $('ccValue').textContent=val('cc');$('pitchValue').textContent=note(val('pitch'))
+}
+function redraw(){
+ stop();score=compose()
+ $('take').textContent='TAKE '+seed
+ for(let id of ['time','vel','bpm'])$(id+'Value').textContent=val(id)+(id==='bpm'?' bpm':'%')
+ $('chords').innerHTML=''
+ route.forEach((c,i)=>{let b=document.createElement('button');b.innerHTML='<span>0'+(i+1)+'</span>'+c.name;b.onclick=()=>inspect(i);$('chords').appendChild(b)})
+ inspect(focusBar);showVoice()
+}
+function selected(){return score.notes.filter(e=>[[1,2,3,4,5,10],[10],[1,5,10],[2,3],[4]][$('solo').selectedIndex].includes(e.ch))}
+function stop(){
+ clearInterval(timer)
+ if(master){master.gain.setTargetAtTime(0,ctx.currentTime,.009);let old=master;setTimeout(()=>old.disconnect(),90);master=null}
+ $('status').textContent=''
+ for(let el of $('chords').children)el.classList.remove('active')
+}
+async function start(){
+ stop();ctx??=new (window.AudioContext||window.webkitAudioContext)();await ctx.resume()
+ master=ctx.createGain();master.gain.value=.68;master.connect(ctx.destination)
+}
+const peak=Math.max(...V.amplitudes.flat(2).map(a=>a.reduce((x,y)=>x+y,0)),.0001)
+function sound(e,t,d){
+ let freq=440*2**((e.p-69)/12),v=e.v/127
+ function osc(f,amp,kind,len,tail=amp,kick=false){
+  let o=ctx.createOscillator(),g=ctx.createGain();o.type=kind;o.frequency.setValueAtTime(f,t)
+  if(kick)o.frequency.exponentialRampToValueAtTime(47,t+.085)
+  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(amp,t+Math.min(.012,len*.3))
+  g.gain.linearRampToValueAtTime(tail,t+Math.min(.21,len));g.gain.linearRampToValueAtTime(0,t+len+.026)
+  o.connect(g);g.connect(master);o.start(t);o.stop(t+len+.035)
+ }
+ if(e.ch===10){
+  if([35,36].includes(e.p))return osc(150,.46*v,'sine',.165,.001,true)
+  let sn=[37,38,40].includes(e.p),dur=sn?.145:.057
+  let source=ctx.createBufferSource(),f=ctx.createBiquadFilter(),g=ctx.createGain(),buf=ctx.createBuffer(1,Math.ceil(dur*ctx.sampleRate),ctx.sampleRate)
+  let data=buf.getChannelData(0),z=e.p+1
+  for(let i=0;i<data.length;i++){z=(Math.imul(z,1664525)+1013904223)>>>0;data[i]=z/2147483648-1}
+  source.buffer=buf;f.type='highpass';f.frequency.value=sn?1250:6800
+  g.gain.setValueAtTime(v*(sn?.24:.135),t);g.gain.exponentialRampToValueAtTime(.0001,t+dur)
+  source.connect(f);f.connect(g);g.connect(master);source.start(t)
+  if(sn)osc(183,v*.13,'sine',.092,.001);return
+ }
+ if(e.ch===4){
+  let [a,b]=spectrum(e.p,val('cc')*(e.test?1:.36+.85*v),!e.test)
+  a.forEach((x,i)=>{if(freq*(i+1)<ctx.sampleRate/2)osc(freq*(i+1),.38*x/peak,'sine',d,.38*b[i]/peak)})
+ }else if(e.ch===1||e.ch===5)osc(freq,v*.35,'triangle',d,v*.14)
+ else osc(freq,.16*v,'sine',d,.105*v)
+}
+$('play').onclick=async()=>{
+ await start();let origin=ctx.currentTime+.09,unit=60/(480*val('bpm')),events=selected(),j=0,last=-1
+ function update(){
+ let now=ctx.currentTime-origin
+ while(j<events.length&&events[j].t*unit<now+.18){let e=events[j++];sound(e,origin+e.t*unit,e.d*unit)}
+ let i=Math.floor(Math.max(0,now)/(B*unit))
+ if(i>=8){stop();return}
+ if(i!==last){last=i;inspect(i);[...$('chords').children].forEach((b,k)=>b.classList.toggle('active',k===i));$('status').textContent='Bar '+(i+1)+' of 8'}
+ }
+ timer=setInterval(update,25);update()
+}
+$('test').onclick=async()=>{await start();sound({ch:4,p:val('pitch'),v:100,test:true},ctx.currentTime+.03,1.25)}
+function midi(){
+ let tempo=Math.round(60000000/val('bpm')),track=[0,255,81,3,tempo>>16,(tempo>>8)&255,tempo&255,0,255,88,4,4,2,24,8],events=[]
+ for(let {ch,t,p,v,d} of selected())events.push([t,143+ch,p,v],[t+d,127+ch,p,0])
+ function vlq(n){let out=[n&127];while(n>>=7)out.unshift(128|(n&127));return out}
+ let prev=0
+ for(let [t,...msg] of events.sort((a,b)=>a[0]-b[0]||a[1]-b[1])){track.push(...vlq(t-prev),...msg);prev=t}
+ track.push(...vlq(8*B-prev),255,47,0)
+ let n=track.length
+ return new Uint8Array([77,84,104,100,0,0,0,6,0,0,0,1,1,224,77,84,114,107,n>>>24,(n>>>16)&255,(n>>>8)&255,n&255,...track])
+}
+$('save').onclick=()=>{let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([midi()],{type:'audio/midi'}));a.download='Together-'+seed+'.mid';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),30000)}
+$('apply').onclick=()=>{try{route=parse($('route').value);redraw();$('hint').textContent='Progression applied.'}catch(e){$('hint').textContent=e.message}}
+$('again').onclick=()=>{seed++;redraw()};$('stop').onclick=stop
+for(let id of ['time','vel','bpm','solo','scale','approach','fixed'])$(id).oninput=redraw
+for(let id of ['cc','pitch'])$(id).oninput=showVoice
+$('source').textContent=G.source+' · '+G.sourceBars+' bars reduced to '+G.cells.length+' examples.'
+$('voiceSource').textContent=V.source+' · Orange shows attack, green shows sustain. Bars use a square-root scale. Test the same note at 30, 70 and 110.'
+route=parse($('route').value);redraw()
+</script></html>

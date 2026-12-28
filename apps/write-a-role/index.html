@@ -97,6 +97,7 @@ section { background: var(--raised); border: 1px solid var(--border); border-rad
 #why { display: grid; gap: 4px; min-height: 7.5em; align-content: start; }
 #text { width: 100%; min-height: 15em; resize: vertical; padding: 12px; border: 1px solid var(--border-strong); border-radius: 10px; background: var(--bg); font-family: ui-monospace, Menlo, Consolas, monospace; font-size: .95em; line-height: 1.6; tab-size: 2; }
 #text[aria-invalid="true"] { border: 2px solid var(--accent); }
+#code { width: 100%; min-height: 18em; resize: vertical; padding: 12px; border: 1px solid var(--border-strong); border-radius: 10px; background: var(--bg); font-family: ui-monospace, Menlo, Consolas, monospace; font-size: .9em; line-height: 1.5; white-space: pre; overflow: auto; }
 #problems { display: grid; gap: 4px; }
 fieldset { border: 1px solid var(--border); border-radius: 10px; margin: 0; padding: 10px 12px 12px; display: grid; gap: 8px; min-width: 0; }
 legend { font-weight: 600; padding: 0 4px; }
@@ -166,6 +167,26 @@ input[type=range] { width: 100%; min-height: 32px; accent-color: var(--accent); 
       <button id="save" type="button">Save the file</button>
       <a id="use" class="button primary" href="../arranger/">Use it in Consort</a>
       <span id="saved" class="quiet" role="status"></span>
+    </div>
+  </section>
+  <section id="as-code" class="wide" aria-labelledby="h-code">
+    <h2 id="h-code">Take it to code</h2>
+    <p class="quiet">The same role, written for another way of making music: change a number there and hear what moves. Nothing here is sent anywhere.</p>
+    <div class="row">
+      <label class="row">In <select id="code-target"></select></label>
+      <fieldset class="row" id="code-form">
+        <legend class="quiet">Show</legend>
+        <label class="check"><input type="radio" name="code-form" value="rule" checked> the rule, over one chord</label>
+        <label class="check"><input type="radio" name="code-form" value="notes"> the notes it played here</label>
+      </fieldset>
+    </div>
+    <p id="code-how"></p>
+    <p id="code-why" class="quiet" role="status"></p>
+    <textarea id="code" readonly aria-labelledby="h-code" aria-describedby="code-how code-why" spellcheck="false"></textarea>
+    <div class="row">
+      <button id="code-copy" type="button">Copy</button>
+      <button id="code-save" type="button">Save as a file</button>
+      <span id="code-said" class="quiet" role="status"></span>
     </div>
   </section>
 </main>
