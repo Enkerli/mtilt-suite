@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: CC0-1.0
 // "Write a role", the page: the text is the role. Everything else (menus, buttons, picture, sound) reads or writes it.
 import {
-  BAR, BEAT, END, FIRST_ROLE, PARTS, SHIPPED, STEPS, WORDS, check, consortLink, frames, idFrom, noteName, playRole,
-  roleText, sentence, why, withField, withKind,
+  BAR, BEAT, END, CODE_TARGETS, FIRST_ROLE, PARTS, SHIPPED, STEPS, WORDS, canRule, check, codeFile, codeFor, consortLink,
+  frames, idFrom, noteName, playRole, roleFromHash, roleText, sentence, why, withField, withKind,
 } from "./lesson.js";
 import { makePlayer } from "./sound.js";
 import { mountPluginFrame } from "../../packages/ui/components/plugin-frame.js";
@@ -207,7 +207,7 @@ function read() {
   frame.setCurrent({ label: role.name, changed: current !== roleText(FIRST_ROLE) });
   if (document.activeElement !== $("name")) $("name").value = role.name;
   $("count").textContent = `${bass().length} notes`;
-  words(); draw(); ask(picked);
+  words(); draw(); ask(picked); showCode();
 }
 function goTo(line) {
   const lines = text.value.split("\n"), from = lines.slice(0, line - 1).join("\n").length + (line > 1 ? 1 : 0);
@@ -254,10 +254,46 @@ $("save").addEventListener("click", () => {
   frame.say(`Saved ${role.id}.role.json. In Consort, open it with Open, or from Section, More.`);
 });
 
+// ── Take it to code ──
+for (const t of CODE_TARGETS) $("code-target").append(option(t.name, t.id));
+const codeForm = $("code-form");
+let wantedForm = "rule";     // what was asked for: a role that has no rule shows its notes, and the rule comes back with the next one
+function showCode() {
+  const target = $("code-target").value || CODE_TARGETS[0].id, rule = canRule(role);
+  codeForm.querySelector('[value="rule"]').disabled = !rule.ok;
+  codeForm.value = rule.ok ? wantedForm : "notes";
+  const c = codeFor(role, target, codeForm.value);
+  $("code").value = c.text;
+  $("code-how").textContent = CODE_TARGETS.find((t) => t.id === target).how;
+  $("code-why").textContent = c.why ?? (c.form === "rule" ? "Consort also places each note in its register and follows the chords: the rule keeps every note on one root, over one chord, so it stays short enough to read." : "");
+}
+$("code-target").addEventListener("change", showCode);
+codeForm.addEventListener("change", () => { wantedForm = codeForm.value; showCode(); });
+stripField($("code-target"));
+stripField(codeForm);
+$("code-copy").addEventListener("click", async () => {
+  try { await navigator.clipboard.writeText($("code").value); frame.say("Copied."); }
+  catch { $("code").select(); frame.say("Selected: copy it with your keyboard."); }
+});
+$("code-save").addEventListener("click", () => {
+  const name = codeFile(role, $("code-target").value);
+  const a = el("a", { href: URL.createObjectURL(new Blob([$("code").value], { type: "text/plain" })), download: name });
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  frame.say(`Saved ${name}.`);
+});
+
 let kept = null;
 try { kept = localStorage.getItem(KEPT); } catch { /* private window */ }
 text.value = roleText(FIRST_ROLE);
 read();
 if (kept && kept !== text.value) { past.push(current); text.value = kept; read(); }
+// A role from Consort's "Take it to code": taken once, then the address is cleaned so a reload doesn't take it again.
+const handed = roleFromHash(location.hash);
+if (handed) {
+  write(handed);
+  history.replaceState(null, "", location.pathname + location.search);
+  requestAnimationFrame(() => $("as-code").scrollIntoView({ block: "start" }));
+}
 before = null;
 draw(); ask(-1); showStep(0);

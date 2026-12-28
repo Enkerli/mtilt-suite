@@ -46,6 +46,9 @@
 #why { display: grid; gap: 4px; min-height: 7.5em; align-content: start; }
 #text { width: 100%; min-height: 18em; height: auto; resize: vertical; padding: 12px; font: 400 0.8125rem/1.6 var(--es-font-mono); tab-size: 2; }
 #text[aria-invalid="true"] { border: 2px solid var(--es-danger); }
+#code { width: 100%; min-height: 22em; resize: vertical; padding: 12px; font: 400 0.8125rem/1.5 var(--es-font-mono); font-variant-ligatures: none; white-space: pre; overflow: auto; }
+#code-how, #code-why { max-width: 75ch; }
+#code-why:empty { display: none; }
 #problems { display: grid; gap: 4px; }
 .words-part { margin: 0; padding: 12px 14px 14px; display: grid; gap: 10px; min-width: 0; align-content: start; }
 .words-part legend { font-weight: 700; padding: 0 4px; }
@@ -113,6 +116,21 @@
     <div class="es-row">
       <button id="save" class="es-btn" type="button">Save the file</button>
       <a id="use" class="es-btn es-primary" href="../arranger/">Use it in Consort</a>
+    </div>
+  </section>
+  <section id="as-code" class="wide es-card" aria-labelledby="h-code">
+    <h2 id="h-code">Take it to code</h2>
+    <p class="es-note">The same role, written for another way of making music: change a number there and hear what moves. Nothing here is sent anywhere.</p>
+    <div class="es-row">
+      <label>In <select id="code-target"></select></label>
+      <label>Show <select id="code-form"><option value="rule">the rule, over one chord</option><option value="notes">the notes it played here</option></select></label>
+    </div>
+    <p id="code-how"></p>
+    <p id="code-why" class="es-note"></p>
+    <textarea id="code" class="es-control" readonly aria-labelledby="h-code" aria-describedby="code-how code-why" spellcheck="false"></textarea>
+    <div class="es-row">
+      <button id="code-copy" class="es-btn" type="button">Copy</button>
+      <button id="code-save" class="es-btn" type="button">Save as a file</button>
     </div>
   </section>
 </div>

@@ -223,6 +223,10 @@ function RoleFiles({ own, edit, openButton, onSave, lesson }) {
           </select>
         </label>
         <button type="button" className="es-btn es-small" onClick={() => onSave(picked)}>Save as a file</button>
+        {lesson && (
+          <a className="es-btn es-small" href={`${lesson}#role=${encodeURIComponent(JSON.stringify(picked))}`}
+            title="The same role in Sonic Pi, Pd, MNodes or Noemi, in the Write a role lesson">Take it to code</a>
+        )}
         {mine && (
           <button type="button" className="es-btn es-small" title="Parts playing it go back to being voiced with the melody. Undo brings it back."
             onClick={() => edit((s) => { s.ownRoles = s.ownRoles.filter((r) => r.id !== picked.id); })}>Take it away</button>

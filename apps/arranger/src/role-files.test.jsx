@@ -65,3 +65,14 @@ it("opens a file, says what's wrong with a bad one, replaces an edited one, and 
   expect(kept().ownRoles).toEqual([]);
   await act(async () => root.unmount());
 });
+
+it("hands any role to the lesson's code section, in the address", async () => {
+  const root = await mount();
+  await openSection();
+  const link = [...document.querySelectorAll(".ar-role-files a")].find((a) => a.textContent.trim() === "Take it to code");
+  expect(link).toBeTruthy();
+  const href = link.getAttribute("href");
+  expect(href).toMatch(/^\.\.\/write-a-role\/#role=/);
+  expect(JSON.parse(decodeURIComponent(href.split("#role=")[1])).id).toBe("walking");
+  await act(async () => root.unmount());
+});
