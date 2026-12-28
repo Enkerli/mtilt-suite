@@ -6,6 +6,8 @@ export interface SegmentedOptions<T = string> {
   label?: string;
   /** Show the label beside the strip too. */
   showLabel?: boolean;
+  /** Keep the choices on one row where they don't fit: the strip slides sideways, with the chosen one in view. */
+  oneRow?: boolean;
   options?: ReadonlyArray<SegmentedOption<T> | (T & (string | number))>;
   value?: T | null;
   disabled?: boolean;
