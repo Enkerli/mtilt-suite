@@ -22,7 +22,7 @@ part only, the network. It downloads the training tools alone, not the whole sui
 
 ```sh
 sudo apt install git python3-venv
-git clone --depth 1 --filter=blob:none --sparse -b training/kit https://github.com/Enkerli/mtilt-suite ~/mtilt-suite
+git clone --depth 1 --filter=blob:none --sparse -b models/open-private-split https://github.com/Enkerli/mtilt-suite ~/mtilt-suite
 cd ~/mtilt-suite
 git sparse-checkout set tools/scores tools/training
 python3 -m venv ~/mtilt-venv
@@ -30,7 +30,7 @@ source ~/mtilt-venv/bin/activate
 pip install numpy torch --index-url https://download.pytorch.org/whl/cpu --extra-index-url https://pypi.org/simple
 ```
 
-Once `training/kit` is merged, leave out `-b training/kit`. This PyTorch uses the processor, which is enough: held to
+Once `models/open-private-split` is merged, leave out `-b models/open-private-split`. This PyTorch uses the processor, which is enough: held to
 two processor threads, the M1 did as well in 90 seconds (2.324) as with its GPU (2.323).
 
 **The material** travels as one file of about 9 MB, `mtilt-training-material.zip`. On the Mac it is in
@@ -123,13 +123,31 @@ Before sharing the result:
 
 This shows where the material came from. It isn't legal advice.
 
+## Teaching the open model from a private one
+
+Off until you decide. A private run can play new lines over the chords of cleared pieces:
+
+```sh
+python tools/training/kit.py teach <run>
+```
+
+It writes `taught-<run>.jsonl` beside the other material. A guard drops any played line that repeats nine notes in a
+row (intervals and timing, in any key) of a piece only the private side knows. What it can't stop is influence: the
+taught lines carry the private model's style, and with it something of its private sources. That is a grey zone, so the
+lines stay private until `tools/scores/clearances.json` names the run under `teachers`, with the evidence. `teach` prints
+the entry to fill in. Then add `taught-<run>.jsonl` to the material of a copy of `open-lines` and train it: the open
+model lists the teacher among its sources.
+
+`folk=1` plays as the folk tunes do (jigs included), which is the main thing the private model knows that the open one
+doesn't.
+
 ## Hear it
 
 Copy the run's `model.json` to the Mac, then:
 
 ```sh
 cd /Users/alex/Documents/Coding/mtilt-suite
-git switch training/kit
+git switch models/open-private-split
 python3 tools/scores/install.py path/to/model.json name="Open lines, January"
 ```
 
