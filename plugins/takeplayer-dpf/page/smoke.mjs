@@ -131,6 +131,15 @@ export async function smoke(playwright, pageFile, monorepo) {
     await page.click("#lib-list button:has-text('Two rings')");
     await page.waitForSelector("#player .vp-views, #player canvas", { timeout: 15000 });
     check(true, "the Twirl take plays in the player");
+    const head = page.locator(".mtf-slot .es-transport-btn");
+    check(/Two rings/.test(await page.textContent(".mtf-current")) && await head.getAttribute("aria-label") === "Play", "the suite's frame names it, with Play in its head");
+    await page.waitForFunction(() => !document.querySelector(".mtf-slot .es-transport-btn").hasAttribute("aria-disabled"), null, { timeout: 15000 });
+    await head.click();
+    await page.waitForFunction(() => document.querySelector(".mtf-slot .es-transport-btn").getAttribute("aria-label") === "Pause", null, { timeout: 5000 }).catch(() => {});
+    check(await page.evaluate(() => !document.querySelector("#player audio").paused), "and that button plays the take");
+    await head.click();
+    check(await page.evaluate(() => [...document.querySelectorAll(".mtf-body :is([role=status], [aria-live])")].filter((n) => !n.closest(".es-transport")).length) === 0,
+      "what happened is said in one place, the foot");
     if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT, fullPage: true });
     check(posted.includes("enkerliTakeRead") && posted.includes("takePlayerRemember"), "its files read through the shell, and the take remembered");
     // The sketch takes a moment (Clair renders on the page): the take may go to the plugin first with its notes
@@ -152,6 +161,16 @@ export async function smoke(playwright, pageFile, monorepo) {
     check(await page.isChecked("#host-tempo") && posted.includes("takePlayerHostTempo"), "following the host's tempo, unless turned off");
     check(await page.evaluate(() => document.querySelector("#player audio")?.muted === true) && await page.isChecked("#host-on"),
       "and the page's own sound is quiet (Play through the host is on)");
+    if (process.env.SHOTDIR) for (const [w, h] of [[1280, 800], [390, 844], [320, 700]]) for (const scheme of ["light", "dark"]) {
+      await page.setViewportSize({ width: w, height: h });
+      await page.emulateMedia({ colorScheme: scheme });
+      await page.waitForTimeout(400);
+      const wide = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+      check(wide <= 0, `nothing wider than the window at ${w} px, ${scheme} (${wide})`);
+      await page.screenshot({ path: `${process.env.SHOTDIR}/take-${w}${scheme}.png`, fullPage: true });
+      if (w === 1280) { await page.evaluate(() => { document.querySelectorAll("#player details").forEach((d) => { d.open = true; }); document.querySelector(".tp-main").scrollTop = 1e5; }); await page.screenshot({ path: `${process.env.SHOTDIR}/take-low-${scheme}.png` }); await page.evaluate(() => { document.querySelectorAll("#player details").forEach((d) => { d.open = false; }); }); }
+    }
+    if (process.env.SHOTDIR) { await page.setViewportSize({ width: 1280, height: 720 }); await page.emulateMedia({ colorScheme: null }); }
     await page.click("label[for='cur-star-4']");
     await page.waitForTimeout(300);
     const twirl = folders.find((f) => /Two rings/.test(f.name)).path;
@@ -215,8 +234,8 @@ export async function smoke(playwright, pageFile, monorepo) {
     check(/Logic bounce/.test(await page.textContent("#player")), "and it plays as a lane beside the others");
     const options = await page.$$eval("#player .vp-add-view option", (os) => os.map((o) => o.value));
     check(options.includes("spectrogram"), "with a spectrogram to show, now that the take has a sound");
-    await page.waitForFunction(() => /Logic bounce/.test(document.getElementById("host-out").textContent), null, { timeout: 5000 }).catch(() => {});
-    const told = await page.textContent("#host-out");
+    await page.waitForFunction(() => /Logic bounce/.test(document.querySelector(".mtf-status").textContent), null, { timeout: 5000 }).catch(() => {});
+    const told = await page.textContent(".mtf-status");
     check(hostLoads.at(-1)?.sounds?.[0]?.wav?.length > 1000 && /Logic bounce/.test(told) && !/sketch/.test(told), `and the host hears the render, not the sketch synth (${told})`);
     {
       const order = () => page.$$eval("#player .vp-lanes > [data-lane]:not([hidden])", (ls) => ls.map((l) => l.dataset.lane));
@@ -266,11 +285,11 @@ export async function smoke(playwright, pageFile, monorepo) {
     check(/groove, smoke/.test(await page.textContent("#mg-list")), "and the list shows their tags");
     if (process.env.SHOTDIR) await page.locator("#tp-lib").screenshot({ path: `${process.env.SHOTDIR}/manage.png` });
     await page.click("#mg-trash");
-    await page.waitForFunction(() => /Moved 3 items to the trash/.test(document.getElementById("mg-status").textContent), null, { timeout: 15000 }).catch(() => {});
+    await page.waitForFunction(() => /Moved 3 items to the trash/.test(document.querySelector(".toast")?.textContent || ""), null, { timeout: 15000 }).catch(() => {});
     await page.fill("#mg-q", "");
     await page.waitForTimeout(100);
-    check(await page.$$eval("#mg-list li", (l) => l.length) === 2, "Move chosen to the trash takes them out of the library");
-    await page.click("#mg-shelf-trash");
+    check(await page.$$eval("#mg-list li", (l) => l.length) === 2 && /Undo/.test(await page.textContent(".toast")), "Move chosen to the trash takes them out of the library, and offers Undo");
+    await page.click("#mg-shelf .es-seg-item:has-text('The trash')");
     await page.waitForFunction(() => document.querySelectorAll("#mg-list li").length === 3, null, { timeout: 15000 }).catch(() => {});
     check(await page.$$eval("#mg-list li", (l) => l.length) === 3 && /in the trash since/.test(await page.textContent("#mg-list")), "The trash shows them, and since when");
     await page.click("#mg-list label:has-text('Take 1')");   // the take the reopened project below expects

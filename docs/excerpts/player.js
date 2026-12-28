@@ -680,7 +680,7 @@
     }
     if (cache.img) c.drawImage(cache.img, x0, 0, x1 - x0, h);
     // The frequency axis, in the left margin.
-    c.font = `400 ${10 * big}px system-ui, sans-serif`; c.fillStyle = th.muted; c.textBaseline = "middle";
+    c.font = `400 ${11 * big}px system-ui, sans-serif`; c.fillStyle = th.muted; c.textBaseline = "middle";
     for (const f of [100, 1000, 10000]) if (f > sp.fLo && f < sp.fHi) { const y = yOf(f); c.fillText(hz(f), 2, y); c.fillRect(LEFT - 4, y, 4, 1); }
     if (bright) {
       c.strokeStyle = th.accent; c.lineWidth = 2 * big; c.beginPath();
@@ -1583,7 +1583,10 @@ Made with the MTILT Suite player: https://enkerli.github.io/mtilt-suite/excerpts
       else if (e.key === "End") { e.preventDefault(); setAt(s.total); redraw(); }
       else if (e.code === "BracketLeft" || e.code === "BracketRight") { e.preventDefault(); setTiming(s.off + (e.code === "BracketLeft" ? -1 : 1) * (e.shiftKey ? 0.001 : 0.01), s.bpm); }
     });
-    matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { th = readTheme(root); redraw(); });
+    const repaint = () => { th = readTheme(root); redraw(); };
+    matchMedia("(prefers-color-scheme: dark)").addEventListener("change", repaint);
+    // A page with a light and dark choice of its own (the suite's Display and play) marks it on <html>.
+    new MutationObserver(repaint).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
     new ResizeObserver(() => redraw()).observe(views);
 
     (async () => {
