@@ -434,6 +434,9 @@ Error generating stack: `+i.message+`
   transition: background var(--es-motion-fast), color var(--es-motion-fast);
 }
 .es-btn:hover { background: var(--es-bg-sunken); }
+/* A link that looks like a button: its words in the middle, no underline, and unavailable when it has nowhere to go. */
+a.es-btn { box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
+a.es-btn[aria-disabled="true"] { opacity: 0.45; cursor: not-allowed; }
 /* Ink, not the piece's accent: the accent is kept for what is a piece's own (packages/ui/DESIGN.md). */
 .es-btn.es-primary {
   background: var(--es-fg);
@@ -1519,7 +1522,7 @@ svg > .es-pg-held + text { fill: var(--es-bg-raised); }
 
 /* \u2500\u2500 Toast \u2014 the ONE destructive-action idiom (Design pass \xB7 Q4).
    toast(text, { undo }) in components/toast.js */
-.toasts { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); z-index: 90;
+.toasts { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); z-index: 90; width: max-content; max-width: calc(100vw - 24px); /* not the half screen a centred box would shrink to */
   display: flex; flex-direction: column; gap: 8px; align-items: center; font-family: var(--es-font-sans); } /* on <body>, whose own font may be the browser's */
 :root:has(.mtf-foot) .toasts { bottom: 64px; } /* above the frame's foot, which goes on speaking */
 .toast button { font-family: inherit; }
@@ -2025,6 +2028,9 @@ main.mtf-body { max-width: 84rem; }
   transition: background var(--es-motion-fast), color var(--es-motion-fast);
 }
 .es-btn:hover { background: var(--es-bg-sunken); }
+/* A link that looks like a button: its words in the middle, no underline, and unavailable when it has nowhere to go. */
+a.es-btn { box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
+a.es-btn[aria-disabled="true"] { opacity: 0.45; cursor: not-allowed; }
 /* Ink, not the piece's accent: the accent is kept for what is a piece's own (packages/ui/DESIGN.md). */
 .es-btn.es-primary {
   background: var(--es-fg);
@@ -3110,7 +3116,7 @@ svg > .es-pg-held + text { fill: var(--es-bg-raised); }
 
 /* \u2500\u2500 Toast \u2014 the ONE destructive-action idiom (Design pass \xB7 Q4).
    toast(text, { undo }) in components/toast.js */
-.toasts { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); z-index: 90;
+.toasts { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); z-index: 90; width: max-content; max-width: calc(100vw - 24px); /* not the half screen a centred box would shrink to */
   display: flex; flex-direction: column; gap: 8px; align-items: center; font-family: var(--es-font-sans); } /* on <body>, whose own font may be the browser's */
 :root:has(.mtf-foot) .toasts { bottom: 64px; } /* above the frame's foot, which goes on speaking */
 .toast button { font-family: inherit; }
