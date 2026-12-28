@@ -1362,6 +1362,7 @@ button.es-ribbon-head:focus-visible { outline: var(--es-focus-ring); outline-off
   .es-ribbon-name { font-size: 12px; }
   .es-ribbon-set { font-size: 11px; }
   .es-ribbon-pill { padding: 0 5px; }
+  .es-steps .es-ribbon-pill small { display: none; } /* a step's sign says it already */
 }
 /* one slider a ribbon, under the board: lined up with the ribbons where they are wide enough, wrapped where not */
 .es-ribbons-stability { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); gap: 8px clamp(4px, 1.2vw, 8px); margin-top: 12px; }

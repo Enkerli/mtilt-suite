@@ -137,6 +137,7 @@ export function createRibbons(host, opts = {}) {
     if (s.onHead) lane.head.setAttribute("aria-label", [r.name, words].filter(Boolean).join(": "));
     lane.surface.setAttribute("aria-label", [`${r.name} ribbon`, words].filter(Boolean).join(", "));
     lane.el.classList.toggle("es-aside", !!r.aside);
+    lane.el.classList.toggle("es-steps", !!r.targets);
     lane.el.classList.toggle("es-ribbon-look", !!r.look);
     for (const [name, v] of Object.entries(r.look ?? {})) lane.el.style.setProperty(`--es-ribbon-${name}`, v);
     if (lane.slider) {
@@ -416,7 +417,7 @@ export function createRibbons(host, opts = {}) {
       columns();
       const was = new Map([...touches].map(([key, t]) => [key, t.pitch]));
       lanes.forEach((lane, k) => {
-        const note = lane.targets[lane.cursor];
+        const note = !lane.r.targets === !s.ribbons[k].targets ? lane.targets[lane.cursor] : null; // a step is no pitch
         lane.r = s.ribbons[k];
         fill(lane, note);
       });
