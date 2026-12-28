@@ -81,14 +81,8 @@
   .fw details[open] { display: grid; gap: 12px; padding-bottom: 14px; }
   .fw summary { cursor: pointer; font-weight: 600; min-height: 32px; align-content: center; }
   @media (pointer: coarse) { .fw summary { min-height: 44px; } }
-  .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr)); gap: 10px; }
-  .cards:empty { display: none; }
-  .fw-made { display: grid; gap: 8px; align-content: start; }
-  .fw-made h4 { margin: 0; font-size: 0.9375rem; overflow-wrap: anywhere; }
-  .fw-made .es-row { gap: 6px; }
   .fw h3 { margin: 6px 0 0; font-size: 0.9375rem; }
   progress { width: 100%; accent-color: var(--es-fg); }
-  .lab-parent { background: var(--es-bg-sunken); border-radius: var(--es-radius-md); padding: 10px 12px; }
   .lab-level { display: grid; gap: 4px; min-width: min(100%, 16rem); }
   kbd { font: 500 0.75rem var(--es-font-mono); border: 1px solid var(--es-border-strong); border-radius: 4px; padding: 0 5px; }
   #startOver.armed { border-color: var(--es-danger); color: var(--es-danger); }
@@ -227,47 +221,6 @@
       </div>
     </details>
     <p id="status" class="es-note"></p>
-  </section>
-
-  <section id="panel-lab" class="es-card fw-part" hidden>
-    <p>New sounds from old ones, on Menagerie's engines. Everything made here is an ordinary Menagerie sound: play it in Menagerie, save it as a file or keep it in your library. A sound made from a private recording stays private.</p>
-    <p class="es-note" id="labHearing"></p>
-
-    <h3 id="h-match">Make sounds from a recording</h3>
-    <p class="es-note">One note, held, works best. Every engine is tried; the closest four get longer to settle. What you bring stays private unless you say it is public domain or CC0 and why.</p>
-    <div class="es-row">
-      <label class="es-btn es-file" id="labAudioLabel">Choose a recording…<input type="file" id="labAudio" accept="audio/*"></label><span class="es-note" id="labAudioName">None chosen</span>
-      <button id="labChoose" class="es-btn" hidden>Choose a recording…</button>
-      <label class="es-field">Note (MIDI number, empty to guess) <input type="number" id="labNote" min="0" max="127" size="5" class="es-control"></label>
-      <label class="es-field">Effort <select id="labBudget"><option value="60">quick</option><option value="140" selected>good</option><option value="300">thorough</option></select></label>
-    </div>
-    <div class="es-row">
-      <label><input type="checkbox" id="labIsOpen"> This recording is public domain or CC0</label>
-      <label class="es-field">Source <input type="text" id="labSrcName" placeholder="e.g. VSCO 2 CE"></label>
-      <label class="es-field">Why I believe it <input type="text" id="labSrcEvidence" placeholder="e.g. its LICENSE says CC0 1.0"></label>
-      <span>Route: <span class="route private" id="labRoute">private</span></span>
-    </div>
-    <div class="es-row">
-      <button id="labMatch" class="es-btn es-primary">Make sounds from it</button>
-      <button id="labMatchStudy" class="es-btn" disabled>Match this study on the engines</button>
-      <button id="labCancel" class="es-btn" hidden>Stop matching</button>
-    </div>
-    <progress id="labProgress" max="1" value="0" hidden aria-label="Matching"></progress>
-    <p class="es-note" id="labMatchStatus"></p>
-    <div class="cards" id="labMatches" role="list" aria-label="Sounds made from the recording"></div>
-
-    <h3 id="h-breed">Breed a family</h3>
-    <p class="es-note">A family starts from one sound: this study, a sound from Menagerie, or any card above. Rate each member (one to five stars) and ask for the next generation: the ones you like most stay, the rest are their children.</p>
-    <p class="lab-parent" id="labParent">Parent: none yet.</p>
-    <div class="es-row">
-      <button id="labFromStudy" class="es-btn" disabled>Start a family from this study</button>
-      <button id="labFromParent" class="es-btn es-primary" hidden>Start a family from it</button>
-      <label class="es-btn es-file">Open a Menagerie sound…<input type="file" id="labOpen" accept=".json,application/json"></label>
-      <button id="labNextGen" class="es-btn" disabled>Next generation</button>
-      <button id="labKeepFamily" class="es-btn" disabled>Keep the family</button>
-    </div>
-    <p class="es-note" id="labFamilyStatus"></p>
-    <div class="cards" id="labFamily" role="list" aria-label="The family"></div>
   </section>
 
   <section id="panel-keep" class="es-card fw-part" hidden>

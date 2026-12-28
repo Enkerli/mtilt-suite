@@ -202,32 +202,32 @@ describe("Menagerie as a plugin to play", () => {
     // the host's MIDI reaches the engines directly: no Web MIDI chip in the cluster
     expect(document.getElementById("midi-chip")).toBeNull();
   });
-  it("has no breeding or modelling here, and points to Fieldwork's sound lab instead", () => {
+  it("has no breeding or modelling here, and points to the Lab instead", () => {
     for (const id of ["tab-breed", "tab-model", "tab-morph", "audio", "breedFrom", "family", "match"]) expect(document.getElementById(id), id).toBeNull();
     expect([...document.querySelectorAll('[role="tab"]')].map((t) => t.textContent)).toEqual(["All settings", "How it plays"]);
-    expect(document.getElementById("toLab").textContent).toBe("Make new sounds in Fieldwork's sound lab");
+    expect(document.getElementById("toLab").textContent).toBe("Make new sounds in the Lab");
     expect(document.querySelector('img[src*="menagerie.svg"]')).toBeNull();
     expect(document.querySelector(".mtf-icon svg")).not.toBeNull();
   });
-  it("keeps a copy of this sound in the suite library for Fieldwork's sound lab (decision 16)", async () => {
+  it("keeps a copy of this sound in the suite library for the Lab (decision 16)", async () => {
     sent.length = 0;
     document.getElementById("toLab").click();
     await new Promise((r) => setTimeout(r, 0));
     const m = wire().find((x) => x.id === "enkerliLibrarySave");
     const item = JSON.parse(m.payload.text);
-    expect(item).toMatchObject({ format: "mtilt-handoff", app: "menagerie", facets: { handoffTo: "fieldwork", carries: "menagerie-preset" } });
+    expect(item).toMatchObject({ format: "mtilt-handoff", app: "menagerie", facets: { handoffTo: "lab", carries: "menagerie-preset" } });
     expect(item.payload.filename).toMatch(/\.preset\.json$/);
     const p = JSON.parse(item.payload.text);
     expect(p.format).toBe("menagerie-preset");
     expect(p.name).toBe(document.getElementById("soundName").textContent);
     window.__ENKERLI__.receive("enkerliLibrarySaved", { file: m.payload.file, ok: true });
     await new Promise((r) => setTimeout(r, 10));
-    expect(foot()).toMatch(/Fieldwork offers it when it next opens$/);
+    expect(foot()).toMatch(/Lab offers it when it next opens$/);
   });
   it("lists Continue with… in the plugin's words, Vane greyed out with the reason", () => {
     document.querySelector(".mtf-cont > button").click();
     const items = [...document.querySelectorAll(".mtf-menu button")];
-    expect(items.map((b) => b.querySelector("span").textContent)).toEqual(["Keep for Fieldwork's sound lab", "Export sound file…", "Play this sound in Vane"]);
+    expect(items.map((b) => b.querySelector("span").textContent)).toEqual(["Keep for the Lab", "Export sound file…", "Play this sound in Vane"]);
     expect(items.map((b) => b.disabled)).toEqual([false, false, true]);
     expect(items[2].textContent).toMatch(/Not yet/);
     document.querySelector(".mtf-cont > button").click();

@@ -59,4 +59,13 @@ describe("meter", () => {
     expect(createMeter(host, { label: "Tilt", cc: 20, value: 0.5, max: 1 }).text).toBe("Tilt, 0.50");
     expect(q(".es-meter").style.getPropertyValue("--es-meter-ink")).toBe("");
   });
+
+  it("shows where a setting asked the value to be, and says both", () => {
+    const m = createMeter(document.body, { label: "Rests", min: 0, max: 1, value: 0.2, target: 0.5, format: (v) => `${Math.round(v * 100)}%` });
+    const tick = m.el.querySelector(".es-meter-target");
+    expect([tick.hidden, tick.style.left]).toEqual([false, "50%"]);
+    expect(m.text).toBe("Rests, 20%, asked for 50%");
+    m.update({ target: null });
+    expect([tick.hidden, m.text]).toEqual([true, "Rests, 20%"]);
+  });
 });

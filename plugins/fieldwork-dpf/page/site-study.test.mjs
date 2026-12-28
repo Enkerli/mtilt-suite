@@ -17,7 +17,7 @@ beforeAll(async () => {
   const r = stash("fieldwork", { from: "menagerie", kind: "fieldwork-study", name: mine.name, filename: "choir.study.json", mime: "application/json", text: JSON.stringify(mine) });
   window.location.hash = `#handoff=${r.id}`;
   const { startPage } = await import("../../../apps/fieldwork/page.mjs");
-  page = startPage({ makeVoice: async () => ({ post() {} }), voiceNeedsContext: false, sampleStudy: async () => structuredClone(sample), save() {}, canProbe: false, lab: { worker: () => ({ postMessage() {}, terminate() {} }) } });
+  page = startPage({ makeVoice: async () => ({ post() {} }), voiceNeedsContext: false, sampleStudy: async () => structuredClone(sample), save() {}, canProbe: false });
   await page.ready;
 });
 
@@ -28,8 +28,5 @@ describe("a study handed to Fieldwork on the site", () => {
     expect(document.getElementById("sourceRoute").textContent).toBe("private");
     expect(document.getElementById("studyPick").options.length).toBe(1);
     expect(document.getElementById("heardAt").hidden).toBe(false);
-  });
-  it("without a lab voice, says results can't be heard here", () => {
-    expect(document.getElementById("labHearing").textContent).toMatch(/can't be heard/);
   });
 });
