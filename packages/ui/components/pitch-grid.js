@@ -39,9 +39,17 @@ const ROLE_STYLE = {
  * hex pads, a semitone to the right, a minor third up-left and a major third up-right (`diagonals`, default
  * [3, 4]), so every second row starts a fifth up. The bottom row is the long one; the rows above it alternate
  * one pad shorter, offset half a pad. Isomorphic across every row.
+ * turned: a quarter turn to the right, as a controller stands on its side: the bottom row goes to the left edge.
  * "hex" and "square": rows `rowStep` apart and columns `colStep` apart. ("hex" offsets every second row from
  * the top, so its diagonals hold between one row pair only; use "exquis" for the Exquis layout.) */
-export function layoutCells({ layout, rows, cols, baseMidi, rowStep, colStep, diagonals = [3, 4], scale = null }) {
+export function layoutCells({ turned = false, ...geometry }) {
+  const cells = placeCells(geometry);
+  if (!turned) return cells;
+  const right = Math.max(...cells.map((c) => c.y));
+  return cells.map((c) => ({ ...c, x: right - c.y, y: c.x }));
+}
+
+function placeCells({ layout, rows, cols, baseMidi, rowStep, colStep, diagonals = [3, 4], scale = null }) {
   const cells = [];
   // With `scale` (pitch classes), every step counts degrees of that scale instead of semitones: the next pad is the
   // next note of the scale, and rows (or diagonals) move by a fixed number of degrees. The bottom-left pad is the
@@ -117,10 +125,10 @@ export function fitPads(wanted, width, margin = PAD_MARGIN) {
   return tried.find((t) => t.px >= PAD_MIN) ?? tried.reduce((a, b) => (b.px > a.px ? b : a));
 }
 
-function hexPoints(cx, cy, r) {
+function hexPoints(cx, cy, r, turned) {
   const pts = [];
   for (let i = 0; i < 6; i++) {
-    const a = (Math.PI / 3) * i + Math.PI / 6;
+    const a = (Math.PI / 3) * i + (turned ? 0 : Math.PI / 6);
     pts.push(`${cx + r * Math.cos(a)},${cy + r * Math.sin(a)}`);
   }
   return pts.join(" ");
@@ -136,6 +144,7 @@ function hexPoints(cx, cy, r) {
  * @param {number} [opts.rowStep] semitones per row up
  * @param {number} [opts.colStep] semitones per column right
  * @param {Iterable<number>} [opts.scale] pitch classes: steps count degrees of this scale instead of semitones
+ * @param {boolean} [opts.turned] a quarter turn to the right; not with pads or fit
  * @param {number} [opts.margin] room around the grid, in cells (default 0.6)
  * @param {Iterable<number>} [opts.highlight] pitch classes to mark
  * @param {Iterable<number>} [opts.highlight2] second set (e.g. chord vs scale)
@@ -179,7 +188,7 @@ export function createPitchGrid(el, opts = {}) {
     roles: null,
     // now: sounding pitch classes (playback) — a pulsing accent ring.
     now: new Set(),
-    pads: null, fit: false, set: null, scale: null, onNote: null, onLayout: null, label: null,
+    pads: null, fit: false, turned: false, set: null, scale: null, onNote: null, onLayout: null, label: null,
     ...(opts.pads ? { rows: 5 } : {}),
     ...opts,
   };
@@ -257,7 +266,7 @@ export function createPitchGrid(el, opts = {}) {
         ? document.createElementNS(SVG_NS, "polygon")
         : document.createElementNS(SVG_NS, "rect");
       if (hex) {
-        shape.setAttribute("points", hexPoints(cx, cy, unit * 0.55 * size));
+        shape.setAttribute("points", hexPoints(cx, cy, unit * 0.55 * size, g.turned));
       } else {
         shape.setAttribute("x", cx - unit * 0.46 * size);
         shape.setAttribute("y", cy - unit * 0.46 * size);
@@ -392,12 +401,14 @@ export function createPitchGrid(el, opts = {}) {
     shapes[i].setAttribute("tabindex", "0");
     shapes[i].focus();
   }
+  /** How far along its row a pad stands. */
+  const across = (c) => (state.turned ? c.y : c.x);
   /** Up and down go to the nearest pad in the next row, and remember the column they set out from. */
   function rowFrom(cell, d) {
     let best = -1;
     cells.forEach((c, i) => {
       if (c.row !== cell.row + d) return;
-      const gap = Math.abs(c.x - goalX), least = best < 0 ? Infinity : Math.abs(cells[best].x - goalX);
+      const gap = Math.abs(across(c) - goalX), least = best < 0 ? Infinity : Math.abs(across(cells[best]) - goalX);
       if (gap < least + 1e-9) best = i;
     });
     return best;
@@ -409,11 +420,13 @@ export function createPitchGrid(el, opts = {}) {
     if (i < 0 || !plays() || e.altKey || e.ctrlKey || e.metaKey) return;
     byKeys = true;
     const cell = cells[i];
+    // Turned, up the page is along a row and right is up a row.
+    const name = state.turned ? { ArrowLeft: "ArrowDown", ArrowRight: "ArrowUp", ArrowUp: "ArrowLeft", ArrowDown: "ArrowRight" }[e.key] ?? e.key : e.key;
     const to = { ArrowLeft: () => (cells[i - 1]?.row === cell.row ? i - 1 : i), ArrowRight: () => (cells[i + 1]?.row === cell.row ? i + 1 : i),
-      ArrowUp: () => rowFrom(cell, -1), ArrowDown: () => rowFrom(cell, 1), Home: () => extreme(-1), End: () => extreme(1) }[e.key];
+      ArrowUp: () => rowFrom(cell, -1), ArrowDown: () => rowFrom(cell, 1), Home: () => extreme(-1), End: () => extreme(1) }[name];
     if (to) {
       e.preventDefault();
-      arrow = e.key === "ArrowUp" || e.key === "ArrowDown";
+      arrow = name === "ArrowUp" || name === "ArrowDown";
       goTo(to());
       arrow = false;
       showRing();
@@ -424,14 +437,17 @@ export function createPitchGrid(el, opts = {}) {
     }
   });
   svg.addEventListener("keyup", (e) => { if (e.key === "Enter" || e.key === " ") noteOff("key"); });
-  svg.addEventListener("focusin", (e) => {
+  // On the host: Chromium makes an <svg> with focus listeners of its own a Tab stop, before the pads.
+  const onFocusIn = (e) => {
     const i = indexOf(e.target);
     if (i < 0) return;
     if (i !== current) { shapes[current]?.setAttribute("tabindex", "-1"); current = i; shapes[i].setAttribute("tabindex", "0"); }
-    if (!arrow) goalX = cells[i].x;
+    if (!arrow) goalX = across(cells[i]);
     showRing();
-  });
-  svg.addEventListener("focusout", () => { noteOff("key"); byKeys = true; ring.removeAttribute("d"); });
+  };
+  const onFocusOut = () => { noteOff("key"); byKeys = true; ring.removeAttribute("d"); };
+  el.addEventListener("focusin", onFocusIn);
+  el.addEventListener("focusout", onFocusOut);
 
   let lastPointer = -Infinity, pressed = null;
   svg.addEventListener("pointerdown", (e) => {
@@ -494,6 +510,8 @@ export function createPitchGrid(el, opts = {}) {
     destroy() {
       watch?.disconnect();
       for (const key of [...held.keys()]) noteOff(key);
+      el.removeEventListener("focusin", onFocusIn);
+      el.removeEventListener("focusout", onFocusOut);
       svg.remove();
     },
   };

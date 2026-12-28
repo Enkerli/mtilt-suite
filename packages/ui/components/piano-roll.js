@@ -51,7 +51,7 @@ export function chordSpans(chords, { beatsPerBar = 4 } = {}) {
     if (!inBar.length) inBar.push(null);
     const at = inBar.map((c, i) => c?.beat ?? (i / inBar.length) * beatsPerBar);
     return inBar.map((chord, i) => ({
-      bar, beat: at[i], chord: chord ?? null,
+      bar, beat: at[i], chord: chord?.pcs ? chord : null,   // { beat } alone: no chord from there on
       start: bar * beatsPerBar + at[i],
       end: bar * beatsPerBar + (at[i + 1] ?? beatsPerBar),
     }));
