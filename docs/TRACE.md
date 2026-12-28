@@ -289,6 +289,34 @@ and for quartets, beside each voice's own score, how often some traced voice hol
 handed the wrong line, told apart from a pitch never found). Fieldwork's YIN runs beside Trace as a floor, and
 librosa's pYIN with `--pyin`; both references start from pYIN, which gives it a head start.
 
+First run, 28 December 2026 (Alex's Mac; quartets on each piece's first 30 seconds):
+
+| Test | Trace, within 50 · 10 cents | Median error | Voicing recall · false alarm | Fieldwork YIN, within 50 · 10 |
+|---|---|---|---|---|
+| Solo singers (vocadito, 40) | 97.8 · 84.3 | 2.7 cents | 98.7 · 22.0 | 88.7 · 54.6 |
+| Choir singers alone (48) | 98.6 · 90.5 | 1.6 cents | 99.7 · 12.9 | 94.1 · 74.8 |
+
+| Real quartets (12) | Each voice, within 50 · 10 | Bass · tenor · alto · soprano | Any voice holds the pitch | Traced pitches that are sung |
+|---|---|---|---|---|
+| Default | 70.4 · 50.8 | 74 · 71 · 70 · 67 | 77.5 | 78.6 |
+| `sung` | 73.5 · 53.1 | 76 · 77 · 75 · 66 | 80.0 | 72.1 |
+
+What it says:
+
+- **Solo pitch holds up**: octave errors are 0.2% or less and the median error is under 3 cents. Within 10 cents
+  is lower than on synthetic lines (84 to 91% against 96 to 99.5); the references are pYIN's curves, so part of
+  that gap may be the reference's own smoothing rather than Trace's error (not yet told apart: `--pyin` would show it).
+- **Voicing is the solo weakness**: Trace keeps sounding where the singer has stopped (breaths, consonants, the
+  ends of notes) on 22% of vocadito's silent frames. The choir singers' 13% is partly the other singers heard on
+  their microphones.
+- **One choir track disagrees with its reference** (Niño Dios, tenor 3: 71% within 50 for Trace, 68% for YIN, while
+  every other singer is at 97 to 99%): most likely the reference, not the tracker.
+- **Quartets**: real singers land near the synthetic choir within 50 cents (70 to 74 against 77 to 80) and lower
+  within 10 (51 to 53 against 64 to 69). About 7 points are pitches found but handed to the wrong voice; the rest
+  are never found. The soprano is weakest. Niño Dios is hardest (55 to 64 per voice; the other two pieces 70 to
+  88). `sung` helps the tenor and alto (+5 to +6) but keeps voices sounding through a singer's rests: per-voice false
+  alarms rise from about 20% to 45%, and the share of traced pitches that are sung falls from 79 to 72%.
+
 Other sets looked at and left aside: Dagstuhl ChoirSet (CC BY-NC-SA, 5.1 GB, hand-corrected curves on the larynx
 microphones only), Cantoría (CC BY-NC, curves from pYIN and CREPE uncorrected), the Erkomaishvili recordings
 (CC BY-NC, host unreachable from the cloud), MIR-1K (no open licence).
