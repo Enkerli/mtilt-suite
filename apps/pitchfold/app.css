@@ -1,0 +1,45 @@
+/* PitchFold: its layout. Colours, type and controls come from the suite's tokens and components. */
+main.mtf-body { max-width: 84rem; }
+.pf { display: grid; gap: var(--es-gap); font-size: 0.875rem; }
+.pf p { margin: 0; }
+.pf-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--es-gap); }
+.pf-bar-end { display: flex; flex-wrap: wrap; align-items: center; gap: var(--es-gap); margin-left: auto; }
+.pf-main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 24rem); gap: var(--es-gap); align-items: start; }
+.pf-main > * { min-width: 0; }
+.pf-panel, .pf-set, .pf-editor { display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr); }
+.pf-panel :is(h2, h3) { font-size: 1rem; }
+.pf-shapes { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 24px 40px; }
+.pf-ring svg { display: block; max-width: 100%; height: auto; }
+.pf-grid { flex: 0 1 290px; min-width: 240px; }
+.pf-setnum { width: 5.5em; }
+.pf-editor { padding-top: 14px; border-top: 1px solid var(--es-border); }
+/* Four across, as the plugin's pads have always been; the words are smaller than a chord's, since a scale's name is longer. */
+.pf-pads .es-chords { grid-template-columns: repeat(4, minmax(0, 1fr)); font-size: 1rem; }
+.pf-pads .es-chords > .es-chord { padding-inline: 10px; gap: 8px; }
+.pf-pads .es-chord-key { width: 28px; height: 28px; font-size: 0.875rem; }
+
+/* The browser's rings. Tone and a thicker edge say which wedges are in the set; the root has the accent. */
+.pf-browser { display: grid; gap: 14px; }
+.pf-rings { display: block; width: min(100%, 34rem, calc(100vh - 330px)); min-width: min(100%, 20rem); height: auto; margin-inline: auto; }
+.pf-wedge { stroke: var(--es-border-strong); stroke-width: 1.5; cursor: pointer; }
+.pf-faint { fill: var(--es-bg-sunken); }
+.pf-soft { fill: var(--es-bg-raised); }
+.pf-strong { fill: color-mix(in srgb, var(--es-fg) 22%, var(--es-bg-raised)); stroke: var(--es-fg-2); stroke-width: 2.5; }
+.pf-root { fill: var(--es-accent); stroke: var(--es-accent); }
+.pf-wedge[aria-pressed="true"]:not(.pf-root) { fill: var(--es-fg); stroke: var(--es-fg); }
+.pf-wedge:hover { stroke: var(--es-fg); stroke-width: 4; }
+.pf-rings .pf-wedge:is(:focus, :focus-visible) { outline: none; }
+.pf-wedge:focus-visible { stroke: var(--es-accent); stroke-width: 9; paint-order: stroke; }
+.pf-dot { fill: var(--es-bg-raised); stroke: var(--es-fg); stroke-width: 3; pointer-events: none; }
+.pf-rings text { font: 500 30px var(--es-font-mono); fill: var(--es-fg); text-anchor: middle; dominant-baseline: central; pointer-events: none; }
+.pf-rings .pf-now { font-weight: 700; text-decoration: underline; }
+.pf-rings .pf-big { font-size: 40px; font-weight: 700; }
+.pf-rings .pf-tag { paint-order: stroke; stroke: var(--es-bg-raised); stroke-width: 10px; }
+
+@media (max-width: 560px) {
+  .pf-pads .es-chords { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 900px) {
+  .pf-main { grid-template-columns: minmax(0, 1fr); }
+  .pf-bar-end { margin-left: 0; }
+}

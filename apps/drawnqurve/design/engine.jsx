@@ -38,7 +38,7 @@ function useDrawnQurveEngine(initial = {}) {
       smooth: 0.08,
       rangeMin: 0.05,
       rangeMax: 0.95,
-      scaleId: 'major',
+      scaleId: 'ionian',
       scaleRoot: 0,
       scaleMask: 0b101010110101,
       velocity: 100,
@@ -171,7 +171,7 @@ function useDrawnQurveEngine(initial = {}) {
     const loop = (now) => {
       const dt = (now - last) / 1000;
       last = now;
-      const cycleSec = syncOn ? (beats * 60 / 100) : (2 / speed); // pretend bpm=100
+      const cycleSec = syncOn ? (beats * 60 / 100) : (1 / speed); // as the loop length says; pretend bpm=100
       setPhase(p => {
         let inc = dt / cycleSec;
         if (direction === 'rev') inc = -inc;

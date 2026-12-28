@@ -1,0 +1,62 @@
+/* DrawnQurve: its layout, and its four lane colours. Everything else comes from the suite's tokens and components. */
+
+/* The lanes' colours are the piece's own. Each is at least 3:1 against the canvas, and each lane has its own dash. */
+:root { --dq-lane-1: #3a4060; --dq-lane-2: #c4624a; --dq-lane-3: #4a7a55; --dq-lane-4: #6b4f7c; }
+:root[data-theme="dark"] { --dq-lane-1: #4a90e2; --dq-lane-2: #e8a838; --dq-lane-3: #5cb85c; --dq-lane-4: #b888d4; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) { --dq-lane-1: #4a90e2; --dq-lane-2: #e8a838; --dq-lane-3: #5cb85c; --dq-lane-4: #b888d4; }
+}
+
+main.mtf-body { max-width: 100rem; }
+.dq { display: grid; gap: var(--es-gap); font-size: 0.875rem; }
+.dq p { margin: 0; }
+.dq-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--es-gap); }
+.dq-bar-end { display: flex; flex-wrap: wrap; gap: 8px; margin-left: auto; }
+
+.dq-main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(320px, 25rem); gap: var(--es-gap); align-items: start; }
+.dq-draw { display: grid; gap: var(--es-gap); position: sticky; top: 76px; }
+.dq-canvas { position: relative; height: clamp(260px, calc(100vh - 376px), 900px); overflow: hidden; border: 1px solid var(--es-border-strong); border-radius: var(--es-radius-md); background: var(--es-bg-raised);
+  -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.dq-readout { position: absolute; z-index: 5; pointer-events: none; display: grid; line-height: 1; text-shadow: 0 0 6px var(--es-bg-raised), 0 0 6px var(--es-bg-raised); }
+.dq-readout b { font: 600 2rem/1 var(--es-font-mono); }
+.dq-readout span { font-size: 0.75rem; color: var(--es-fg-2); }
+.dq-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr)); gap: var(--es-gap) 20px; }
+.dq-grid > div { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; align-content: start; }
+.dq-grid > div > :has(> .es-slider) { flex: 1 1 100%; order: 1; }
+.dq-picks { display: flex; flex-wrap: wrap; gap: 6px; }
+
+.dq-side { display: grid; gap: var(--es-gap); grid-template-columns: minmax(0, 1fr); }
+.dq-lanes, .dq-panel { display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr); }
+.dq-panel h3 { font-size: 0.875rem; }
+.dq-lane, .dq-curve { gap: 8px; padding-block: 4px; }
+:is(.dq-lane-name, .dq-curve-open) { flex: 1; display: flex; align-items: center; gap: 10px; min-height: 40px; min-width: 0; padding: 0; border: 0; border-radius: 6px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+:is(.dq-lane-name, .dq-curve-open):focus-visible { outline: var(--es-focus-ring); outline-offset: 2px; }
+:is(.dq-lane-name, .dq-curve-open) > span:not(.es-num) { flex: 1; min-width: 0; display: grid; }
+:is(.dq-lane-name, .dq-curve-open) svg { flex: none; }
+:is(.dq-lane-name, .dq-curve-open) small { font-size: 0.75rem; font-weight: 400; color: var(--es-fg-muted); overflow-wrap: anywhere; }
+.dq-lane-name .es-num { flex: none; min-width: 3.2em; text-align: right; }
+.dq-ring { justify-self: center; }
+.dq-ring svg { display: block; max-width: 100%; height: auto; }
+.dq-setnum { width: 5.5em; }
+.dq-savename { flex: 1 1 14rem; display: flex; }
+.dq-savename input { flex: 1; }
+.dq-own { display: grid; gap: 12px; padding-top: 14px; border-top: 1px solid var(--es-border); }
+.dq-help { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px 16px; margin: 12px 0 16px; }
+.dq-help dt { font-weight: 600; }
+.dq-help dd { margin: 0; color: var(--es-fg-2); }
+
+/* The panel keeps to itself beside the canvas, so the canvas stays in view while a setting is changed. */
+@media (min-width: 901px) and (min-height: 600px) {
+  .dq-side { max-height: calc(100vh - 210px); overflow-y: auto; overscroll-behavior: contain; padding: 4px; margin: -4px; }
+}
+@media (max-width: 900px) {
+  .dq-main { grid-template-columns: minmax(0, 1fr); }
+  .dq-draw { position: static; }
+  .dq-canvas { height: clamp(240px, 46vh, 560px); }
+}
+@media (max-width: 560px) {
+  .dq-bar-end { margin-left: 0; }
+  .dq-help { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+  .dq-help dd { margin-bottom: 10px; }
+}
+@media (pointer: coarse) { :is(.dq-lane-name, .dq-curve-open) { min-height: 44px; } }

@@ -1,345 +1,156 @@
-// main.jsx — PitchFold React app entry point.
-
-import { initJuceBridge, sendParam, sendSelectPad, sendPadData, sendPanic, PARAM_MAP, juceAvailable }
-  from './juce-bridge.js';
-import { startWebMidi, selectMidiInput, selectMidiOutput, sendMidiNoteOn, sendMidiNoteOff, midiSupported }
-  from './webmidi-bridge.js';
+/**
+ * PitchFold: notes that come in are moved to the notes of a set. This file is the page; the same page is the plugin's
+ * window, where the plugin's own engine does the folding and this only shows and changes its settings.
+ *
+ * esbuild puts React and ReactDOM in every file as globals (react-globals.js).
+ */
+/* global React, ReactDOM */
+import fontsCss from '@enkerli/ui/fonts.css';
+import tokensCss from '@enkerli/ui/tokens.css';
+import componentsCss from '@enkerli/ui/components.css';
+import appCss from './app.css';
+import { initTheme } from '@enkerli/ui/theme';
+import { initJuceBridge, juceAvailable, sendPadData, sendPanic, sendParam, sendSelectPad, PARAM_MAP } from './juce-bridge.js';
+import { allMidiNotesOff, midiSupported, selectMidiInput, selectMidiOutput, sendMidiNoteOff, sendMidiNoteOn, startWebMidi } from './webmidi-bridge.js';
 import { connectPitchFold } from './control.js';
-import { quantize } from './engine/pcs.js';
-import { VoiceProcessor } from './engine/voices.js';
-import { activePcs } from './engine/pads.js';
-import './design/tokens.jsx';              // window.PAPER, SCALES, SCALE_FAMILIES, PITCH_*
-import { initTheme, resolvedTheme } from '@enkerli/ui/theme';
-import { createGlobalCluster } from '@enkerli/ui/global-cluster';
-import { toast } from '@enkerli/ui/toast';
-import esTokensCss from '@enkerli/ui/tokens.css';
-import esComponentsCss from '@enkerli/ui/components.css';
+import { createFolder } from './folder.js';
+import { frameCluster, frameCurrent, frameSay, mountFrame } from './frame.js';
+import { Btn, Strip, Tabs } from './suite.jsx';
+import { SetEditor } from './set-editor.jsx';
+import { SetBrowser } from './set-browser.jsx';
+import { Pads, padName } from './pads.jsx';
+import { Fold, Time, Voices } from './panels.jsx';
+import { SCALES, pitchName, setName } from './scales.js';
 
-// Shared-frame CSS (tokens are :root vars only; components are .es-*-scoped —
-// neither touches PitchFold's inline PAPER styling) + the ONE theme mechanism.
-for (const css of [esTokensCss, esComponentsCss]) {
-  const s = document.createElement('style');
-  s.textContent = css;
-  document.head.appendChild(s);
-}
-initTheme();
-import { ScaleEditor }    from './design/scale-editor.jsx';
-import { PCSExplorer }    from './design/pcs-explorer.jsx';
-import { QuantizerPanel } from './design/quantizer-panel.jsx';
-import { ChordPads }      from './design/chord-pads.jsx';
-import { VoicePanel }     from './design/voice-panel.jsx';
-import { TimePanel }      from './design/time-panel.jsx';
-
-// ── Initial state (demo defaults; JUCE overwrites via stateSnapshot) ───────────
-
-const DEFAULT_STATE = {
-  pcsRoot:       0,
-  pcsMask:       0x0AB5,   // Ionian
-  quantDir:      0,
-  quantStrength: 1.0,
-  outputLo:      0,
-  outputHi:      127,
-  useFlats:      false,
-  timeGrid:      0,
-  timeStrength:  1.0,
-  humanizeTime:  0.0,
-  humanizeVel:   0.0,
-  swing:         0.0,
-  lookAheadMs:   0.0,
-  voiceMode:     0,
-  monoSelect:    0,
-  splitVoices:   2,
-  splitChannel:  1,
-  pads:          Array.from({ length: 16 }, (_, i) => ({ index: i, mask: 0x0AB5, root: 0, label: '', selected: false })),
+/** What a browser starts from. The plugin replaces it with its own as soon as the page is ready. */
+const START = {
+  pcsRoot: 0, pcsMask: 0x0AB5,   // C Ionian
+  quantDir: 0, quantStrength: 1, outputLo: 0, outputHi: 127, useFlats: false,
+  timeGrid: 0, timeStrength: 1, humanizeTime: 0, humanizeVel: 0, swing: 0, lookAheadMs: 0,
+  voiceMode: 0, monoSelect: 0, splitVoices: 2, splitChannel: 1,
+  pads: Array.from({ length: 16 }, (_, index) => ({ index, mask: 0x0AB5, root: 0, label: '', selected: false })),
 };
+/** The scales most often wanted, one press away. */
+const COMMON = [['ionian', 'Major'], ['aeolian', 'Minor'], ['dorian', 'Dorian'], ['mixolydian', 'Mixolydian'], ['pentMin', 'Minor pentatonic'], ['pentMaj', 'Major pentatonic'], ['blues', 'Blues'], ['chromatic', 'All twelve']]
+  .map(([id, words]) => ({ words, mask: SCALES.find((s) => s.id === id)?.mask })).filter((s) => s.mask);
 
-// ── App ───────────────────────────────────────────────────────────────────────
+const TABS = [['scale', 'Scale'], ['browse', 'Browse'], ['pads', 'Pads'], ['voices', 'Voices'], ['time', 'Time']].map(([id, label]) => ({ id, label }));
 
-function PitchFoldApp() {
-  const paper = window.PAPER || {};
-  const [state, setState] = React.useState(DEFAULT_STATE);
-  const [tab,   setTab]   = React.useState('scale');   // 'scale' | 'time' | 'voice' | 'pads'
-  // Theme — @enkerli/ui/theme owns [data-theme] + the "enkerli.theme" key
-  // (this file used to carry the third private copy of that logic — design
-  // audit 2026-07-19 F4). React only mirrors the resolved value so the PAPER
-  // swap keys off the same truth; the cluster's toggle drives changes.
-  const [dark, setDark] = React.useState(() => resolvedTheme() === 'dark');
+function PitchFold() {
+  const [state, setState] = React.useState(START);
+  const [tab, setTab] = React.useState('scale');
+  const live = React.useRef(state);
+  live.current = state;
 
-  const activePaper = dark ? (window.PAPER_DARK || paper) : paper;
-
-  // ── Standalone MIDI I/O (webapp runtime only; the plugin uses C++ MIDI) ──────
-  // PitchFold's webapp is otherwise a UI shell; this is the JS quantizer engine
-  // (ported from PCSEngine.h / VoiceProcessor.h) wired to real Web MIDI so the
-  // standalone build snaps incoming notes like the plugin: in → quantize → voice
-  // mode → out, with a note-map so each input note's outputs release on note-off.
-  const standalone = !juceAvailable();
-  const [midiPorts, setMidiPorts] = React.useState({ inputs: [], outputs: [] });
-  const [midiInId,  setMidiInId]  = React.useState('');
-  const [midiOutId, setMidiOutId] = React.useState('');
-  const [midiErr,   setMidiErr]   = React.useState('');
-
-  const liveRef    = React.useRef(state); liveRef.current = state;
-  const outIdRef   = React.useRef(midiOutId); outIdRef.current = midiOutId;
-  const lastInRef  = React.useRef(-1);
-  const noteMap    = React.useRef(new Map());      // inputNote → [{note, channel}]
-  const voicesRef  = React.useRef(null);
-  if (!voicesRef.current) voicesRef.current = new VoiceProcessor();
-
-  const releaseNote = (inputNote) => {
-    const rec = noteMap.current.get(inputNote);
-    if (!rec) return;
-    for (const o of rec) sendMidiNoteOff(o.note, o.channel);
-    noteMap.current.delete(inputNote);
+  // ── Settings, on their way to the plugin and back ──
+  const send = (field, value) => { setState((prev) => ({ ...prev, [field]: value })); sendParam(field, value); };
+  const setSet = (mask, root) => {
+    if (mask !== live.current.pcsMask) send('pcsMask', mask);
+    if (root !== live.current.pcsRoot) send('pcsRoot', root);
   };
-  const handleNote = (e) => {
-    if (!outIdRef.current) return;          // nothing selected to play out
-    if (!e.on) { releaseNote(e.note); return; }
-    const s = liveRef.current;
-    let dir;
-    if (s.quantDir === 0)                    // Auto: follow melodic direction
-      dir = lastInRef.current < 0 ? 'nearest'
-          : e.note > lastInRef.current ? 'up'
-          : e.note < lastInRef.current ? 'down' : 'nearest';
-    else dir = s.quantDir === 2 ? 'up' : s.quantDir === 3 ? 'down' : 'nearest';
-    lastInRef.current = e.note;
-    const { mask: activeMask, root: activeRoot } = activePcs(s);
-    // quantStrength (docs/PITCHFOLD_AUDIT.md): was registered as an
-    // automatable param but never actually reached this call site (defaulted
-    // to full-strength 1 always). Now threaded through for real.
-    const q = quantize(e.note, activeMask, activeRoot, dir, s.outputLo, s.outputHi, s.quantStrength);
-    const cfg = { mode: s.voiceMode, chordMask: activeMask, chordRoot: activeRoot,
-                  splitVoices: s.splitVoices, splitChannel: s.splitChannel,
-                  loNote: s.outputLo, hiNote: s.outputHi };
-    const outs = voicesRef.current.processNoteOn(q, e.channel, cfg);
-    releaseNote(e.note);                     // replace any prior record for this note
-    noteMap.current.set(e.note, outs);
-    for (const o of outs) sendMidiNoteOn(o.note, e.velocity || 100, o.channel);
-  };
-  const panic = () => {
-    sendPanic();
-    if (standalone) for (const k of [...noteMap.current.keys()]) releaseNote(k);
-  };
-
+  const selectPad = (i) => { setState((p) => ({ ...p, pads: p.pads.map((pad) => ({ ...pad, selected: pad.index === i })) })); sendSelectPad(i); };
+  const setPad = (i, mask, root, label) => { setState((p) => ({ ...p, pads: p.pads.map((pad) => (pad.index === i ? { ...pad, mask, root, label } : pad)) })); sendPadData(i, mask, root, label); };
   React.useEffect(() => {
-    if (!standalone || !midiSupported()) return undefined;
-    let cancelled = false;
-    // Suite protocol (@enkerli/protocol): another suite app — canonically
-    // PickPCS — pushes a scale; it lands on the SAME path the scale editor
-    // uses, so the engine, pads context, and JUCE param (when bridged) all
-    // follow. One handler, two transports: MIDI SysEx AND the in-browser bus.
-    const onScale = (body, from) => {
-      if (cancelled) return;
-      send('pcsMask', body.mask & 0xFFF);
-      if (Number.isInteger(body.root)) send('pcsRoot', body.root);
-      // Transient notice → the suite's toast idiom (was an inline device-bar
-      // flash; that bar is gone — the cluster popover owns devices now).
-      toast(`↧ ${body.name || 'scale'} · from ${from}`);
-    };
-    startWebMidi({
-      onDevices: p => { if (!cancelled) setMidiPorts(p); },
-      onNote: e => handleNote(e),
-      onScale,
-    }).then(res => {
-      if (cancelled) return;
-      if (res.ok) { setMidiPorts(res.ports); setMidiErr(''); }
-      else setMidiErr(res.error || 'MIDI unavailable');
-    });
-    const offBus = connectPitchFold({ onScale });   // the in-browser bus transport
-    return () => { cancelled = true; offBus(); };
-  }, [standalone]);
-  React.useEffect(() => { selectMidiInput(midiInId); },  [midiInId, midiPorts]);
-  React.useEffect(() => { selectMidiOutput(midiOutId); }, [midiOutId, midiPorts]);
-
-  // ── JUCE bridge ────────────────────────────────────────────────────────────
-
-  React.useEffect(() => {
-    initJuceBridge(event => {
-      if (event.type === 'stateSnapshot') {
-        setState(prev => ({ ...prev, ...event.snap }));
-      } else if (event.type === 'paramChange') {
-        // Find the PARAM_MAP entry for this APVTS param id.
-        const entry = PARAM_MAP.find(([, id]) => id === event.id);
-        if (entry) {
-          const [field, , rawToReact] = entry;
-          setState(prev => ({ ...prev, [field]: rawToReact(event.value) }));
-        }
-      }
+    initJuceBridge((event) => {
+      if (event.type === 'stateSnapshot') setState((prev) => ({ ...prev, ...event.snap }));
+      const entry = event.type === 'paramChange' && PARAM_MAP.find(([, id]) => id === event.id);
+      if (entry) setState((prev) => ({ ...prev, [entry[0]]: entry[2](event.value) }));
     });
   }, []);
 
-  // ── Param sender ───────────────────────────────────────────────────────────
+  const { silence } = useBrowserMidi(live, setSet);
 
-  const send = (field, value) => {
-    setState(prev => ({ ...prev, [field]: value }));
-    sendParam(field, value);
-  };
-
-  // ── Shared frame: cluster MIDI state ───────────────────────────────────────
-  // Standalone: real Web MIDI ports in the cluster popover (replacing the old
-  // DeviceSel bar). Plugin/JUCE-standalone: MIDI is native — the honest chip.
-  const clusterMidi = React.useMemo(() => {
-    if (!standalone) return { native: true };
-    if (!midiSupported() || midiErr) return { unavailable: true };
-    return {
-      inputs:  midiPorts.inputs.map(p => ({ id: p.id, name: p.name })),
-      outputs: midiPorts.outputs.map(p => ({ id: p.id, name: p.name })),
-      selectedInId: midiInId, selectedOutId: midiOutId,
-      onSelectIn: setMidiInId, onSelectOut: setMidiOutId,
-      badge: 'Standalone',
-    };
-  }, [standalone, midiErr, midiPorts, midiInId, midiOutId]);
-
-  // ── Tabs ───────────────────────────────────────────────────────────────────
-
-  const TABS = [
-    { id: 'scale',   label: 'Scale'   },
-    { id: 'pickpcs', label: 'PickPCS' },
-    { id: 'pads',    label: 'Pads'    },
-    { id: 'voice',   label: 'Voice'   },
-    { id: 'time',    label: 'Time'    },
-  ];
+  // ── The frame's head: the set in use ──
+  const flats = state.useFlats, pad = state.pads.find((p) => p.selected);
+  const main = `${pitchName(state.pcsRoot, flats)} ${setName(state.pcsMask)}`;
+  const label = pad ? padName(pad, flats) : main, detail = pad ? `pad ${pad.index + 1}, in place of ${main}` : 'main set';
+  React.useEffect(() => { frameCurrent({ label, detail }); }, [label, detail]);
 
   return (
-    <div style={{
-      width: '100%', height: '100%',
-      background: activePaper.bg || '#F5F0E8',
-      display: 'flex', flexDirection: 'column',
-      fontFamily: 'InterTight, system-ui',
-      color: activePaper.ink || '#2D2620',
-    }}>
-      {/* Header */}
-      <div style={{
-        padding: '8px 16px',
-        borderBottom: `1px solid ${activePaper.rule || '#D4CAB8'}`,
-        display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-        background: activePaper.card || '#FAF8F4',
-        flexShrink: 0,
-      }}>
-        <span style={{
-          fontFamily: 'Domine, Georgia, serif', fontStyle: 'italic',
-          fontSize: 18, color: activePaper.ink || '#2D2620',
-        }}>
-          PitchFold
+    <div className="pf">
+      <div className="pf-bar">
+        <Tabs label="PitchFold" bar selected={tab} onChange={(id) => { setTab(id); window.scrollTo({ top: 0 }); }} tabs={TABS} />
+        <span className="pf-bar-end">
+          <Strip label="Name notes with" options={[['sharps', 'Sharps ♯'], ['flats', 'Flats ♭']]} value={flats ? 'flats' : 'sharps'} onChange={(v) => send('useFlats', v === 'flats')} />
+          <Btn onClick={silence}>Stop all notes</Btn>
         </span>
-
-        <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-          {/* Tab bar — the shared .es-tabs recipe (design audit F10) */}
-          <div className="es-tabs" role="tablist" aria-label="Sections">
-            {TABS.map(t => (
-              <button key={t.id} className="es-tab" role="tab"
-                aria-selected={tab === t.id}
-                onClick={() => setTab(t.id)}>
-                {t.label}
-              </button>
-            ))}
-          </div>
-
-          {/* Panic */}
-          <button onClick={panic} title="All Notes Off" style={{
-            padding: '4px 8px', fontSize: 11, borderRadius: 5, cursor: 'pointer',
-            border: `1px solid ${activePaper.rule || '#D4CAB8'}`,
-            background: 'transparent', color: activePaper.ink50 || '#6B5E55',
-          }}>
-            ✕ Panic
-          </button>
-
-          {/* Shared frame: theme · MIDI (popover replaces the old DeviceSel
-              bar) · density. The cluster's toggle carries #theme-toggle. */}
-          <ClusterMount midi={clusterMidi}
-            onThemeChange={(t) => setDark(t === 'dark')} />
-        </div>
       </div>
-
-      {/* Content */}
-      <div style={{ flex: 1, overflow: 'auto', padding: 16 }}>
-        {tab === 'scale' && (
-          <div style={{ display: 'flex', gap: 24, flexWrap: 'wrap' }}>
-            <div style={{ flex: '0 0 auto' }}>
-              <SectionTitle paper={activePaper}>Pitch Class Set</SectionTitle>
-              <ScaleEditor state={state} sendParam={send} paper={activePaper} />
-            </div>
-            <div style={{ flex: '0 0 220px' }}>
-              <SectionTitle paper={activePaper}>Quantizer</SectionTitle>
-              <QuantizerPanel state={state} sendParam={send} paper={activePaper} />
-            </div>
-          </div>
-        )}
-
-        {tab === 'pickpcs' && (
-          <div style={{ maxWidth: 520, margin: '0 auto' }}>
-            <SectionTitle paper={activePaper}>PickPCS Explorer</SectionTitle>
-            <PCSExplorer
-              mask={state.pcsMask}
-              root={state.pcsRoot}
-              paper={activePaper}
-              onSelect={(m, r) => { send('pcsMask', m); send('pcsRoot', r); }}
-            />
-          </div>
-        )}
-
-        {tab === 'pads' && (
-          <div>
-            <SectionTitle paper={activePaper}>Chord Pads</SectionTitle>
-            <div style={{
-              fontSize: 10, color: activePaper.ink50 || '#6B5E55',
-              marginBottom: 10, fontFamily: 'InterTight, system-ui',
-            }}>
-              Tap to activate · Long-press to edit · Active pad overrides main PCS
-            </div>
-            <ChordPads state={state} paper={activePaper}
-              sendSelectPad={i => { setState(p => ({ ...p, pads: p.pads.map(pd => ({ ...pd, selected: pd.index === i })) })); sendSelectPad(i); }}
-              sendPadData={(i, mask, root, label) => {
-                setState(p => ({ ...p, pads: p.pads.map(pd => pd.index === i ? { ...pd, mask, root, label } : pd) }));
-                sendPadData(i, mask, root, label);
-              }} />
-          </div>
-        )}
-
-        {tab === 'voice' && (
-          <div style={{ maxWidth: 480 }}>
-            <SectionTitle paper={activePaper}>Voice</SectionTitle>
-            <VoicePanel state={state} sendParam={send} paper={activePaper} />
-          </div>
-        )}
-
-        {tab === 'time' && (
-          <div style={{ maxWidth: 380 }}>
-            <SectionTitle paper={activePaper}>Time</SectionTitle>
-            <TimePanel state={state} sendParam={send} paper={activePaper} />
-          </div>
-        )}
+      <div className="pf-main">
+        <div>
+          {tab === 'scale' && (
+            <section className="es-card pf-panel" aria-label="Main set">
+              {pad && <div className="es-row"><p className="es-note">Pad {pad.index + 1} is on, so its set is used and not this one.</p><Btn small onClick={() => selectPad(-1)}>Turn pad {pad.index + 1} off</Btn></div>}
+              <div className="es-row" role="group" aria-label="Common scales">
+                {COMMON.map((s) => <Btn key={s.words} small aria-pressed={state.pcsMask === s.mask} onClick={() => setSet(s.mask, state.pcsRoot)}>{s.words}</Btn>)}
+              </div>
+              <SetEditor mask={state.pcsMask} root={state.pcsRoot} flats={flats} onSet={setSet} />
+            </section>
+          )}
+          {tab === 'browse' && <section className="es-card pf-panel" aria-label="Sets by size"><SetBrowser mask={state.pcsMask} root={state.pcsRoot} flats={flats} onSet={setSet} /></section>}
+          {tab === 'pads' && <Pads state={state} flats={flats} onSelect={selectPad} onPad={setPad} />}
+          {tab === 'voices' && <Voices state={state} send={send} />}
+          {tab === 'time' && <Time state={state} send={send} />}
+        </div>
+        <Fold state={state} flats={flats} send={send} />
       </div>
     </div>
   );
 }
 
-/** Shared-frame mount (theme · MIDI popover · density), React-wrapped the
- *  same way ProgGenie/PickPCS/Serpe do it. Replaces the old DeviceSel bar. */
-function ClusterMount({ midi, onThemeChange }) {
-  const host = React.useRef(null), cluster = React.useRef(null);
+/** Real MIDI in a browser: notes in, folded, and out; and sets sent by other pieces, by MIDI or from another tab. */
+function useBrowserMidi(live, setSet) {
+  const [ports, setPorts] = React.useState({ inputs: [], outputs: [] });
+  const [inId, setInId] = React.useState('');
+  const [outId, setOutId] = React.useState('');
+  const [missing, setMissing] = React.useState(!midiSupported());
+  const folder = React.useRef(null), sending = React.useRef(false);
+  sending.current = !!outId;
+  folder.current ??= createFolder({ on: sendMidiNoteOn, off: sendMidiNoteOff });
+  const latest = React.useRef(setSet);
+  latest.current = setSet;
+
   React.useEffect(() => {
-    cluster.current = createGlobalCluster(host.current,
-      { midi, densityTarget: document.body, onThemeChange });
-    return () => cluster.current.destroy();
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- mounts once
+    if (juceAvailable()) return undefined;
+    let gone = false;
+    const onScale = (body, from) => {
+      if (gone) return;
+      latest.current(body.mask & 0xFFF, Number.isInteger(body.root) ? body.root : live.current.pcsRoot);
+      frameSay(`${body.name || 'A set'} arrived from ${from} and is the main set now.`);
+    };
+    const offBus = connectPitchFold({ onScale });
+    if (midiSupported()) {
+      startWebMidi({ onDevices: (p) => { if (!gone) setPorts(p); }, onNote: (e) => { if (sending.current) folder.current.play(e, live.current); }, onScale })
+        .then((r) => { if (gone) return; if (r.ok) setPorts(r.ports); else setMissing(true); });
+    }
+    return () => { gone = true; offBus(); };
   }, []);
-  React.useEffect(() => { cluster.current?.update({ midi }); }, [midi]);
-  return <div ref={host} style={{ display: 'inline-flex' }} />;
+  // Listening costs nothing, so the first input is taken until another is chosen; an output is only ever chosen.
+  React.useEffect(() => { if (ports.inputs.length && !ports.inputs.some((p) => p.id === inId)) setInId(ports.inputs[0].id); }, [ports, inId]);
+  React.useEffect(() => { selectMidiInput(inId); }, [inId, ports]);
+  React.useEffect(() => { selectMidiOutput(outId); }, [outId, ports]);
+
+  React.useEffect(() => {
+    if (juceAvailable()) return;   // the host carries the MIDI, so there is no port to choose
+    const plain = (list) => list.map(({ id, name }) => ({ id, name }));
+    frameCluster({ midi: missing ? { unavailable: true } : {
+      inputs: plain(ports.inputs), outputs: plain(ports.outputs), selectedInId: inId, selectedOutId: outId, noneOption: 'Not connected',
+      onSelectIn: (id) => { folder.current.releaseAll(); setInId(id || ''); },
+      onSelectOut: (id) => { folder.current.releaseAll(); setOutId(id || ''); },
+    } });
+  }, [ports, inId, outId, missing]);
+
+  return { silence: () => {
+    sendPanic();
+    folder.current.releaseAll();
+    if (sending.current) for (let ch = 1; ch <= 16; ch++) allMidiNotesOff(ch);
+    frameSay(juceAvailable() || sending.current ? 'Every note is off, on all sixteen channels.' : 'No MIDI output is connected, so no note is sounding from here.');
+  } };
 }
 
-function SectionTitle({ paper, children }) {
-  return (
-    <div style={{
-      fontSize: 11, textTransform: 'uppercase', letterSpacing: '0.08em',
-      color: paper?.ink50 || '#6B5E55', marginBottom: 10,
-      fontFamily: 'InterTight, system-ui', fontWeight: 600,
-      borderBottom: `1px solid ${paper?.ruleFaint || '#EAE3D8'}`,
-      paddingBottom: 4,
-    }}>{children}</div>
-  );
-}
-
-// ── Bootstrap ─────────────────────────────────────────────────────────────────
-
-const root = ReactDOM.createRoot(document.getElementById('root'));
-root.render(<PitchFoldApp />);
+// ── Start ─────────────────────────────────────────────────────────────────────
+const style = document.createElement('style');
+style.textContent = [fontsCss, tokensCss, componentsCss, appCss].join('\n');
+document.head.append(style);
+initTheme();
+mountFrame();
+ReactDOM.createRoot(document.getElementById('root')).render(<PitchFold />);
