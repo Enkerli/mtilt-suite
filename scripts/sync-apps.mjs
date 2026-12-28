@@ -19,6 +19,7 @@
  * source path, e.g. { "pitchfold": "/Users/you/code/PitchFold/Source/WebUI" },
  * to build a slug from somewhere else.
  */
+import { forPublishing } from "../packages/ui/tools/inline-styles.mjs";
 import { execFileSync } from "node:child_process";
 import { existsSync, rmSync, mkdirSync, cpSync, copyFileSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
@@ -61,10 +62,10 @@ const MANIFEST = [
   // roadmap (apps/twirl/ROADMAP.md).
   { slug: "twirl",            title: "Twirl",                kind: "static-file", file: join(ROOT, "apps", "twirl", "index.html") },
   // First sounds: the suite's first run for the doodler (docs/personas.md), the
-  // site's "New here?" door. A static page with its own module (core.js) and
-  // media (silent, captioned clips of the tools it leads to); no build step.
-  // Its tests and the clip-making tool stay in the repo.
-  { slug: "first-sounds",     title: "First sounds",         kind: "static-dir",  dir: join(ROOT, "apps", "first-sounds"), skip: ["test", "tools", "package.json"] },
+  // site's "New here?" door. A page in the suite's frame, bundled like the ones below, with its own media (silent,
+  // captioned clips of the tools it leads to) copied beside it.
+  { slug: "first-sounds",     title: "First sounds",         kind: "bundle", dir: join(ROOT, "apps", "first-sounds"),
+    entries: ["main.js"], folders: ["media"] },
   // Breath Router: between a breath controller and a synth (examples/breath-router; Flue's panel is this page).
   // build.mjs writes one self-contained index.html; it is rebuilt here so the site never serves a stale copy.
   { slug: "breath-router",    title: "Breath Router",        kind: "built-file",  script: join(ROOT, "examples", "breath-router", "build.mjs"),
@@ -145,13 +146,6 @@ function build(app) {
       mkdirSync(dest, { recursive: true });
       cpSync(join(src, app.dist), dest, { recursive: true });
       break;
-    case "static-dir": { // copy the folder as it is, leaving out what only the repo needs
-      rmSync(dest, { recursive: true, force: true });
-      mkdirSync(dest, { recursive: true });
-      const skip = (app.skip ?? []).map((s) => join(src, s));
-      cpSync(src, dest, { recursive: true, filter: (p) => !skip.some((s) => p === s || p.startsWith(s + "/")) });
-      break;
-    }
     case "built-file": // run its build script, then copy the one file it writes
       run("node", [app.script], ROOT);
     // falls through
@@ -166,14 +160,16 @@ function build(app) {
       run("npx", ["esbuild", ...app.entries.map((e) => join(src, e)), "--bundle", "--format=esm", "--minify",
         "--entry-names=[name]", `--outdir=${dest}`], ROOT);
       // The page's own links into the repo (the tokens stylesheet, its tab icon) are copied beside it.
-      const html = readFileSync(join(src, "index.html"), "utf8")
+      const html = forPublishing(readFileSync(join(src, "index.html"), "utf8"))
         .replace(/<script type="importmap">[\s\S]*?<\/script>\s*/, "")
-        .replace(/href="\.\.\/\.\.\/([^"]+)"/g, (_, rel) => {
+        .replace('href="../../packages/ui/fonts.css"', 'href="../../fonts/fonts.css"') // the site's own copy, one for every page
+        .replace(/href="\.\.\/\.\.\/(packages\/[^"]+)"/g, (_, rel) => {
           const name = rel.split("/").pop();
           copyFileSync(join(ROOT, rel), join(dest, name));
           return `href="${name}"`;
         });
       writeFileSync(join(dest, "index.html"), html);
+      for (const name of app.folders ?? []) cpSync(join(src, name), join(dest, name), { recursive: true });
       for (const rel of app.copy ?? []) {
         const to = join(ROOT, "docs", rel);
         mkdirSync(dirname(to), { recursive: true });

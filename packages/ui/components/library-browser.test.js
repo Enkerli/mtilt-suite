@@ -144,6 +144,27 @@ describe("row actions & callbacks", () => {
     expect(host.querySelector('.lib-row[data-id="i4"]')).toBeTruthy(); // back
   });
 
+  it("shows no door that leads nowhere", () => {
+    createLibraryBrowser(host, { items: dense(), facets: FACETS });
+    expect(host.querySelector(".front-doors")).toBeNull();
+    createLibraryBrowser(host, { items: dense(), facets: FACETS, onImport: vi.fn() });
+    expect([...host.querySelectorAll(".front-doors .fd")].filter((b) => !b.hidden).map((b) => b.textContent.trim())).toEqual(["Import"]);
+  });
+
+  it("opens a row from the keyboard, says which one is open, and keeps the focus on it", () => {
+    const onOpen = vi.fn();
+    document.body.append(host);
+    createLibraryBrowser(host, { items: dense(), facets: FACETS, openOnRowClick: true, onOpen });
+    const row = host.querySelectorAll("button.row-open")[1];
+    row.focus();
+    row.click();   // what Enter does on a button
+    expect(onOpen).toHaveBeenCalledOnce();
+    const now = host.querySelector('button.row-open[aria-current="true"]');
+    expect(now.dataset.row).toBe(row.dataset.row);
+    expect(document.activeElement).toBe(now);
+    host.remove();
+  });
+
   it("New fires onNew; Import fires onImport", () => {
     const onNew = vi.fn(), onImport = vi.fn();
     createLibraryBrowser(host, { items: dense(), facets: FACETS, facetMin: 12, onNew, onImport });

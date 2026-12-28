@@ -1,30 +1,35 @@
 /**
  * Suite Workspace — the single-page, movable-module projection of the control
- * & interop plane (docs/MASTER_PLAN.md §1.2 B2). Modules float on a canvas, are
- * dragged around, and talk over a shared SuiteBus. It is deliberately a *thin
- * adapter*: the control surface is generated from tool manifests, the pattern
- * module is @enkerli/upi, the messages are @enkerli/protocol — the workspace
- * just hosts them on a bus and lets you move them. This file is the shell
- * (styles, canvas, drag, persistence); the modules live in modules.js.
+ * & interop plane (docs/MASTER_PLAN.md §1.2 B2). Modules stand on a bench, in
+ * an order you choose, and talk over a shared SuiteBus. It is deliberately a
+ * *thin adapter*: the control surface is generated from tool manifests, the
+ * pattern module is @enkerli/upi, the messages are @enkerli/protocol — the
+ * workspace just hosts them on a bus. This file is the page (the suite's frame,
+ * the bench, what is remembered); the modules live in modules.js, and the
+ * controls they are built from in parts.js.
  */
 import { SuiteBus } from "./bus.js";
-import { MODULES, el } from "./modules.js";
+import { MODULES } from "./modules.js";
+import { button, createPlayers, el } from "./parts.js";
 import { juceAvailable, juceEmit, juceOn, sendNoteOut, sendState } from "./juce-bridge.js";
 import { initTheme } from "@enkerli/ui/theme";
-import { createGlobalCluster } from "@enkerli/ui/global-cluster";
+import { mountPluginFrame } from "@enkerli/ui/plugin-frame";
+import { bindPlayKey } from "@enkerli/ui/transport";
+import { toast } from "@enkerli/ui/toast";
+import fontsCss from "@enkerli/ui/fonts.css";
 import tokensCss from "@enkerli/ui/tokens.css";
 import componentsCss from "@enkerli/ui/components.css";
 import workspaceCss from "./workspace.css";
 
 // Shared frame: the ONE theme mechanism (`enkerli.theme` + [data-theme])
-// stamps before first paint; the global cluster below carries the toggle.
+// stamps before first paint; Display and play, in the frame, carries the choice.
 initTheme();
 
 const STORE_KEY = "enkerli.workspace.v1";
 
 function injectStyles() {
   const s = document.createElement("style");
-  s.textContent = [tokensCss, componentsCss, workspaceCss].join("\n");
+  s.textContent = [fontsCss, tokensCss, componentsCss, workspaceCss].join("\n");
   document.head.append(s);
 }
 
@@ -45,19 +50,26 @@ function main() {
       try { window.dispatchEvent(new CustomEvent("enkerli-midi", { detail: e })); } catch { /* page teardown */ }
     });
   }
-  const canvas = el("main", { class: "ws-canvas" });
+  const frame = mountPluginFrame({ app: "workspace", idle: "Type a rhythm in Pattern and press Send, turn Sound on in Vane Synth, then press Play." });
+  const bench = el("div", { class: "ws-bench" });
   const store = loadStore();
   let seq = store.seq ?? 0;
 
-  // Bento layout (no free drag, no overlap — the grid aligns by
-  // construction): modules are an ORDERED list; each has a span (s=1×1,
-  // w=wide, t=tall, l=large). ◀/▶ reorder, ⤢ cycles the span. `dense`
-  // grid flow back-fills, so mixed spans tile like a bento box.
-  const order = []; // ids, in grid order
+  // The bench is a grid, so nothing overlaps: modules are an ORDERED list, each
+  // with a size. The order on screen is the order in the page, with no
+  // back-filling of gaps, so Tab and a screen reader meet them as they are seen.
+  const order = []; // ids, in that order
   const live = new Map(); // id → { def, cleanup, panel }
-  const ctx = { bus, save };
-  const SPANS = ["s", "w", "t", "l"];
-  const SPAN_LABEL = { s: "1×1", w: "wide", t: "tall", l: "large" };
+  const players = createPlayers();
+  const say = (words) => frame.say(words);
+  const undo = (words, undo) => toast(words, { undo });
+  const ctx = { bus, save, say, undo, players };
+  const SIZES = [["s", "Small"], ["w", "Wide"], ["t", "Tall"], ["l", "Large"]];
+  const isSize = (v) => SIZES.some(([s]) => s === v);
+
+  /** Space plays and pauses the player used last, or the first on the bench; with Shift, from its start. */
+  bindPlayKey(() => { const p = players.current; if (!p) { say("Add a Pattern Player, a Recorder or GloriArp to play."); return; } p.toggle(); say(`${p.label}: ${p.playing ? "playing" : "paused"}.`); },
+    { onRestart: () => players.current?.restart() });
 
   function save() {
     const state = { seq, modules: order.map((id) => live.get(id)?.def).filter(Boolean) };
@@ -67,95 +79,119 @@ function main() {
     if (juceAvailable()) { try { sendState(JSON.stringify(state)); } catch { /* bridge gone */ } }
   }
 
-  function applySpan(panel, span) {
-    panel.classList.remove("ws-span-w", "ws-span-t", "ws-span-l");
-    if (span && span !== "s") panel.classList.add(`ws-span-${span}`);
-  }
+  const about = () => frame.setCurrent({ label: "Your bench", detail: `${order.length} module${order.length === 1 ? "" : "s"}` });
+  function applySize(panel, size) { panel.dataset.size = size; }
   function reflow() {
-    for (const id of order) { const v = live.get(id); if (v) canvas.append(v.panel); }
+    for (const id of order) { const v = live.get(id); if (v) bench.append(v.panel); }
   }
-  function move(id, delta) {
+  function move(id, delta, pressed) {
     const i = order.indexOf(id);
     const j = i + delta;
-    if (i < 0 || j < 0 || j >= order.length) return;
+    if (i < 0) return;
+    if (j < 0 || j >= order.length) { say(delta < 0 ? "Already first." : "Already last."); return; }
     [order[i], order[j]] = [order[j], order[i]];
     reflow(); save();
+    pressed.focus(); // moving the panel in the page takes the focus away
+    say(`${MODULES[live.get(id).def.type].title} is now number ${j + 1} of ${order.length}.`);
   }
 
-  function addModule(type, def = {}) {
+  function addModule(type, def = {}, at = order.length) {
     const meta = MODULES[type];
-    if (!meta) return;
+    if (!meta) return null;
     const id = def.id ?? `m${++seq}`;
-    const d = { id, type, app: def.app, upi: def.upi, span: SPANS.includes(def.span) ? def.span : "s" };
+    const d = { ...def, id, type, span: isSize(def.span) ? def.span : "s" };
     const body = el("div", { class: "ws-body" });
-    const spanBtn = el("button", { class: "ws-order", text: "⤢", title: `Size: ${SPAN_LABEL[d.span]} — click to cycle`,
-      "aria-label": `Resize ${meta.title}`, onclick: () => {
-        d.span = SPANS[(SPANS.indexOf(d.span) + 1) % SPANS.length];
-        spanBtn.title = `Size: ${SPAN_LABEL[d.span]} — click to cycle`;
-        applySpan(panel, d.span); save();
-      } });
-    const panel = el("section", { class: "ws-module", "aria-label": meta.title },
-      el("header", { class: "ws-head" },
-        // An h2, not a span. The sections already carry accessible names, so
-        // region navigation worked — but the page had exactly ONE heading for
-        // eighteen panels, and heading navigation is the way most screen-reader
-        // users move around a page. Now both routes work (a11y pass
-        // 2026-08-02). Styling is unchanged: .ws-title sets its own size.
-        el("h2", { class: "ws-title", text: meta.title }),
-        el("button", { class: "ws-order", text: "◀", title: "Move earlier", "aria-label": `Move ${meta.title} earlier`,
-          onclick: () => move(id, -1) }),
-        el("button", { class: "ws-order", text: "▶", title: "Move later", "aria-label": `Move ${meta.title} later`,
-          onclick: () => move(id, +1) }),
-        spanBtn,
-        el("button", { class: "ws-x", text: "✕", title: "Remove", "aria-label": `Remove ${meta.title}`,
-          onclick: () => removeModule(id) })),
+    const size = el("select", { class: "es-control ws-size", "aria-label": `Size of ${meta.title}`,
+      onchange: () => { d.span = size.value; applySize(panel, d.span); save(); } },
+      ...SIZES.map(([v, words]) => el("option", { value: v, text: words })));
+    size.value = d.span;
+    const step = (glyph, words, delta) => {
+      const b = button(glyph, () => move(id, delta, b), { kind: "es-quiet es-small ws-icon", label: `Move ${meta.title} ${words}`, title: `Move ${words}` });
+      return b;
+    };
+    // An h2 each, so that a screen reader can go from module to module by heading (a11y pass 2026-08-02).
+    const panel = el("section", { class: "es-card ws-module", "aria-label": meta.title, tabindex: "-1" },
+      el("header", {},
+        el("h2", { text: meta.title }),
+        el("div", { class: "ws-tools" }, step("←", "earlier", -1), step("→", "later", +1), size,
+          button("×", () => removeModule(id), { kind: "es-quiet es-small ws-icon", label: `Remove ${meta.title}`, title: "Remove" }))),
       body);
-    applySpan(panel, d.span);
-    canvas.append(panel);
-    const cleanup = meta.make(ctx, body, d);
-    order.push(id);
-    live.set(id, { def: d, cleanup, panel });
-    save();
+    applySize(panel, d.span);
+    order.splice(at, 0, id);
+    live.set(id, { def: d, cleanup: null, panel });
+    if (at === order.length - 1) bench.append(panel); else reflow();
+    live.get(id).cleanup = meta.make(ctx, body, d);
+    save(); about();
+    return panel;
   }
   function removeModule(id) {
     const v = live.get(id);
     if (!v) return;
     if (typeof v.cleanup === "function") v.cleanup();
+    const i = order.indexOf(id), title = MODULES[v.def.type].title;
+    const next = v.panel.nextElementSibling ?? v.panel.previousElementSibling;
     v.panel.remove();
     live.delete(id);
-    const i = order.indexOf(id);
-    if (i >= 0) order.splice(i, 1);
-    save();
+    order.splice(i, 1);
+    save(); about();
+    (next ?? adder).focus();
+    undo(`${title} removed.`, () => { addModule(v.def.type, v.def, Math.min(i, order.length)); goTo(live.get(id).panel); });
   }
+  const goTo = (panel) => { panel?.scrollIntoView({ block: "nearest" }); panel?.focus({ preventScroll: true }); };
 
-  const adder = el("select", { class: "ws-select", "aria-label": "Add a module",
-    onchange: () => { if (adder.value) { addModule(adder.value); adder.value = ""; } } },
-    el("option", { value: "", text: "+ add module" }),
+  const adder = el("select", { class: "es-control", onchange: () => {
+    const type = adder.value;
+    adder.value = "";
+    if (!type) return;
+    goTo(addModule(type));
+    say(`${MODULES[type].title} added at the end.`);
+  } },
+    el("option", { value: "", text: "choose one" }),
     ...Object.entries(MODULES).map(([k, v]) => el("option", { value: k, text: v.title })));
 
-  // Host transport chip (plugin only): bpm + play state from the C++ side.
-  const hostChip = juceAvailable() ? el("span", { class: "ws-readout", text: "host —" }) : null;
-  if (hostChip) juceOn("transport", (t) => {
-    if (!t) return;
-    hostChip.textContent = `host ${Math.round(t.bpm || 0)} bpm ${t.playing ? "▶" : "■"}`;
+  function clearBench() {
+    const before = order.map((id) => live.get(id).def);
+    for (const v of live.values()) { if (typeof v.cleanup === "function") v.cleanup(); v.panel.remove(); }
+    live.clear(); order.length = 0;
+    defaultBench();
+    undo("The bench is back to the first six modules.", () => {
+      for (const v of live.values()) { if (typeof v.cleanup === "function") v.cleanup(); v.panel.remove(); }
+      live.clear(); order.length = 0;
+      lay(before);
+    });
+  }
+
+  // The Library button of the frame goes to the module that keeps things here, and puts one on the bench if there is none.
+  frame.cluster?.update({ library: { onToggle: () => {
+    const id = order.find((x) => live.get(x).def.type === "library");
+    if (id) { goTo(live.get(id).panel); return; }
+    goTo(addModule("library")); say("Library added at the end.");
+  } } });
+
+  // The host's transport (plugin only), from the C++ side.
+  if (juceAvailable()) juceOn("transport", (t) => {
+    if (t) frame.setStatus({ clock: `Host, ${Math.round(t.bpm || 0)} BPM, ${t.playing ? "running" : "stopped"}` });
   });
 
-  // Shared frame, slot-for-slot with the other apps: theme toggle + density.
-  // MIDI and Library stay per-module here (the bus and the Library module own
-  // them) — the cluster's own slots would duplicate, not unify.
-  const clusterHost = el("span", { class: "ws-cluster" });
-  createGlobalCluster(clusterHost, { densityTarget: document.body });
+  frame.body.append(
+    el("div", { class: "es-row ws-top" },
+      el("label", { class: "es-field" }, el("span", { text: "Add a module" }), adder),
+      button("Start over", clearBench, { kind: "es-quiet", title: "The six modules a new bench has" }),
+      el("p", { class: "es-note", text: "Every module hears the others." })),
+    bench);
+  about();
 
-  document.body.append(
-    el("header", { class: "ws-topbar" },
-      el("h1", { class: "ws-brand", text: "Suite Workspace" }),
-      el("span", { class: "ws-tagline", text: "modules on one bus — a bento grid: ◀ ▶ to reorder, ⤢ to resize" }),
-      ...(hostChip ? [hostChip] : []),
-      adder,
-      el("button", { class: "ws-btn ghost", text: "reset", title: "Clear layout",
-        onclick: () => { localStorage.removeItem(STORE_KEY); location.reload(); } }),
-      clusterHost),
-    canvas);
+  // Pattern sends what it holds as soon as it is on the bench. While a whole
+  // bench is being laid out, that waits until every module is there to hear it:
+  // a player further along used to say it was waiting for a pattern.
+  let waiting = null;
+  ctx.whenLaid = (fn) => { if (waiting) waiting.push(fn); else fn(); };
+  function lay(defs) {
+    waiting = [];
+    for (const d of defs) addModule(d.type, d);
+    const then = waiting; waiting = null;
+    for (const fn of then) fn();
+  }
 
   function boot(fromStore) {
     if (fromStore.modules && fromStore.modules.length) {
@@ -165,25 +201,22 @@ function main() {
       const defs = [...fromStore.modules];
       if (defs.some((d) => d.x !== undefined || d.y !== undefined))
         defs.sort((a, b) => (a.y ?? 0) - (b.y ?? 0) || (a.x ?? 0) - (b.x ?? 0));
-      for (const d of defs) addModule(d.type, d);
+      lay(defs);
     }
-    else {
-      // A default layout that MAKES SOUND. Until 2026-08-02 this opened with
-      // Control Surface, Pattern, Bindings and Monitor — no synth and no
-      // player, so typing a UPI pattern published a `pattern` message that
-      // nothing turned into notes and nothing sounded. The workbench looked
-      // mute, and the only way to hear anything was a second Vane tab.
-      //
-      // Pattern → Player → Vane Synth is the whole chain, so the first thing a
-      // person does in Workspace can be heard in Workspace. (The synth still
-      // needs its ⏻ — starting audio without a gesture is not ours to do.)
-      addModule("control-surface", { app: "vane", span: "t" });
-      addModule("pattern", {});
-      addModule("player", {});
-      addModule("vane-synth", {});
-      addModule("bindings", {});
-      addModule("monitor", {});
-    }
+    else defaultBench();
+  }
+
+  // A default layout that MAKES SOUND. Until 2026-08-02 this opened with
+  // Control Surface, Pattern, Bindings and Monitor — no synth and no player, so
+  // typing a UPI pattern published a `pattern` message that nothing turned into
+  // notes and nothing sounded. The workbench looked mute, and the only way to
+  // hear anything was a second Vane tab.
+  //
+  // Pattern → Player → Vane Synth is the whole chain, so it comes first. (The
+  // synth still needs its Sound switch: starting audio without a gesture is not
+  // ours to do.)
+  function defaultBench() {
+    lay([{ type: "pattern" }, { type: "player" }, { type: "vane-synth" }, { type: "control-surface", app: "vane" }, { type: "bindings" }, { type: "monitor" }]);
   }
 
   if (juceAvailable()) {

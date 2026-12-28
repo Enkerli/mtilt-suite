@@ -5,8 +5,12 @@ import "@enkerli/ui/fonts.css";
 import "@enkerli/ui/components.css";
 import { initTheme } from "@enkerli/ui/theme";
 
-initTheme();
 import App from "./App.jsx";
+import { mountFrame } from "./frame.js";
+import "./app.css";
+
+initTheme();
+mountFrame();
 
 ReactDOM.createRoot(document.getElementById("root")).render(
   <React.StrictMode>

@@ -18,6 +18,7 @@ import { AMOUNT_WORDS } from "./layers.js";
 import { LAYER_ORDER, LAYER_TITLES, listWords } from "./profile-words.js";
 import { TUNINGS } from "./audio.js";
 import { roleById, roleName } from "./roles.js";
+import { Slider, Strip, NamedStrip, Toggle, PitchRange, TOUCHED } from "./suite.jsx";
 
 const pct = (x) => `${Math.round(x * 100)}%`;
 const amountOff = (x) => (x === 0 ? "off" : pct(x));
@@ -55,7 +56,7 @@ export function Layer({ id, title, summary, changed, onRevert, open, onToggle, c
   const [flash, setFlash] = useState(0);
   const timer = useRef(null);
   const touched = (e) => {
-    const c = e.target.closest?.(".ar-amount, .ar-slider, .ar-field, .ar-mixes, .ar-check");
+    const c = e.target.closest?.(".ar-amount, .ar-slider, .ar-named, .ar-strip, .ar-toggle, .ar-field, .ar-mixes");
     if (!c || !effect || c.closest(".ar-effect, .ar-effect-near")) return;
     setFlash((f) => f + 1);
     setNear((n) => {
@@ -70,6 +71,16 @@ export function Layer({ id, title, summary, changed, onRevert, open, onToggle, c
     timer.current = setTimeout(() => setNear((n) => { n?.box.remove(); return null; }), 6000);
   };
   useEffect(() => () => { clearTimeout(timer.current); }, []);
+  // The shared controls say they moved with an event of their own (suite.jsx).
+  const bodyEl = useRef(null), onTouched = useRef(touched);
+  onTouched.current = touched;
+  useEffect(() => {
+    const el = bodyEl.current;
+    if (!open || !el) return undefined;
+    const on = (e) => onTouched.current(e);
+    el.addEventListener(TOUCHED, on);
+    return () => el.removeEventListener(TOUCHED, on);
+  }, [open]);
   useEffect(() => { if (!open) setNear((n) => { n?.box.remove(); return null; }); }, [open]);
   return (
     <section className={`ar-layer${open ? " ar-layer-open" : ""}`} aria-labelledby={`${body}-t`} data-layer={id}>
@@ -87,7 +98,7 @@ export function Layer({ id, title, summary, changed, onRevert, open, onToggle, c
         )}
       </div>
       {open && (
-        <div id={body} className="ar-layer-body" onChangeCapture={touched} onClickCapture={(e) => { if (e.target.closest?.("button")) touched(e); }}>
+        <div id={body} ref={bodyEl} className="ar-layer-body" onChangeCapture={touched} onClickCapture={(e) => { if (e.target.closest?.("button")) touched(e); }}>
           {children}
           {depth && (
             <details className="ar-depth">
@@ -103,64 +114,15 @@ export function Layer({ id, title, summary, changed, onRevert, open, onToggle, c
   );
 }
 
-function Slider({ label, value, min, max, step, onChange, show = (v) => v, valueText, children }) {
-  return (
-    <label className="ar-field ar-slider">
-      <span>{label}: <span className="ar-mono">{show(value)}</span></span>
-      <input type="range" min={min} max={max} step={step} value={value} aria-valuetext={valueText ?? String(show(value))}
-        onChange={(e) => onChange(Number(e.target.value))} />
-      {children}
-    </label>
-  );
-}
-
-/** The four stops' marks: short buttons, the words in their names and tooltips (UX test P2.2). */
-const STOP_MARKS = ["–", "◔", "◑", "●"];
-
-/**
- * An amount in four stops (off · a touch · often · everywhere), all in view: one click, arrow keys move the
- * stop (a radio group with one tab stop).
- */
+/** An amount in four stops (off · a touch · often · everywhere), all in view. */
 export function AmountSelect({ label, value = 0, onChange, title, note }) {
-  const at = AMOUNT_STOPS.reduce((b, s, i) => (Math.abs(s.value - value) < Math.abs(AMOUNT_STOPS[b].value - value) ? i : b), 0);
-  const group = useRef(null);
-  const go = (i) => {
-    onChange(AMOUNT_STOPS[i].value);
-    requestAnimationFrame(() => group.current?.querySelectorAll("button")[i]?.focus());
-  };
-  const key = (e) => {
-    const d = e.key === "ArrowRight" || e.key === "ArrowUp" ? 1 : e.key === "ArrowLeft" || e.key === "ArrowDown" ? -1 : 0;
-    if (e.key === "Home" || e.key === "End") { e.preventDefault(); go(e.key === "Home" ? 0 : AMOUNT_STOPS.length - 1); return; }
-    if (!d) return;
-    e.preventDefault();
-    go(Math.max(0, Math.min(AMOUNT_STOPS.length - 1, at + d)));
-  };
+  const at = AMOUNT_STOPS.reduce((b, x) => (Math.abs(x.value - value) < Math.abs(b.value - value) ? x : b), AMOUNT_STOPS[0]);
   return (
     <div className="ar-amount" title={title}>
-      <span className="ar-amount-name">{label}</span>
-      <span className="ar-stops" role="radiogroup" aria-label={label} ref={group} onKeyDown={key}>
-        {AMOUNT_STOPS.map((s, i) => (
-          <button key={s.label} type="button" role="radio" aria-checked={i === at} tabIndex={i === at ? 0 : -1}
-            className="es-btn es-small ar-stop" aria-label={s.label} title={`${label}: ${s.label}`} onClick={() => go(i)}>
-            <span aria-hidden="true" className="ar-stop-mark">{STOP_MARKS[i]}</span><span aria-hidden="true" className="ar-stop-word">{s.label}</span>
-          </button>
-        ))}
-      </span>
+      <span className="ar-amount-name" aria-hidden="true">{label}</span>
+      <Strip label={label} showLabel={false} value={at.value} onChange={onChange} options={AMOUNT_STOPS.map((x) => [x.value, x.label])} />
       {note && <span className="ar-amount-note">{note}</span>}
     </div>
-  );
-}
-
-/** A pitch as a note name (MIDI number in its tooltip), from a range. */
-function Pitch({ label, value, onChange, min = 24, max = 96 }) {
-  const opts = [];
-  for (let n = min; n <= max; n++) opts.push(n);
-  return (
-    <label className="ar-field ar-pitch"><span>{label}</span>
-      <select className="es-control ar-mono" value={value} title={`MIDI ${value}`} onChange={(e) => onChange(Number(e.target.value))}>
-        {opts.map((n) => <option key={n} value={n}>{noteName(n)}</option>)}
-      </select>
-    </label>
   );
 }
 
@@ -221,12 +183,8 @@ export function HarmonyLayer({ settings, edit, edits, notes, reach, offer, layer
         </>
       )}
       depth={rest.length ? <div className="ar-amounts">{rest.map(row)}</div> : null} depthLabel={`More colours (${rest.length})`}>
-      <label className="ar-field" title="The chords the page makes in this language: suggested for a melody, or made up. The bars as typed stay as typed.">
-        <span>Language</span>
-        <select className="es-control" value={settings.language} onChange={(e) => { const v = e.target.value; edit((s) => { s.language = v; }); }}>
-          {Object.entries(LANGUAGES).map(([k, label]) => <option key={k} value={k}>{label}</option>)}
-        </select>
-      </label>
+      <NamedStrip label="Language" title="The chords the page makes in this language: suggested for a melody, or made up. The bars as typed stay as typed."
+        choices={LANGUAGES} value={settings.language} onChange={(v) => edit((s) => { s.language = v; })} />
       <div className="ar-row ar-mixes" role="group" aria-label="Mixes of colours">
         {Object.entries(MIXES).map(([k, m]) => (
           <button key={k} type="button" className="es-btn es-small" title={m.about} aria-pressed={sameColours(amounts, m.colours)}
@@ -320,24 +278,15 @@ export function SectionLayer({ settings, edit, sectionId, lines, section, partNa
               <legend>Comfortable ranges (sounding)</legend>
               {SECTIONS[sectionId].map((p) => {
                 const r = ranges[p.id] ?? p.comfortable;
-                const setRange = (k, x) => edit((s) => {
-                  const cur = [...(s.ranges[sectionId]?.[p.id] ?? p.comfortable)];
-                  cur[k] = x;
-                  s.ranges[sectionId] = { ...(s.ranges[sectionId] ?? {}), [p.id]: cur };
-                });
                 return (
-                  <div key={p.id} className="ar-row ar-part">
-                    <span className="ar-part-name">{p.name}</span>
-                    <Pitch label="from" value={r[0]} min={p.range[0] - 12} max={p.range[1]} onChange={(x) => setRange(0, x)} />
-                    <Pitch label="to" value={r[1]} min={p.range[0]} max={p.range[1] + 12} onChange={(x) => setRange(1, x)} />
-                  </div>
+                  <PitchRange key={p.id} label={p.name} names={["Lowest", "Highest"]} low={r[0]} high={r[1]} min={p.range[0] - 12} max={p.range[1] + 12} noteName={noteName}
+                    onChange={(lo, hi) => edit((s) => { s.ranges[sectionId] = { ...(s.ranges[sectionId] ?? {}), [p.id]: [lo, hi] }; })} />
                 );
               })}
             </fieldset>
           )}
           {!lines && (
-            <label className="ar-check"><input type="checkbox" checked={settings.voicing.fitLead}
-              onChange={(e) => { const v = e.target.checked; edit((s) => { s.voicing.fitLead = v; }); }} /> move the melody into the lead's range</label>
+            <Toggle label="Move the melody into the lead's range" pressed={settings.voicing.fitLead} onChange={(v) => edit((s) => { s.voicing.fitLead = v; })} />
           )}
           {lines && <LineSettings settings={settings} edit={edit} custom={sectionId === "counter-custom"} />}
           {!lines && (
@@ -359,14 +308,9 @@ export function SectionLayer({ settings, edit, sectionId, lines, section, partNa
         </select>
       </label>
       {lines && (
-        <label className="ar-field"><span>Lines move in</span>
-          <select className="es-control" value={settings.busy === "triplets" ? "triplets" : settings.busy ? "eighths" : "quarters"}
-            onChange={(e) => { const v = e.target.value; edit((s) => { s.busy = v === "triplets" ? "triplets" : v === "eighths"; }); }}>
-            <option value="quarters">quarters</option>
-            <option value="eighths">eighths (busier)</option>
-            <option value="triplets">triplet eighths</option>
-          </select>
-        </label>
+        <Strip label="Lines move in" value={settings.busy === "triplets" ? "triplets" : settings.busy ? "eighths" : "quarters"}
+          options={[["quarters", "quarters"], ["eighths", "eighths"], ["triplets", "triplets"]]}
+          onChange={(v) => edit((s) => { s.busy = v === "triplets" ? "triplets" : v === "eighths"; })} />
       )}
       <ul className="ar-part-rows" aria-label="Parts">
         {parts.map((p, i) => {
@@ -391,14 +335,13 @@ export function SectionLayer({ settings, edit, sectionId, lines, section, partNa
                 </select>
               )}
               {style === "soli" && i !== li && (
-                <label className="ar-check ar-plays" title="Whether this sax plays: three at least">
-                  <input type="checkbox" checked={!out.has(p.id)} disabled={!out.has(p.id) && parts.length - out.size <= 3}
-                    onChange={(e) => { const v = e.target.checked; edit((s) => {
-                      const now = new Set(s.leaveOut[sectionId] ?? []);
-                      if (v) now.delete(p.id); else now.add(p.id);
-                      s.leaveOut[sectionId] = [...now];
-                    }); }} /> plays
-                </label>
+                <Toggle className="ar-plays" label="Plays" title="Whether this sax plays: three at least" pressed={!out.has(p.id)}
+                  disabled={!out.has(p.id) && parts.length - out.size <= 3}
+                  onChange={(v) => edit((s) => {
+                    const now = new Set(s.leaveOut[sectionId] ?? []);
+                    if (v) now.delete(p.id); else now.add(p.id);
+                    s.leaveOut[sectionId] = [...now];
+                  })} />
               )}
               <span className="ar-ms">
                 <button type="button" className="es-btn es-small" aria-pressed={st === "mute"} onClick={() => onPartState(name, "mute")}
@@ -420,28 +363,21 @@ function LineSettings({ settings, edit, custom }) {
       {custom ? (
         <div className="ar-row">
           {settings.counter.lines.map((l, i) => (
-            <label key={i} className="ar-field"><span>Line {i + 1}</span>
-              <span className="ar-row">
-                <select className="es-control" value={l.position} onChange={(e) => { const v = e.target.value; edit((s) => { s.counter.lines[i].position = v; }); }}>
-                  <option value="above">above the melody</option>
-                  <option value="below">below the melody</option>
-                </select>
-                {settings.counter.lines.length > 1 && (
-                  <button type="button" className="es-btn es-small" onClick={() => edit((s) => { s.counter.lines.splice(i, 1); })} aria-label={`Remove line ${i + 1}`}>Remove</button>
-                )}
-              </span>
-            </label>
+            <span key={i} className="ar-row">
+              <Strip label={`Line ${i + 1}`} value={l.position} options={[["above", "above the melody"], ["below", "below it"]]}
+                onChange={(v) => edit((s) => { s.counter.lines[i].position = v; })} />
+              {settings.counter.lines.length > 1 && (
+                <button type="button" className="es-btn es-small" onClick={() => edit((s) => { s.counter.lines.splice(i, 1); })} aria-label={`Remove line ${i + 1}`}>Remove</button>
+              )}
+            </span>
           ))}
           {settings.counter.lines.length < 3 && (
             <button type="button" className="es-btn" onClick={() => edit((s) => { s.counter.lines.push({ position: "below" }); })}>Add a line</button>
           )}
         </div>
       ) : <p className="ar-note">To choose how many lines and where each goes, choose “Lines you set up”.</p>}
-      <label className="ar-field"><span>Search width</span>
-        <select className="es-control" value={settings.counter.beam} onChange={(e) => { const v = Number(e.target.value); edit((s) => { s.counter.beam = v; }); }}>
-          {[32, 64, 96, 160, 256].map((b) => <option key={b} value={b}>{b}{b === 96 ? " (default)" : b > 96 ? " (slower, more thorough)" : " (faster)"}</option>)}
-        </select>
-      </label>
+      <Strip label="Search width" value={settings.counter.beam} title="How many ways on the page keeps while it writes: wider is slower and more thorough; 96 is the default"
+        options={[32, 64, 96, 160, 256].map((b) => [b, String(b)])} onChange={(v) => edit((s) => { s.counter.beam = v; })} />
     </>
   );
 }
@@ -474,22 +410,16 @@ export function TextureLayer({ settings, edit, sectionId, lines, effect, layer }
     <Layer {...layer} title="Texture" summary={summary} effect={effect}
       depth={(
         <>
-          <label className="ar-field" title="Follow tension: triads (and parts holding under the melody's passing notes) in the consonant zone, added 6ths, 9ths and approaches above it">
-            <span>Chord spelling</span>
-            <select className="es-control" value={v.spelling} onChange={(e) => { const x = e.target.value; edit((s) => { s.voicing.spelling = x; }); }}>
-              {Object.entries(SPELLINGS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
-            </select>
-          </label>
+          <NamedStrip label="Chord spelling" choices={SPELLINGS} value={v.spelling} onChange={(x) => edit((s) => { s.voicing.spelling = x; })}
+            title="Follow tension: triads (and parts holding under the melody's passing notes) in the consonant zone, added 6ths, 9ths and approaches above it" />
           <fieldset className="ar-fieldset">
             <legend>Techniques it may use</legend>
             <div className="ar-row">
               {techniques.map(([t, label]) => {
                 const on = !v.exclude.includes(t);
                 return (
-                  <label key={t} className="ar-check">
-                    <input type="checkbox" checked={on} disabled={on && kept <= 1}
-                      onChange={(e) => { const x = e.target.checked; edit((s) => { s.voicing.exclude = x ? s.voicing.exclude.filter((y) => y !== t) : [...s.voicing.exclude, t]; }); }} /> {label}
-                  </label>
+                  <Toggle key={t} label={label} pressed={on} disabled={on && kept <= 1}
+                    onChange={(x) => edit((s) => { s.voicing.exclude = x ? s.voicing.exclude.filter((y) => y !== t) : [...s.voicing.exclude, t]; })} />
                 );
               })}
             </div>
@@ -499,29 +429,24 @@ export function TextureLayer({ settings, edit, sectionId, lines, effect, layer }
             <div className="ar-row">
               <Slider label="Stay in comfortable ranges" value={v.comfort} min={0} max={3} step={0.25} show={(x) => `×${x}`} onChange={(x) => edit((s) => { s.voicing.comfort = x; })} />
               <Slider label="Avoid low crowding" value={v.spacing} min={0} max={3} step={0.25} show={(x) => `×${x}`} onChange={(x) => edit((s) => { s.voicing.spacing = x; })} />
-              <Slider label="Keep low notes apart (Hz)" value={v.minHz} min={10} max={80} step={5} show={(x) => `${x} Hz`} onChange={(x) => edit((s) => { s.voicing.minHz = x; })} />
+              <Slider label="Keep low notes apart" value={v.minHz} min={10} max={80} step={5} show={(x) => `${x} Hz`} onChange={(x) => edit((s) => { s.voicing.minHz = x; })} />
             </div>
           </fieldset>
           <div className="ar-row">
             {soli && (
-              <label className="ar-check"><input type="checkbox" checked={v.quartalDiatonic}
-                onChange={(e) => { const x = e.target.checked; edit((s) => { s.voicing.quartalDiatonic = x; }); }} /> fourths may include augmented ones (diatonic)</label>
+              <Toggle label="Augmented fourths too" title="Fourths may include augmented ones (diatonic)" pressed={v.quartalDiatonic}
+                onChange={(x) => edit((s) => { s.voicing.quartalDiatonic = x; })} />
             )}
-            <label className="ar-field"><span>Ring (upper notes on the bass's harmonics)</span>
-              <select className="es-control" value={v.ring} onChange={(e) => { const x = e.target.value; edit((s) => { s.voicing.ring = x; }); }}>
-                <option value="auto">barbershop only</option><option value="on">always</option><option value="off">never</option>
-              </select>
-            </label>
-            <label className="ar-check"><input type="checkbox" checked={v.anticipation}
-              onChange={(e) => { const x = e.target.checked; edit((s) => { s.voicing.anticipation = x; }); }} /> anticipations: a note just before a chord change takes the new chord</label>
+            <Strip label="Ring" title="Upper notes on the bass's harmonics" value={v.ring} onChange={(x) => edit((s) => { s.voicing.ring = x; })}
+              options={[["auto", "barbershop only"], ["on", "always"], ["off", "never"]]} />
+            <Toggle label="Anticipations" title="A note just before a chord change takes the new chord" pressed={v.anticipation}
+              onChange={(x) => edit((s) => { s.voicing.anticipation = x; })} />
           </div>
           <p className="ar-note">The taste you've taught still counts; these weigh on top of it.</p>
         </>
       )}>
       <Slider label="Tension" value={sh.tension} min={0} max={1} step={0.05} show={(x) => `${TENSION_WORDS[tensionZone(x)]} (${x.toFixed(2)})`}
-        valueText={`${zone}, ${sh.tension.toFixed(2)}`} onChange={(x) => edit((s) => { s.shape.tension = x; })}>
-        <span className="ar-zones" aria-hidden="true"><span>plain</span><span>jazzy</span><span>tense</span></span>
-      </Slider>
+        ends={["plain", "tense"]} onChange={(x) => edit((s) => { s.shape.tension = x; })} />
       <Slider label="Move against the melody" value={sh.independence} min={0} max={1} step={0.05} show={amountOff}
         onChange={(x) => edit((s) => { s.shape.independence = x; })} />
       {soli && <Slider label="Rests" value={sh.space} min={0} max={1} step={0.05} show={amountOff} onChange={(x) => edit((s) => { s.shape.space = x; })} />}
@@ -563,10 +488,8 @@ const feelIs = (p, id) => { const f = FEELS[id]; return !!f && p.swing === f.swi
 export function PlayedSwitch({ settings, edit, small = false }) {
   const p = settings.perform;
   return (
-    <div className={`ar-seg${small ? " ar-seg-small" : ""}`} role="radiogroup" aria-label="Played or as written">
-      <button type="button" className="es-btn es-small" role="radio" aria-checked={p.on} onClick={() => edit((s) => { s.perform.on = true; })}>Played</button>
-      <button type="button" className="es-btn es-small" role="radio" aria-checked={!p.on} onClick={() => edit((s) => { s.perform.on = false; })}>As written</button>
-    </div>
+    <Strip label="Played or as written" showLabel={false} className={small ? "ar-played-head" : ""} value={p.on ? "played" : "written"}
+      options={[["played", "Played"], ["written", "As written"]]} onChange={(x) => edit((s) => { s.perform.on = x === "played"; })} />
   );
 }
 
@@ -604,16 +527,10 @@ export function FeelLayer({ settings, edit, midi, inPlugin, bpm, onBpm, singer, 
           </div></fieldset>
           {midi && (
             <fieldset className="ar-fieldset"><legend>MIDI out</legend><div className="ar-row">
-              <label className="ar-field"><span>Parts go out</span>
-                <select className="es-control" value={p.output} onChange={(e) => { const x = e.target.value; set((q) => { q.output = x; }); }}>
-                  <option value="section">a channel per part (section)</option>
-                  <option value="mpe">a channel per note (MPE, channels 2-15)</option>
-                </select>
-              </label>
-              <label className="ar-field ar-narrow"><span>Bend range</span>
-                <input className="es-control es-num" type="number" min="1" max="96" value={p.bendRange || (p.output === "mpe" ? 48 : 2)}
-                  onChange={(e) => { const x = Number(e.target.value); if (Number.isFinite(x)) set((q) => { q.bendRange = Math.max(1, Math.min(96, Math.round(x))); }); }} />
-              </label>
+              <Strip label="Parts go out" value={p.output} options={[{ value: "section", label: "a channel per part", title: "Section" }, { value: "mpe", label: "a channel per note", title: "MPE, channels 2 to 15" }]}
+                onChange={(x) => set((q) => { q.output = x; })} />
+              <Slider label="Bend range" value={p.bendRange || (p.output === "mpe" ? 48 : 2)} min={1} max={96} step={1} show={(x) => `±${x} st`}
+                onChange={(x) => set((q) => { q.bendRange = Math.round(x); })} />
             </div>
             <p className="ar-note">Sent {inPlugin ? "to the host" : "to the chosen output"}: pitch bend (vibrato, scoops), CC74 and channel pressure on each part's channel, or on each note's in MPE{settings.pad ? `; the chords on channel ${settings.chordChannel === 1 ? 1 : 16}` : ""}.</p>
             </fieldset>
@@ -626,12 +543,7 @@ export function FeelLayer({ settings, edit, midi, inPlugin, bpm, onBpm, singer, 
       )}>
       <div className="ar-row ar-played" role="group" aria-label="How it's played">
         <PlayedSwitch settings={settings} edit={edit} />
-        <div className="ar-seg" role="radiogroup" aria-label="Swing">
-          {SWING_PRESETS.map(([r, label]) => (
-            <button key={r} type="button" className="es-btn es-small" role="radio" aria-checked={p.swing === r}
-              disabled={!p.on} onClick={() => edit((s) => { s.perform.swing = r; })}>{label}</button>
-          ))}
-        </div>
+        <Strip label="Swing" value={p.swing} disabled={!p.on} options={SWING_PRESETS} onChange={(r) => edit((s) => { s.perform.swing = r; })} />
         {Object.keys(FEELS).map((id) => (
           <button key={id} type="button" className="es-btn es-small" aria-pressed={feelIs(p, id)} disabled={!p.on}
             title="The singers' lilt: swing at about 1.38:1, moving from beat to beat; the tempo breathing a little; looser timing"
@@ -646,25 +558,18 @@ export function FeelLayer({ settings, edit, midi, inPlugin, bpm, onBpm, singer, 
             {Object.entries(TUNINGS).map(([k, label]) => <option key={k} value={k}>{label}</option>)}
           </select>
         </label>
-        <label className="ar-field ar-narrow"><span>Tempo</span>
-          <input className="es-control es-num" type="number" min="40" max="260" value={bpm} onChange={(e) => onBpm(Number(e.target.value) || 120)} />
-        </label>
-        <label className="ar-check"><input type="checkbox" checked={settings.pad} onChange={(e) => { const x = e.target.checked; edit((s) => { s.pad = x; }); }} /> Chords heard under it</label>
-        <label className="ar-field ar-narrow" title="The suite's chord channel, where the chords under it go out over MIDI, for GloriArp, Twirl or an arpeggiator: 16, or 1 (which the first part also uses, and MPE keeps for itself)"><span>Chord channel</span>
-          <select className="es-control" value={settings.chordChannel === 1 ? 1 : 16} disabled={!settings.pad} onChange={(e) => { const x = Number(e.target.value) === 1 ? 1 : 16; edit((s) => { s.chordChannel = x; }); }}>
-            <option value={16}>16</option>
-            <option value={1}>1</option>
-          </select>
-        </label>
+        <Slider label="Tempo" value={bpm} min={40} max={260} step={1} show={(x) => `${x} bpm`} onChange={(x) => onBpm(Math.round(x))} />
+        <Toggle label="Chords heard under it" pressed={settings.pad} onChange={(x) => edit((s) => { s.pad = x; })} />
+        <Strip label="Chord channel" value={settings.chordChannel === 1 ? 1 : 16} disabled={!settings.pad} options={[[16, "16"], [1, "1"]]}
+          title="The suite's chord channel, where the chords under it go out over MIDI, for GloriArp, Twirl or an arpeggiator: 16, or 1 (which the first part also uses, and MPE keeps for itself)"
+          onChange={(x) => edit((s) => { s.chordChannel = x === 1 ? 1 : 16; })} />
       </div>
       {singer && (
         <div className="ar-row" role="group" aria-label="The singer's take">
-          <label className="ar-check" title="Each note's own cents, as SynthV heard them">
-            <input type="checkbox" checked={p.singerTuning} onChange={(e) => { const x = e.target.checked; set((q) => { q.singerTuning = x; }); }} /> Keep the singer's tuning
-          </label>
-          <label className="ar-check" title="Played: the melody where it was sung on the beat found, every part with it">
-            <input type="checkbox" checked={p.asSung} onChange={(e) => { const x = e.target.checked; set((q) => { q.asSung = x; }); }} /> Play it as sung
-          </label>
+          <Toggle label="Keep the singer's tuning" title="Each note's own cents, as SynthV heard them" pressed={p.singerTuning}
+            onChange={(x) => set((q) => { q.singerTuning = x; })} />
+          <Toggle label="Play it as sung" title="Played: the melody where it was sung on the beat found, every part with it" pressed={p.asSung}
+            onChange={(x) => set((q) => { q.asSung = x; })} />
         </div>
       )}
     </Layer>
@@ -677,27 +582,15 @@ export function MelodySettings({ settings, edit, inPlugin }) {
   const m = settings.melody;
   return (
     <div className="ar-row">
-      <label className="ar-field"><span>Form</span>
-        <select className="es-control" value={m.form} onChange={(e) => { const x = e.target.value; edit((s) => { s.melody.form = x; }); }}>
-          {Object.entries(FORM_CHOICES).map(([k, label]) => <option key={k} value={k}>{label}</option>)}
-        </select>
-      </label>
-      <label className="ar-field"><span>Rhythm</span>
-        <select className="es-control" value={m.rhythm} onChange={(e) => { const x = e.target.value; edit((s) => { s.melody.rhythm = x; }); }}>
-          {Object.entries(RHYTHM_CHOICES).map(([k, label]) => <option key={k} value={k}>{label}</option>)}
-        </select>
-      </label>
+      <NamedStrip label="Form" choices={FORM_CHOICES} value={m.form} onChange={(x) => edit((s) => { s.melody.form = x; })} />
+      <NamedStrip label="Rhythm" choices={RHYTHM_CHOICES} value={m.rhythm} onChange={(x) => edit((s) => { s.melody.rhythm = x; })} />
       <Slider label="Notes per bar" value={m.density} min={1} max={8} step={0.5} onChange={(x) => edit((s) => { s.melody.density = x; })} />
       <Slider label="Chromatic approaches" value={m.chromatic} min={0} max={1} step={0.05} show={pct} onChange={(x) => edit((s) => { s.melody.chromatic = x; })} />
-      <Pitch label="Lowest" value={m.low} min={36} max={89} onChange={(x) => edit((s) => { s.melody.low = Math.min(x, s.melody.high - 7); })} />
-      <Pitch label="Highest" value={m.high} min={43} max={96} onChange={(x) => edit((s) => { s.melody.high = Math.max(x, s.melody.low + 7); })} />
-      <label className="ar-field"><span>{inPlugin ? "Recordings and SynthV takes snap to" : "SynthV takes snap to"}</span>
-        <select className="es-control" value={m.recordGrid} onChange={(e) => { const x = e.target.value; edit((s) => { s.melody.recordGrid = x; }); }}>
-          <option value="eighths">eighths</option>
-          <option value="sixteenths">sixteenths</option>
-          <option value="triplets">sixteenths or triplet eighths</option>
-        </select>
-      </label>
+      <PitchRange label="The melody's range" names={["Lowest", "Highest"]} low={m.low} high={m.high} min={36} max={96} noteName={noteName}
+        onChange={(lo, hi) => edit((s) => { s.melody.low = Math.min(lo, 89, hi - 7 >= 36 ? hi - 7 : 36); s.melody.high = Math.max(hi, s.melody.low + 7); })} />
+      <Strip label={inPlugin ? "Recordings and SynthV takes snap to" : "SynthV takes snap to"} value={m.recordGrid}
+        options={[["eighths", "eighths"], ["sixteenths", "sixteenths"], { value: "triplets", label: "with triplets", title: "Sixteenths or triplet eighths" }]}
+        onChange={(x) => edit((s) => { s.melody.recordGrid = x; })} />
     </div>
   );
 }
@@ -771,7 +664,7 @@ export function ProfileMenu({ profiles, current, changed, onChoose, onSave, onDe
             </label>
             <div className="ar-row" role="group" aria-label="Layers to include">
               {Object.keys(layers).map((k) => (
-                <label key={k} className="ar-check"><input type="checkbox" checked={layers[k]} onChange={(e) => setLayers({ ...layers, [k]: e.target.checked })} /> {LAYER_TITLES[k]}</label>
+                <Toggle key={k} label={LAYER_TITLES[k]} pressed={layers[k]} onChange={(x) => setLayers({ ...layers, [k]: x })} />
               ))}
             </div>
             <div className="ar-row">

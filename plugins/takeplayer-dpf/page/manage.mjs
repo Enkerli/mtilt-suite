@@ -7,10 +7,13 @@
 // in some hosts, and the question deserves more words than a dialog shows.
 import { changeFor, describeItem, doneText, emptiedText, emptyQuestion, filterItems, kindsIn } from "./manage-model.mjs";
 
+import { createSegmented } from "../../../packages/ui/components/segmented.js";
+
 const $ = (id) => document.getElementById(id);
 
-/** shell: page/shell.mjs's; afterChange(): called once an edit is done (the takes list looks again). */
-export function connectManager({ shell, afterChange = () => {} }) {
+/** shell: page/shell.mjs's; afterChange(): called once an edit is done (the takes list looks again); toast(text,
+ *  { undo }): offers to put trashed items straight back. */
+export function connectManager({ shell, afterChange = () => {}, toast = null }) {
   const box = $("mg");
   if (!box) return;
   let items = [], shown = [], trash = false;
@@ -33,16 +36,14 @@ export function connectManager({ shell, afterChange = () => {} }) {
   // The library or its trash.
   const shelf = (inTrash) => {
     trash = inTrash;
-    $("mg-shelf-lib").setAttribute("aria-pressed", String(!trash));
-    $("mg-shelf-trash").setAttribute("aria-pressed", String(trash));
     $("mg-edit").hidden = trash;
     $("mg-trash-acts").hidden = !trash;
     $("mg-confirm").hidden = true;
     picked.clear();
     load();
   };
-  $("mg-shelf-lib").addEventListener("click", () => shelf(false));
-  $("mg-shelf-trash").addEventListener("click", () => shelf(true));
+  createSegmented($("mg-shelf"), { label: "Show", showLabel: false, value: "library",
+    options: [{ value: "library", label: "The library" }, { value: "trash", label: "The trash" }], onChange: (v) => shelf(v === "trash") });
 
   async function load() {
     say(trash ? "Looking in the trash…" : "Looking in the library…");
@@ -107,8 +108,8 @@ export function connectManager({ shell, afterChange = () => {} }) {
   });
 
   // One press, one change record, then the list again.
-  async function act(action, value) {
-    const payload = changeFor(action, [...picked], value);
+  async function act(action, value, ids = [...picked]) {
+    const payload = changeFor(action, ids, value);
     if (payload.error) { say(payload.error); return false; }
     say("Saving…");
     try {
@@ -117,7 +118,8 @@ export function connectManager({ shell, afterChange = () => {} }) {
     } catch (err) { say(`Not saved: ${err.message}.`); return false; }
     if (action === "trash" || action === "restore") picked.clear();
     await load();
-    say(doneText(action, payload));
+    if (action === "trash" && toast) toast(doneText(action, payload), { undo: () => act("restore", undefined, ids) });
+    else say(doneText(action, payload));
     refresh();
     return true;
   }

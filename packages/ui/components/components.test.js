@@ -1,9 +1,9 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createPcsRing, maskToPcs, pcsToMask } from "./pcs-ring.js";
-import { createPitchGrid, layoutCells } from "./pitch-grid.js";
+import { PAD_LAYOUTS, createPitchGrid, fitPads, layoutCells, minColumns } from "./pitch-grid.js";
 import { describeLanes } from "./rhythm-views.js";
-import { createPianoRoll, describeNotes, layoutNotes } from "./piano-roll.js";
+import { chordSpans, countRoles, createPianoRoll, describeNotes, layoutNotes, noteRoles, roleOf } from "./piano-roll.js";
 import { createSection } from "./section.js";
 import { createRangeSlider, midiName } from "./range-slider.js";
 import { createKnob } from "./knob.js";
@@ -93,6 +93,23 @@ describe("pitch grid", () => {
     expect(at(2, 3).midi - base.midi).toBe(1); // East semitone
   });
 
+  it("exquis layout: E +1, NW +3, NE +4 from every row, rows a fifth apart every two", () => {
+    const cells = layoutCells({ layout: "exquis", rows: 5, cols: 6, baseMidi: 48 });
+    const at = (r, c) => cells.find((x) => x.row === r && x.col === c);
+    expect(cells.filter((c) => c.row === 4)).toHaveLength(6); // bottom row the long one
+    expect(cells.filter((c) => c.row === 3)).toHaveLength(5);
+    expect(at(4, 0).midi).toBe(48);
+    for (const c of cells) {
+      const right = cells.find((d) => d.row === c.row && Math.abs(d.x - (c.x + 1)) < 1e-9);
+      const ne = cells.find((d) => d.row === c.row - 1 && Math.abs(d.x - (c.x + 0.5)) < 1e-9);
+      const nw = cells.find((d) => d.row === c.row - 1 && Math.abs(d.x - (c.x - 0.5)) < 1e-9);
+      if (right) expect(right.midi - c.midi).toBe(1);
+      if (ne) expect(ne.midi - c.midi).toBe(4);
+      if (nw) expect(nw.midi - c.midi).toBe(3);
+    }
+    expect(at(2, 0).midi - at(4, 0).midi).toBe(7);
+  });
+
   it("square Q5 geometry: chromatic rows in fourths, 5×5 spans two octaves", () => {
     const cells = layoutCells({ layout: "square", rows: 5, cols: 5, baseMidi: 48, rowStep: 5, colStep: 1 });
     const at = (r, c) => cells.find((x) => x.row === r && x.col === c);
@@ -100,6 +117,156 @@ describe("pitch grid", () => {
     expect(at(2, 1).midi - at(2, 0).midi).toBe(1); // a column right = a semitone
     const span = Math.max(...cells.map((c) => c.midi)) - Math.min(...cells.map((c) => c.midi));
     expect(span).toBe(24); // two octaves
+  });
+
+  it("scale-based grids: the next pad is the next degree, rows a fixed number of degrees apart", () => {
+    const major = [0, 2, 4, 5, 7, 9, 11];
+    const sq = layoutCells({ layout: "square", rows: 3, cols: 3, baseMidi: 48, rowStep: 3, colStep: 1, scale: major });
+    const at = (cells, r, c) => cells.find((x) => x.row === r && x.col === c);
+    expect([0, 1, 2].map((c) => at(sq, 2, c).midi)).toEqual([48, 50, 52]); // C D E
+    expect([0, 1, 2].map((c) => at(sq, 1, c).midi)).toEqual([53, 55, 57]); // F G A: three degrees up
+    expect(sq.every((c) => major.includes(c.pc))).toBe(true);
+    const hex = layoutCells({ layout: "exquis", rows: 3, cols: 4, baseMidi: 49, diagonals: [2, 3], scale: major });
+    expect(at(hex, 2, 0).midi).toBe(50); // the lowest scale note at or above C♯3 is D3
+    expect(at(hex, 1, 0).midi).toBe(55); // up-right: three degrees (D to G)
+  });
+
+  it("minColumns: no note between rows is skipped", () => {
+    expect(minColumns({ layout: "square", rowStep: 5, colStep: 1 })).toBe(5);
+    expect(minColumns({ layout: "exquis", diagonals: [3, 4] })).toBe(4);
+    expect(minColumns({ layout: "square", rowStep: 3, colStep: 1 })).toBe(3);
+    expect(minColumns({ layout: "exquis", diagonals: [2, 3] })).toBe(3);
+    // and with that many columns, every semitone from the lowest pad to the highest is on the grid
+    for (const [o, n] of [[{ layout: "square", rowStep: 5, colStep: 1 }, 5], [{ layout: "exquis", diagonals: [3, 4] }, 4]]) {
+      const cells = layoutCells({ ...o, rows: 5, cols: n, baseMidi: 48 });
+      const have = new Set(cells.map((c) => c.midi)), lo = Math.min(...have), hi = Math.max(...have);
+      for (let m = lo; m <= hi; m++) expect(have.has(m)).toBe(true);
+    }
+  });
+
+  it("no pad layout skips a note, at its fewest columns and at every width it is fitted to", () => {
+    const major = [0, 2, 4, 5, 7, 9, 11];
+    const gaps = (L, cols) => {
+      const midi = new Set(layoutCells({ ...L, scale: L.inSet ? major : null, rows: 5, cols, baseMidi: 48 }).map((c) => c.midi)), missed = [];
+      for (let m = Math.min(...midi); m <= Math.max(...midi); m++) if (!midi.has(m) && (!L.inSet || major.includes(m % 12))) missed.push(m);
+      return missed;
+    };
+    for (const [id, L] of Object.entries(PAD_LAYOUTS)) {
+      expect(gaps(L, minColumns(L)), id).toEqual([]);
+      for (let w = 200; w <= 1300; w += 50) { const got = fitPads(id, w); expect(gaps(PAD_LAYOUTS[got.id], got.cols), `${id} at ${w}`).toEqual([]); }
+    }
+    const hex = { layout: "hex", rowStep: 4, colStep: 1 };
+    expect(gaps(hex, minColumns(hex))).toEqual([]); // its short rows count too
+    expect(gaps(hex, minColumns(hex) - 1)).not.toEqual([]);
+  });
+
+  it("pads keep 44 px by giving way to the next layout, and shrink before they scroll", () => {
+    expect(fitPads("chromatic-square", 320)).toMatchObject({ id: "chromatic-square", cols: 5 });
+    expect(fitPads("chromatic-square", 320).px).toBeGreaterThanOrEqual(55);
+    expect(fitPads("chromatic-square", 260).px).toBeLessThan(55); // shrunk, still over 44
+    expect(fitPads("chromatic-square", 230).id).toBe("exquis");
+    expect(fitPads("exquis", 170).id).toBe("scale-square");
+    for (const id of Object.keys(PAD_LAYOUTS)) for (let w = 160; w <= 1300; w += 10) expect(fitPads(id, w).px, `${id} at ${w}`).toBeGreaterThanOrEqual(44);
+    for (let w = 600; w <= 1400; w += 20) expect(fitPads("chromatic-square", w).px, `at ${w}`).toBeLessThanOrEqual(55.01); // wide: more columns, not bigger pads
+    expect(fitPads("scale-hex", 1300).cols).toBe(18);
+    expect(fitPads("exquis", 100).px * 3).toBeLessThan(100); // too narrow for anything: smaller, not wider
+  });
+
+  describe("as a playing surface", () => {
+    const set = { tonic: 2, pcs: [2, 4, 6, 9, 11], name: "Major pentatonic" };
+    const make = (opts, width = 340) => {
+      const el = document.body.appendChild(document.createElement("div")), notes = [];
+      Object.defineProperty(el, "clientWidth", { configurable: true, get: () => width });
+      const grid = createPitchGrid(el, { pads: "chromatic-square", set, baseMidi: 48, onNote: (e) => notes.push(e), ...opts });
+      return { el, grid, notes, setWidth: (w) => { width = w; }, pad: (m) => el.querySelector(`[data-midi="${m}"]`), log: () => notes.splice(0).map((e) => `${e.type} ${e.pitch}`) };
+    };
+    const key = (type, k, more) => document.activeElement.dispatchEvent(new KeyboardEvent(type, { key: k, bubbles: true, cancelable: true, ...more }));
+    const pointer = (el, type, id = 1) => el.dispatchEvent(Object.assign(new MouseEvent(type, { bubbles: true, button: 0 }), { pointerId: id }));
+
+    it("marks the set by shape and words: the tonic, its notes, and the rest smaller, dashed and unnamed", () => {
+      const { el, pad } = make();
+      expect(el.querySelector("svg").getAttribute("aria-label")).toBe("Pads, Major pentatonic on D marked");
+      expect([50, 52, 51].map((m) => pad(m).getAttribute("aria-label"))).toEqual(["D3, the tonic", "E3, in the set", "E♭3, outside the set"]);
+      expect(pad(50).getAttribute("fill")).toBe("var(--es-accent)");
+      expect(pad(51).getAttribute("stroke-dasharray")).toBe("4 3");
+      const w = (m) => Number(pad(m).getAttribute("width"));
+      expect(w(51)).toBeLessThan(w(52));
+      expect(w(51)).toBeGreaterThanOrEqual(43.9);
+      expect(pad(52).nextElementSibling.textContent).toBe("E");
+      expect(pad(51).nextElementSibling.tagName.toLowerCase()).not.toBe("text");
+    });
+    it("fills its host and never asks to scroll", () => {
+      const { el, grid } = make();
+      expect(el.querySelector("svg").style.width).toBe("100%");
+      const box = el.querySelector("svg").getAttribute("viewBox").split(" ").map(Number);
+      expect(box[2]).toBeCloseTo(340);
+      expect(grid.layout).toMatchObject({ wanted: "chromatic-square", shown: "chromatic-square", cols: 5 });
+    });
+    it("stops at the last MIDI note, and keeps pads at 55 px with room at the sides past 18 columns", () => {
+      const { el } = make({ pads: "scale-square", set: { pcs: [0, 4, 7], tonic: 0, name: "C major triad" } }, 1300);
+      expect(Math.max(...[...el.querySelectorAll("[data-midi]")].map((p) => Number(p.dataset.midi)))).toBeLessThanOrEqual(127);
+      const wide = make({}, 1300).el.querySelector("svg");
+      expect(parseFloat(wide.style.maxWidth)).toBeLessThan(1300);
+    });
+    it("says when another layout stands in", () => {
+      const onLayout = vi.fn(), { grid } = make({ onLayout }, 230);
+      expect(grid.layout.shown).toBe("exquis");
+      expect(onLayout.mock.lastCall[0].words).toBe("Chromatic square needs more room than there is here, so the pads show Exquis instead. Exquis: a semitone across, thirds up.");
+      grid.update({ pads: "scale-hex" });
+      expect(onLayout.mock.lastCall[0].words).toBe("Scale hex: the set’s notes in order, thirds of the set up.");
+    });
+    it("is one Tab stop, on the lowest tonic; arrows, Home and End move between pads", () => {
+      const { el, pad } = make();
+      const stops = () => [...el.querySelectorAll('[tabindex="0"]')].map((e) => Number(e.dataset.midi));
+      expect(stops()).toEqual([50]);
+      pad(50).focus();
+      const at = (k) => { key("keydown", k); expect(stops()).toEqual([Number(document.activeElement.dataset.midi)]); return stops()[0]; };
+      expect(at("ArrowRight")).toBe(51);
+      expect(at("ArrowUp")).toBe(56);
+      expect(at("ArrowDown")).toBe(51);
+      expect(at("Home")).toBe(48);
+      expect(at("ArrowLeft")).toBe(48); // the end of a row holds
+      expect(at("ArrowDown")).toBe(48);
+      expect(at("End")).toBe(72);
+      expect(el.querySelector(".es-pg-ring").getAttribute("d")).toMatch(/^M/);
+    });
+    it("up and down on a hexagonal grid come back to where they set out", () => {
+      const { pad } = make({ pads: "exquis" });
+      pad(50).focus();
+      for (const k of ["ArrowUp", "ArrowUp", "ArrowUp", "ArrowDown", "ArrowDown", "ArrowDown"]) key("keydown", k);
+      expect(document.activeElement.dataset.midi).toBe("50");
+    });
+    it("Space and Enter play for as long as they are held; leaving the pad ends its note", () => {
+      const { pad, log } = make();
+      pad(50).focus();
+      key("keydown", " "); key("keydown", " ", { repeat: true });
+      expect(log()).toEqual(["on 50"]);
+      expect(pad(50).classList.contains("es-pg-held")).toBe(true);
+      key("keyup", " ");
+      expect(log()).toEqual(["off 50"]);
+      key("keydown", "Enter"); key("keydown", "ArrowRight");
+      expect(log()).toEqual(["on 50", "off 50"]);
+      key("keydown", " "); document.activeElement.blur();
+      expect(log()).toEqual(["on 51", "off 51"]);
+    });
+    it("each finger holds its own pad, even when a new set redraws them", () => {
+      const { grid, pad, log, notes } = make();
+      pointer(pad(50), "pointerdown", 1); pointer(pad(54), "pointerdown", 2);
+      expect(new Set(notes.map((e) => e.id)).size).toBe(2);
+      grid.update({ set: { tonic: 0, pcs: [0, 4, 7] } });
+      expect(pad(54).classList.contains("es-pg-held")).toBe(true);
+      pointer(pad(50), "pointerup", 1); pointer(pad(50), "lostpointercapture", 1);
+      expect(log()).toEqual(["on 50", "on 54", "off 50"]);
+      grid.destroy(); expect(log()).toEqual(["off 54"]);
+    });
+    it("a screen reader's press, with no pointer or key, plays a short note", () => {
+      vi.useFakeTimers();
+      const { pad, log } = make();
+      pad(50).dispatchEvent(new MouseEvent("click", { bubbles: true }));
+      expect(log()).toEqual(["on 50"]);
+      vi.advanceTimersByTime(500); expect(log()).toEqual(["off 50"]);
+      vi.useRealTimers();
+    });
   });
 
   it("chord-scale role overlay styles cells by role + glyph, not colour alone (Q5)", () => {
@@ -234,6 +401,100 @@ describe("piano roll note list (the canvas as text)", () => {
     const none = document.createElement("div");
     createPianoRoll(none, { notes: [{ startBeat: 0, lengthBeats: 1, pitch: 60 }], noteList: "none" });
     expect(none.querySelector("ol")).toBeNull();
+  });
+});
+
+describe("piano roll: what each note does in its chord", () => {
+  const Dm7 = { symbol: "Dm7", rootPc: 2, pcs: [2, 5, 9, 0] };
+  const G7 = { symbol: "G7", rootPc: 7, pcs: [7, 11, 2, 5] };
+  const C = { symbol: "Cmaj7", rootPc: 0, pcs: [0, 4, 7, 11] };
+  const n = (startBeat, lengthBeats, pitch) => ({ startBeat, lengthBeats, pitch });
+  const roles = (note, chords) => noteRoles(note, chordSpans(chords)).map((p) => p.role);
+
+  it("tells the root, a chord tone and a non-chord tone, in any octave", () => {
+    expect([50, 74, 65, 64].map((p) => roleOf(p, Dm7))).toEqual(["root", "root", "chord", "nct"]);
+    expect(roleOf(50, null)).toBe("none");
+  });
+
+  it("goes by the chord of each bar", () => {
+    expect(roles(n(0, 1, 62), [Dm7, G7, C])).toEqual(["root"]);
+    expect(roles(n(4, 1, 62), [Dm7, G7, C])).toEqual(["chord"]);
+    expect(roles(n(8, 1, 62), [Dm7, G7, C])).toEqual(["nct"]);
+    expect(roles(n(12, 1, 62), [Dm7, G7, C])).toEqual(["none"]); // past the chords
+    expect(roles(n(0, 1, 62), [null, G7])).toEqual(["none"]);
+  });
+
+  it("gives a note held over a bar line each bar's role", () => {
+    const parts = noteRoles(n(7, 3, 72), chordSpans([Dm7, G7, C]));
+    expect(parts.map((p) => [p.start, p.end, p.role])).toEqual([[7, 8, "nct"], [8, 10, "root"]]);
+    expect(roles(n(4, 4, 67), [Dm7, G7, C])).toEqual(["root"]); // ending on the line is not crossing it
+    expect(roles(n(4, 0, 67), [Dm7, G7, C])).toEqual(["root"]); // nor is a note with no length lost
+  });
+
+  it("takes several chords in a bar, evenly or where they say", () => {
+    expect(chordSpans([[Dm7, G7]]).map((s) => [s.start, s.end])).toEqual([[0, 2], [2, 4]]);
+    expect(chordSpans([[Dm7, { ...G7, beat: 3 }]]).map((s) => [s.start, s.end])).toEqual([[0, 3], [3, 4]]);
+    expect(chordSpans([C, C], { beatsPerBar: 3 }).map((s) => [s.start, s.end])).toEqual([[0, 3], [3, 6]]);
+    expect(roles(n(1, 2, 60), [[Dm7, G7]])).toEqual(["chord", "nct"]);
+  });
+
+  it("counts a held note under every chord it sounds in", () => {
+    const counts = countRoles([n(4, 1, 67), n(7, 3, 72), n(8, 1, 64)], [Dm7, G7, C]);
+    expect(counts.map((c) => [c.symbol, c.root, c.chord, c.nct])).toEqual([["Dm7", 0, 0, 0], ["G7", 1, 0, 1], ["Cmaj7", 1, 1, 0]]);
+  });
+
+  it("describeNotes gives the counts in words, then each note with what it does", () => {
+    expect(describeNotes([n(0, 1, 67), n(0, 1, 65), n(3, 3, 72)], { chords: [G7, C, null] })).toEqual([
+      "Bar 1, G7: 1 root, 1 chord tone, 1 non-chord tone",
+      "Bar 1, beat 1: F4 (chord tone), G4 (root), 1 beat",
+      "Bar 1, beat 4: C5 (non-chord tone, then root in Cmaj7), 3 beats",
+      "Bar 2, Cmaj7: 1 root, 0 chord tones, 0 non-chord tones",
+      "Bar 3: no chord",
+    ]);
+  });
+
+  it("cuts a note only where its role changes, and the pieces touch", () => {
+    const at = { width: 800, height: 100, lengthBeats: 8 };
+    const [held] = layoutNotes([n(3, 3, 72)], { ...at, chords: [G7, C] }).rects;
+    expect(held.parts).toEqual([{ x: 300, w: 100, role: "nct" }, { x: 400, w: 199, role: "root" }]);
+    const [same] = layoutNotes([n(3, 3, 72)], { ...at, chords: [C, C] }).rects;
+    expect(same.parts).toEqual([{ x: 300, w: 299, role: "root" }]);
+    expect(layoutNotes([n(3, 3, 72)], at).rects[0].parts).toBeUndefined();
+  });
+
+  it("puts the counts in the picture's name, with a switch and a key; the switch turns it all off", () => {
+    const el = document.createElement("div"), said = [];
+    const roll = createPianoRoll(el, { notes: [n(0, 1, 67), n(1, 1, 69)], chords: [G7], onRoles: (on) => said.push(on) });
+    const canvas = el.querySelector("canvas"), sw = el.querySelector("button"), key = el.querySelector(".es-piano-roll-key");
+    const shown = () => [...key.children].map((li) => li.textContent);
+    expect(canvas.getAttribute("aria-label")).toBe("Piano roll, 2 notes. Bar 1, G7: 1 root, 0 chord tones, 1 non-chord tone");
+    expect(sw.getAttribute("aria-label")).toBe("What each note does, on");
+    expect(shown()).toEqual(["root", "chord tone", "non-chord tone"]);
+    sw.click();
+    expect([roll.roles, said, key.hidden]).toEqual([false, [false], true]);
+    expect(canvas.getAttribute("aria-label")).toBe("Piano roll, 2 notes");
+    expect(el.querySelector(".es-piano-roll-list li").textContent).toBe("Bar 1, beat 1: G4, 1 beat");
+    roll.update({ roles: true, chords: [G7, null], notes: [n(0, 1, 67), n(5, 1, 69)] });
+    expect(shown()).toEqual(["root", "chord tone", "non-chord tone", "no chord"]);
+    expect(said).toEqual([false]);
+    roll.update({ rolesSwitch: false });
+    expect([sw.hidden, key.hidden]).toEqual([true, false]);
+    roll.destroy();
+    expect(el.children.length).toBe(0);
+  });
+
+  it("is not there without chords", () => {
+    const el = document.createElement("div");
+    createPianoRoll(el, { notes: [n(0, 1, 67)] });
+    expect(el.querySelector(".es-piano-roll-bar").hidden).toBe(true);
+  });
+
+  it("gives a long clip's totals in the name, and leaves the bars to the list", () => {
+    const el = document.createElement("div");
+    const notes = Array.from({ length: 12 }, (_, b) => n(b * 4, 1, 67));
+    createPianoRoll(el, { notes, chords: notes.map(() => G7) });
+    expect(el.querySelector("canvas").getAttribute("aria-label")).toBe("Piano roll, 12 notes. Over 12 bars: 12 roots, 0 chord tones, 0 non-chord tones");
+    expect(el.querySelectorAll(".es-piano-roll-list li").length).toBe(24);
   });
 });
 

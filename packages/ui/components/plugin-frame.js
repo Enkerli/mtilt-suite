@@ -33,11 +33,30 @@ export const FRAME_PIECES = Object.freeze({
   practice: { name: "Practice", kind: "Practice partner", side: "study", icon: "practice" },
   lab: { name: "Lab", kind: "Sound maker", side: "study", icon: "lab" },
   swoop: { name: "Swoop", kind: "Ribbon instrument", side: "play", icon: "swoop" },
+  vane: { name: "Vane", kind: "Wind synthesizer", side: "play", icon: "vane" },
+  drawnqurve: { name: "DrawnQurve", kind: "Drawn curves", side: "play", icon: "drawnqurve" },
+  pitchfold: { name: "PitchFold", kind: "Pitch folder", side: "play", icon: "pitchfold" },
+  twirl: { name: "Twirl", kind: "Gesture instrument", side: "play", icon: "twirl" },
+  takeplayer: { name: "Take Player", kind: "Takes", side: "play", icon: "takeplayer" },
+  flue: { name: "Flue", kind: "Breath controller", side: "play", icon: "flue" },
+  midicurator: { name: "MIDIcurator", kind: "Clip library", side: "study", icon: "midicurator" },
+  consort: { name: "Consort", kind: "Arranger", side: "play", icon: "consort" },
+  gloriarp: { name: "GloriArp", kind: "Accompanist", side: "play", icon: "gloriarp" },
+  proggenie: { name: "ProgGenie", kind: "Chord progressions", side: "play", icon: "proggenie" },
+  "exquisite-fingerings": { name: "Exquisite Fingerings", kind: "Fingerings on the pads", side: "study", icon: "exquisite-fingerings" },
+  serpe: { name: "Serpe", kind: "Rhythm patterns", side: "play", icon: "mtilt" },
+  workspace: { name: "Workspace", kind: "The suite on one bench", side: "play", icon: "workspace" },
+  "chord-dictionary": { name: "Chord Dictionary", kind: "Chords and scales", side: "study", icon: "chord-dictionary" },
+  pickpcs: { name: "PickPCS", kind: "Pitch class sets", side: "study", icon: "pickpcs" },
+  "rnd-companion": { name: "R&D Companion", kind: "Seeds for the RND", side: "play", icon: "mtilt" },
+  "first-sounds": { name: "First sounds", kind: "A first lesson", side: "study", icon: "mtilt" },
+  "write-a-role": { name: "Write a role", kind: "A lesson with Consort", side: "study", icon: "consort" },
 });
 
 const SIDE_WORD = { play: "Play", study: "Study" };
 
 const FRAME_CSS = `
+body:has(> .mtf) { margin: 0; } /* the frame reaches the window's edges, with no browser margin around it */
 .mtf { --mtf-accent: var(--es-accent); min-height: 100vh; display: flex; flex-direction: column; background: var(--es-bg); color: var(--es-fg);
   font-family: var(--es-font-sans, system-ui, sans-serif); }
 .mtf[data-app="trace"] { --es-accent: #7d5c0f; --es-accent-fg: #fff; }
@@ -95,16 +114,20 @@ const FRAME_CSS = `
 .mtf-level .v { min-width: 7ch; font-variant-numeric: tabular-nums; }
 .mtf-level.clip .v { color: var(--es-danger); font-weight: 700; }
 .mtf-body { flex: 1; width: 100%; max-width: 72rem; margin: 0 auto; padding: 14px clamp(10px, 2vw, 22px) 18px; box-sizing: border-box; min-width: 0; }
-.mtf-body * { min-width: 0; }
+:where(.mtf-body *) { min-width: 0; }
 .mtf-arrival { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; margin: 0 0 12px; padding: 8px 12px;
   border: 1px solid var(--es-accent); border-left-width: 6px; border-radius: var(--es-radius-md, 8px); background: var(--es-bg-raised); }
 .mtf-arrival p { margin: 0; flex: 1 1 16rem; }
 .mtf-foot { position: sticky; bottom: 0; z-index: 15; display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; min-height: 44px;
   padding: 6px 14px; border-top: 1px solid var(--es-border); background: var(--es-bg-raised); }
+/* what Tab reaches scrolls clear of the head and the foot, which stay put over the page */
+:root:has(.mtf-foot) { scroll-padding: 84px 0 64px; }
+@media (max-width: 560px) { :root:has(.mtf-foot) { scroll-padding-top: 190px; } }
 .mtf-msg { margin: 0; flex: 1 1 16rem; font-size: var(--es-text-sm, .875rem); }
 .mtf-msg:empty::before { content: attr(data-idle); color: var(--es-fg-muted); }
 .mtf-actions { display: flex; flex-wrap: wrap; gap: 6px; }
 .mtf .es-btn { min-height: max(var(--es-ctl-h, 32px), 32px); }
+@media (pointer: coarse) { .mtf .es-btn { min-height: 44px; min-width: 44px; } }
 .mtf .mtf-transport .es-btn, .mtf button.mtf-big { min-height: 44px; min-width: 44px; }
 .mtf :focus-visible { outline: 3px solid var(--es-accent); outline-offset: 2px; }
 .mtf .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }

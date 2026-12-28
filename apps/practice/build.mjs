@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // SPDX-License-Identifier: CC0-1.0
 // Builds Practice's page into one self-contained HTML file: apps/practice/index.html with what its links and
-// scripts point at (the player's styles, the suite's tokens, chords.js and player.js, the icon) put inside it, and an entry module
+// scripts point at (the suite's fonts and tokens, chords.js and player.js, the icon) put inside it, and an entry module
 // bundled by esbuild into a classic script at the end of <body>.
 //
 //   node apps/practice/build.mjs          the browser page, apps/practice/dist/index.html (app.js), which
@@ -44,8 +44,6 @@ export async function buildPractice({ entry, outFile, monorepo = findMonorepo(),
   const app = noScriptEnd(out.outputFiles[0].text);
   const excerpts = join(monorepo, "docs/excerpts");
   const player = noScriptEnd(["chords.js", "player.js"].map((f) => readFileSync(join(excerpts, f), "utf8")).join("\n"));
-  const css = readFileSync(join(excerpts, "player.css"), "utf8").replaceAll("</style", "<\\/style");
-  const tokens = readFileSync(join(monorepo, "packages/ui/tokens/tokens.css"), "utf8").replaceAll("</style", "<\\/style");
   const icon = "data:image/svg+xml;base64," + Buffer.from(readFileSync(join(monorepo, "packages/ui/icons/practice.svg"))).toString("base64");
 
   let html = readFileSync(join(monorepo, "apps/practice/index.html"), "utf8");
@@ -53,8 +51,8 @@ export async function buildPractice({ entry, outFile, monorepo = findMonorepo(),
     if (!html.includes(from)) throw new Error(`apps/practice/index.html has no ${what}`);
     html = html.replaceAll(from, () => to);
   };
-  swap('<link rel="stylesheet" href="../../docs/excerpts/player.css">', `<style>\n${css}\n</style>`, "player.css link");
-  swap('<link rel="stylesheet" href="../../packages/ui/tokens/tokens.css">', `<style>\n${tokens}\n</style>`, "tokens.css link");
+  const { inlineStyles } = await import(pathToFileURL(join(monorepo, "packages/ui/tools/inline-styles.mjs")).href);
+  html = inlineStyles(html);   // the suite's fonts and tokens, and without what only a checkout loads
   swap('href="../../packages/ui/icons/practice.svg"', `href="${icon}"`, "icon link");
   swap('<script src="../../docs/excerpts/chords.js"></script>\n', "", "chords.js script");
   swap('<script src="../../docs/excerpts/player.js"></script>\n', "", "player.js script");

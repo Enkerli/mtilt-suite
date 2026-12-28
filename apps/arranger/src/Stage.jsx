@@ -6,6 +6,7 @@
  */
 import React from "react";
 import { traceGroups } from "./words.js";
+import { Meter } from "./suite.jsx";
 
 /** "Chords: B (plain) → Melody: the tune → Arrangement: 1 · 2 · 3": each a button bringing that kind back. */
 export function Lineage({ items, stage, onStage }) {
@@ -25,23 +26,16 @@ export function Lineage({ items, stage, onStage }) {
   );
 }
 
-/** A card's meters: bars with their values in words, and the control's target as a tick. */
+const share = (v) => `${Math.round(v * 100)}%`;
+/** A card's meters, the suite's: what came out, in words, with a tick where the layer asked for it. */
 export function Meters({ meters }) {
   return (
-    <dl className="ar-meters">
+    <div className="es-meters ar-meters">
       {meters.map((m) => (
-        <div key={m.id} className="ar-meter">
-          <dt>{m.label}</dt>
-          <dd>
-            <span className="ar-meter-bar" aria-hidden="true">
-              <span className="ar-meter-fill" style={{ width: `${Math.round(Math.max(0, Math.min(1, m.value)) * 100)}%` }} />
-              {m.target !== undefined && <span className="ar-meter-target" style={{ left: `${Math.round(Math.max(0, Math.min(1, m.target)) * 100)}%` }} />}
-            </span>
-            <span className="ar-meter-text">{m.text}</span>
-          </dd>
-        </div>
+        <Meter key={m.id} label={m.label} value={Math.max(0, Math.min(1, m.value))} min={0} max={1} target={m.target ?? null}
+          format={() => m.text} words={(v) => (v === m.target ? share(v) : m.text)} />
       ))}
-    </dl>
+    </div>
   );
 }
 
