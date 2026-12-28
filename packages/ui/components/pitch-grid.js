@@ -437,14 +437,17 @@ export function createPitchGrid(el, opts = {}) {
     }
   });
   svg.addEventListener("keyup", (e) => { if (e.key === "Enter" || e.key === " ") noteOff("key"); });
-  svg.addEventListener("focusin", (e) => {
+  // On the host: Chromium makes an <svg> with focus listeners of its own a Tab stop, before the pads.
+  const onFocusIn = (e) => {
     const i = indexOf(e.target);
     if (i < 0) return;
     if (i !== current) { shapes[current]?.setAttribute("tabindex", "-1"); current = i; shapes[i].setAttribute("tabindex", "0"); }
     if (!arrow) goalX = across(cells[i]);
     showRing();
-  });
-  svg.addEventListener("focusout", () => { noteOff("key"); byKeys = true; ring.removeAttribute("d"); });
+  };
+  const onFocusOut = () => { noteOff("key"); byKeys = true; ring.removeAttribute("d"); };
+  el.addEventListener("focusin", onFocusIn);
+  el.addEventListener("focusout", onFocusOut);
 
   let lastPointer = -Infinity, pressed = null;
   svg.addEventListener("pointerdown", (e) => {
@@ -507,6 +510,8 @@ export function createPitchGrid(el, opts = {}) {
     destroy() {
       watch?.disconnect();
       for (const key of [...held.keys()]) noteOff(key);
+      el.removeEventListener("focusin", onFocusIn);
+      el.removeEventListener("focusout", onFocusOut);
       svg.remove();
     },
   };
