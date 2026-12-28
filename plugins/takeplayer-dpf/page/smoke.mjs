@@ -161,6 +161,13 @@ export async function smoke(playwright, pageFile, monorepo) {
     check(await page.isChecked("#host-tempo") && posted.includes("takePlayerHostTempo"), "following the host's tempo, unless turned off");
     check(await page.evaluate(() => document.querySelector("#player audio")?.muted === true) && await page.isChecked("#host-on"),
       "and the page's own sound is quiet (Play through the host is on)");
+    // Display and play turns the page dark: the lanes are drawn again in the dark colours.
+    const ground = () => page.evaluate(() => { const c = document.querySelector("#player canvas.vp-roll"); return [...c.getContext("2d").getImageData(c.width - 3, 3, 1, 1).data].join(); });
+    const inLight = await ground();
+    await page.evaluate(() => { document.documentElement.dataset.theme = "dark"; });
+    await page.waitForTimeout(200);
+    check(await ground() !== inLight, "the lanes follow Display and play's light and dark");
+    await page.evaluate(() => { delete document.documentElement.dataset.theme; });
     if (process.env.SHOTDIR) for (const [w, h] of [[1280, 800], [390, 844], [320, 700]]) for (const scheme of ["light", "dark"]) {
       await page.setViewportSize({ width: w, height: h });
       await page.emulateMedia({ colorScheme: scheme });

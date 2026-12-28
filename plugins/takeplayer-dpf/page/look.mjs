@@ -25,7 +25,17 @@ export function passOn(node, say) {
   }).observe(node, { childList: true, characterData: true, subtree: true });
 }
 
+/** The player reads its colours again when the system turns light or dark. Display and play can turn the page too:
+ *  the same news then goes to the queries the player listens to, so its lanes follow. */
+function followTheme() {
+  const asked = [], real = window.matchMedia.bind(window);
+  window.matchMedia = (q) => { const m = real(q); if (/prefers-color-scheme/.test(q)) { asked.push(m); if (asked.length > 20) asked.shift(); } return m; };
+  new MutationObserver(() => { for (const m of asked) m.dispatchEvent(new Event("change")); })
+    .observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+}
+
 export function dressPage() {
+  followTheme();
   const frame = mountPluginFrame({ app: "takeplayer", shell: true, idle: "Choose a take to play it." });
   const slot = document.createElement("div");
   let play = null;   // the mounted player's own button, which knows what a press means
