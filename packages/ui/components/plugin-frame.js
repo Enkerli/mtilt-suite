@@ -31,6 +31,7 @@ export const FRAME_PIECES = Object.freeze({
   trace: { name: "Trace", kind: "Pitch tracker", side: "study", icon: "trace" },
   fieldwork: { name: "Fieldwork", kind: "Sound studies", side: "study", icon: "fieldwork" },
   practice: { name: "Practice", kind: "Practice partner", side: "study", icon: "practice" },
+  lab: { name: "Lab", kind: "Sound maker", side: "study", icon: "lab" },
   swoop: { name: "Swoop", kind: "Ribbon instrument", side: "play", icon: "swoop" },
   vane: { name: "Vane", kind: "Wind synthesizer", side: "play", icon: "vane" },
   drawnqurve: { name: "DrawnQurve", kind: "Drawn curves", side: "play", icon: "drawnqurve" },
@@ -38,6 +39,16 @@ export const FRAME_PIECES = Object.freeze({
   twirl: { name: "Twirl", kind: "Gesture instrument", side: "play", icon: "twirl" },
   takeplayer: { name: "Take Player", kind: "Takes", side: "play", icon: "takeplayer" },
   flue: { name: "Flue", kind: "Breath controller", side: "play", icon: "flue" },
+  midicurator: { name: "MIDIcurator", kind: "Clip library", side: "study", icon: "midicurator" },
+  consort: { name: "Consort", kind: "Arranger", side: "play", icon: "consort" },
+  gloriarp: { name: "GloriArp", kind: "Accompanist", side: "play", icon: "gloriarp" },
+  proggenie: { name: "ProgGenie", kind: "Chord progressions", side: "play", icon: "proggenie" },
+  "exquisite-fingerings": { name: "Exquisite Fingerings", kind: "Fingerings on the pads", side: "study", icon: "exquisite-fingerings" },
+  serpe: { name: "Serpe", kind: "Rhythm patterns", side: "play", icon: "mtilt" },
+  workspace: { name: "Workspace", kind: "The suite on one bench", side: "play", icon: "workspace" },
+  "chord-dictionary": { name: "Chord Dictionary", kind: "Chords and scales", side: "study", icon: "chord-dictionary" },
+  pickpcs: { name: "PickPCS", kind: "Pitch class sets", side: "study", icon: "pickpcs" },
+  "rnd-companion": { name: "R&D Companion", kind: "Seeds for the RND", side: "play", icon: "mtilt" },
   "first-sounds": { name: "First sounds", kind: "A first lesson", side: "study", icon: "mtilt" },
   "write-a-role": { name: "Write a role", kind: "A lesson with Consort", side: "study", icon: "consort" },
 });
@@ -51,17 +62,20 @@ const FRAME_CSS = `
 .mtf[data-app="fieldwork"] { --es-accent: #1d6a4d; --es-accent-fg: #fff; }
 .mtf[data-app="practice"] { --es-accent: #6a3f8e; --es-accent-fg: #fff; }
 .mtf[data-app="menagerie"] { --es-accent: #5a3cc4; --es-accent-fg: #fff; }
+.mtf[data-app="lab"] { --es-accent: #9a5413; --es-accent-fg: #fff; }
 .mtf[data-app="swoop"] { --es-accent: #a8432e; --es-accent-fg: #fff; }
 :root[data-theme="dark"] .mtf[data-app="trace"] { --es-accent: #dcb551; --es-accent-fg: #14130f; }
 :root[data-theme="dark"] .mtf[data-app="fieldwork"] { --es-accent: #6fcf9f; --es-accent-fg: #14130f; }
 :root[data-theme="dark"] .mtf[data-app="practice"] { --es-accent: #c8a2e8; --es-accent-fg: #14130f; }
 :root[data-theme="dark"] .mtf[data-app="menagerie"] { --es-accent: #aa9bff; --es-accent-fg: #14130f; }
+:root[data-theme="dark"] .mtf[data-app="lab"] { --es-accent: #f0b46a; --es-accent-fg: #14130f; }
 :root[data-theme="dark"] .mtf[data-app="swoop"] { --es-accent: #ffb39a; --es-accent-fg: #14130f; }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) .mtf[data-app="trace"] { --es-accent: #dcb551; --es-accent-fg: #14130f; }
   :root:not([data-theme="light"]) .mtf[data-app="fieldwork"] { --es-accent: #6fcf9f; --es-accent-fg: #14130f; }
   :root:not([data-theme="light"]) .mtf[data-app="practice"] { --es-accent: #c8a2e8; --es-accent-fg: #14130f; }
   :root:not([data-theme="light"]) .mtf[data-app="menagerie"] { --es-accent: #aa9bff; --es-accent-fg: #14130f; }
+  :root:not([data-theme="light"]) .mtf[data-app="lab"] { --es-accent: #f0b46a; --es-accent-fg: #14130f; }
   :root:not([data-theme="light"]) .mtf[data-app="swoop"] { --es-accent: #ffb39a; --es-accent-fg: #14130f; }
 }
 .mtf-head { position: sticky; top: 0; z-index: 20; border-bottom: 1px solid var(--es-border); box-shadow: inset 0 3px 0 var(--es-accent); }

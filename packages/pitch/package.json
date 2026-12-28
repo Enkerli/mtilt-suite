@@ -1,0 +1,13 @@
+{
+  "name": "@enkerli/pitch",
+  "version": "0.1.0",
+  "description": "The MTILT Suite's pitch tracking, shared by Trace and Fieldwork: pYIN candidates, a Viterbi line, refinement between samples, and one-frame YIN, never snapped to a scale",
+  "license": "CC0-1.0",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.js"
+  },
+  "scripts": {
+    "test": "vitest run"
+  }
+}

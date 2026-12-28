@@ -11,6 +11,8 @@ export interface MeterOptions {
   max?: number;
   /** Where the bar starts, for a value that goes either way. Default null (it starts at min); 0 for bend. */
   centre?: number | null;
+  /** A tick where something else asked the value to be: a setting beside what came out. Default null. */
+  target?: number | null;
   /** The MIDI controller number it arrives on. Breath 2, expression 11 and slide 74 unless given; null for none. */
   cc?: number | null;
   /** The value as shown, e.g. "+0.5 st". */

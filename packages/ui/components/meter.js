@@ -11,6 +11,9 @@
  * each note would move the page while someone plays. Put meters under the playing surface or beside it, never above,
  * for the same reason. A finger on the screen sends no pressure of its own, so only feed it what a controller sent.
  *
+ * `target` puts a tick on the bar where something else asked for the value to be, for a page that measures what it made
+ * against a setting; the words say both.
+ *
  * It only shows. To change a value, use createSlider. Several go in one element with the class es-meters.
  * The look is in tokens/components.css (.es-meter*).
  */
@@ -37,7 +40,7 @@ const DIMENSIONS = {
   },
   velocity: { label: "Velocity", token: "vel" },
 };
-const DEFAULTS = { min: 0, max: 127, centre: null, cc: null, value: null, format: null, words: null, whenSent: false, hidden: false };
+const DEFAULTS = { min: 0, max: 127, centre: null, target: null, cc: null, value: null, format: null, words: null, whenSent: false, hidden: false };
 
 /** @param {Element} host emptied @param {object} [opts] see meter.d.ts */
 export function createMeter(host, opts = {}) {
@@ -52,10 +55,10 @@ export function createMeter(host, opts = {}) {
     root.style.setProperty("--es-meter-ink", `var(--es-ink-${dimension.token})`);
   }
   const name = part("es-meter-name"), label = part("es-meter-label");
-  const bar = part("es-meter-bar"), fill = part("es-meter-fill"), mark = part("es-meter-centre");
+  const bar = part("es-meter-bar"), fill = part("es-meter-fill"), mark = part("es-meter-centre"), aim = part("es-meter-target");
   const value = part("es-meter-value"), cc = part("es-meter-cc");
   name.append(part("es-meter-dot"), label);
-  bar.append(fill, mark);
+  bar.append(fill, mark, aim);
   root.append(name, bar, value, cc);
   host.replaceChildren(root);
 
@@ -68,7 +71,8 @@ export function createMeter(host, opts = {}) {
     const v = sent() ? s.value : null;
     const text = v === null ? "–" : show(v);
     if (value.textContent !== text) value.textContent = text;
-    const words = v === null ? "nothing sent yet" : s.words ? s.words(v) : text;
+    const aimed = s.target === null ? "" : `, asked for ${s.words ? s.words(s.target) : show(s.target)}`;
+    const words = (v === null ? "nothing sent yet" : s.words ? s.words(v) : text) + aimed;
     if (root.getAttribute("aria-valuetext") !== words) root.setAttribute("aria-valuetext", words);
     const from = s.centre === null ? 0 : place(s.centre), to = v === null ? from : place(v);
     root.setAttribute("aria-valuenow", String(v === null ? s.centre ?? s.min : Math.min(s.max, Math.max(s.min, v))));
@@ -84,6 +88,8 @@ export function createMeter(host, opts = {}) {
     if (s.cc === null) root.removeAttribute("aria-description"); else root.setAttribute("aria-description", `CC ${s.cc}`);
     mark.hidden = s.centre === null;
     mark.style.left = `${s.centre === null ? 0 : place(s.centre)}%`;
+    aim.hidden = s.target === null;
+    aim.style.left = `${s.target === null ? 0 : place(s.target)}%`;
     // as wide as its longest value, so the bar never changes length while someone plays; 7 at least, so bars line up
     value.style.minWidth = `${Math.max(7, show(s.min).length, show(s.max).length)}ch`;
     renderValue();

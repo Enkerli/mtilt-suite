@@ -55,7 +55,10 @@ int main()
     for (int i = 0; i < 100; ++i) p.step(10, sink);
     CHECK(std::fabs(p.pitchOf(0) - 60) < 0.01f, "the latest key, C4 (%g)", p.pitchOf(0));
 
-    std::puts("tab bends every sounding row a semitone; rows bend apart");
+    std::puts("tab bends every sounding row a semitone; rows bend apart (a voice per row)");
+    p.allOff(sink);
+    p.setLine(false, sink);                       // as 0.1 played: every row its own voice
+    p.keyDown(0, 1, sink);                        // C4 again, on its own voice
     p.keyDown(1, 4, sink);                        // penta row
     const float penta = p.pitchOf(1);
     p.bend(true, sink);
@@ -104,6 +107,41 @@ int main()
         CHECK(sw_layout_pack_order(&back) == 0x27 && back.hidden == 1, "kept as the settings keep it (%d, %d)", sw_layout_pack_order(&back), back.hidden);
         l.setLayout(0, 15, out);
         CHECK(l.layoutIsDefault(), "nonsense from a card reads as built");
+    }
+
+    std::puts("one line, as built: the rows share one voice, the latest leads, the one before takes it back");
+    {
+        swoop::Player l;
+        std::vector<Msg> got;
+        auto out = [&](const uint8_t* d, int n) { Msg m {}; std::memcpy(m.d, d, n); m.n = n; got.push_back(m); };
+        auto count = [&](int status) { int n = 0; for (auto& m : got) n += (m.d[0] & 0xF0) == status && (status != 0x90 || m.d[2] > 0); return n; };
+        CHECK(l.line() && ! l.alongside(), "one line, nothing alongside");
+        l.keyDown(0, 2, out);                     // F4 on the guides row
+        l.keyDown(1, 4, out);                     // a penta key: the line glides there
+        for (int i = 0; i < 100; ++i) l.step(10, out);
+        const int penta = l.targetAt(1, 4);
+        CHECK(count(0x90) == 1, "one attack (%d)", count(0x90));
+        CHECK(l.leader() == 1 && std::fabs(l.linePitch() - penta) < 0.01f, "penta leads (%d, %g)", l.leader(), l.linePitch());
+        CHECK(l.pitchOf(0) < 0 && std::fabs(l.pitchOf(1) - penta) < 0.01f, "the guides row is quiet, holding its key");
+        CHECK(std::fabs(bendOf(got, swoop::Player::kLineChannel, 65) - penta) < 0.02f, "as bend on the line's channel (%g)", bendOf(got, swoop::Player::kLineChannel, 65));
+        l.keyUp(1, 4, out);
+        for (int i = 0; i < 100; ++i) l.step(10, out);
+        CHECK(count(0x80) == 0 && l.leader() == 0 && std::fabs(l.linePitch() - 65) < 0.01f, "back to F4, no new attack (%g)", l.linePitch());
+        l.keyUp(0, 2, out);
+        CHECK(count(0x80) == 1 && l.linePitch() < 0, "the last key lets the line go");
+
+        std::puts("the bottom row alongside: its own voice, sounding with the line");
+        got.clear();
+        l.setAlongside(true, out);
+        CHECK(l.inLine(0) && l.inLine(1) && ! l.inLine(2), "the top rows make the line; the bottom row is alongside");
+        l.keyDown(0, 2, out);
+        l.keyDown(2, 1, out);                     // a tensions key, alongside
+        CHECK(count(0x90) == 2, "two attacks: the line and the note alongside (%d)", count(0x90));
+        CHECK(l.pitchOf(0) > 0 && l.pitchOf(2) > 0 && l.leader() == 0, "both sound; the line keeps its leader");
+        l.keyUp(2, 1, out);
+        CHECK(count(0x80) == 1 && l.pitchOf(0) > 0, "letting the note alongside go leaves the line");
+        l.setLine(false, out);
+        CHECK(l.linePitch() < 0 && ! l.inLine(0), "a voice per row again: everything let go");
     }
 
     std::puts("esc: everything off");

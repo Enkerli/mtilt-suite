@@ -9,6 +9,9 @@ hardware firmwares (`firmware/cardenza-swoop`, and mvane yard's `swoop/` for the
   curve between them.
 - `MpeOut`: MPE voices (lower zone, ±48), with glide. `smf(events)`, `marker(text)`: a take as a MIDI file.
 - `chordsFromMarkers`, `chordFromHeld`: pads from a MIDI file's chord markers, or from notes held on a host's track.
+- `lineLeader`: one line across the ribbons (the latest finger down leads). `harmony`, `addHarmony`,
+  `removeHarmony`, `harmonyMask`, `followNote`, `FOLLOW_STEPS`: up to two ribbons alongside the line, free or
+  following it by steps in their set.
 - `layout`, `focusLane`, `toggleLane`, `moveLane`, `swapLanes`, `showAll`: the board's layout (which ribbons show,
   in what order), kept with the session; `rowsFor` and `stopsFor` say what a device's key rows or its one-lane knob
   show. `cpp/swoop_layout.h` is the same rules in C for the firmwares (`cpp/layout.test.js` compares them).
