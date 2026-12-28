@@ -131,7 +131,7 @@ one. GitHub's `gloriarp-dpf` check compiles the app unsigned on every push.
    play (or a keyboard) steers the groove mid-bar; a chord not on the pads
    joins them (in place of the one chosen longest ago when all eight are
    full).
-8. The page uses the suite's look: light by default, with the theme toggle
+8. The page uses the suite's look: light or dark as the computer is, with the theme choice
    at the top right for dark. The plugin remembers the choice.
 
 ### Names, and the suite library

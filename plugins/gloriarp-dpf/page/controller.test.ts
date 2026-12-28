@@ -348,10 +348,10 @@ describe.skipIf(!existsSync(FUNKA))("the GloriArp page", () => {
     expect([...chans()]).toEqual([3]);
   });
 
-  it("starts light, and keeps the chosen theme", () => {
+  it("follows the computer's light or dark at first, and keeps the chosen theme", () => {
     const h = fakeHost();
     const c = new Controller(h);
-    expect(c.ui.theme).toBe("light");
+    expect(c.ui.theme).toBe("system");
     c.setTheme("dark");
     const again = new Controller(fakeHost());
     again.receive("gloriarpSession", { settings: {}, ui: h.last("gloriarpUi"), live: null, pending: [], clip: null });
@@ -390,8 +390,8 @@ describe.skipIf(!existsSync(WEBUI))("the built page", () => {
     choose(doc, "modes", "Drums");
     expect(shaping.hidden).toBe(true);
 
-    // Light by default, the suite's tokens, and the theme toggle; dark sticks.
-    expect(doc.documentElement.getAttribute("data-theme")).toBe("light");
+    // No theme forced on the page, so the tokens follow the computer; the suite's tokens, and the theme choice; dark sticks.
+    expect(doc.documentElement.getAttribute("data-theme")).toBeNull();
     expect(readFileSync(WEBUI, "utf8")).toContain("--es-bg-raised");
     // The cluster's theme button became the Display and play panel's colour
     // scheme choice (packages/ui, "ui/display-and-play"); main's committed
