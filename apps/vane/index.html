@@ -373,6 +373,9 @@ var VaneUI=(()=>{var ae=Object.defineProperty;var We=Object.getOwnPropertyDescri
   transition: background var(--es-motion-fast), color var(--es-motion-fast);
 }
 .es-btn:hover { background: var(--es-bg-sunken); }
+/* A link that looks like a button: its words in the middle, no underline, and unavailable when it has nowhere to go. */
+a.es-btn { box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
+a.es-btn[aria-disabled="true"] { opacity: 0.45; cursor: not-allowed; }
 /* Ink, not the piece's accent: the accent is kept for what is a piece's own (packages/ui/DESIGN.md). */
 .es-btn.es-primary {
   background: var(--es-fg);
@@ -1458,7 +1461,7 @@ svg > .es-pg-held + text { fill: var(--es-bg-raised); }
 
 /* \u2500\u2500 Toast \u2014 the ONE destructive-action idiom (Design pass \xB7 Q4).
    toast(text, { undo }) in components/toast.js */
-.toasts { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); z-index: 90;
+.toasts { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); z-index: 90; width: max-content; max-width: calc(100vw - 24px); /* not the half screen a centred box would shrink to */
   display: flex; flex-direction: column; gap: 8px; align-items: center; font-family: var(--es-font-sans); } /* on <body>, whose own font may be the browser's */
 :root:has(.mtf-foot) .toasts { bottom: 64px; } /* above the frame's foot, which goes on speaking */
 .toast button { font-family: inherit; }
@@ -1626,6 +1629,7 @@ svg > .es-pg-held + text { fill: var(--es-bg-raised); }
 }
 .es-ribbon { container-type: inline-size; position: relative; display: flex; flex-direction: column; box-sizing: border-box; border: 1.5px solid var(--es-fg-2); border-radius: var(--es-radius-md); background: var(--es-bg); }
 .es-ribbons-board .es-ribbon { min-width: 44px; }
+.es-ribbon.es-aside { border-style: dashed; }
 .es-ribbon:has(.es-ribbon-finger) { z-index: 1; } /* what it reads may be wider than the ribbon */
 .es-ribbon-head {
   display: flex; flex-wrap: wrap; align-items: baseline; align-content: center; justify-content: space-between; gap: 0 8px; box-sizing: border-box; width: 100%; min-height: 44px; margin: 0; padding: 4px 12px;
@@ -1660,12 +1664,14 @@ button.es-ribbon-head:focus-visible { outline: var(--es-focus-ring); outline-off
 .es-ribbon-more.es-up { top: 3px; }
 .es-ribbon-more.es-down { bottom: 3px; }
 .es-ribbon-finger { position: absolute; z-index: 2; box-sizing: border-box; width: 26px; height: 26px; border: 3px solid var(--es-bg-raised); border-radius: 50%; transform: translate(-50%, -50%); background: var(--es-accent); box-shadow: 0 0 0 1.5px var(--es-accent); pointer-events: none; }
+.es-ribbon-finger.es-quiet { opacity: .42; }
 .es-ribbon-read { position: absolute; z-index: 3; left: 50%; transform: translate(-50%, calc(-100% - 20px)); padding: 2px 7px; border-radius: 8px; background: var(--es-fg); color: var(--es-bg-raised); font: 600 12px/1.4 var(--es-font-mono); white-space: nowrap; pointer-events: none; }
 @container (max-width: 90px) {
   .es-ribbon-head { padding: 4px; justify-content: center; }
   .es-ribbon-name { font-size: 12px; }
   .es-ribbon-set { font-size: 11px; }
   .es-ribbon-pill { padding: 0 5px; }
+  .es-steps .es-ribbon-pill small { display: none; } /* a step's sign says it already */
 }
 /* one slider a ribbon, under the board: lined up with the ribbons where they are wide enough, wrapped where not */
 .es-ribbons-stability { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); gap: 8px clamp(4px, 1.2vw, 8px); margin-top: 12px; }
