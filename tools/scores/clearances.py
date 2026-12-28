@@ -17,6 +17,10 @@ FILE = Path(__file__).resolve().parent / "clearances.json"
 KNOWN_LICENCES = ("CC0-1.0", "PDM-1.0", "public-domain", "CC-BY-4.0")
 OPEN_LICENCES = ("CC0-1.0", "PDM-1.0", "public-domain")  # needed with no credit
 NEEDS_CREDIT = ("CC-BY-4.0",)
+# Lines a private model played (source "taught", src "<run>/…") are private
+# until "teachers" names that run, how it teaches and the sha256 of its model.
+TAUGHT = "taught"
+ROUTES = ("example", "rank")
 
 
 def problem(c: dict) -> str:
@@ -43,6 +47,12 @@ def load(file: Path = FILE) -> dict:
         if not c.get("source") or not c.get("src"):
             sys.exit(f"{file.name}: piece {i + 1} needs \"source\" and \"src\", as `kit.py sources` shows them")
         entries.append((f"piece {c['src']}", c))
+    for run, c in d.setdefault("teachers", {}).items():
+        if c.get("route") not in ROUTES:
+            sys.exit(f"{file.name}, teacher {run}: \"route\" has to be one of {', '.join(ROUTES)}")
+        if not re.fullmatch(r"[0-9a-f]{64}", str(c.get("model", ""))):
+            sys.exit(f"{file.name}, teacher {run}: \"model\" has to be the sha256 of its model.json, as `kit.py teach` prints it")
+        entries.append((f"teacher {run}", c))
     for what, c in entries:
         if why := problem(c):
             sys.exit(f"{file.name}, {what}: {why}")
@@ -58,4 +68,10 @@ def reader(file: Path = FILE):
     ok = set(d["accepts"])
     pieces = {(c["source"], c["src"]): c for c in d["pieces"] if c["licence"] in ok}
     sources = {k: c for k, c in d["sources"].items() if c["licence"] in ok}
-    return lambda source, src: pieces.get((source, src)) or sources.get(source)
+    teachers = {k: c for k, c in d["teachers"].items() if c["licence"] in ok}
+
+    def cleared(source, src):
+        if source == TAUGHT:
+            return teachers.get(str(src).split("/", 1)[0])
+        return pieces.get((source, src)) or sources.get(source)
+    return cleared
