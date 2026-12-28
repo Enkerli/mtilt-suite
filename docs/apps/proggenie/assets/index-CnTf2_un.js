@@ -1431,6 +1431,7 @@ button.es-ribbon-head:focus-visible { outline: var(--es-focus-ring); outline-off
 /* one slider a ribbon, under the board: lined up with the ribbons where they are wide enough, wrapped where not */
 .es-ribbons-stability { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); gap: 8px clamp(4px, 1.2vw, 8px); margin-top: 12px; }
 .es-ribbons-stability > * { padding-inline: 8px; }
+.es-ribbons-stability .es-slider-top { flex-wrap: wrap; row-gap: 2px; } /* a narrow one puts its value under its name, instead of breaking "stability" */
 
 /* ── .es-sr-only — visually hidden, still in the accessibility tree ──────────
    For the page's structural heading when the visible design has no room for
