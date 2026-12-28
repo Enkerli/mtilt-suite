@@ -125,7 +125,7 @@ The page: `python3 tools/serve.py`, then `http://localhost:8000/apps/fieldwork/`
 Since December 27 (integration week, branch `ux/fieldwork-lab`) the page sits in the suite's frame (`packages/ui/components/plugin-frame.js`, `docs/UX_MODEL.md`), on the site and in the plugin alike:
 
 - **It opens on a solo violin** (Alex's answer E16, Dec 27): the sample study is *VSCO Solo Violin* (`packages/fieldwork/examples/vsco-solo-violin.study.json`, learned from 30 of VSCO 2 Community Edition's CC0 *Arco Vib* recordings, 113 notes from G3 to C7; it replaced *Clair, Air Choir*), with **Slur** on (`SAMPLE_SETTINGS`), so **Hear a phrase** slurs its scale into a long note where the learned vibrato (5.4 Hz, 12 cents) shows. The source row gives its route (open), what it was learned from and whom it credits (the study's `credits`: Versilian Studios, Sam Gossner and Simon Dalzell, Elan Hickler). The plugin carries the same study, built into its page.
-- **The head** names the open study ("VSCO Solo Violin · 113 notes · G3–C7", with a dot while it has changes not kept or exported), a chooser of the studies opened or learned in this visit, and **Open…** for a study file. A file of another kind says what it is and changes nothing; a Menagerie sound offers to open in the Sound lab instead.
+- **The head** names the open study ("VSCO Solo Violin · 113 notes · G3–C7", with a dot while it has changes not kept or exported), a chooser of the studies opened or learned in this visit, and **Open…** for a study file. A file of another kind says what it is and changes nothing (a Menagerie sound: the Lab breeds from sounds).
 - **The status row** says only what the page can tell: on the site, *Input · Sample study* (or Study file, Audio files, Microphone · device while a probe records) and *Output · This browser*; in the plugin and the app, *Input · Host MIDI* and *Output · Host audio*.
 - **The first screen** is the study you can play: **Hear a phrase** (always enabled when a study is open), Hear its articulations, Hear it as Clair, Stop, and the keys (C3 to C5, or the computer's keyboard). **Hear the source** and **Compare** appear only when the recordings it was learned from are here; otherwise the page says "This study has no source recording" and offers the articulations. The route (open or private) stands beside the source.
 - **Tabs**, one step away: *Play* (the six controls, legato, MIDI in), *What it heard* (the drawing, the shape model's explorer, the words, the two star scales, each a named group; closeness is asked only when a source is here), *Bring a sound* (where it comes from first, with the route it will take, then files, the sample study, Start over, and the probe folded away with a one-note input check and a level meter before the full sweep), *Sound lab*, and *Keep* (the route again, what travels, exports and the library).
@@ -134,16 +134,13 @@ Since December 27 (integration week, branch `ux/fieldwork-lab`) the page sits in
 - **Continue with…**: *Play this study in Menagerie* (on the site a copy opens there in a new tab; in the plugin a copy is kept in the suite library, and Menagerie offers it when it next opens) and *Export the study*.
 - **What arrives** (`packages/ui/handoff.js`): a study opens, with "From Menagerie: …" at the top; a Menagerie sound opens the Sound lab with it as the parent ("From Menagerie: Nylon pluck · Breed from it"); a recording from Trace offers to learn a study from it.
 
-## Sound lab
+## Making sounds: the Lab
 
-Morph and breed make new sounds out of old ones, which is study work, so Breed and "make sounds from a recording" moved here from Menagerie's tabs (Menagerie keeps playing, and the performance side of a morph). The backend is Menagerie's package, imported, not copied: `apps/fieldwork/lab.mjs` uses `packages/menagerie` (`match.js`, `evolve.js`, `preset.js`, `words.js`), and everything it makes is an ordinary Menagerie preset.
-
-- **Make sounds from a recording.** An audio file (one note, held, works best), its note (or left to be guessed), the effort (quick, good, thorough) and the claim: "This recording is public domain or CC0", its source and why you believe it. The route it will take shows beside the claim; without a reason it stays private. Every engine is tried, the closest four settle longer, and the results come back as cards, closest first. The matching runs in a worker (`apps/fieldwork/work.js`), as Menagerie's does: the site bundles it beside the page (`scripts/sync-apps.mjs`), the plugin carries it as text (`WebUI/build.mjs`, `window.__FIELDWORK_WORK__`).
-- **Match this study on the engines.** The open study is the target: played on Menagerie's *study* engine with its six controls, at three notes and two loudnesses (`targetsFromPreset`), then matched the same way. Its sources and route travel with the results.
-- **Breed a family.** From one sound: the open study (as a *study* engine sound, its six controls as settings and the study beside it), a sound handed over from Menagerie or opened as a file, or any card. Six members; rate each one to five stars (a named group of buttons per card); **Next generation** keeps the two you liked most and breeds the rest from the ratings (Fieldwork's weights: about 0.2× at one star, 1× at three, 2.2× at five). **Keep the family** saves every member together (a shared `family` facet).
-- **Every result can** be heard (on the site), **Continue with Menagerie** (a `menagerie-preset` handoff, or a file in the plugin), **Save as a file**, and **Save in your library**: in the plugin and the app the suite library folder, on the site this browser's storage where Menagerie's page keeps its own sounds, so it appears under Menagerie's "Yours". A member bred from the study can also be **applied to the study** (Undo in the foot), which is how it is heard in the plugin.
-- **Hearing results.** On the site, a second processor in `worklet.js` plays Menagerie presets through Menagerie's expressive player. In the plugin and the app, Fieldwork's C++ voice plays studies only, so the lab says plainly that its sounds can't be heard there; saving, handing over and applying still work.
-- **Provenance.** A preset made from a private recording, or bred with a private parent, stays private (`inherit` in `preset.js`); the route is on every card and in every confirmation.
+Fieldwork had a Sound lab tab (making sounds from a recording, matching a study on Menagerie's engines, breeding)
+from 2026-12-27 morning to that afternoon, when Alex chose to make it a piece of its own: the **Lab**
+([LAB.md](LAB.md), `apps/lab`, `plugins/lab-dpf`). *Make sounds from this study in the Lab* carries a copy of the
+open study there, where it is matched on the engines or bred from as a *study* engine sound. Fieldwork listens with
+the suite's one pitch package (`packages/pitch`, Trace's tracker), and neither Fieldwork nor Trace feeds the other.
 
 ## As a plugin and an app
 
@@ -155,7 +152,7 @@ The icon is `packages/ui/icons/fieldwork.svg`: one sound gathered into two route
 
 | File | What |
 |---|---|
-| `analyze.js` | Listening: level, YIN pitch, 40 harmonics and eight noise bands every 5 ms; finding notes, legato moves and new attacks |
+| `analyze.js` | Listening: level, YIN pitch (the suite's pitch package, `packages/pitch`, shared with Trace), 40 harmonics and eight noise bands every 5 ms; finding notes, legato moves and new attacks |
 | `study.js` | A study from listened recordings: zones, envelope, brightness against loudness, vibrato, scoop, glide, inharmonicity |
 | `voice.js` | The voice that plays a study (harmonics plus noise, every articulation), offline or in an AudioWorklet; the articulation demo |
 | `words.js` | A study in words (sound design lessons) and as a Clair patch |

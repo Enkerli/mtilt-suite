@@ -68,6 +68,12 @@ export const EXTRAS = {
   "apps/arranger/": { "script-src": ["blob:"] },
   "apps/twirl/": { "script-src": ["blob:"] },
   "excerpts/": { "script-src": ["blob:"] },
+  // Fieldwork's "Hear Clair" button plays through Clair too.
+  "apps/fieldwork/": { "script-src": ["blob:"] },
+  // Swoop is one file that carries Menagerie's worklet inside it and loads it
+  // from a Blob. Without this the page looks fine and makes no sound at all,
+  // which is how it went out on 2026-12-27.
+  "apps/swoop/": { "script-src": ["blob:"] },
 };
 
 const META_RE = /<meta\s+http-equiv=["']Content-Security-Policy["'][^>]*>/i;
