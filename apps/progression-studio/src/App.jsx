@@ -3,6 +3,7 @@ import table from "@enkerli/proggen/data/transitions.json";
 import trigrams from "@enkerli/proggen/data/trigrams.json";
 import { BEATS_PER_BAR, chordCompletions, chordSlots, divideBar, generateLabels, generateSections, labelMass, nextChordSuggestions, realizeLabel, rhythmBeats, rhythmPlan, startLabel, voiceChord, voiceProgression, voicingSuggestions } from "@enkerli/proggen";
 import { chordStartBeats, exportProgression, voicingsToClip, progressionFromVoicings } from "./exportMidi.js";
+import { progressionCues } from "./suite-cues.js";
 import { publishProgression } from "./suite-bus.js";
 import { loadLibrary, saveLibrary, newId, suiteItemFor } from "./library.js";
 import { progressionFromSMF } from "@enkerli/midi";
@@ -758,7 +759,9 @@ export default function App() {
     // the panel re-runs this and the progression comes back.
     if (!tapping) {
       const { notes, lengthBeats } = voicingsToClip(voicings, channelMode);
-      bridge.setClip(notes, lengthBeats, { loop: true });
+      // The chords go with the clip as the suite's SysEx (suite-cues.js), so Swoop after it follows them.
+      const suite = progressionCues(voicings, progressionFromVoicings(voicings, { tonic, mode }));
+      bridge.setClip(notes, lengthBeats, { loop: true, suite });
     }
     bridge.send("enkerliState", { tonic, mode, bars, harmonicRhythm, seed, method, curation, temperature, channelMode, startFrom, extensions, voiceLeadMode, voicingShape, variety });
   }, [voicings, tapping, tonic, mode, bars, harmonicRhythm, seed, method, curation, temperature, channelMode, startFrom, extensions, voiceLeadMode, voicingShape, variety]);

@@ -374,6 +374,69 @@ describe("Swoop's line and the ribbons alongside it", () => {
   });
 });
 
+describe("Swoop following another piece's chords", () => {
+  const m = (pcs) => pcs.reduce((a, x) => a | (1 << x), 0);
+  const DM7 = { mask: m([2, 5, 9, 0]), bass: 2 }, G7 = { mask: m([7, 11, 2, 5]), bass: 7 }, CMAJ7 = { mask: m([0, 4, 7, 11]), bass: 0 };
+  const E7 = { mask: m([4, 8, 11, 2]), bass: 4 }, AM = { mask: m([9, 0, 4]), bass: 9 };
+  const nextHead = () => document.querySelectorAll(".es-ribbon-head")[3].textContent;
+
+  it("places the host's chord in its own chart, and says the next one", () => {
+    const r = rig();
+    const page = startPage(r.env);                                       // the Turnaround: Dm7 | G7 | Cmaj7 | A7
+    page.heard(G7);
+    expect(page.state().live).toBe("G7");
+    expect(page.state()).toMatchObject({ next: "Cmaj7", nextFrom: "progression" });
+    expect(nextHead()).toContain("Next: Cmaj7");
+    // where the host is in the chart: that pad says so
+    expect([...document.querySelectorAll("#pads .es-chord-detail")].map((d) => d.textContent)).toEqual(["", "playing now", "", ""]);
+  });
+
+  it("learns a loop the chart doesn't have, from the chords held so far", () => {
+    const r = rig();
+    const page = startPage(r.env);
+    page.heard(E7);
+    expect(page.state().next).toBeNull();
+    expect(nextHead()).toContain("listening");
+    page.heard(AM); page.heard(E7);
+    expect(page.state()).toMatchObject({ next: "A-", nextFrom: "learned" });   // as the suite's detector names it
+    expect(document.body.textContent).toContain("learned from the loop");
+  });
+
+  it("takes a progression another piece shares as its pads, with Undo, then follows it", async () => {
+    const r = rig();
+    const page = startPage(r.env);
+    const { makeMessage } = await import("@enkerli/protocol");
+    const { parseLeadsheet } = await import("@enkerli/theory");
+    const prog = parseLeadsheet("Fm7 | B♭7 | E♭maj7 | Cm7", { tonic: "E♭", mode: "major" });
+    expect(page.suite(makeMessage("proggenie", "progression", { prog }))).toBe(true);
+    expect([...document.querySelectorAll("#pads .es-chord-name")].map((b) => b.textContent)).toEqual(["Fm7", "B♭7", "E♭maj7", "Cm7"]);
+    expect(document.body.textContent).toContain("From ProgGenie: its progression");
+    page.heard({ mask: m([10, 2, 5, 8]), bass: 10 });                    // B♭7 held on the input
+    expect(page.state()).toMatchObject({ next: "E♭maj7", nextFrom: "progression" });
+  });
+
+  it("follows a bar plan sent as SysEx on the plugin's input, its next chord first", async () => {
+    const r = rig();
+    const page = startPage(r.env);
+    const { makeBarPlan, encodeMessage } = await import("@enkerli/protocol");
+    const plan = makeBarPlan("gloriarp", { v: 1, bar: 3, steps: 16, chords: [{ symbol: "Dm7", step: 0 }], next: "E7", seed: 1, energy: 0.5, leader: "kit", follow: 0.5, fill: false, accents: {} });
+    for (const f of encodeMessage(plan, { chunkBytes: 64 })) page.suiteFrame(Array.from(f));   // several frames
+    expect(page.state()).toMatchObject({ live: "Dm7", next: "E7", nextFrom: "plan" });
+    expect(id("hostChord").textContent).toBe("Dm7 from GloriArp");
+    page.heard(G7);                                                       // the plan held for its chord only
+    expect(page.state()).toMatchObject({ live: "G7", next: "Cmaj7", nextFrom: "progression" });
+  });
+
+  it("leaves another piece's messages alone when following is off", async () => {
+    const r = rig();
+    const page = startPage(r.env);
+    id("follow").click();
+    const { makeMessage } = await import("@enkerli/protocol");
+    expect(page.suite(makeMessage("chord-dictionary", "chord", { symbol: "F7" }))).toBe(false);
+    expect(page.state().live).toBeNull();
+  });
+});
+
 describe("when the sound can't start", () => {
   it("says so on the page, and the next touch tries again", async () => {
     const quiet = vi.spyOn(console, "error").mockImplementation(() => {});

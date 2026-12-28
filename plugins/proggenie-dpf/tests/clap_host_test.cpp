@@ -42,6 +42,8 @@ struct InEvents
     static const clap_event_header_t* get(const clap_input_events_t* l, uint32_t i) { return ((InEvents*) l->ctx)->list[i]; }
 };
 
+static std::vector<std::vector<uint8_t>> gSysexOut;   // the suite's SysEx the plug-in sent (CLAP_EVENT_MIDI_SYSEX)
+
 struct OutEvents
 {
     long blockStart = 0;
@@ -53,7 +55,12 @@ struct OutEvents
         auto* self = (OutEvents*) l->ctx;
         if (h->time < self->lastTime) self->ordered = false;
         self->lastTime = h->time;
-        if (h->space_id == CLAP_CORE_EVENT_SPACE_ID && h->type == CLAP_EVENT_MIDI)
+        if (h->space_id == CLAP_CORE_EVENT_SPACE_ID && h->type == CLAP_EVENT_MIDI_SYSEX)
+        {
+            auto* x = (const clap_event_midi_sysex_t*) h;
+            gSysexOut.emplace_back(x->buffer, x->buffer + x->size);
+        }
+        else if (h->space_id == CLAP_CORE_EVENT_SPACE_ID && h->type == CLAP_EVENT_MIDI)
         {
             auto* m = (const clap_event_midi_t*) h;
             self->sink->push_back({ self->blockStart + (long) h->time, m->data[0], m->data[1], m->data[2] });
@@ -278,6 +285,25 @@ int main(int argc, char** argv)
     s.out.clear();
     s.run(48000, 512, {}, false, false);
     CHECK(s.out.empty(), "no host transport at all: silent (the page plays itself there)");
+
+    std::puts("the progression's chords go out as the suite's SysEx (the page's cues, with the clip)");
+    {
+        std::string cued = session("Eb");
+        cued.erase(cued.size() - 2);   // into the clip: "...\"loop\":true" + cues + "}}"
+        cued += ",\"cues\":[{\"q\":0,\"bytes\":[240,125,69,75,1,0,1,0,0,0,1,0,65,247]},"
+                "{\"q\":4,\"bytes\":[240,125,69,75,1,0,2,0,0,0,1,0,66,247]}],"
+                "\"once\":[[240,125,69,75,1,0,3,0,0,0,1,0,80,247]]}}";
+        gSysexOut.clear();
+        CHECK(loadState(s, st, cued), "a session with the clip's cues loads");
+        s.beats = 0.0;
+        s.run(48000 * 3, 512, {}, true, true);             // 3 s at 120 bpm: 6 beats
+        s.run(2048, 512, {}, true, false);
+        std::vector<int> got;
+        for (auto& b : gSysexOut) got.push_back(b.size() >= 2 ? b[b.size() - 2] : -1);
+        CHECK((got == std::vector<int> { 80, 65, 66 }), "the progression, then each chord as the loop reaches it (%zu sent)", got.size());
+        CHECK(! gSysexOut.empty() && gSysexOut[0].front() == 0xF0 && gSysexOut[0].back() == 0xF7 && gSysexOut[0].size() == 14, "whole frames");
+        CHECK(loadState(s, st, session("Eb")), "back to the session without them");
+    }
 
     const std::string saved = saveState(s, st);
     CHECK(saved.find("\"sessionFormat\":2") != std::string::npos && saved.find("\"key\":\"Eb\"") != std::string::npos

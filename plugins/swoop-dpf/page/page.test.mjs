@@ -21,6 +21,7 @@ beforeAll(async () => {
       w.HTMLDialogElement.prototype.showModal ??= function () { this.open = true; };
       w.HTMLDialogElement.prototype.close ??= function () { this.open = false; };
       w.matchMedia ??= () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
+      w.TextDecoder ??= TextDecoder; w.TextEncoder ??= TextEncoder;   // as every web view the plugin runs in has
     },
   });
   await tick(50);
@@ -56,6 +57,14 @@ describe("Swoop's page in the plugin", () => {
     expect(w.document.querySelector("#hostChord").textContent).toContain("G7");
     await tick(250);
     expect(posted.some((m) => m.id === "swoopKeep" && m.payload.session.chart.startsWith("Fm9"))).toBe(true);
+  });
+  it("hears another piece's bar plan as the suite's SysEx on its input, with the next chord", async () => {
+    const w = dom.window;
+    const { makeBarPlan, encodeMessage } = await import("@enkerli/protocol");
+    const plan = makeBarPlan("gloriarp", { v: 1, bar: 0, steps: 16, chords: [{ symbol: "E7", step: 0 }], next: "Am7", seed: 1, energy: 0.5, leader: "kit", follow: 0.5, fill: false, accents: {} });
+    for (const f of encodeMessage(plan)) w.__ENKERLI__.receive("swoopSuite", { bytes: Array.from(f) });
+    expect(w.document.querySelector("#hostChord").textContent).toBe("E7 from GloriArp");
+    expect(w.document.querySelectorAll(".es-ribbon-head")[3].textContent).toContain("Next: Am7");
   });
   it("as Swoop MIDI, shows no sound of its own", async () => {
     const w = dom.window;

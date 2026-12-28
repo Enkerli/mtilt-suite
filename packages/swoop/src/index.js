@@ -349,6 +349,90 @@ export function chordFromHeld(heldMask, bassPc, detect) {
   } catch { return null; }
 }
 
+// ── Following another piece's chords ───────────────────────────────────────
+
+/**
+ * Two pads are the same chord when they share a root and a chord set, however each spells it ("C△7" from a
+ * detector, "Cmaj7" from a chart). The bass is left out: a slash chord follows its chord.
+ */
+export const sameChord = (a, b) => !!a && !!b && a.root === b.root && a.masks.chord === b.masks.chord;
+
+/**
+ * What comes after the chord another piece is playing now, so the fourth ribbon (the next chord's tones) can lean
+ * into it while Swoop follows that piece. Three sources, the surest first:
+ *
+ *   plan         a bar plan (the suite's `bar-plan` message, docs/BAND.md) says the next bar's first chord outright
+ *   progression  a progression the other piece shared (the suite's `progression` message, or Swoop's own chart when
+ *                the host plays the same changes): where the chord now sits in it says what follows. A chord that
+ *                comes more than once is placed by the one heard before it.
+ *   learned      the order the chords came in so far: once a loop has gone round, each chord's last follower
+ *
+ * Held notes alone (a host's chord track) give only the chord now; the loop is learned from them, so even plain
+ * MIDI gets a next chord after one pass. `next()` returns { chord, source } or null.
+ */
+export class ChordFollower {
+  constructor() { this.reset(); }
+  reset() { this.history = []; this.after = new Map(); this.progression = []; this.plan = null; }
+  /** The chord now, as heard (a pad). A repeat of the chord already sounding changes nothing. */
+  heard(c) {
+    if (!c) return;
+    const last = this.history.at(-1);
+    if (sameChord(last, c)) return;
+    if (last) this.after.set(keyOf(last), c);
+    this.history.push(c);
+    if (this.history.length > 64) this.history.shift();
+    if (this.plan && !sameChord(this.plan.now, c)) this.plan = null;   // a plan holds for the chord it came with
+  }
+  /** A progression another piece shared: its pads, in order (it loops). */
+  adopt(chords) { this.progression = Array.isArray(chords) ? chords.filter(Boolean) : []; }
+  /** A bar plan: the chord it starts on and the next bar's first chord. */
+  planned(now, next) { if (now) this.heard(now); this.plan = now && next ? { now, next } : null; }
+  get current() { return this.history.at(-1) ?? null; }
+  next() {
+    const now = this.current;
+    if (!now) return null;
+    if (this.plan && sameChord(this.plan.now, now)) return { chord: this.plan.next, source: "plan" };
+    const p = this.progression;
+    if (p.length) {
+      const at = p.map((c, i) => (sameChord(c, now) ? i : -1)).filter((i) => i >= 0);
+      if (at.length) {
+        const before = this.history.at(-2);
+        const i = (before && at.find((j) => sameChord(p[(j - 1 + p.length) % p.length], before))) ?? at[0];
+        return { chord: p[(i + 1) % p.length], source: "progression" };
+      }
+    }
+    const learned = this.after.get(keyOf(now));
+    return learned ? { chord: learned, source: "learned" } : null;
+  }
+}
+const keyOf = (c) => c.root + ":" + c.masks.chord;
+
+/**
+ * A suite message (packages/protocol's SuiteMessage, from the browser's bus or the SysEx frames on a plugin's MIDI
+ * input) as what Swoop follows: { progression: [pads] } for a shared progression, { now, next } for a bar plan or a
+ * chord. `chartOf(prog)` turns a canonical progression into chord text (@enkerli/theory's progressionChordText,
+ * passed in so this file stays small for the hardware ports). null: nothing Swoop can use.
+ */
+export function fromSuiteMessage(m, chartOf) {
+  if (!m || m.protocol !== "enkerli-suite" || !m.body) return null;
+  const pad = (symbol) => { try { return chord(String(symbol)); } catch { return null; } };
+  if (m.type === "progression" && m.body.prog && chartOf) {
+    try { const chords = parseChart(chartOf(m.body.prog)); return { progression: chords, from: m.from }; } catch { return null; }
+  }
+  if (m.type === "bar-plan") {
+    // the bar's first chord now; next is its second chord when it has one, else the next bar's first
+    const list = Array.isArray(m.body.chords) ? m.body.chords : [];
+    const now = list.length ? pad(list[0].symbol) : null, next = list.length > 1 ? pad(list[1].symbol) : pad(m.body.next);
+    return now ? { now, next, from: m.from } : null;
+  }
+  if (m.type === "chord") {
+    // a chord now, with the one that follows when the sender knows it (body.next: GloriArp's take)
+    const now = m.body.symbol ? pad(m.body.symbol) : null;
+    return now ? { now, next: m.body.next ? pad(m.body.next) : null, from: m.from } : null;
+  }
+  return null;
+}
+
 // ── MPE out ────────────────────────────────────────────────────────────────
 
 /**

@@ -3,14 +3,18 @@
 CXX ?= g++
 OUT = build
 FLAGS = -std=c++17 -Wall -Wextra
-.PHONY: all test test-asan test-manage test-manage-asan
-all: test test-asan test-manage test-manage-asan
+.PHONY: all test test-asan test-manage test-manage-asan test-chords
+all: test test-asan test-manage test-manage-asan test-chords
 $(OUT):
 	mkdir -p $@
 test: test.cpp SuiteLibrary.hpp vectors.json | $(OUT)
 	$(CXX) $(FLAGS) -O2 $< -o $(OUT)/$@ && $(OUT)/$@ vectors.json
 test-asan: test.cpp SuiteLibrary.hpp vectors.json | $(OUT)
 	$(CXX) $(FLAGS) -O1 -g -fsanitize=address,undefined -fno-sanitize-recover $< -o $(OUT)/$@ && $(OUT)/$@ vectors.json
+
+# The chord playing now, shared through the library folder, and chords as pitch classes (SuiteChords.hpp).
+test-chords: chords_test.cpp SuiteChords.hpp SuiteLibrary.hpp | $(OUT)
+	$(CXX) $(FLAGS) -O1 -g -fsanitize=address,undefined -fno-sanitize-recover $< -o $(OUT)/$@ && $(OUT)/$@
 
 # Change records, the trash and emptying it (SuiteLibraryChanges.hpp), against changes-vectors.json,
 # and installing and removing the library and the pieces (SuiteInstall.hpp).

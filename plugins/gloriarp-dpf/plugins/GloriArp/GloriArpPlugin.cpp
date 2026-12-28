@@ -145,6 +145,21 @@ protected:
         }
         fCore.process(t, hb, getSampleRate(), frames, fInBuf, n, fBlock);
 
+        // The chords the take plays over, as the suite's SysEx (core/GloriArpCore.hpp, CHORDS OUT): at the
+        // block's first frame, ahead of its notes, so the output stays in order.
+        for (uint32_t k = 0; k < fCore.sysexCount(); ++k)
+        {
+            const enkerli::SuiteSysex& x = fCore.sysex(k);
+            MidiEvent m;
+            m.frame = 0;
+            m.size = x.size;
+            // a held chord note (channel 16, chordNotes) is a short message, in data; a frame is longer, in dataExt
+            if (x.size <= MidiEvent::kDataSize) { std::memcpy(m.data, x.data, x.size); m.dataExt = nullptr; }
+            else m.dataExt = x.data;
+            if (! writeMidiEvent(m))
+                break;
+        }
+
         uint32_t i = 0, j = 0, heard = 0;
         while (i < inCount || j < fBlock.size())
         {

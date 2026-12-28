@@ -10,11 +10,24 @@
 // sender works and the DAW is where they are lost.
 //
 //   clap_chords_check <sender.clap> [--state <file>] [--seconds 16] [--bpm 110] [--receiver <receiver.clap>]
+//                     [--chord-notes on]
+//
+// It checks the three ways the chords can leave the sender (hosts such as Bitwig drop SysEx between plug-ins):
+//   SysEx        the suite's chord messages, frame by frame
+//   channel 16   the chord held as notes on channel 16 (GloriArp's "Chords as notes on 16"; --chord-notes on turns it
+//                on in the saved state for this run)
+//   the folder   the chord now, left in the suite library folder (<library>/chords/), which Cushion and Swoop read: the
+//                run points the sender at a folder of its own (ENKERLI_LIBRARY_DIR) and reads it as it plays
 //
 // A .clap is a file on Linux and Windows, a bundle (folder) on macOS: both are taken. Build: a C++17 compiler and the
 // CLAP headers (free-audio/clap's include/); no other library.
 //   c++ -std=c++17 -O1 clap_chords_check.cpp -I clap/include -o clap_chords_check -ldl
 
+#include "../../packages/library/native/SuiteChords.hpp"
+#include <chrono>
+#include <ctime>
+#include <filesystem>
+#include <thread>
 #include <clap/clap.h>
 
 #include <dlfcn.h>
@@ -297,9 +310,10 @@ struct Plugin
 int main (int argc, char** argv)
 {
     std::setvbuf (stdout, nullptr, _IONBF, 0);
-    if (argc < 2) { std::printf ("usage: %s <sender.clap> [--state file] [--seconds 16] [--bpm 110] [--receiver receiver.clap]\n", argv[0]); return 2; }
+    if (argc < 2) { std::printf ("usage: %s <sender.clap> [--state file] [--seconds 16] [--bpm 110] [--receiver receiver.clap] [--chord-notes on]\n", argv[0]); return 2; }
     std::string sender = argv[1], stateFile, receiver;
     double seconds = 16, bpm = 110;
+    bool chordNotes = false;
     for (int i = 2; i + 1 < argc; i += 2)
     {
         const std::string k = argv[i], v = argv[i + 1];
@@ -307,13 +321,33 @@ int main (int argc, char** argv)
         else if (k == "--seconds") seconds = std::atof (v.c_str());
         else if (k == "--bpm") bpm = std::atof (v.c_str());
         else if (k == "--receiver") receiver = v;
+        else if (k == "--chord-notes") chordNotes = v == "on" || v == "1" || v == "true";
     }
+    // the suite library folder the sender writes to, for this run only
+    const auto lib = std::filesystem::temp_directory_path() / ("clap-chords-check-" + std::to_string ((long) std::time (nullptr)));
+    std::filesystem::remove_all (lib);
+    std::filesystem::create_directories (lib);
+    struct Tidy { std::filesystem::path p; ~Tidy() { std::error_code e; std::filesystem::remove_all (p, e); } } tidy { lib };
+#if defined(_WIN32)
+    _putenv_s ("ENKERLI_LIBRARY_DIR", lib.string().c_str());
+#else
+    setenv ("ENKERLI_LIBRARY_DIR", lib.string().c_str(), 1);
+#endif
+    enkerli::suitelib::setLibraryDir (lib);
     constexpr double sr = 48000;
     constexpr uint32_t block = 256;
 
     // 1. the sender, playing
     std::string stateId, state;
     if (! stateFile.empty()) state = stateFrom (stateFile, stateId);
+    if (chordNotes && ! state.empty())
+    {
+        // GloriArp's session keeps its settings as JSON inside the DPF state (keys and values split by 0xff)
+        const std::string off = "\"chordNotes\":false", on = "\"chordNotes\":true";
+        if (const auto at = state.find (off); at != std::string::npos) state.replace (at, off.size(), on);
+        else if (const auto at2 = state.find ("\"settings\":{"); at2 != std::string::npos) state.insert (at2 + 12, on + ",");
+        else std::printf ("  (--chord-notes: no settings found in the saved state to turn it on in)\n");
+    }
     Plugin s;
     std::printf ("Sender: %s\n", sender.c_str());
     if (! s.open (sender, stateId)) return 2;
@@ -325,14 +359,63 @@ int main (int argc, char** argv)
     std::vector<Event> sent;
     const long total = (long) (seconds * sr);
     bool ok = true;
+    // the folder, read as it plays: each change of the chord now (the sender's worker writes it in real time, so the
+    // run pauses a little every quarter second of music to let it)
+    std::vector<std::string> folderChords;
+    int64_t lastAt = 0;
+    bool folderFile = false;
+    const auto readFolder = [&] {
+        for (const auto& c : enkerli::suitechords::recent (60.0))
+        {
+            folderFile = true;
+            if (c.playing && c.at != lastAt) { lastAt = c.at; if (folderChords.empty() || folderChords.back() != c.symbol) folderChords.push_back (c.symbol); }
+            break;
+        }
+    };
+    long nextLook = 0;
     for (long f = 0; f < total && ok; f += block)
     {
         const uint32_t n = (uint32_t) std::min<long> (block, total - f);
         ok = s.process (f, n, bpm, (double) f / sr * bpm / 60.0, {}, sent);
+        if (f >= nextLook)
+        {
+            nextLook = f + (long) (0.25 * sr);
+            std::this_thread::sleep_for (std::chrono::milliseconds (60));
+            readFolder();
+        }
     }
+    std::this_thread::sleep_for (std::chrono::milliseconds (200));
+    readFolder();
     s.close();
-    int notes = 0, frames = 0;
-    for (const auto& e : sent) if (e.bytes.size() == 3 && (e.bytes[0] & 0xf0) == 0x90 && e.bytes[2] > 0) ++notes;
+    bool folderLeft = false;
+    std::error_code ec;
+    if (std::filesystem::is_directory (lib / "chords", ec))
+        for (const auto& e : std::filesystem::directory_iterator (lib / "chords", ec)) folderLeft = folderLeft || e.path().extension() == ".json";
+    int notes = 0, frames = 0, notes16 = 0;
+    for (const auto& e : sent) if (e.bytes.size() == 3 && (e.bytes[0] & 0xf0) == 0x90 && e.bytes[2] > 0) { ++notes; if ((e.bytes[0] & 0x0f) == 15) ++notes16; }
+    // channel 16: the notes held there at each note-on, named (three or more)
+    std::vector<std::string> chords16;
+    {
+        bool held[128] {};
+        for (size_t i = 0; i < sent.size();)
+        {
+            const long at = sent[i].frame;
+            bool started = false;
+            for (; i < sent.size() && sent[i].frame - at <= 64; ++i)
+            {
+                const auto& b = sent[i].bytes;
+                if (b.size() != 3 || (b[0] & 0x0f) != 15) continue;
+                if ((b[0] & 0xf0) == 0x90 && b[2] > 0) { held[b[1] & 127] = true; started = true; }
+                else if ((b[0] & 0xf0) == 0x80 || (b[0] & 0xf0) == 0x90) held[b[1] & 127] = false;
+            }
+            if (! started) continue;
+            int pcs = 0, count = 0, bass = -1;
+            for (int k = 0; k < 128; ++k) if (held[k]) { pcs |= 1 << (k % 12); ++count; if (bass < 0) bass = k % 12; }
+            if (count < 3) continue;
+            const auto name = enkerli::suitechords::nameOf (pcs, bass);
+            if (chords16.empty() || chords16.back() != name) chords16.push_back (name);
+        }
+    }
     const auto msgs = suiteMessages (sent, frames);
     std::vector<std::string> chords;
     int chordMsgs = 0, otherMsgs = 0;
@@ -350,7 +433,19 @@ int main (int argc, char** argv)
         std::printf ("\n");
     }
 
+    const auto list = [] (const std::vector<std::string>& v) { std::string o; for (size_t i = 0; i < v.size() && i < 16; ++i) o += " " + v[i]; return o; };
+    std::printf ("  channel 16: %d notes%s%s\n", notes16, chords16.empty() ? "" : ", chords:", list (chords16).c_str());
+    std::printf ("  the suite folder (%s): %s%s%s\n", (lib / "chords").string().c_str(),
+                 folderChords.empty() ? (folderFile ? "a file, but no chord playing" : "nothing written") : "chords:",
+                 list (folderChords).c_str(), folderLeft ? " (its file was still there after it closed)" : (folderFile ? " (its file went when it closed)" : ""));
+
     // the sender's verdict, before the receiver runs (a receiver that fails to start can't hide it)
+    std::printf ("Routes around a DAW that drops SysEx:\n");
+    std::printf ("  channel 16: %s\n", ! chords16.empty() ? "chords held there; Cushion names them in its takes, Swoop follows them."
+                                       : chordNotes ? "no chords held there, even with the setting on (does its take have chords?)."
+                                                    : "off (GloriArp's \"Chords as notes on 16\"; try --chord-notes on).");
+    std::printf ("  the suite folder: %s\n", ! folderChords.empty() ? "the chord now is left there; Cushion and Swoop read it."
+                                             : "nothing there (a build from before this route, or no chords playing).");
     std::printf ("Sender verdict: ");
     if (notes == 0 && frames == 0)
         std::printf ("it sent nothing. Its take didn't play here: check the saved state (a take kept, playing on) "

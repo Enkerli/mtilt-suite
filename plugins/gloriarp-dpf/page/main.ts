@@ -47,6 +47,7 @@ modeStrip.update({ onChange: (m) => c.setMode(m as Mode) });
 const listen = $<HTMLInputElement>("listen");
 const play = $<HTMLInputElement>("play");
 const thru = $<HTMLInputElement>("thru");
+const chordNotes = $<HTMLInputElement>("chordNotes");
 const ownPort = $<HTMLInputElement>("ownPort");
 const ownPortRow = $("ownPortRow");
 const follow = $<HTMLInputElement>("follow");
@@ -117,6 +118,7 @@ const noteName = (n: number) => `${NOTE_NAMES[n % 12]}${octaveOf(n)}`;
 listen.onchange = () => c.setSettings({ listening: listen.checked });
 play.onchange = () => c.setSettings({ playing: play.checked });
 thru.onchange = () => c.setSettings({ thru: thru.checked });
+chordNotes.onchange = () => c.setSettings({ chordNotes: chordNotes.checked });
 ownPort.onchange = () => c.setSettings({ listenToOwnPort: ownPort.checked });
 patternCh.onchange = () => c.setSettings({ patternChannel: Number(patternCh.value) });
 chordCh.onchange = () => c.setSettings({ chordChannel: Number(chordCh.value) });
@@ -413,6 +415,7 @@ function draw() {
   listen.checked = c.settings.listening;
   play.checked = c.settings.playing;
   thru.checked = c.settings.thru;
+  chordNotes.checked = c.settings.chordNotes;
   ownPort.checked = c.settings.listenToOwnPort;
   // The switch means something only where the app's guard is (GloriArp.app on the Mac).
   ownPortRow.hidden = !c.transport.guard;

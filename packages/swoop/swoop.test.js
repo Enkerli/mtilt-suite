@@ -186,3 +186,51 @@ describe("Swoop's line and the ribbons alongside it", () => {
     expect(S.stepText(-2)).toBe("−2");
   });
 });
+
+describe("Swoop following another piece's chords", () => {
+  const pads = (t) => S.parseChart(t);
+  it("learns the loop from held chords: after one pass, each chord's follower", () => {
+    const f = new S.ChordFollower();
+    const [dm, g, c] = pads("Dm7 G7 Cmaj7");
+    f.heard(dm);
+    expect(f.next()).toBeNull();
+    f.heard(g); f.heard(g); f.heard(c); f.heard(dm);
+    expect(f.next()).toEqual({ chord: g, source: "learned" });
+    f.heard(S.chord("G7"));                                   // another spelling of the same chord
+    expect(f.next().chord.symbol).toBe("Cmaj7");
+  });
+  it("places the chord in a shared progression, by the one before when it comes twice", () => {
+    const f = new S.ChordFollower();
+    f.adopt(pads("C Am F G C Em F G"));
+    f.heard(S.chord("F"));
+    expect(f.next()).toMatchObject({ source: "progression" });
+    expect(f.next().chord.symbol).toBe("G");
+    f.heard(S.chord("G"));
+    f.heard(S.chord("C")); f.heard(S.chord("Em"));
+    expect(f.next().chord.symbol).toBe("F");
+    f.heard(S.chord("Dm"));                                   // not in it, never heard before: nothing to say
+    expect(f.next()).toBeNull();
+  });
+  it("takes a bar plan's next chord first, for as long as its chord sounds", () => {
+    const f = new S.ChordFollower();
+    f.adopt(pads("Dm7 G7 Cmaj7"));
+    f.planned(S.chord("G7"), S.chord("E7"));
+    expect(f.next()).toMatchObject({ source: "plan" });
+    expect(f.next().chord.symbol).toBe("E7");
+    f.heard(S.chord("Cmaj7"));
+    expect(f.next().source).toBe("progression");
+  });
+  it("reads the suite's messages: a progression, a bar plan, a chord", () => {
+    const base = { protocol: "enkerli-suite", v: 1, id: "abcdefgh", from: "proggenie", to: "*", sentAt: "2026-12-27T00:00:00Z" };
+    const prog = S.fromSuiteMessage({ ...base, type: "progression", body: { prog: {} } }, () => "Dm7 | G7 | Cmaj7");
+    expect(prog.progression.map((c) => c.symbol)).toEqual(["Dm7", "G7", "Cmaj7"]);
+    const plan = S.fromSuiteMessage({ ...base, type: "bar-plan", body: { chords: [{ symbol: "A7", step: 0 }], next: "Dm7" } });
+    expect([plan.now.symbol, plan.next.symbol]).toEqual(["A7", "Dm7"]);
+    expect(S.fromSuiteMessage({ ...base, type: "chord", body: { symbol: "F7" } }).now.symbol).toBe("F7");
+    expect(S.fromSuiteMessage({ ...base, type: "chord", body: { symbol: "F7", next: "B♭maj7" } }).next.symbol).toBe("B♭maj7");
+    const two = S.fromSuiteMessage({ ...base, type: "bar-plan", body: { chords: [{ symbol: "Em7", step: 0 }, { symbol: "A7", step: 8 }], next: "Dm7" } });
+    expect(two.next.symbol).toBe("A7");                       // the bar's second chord comes first
+    expect(S.fromSuiteMessage({ ...base, type: "scale", body: { mask: 2741 } })).toBeNull();
+    expect(S.fromSuiteMessage({ type: "chord", body: { symbol: "F" } })).toBeNull();
+  });
+});

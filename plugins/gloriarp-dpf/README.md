@@ -246,6 +246,17 @@ and new takes happen in the page: the bars are learned as soon as the window
 opens. Running the engine headless (QuickJS, as Consort's
 `docs/RISKS.md` weighs) would lift that; it is not done.
 
+## The chords it plays over, sent on
+
+While a take loops, GloriArp also sends the chords it plays over on its MIDI
+output, as the suite's SysEx (packages/protocol): at each chord change a
+`chord` message naming the next chord too, at each of the band's bars its
+`bar-plan`, and the progression when playback starts. A Swoop after it in the
+host follows the changes with the next chord in hand (docs/SWOOP.md). The page
+makes them (`page/cues.ts`); `consort-dpf/core/SuiteCues.hpp` sends them at the
+first frame of the block each falls in. Whether they arrive depends on the
+format and the host (docs/SWOOP.md, *Which hosts pass the suite's SysEx*).
+
 ## Tests
 
 - `make test`: the core (plain, ASan, TSan), then the built CLAP through a
