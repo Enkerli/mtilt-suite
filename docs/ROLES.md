@@ -138,6 +138,27 @@ carries the ones its parts use. An older Consort ignores them and voices those p
 with a reason for every note, played by Consort's own engine. **Use it in Consort** passes the role in the address
 (`apps/arranger/#role=…`, the part after `#` is never sent to the server).
 
+## Roles as code (2026-12-27, `roles/as-code`)
+
+A role can also be read as code, in four places where musickers already make music: **Sonic Pi**, **Pd or
+plugdata**, an **MNodes** Script and **Noemi**'s LiveCode. Change one number there and hear what moves.
+
+- **The rule, over one chord**, for a role that stands on its own: a rhythm of its own (`pattern` or `beats`), a
+  duration from the gaps (`gate`, `beats`, `untilNext`) and chord degrees. The code computes the notes as it plays,
+  from the role's own fields. Tests hold it to Consort's first bar: same onsets, lengths and pitch classes.
+- **The notes it played**, for any role: what Consort's engine played for a tune, as data, with the role written
+  above. Roles that listen to the melody (`lead`, `answer`), the voicing, the next chord (`walk`) or the melody's
+  notes (`parallel`) come only this way, and the code says why.
+
+Consort also places each note in its register and follows the chords; the rule keeps every note on one root, over
+one chord, so it stays short enough to read.
+
+**Write a role** has a **Take it to code** section (copy, or save as `.rb`, `.pd`, `.js` or `.txt`). In Consort,
+**Section → More → Roles as files → Take it to code** opens the lesson with that role (not in the plugins, which
+have no lesson page). The generator is `packages/arrange/src/roles/code.ts` (`roleAsCode`, `ruleOf`), adapted from
+the CC0 study "One change in a Consort role". The Pd patches use only Pd vanilla objects; none of the four outputs
+has been run in its host yet.
+
 ## Where it lives
 
 - `packages/arrange/src/roles/`:
