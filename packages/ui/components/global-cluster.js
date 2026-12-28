@@ -385,7 +385,7 @@ export function createGlobalCluster(host, opts = {}) {
       lBtn.id = "library-toggle";
       lBtn.title = "Your saved things";
       lBtn.setAttribute("aria-haspopup", "dialog");
-      lBtn.innerHTML = `${LIB_SVG}Library${
+      lBtn.innerHTML = `${LIB_SVG}<span class="lib-word">Library</span>${
         state.library.count != null ? `<span class="lib-count-badge">${state.library.count}</span>` : ""}`;
       lBtn.addEventListener("click", () => state.library.onToggle?.());
       root.append(lBtn);

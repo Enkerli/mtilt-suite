@@ -13,7 +13,7 @@
  *     onNote: (e) => synth[e.type](e.id, e.pitch), onLayout: (l) => { note.textContent = l.words; } });
  *
  * pads picks one of PAD_LAYOUTS and fits it to the host's width. Pads never scroll, since nobody can play while
- * scrolling: they are 55 px or more where they fit and shrink to 44 px to keep every note; where even that won't fit,
+ * scrolling: they are about 55 px where they fit and shrink to 44 px to keep every note; where even that won't fit,
  * the next layout that does shows instead and onLayout says so. set marks a set by shape and words as well as tone:
  * its notes are full size and named, the tonic filled; other notes are smaller, dashed and unnamed.
  *
@@ -104,16 +104,19 @@ export const PAD_LAYOUTS = {
   "scale-square": { name: "Scale square", hint: "the set’s notes in order, rows three notes apart", layout: "square", rowStep: 3, colStep: 1, inSet: true },
   "scale-hex": { name: "Scale hex", hint: "the set’s notes in order, thirds of the set up", layout: "exquis", diagonals: [2, 3], inSet: true },
 };
-const PAD_BEST = 55, PAD_MIN = 44, PADS_MOST = 12, PAD_MARGIN = 0.1;
+const PAD_BEST = 55, PAD_MIN = 44, PADS_MOST = 18, PAD_MARGIN = 0.1, WIDE = 600;
 /** How much of its step a pad fills: across the flats for a hexagon. */
 const fillOf = (layout) => (layout === "square" ? 0.92 : 0.95);
 
-/** Columns for a layout in a host this wide: never fewer than minColumns, more while pads stay 55 px or over.
+/** Columns for a layout in a host this wide: never fewer than minColumns. On a phone, as many as stay about 55 px. In a
+ *  wide host a pad is 55 px at most: more columns fill the width, up to 18, and past that there is room at the sides.
  *  @returns {{ cols: number, unit: number, px: number }} unit: one step; px: one pad across */
 export function fitColumns(geometry, width, margin = PAD_MARGIN) {
   const fill = fillOf(geometry.layout);
-  const roomy = Math.min(PADS_MOST, Math.round(width / (width < 600 ? 64 : 76)), Math.floor((fill * width) / PAD_BEST - 2 * margin));
-  const cols = Math.max(minColumns(geometry), roomy), unit = width / (cols + 2 * margin);
+  const exact = (fill * width) / PAD_BEST - 2 * margin, wide = width >= WIDE;
+  const roomy = Math.min(PADS_MOST, wide ? Math.ceil(exact) : Math.min(Math.round(width / 64), Math.floor(exact)));
+  const cols = Math.max(minColumns(geometry), roomy), spread = width / (cols + 2 * margin);
+  const unit = wide ? Math.min(spread, PAD_BEST / fill) : spread;
   return { cols, unit, px: fill * unit };
 }
 
@@ -217,9 +220,12 @@ export function createPitchGrid(el, opts = {}) {
     const margin = state.margin ?? PAD_MARGIN;
     const got = state.pads ? fitPads(state.pads, width, margin) : { id: null, ...fitColumns(state, width, margin) };
     const L = got.id ? PAD_LAYOUTS[got.id] : {};
+    const g = { ...state, ...L, scale: L.inSet ? state.set?.pcs ?? null : got.id ? null : state.scale, cols: got.cols, cellSize: got.unit, margin };
+    // A wide row of a small set can climb past the last MIDI note: it stops there, and the pads keep their size.
+    while (g.cols > minColumns(g) && Math.max(...layoutCells(g).map((c) => c.midi)) > 127) g.cols--;
     shownPx = got.px;
-    shown = { wanted: state.pads, shown: got.id, cols: got.cols, px: got.px };
-    return { ...state, ...L, scale: L.inSet ? state.set?.pcs ?? null : got.id ? null : state.scale, cols: got.cols, cellSize: got.unit, margin };
+    shown = { wanted: state.pads, shown: got.id, cols: g.cols, px: got.px };
+    return g;
   }
   /** "Exquis: a semitone across, thirds up." and, when it stands in for another, why. */
   function layoutWords() {
@@ -248,6 +254,8 @@ export function createPitchGrid(el, opts = {}) {
     const m = g.margin ?? 0.6; // room around the grid, in cells
     svg.setAttribute("viewBox", `-${unit * m} -${unit * m} ${maxX * unit + unit * 2 * m} ${maxY * unit + unit * 2 * m}`);
     svg.style.width = fits() ? "100%" : `${maxX * unit}px`;
+    svg.style.maxWidth = fits() && width >= WIDE ? `${Math.ceil(maxX * unit + unit * 2 * m)}px` : "";
+    svg.style.marginInline = fits() ? "auto" : "";
     svg.style.height = fits() ? "auto" : "";
     svg.style.display = fits() ? "block" : "";
 
