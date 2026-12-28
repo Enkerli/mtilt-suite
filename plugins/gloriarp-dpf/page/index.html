@@ -66,6 +66,7 @@
     <label><input type="checkbox" id="listen" /> Listen</label>
     <label><input type="checkbox" id="play" /> Play</label>
     <label><input type="checkbox" id="thru" /> Pass input through</label>
+    <label title="Hold each chord as notes on channel 16 too, for hosts that drop the chord messages between plug-ins. Vane and Frankensax play channel 16, so leave it off when one of them follows GloriArp."><input type="checkbox" id="chordNotes" /> Chords as notes on 16</label>
     <!-- Only in the Mac app, which never hears a port it plays to unless this is on. -->
     <label id="ownPortRow" hidden title="Off: GloriArp doesn't hear a port it also plays to, so it never learns its own playback. On: it hears that port too, for a port that also carries what you play."><input type="checkbox" id="ownPort" /> Hear the port it plays to</label>
     <span id="hearing" class="muted"></span>

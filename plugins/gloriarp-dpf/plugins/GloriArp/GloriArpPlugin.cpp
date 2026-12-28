@@ -153,7 +153,9 @@ protected:
             MidiEvent m;
             m.frame = 0;
             m.size = x.size;
-            m.dataExt = x.data;
+            // a held chord note (channel 16, chordNotes) is a short message, in data; a frame is longer, in dataExt
+            if (x.size <= MidiEvent::kDataSize) { std::memcpy(m.data, x.data, x.size); m.dataExt = nullptr; }
+            else m.dataExt = x.data;
             if (! writeMidiEvent(m))
                 break;
         }

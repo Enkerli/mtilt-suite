@@ -35,7 +35,9 @@
  *   - CHORDS OUT: what the take plays over goes out with it, as the suite's SysEx (consort-dpf's
  *     SuiteCues.hpp): at each chord change a `chord` message naming the next chord, at each of the band's
  *     bars its `bar-plan`, and the progression when playback starts. The page encodes them with the clip
- *     ("cues" beside its notes); Swoop, after GloriArp, follows them with the next chord in hand.
+ *     ("cues" beside its notes); Swoop, after GloriArp, follows them with the next chord in hand. Where the host
+ *     drops SysEx between plug-ins (Bitwig), the chord now also goes to the suite library folder (ChordShare.hpp:
+ *     Cushion and Swoop read it there), and, with the "chordNotes" setting, as held notes on channel 16.
  *   - SOUND: Clair (GloriArpSound.hpp) can play what it sends out: in the Mac app by default, in a host
  *     when chosen. The plugin's shell renders it; the setting is the session's ("sound").
  *   - the session: { "v": 1, "settings": …, "ui": …, "live": …, "pending": […], "clip": …, "chordMap": […] }.
@@ -51,6 +53,7 @@
 
 #include "../../consort-dpf/core/ClipScheduler.hpp"
 #include "../../consort-dpf/core/SuiteCues.hpp"
+#include "../../consort-dpf/core/ChordShare.hpp"
 #include "../../consort-dpf/core/Json.hpp"
 #include "../../consort-dpf/core/StandaloneMidi.hpp"
 #include "../../consort-dpf/core/LibraryMessages.hpp"
@@ -477,6 +480,7 @@ public:
         }
         fScheduler.reclaim();
         fCues.reclaim();
+        fChordShare.service(fCues);   // the chord now, in the suite library folder
         if (finished.empty() && taps.empty())
             return;
         const std::lock_guard<std::mutex> lock(fMutex);
@@ -520,7 +524,7 @@ public:
     }
 
     /** The suite's SysEx to send this block, before its other events (the chords the take plays over). */
-    static constexpr uint32_t kMaxSysex = 16;
+    static constexpr uint32_t kMaxSysex = 32;   // frames, and the chord's held notes (short messages) with chordNotes
     uint32_t sysexCount() const noexcept { return fSysexCount; }
     const enkerli::SuiteSysex& sysex(uint32_t i) const noexcept { return fSysex[i]; }
 
@@ -996,6 +1000,7 @@ private:
         s.set("clockBpm", Json::number(clockBpm()));
         s.set("direction", Json::string(direction()));
         s.set("sound", Json::string(fSound.name()));
+        s.set("chordNotes", Json::boolean(fCues.heldNotes()));
         return s;
     }
 
@@ -1020,6 +1025,7 @@ private:
             fSound.set(s.get("sound").asString());
         setTapping(s.flag("tapping", tapping()));
         setPlaying(s.flag("playing", playing()));
+        fCues.setHeldNotes(s.flag("chordNotes", fCues.heldNotes()));
     }
 
     std::string sessionForPage()
@@ -1172,6 +1178,7 @@ private:
 
     enkerli::ClipScheduler fScheduler;
     enkerli::SuiteCues fCues;
+    enkerli::ChordShare fChordShare { "gloriarp" };   // after fCues: it reads them
     enkerli::SuiteSysex fSysex[kMaxSysex];   // audio thread
     uint32_t fSysexCount = 0;
 

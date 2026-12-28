@@ -95,6 +95,8 @@ export interface Settings {
   /** 0 = none. */
   chordChannel: number;
   thru: boolean;
+  /** Also hold each chord as notes on channel 16 (for hosts that drop SysEx; Vane and Frankensax play channel 16). */
+  chordNotes: boolean;
   /** Mac app only: also hear a port it plays to (off: what it plays never comes back in as learning). */
   listenToOwnPort: boolean;
   /** Tap to play: notes on the tap channel choose a memorized chord. */
@@ -312,7 +314,7 @@ export const ROUNDS = [1, 2, 4, 8];
 export const DEFAULT_SETTINGS: Settings = {
   listening: true, playing: false, patternChannel: 0, chordChannel: 16, thru: true, listenToOwnPort: false,
   tapping: false, tapChannel: 15, tapBase: 36, steer: false, clock: false, clockBpm: 120,
-  direction: "forward", sound: "auto",
+  direction: "forward", sound: "auto", chordNotes: false,
 };
 export const DEFAULT_UI: UiState = {
   source: "learned", progression: "Dm7 | G7 | Cmaj7 | A7", follow: false, learnOver: "",
