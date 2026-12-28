@@ -39,6 +39,8 @@ window.__SWOOP_PAGE__ = page;
 shell.on("swoopHeard", (p) => page.heard({ mask: p.mask | 0, bass: p.bass | 0 }));
 // the suite's messages as SysEx on the plugin's MIDI input (a shared progression, a bar plan with its next chord)
 shell.on("swoopSuite", (p) => { if (Array.isArray(p.bytes)) page.suiteFrame(p.bytes); });
+// Swoop's part added to a group take (core/SwoopTakes.hpp)
+shell.on("swoopTakeAnswered", (p) => page.answered(p ?? {}));
 // what the host kept with its project
 shell.on("swoopSession", (p) => {
   if (p.midiOnly) page.midiOnly(true);

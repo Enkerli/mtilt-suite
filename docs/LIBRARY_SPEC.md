@@ -794,7 +794,7 @@ older readers ignore:
   "clock": "steady", "start": 123456789000, "end": 131456789000,
   "group": { "id": "horns", "name": "Horns" },  // absent: no group, as before
   "invite": "members",       // "effects" (the default: pieces with a memory of sound) or "members" (instruments too)
-  "answerBy": 151456789000,  // shared clock: after this the take is closed
+  "answerBy": 151456789000,  // shared clock: after this the take is closed (20 s after the later of the end and the call's writing)
   "title": "Bridge",         // the name given at Keep, when one was
   "host": { "bpm": 96, "meter": "4/4", "beat": 33.0 },  // the host's clock at `start`, when followed
   "from": "…"                // the instance that wrote it, so it never answers itself
@@ -870,6 +870,7 @@ a manifest and no item (the host quit first) is still a take.
 |---|---|---|---|
 | Vane, Frankensax | under Keep more, saved with the session (not in presets or takes) | writes the group take and calls its members (`invite: "members"`, closes 20 s after the end) | as a member: MIDI, sound, Sounds |
 | Cushion | beside its hints | (later: GROUP_TAKES.md slice 3) | as an effect, its group's calls and takes it heard; `member.follows` |
+| Swoop, Swoop MIDI (2026-12-28, branch `swoop/group-takes`) | in *MPE out*, kept with the session | no Keep of its own | as a member: its MPE out (zone and bend range first, notes sounding at the start begun there), its sound (Swoop), its session; from a thread of its own, window open or not (`plugins/swoop-dpf/core/SwoopTakes.hpp`, DPF's shared parts in `plugins/consort-dpf/core/KeepAnswer.hpp`) |
 | Others | not yet | not yet | Cushion-style effects only |
 
 Schemas: `docs/schemas/mtilt-take.schema.json` (`group`, `state`),
