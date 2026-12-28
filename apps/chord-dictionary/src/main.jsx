@@ -4,9 +4,12 @@ import "@enkerli/ui/tokens.css";
 import "@enkerli/ui/fonts.css";
 import "@enkerli/ui/components.css";
 import { initTheme } from "@enkerli/ui/theme";
+import App from "./App.jsx";
+import { mountFrame } from "./frame.js";
+import "./app.css";
 
 initTheme();
-import App from "./App.jsx";
+mountFrame();
 
 ReactDOM.createRoot(document.getElementById("root")).render(
   <React.StrictMode>

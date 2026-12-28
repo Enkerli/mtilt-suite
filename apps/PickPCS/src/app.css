@@ -1,0 +1,25 @@
+/* PickPCS: its layout. The concentric picker is its own (App.jsx); everything around it is the suite's, and every
+   colour, size and font here is a token (packages/ui/DESIGN.md). */
+.pp-app { max-width: 1160px; margin: 0 auto; padding: var(--es-space-3) var(--es-space-4) var(--es-space-6, 2rem); box-sizing: border-box; display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: var(--es-space-3); align-items: start; font-size: 0.875rem; }
+.pp-app p { margin: 0; }
+/* The picker is as big as the window leaves room for, so all of it is in view while it is used */
+.pp-wheel { padding: var(--es-space-2); }
+.pp-wheel svg { display: block; width: 100%; height: auto; max-height: calc(100dvh - 190px); font-family: var(--es-font-mono); }
+.pp-wheel [data-wedge]:focus { outline: none; }
+.pp-wheel [data-wedge]:focus-visible { stroke: var(--es-accent); stroke-width: 4px; stroke-dasharray: 8 4; }
+.pp-side { display: grid; gap: var(--es-space-3); min-width: 0; }
+.pp-set { display: grid; gap: var(--es-space-3); }
+.pp-set.es-card h2 { font-size: 1.5rem; line-height: 1.15; }
+.pp-set dl { display: grid; grid-template-columns: 6.5rem minmax(0, 1fr); gap: 6px var(--es-space-3); margin: 0; align-items: baseline; }
+.pp-set dt { color: var(--es-fg-muted); }
+.pp-set dd { margin: 0; overflow-wrap: anywhere; }
+.pp-pick { display: grid; gap: var(--es-space-3); }
+.pp-shelf { height: 360px; border: 1px solid var(--es-border); border-radius: var(--es-radius-md); overflow: hidden; background: var(--es-bg); }
+@media (max-width: 860px) { .pp-app { grid-template-columns: minmax(0, 1fr); } }
+/* Small wheels keep their words readable: the names grow, and what the middle says is beside the wheel in words */
+@media (max-width: 640px) {
+  .pp-app { padding-inline: 12px; }
+  .pp-wheel { padding: 0; }
+  .pp-wheel text { font-size: 28px; }
+  .pp-wheel .pp-small { display: none; }
+}
