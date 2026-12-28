@@ -86,6 +86,8 @@ export function clockText(clock) {
  * @param {string | null} [opts.unavailable] why there is nothing to play: the button stays pressable
  *   (onToggle still runs, so the page can say why) and is marked aria-disabled with this as its title
  * @param {string} [opts.label] accessible name of the whole control
+ * @param {{play?:string, pause?:string, ready?:string, playing?:string, paused?:string}} [opts.words] the plain
+ *   Play and Pause button's words in the page's language (default English)
  * @param {(dir:string)=>void} [opts.onDirection]
  * @param {()=>void} [opts.onToggle]
  * @param {(loop:object)=>void} [opts.onLoop]
@@ -103,6 +105,7 @@ export function createTransport(el, opts = {}) {
     position: null,
     beatsPerBar: 4,
     unavailable: null,
+    words: null,
     onDirection: null, onToggle: null, onLoop: null, onTempo: null,
     ...opts,
   };
@@ -215,7 +218,9 @@ export function createTransport(el, opts = {}) {
   function render() {
     const status = playStatus(s.state);
     const plain = buttons.size === 1;
+    const said = (plain && s.words?.[status]) || STATUS_WORDS[status];
     root.dataset.status = status;
+    root.setAttribute("aria-label", s.label);
     // No directions (a plugin under a host that starts and stops it): no buttons to show.
     seg.hidden = buttons.size === 0;
     for (const [dir, b] of buttons) {
@@ -223,23 +228,23 @@ export function createTransport(el, opts = {}) {
       b.classList.toggle("es-active", active);
       b.setAttribute("aria-pressed", String(active && status === "playing"));
       b.tabIndex = active ? 0 : -1;
-      b.title = s.unavailable || (plain ? STATUS_WORDS[status] : DIRECTION_NAMES[dir]);
+      b.title = s.unavailable || (plain ? said : DIRECTION_NAMES[dir]);
       // Nothing to play: aria-disabled, not disabled, so it stays focusable and a press can say why.
       if (s.unavailable) b.setAttribute("aria-disabled", "true");
       else b.removeAttribute("aria-disabled");
       if (plain) {
         // One plain button: the icon shows what a press does.
         b.replaceChild(icon(status === "playing" ? "pause" : "forward"), b.firstChild);
-        b.setAttribute("aria-label", status === "playing" ? "Pause" : "Play");
+        b.setAttribute("aria-label", status === "playing" ? s.words?.pause ?? "Pause" : s.words?.play ?? "Play");
       } else {
         b.setAttribute("aria-label", segmentName(dir, s.direction, s.state));
       }
     }
-    word.textContent = STATUS_WORDS[status];
+    word.textContent = said;
     const where = positionText(s.position, s.beatsPerBar);
     pos.hidden = !where;
     if (pos.textContent !== where) pos.textContent = where;
-    const line = statusLine(s.state);
+    const line = plain && s.words?.[status] ? `${said}.` : statusLine(s.state);
     if (live.textContent !== line) live.textContent = line;
 
     // clock: null leaves the clock and tempo to the page (one that has its own).
