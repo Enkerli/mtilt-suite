@@ -36,7 +36,7 @@ from collections import Counter
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from composers import CUTOFF, keep, normalize  # noqa: E402
+from composers import CUTOFF, PLACEHOLDERS, keep, normalize  # noqa: E402
 
 csv.field_size_limit(1 << 30)
 ENDPOINT = "https://query.wikidata.org/sparql"
@@ -76,7 +76,7 @@ def candidates(table: Path) -> Counter:
             if "subset:deduplicated" in row and not yes(row, "subset:deduplicated"):
                 continue
             who = (row.get("composer_name") or "").strip()
-            if not who:
+            if normalize(who).strip() in PLACEHOLDERS:
                 continue
             ok, why = keep(row.get("title", ""), who, row.get("artist_name", ""), row.get("subtitle", ""))
             if not ok and why == "no listed composer":

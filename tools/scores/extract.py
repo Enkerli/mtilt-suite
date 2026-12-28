@@ -6,6 +6,10 @@ with the chord under every note and the piece's mode.
 
     python tools/scores/extract.py build/pdmx [out=build/scores/lines.jsonl] [limit=0] [workers=8]
                                               [originals=1] [deaths=build/scores/deaths.json]
+                                              [subset=rated|all]
+
+subset= picks which of PDMX's unique arrangements to read: "rated" (the default, as before: only scores with a
+rating, about 13,000 unique ones) or "all" (every unique arrangement, about 102,000, rated or not).
 
 originals=1 also keeps the scores their uploaders say they composed and dedicated CC0 (PDMX's
 is_original and license columns), as source "pdmx-own", unless a composer who died after 1950 is
@@ -64,9 +68,12 @@ COLS = {
 }
 
 
+MISSING = {"", "na", "n/a", "none", "null", "unknown", "?"}
+
+
 def col(row: dict, key: str) -> str:
     for c in COLS[key]:
-        if c in row and row[c] not in (None, ""):
+        if c in row and str(row[c] or "").strip().lower() not in MISSING:
             return row[c]
     return ""
 
@@ -229,6 +236,10 @@ def main() -> None:
     limit = int(kv.get("limit", 0))
     workers = int(kv.get("workers", os.cpu_count() or 4))
     originals = kv.get("originals", "0") in ("1", "true", "yes")
+    if kv.get("subset", "rated") not in ("rated", "all"):
+        sys.exit("subset= is rated or all.")
+    if kv.get("subset") == "all":
+        COLS["dedup"] = ("subset:deduplicated", "is_best_unique_arrangement")
     deaths = load_deaths(kv["deaths"]) if kv.get("deaths") else None
     if kv.get("deaths"):
         print(f"death dates from {kv['deaths']}: {len(deaths)} names")
@@ -247,7 +258,7 @@ def main() -> None:
         print("PDMX.csv columns used:", {k: next((c for c in v if c in cols), None) for k, v in COLS.items()})
         for row in reader:
             mid = col(row, "mid")
-            if not mid or mid.upper() == "N/A":
+            if not mid:
                 why["no MIDI file"] += 1
                 continue
             # A licence conflict: the score's own file says another licence than its page.
@@ -259,7 +270,8 @@ def main() -> None:
                 why["a duplicate arrangement"] += 1
                 continue
             title, who = col(row, "title"), col(row, "who")
-            ok, reason = keep(title, who, row.get("artist_name", ""), row.get("subtitle", ""), deaths=deaths)
+            clean = lambda k: "" if str(row.get(k, "") or "").strip().lower() in MISSING else row.get(k, "")  # noqa: E731
+            ok, reason = keep(title, who, clean("artist_name"), clean("subtitle"), deaths=deaths)
             source = "pdmx"
             # The uploader's own piece, dedicated CC0 by its composer: kept only when asked, and never over a named
             # composer who died after 1950 or a blocked title.

@@ -17,8 +17,11 @@ score with the reason it was kept or left out.
 
 ### Widening it (2026-12-27)
 
-On Alex's Mac (Dec 27), the filter kept 13,465 of PDMX's 77,354 unique scores without a licence conflict (17%):
-8,158 marked Public Domain and 5,307 marked CC0. Two opt-in routes add more, under the same open licence:
+`extract.py` reads only PDMX's **rated** unique arrangements by default (the `subset:rated_deduplicated` column,
+about 13,000 scores): on Alex's Mac (Dec 27) that kept 2,898 scores by listed composers. `subset=all` reads every
+unique arrangement (`subset:deduplicated`, about 102,000): there the composer rule keeps 13,465 of the 77,354
+without a licence conflict (17%), 8,158 marked Public Domain and 5,307 marked CC0. Two opt-in routes add more,
+under the same open licence:
 
 - **The uploaders' own pieces** (`extract.py … originals=1`): scores marked CC0 and `is_original`, so dedicated by
   the person who wrote them. 6,749 unique scores on Dec 27. They go in as source `pdmx-own`, credited like PDMX.
@@ -32,13 +35,16 @@ On Alex's Mac (Dec 27), the filter kept 13,465 of PDMX's 77,354 unique scores wi
 ```
 cd /Users/alex/Documents/Coding/mtilt-suite
 build/lines-venv/bin/python tools/scores/deaths.py build/pdmx
-build/lines-venv/bin/python tools/scores/extract.py build/pdmx originals=1 deaths=build/scores/deaths.json
+build/lines-venv/bin/python tools/scores/extract.py build/pdmx subset=all originals=1 deaths=build/scores/deaths.json
 build/lines-venv/bin/python tools/scores/train.py open=1 name="Scores, open (PDMX widened, Lieder, Mutopia)"
 ```
 
 `deaths.py` sends 150 names a query. When Wikidata slows everyone down (one query a minute during its outage
 on Dec 27), the 2,752 names take about 20 minutes; it waits by itself, saves after every batch, and a rerun picks
 up where it stopped. `extract.py … originals=1` works without `deaths=`, or with whatever `deaths.json` holds so far.
+
+A composer written as "NA", "unknown" or the like names nobody: such a score counts as having no listed composer,
+and an uploader's own piece under it is still theirs.
 
 Scores marked with the Public Domain Mark and naming no known composer stay out: that is where arrangements of
 songs still under copyright gather.

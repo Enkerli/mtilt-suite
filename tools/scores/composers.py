@@ -129,6 +129,9 @@ def composer_of(*fields: str) -> tuple[str, int] | None:
     return None
 
 
+PLACEHOLDERS = {"", "na", "n a", "none", "null", "unknown", "anonymous", "anon", "various", "various artists", "me", "i", "author"}
+
+
 def load_deaths(path) -> dict[str, dict]:
     """The death dates deaths.py looked up (build/scores/deaths.json): {normalized name: {"died": year, ...}}."""
     import json
@@ -147,7 +150,8 @@ def keep(title: str, *fields: str, deaths: dict | None = None) -> tuple[bool, st
     if not found and deaths:
         for field in fields:
             name = normalize(field).strip()
-            d = deaths.get(name)
+            # A placeholder ("NA", "unknown") names nobody, even if someone carries it.
+            d = deaths.get(name) if name not in PLACEHOLDERS else None
             if not d:
                 continue
             if d.get("died") and int(d["died"]) <= CUTOFF:
