@@ -237,6 +237,81 @@ export function stopsFor(l) {
 export const packLayout = (l) => { const x = layout(l); return { order: x.order.reduce((a, k, i) => a | (k << (2 * i)), 0), hidden: x.hidden.reduce((a, k) => a | (1 << k), 0) }; };
 export const unpackLayout = (order, hidden) => layout({ order: [0, 1, 2, 3].map((i) => (order >> (2 * i)) & 3), hidden: [0, 1, 2, 3].filter((k) => (hidden >> k) & 1) });
 
+// ── One line, and ribbons alongside it ────────────────────────────────────
+
+/**
+ * Swoop is mainly a monophonic instrument (Alex, 2026-12-27): several ribbons make one line, which is also what lets a
+ * line cross from ribbon to ribbon. So by default every finger on the line's ribbons shares one voice: the latest
+ * finger down sounds, the voice glides to it, and when it lifts the voice glides back to the latest finger still
+ * held (the line goes on, no new attack). `lineLeader` picks that finger: the one with the highest `at` (the order
+ * fingers came down in). Off ("each finger its own note", the way 0.3.0 played), every finger is its own voice.
+ */
+export function lineLeader(fingers) {
+  let best = null;
+  for (const f of fingers) if (f && (best === null || f.at > best.at)) best = f;
+  return best;
+}
+
+/**
+ * One or two ribbons can sit alongside the line (his idea, same day): their fingers sound with the line, on
+ * occasion, without taking it over. Each is { source, follow, stable }:
+ *
+ *   source   which set it offers, from the pad: "chord" (every chord tone, the default), "guides", "penta",
+ *            "tensions" or "next" (an edit of that set on a pad is shared with the line's ribbon of the same set)
+ *   follow   false: its own notes, a ribbon like the others whose every finger is its own voice.
+ *            true: it follows the line. Its places are steps in its set, above or below the line (FOLLOW_STEPS), so
+ *            a held finger plays the line's parallel in that set (a chord tone below, two above…) and moves with it.
+ *   stable   its stability, as the line's ribbons have (free notes only)
+ */
+export const HARMONY_SOURCES = ["chord", "guides", "penta", "tensions", "next"];
+export const HARMONY_MAX = 2;
+/** A following ribbon's places, top to bottom: steps in its set from the line (+1: the next one above). */
+export const FOLLOW_STEPS = [2, 1, -1, -2, -3];
+export const DEFAULT_HARMONY = Object.freeze([]);
+
+/** The ribbons alongside, made whole: at most two, each with a known source, a follow flag and a stability. */
+export function harmony(h) {
+  const list = Array.isArray(h) ? h : [];
+  return list.slice(0, HARMONY_MAX).map((x) => ({
+    source: HARMONY_SOURCES.includes(x?.source) ? x.source : "chord",
+    follow: !!x?.follow,
+    stable: Number.isFinite(x?.stable) ? clamp(Math.round(x.stable), 0, 100) : 100,
+  }));
+}
+/** The next ribbon to add alongside: chord tones first, then guides (or chord tones again if guides are taken). */
+export function addHarmony(h) {
+  const x = harmony(h);
+  if (x.length >= HARMONY_MAX) return x;
+  return [...x, { source: x.some((y) => y.source === "chord") ? "guides" : "chord", follow: false, stable: 100 }];
+}
+export const removeHarmony = (h, i) => harmony(h).filter((_, j) => j !== i);
+
+/** The set a ribbon alongside shows for pad i. */
+export function harmonyMask(chords, i, source) {
+  if (source === "chord") return laneMask(chords, i, 0, { full: true });
+  if (source === "guides") return laneMask(chords, i, 0, { full: false });
+  return laneMask(chords, i, source);
+}
+/** Where an edit of a ribbon alongside is kept on a pad: with the line's ribbon of the same set. */
+export const harmonyEditKey = (source) => source;
+
+/**
+ * A following ribbon's note: the |step|-th note of its set above (step > 0) or below (step < 0) the line's pitch,
+ * counted from the line (at least half a semitone away, so a line bent a little off a set note still counts as on
+ * it, and the harmony is never the line's own note). Always a note of the set, so it holds still while the line
+ * glides and steps when the line passes a set note; the voice's glide smooths the step. null: no such note in range.
+ */
+export function followNote(line, m, step, { low = 12, high = 119 } = {}) {
+  const n = bits(m);
+  if (!n.length || !step) return null;
+  let k = step > 0 ? Math.ceil(line + 0.5) : Math.floor(line - 0.5), left = Math.abs(step);
+  const dir = Math.sign(step);
+  for (; k >= low && k <= high; k += dir) if (n.includes(k % 12) && --left === 0) return k;
+  return null;
+}
+/** What a step reads as on a following ribbon's place: "+1", "−2". */
+export const stepText = (step) => (step > 0 ? "+" : "−") + Math.abs(step);
+
 /** A pad's chord, voiced as 0.2 voices it: the bass two octaves down, the chord tones around C4. */
 export function padNotes(c) {
   return [36 + c.bass, ...bits(c.masks.chord).map((x) => x + 48 + (x < 4 ? 12 : 0))];

@@ -26,6 +26,8 @@ export interface SliderOptions {
   disabled?: boolean;
   hidden?: boolean;
   onChange?: ((v: number) => void) | null;
+  /** Called in place of setting the default, for a page whose engine keeps the defaults: it then sends the value back through update. */
+  onReset?: ((v: number) => void) | null;
   /** Typed text that couldn't be read: nothing changed, and the page may say so in the frame's foot. */
   onUnreadable?: ((text: string) => void) | null;
 }

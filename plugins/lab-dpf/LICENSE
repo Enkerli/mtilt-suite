@@ -1,0 +1,10 @@
+SPDX-License-Identifier: CC0-1.0
+
+To the extent possible under law, all rights in the Lab (the MTILT Suite's sound maker: its plugin, app, iPad
+app and browser page, their code, icon, page and documentation) are waived under the Creative Commons CC0 1.0
+Universal Public Domain Dedication. Anyone may copy, change, share and use it, for any purpose, without asking.
+
+https://creativecommons.org/publicdomain/zero/1.0/legalcode
+
+No warranty is provided. What the Lab is built with keeps its own terms: DPF (ISC licence) and clap-wrapper (MIT).
+It plays Menagerie's engines (plugins/menagerie-dpf, packages/menagerie), which are the suite's own and CC0 too.

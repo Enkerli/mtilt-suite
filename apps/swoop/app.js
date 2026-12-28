@@ -6,15 +6,23 @@ import { startPage } from "./page.mjs";
 
 let ac = null, loaded = null;
 const gains = {};
+
+// Browsers let sound start only from a gesture, and for a finger that is the lift, not the touch: a resume() asked
+// for on the way down can wait forever. So nothing here waits for resume(), and every gesture asks again until the
+// sound runs (which also brings it back after a phone call or a locked screen suspends it).
+const wake = () => { if (ac && ac.state !== "running") ac.resume().catch(() => { /* the next gesture asks again */ }); };
+for (const type of ["pointerdown", "pointerup", "touchend", "keydown", "click"]) window.addEventListener(type, wake, { capture: true, passive: true });
+
 async function context() {
-  if (!ac) {
-    ac = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: "interactive" });
+  if (!ac) ac = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: "interactive" });
+  wake();
+  if (!loaded) {
     const code = window.__SWOOP_WORKLET__;
     const url = code ? URL.createObjectURL(new Blob([code], { type: "text/javascript" })) : new URL("../menagerie/worklet.js", import.meta.url);
     loaded = ac.audioWorklet.addModule(url);
+    loaded.catch(() => { loaded = null; });   // so the next touch tries again
   }
   await loaded;
-  if (ac.state !== "running") await ac.resume();
   return ac;
 }
 
