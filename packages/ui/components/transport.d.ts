@@ -19,6 +19,8 @@ export interface TransportOptions {
   beatsPerBar?: number;
   /** Why nothing can play, in words; null when it can. */
   unavailable?: string | null;
+  /** The plain button's words in the page's language. */
+  words?: { play?: string; pause?: string; ready?: string; playing?: string; paused?: string } | null;
   onDirection?: ((dir: Direction) => void) | null;
   onToggle?: (() => void) | null;
   onLoop?: ((loop: LoopLength) => void) | null;
