@@ -1,0 +1,4636 @@
+{
+ "commit": "50d986f8",
+ "date": "2026-12-28T20:46:22.710Z",
+ "opts": {},
+ "seconds": 30,
+ "sets": {
+  "vocadito": [
+   {
+    "id": "vocadito_1",
+    "seconds": 33.2,
+    "trace": {
+     "refVoiced": 3642,
+     "refSilent": 2080,
+     "hit": 3596,
+     "falseAlarm": 216,
+     "in50": 3582,
+     "in10": 3279,
+     "in5": 2773,
+     "chroma50": 3582,
+     "octave": 0,
+     "correct": 5446,
+     "frames": 5722
+    },
+    "traceMs": 7124,
+    "yin": {
+     "refVoiced": 3642,
+     "refSilent": 2080,
+     "hit": 3465,
+     "falseAlarm": 65,
+     "in50": 3377,
+     "in10": 2439,
+     "in5": 1562,
+     "chroma50": 3382,
+     "octave": 5,
+     "correct": 5392,
+     "frames": 5722
+    }
+   },
+   {
+    "id": "vocadito_2",
+    "seconds": 35.2,
+    "trace": {
+     "refVoiced": 4570,
+     "refSilent": 1496,
+     "hit": 4554,
+     "falseAlarm": 145,
+     "in50": 4421,
+     "in10": 3893,
+     "in5": 3308,
+     "chroma50": 4530,
+     "octave": 109,
+     "correct": 5772,
+     "frames": 6066
+    },
+    "traceMs": 7036,
+    "yin": {
+     "refVoiced": 4570,
+     "refSilent": 1496,
+     "hit": 4440,
+     "falseAlarm": 36,
+     "in50": 3899,
+     "in10": 3024,
+     "in5": 2289,
+     "chroma50": 4345,
+     "octave": 446,
+     "correct": 5359,
+     "frames": 6066
+    }
+   },
+   {
+    "id": "vocadito_3",
+    "seconds": 21.7,
+    "trace": {
+     "refVoiced": 2206,
+     "refSilent": 1539,
+     "hit": 2151,
+     "falseAlarm": 152,
+     "in50": 2140,
+     "in10": 1929,
+     "in5": 1615,
+     "chroma50": 2140,
+     "octave": 0,
+     "correct": 3527,
+     "frames": 3745
+    },
+    "traceMs": 4776,
+    "yin": {
+     "refVoiced": 2206,
+     "refSilent": 1539,
+     "hit": 2062,
+     "falseAlarm": 61,
+     "in50": 2011,
+     "in10": 1402,
+     "in5": 929,
+     "chroma50": 2011,
+     "octave": 0,
+     "correct": 3489,
+     "frames": 3745
+    }
+   },
+   {
+    "id": "vocadito_4",
+    "seconds": 18.5,
+    "trace": {
+     "refVoiced": 2463,
+     "refSilent": 717,
+     "hit": 2437,
+     "falseAlarm": 205,
+     "in50": 2411,
+     "in10": 1939,
+     "in5": 1515,
+     "chroma50": 2411,
+     "octave": 0,
+     "correct": 2923,
+     "frames": 3180
+    },
+    "traceMs": 4086,
+    "yin": {
+     "refVoiced": 2463,
+     "refSilent": 717,
+     "hit": 2160,
+     "falseAlarm": 14,
+     "in50": 2070,
+     "in10": 1266,
+     "in5": 737,
+     "chroma50": 2072,
+     "octave": 2,
+     "correct": 2773,
+     "frames": 3180
+    }
+   },
+   {
+    "id": "vocadito_5",
+    "seconds": 23.2,
+    "trace": {
+     "refVoiced": 2895,
+     "refSilent": 1108,
+     "hit": 2874,
+     "falseAlarm": 450,
+     "in50": 2838,
+     "in10": 2421,
+     "in5": 1902,
+     "chroma50": 2838,
+     "octave": 0,
+     "correct": 3496,
+     "frames": 4003
+    },
+    "traceMs": 4742,
+    "yin": {
+     "refVoiced": 2895,
+     "refSilent": 1108,
+     "hit": 2723,
+     "falseAlarm": 206,
+     "in50": 2639,
+     "in10": 1491,
+     "in5": 904,
+     "chroma50": 2644,
+     "octave": 5,
+     "correct": 3541,
+     "frames": 4003
+    }
+   },
+   {
+    "id": "vocadito_6",
+    "seconds": 23.8,
+    "trace": {
+     "refVoiced": 2813,
+     "refSilent": 1293,
+     "hit": 2793,
+     "falseAlarm": 125,
+     "in50": 2766,
+     "in10": 2307,
+     "in5": 1813,
+     "chroma50": 2766,
+     "octave": 0,
+     "correct": 3934,
+     "frames": 4106
+    },
+    "traceMs": 4774,
+    "yin": {
+     "refVoiced": 2813,
+     "refSilent": 1293,
+     "hit": 2705,
+     "falseAlarm": 75,
+     "in50": 2475,
+     "in10": 1414,
+     "in5": 879,
+     "chroma50": 2483,
+     "octave": 8,
+     "correct": 3693,
+     "frames": 4106
+    }
+   },
+   {
+    "id": "vocadito_7",
+    "seconds": 19.5,
+    "trace": {
+     "refVoiced": 1996,
+     "refSilent": 1358,
+     "hit": 1962,
+     "falseAlarm": 352,
+     "in50": 1949,
+     "in10": 1804,
+     "in5": 1599,
+     "chroma50": 1949,
+     "octave": 0,
+     "correct": 2955,
+     "frames": 3354
+    },
+    "traceMs": 3955,
+    "yin": {
+     "refVoiced": 1996,
+     "refSilent": 1358,
+     "hit": 1884,
+     "falseAlarm": 325,
+     "in50": 1849,
+     "in10": 1078,
+     "in5": 574,
+     "chroma50": 1849,
+     "octave": 0,
+     "correct": 2882,
+     "frames": 3354
+    }
+   },
+   {
+    "id": "vocadito_8",
+    "seconds": 17,
+    "trace": {
+     "refVoiced": 1545,
+     "refSilent": 1391,
+     "hit": 1505,
+     "falseAlarm": 100,
+     "in50": 1504,
+     "in10": 1347,
+     "in5": 1142,
+     "chroma50": 1504,
+     "octave": 0,
+     "correct": 2795,
+     "frames": 2936
+    },
+    "traceMs": 3974,
+    "yin": {
+     "refVoiced": 1545,
+     "refSilent": 1391,
+     "hit": 1432,
+     "falseAlarm": 22,
+     "in50": 1413,
+     "in10": 1055,
+     "in5": 717,
+     "chroma50": 1413,
+     "octave": 0,
+     "correct": 2782,
+     "frames": 2936
+    }
+   },
+   {
+    "id": "vocadito_9",
+    "seconds": 20.4,
+    "trace": {
+     "refVoiced": 2071,
+     "refSilent": 1439,
+     "hit": 2035,
+     "falseAlarm": 278,
+     "in50": 1982,
+     "in10": 1650,
+     "in5": 1378,
+     "chroma50": 1982,
+     "octave": 0,
+     "correct": 3143,
+     "frames": 3510
+    },
+    "traceMs": 4254,
+    "yin": {
+     "refVoiced": 2071,
+     "refSilent": 1439,
+     "hit": 1946,
+     "falseAlarm": 244,
+     "in50": 1839,
+     "in10": 1044,
+     "in5": 582,
+     "chroma50": 1840,
+     "octave": 1,
+     "correct": 3034,
+     "frames": 3510
+    }
+   },
+   {
+    "id": "vocadito_10",
+    "seconds": 9.1,
+    "trace": {
+     "refVoiced": 1180,
+     "refSilent": 388,
+     "hit": 1164,
+     "falseAlarm": 198,
+     "in50": 1150,
+     "in10": 863,
+     "in5": 590,
+     "chroma50": 1150,
+     "octave": 0,
+     "correct": 1340,
+     "frames": 1568
+    },
+    "traceMs": 2189,
+    "yin": {
+     "refVoiced": 1180,
+     "refSilent": 388,
+     "hit": 1028,
+     "falseAlarm": 110,
+     "in50": 986,
+     "in10": 463,
+     "in5": 252,
+     "chroma50": 986,
+     "octave": 0,
+     "correct": 1264,
+     "frames": 1568
+    }
+   },
+   {
+    "id": "vocadito_11",
+    "seconds": 13,
+    "trace": {
+     "refVoiced": 1707,
+     "refSilent": 530,
+     "hit": 1698,
+     "falseAlarm": 133,
+     "in50": 1686,
+     "in10": 1492,
+     "in5": 1262,
+     "chroma50": 1686,
+     "octave": 0,
+     "correct": 2083,
+     "frames": 2237
+    },
+    "traceMs": 2762,
+    "yin": {
+     "refVoiced": 1707,
+     "refSilent": 530,
+     "hit": 1613,
+     "falseAlarm": 89,
+     "in50": 1543,
+     "in10": 994,
+     "in5": 614,
+     "chroma50": 1543,
+     "octave": 0,
+     "correct": 1984,
+     "frames": 2237
+    }
+   },
+   {
+    "id": "vocadito_12",
+    "seconds": 15.2,
+    "trace": {
+     "refVoiced": 1941,
+     "refSilent": 670,
+     "hit": 1933,
+     "falseAlarm": 202,
+     "in50": 1928,
+     "in10": 1846,
+     "in5": 1700,
+     "chroma50": 1928,
+     "octave": 0,
+     "correct": 2396,
+     "frames": 2611
+    },
+    "traceMs": 4165,
+    "yin": {
+     "refVoiced": 1941,
+     "refSilent": 670,
+     "hit": 1910,
+     "falseAlarm": 129,
+     "in50": 1895,
+     "in10": 1491,
+     "in5": 1046,
+     "chroma50": 1898,
+     "octave": 3,
+     "correct": 2436,
+     "frames": 2611
+    }
+   },
+   {
+    "id": "vocadito_13",
+    "seconds": 22.4,
+    "trace": {
+     "refVoiced": 2527,
+     "refSilent": 1325,
+     "hit": 2507,
+     "falseAlarm": 256,
+     "in50": 2498,
+     "in10": 1906,
+     "in5": 1296,
+     "chroma50": 2498,
+     "octave": 0,
+     "correct": 3567,
+     "frames": 3852
+    },
+    "traceMs": 6622,
+    "yin": {
+     "refVoiced": 2527,
+     "refSilent": 1325,
+     "hit": 2270,
+     "falseAlarm": 100,
+     "in50": 2178,
+     "in10": 961,
+     "in5": 523,
+     "chroma50": 2178,
+     "octave": 0,
+     "correct": 3403,
+     "frames": 3852
+    }
+   },
+   {
+    "id": "vocadito_14",
+    "seconds": 12.2,
+    "trace": {
+     "refVoiced": 1428,
+     "refSilent": 674,
+     "hit": 1409,
+     "falseAlarm": 257,
+     "in50": 1394,
+     "in10": 1184,
+     "in5": 923,
+     "chroma50": 1394,
+     "octave": 0,
+     "correct": 1811,
+     "frames": 2102
+    },
+    "traceMs": 2981,
+    "yin": {
+     "refVoiced": 1428,
+     "refSilent": 674,
+     "hit": 1357,
+     "falseAlarm": 150,
+     "in50": 1305,
+     "in10": 667,
+     "in5": 391,
+     "chroma50": 1307,
+     "octave": 2,
+     "correct": 1829,
+     "frames": 2102
+    }
+   },
+   {
+    "id": "vocadito_15",
+    "seconds": 20.3,
+    "trace": {
+     "refVoiced": 2314,
+     "refSilent": 1180,
+     "hit": 2278,
+     "falseAlarm": 357,
+     "in50": 2260,
+     "in10": 1959,
+     "in5": 1593,
+     "chroma50": 2260,
+     "octave": 0,
+     "correct": 3083,
+     "frames": 3494
+    },
+    "traceMs": 4839,
+    "yin": {
+     "refVoiced": 2314,
+     "refSilent": 1180,
+     "hit": 2210,
+     "falseAlarm": 261,
+     "in50": 2068,
+     "in10": 1269,
+     "in5": 747,
+     "chroma50": 2118,
+     "octave": 50,
+     "correct": 2987,
+     "frames": 3494
+    }
+   },
+   {
+    "id": "vocadito_16",
+    "seconds": 17.3,
+    "trace": {
+     "refVoiced": 1877,
+     "refSilent": 1100,
+     "hit": 1854,
+     "falseAlarm": 295,
+     "in50": 1831,
+     "in10": 1670,
+     "in5": 1497,
+     "chroma50": 1831,
+     "octave": 0,
+     "correct": 2636,
+     "frames": 2977
+    },
+    "traceMs": 4313,
+    "yin": {
+     "refVoiced": 1877,
+     "refSilent": 1100,
+     "hit": 1796,
+     "falseAlarm": 236,
+     "in50": 1732,
+     "in10": 1083,
+     "in5": 622,
+     "chroma50": 1732,
+     "octave": 0,
+     "correct": 2596,
+     "frames": 2977
+    }
+   },
+   {
+    "id": "vocadito_17",
+    "seconds": 23.6,
+    "trace": {
+     "refVoiced": 3303,
+     "refSilent": 757,
+     "hit": 3296,
+     "falseAlarm": 54,
+     "in50": 3282,
+     "in10": 2923,
+     "in5": 2443,
+     "chroma50": 3282,
+     "octave": 0,
+     "correct": 3985,
+     "frames": 4060
+    },
+    "traceMs": 12437,
+    "yin": {
+     "refVoiced": 3303,
+     "refSilent": 757,
+     "hit": 3225,
+     "falseAlarm": 33,
+     "in50": 3027,
+     "in10": 1963,
+     "in5": 1284,
+     "chroma50": 3070,
+     "octave": 43,
+     "correct": 3751,
+     "frames": 4060
+    }
+   },
+   {
+    "id": "vocadito_18",
+    "seconds": 29.1,
+    "trace": {
+     "refVoiced": 2241,
+     "refSilent": 2779,
+     "hit": 2221,
+     "falseAlarm": 168,
+     "in50": 2205,
+     "in10": 1924,
+     "in5": 1597,
+     "chroma50": 2205,
+     "octave": 0,
+     "correct": 4816,
+     "frames": 5020
+    },
+    "traceMs": 14410,
+    "yin": {
+     "refVoiced": 2241,
+     "refSilent": 2779,
+     "hit": 2145,
+     "falseAlarm": 105,
+     "in50": 2034,
+     "in10": 1186,
+     "in5": 785,
+     "chroma50": 2034,
+     "octave": 0,
+     "correct": 4708,
+     "frames": 5020
+    }
+   },
+   {
+    "id": "vocadito_19",
+    "seconds": 30.5,
+    "trace": {
+     "refVoiced": 3352,
+     "refSilent": 1901,
+     "hit": 3312,
+     "falseAlarm": 519,
+     "in50": 3301,
+     "in10": 2762,
+     "in5": 2120,
+     "chroma50": 3301,
+     "octave": 0,
+     "correct": 4683,
+     "frames": 5253
+    },
+    "traceMs": 8305,
+    "yin": {
+     "refVoiced": 3352,
+     "refSilent": 1901,
+     "hit": 3084,
+     "falseAlarm": 221,
+     "in50": 2952,
+     "in10": 1421,
+     "in5": 745,
+     "chroma50": 2966,
+     "octave": 14,
+     "correct": 4632,
+     "frames": 5253
+    }
+   },
+   {
+    "id": "vocadito_20",
+    "seconds": 8.7,
+    "trace": {
+     "refVoiced": 938,
+     "refSilent": 564,
+     "hit": 914,
+     "falseAlarm": 107,
+     "in50": 888,
+     "in10": 729,
+     "in5": 507,
+     "chroma50": 896,
+     "octave": 8,
+     "correct": 1345,
+     "frames": 1502
+    },
+    "traceMs": 2349,
+    "yin": {
+     "refVoiced": 938,
+     "refSilent": 564,
+     "hit": 882,
+     "falseAlarm": 51,
+     "in50": 810,
+     "in10": 376,
+     "in5": 196,
+     "chroma50": 814,
+     "octave": 4,
+     "correct": 1323,
+     "frames": 1502
+    }
+   },
+   {
+    "id": "vocadito_21",
+    "seconds": 22,
+    "trace": {
+     "refVoiced": 2972,
+     "refSilent": 818,
+     "hit": 2944,
+     "falseAlarm": 392,
+     "in50": 2934,
+     "in10": 2340,
+     "in5": 1654,
+     "chroma50": 2934,
+     "octave": 0,
+     "correct": 3360,
+     "frames": 3790
+    },
+    "traceMs": 6083,
+    "yin": {
+     "refVoiced": 2972,
+     "refSilent": 818,
+     "hit": 2620,
+     "falseAlarm": 175,
+     "in50": 2210,
+     "in10": 1160,
+     "in5": 628,
+     "chroma50": 2289,
+     "octave": 79,
+     "correct": 2853,
+     "frames": 3790
+    }
+   },
+   {
+    "id": "vocadito_22",
+    "seconds": 18.3,
+    "trace": {
+     "refVoiced": 1800,
+     "refSilent": 1359,
+     "hit": 1733,
+     "falseAlarm": 180,
+     "in50": 1704,
+     "in10": 1505,
+     "in5": 1223,
+     "chroma50": 1704,
+     "octave": 0,
+     "correct": 2883,
+     "frames": 3159
+    },
+    "traceMs": 4652,
+    "yin": {
+     "refVoiced": 1800,
+     "refSilent": 1359,
+     "hit": 1652,
+     "falseAlarm": 81,
+     "in50": 1617,
+     "in10": 1021,
+     "in5": 660,
+     "chroma50": 1617,
+     "octave": 0,
+     "correct": 2895,
+     "frames": 3159
+    }
+   },
+   {
+    "id": "vocadito_23",
+    "seconds": 18,
+    "trace": {
+     "refVoiced": 1966,
+     "refSilent": 1142,
+     "hit": 1936,
+     "falseAlarm": 246,
+     "in50": 1929,
+     "in10": 1418,
+     "in5": 991,
+     "chroma50": 1929,
+     "octave": 0,
+     "correct": 2825,
+     "frames": 3108
+    },
+    "traceMs": 4808,
+    "yin": {
+     "refVoiced": 1966,
+     "refSilent": 1142,
+     "hit": 1694,
+     "falseAlarm": 48,
+     "in50": 1577,
+     "in10": 851,
+     "in5": 498,
+     "chroma50": 1624,
+     "octave": 47,
+     "correct": 2671,
+     "frames": 3108
+    }
+   },
+   {
+    "id": "vocadito_24",
+    "seconds": 14.8,
+    "trace": {
+     "refVoiced": 1642,
+     "refSilent": 901,
+     "hit": 1619,
+     "falseAlarm": 455,
+     "in50": 1605,
+     "in10": 1466,
+     "in5": 1288,
+     "chroma50": 1605,
+     "octave": 0,
+     "correct": 2051,
+     "frames": 2543
+    },
+    "traceMs": 3573,
+    "yin": {
+     "refVoiced": 1642,
+     "refSilent": 901,
+     "hit": 1562,
+     "falseAlarm": 309,
+     "in50": 1459,
+     "in10": 1080,
+     "in5": 760,
+     "chroma50": 1507,
+     "octave": 48,
+     "correct": 2051,
+     "frames": 2543
+    }
+   },
+   {
+    "id": "vocadito_25",
+    "seconds": 14.7,
+    "trace": {
+     "refVoiced": 1704,
+     "refSilent": 822,
+     "hit": 1692,
+     "falseAlarm": 249,
+     "in50": 1689,
+     "in10": 1531,
+     "in5": 1229,
+     "chroma50": 1689,
+     "octave": 0,
+     "correct": 2262,
+     "frames": 2526
+    },
+    "traceMs": 3526,
+    "yin": {
+     "refVoiced": 1704,
+     "refSilent": 822,
+     "hit": 1658,
+     "falseAlarm": 172,
+     "in50": 1579,
+     "in10": 960,
+     "in5": 590,
+     "chroma50": 1591,
+     "octave": 12,
+     "correct": 2229,
+     "frames": 2526
+    }
+   },
+   {
+    "id": "vocadito_26",
+    "seconds": 12.9,
+    "trace": {
+     "refVoiced": 1465,
+     "refSilent": 750,
+     "hit": 1452,
+     "falseAlarm": 261,
+     "in50": 1425,
+     "in10": 921,
+     "in5": 630,
+     "chroma50": 1425,
+     "octave": 0,
+     "correct": 1914,
+     "frames": 2215
+    },
+    "traceMs": 3466,
+    "yin": {
+     "refVoiced": 1465,
+     "refSilent": 750,
+     "hit": 1286,
+     "falseAlarm": 155,
+     "in50": 1109,
+     "in10": 449,
+     "in5": 238,
+     "chroma50": 1109,
+     "octave": 0,
+     "correct": 1704,
+     "frames": 2215
+    }
+   },
+   {
+    "id": "vocadito_27",
+    "seconds": 14,
+    "trace": {
+     "refVoiced": 1455,
+     "refSilent": 960,
+     "hit": 1435,
+     "falseAlarm": 213,
+     "in50": 1417,
+     "in10": 1273,
+     "in5": 1045,
+     "chroma50": 1417,
+     "octave": 0,
+     "correct": 2164,
+     "frames": 2415
+    },
+    "traceMs": 3369,
+    "yin": {
+     "refVoiced": 1455,
+     "refSilent": 960,
+     "hit": 1373,
+     "falseAlarm": 81,
+     "in50": 1307,
+     "in10": 891,
+     "in5": 567,
+     "chroma50": 1307,
+     "octave": 0,
+     "correct": 2186,
+     "frames": 2415
+    }
+   },
+   {
+    "id": "vocadito_28",
+    "seconds": 12.9,
+    "trace": {
+     "refVoiced": 1514,
+     "refSilent": 708,
+     "hit": 1503,
+     "falseAlarm": 159,
+     "in50": 1490,
+     "in10": 1121,
+     "in5": 760,
+     "chroma50": 1490,
+     "octave": 0,
+     "correct": 2039,
+     "frames": 2222
+    },
+    "traceMs": 3399,
+    "yin": {
+     "refVoiced": 1514,
+     "refSilent": 708,
+     "hit": 1413,
+     "falseAlarm": 49,
+     "in50": 1351,
+     "in10": 629,
+     "in5": 339,
+     "chroma50": 1351,
+     "octave": 0,
+     "correct": 2010,
+     "frames": 2222
+    }
+   },
+   {
+    "id": "vocadito_29",
+    "seconds": 14.9,
+    "trace": {
+     "refVoiced": 1820,
+     "refSilent": 746,
+     "hit": 1789,
+     "falseAlarm": 266,
+     "in50": 1775,
+     "in10": 1637,
+     "in5": 1408,
+     "chroma50": 1782,
+     "octave": 7,
+     "correct": 2255,
+     "frames": 2566
+    },
+    "traceMs": 3791,
+    "yin": {
+     "refVoiced": 1820,
+     "refSilent": 746,
+     "hit": 1735,
+     "falseAlarm": 208,
+     "in50": 1717,
+     "in10": 1348,
+     "in5": 936,
+     "chroma50": 1721,
+     "octave": 4,
+     "correct": 2255,
+     "frames": 2566
+    }
+   },
+   {
+    "id": "vocadito_30",
+    "seconds": 13,
+    "trace": {
+     "refVoiced": 1222,
+     "refSilent": 1021,
+     "hit": 1185,
+     "falseAlarm": 341,
+     "in50": 1147,
+     "in10": 904,
+     "in5": 639,
+     "chroma50": 1162,
+     "octave": 15,
+     "correct": 1827,
+     "frames": 2243
+    },
+    "traceMs": 3201,
+    "yin": {
+     "refVoiced": 1222,
+     "refSilent": 1021,
+     "hit": 1033,
+     "falseAlarm": 195,
+     "in50": 902,
+     "in10": 418,
+     "in5": 242,
+     "chroma50": 952,
+     "octave": 50,
+     "correct": 1728,
+     "frames": 2243
+    }
+   },
+   {
+    "id": "vocadito_31",
+    "seconds": 14,
+    "trace": {
+     "refVoiced": 1404,
+     "refSilent": 1014,
+     "hit": 1370,
+     "falseAlarm": 278,
+     "in50": 1359,
+     "in10": 1127,
+     "in5": 835,
+     "chroma50": 1359,
+     "octave": 0,
+     "correct": 2095,
+     "frames": 2418
+    },
+    "traceMs": 3451,
+    "yin": {
+     "refVoiced": 1404,
+     "refSilent": 1014,
+     "hit": 1271,
+     "falseAlarm": 127,
+     "in50": 1227,
+     "in10": 731,
+     "in5": 458,
+     "chroma50": 1227,
+     "octave": 0,
+     "correct": 2114,
+     "frames": 2418
+    }
+   },
+   {
+    "id": "vocadito_32",
+    "seconds": 25,
+    "trace": {
+     "refVoiced": 2654,
+     "refSilent": 1659,
+     "hit": 2620,
+     "falseAlarm": 544,
+     "in50": 2609,
+     "in10": 2383,
+     "in5": 2017,
+     "chroma50": 2609,
+     "octave": 0,
+     "correct": 3724,
+     "frames": 4313
+    },
+    "traceMs": 6239,
+    "yin": {
+     "refVoiced": 2654,
+     "refSilent": 1659,
+     "hit": 2531,
+     "falseAlarm": 335,
+     "in50": 2505,
+     "in10": 1546,
+     "in5": 932,
+     "chroma50": 2505,
+     "octave": 0,
+     "correct": 3829,
+     "frames": 4313
+    }
+   },
+   {
+    "id": "vocadito_33",
+    "seconds": 30,
+    "trace": {
+     "refVoiced": 3373,
+     "refSilent": 1795,
+     "hit": 3339,
+     "falseAlarm": 434,
+     "in50": 3286,
+     "in10": 2670,
+     "in5": 1873,
+     "chroma50": 3286,
+     "octave": 0,
+     "correct": 4647,
+     "frames": 5168
+    },
+    "traceMs": 8010,
+    "yin": {
+     "refVoiced": 3373,
+     "refSilent": 1795,
+     "hit": 3089,
+     "falseAlarm": 229,
+     "in50": 2820,
+     "in10": 1272,
+     "in5": 697,
+     "chroma50": 2897,
+     "octave": 77,
+     "correct": 4386,
+     "frames": 5168
+    }
+   },
+   {
+    "id": "vocadito_34",
+    "seconds": 24.9,
+    "trace": {
+     "refVoiced": 3138,
+     "refSilent": 1144,
+     "hit": 3032,
+     "falseAlarm": 243,
+     "in50": 2954,
+     "in10": 2375,
+     "in5": 1718,
+     "chroma50": 3002,
+     "octave": 48,
+     "correct": 3855,
+     "frames": 4282
+    },
+    "traceMs": 6981,
+    "yin": {
+     "refVoiced": 3138,
+     "refSilent": 1144,
+     "hit": 2720,
+     "falseAlarm": 97,
+     "in50": 2315,
+     "in10": 1334,
+     "in5": 809,
+     "chroma50": 2575,
+     "octave": 260,
+     "correct": 3362,
+     "frames": 4282
+    }
+   },
+   {
+    "id": "vocadito_35",
+    "seconds": 13.8,
+    "trace": {
+     "refVoiced": 1654,
+     "refSilent": 724,
+     "hit": 1640,
+     "falseAlarm": 109,
+     "in50": 1632,
+     "in10": 1295,
+     "in5": 888,
+     "chroma50": 1632,
+     "octave": 0,
+     "correct": 2247,
+     "frames": 2378
+    },
+    "traceMs": 3628,
+    "yin": {
+     "refVoiced": 1654,
+     "refSilent": 724,
+     "hit": 1537,
+     "falseAlarm": 39,
+     "in50": 1500,
+     "in10": 769,
+     "in5": 435,
+     "chroma50": 1500,
+     "octave": 0,
+     "correct": 2185,
+     "frames": 2378
+    }
+   },
+   {
+    "id": "vocadito_36",
+    "seconds": 23.3,
+    "trace": {
+     "refVoiced": 2612,
+     "refSilent": 1398,
+     "hit": 2561,
+     "falseAlarm": 316,
+     "in50": 2552,
+     "in10": 2104,
+     "in5": 1498,
+     "chroma50": 2552,
+     "octave": 0,
+     "correct": 3634,
+     "frames": 4010
+    },
+    "traceMs": 6112,
+    "yin": {
+     "refVoiced": 2612,
+     "refSilent": 1398,
+     "hit": 2364,
+     "falseAlarm": 150,
+     "in50": 2325,
+     "in10": 1318,
+     "in5": 756,
+     "chroma50": 2325,
+     "octave": 0,
+     "correct": 3573,
+     "frames": 4010
+    }
+   },
+   {
+    "id": "vocadito_37",
+    "seconds": 38.7,
+    "trace": {
+     "refVoiced": 5106,
+     "refSilent": 1567,
+     "hit": 5093,
+     "falseAlarm": 156,
+     "in50": 5086,
+     "in10": 4953,
+     "in5": 4631,
+     "chroma50": 5086,
+     "octave": 0,
+     "correct": 6497,
+     "frames": 6673
+    },
+    "traceMs": 9238,
+    "yin": {
+     "refVoiced": 5106,
+     "refSilent": 1567,
+     "hit": 5059,
+     "falseAlarm": 89,
+     "in50": 5013,
+     "in10": 4166,
+     "in5": 2905,
+     "chroma50": 5029,
+     "octave": 16,
+     "correct": 6491,
+     "frames": 6673
+    }
+   },
+   {
+    "id": "vocadito_38",
+    "seconds": 27.8,
+    "trace": {
+     "refVoiced": 2463,
+     "refSilent": 2333,
+     "hit": 2384,
+     "falseAlarm": 351,
+     "in50": 2367,
+     "in10": 2085,
+     "in5": 1702,
+     "chroma50": 2367,
+     "octave": 0,
+     "correct": 4349,
+     "frames": 4796
+    },
+    "traceMs": 6049,
+    "yin": {
+     "refVoiced": 2463,
+     "refSilent": 2333,
+     "hit": 2265,
+     "falseAlarm": 165,
+     "in50": 2212,
+     "in10": 1187,
+     "in5": 647,
+     "chroma50": 2218,
+     "octave": 6,
+     "correct": 4380,
+     "frames": 4796
+    }
+   },
+   {
+    "id": "vocadito_39",
+    "seconds": 31.7,
+    "trace": {
+     "refVoiced": 3951,
+     "refSilent": 1507,
+     "hit": 3925,
+     "falseAlarm": 286,
+     "in50": 3915,
+     "in10": 3602,
+     "in5": 3039,
+     "chroma50": 3915,
+     "octave": 0,
+     "correct": 5136,
+     "frames": 5458
+    },
+    "traceMs": 6307,
+    "yin": {
+     "refVoiced": 3951,
+     "refSilent": 1507,
+     "hit": 3847,
+     "falseAlarm": 176,
+     "in50": 3777,
+     "in10": 2335,
+     "in5": 1338,
+     "chroma50": 3778,
+     "octave": 1,
+     "correct": 5108,
+     "frames": 5458
+    }
+   },
+   {
+    "id": "vocadito_40",
+    "seconds": 18.6,
+    "trace": {
+     "refVoiced": 2042,
+     "refSilent": 1159,
+     "hit": 2028,
+     "falseAlarm": 486,
+     "in50": 2013,
+     "in10": 1794,
+     "in5": 1492,
+     "chroma50": 2013,
+     "octave": 0,
+     "correct": 2686,
+     "frames": 3201
+    },
+    "traceMs": 3722,
+    "yin": {
+     "refVoiced": 2042,
+     "refSilent": 1159,
+     "hit": 1956,
+     "falseAlarm": 254,
+     "in50": 1876,
+     "in10": 1240,
+     "in5": 708,
+     "chroma50": 1897,
+     "octave": 21,
+     "correct": 2781,
+     "frames": 3201
+    }
+   }
+  ],
+  "csd-solo": [
+   {
+    "id": "CSD_ER_alto_1",
+    "seconds": 135.4,
+    "trace": {
+     "refVoiced": 19738,
+     "refSilent": 3582,
+     "hit": 19723,
+     "falseAlarm": 537,
+     "in50": 19531,
+     "in10": 18272,
+     "in5": 17128,
+     "chroma50": 19531,
+     "octave": 0,
+     "correct": 22576,
+     "frames": 23320
+    },
+    "traceMs": 26817,
+    "yin": {
+     "refVoiced": 19738,
+     "refSilent": 3582,
+     "hit": 19312,
+     "falseAlarm": 136,
+     "in50": 18648,
+     "in10": 15095,
+     "in5": 10653,
+     "chroma50": 18866,
+     "octave": 218,
+     "correct": 22094,
+     "frames": 23320
+    }
+   },
+   {
+    "id": "CSD_ER_alto_2",
+    "seconds": 135.4,
+    "trace": {
+     "refVoiced": 20268,
+     "refSilent": 3052,
+     "hit": 20255,
+     "falseAlarm": 311,
+     "in50": 20082,
+     "in10": 17948,
+     "in5": 15650,
+     "chroma50": 20082,
+     "octave": 0,
+     "correct": 22823,
+     "frames": 23320
+    },
+    "traceMs": 26275,
+    "yin": {
+     "refVoiced": 20268,
+     "refSilent": 3052,
+     "hit": 19915,
+     "falseAlarm": 73,
+     "in50": 19588,
+     "in10": 16815,
+     "in5": 12778,
+     "chroma50": 19602,
+     "octave": 14,
+     "correct": 22567,
+     "frames": 23320
+    }
+   },
+   {
+    "id": "CSD_ER_alto_3",
+    "seconds": 135.4,
+    "trace": {
+     "refVoiced": 19862,
+     "refSilent": 3458,
+     "hit": 19827,
+     "falseAlarm": 457,
+     "in50": 19603,
+     "in10": 18329,
+     "in5": 16869,
+     "chroma50": 19603,
+     "octave": 0,
+     "correct": 22604,
+     "frames": 23320
+    },
+    "traceMs": 33868,
+    "yin": {
+     "refVoiced": 19862,
+     "refSilent": 3458,
+     "hit": 19440,
+     "falseAlarm": 169,
+     "in50": 18376,
+     "in10": 14882,
+     "in5": 10481,
+     "chroma50": 18943,
+     "octave": 567,
+     "correct": 21665,
+     "frames": 23320
+    }
+   },
+   {
+    "id": "CSD_ER_alto_4",
+    "seconds": 135.4,
+    "trace": {
+     "refVoiced": 20044,
+     "refSilent": 3276,
+     "hit": 20024,
+     "falseAlarm": 381,
+     "in50": 19817,
+     "in10": 18759,
+     "in5": 17628,
+     "chroma50": 19817,
+     "octave": 0,
+     "correct": 22712,
+     "frames": 23320
+    },
+    "traceMs": 32334,
+    "yin": {
+     "refVoiced": 20044,
+     "refSilent": 3276,
+     "hit": 19736,
+     "falseAlarm": 116,
+     "in50": 19117,
+     "in10": 15749,
+     "in5": 11586,
+     "chroma50": 19123,
+     "octave": 6,
+     "correct": 22277,
+     "frames": 23320
+    }
+   },
+   {
+    "id": "CSD_ER_bass_1",
+    "seconds": 136.2,
+    "trace": {
+     "refVoiced": 19673,
+     "refSilent": 3788,
+     "hit": 19663,
+     "falseAlarm": 732,
+     "in50": 19575,
+     "in10": 18215,
+     "in5": 15975,
+     "chroma50": 19575,
+     "octave": 0,
+     "correct": 22631,
+     "frames": 23461
+    },
+    "traceMs": 30102,
+    "yin": {
+     "refVoiced": 19673,
+     "refSilent": 3788,
+     "hit": 18868,
+     "falseAlarm": 84,
+     "in50": 18642,
+     "in10": 15442,
+     "in5": 10851,
+     "chroma50": 18652,
+     "octave": 10,
+     "correct": 22346,
+     "frames": 23461
+    }
+   },
+   {
+    "id": "CSD_ER_bass_2",
+    "seconds": 136.2,
+    "trace": {
+     "refVoiced": 19758,
+     "refSilent": 3709,
+     "hit": 19751,
+     "falseAlarm": 617,
+     "in50": 19674,
+     "in10": 18204,
+     "in5": 15604,
+     "chroma50": 19674,
+     "octave": 0,
+     "correct": 22766,
+     "frames": 23467
+    },
+    "traceMs": 30774,
+    "yin": {
+     "refVoiced": 19758,
+     "refSilent": 3709,
+     "hit": 18805,
+     "falseAlarm": 148,
+     "in50": 18639,
+     "in10": 15078,
+     "in5": 10496,
+     "chroma50": 18676,
+     "octave": 37,
+     "correct": 22200,
+     "frames": 23467
+    }
+   },
+   {
+    "id": "CSD_ER_bass_3",
+    "seconds": 136.2,
+    "trace": {
+     "refVoiced": 19548,
+     "refSilent": 3922,
+     "hit": 19532,
+     "falseAlarm": 709,
+     "in50": 19434,
+     "in10": 17984,
+     "in5": 15431,
+     "chroma50": 19434,
+     "octave": 0,
+     "correct": 22647,
+     "frames": 23470
+    },
+    "traceMs": 29380,
+    "yin": {
+     "refVoiced": 19548,
+     "refSilent": 3922,
+     "hit": 18963,
+     "falseAlarm": 203,
+     "in50": 18609,
+     "in10": 12632,
+     "in5": 7667,
+     "chroma50": 18654,
+     "octave": 45,
+     "correct": 22328,
+     "frames": 23470
+    }
+   },
+   {
+    "id": "CSD_ER_bass_4",
+    "seconds": 136.2,
+    "trace": {
+     "refVoiced": 19392,
+     "refSilent": 4078,
+     "hit": 19376,
+     "falseAlarm": 642,
+     "in50": 19280,
+     "in10": 18150,
+     "in5": 16830,
+     "chroma50": 19280,
+     "octave": 0,
+     "correct": 22716,
+     "frames": 23470
+    },
+    "traceMs": 28959,
+    "yin": {
+     "refVoiced": 19392,
+     "refSilent": 4078,
+     "hit": 18710,
+     "falseAlarm": 90,
+     "in50": 18326,
+     "in10": 16065,
+     "in5": 13274,
+     "chroma50": 18337,
+     "octave": 11,
+     "correct": 22314,
+     "frames": 23470
+    }
+   },
+   {
+    "id": "CSD_ER_soprano_1",
+    "seconds": 135.7,
+    "trace": {
+     "refVoiced": 19588,
+     "refSilent": 3790,
+     "hit": 19561,
+     "falseAlarm": 891,
+     "in50": 19346,
+     "in10": 17985,
+     "in5": 16490,
+     "chroma50": 19346,
+     "octave": 0,
+     "correct": 22245,
+     "frames": 23378
+    },
+    "traceMs": 25652,
+    "yin": {
+     "refVoiced": 19588,
+     "refSilent": 3790,
+     "hit": 19132,
+     "falseAlarm": 296,
+     "in50": 18733,
+     "in10": 14844,
+     "in5": 10260,
+     "chroma50": 18793,
+     "octave": 60,
+     "correct": 22227,
+     "frames": 23378
+    }
+   },
+   {
+    "id": "CSD_ER_soprano_2",
+    "seconds": 135.7,
+    "trace": {
+     "refVoiced": 19411,
+     "refSilent": 3967,
+     "hit": 19371,
+     "falseAlarm": 946,
+     "in50": 19217,
+     "in10": 17733,
+     "in5": 15900,
+     "chroma50": 19217,
+     "octave": 0,
+     "correct": 22238,
+     "frames": 23378
+    },
+    "traceMs": 25858,
+    "yin": {
+     "refVoiced": 19411,
+     "refSilent": 3967,
+     "hit": 18924,
+     "falseAlarm": 532,
+     "in50": 18592,
+     "in10": 15233,
+     "in5": 11013,
+     "chroma50": 18610,
+     "octave": 18,
+     "correct": 22027,
+     "frames": 23378
+    }
+   },
+   {
+    "id": "CSD_ER_soprano_3",
+    "seconds": 135.7,
+    "trace": {
+     "refVoiced": 19186,
+     "refSilent": 4192,
+     "hit": 19167,
+     "falseAlarm": 1035,
+     "in50": 18934,
+     "in10": 17933,
+     "in5": 16965,
+     "chroma50": 18934,
+     "octave": 0,
+     "correct": 22091,
+     "frames": 23378
+    },
+    "traceMs": 25714,
+    "yin": {
+     "refVoiced": 19186,
+     "refSilent": 4192,
+     "hit": 18847,
+     "falseAlarm": 745,
+     "in50": 18456,
+     "in10": 15576,
+     "in5": 11514,
+     "chroma50": 18489,
+     "octave": 33,
+     "correct": 21903,
+     "frames": 23378
+    }
+   },
+   {
+    "id": "CSD_ER_soprano_4",
+    "seconds": 135.7,
+    "trace": {
+     "refVoiced": 20089,
+     "refSilent": 3289,
+     "hit": 20075,
+     "falseAlarm": 502,
+     "in50": 19861,
+     "in10": 18889,
+     "in5": 17731,
+     "chroma50": 19861,
+     "octave": 0,
+     "correct": 22648,
+     "frames": 23378
+    },
+    "traceMs": 25946,
+    "yin": {
+     "refVoiced": 20089,
+     "refSilent": 3289,
+     "hit": 19707,
+     "falseAlarm": 165,
+     "in50": 19371,
+     "in10": 16749,
+     "in5": 12528,
+     "chroma50": 19374,
+     "octave": 3,
+     "correct": 22495,
+     "frames": 23378
+    }
+   },
+   {
+    "id": "CSD_ER_tenor_1",
+    "seconds": 137,
+    "trace": {
+     "refVoiced": 19597,
+     "refSilent": 3997,
+     "hit": 19584,
+     "falseAlarm": 615,
+     "in50": 19437,
+     "in10": 18056,
+     "in5": 16545,
+     "chroma50": 19437,
+     "octave": 0,
+     "correct": 22819,
+     "frames": 23594
+    },
+    "traceMs": 26629,
+    "yin": {
+     "refVoiced": 19597,
+     "refSilent": 3997,
+     "hit": 18968,
+     "falseAlarm": 93,
+     "in50": 18717,
+     "in10": 14915,
+     "in5": 10721,
+     "chroma50": 18726,
+     "octave": 9,
+     "correct": 22621,
+     "frames": 23594
+    }
+   },
+   {
+    "id": "CSD_ER_tenor_2",
+    "seconds": 137,
+    "trace": {
+     "refVoiced": 19300,
+     "refSilent": 4294,
+     "hit": 19290,
+     "falseAlarm": 725,
+     "in50": 19108,
+     "in10": 18025,
+     "in5": 17027,
+     "chroma50": 19108,
+     "octave": 0,
+     "correct": 22677,
+     "frames": 23594
+    },
+    "traceMs": 26643,
+    "yin": {
+     "refVoiced": 19300,
+     "refSilent": 4294,
+     "hit": 18890,
+     "falseAlarm": 193,
+     "in50": 18430,
+     "in10": 14829,
+     "in5": 10544,
+     "chroma50": 18434,
+     "octave": 4,
+     "correct": 22531,
+     "frames": 23594
+    }
+   },
+   {
+    "id": "CSD_ER_tenor_3",
+    "seconds": 137,
+    "trace": {
+     "refVoiced": 19331,
+     "refSilent": 4263,
+     "hit": 19312,
+     "falseAlarm": 522,
+     "in50": 19183,
+     "in10": 18154,
+     "in5": 17098,
+     "chroma50": 19183,
+     "octave": 0,
+     "correct": 22924,
+     "frames": 23594
+    },
+    "traceMs": 26533,
+    "yin": {
+     "refVoiced": 19331,
+     "refSilent": 4263,
+     "hit": 18896,
+     "falseAlarm": 192,
+     "in50": 18532,
+     "in10": 15571,
+     "in5": 11260,
+     "chroma50": 18534,
+     "octave": 2,
+     "correct": 22603,
+     "frames": 23594
+    }
+   },
+   {
+    "id": "CSD_ER_tenor_4",
+    "seconds": 137,
+    "trace": {
+     "refVoiced": 19274,
+     "refSilent": 4320,
+     "hit": 19262,
+     "falseAlarm": 779,
+     "in50": 19132,
+     "in10": 18137,
+     "in5": 17143,
+     "chroma50": 19132,
+     "octave": 0,
+     "correct": 22673,
+     "frames": 23594
+    },
+    "traceMs": 27182,
+    "yin": {
+     "refVoiced": 19274,
+     "refSilent": 4320,
+     "hit": 18666,
+     "falseAlarm": 123,
+     "in50": 18406,
+     "in10": 16284,
+     "in5": 13448,
+     "chroma50": 18408,
+     "octave": 2,
+     "correct": 22603,
+     "frames": 23594
+    }
+   },
+   {
+    "id": "CSD_LI_alto_1",
+    "seconds": 194.8,
+    "trace": {
+     "refVoiced": 24773,
+     "refSilent": 8791,
+     "hit": 24755,
+     "falseAlarm": 548,
+     "in50": 24658,
+     "in10": 23569,
+     "in5": 22170,
+     "chroma50": 24658,
+     "octave": 0,
+     "correct": 32901,
+     "frames": 33564
+    },
+    "traceMs": 51796,
+    "yin": {
+     "refVoiced": 24773,
+     "refSilent": 8791,
+     "hit": 24388,
+     "falseAlarm": 123,
+     "in50": 24185,
+     "in10": 20334,
+     "in5": 14433,
+     "chroma50": 24186,
+     "octave": 1,
+     "correct": 32853,
+     "frames": 33564
+    }
+   },
+   {
+    "id": "CSD_LI_alto_2",
+    "seconds": 194.8,
+    "trace": {
+     "refVoiced": 25161,
+     "refSilent": 8403,
+     "hit": 25146,
+     "falseAlarm": 528,
+     "in50": 25021,
+     "in10": 23512,
+     "in5": 20883,
+     "chroma50": 25021,
+     "octave": 0,
+     "correct": 32896,
+     "frames": 33564
+    },
+    "traceMs": 37913,
+    "yin": {
+     "refVoiced": 25161,
+     "refSilent": 8403,
+     "hit": 24778,
+     "falseAlarm": 148,
+     "in50": 24604,
+     "in10": 22086,
+     "in5": 17489,
+     "chroma50": 24646,
+     "octave": 42,
+     "correct": 32859,
+     "frames": 33564
+    }
+   },
+   {
+    "id": "CSD_LI_alto_3",
+    "seconds": 194.8,
+    "trace": {
+     "refVoiced": 24828,
+     "refSilent": 8736,
+     "hit": 24815,
+     "falseAlarm": 663,
+     "in50": 24646,
+     "in10": 23620,
+     "in5": 21785,
+     "chroma50": 24646,
+     "octave": 0,
+     "correct": 32719,
+     "frames": 33564
+    },
+    "traceMs": 37710,
+    "yin": {
+     "refVoiced": 24828,
+     "refSilent": 8736,
+     "hit": 24467,
+     "falseAlarm": 208,
+     "in50": 24220,
+     "in10": 20293,
+     "in5": 14502,
+     "chroma50": 24230,
+     "octave": 10,
+     "correct": 32748,
+     "frames": 33564
+    }
+   },
+   {
+    "id": "CSD_LI_alto_4",
+    "seconds": 194.8,
+    "trace": {
+     "refVoiced": 24788,
+     "refSilent": 8776,
+     "hit": 24768,
+     "falseAlarm": 675,
+     "in50": 24638,
+     "in10": 23887,
+     "in5": 22881,
+     "chroma50": 24638,
+     "octave": 0,
+     "correct": 32739,
+     "frames": 33564
+    },
+    "traceMs": 39312,
+    "yin": {
+     "refVoiced": 24788,
+     "refSilent": 8776,
+     "hit": 24538,
+     "falseAlarm": 230,
+     "in50": 24086,
+     "in10": 20984,
+     "in5": 15239,
+     "chroma50": 24086,
+     "octave": 0,
+     "correct": 32632,
+     "frames": 33564
+    }
+   },
+   {
+    "id": "CSD_LI_bass_1",
+    "seconds": 190.8,
+    "trace": {
+     "refVoiced": 21477,
+     "refSilent": 11397,
+     "hit": 21463,
+     "falseAlarm": 850,
+     "in50": 21347,
+     "in10": 19606,
+     "in5": 15724,
+     "chroma50": 21400,
+     "octave": 53,
+     "correct": 31894,
+     "frames": 32874
+    },
+    "traceMs": 42935,
+    "yin": {
+     "refVoiced": 21477,
+     "refSilent": 11397,
+     "hit": 20471,
+     "falseAlarm": 70,
+     "in50": 20288,
+     "in10": 16051,
+     "in5": 10096,
+     "chroma50": 20350,
+     "octave": 62,
+     "correct": 31615,
+     "frames": 32874
+    }
+   },
+   {
+    "id": "CSD_LI_bass_2",
+    "seconds": 190.8,
+    "trace": {
+     "refVoiced": 22213,
+     "refSilent": 10661,
+     "hit": 22190,
+     "falseAlarm": 642,
+     "in50": 22140,
+     "in10": 19863,
+     "in5": 15413,
+     "chroma50": 22140,
+     "octave": 0,
+     "correct": 32159,
+     "frames": 32874
+    },
+    "traceMs": 43138,
+    "yin": {
+     "refVoiced": 22213,
+     "refSilent": 10661,
+     "hit": 20869,
+     "falseAlarm": 115,
+     "in50": 20564,
+     "in10": 16428,
+     "in5": 10987,
+     "chroma50": 20700,
+     "octave": 136,
+     "correct": 31110,
+     "frames": 32874
+    }
+   },
+   {
+    "id": "CSD_LI_bass_3",
+    "seconds": 190.8,
+    "trace": {
+     "refVoiced": 21963,
+     "refSilent": 10911,
+     "hit": 21933,
+     "falseAlarm": 764,
+     "in50": 21887,
+     "in10": 19531,
+     "in5": 14627,
+     "chroma50": 21887,
+     "octave": 0,
+     "correct": 32034,
+     "frames": 32874
+    },
+    "traceMs": 41969,
+    "yin": {
+     "refVoiced": 21963,
+     "refSilent": 10911,
+     "hit": 21307,
+     "falseAlarm": 167,
+     "in50": 20889,
+     "in10": 12093,
+     "in5": 6726,
+     "chroma50": 21049,
+     "octave": 160,
+     "correct": 31633,
+     "frames": 32874
+    }
+   },
+   {
+    "id": "CSD_LI_bass_4",
+    "seconds": 190.8,
+    "trace": {
+     "refVoiced": 21359,
+     "refSilent": 11515,
+     "hit": 21336,
+     "falseAlarm": 779,
+     "in50": 21281,
+     "in10": 20194,
+     "in5": 18408,
+     "chroma50": 21281,
+     "octave": 0,
+     "correct": 32017,
+     "frames": 32874
+    },
+    "traceMs": 40774,
+    "yin": {
+     "refVoiced": 21359,
+     "refSilent": 11515,
+     "hit": 20673,
+     "falseAlarm": 111,
+     "in50": 20514,
+     "in10": 18296,
+     "in5": 14270,
+     "chroma50": 20527,
+     "octave": 13,
+     "correct": 31918,
+     "frames": 32874
+    }
+   },
+   {
+    "id": "CSD_LI_soprano_1",
+    "seconds": 192,
+    "trace": {
+     "refVoiced": 24181,
+     "refSilent": 8889,
+     "hit": 24120,
+     "falseAlarm": 1259,
+     "in50": 23999,
+     "in10": 23002,
+     "in5": 21493,
+     "chroma50": 23999,
+     "octave": 0,
+     "correct": 31629,
+     "frames": 33070
+    },
+    "traceMs": 36424,
+    "yin": {
+     "refVoiced": 24181,
+     "refSilent": 8889,
+     "hit": 23791,
+     "falseAlarm": 754,
+     "in50": 23525,
+     "in10": 20731,
+     "in5": 15916,
+     "chroma50": 23588,
+     "octave": 63,
+     "correct": 31660,
+     "frames": 33070
+    }
+   },
+   {
+    "id": "CSD_LI_soprano_2",
+    "seconds": 192,
+    "trace": {
+     "refVoiced": 24610,
+     "refSilent": 8460,
+     "hit": 24453,
+     "falseAlarm": 807,
+     "in50": 24300,
+     "in10": 22697,
+     "in5": 20734,
+     "chroma50": 24300,
+     "octave": 0,
+     "correct": 31953,
+     "frames": 33070
+    },
+    "traceMs": 46132,
+    "yin": {
+     "refVoiced": 24610,
+     "refSilent": 8460,
+     "hit": 24055,
+     "falseAlarm": 445,
+     "in50": 23729,
+     "in10": 20317,
+     "in5": 15510,
+     "chroma50": 23765,
+     "octave": 36,
+     "correct": 31744,
+     "frames": 33070
+    }
+   },
+   {
+    "id": "CSD_LI_soprano_3",
+    "seconds": 192,
+    "trace": {
+     "refVoiced": 24474,
+     "refSilent": 8596,
+     "hit": 24352,
+     "falseAlarm": 828,
+     "in50": 24218,
+     "in10": 23273,
+     "in5": 22278,
+     "chroma50": 24218,
+     "octave": 0,
+     "correct": 31986,
+     "frames": 33070
+    },
+    "traceMs": 39491,
+    "yin": {
+     "refVoiced": 24474,
+     "refSilent": 8596,
+     "hit": 24133,
+     "falseAlarm": 559,
+     "in50": 23811,
+     "in10": 20952,
+     "in5": 15944,
+     "chroma50": 23815,
+     "octave": 4,
+     "correct": 31848,
+     "frames": 33070
+    }
+   },
+   {
+    "id": "CSD_LI_soprano_4",
+    "seconds": 192,
+    "trace": {
+     "refVoiced": 24852,
+     "refSilent": 8218,
+     "hit": 24798,
+     "falseAlarm": 585,
+     "in50": 24666,
+     "in10": 23758,
+     "in5": 22489,
+     "chroma50": 24666,
+     "octave": 0,
+     "correct": 32299,
+     "frames": 33070
+    },
+    "traceMs": 37426,
+    "yin": {
+     "refVoiced": 24852,
+     "refSilent": 8218,
+     "hit": 24584,
+     "falseAlarm": 286,
+     "in50": 24379,
+     "in10": 22005,
+     "in5": 17682,
+     "chroma50": 24379,
+     "octave": 0,
+     "correct": 32311,
+     "frames": 33070
+    }
+   },
+   {
+    "id": "CSD_LI_tenor_1",
+    "seconds": 193.6,
+    "trace": {
+     "refVoiced": 24074,
+     "refSilent": 9277,
+     "hit": 24055,
+     "falseAlarm": 1278,
+     "in50": 23971,
+     "in10": 22908,
+     "in5": 20918,
+     "chroma50": 23971,
+     "octave": 0,
+     "correct": 31970,
+     "frames": 33351
+    },
+    "traceMs": 39465,
+    "yin": {
+     "refVoiced": 24074,
+     "refSilent": 9277,
+     "hit": 23615,
+     "falseAlarm": 392,
+     "in50": 23380,
+     "in10": 18165,
+     "in5": 12183,
+     "chroma50": 23394,
+     "octave": 14,
+     "correct": 32265,
+     "frames": 33351
+    }
+   },
+   {
+    "id": "CSD_LI_tenor_2",
+    "seconds": 193.6,
+    "trace": {
+     "refVoiced": 24566,
+     "refSilent": 8785,
+     "hit": 24537,
+     "falseAlarm": 535,
+     "in50": 24405,
+     "in10": 23696,
+     "in5": 22713,
+     "chroma50": 24405,
+     "octave": 0,
+     "correct": 32655,
+     "frames": 33351
+    },
+    "traceMs": 42043,
+    "yin": {
+     "refVoiced": 24566,
+     "refSilent": 8785,
+     "hit": 24181,
+     "falseAlarm": 194,
+     "in50": 23734,
+     "in10": 19127,
+     "in5": 13078,
+     "chroma50": 23750,
+     "octave": 16,
+     "correct": 32325,
+     "frames": 33351
+    }
+   },
+   {
+    "id": "CSD_LI_tenor_3",
+    "seconds": 193.6,
+    "trace": {
+     "refVoiced": 23653,
+     "refSilent": 9698,
+     "hit": 23630,
+     "falseAlarm": 1138,
+     "in50": 23517,
+     "in10": 22625,
+     "in5": 21597,
+     "chroma50": 23517,
+     "octave": 0,
+     "correct": 32077,
+     "frames": 33351
+    },
+    "traceMs": 45369,
+    "yin": {
+     "refVoiced": 23653,
+     "refSilent": 9698,
+     "hit": 23300,
+     "falseAlarm": 552,
+     "in50": 22985,
+     "in10": 19800,
+     "in5": 14257,
+     "chroma50": 23029,
+     "octave": 44,
+     "correct": 32131,
+     "frames": 33351
+    }
+   },
+   {
+    "id": "CSD_LI_tenor_4",
+    "seconds": 193.6,
+    "trace": {
+     "refVoiced": 23811,
+     "refSilent": 9540,
+     "hit": 23791,
+     "falseAlarm": 1385,
+     "in50": 23719,
+     "in10": 22981,
+     "in5": 22091,
+     "chroma50": 23719,
+     "octave": 0,
+     "correct": 31874,
+     "frames": 33351
+    },
+    "traceMs": 45957,
+    "yin": {
+     "refVoiced": 23811,
+     "refSilent": 9540,
+     "hit": 23401,
+     "falseAlarm": 362,
+     "in50": 23167,
+     "in10": 21252,
+     "in5": 17418,
+     "chroma50": 23192,
+     "octave": 25,
+     "correct": 32345,
+     "frames": 33351
+    }
+   },
+   {
+    "id": "CSD_ND_alto_1",
+    "seconds": 105,
+    "trace": {
+     "refVoiced": 14421,
+     "refSilent": 3661,
+     "hit": 14361,
+     "falseAlarm": 729,
+     "in50": 14072,
+     "in10": 12457,
+     "in5": 10941,
+     "chroma50": 14072,
+     "octave": 0,
+     "correct": 17004,
+     "frames": 18082
+    },
+    "traceMs": 21070,
+    "yin": {
+     "refVoiced": 14421,
+     "refSilent": 3661,
+     "hit": 13581,
+     "falseAlarm": 151,
+     "in50": 12974,
+     "in10": 8560,
+     "in5": 5181,
+     "chroma50": 12979,
+     "octave": 5,
+     "correct": 16484,
+     "frames": 18082
+    }
+   },
+   {
+    "id": "CSD_ND_alto_2",
+    "seconds": 105,
+    "trace": {
+     "refVoiced": 15058,
+     "refSilent": 3033,
+     "hit": 15028,
+     "falseAlarm": 449,
+     "in50": 14808,
+     "in10": 12543,
+     "in5": 9833,
+     "chroma50": 14808,
+     "octave": 0,
+     "correct": 17392,
+     "frames": 18091
+    },
+    "traceMs": 21279,
+    "yin": {
+     "refVoiced": 15058,
+     "refSilent": 3033,
+     "hit": 14469,
+     "falseAlarm": 76,
+     "in50": 14166,
+     "in10": 11197,
+     "in5": 7643,
+     "chroma50": 14175,
+     "octave": 9,
+     "correct": 17123,
+     "frames": 18091
+    }
+   },
+   {
+    "id": "CSD_ND_alto_3",
+    "seconds": 105,
+    "trace": {
+     "refVoiced": 14643,
+     "refSilent": 3448,
+     "hit": 14593,
+     "falseAlarm": 444,
+     "in50": 14336,
+     "in10": 13110,
+     "in5": 11479,
+     "chroma50": 14336,
+     "octave": 0,
+     "correct": 17340,
+     "frames": 18091
+    },
+    "traceMs": 20687,
+    "yin": {
+     "refVoiced": 14643,
+     "refSilent": 3448,
+     "hit": 14038,
+     "falseAlarm": 117,
+     "in50": 13561,
+     "in10": 9234,
+     "in5": 5716,
+     "chroma50": 13576,
+     "octave": 15,
+     "correct": 16892,
+     "frames": 18091
+    }
+   },
+   {
+    "id": "CSD_ND_alto_4",
+    "seconds": 105,
+    "trace": {
+     "refVoiced": 14639,
+     "refSilent": 3452,
+     "hit": 14598,
+     "falseAlarm": 565,
+     "in50": 14308,
+     "in10": 13135,
+     "in5": 11760,
+     "chroma50": 14308,
+     "octave": 0,
+     "correct": 17195,
+     "frames": 18091
+    },
+    "traceMs": 20432,
+    "yin": {
+     "refVoiced": 14639,
+     "refSilent": 3452,
+     "hit": 14192,
+     "falseAlarm": 223,
+     "in50": 13438,
+     "in10": 9677,
+     "in5": 6258,
+     "chroma50": 13442,
+     "octave": 4,
+     "correct": 16667,
+     "frames": 18091
+    }
+   },
+   {
+    "id": "CSD_ND_bass_1",
+    "seconds": 104.4,
+    "trace": {
+     "refVoiced": 13953,
+     "refSilent": 4035,
+     "hit": 13705,
+     "falseAlarm": 799,
+     "in50": 13606,
+     "in10": 10466,
+     "in5": 7116,
+     "chroma50": 13606,
+     "octave": 0,
+     "correct": 16842,
+     "frames": 17988
+    },
+    "traceMs": 27379,
+    "yin": {
+     "refVoiced": 13953,
+     "refSilent": 4035,
+     "hit": 11341,
+     "falseAlarm": 49,
+     "in50": 11163,
+     "in10": 7336,
+     "in5": 4258,
+     "chroma50": 11185,
+     "octave": 22,
+     "correct": 15149,
+     "frames": 17988
+    }
+   },
+   {
+    "id": "CSD_ND_bass_2",
+    "seconds": 104.4,
+    "trace": {
+     "refVoiced": 14092,
+     "refSilent": 3896,
+     "hit": 13961,
+     "falseAlarm": 670,
+     "in50": 13857,
+     "in10": 11221,
+     "in5": 8109,
+     "chroma50": 13857,
+     "octave": 0,
+     "correct": 17083,
+     "frames": 17988
+    },
+    "traceMs": 25788,
+    "yin": {
+     "refVoiced": 14092,
+     "refSilent": 3896,
+     "hit": 11919,
+     "falseAlarm": 88,
+     "in50": 11510,
+     "in10": 7192,
+     "in5": 4170,
+     "chroma50": 11617,
+     "octave": 107,
+     "correct": 15318,
+     "frames": 17988
+    }
+   },
+   {
+    "id": "CSD_ND_bass_3",
+    "seconds": 104.4,
+    "trace": {
+     "refVoiced": 13950,
+     "refSilent": 4042,
+     "hit": 13888,
+     "falseAlarm": 819,
+     "in50": 13774,
+     "in10": 10923,
+     "in5": 7621,
+     "chroma50": 13774,
+     "octave": 0,
+     "correct": 16997,
+     "frames": 17992
+    },
+    "traceMs": 26658,
+    "yin": {
+     "refVoiced": 13950,
+     "refSilent": 4042,
+     "hit": 12270,
+     "falseAlarm": 97,
+     "in50": 11682,
+     "in10": 5648,
+     "in5": 3064,
+     "chroma50": 11817,
+     "octave": 135,
+     "correct": 15627,
+     "frames": 17992
+    }
+   },
+   {
+    "id": "CSD_ND_bass_4",
+    "seconds": 104.4,
+    "trace": {
+     "refVoiced": 13567,
+     "refSilent": 4423,
+     "hit": 13463,
+     "falseAlarm": 1068,
+     "in50": 13376,
+     "in10": 11410,
+     "in5": 9155,
+     "chroma50": 13376,
+     "octave": 0,
+     "correct": 16731,
+     "frames": 17990
+    },
+    "traceMs": 30464,
+    "yin": {
+     "refVoiced": 13567,
+     "refSilent": 4423,
+     "hit": 12146,
+     "falseAlarm": 45,
+     "in50": 11673,
+     "in10": 8904,
+     "in5": 6303,
+     "chroma50": 11751,
+     "octave": 78,
+     "correct": 16051,
+     "frames": 17990
+    }
+   },
+   {
+    "id": "CSD_ND_soprano_1",
+    "seconds": 103.9,
+    "trace": {
+     "refVoiced": 14410,
+     "refSilent": 3494,
+     "hit": 14361,
+     "falseAlarm": 749,
+     "in50": 14078,
+     "in10": 12495,
+     "in5": 10799,
+     "chroma50": 14078,
+     "octave": 0,
+     "correct": 16823,
+     "frames": 17904
+    },
+    "traceMs": 26106,
+    "yin": {
+     "refVoiced": 14410,
+     "refSilent": 3494,
+     "hit": 13849,
+     "falseAlarm": 173,
+     "in50": 13409,
+     "in10": 8505,
+     "in5": 5204,
+     "chroma50": 13417,
+     "octave": 8,
+     "correct": 16730,
+     "frames": 17904
+    }
+   },
+   {
+    "id": "CSD_ND_soprano_2",
+    "seconds": 103.9,
+    "trace": {
+     "refVoiced": 14103,
+     "refSilent": 3801,
+     "hit": 14035,
+     "falseAlarm": 763,
+     "in50": 13854,
+     "in10": 12311,
+     "in5": 10659,
+     "chroma50": 13854,
+     "octave": 0,
+     "correct": 16892,
+     "frames": 17904
+    },
+    "traceMs": 28776,
+    "yin": {
+     "refVoiced": 14103,
+     "refSilent": 3801,
+     "hit": 13620,
+     "falseAlarm": 275,
+     "in50": 13099,
+     "in10": 8511,
+     "in5": 5211,
+     "chroma50": 13110,
+     "octave": 11,
+     "correct": 16625,
+     "frames": 17904
+    }
+   },
+   {
+    "id": "CSD_ND_soprano_3",
+    "seconds": 103.9,
+    "trace": {
+     "refVoiced": 14371,
+     "refSilent": 3533,
+     "hit": 14314,
+     "falseAlarm": 556,
+     "in50": 14059,
+     "in10": 12909,
+     "in5": 11628,
+     "chroma50": 14059,
+     "octave": 0,
+     "correct": 17036,
+     "frames": 17904
+    },
+    "traceMs": 26108,
+    "yin": {
+     "refVoiced": 14371,
+     "refSilent": 3533,
+     "hit": 13971,
+     "falseAlarm": 206,
+     "in50": 13095,
+     "in10": 9547,
+     "in5": 6165,
+     "chroma50": 13417,
+     "octave": 322,
+     "correct": 16422,
+     "frames": 17904
+    }
+   },
+   {
+    "id": "CSD_ND_soprano_4",
+    "seconds": 103.9,
+    "trace": {
+     "refVoiced": 14652,
+     "refSilent": 3252,
+     "hit": 14603,
+     "falseAlarm": 533,
+     "in50": 14388,
+     "in10": 13184,
+     "in5": 11368,
+     "chroma50": 14388,
+     "octave": 0,
+     "correct": 17107,
+     "frames": 17904
+    },
+    "traceMs": 25802,
+    "yin": {
+     "refVoiced": 14652,
+     "refSilent": 3252,
+     "hit": 14230,
+     "falseAlarm": 195,
+     "in50": 13784,
+     "in10": 10288,
+     "in5": 6683,
+     "chroma50": 13784,
+     "octave": 0,
+     "correct": 16841,
+     "frames": 17904
+    }
+   },
+   {
+    "id": "CSD_ND_tenor_1",
+    "seconds": 103.8,
+    "trace": {
+     "refVoiced": 14511,
+     "refSilent": 3374,
+     "hit": 14461,
+     "falseAlarm": 764,
+     "in50": 14301,
+     "in10": 12503,
+     "in5": 10194,
+     "chroma50": 14301,
+     "octave": 0,
+     "correct": 16911,
+     "frames": 17885
+    },
+    "traceMs": 28960,
+    "yin": {
+     "refVoiced": 14511,
+     "refSilent": 3374,
+     "hit": 13288,
+     "falseAlarm": 55,
+     "in50": 13040,
+     "in10": 8907,
+     "in5": 5472,
+     "chroma50": 13047,
+     "octave": 7,
+     "correct": 16359,
+     "frames": 17885
+    }
+   },
+   {
+    "id": "CSD_ND_tenor_2",
+    "seconds": 103.9,
+    "trace": {
+     "refVoiced": 14349,
+     "refSilent": 3544,
+     "hit": 14310,
+     "falseAlarm": 662,
+     "in50": 14122,
+     "in10": 12678,
+     "in5": 11310,
+     "chroma50": 14122,
+     "octave": 0,
+     "correct": 17004,
+     "frames": 17893
+    },
+    "traceMs": 31826,
+    "yin": {
+     "refVoiced": 14349,
+     "refSilent": 3544,
+     "hit": 13845,
+     "falseAlarm": 155,
+     "in50": 13175,
+     "in10": 9943,
+     "in5": 6929,
+     "chroma50": 13180,
+     "octave": 5,
+     "correct": 16564,
+     "frames": 17893
+    }
+   },
+   {
+    "id": "CSD_ND_tenor_3",
+    "seconds": 103.8,
+    "trace": {
+     "refVoiced": 14382,
+     "refSilent": 3511,
+     "hit": 14067,
+     "falseAlarm": 810,
+     "in50": 10234,
+     "in10": 2985,
+     "in5": 1547,
+     "chroma50": 10234,
+     "octave": 0,
+     "correct": 12935,
+     "frames": 17893
+    },
+    "traceMs": 29248,
+    "yin": {
+     "refVoiced": 14382,
+     "refSilent": 3511,
+     "hit": 12954,
+     "falseAlarm": 568,
+     "in50": 9810,
+     "in10": 2924,
+     "in5": 1535,
+     "chroma50": 9818,
+     "octave": 8,
+     "correct": 12753,
+     "frames": 17893
+    }
+   },
+   {
+    "id": "CSD_ND_tenor_4",
+    "seconds": 103.9,
+    "trace": {
+     "refVoiced": 14395,
+     "refSilent": 3497,
+     "hit": 14342,
+     "falseAlarm": 843,
+     "in50": 14225,
+     "in10": 12965,
+     "in5": 11546,
+     "chroma50": 14225,
+     "octave": 0,
+     "correct": 16879,
+     "frames": 17892
+    },
+    "traceMs": 40338,
+    "yin": {
+     "refVoiced": 14395,
+     "refSilent": 3497,
+     "hit": 13688,
+     "falseAlarm": 138,
+     "in50": 13273,
+     "in10": 10551,
+     "in5": 7466,
+     "chroma50": 13291,
+     "octave": 18,
+     "correct": 16632,
+     "frames": 17892
+    }
+   }
+  ],
+  "csd-quartet": [
+   {
+    "id": "CSD_ER 1",
+    "seconds": 30,
+    "runs": {
+     "default": {
+      "ms": 25858,
+      "voices": [
+       {
+        "part": "bass",
+        "refVoiced": 4109,
+        "refSilent": 1059,
+        "hit": 4016,
+        "falseAlarm": 634,
+        "in50": 3454,
+        "in10": 1879,
+        "in5": 1372,
+        "chroma50": 3454,
+        "octave": 0,
+        "correct": 3879,
+        "frames": 5168
+       },
+       {
+        "part": "tenor",
+        "refVoiced": 4016,
+        "refSilent": 1152,
+        "hit": 3885,
+        "falseAlarm": 212,
+        "in50": 3456,
+        "in10": 2676,
+        "in5": 2148,
+        "chroma50": 3459,
+        "octave": 3,
+        "correct": 4396,
+        "frames": 5168
+       },
+       {
+        "part": "alto",
+        "refVoiced": 4068,
+        "refSilent": 1100,
+        "hit": 3323,
+        "falseAlarm": 415,
+        "in50": 1961,
+        "in10": 1481,
+        "in5": 1311,
+        "chroma50": 1961,
+        "octave": 0,
+        "correct": 2646,
+        "frames": 5168
+       },
+       {
+        "part": "soprano",
+        "refVoiced": 4068,
+        "refSilent": 1100,
+        "hit": 3515,
+        "falseAlarm": 196,
+        "in50": 2660,
+        "in10": 1970,
+        "in5": 1542,
+        "chroma50": 2660,
+        "octave": 0,
+        "correct": 3564,
+        "frames": 5168
+       }
+      ],
+      "multi": {
+       "sung": 16261,
+       "traced": 16196,
+       "found50": 12518,
+       "found10": 8935
+      }
+     },
+     "sung": {
+      "ms": 56005,
+      "voices": [
+       {
+        "part": "bass",
+        "refVoiced": 4109,
+        "refSilent": 1059,
+        "hit": 4065,
+        "falseAlarm": 696,
+        "in50": 3544,
+        "in10": 2018,
+        "in5": 1533,
+        "chroma50": 3544,
+        "octave": 0,
+        "correct": 3907,
+        "frames": 5168
+       },
+       {
+        "part": "tenor",
+        "refVoiced": 4016,
+        "refSilent": 1152,
+        "hit": 3927,
+        "falseAlarm": 670,
+        "in50": 3520,
+        "in10": 2697,
+        "in5": 2167,
+        "chroma50": 3520,
+        "octave": 0,
+        "correct": 4002,
+        "frames": 5168
+       },
+       {
+        "part": "alto",
+        "refVoiced": 4068,
+        "refSilent": 1100,
+        "hit": 3955,
+        "falseAlarm": 671,
+        "in50": 2970,
+        "in10": 2196,
+        "in5": 1894,
+        "chroma50": 2970,
+        "octave": 0,
+        "correct": 3399,
+        "frames": 5168
+       },
+       {
+        "part": "soprano",
+        "refVoiced": 4068,
+        "refSilent": 1100,
+        "hit": 3965,
+        "falseAlarm": 690,
+        "in50": 3018,
+        "in10": 2218,
+        "in5": 1724,
+        "chroma50": 3085,
+        "octave": 67,
+        "correct": 3428,
+        "frames": 5168
+       }
+      ],
+      "multi": {
+       "sung": 16261,
+       "traced": 18639,
+       "found50": 13494,
+       "found10": 9475
+      }
+     }
+    }
+   },
+   {
+    "id": "CSD_ER 2",
+    "seconds": 30,
+    "runs": {
+     "default": {
+      "ms": 31293,
+      "voices": [
+       {
+        "part": "bass",
+        "refVoiced": 4167,
+        "refSilent": 1001,
+        "hit": 3824,
+        "falseAlarm": 92,
+        "in50": 3599,
+        "in10": 1923,
+        "in5": 1220,
+        "chroma50": 3599,
+        "octave": 0,
+        "correct": 4508,
+        "frames": 5168
+       },
+       {
+        "part": "tenor",
+        "refVoiced": 3940,
+        "refSilent": 1228,
+        "hit": 3645,
+        "falseAlarm": 205,
+        "in50": 2837,
+        "in10": 2300,
+        "in5": 1989,
+        "chroma50": 2843,
+        "octave": 6,
+        "correct": 3860,
+        "frames": 5168
+       },
+       {
+        "part": "alto",
+        "refVoiced": 4193,
+        "refSilent": 975,
+        "hit": 3779,
+        "falseAlarm": 242,
+        "in50": 2932,
+        "in10": 1915,
+        "in5": 1413,
+        "chroma50": 2932,
+        "octave": 0,
+        "correct": 3665,
+        "frames": 5168
+       },
+       {
+        "part": "soprano",
+        "refVoiced": 4014,
+        "refSilent": 1154,
+        "hit": 3355,
+        "falseAlarm": 484,
+        "in50": 2416,
+        "in10": 1983,
+        "in5": 1677,
+        "chroma50": 2416,
+        "octave": 0,
+        "correct": 3086,
+        "frames": 5168
+       }
+      ],
+      "multi": {
+       "sung": 16314,
+       "traced": 15626,
+       "found50": 12765,
+       "found10": 8974
+      }
+     },
+     "sung": {
+      "ms": 60215,
+      "voices": [
+       {
+        "part": "bass",
+        "refVoiced": 4167,
+        "refSilent": 1001,
+        "hit": 3997,
+        "falseAlarm": 411,
+        "in50": 3705,
+        "in10": 1901,
+        "in5": 1175,
+        "chroma50": 3705,
+        "octave": 0,
+        "correct": 4295,
+        "frames": 5168
+       },
+       {
+        "part": "tenor",
+        "refVoiced": 3940,
+        "refSilent": 1228,
+        "hit": 3761,
+        "falseAlarm": 570,
+        "in50": 3263,
+        "in10": 2703,
+        "in5": 2325,
+        "chroma50": 3263,
+        "octave": 0,
+        "correct": 3921,
+        "frames": 5168
+       },
+       {
+        "part": "alto",
+        "refVoiced": 4193,
+        "refSilent": 975,
+        "hit": 4148,
+        "falseAlarm": 520,
+        "in50": 3453,
+        "in10": 2252,
+        "in5": 1603,
+        "chroma50": 3453,
+        "octave": 0,
+        "correct": 3908,
+        "frames": 5168
+       },
+       {
+        "part": "soprano",
+        "refVoiced": 4014,
+        "refSilent": 1154,
+        "hit": 3809,
+        "falseAlarm": 615,
+        "in50": 2583,
+        "in10": 2038,
+        "in5": 1724,
+        "chroma50": 2678,
+        "octave": 95,
+        "correct": 3122,
+        "frames": 5168
+       }
+      ],
+      "multi": {
+       "sung": 16314,
+       "traced": 17831,
+       "found50": 13477,
+       "found10": 9260
+      }
+     }
+    }
+   },
+   {
+    "id": "CSD_ER 3",
+    "seconds": 30,
+    "runs": {
+     "default": {
+      "ms": 27149,
+      "voices": [
+       {
+        "part": "bass",
+        "refVoiced": 4069,
+        "refSilent": 1099,
+        "hit": 3788,
+        "falseAlarm": 182,
+        "in50": 3443,
+        "in10": 2355,
+        "in5": 1813,
+        "chroma50": 3443,
+        "octave": 0,
+        "correct": 4360,
+        "frames": 5168
+       },
+       {
+        "part": "tenor",
+        "refVoiced": 4015,
+        "refSilent": 1153,
+        "hit": 3649,
+        "falseAlarm": 199,
+        "in50": 3199,
+        "in10": 2870,
+        "in5": 2661,
+        "chroma50": 3199,
+        "octave": 0,
+        "correct": 4153,
+        "frames": 5168
+       },
+       {
+        "part": "alto",
+        "refVoiced": 4117,
+        "refSilent": 1051,
+        "hit": 3810,
+        "falseAlarm": 160,
+        "in50": 3140,
+        "in10": 2119,
+        "in5": 1686,
+        "chroma50": 3140,
+        "octave": 0,
+        "correct": 4031,
+        "frames": 5168
+       },
+       {
+        "part": "soprano",
+        "refVoiced": 3986,
+        "refSilent": 1182,
+        "hit": 3508,
+        "falseAlarm": 213,
+        "in50": 2608,
+        "in10": 2121,
+        "in5": 1784,
+        "chroma50": 2608,
+        "octave": 0,
+        "correct": 3577,
+        "frames": 5168
+       }
+      ],
+      "multi": {
+       "sung": 16187,
+       "traced": 15509,
+       "found50": 13290,
+       "found10": 10376
+      }
+     },
+     "sung": {
+      "ms": 59046,
+      "voices": [
+       {
+        "part": "bass",
+        "refVoiced": 4069,
+        "refSilent": 1099,
+        "hit": 3848,
+        "falseAlarm": 187,
+        "in50": 3525,
+        "in10": 2367,
+        "in5": 1795,
+        "chroma50": 3525,
+        "octave": 0,
+        "correct": 4437,
+        "frames": 5168
+       },
+       {
+        "part": "tenor",
+        "refVoiced": 4015,
+        "refSilent": 1153,
+        "hit": 3798,
+        "falseAlarm": 222,
+        "in50": 3442,
+        "in10": 3079,
+        "in5": 2850,
+        "chroma50": 3442,
+        "octave": 0,
+        "correct": 4373,
+        "frames": 5168
+       },
+       {
+        "part": "alto",
+        "refVoiced": 4117,
+        "refSilent": 1051,
+        "hit": 4031,
+        "falseAlarm": 181,
+        "in50": 3336,
+        "in10": 2371,
+        "in5": 1882,
+        "chroma50": 3336,
+        "octave": 0,
+        "correct": 4206,
+        "frames": 5168
+       },
+       {
+        "part": "soprano",
+        "refVoiced": 3986,
+        "refSilent": 1182,
+        "hit": 3621,
+        "falseAlarm": 290,
+        "in50": 2777,
+        "in10": 2135,
+        "in5": 1780,
+        "chroma50": 2816,
+        "octave": 39,
+        "correct": 3669,
+        "frames": 5168
+       }
+      ],
+      "multi": {
+       "sung": 16187,
+       "traced": 16178,
+       "found50": 13510,
+       "found10": 10285
+      }
+     }
+    }
+   },
+   {
+    "id": "CSD_ER 4",
+    "seconds": 30,
+    "runs": {
+     "default": {
+      "ms": 27902,
+      "voices": [
+       {
+        "part": "bass",
+        "refVoiced": 4030,
+        "refSilent": 1138,
+        "hit": 3944,
+        "falseAlarm": 173,
+        "in50": 3348,
+        "in10": 2194,
+        "in5": 1832,
+        "chroma50": 3348,
+        "octave": 0,
+        "correct": 4313,
+        "frames": 5168
+       },
+       {
+        "part": "tenor",
+        "refVoiced": 3984,
+        "refSilent": 1184,
+        "hit": 3765,
+        "falseAlarm": 181,
+        "in50": 3230,
+        "in10": 2831,
+        "in5": 2552,
+        "chroma50": 3270,
+        "octave": 40,
+        "correct": 4233,
+        "frames": 5168
+       },
+       {
+        "part": "alto",
+        "refVoiced": 4122,
+        "refSilent": 1046,
+        "hit": 3960,
+        "falseAlarm": 141,
+        "in50": 3013,
+        "in10": 2473,
+        "in5": 2196,
+        "chroma50": 3013,
+        "octave": 0,
+        "correct": 3918,
+        "frames": 5168
+       },
+       {
+        "part": "soprano",
+        "refVoiced": 4066,
+        "refSilent": 1102,
+        "hit": 3450,
+        "falseAlarm": 287,
+        "in50": 2629,
+        "in10": 1993,
+        "in5": 1550,
+        "chroma50": 2629,
+        "octave": 0,
+        "correct": 3444,
+        "frames": 5168
+       }
+      ],
+      "multi": {
+       "sung": 16202,
+       "traced": 15901,
+       "found50": 13248,
+       "found10": 10387
+      }
+     },
+     "sung": {
+      "ms": 48847,
+      "voices": [
+       {
+        "part": "bass",
+        "refVoiced": 4030,
+        "refSilent": 1138,
+        "hit": 3965,
+        "falseAlarm": 259,
+        "in50": 3373,
+        "in10": 2279,
+        "in5": 1899,
+        "chroma50": 3373,
+        "octave": 0,
+        "correct": 4252,
+        "frames": 5168
+       },
+       {
+        "part": "tenor",
+        "refVoiced": 3984,
+        "refSilent": 1184,
+        "hit": 3853,
+        "falseAlarm": 354,
+        "in50": 3332,
+        "in10": 2944,
+        "in5": 2650,
+        "chroma50": 3332,
+        "octave": 0,
+        "correct": 4162,
+        "frames": 5168
+       },
+       {
+        "part": "alto",
+        "refVoiced": 4122,
+        "refSilent": 1046,
+        "hit": 4056,
+        "falseAlarm": 241,
+        "in50": 3222,
+        "in10": 2585,
+        "in5": 2288,
+        "chroma50": 3222,
+        "octave": 0,
+        "correct": 4027,
+        "frames": 5168
+       },
+       {
+        "part": "soprano",
+        "refVoiced": 4066,
+        "refSilent": 1102,
+        "hit": 3824,
+        "falseAlarm": 349,
+        "in50": 2553,
+        "in10": 1933,
+        "in5": 1494,
+        "chroma50": 2568,
+        "octave": 15,
+        "correct": 3306,
+        "frames": 5168
+       }
+      ],
+      "multi": {
+       "sung": 16202,
+       "traced": 16901,
+       "found50": 13502,
+       "found10": 10547
+      }
+     }
+    }
+   },
+   {
+    "id": "CSD_LI 1",
+    "seconds": 30,
+    "runs": {
+     "default": {
+      "ms": 25972,
+      "voices": [
+       {
+        "part": "bass",
+        "refVoiced": 3586,
+        "refSilent": 1582,
+        "hit": 3413,
+        "falseAlarm": 169,
+        "in50": 2926,
+        "in10": 1910,
+        "in5": 1308,
+        "chroma50": 2926,
+        "octave": 0,
+        "correct": 4339,
+        "frames": 5168
+       },
+       {
+        "part": "tenor",
+        "refVoiced": 3164,
+        "refSilent": 2004,
+        "hit": 2968,
+        "falseAlarm": 336,
+        "in50": 2392,
+        "in10": 1882,
+        "in5": 1489,
+        "chroma50": 2478,
+        "octave": 86,
+        "correct": 4060,
+        "frames": 5168
+       },
+       {
+        "part": "alto",
+        "refVoiced": 3394,
+        "refSilent": 1774,
+        "hit": 3236,
+        "falseAlarm": 282,
+        "in50": 2726,
+        "in10": 2320,
+        "in5": 1994,
+        "chroma50": 2726,
+        "octave": 0,
+        "correct": 4218,
+        "frames": 5168
+       },
+       {
+        "part": "soprano",
+        "refVoiced": 3307,
+        "refSilent": 1861,
+        "hit": 3103,
+        "falseAlarm": 542,
+        "in50": 2647,
+        "in10": 2154,
+        "in5": 1839,
+        "chroma50": 2647,
+        "octave": 0,
+        "correct": 3966,
+        "frames": 5168
+       }
+      ],
+      "multi": {
+       "sung": 13451,
+       "traced": 14049,
+       "found50": 11446,
+       "found10": 9113
+      }
+     },
+     "sung": {
+      "ms": 55179,
+      "voices": [
+       {
+        "part": "bass",
+        "refVoiced": 3586,
+        "refSilent": 1582,
+        "hit": 3375,
+        "falseAlarm": 503,
+        "in50": 2912,
+        "in10": 1985,
+        "in5": 1418,
+        "chroma50": 2985,
+        "octave": 73,
+        "correct": 3991,
+        "frames": 5168
+       },
+       {
+        "part": "tenor",
+        "refVoiced": 3164,
+        "refSilent": 2004,
+        "hit": 3113,
+        "falseAlarm": 855,
+        "in50": 2927,
+        "in10": 2241,
+        "in5": 1791,
+        "chroma50": 2927,
+        "octave": 0,
+        "correct": 4076,
+        "frames": 5168
+       },
+       {
+        "part": "alto",
+        "refVoiced": 3394,
+        "refSilent": 1774,
+        "hit": 3376,
+        "falseAlarm": 645,
+        "in50": 3099,
+        "in10": 2653,
+        "in5": 2271,
+        "chroma50": 3127,
+        "octave": 28,
+        "correct": 4228,
+        "frames": 5168
+       },
+       {
+        "part": "soprano",
+        "refVoiced": 3307,
+        "refSilent": 1861,
+        "hit": 3101,
+        "falseAlarm": 698,
+        "in50": 2564,
+        "in10": 2175,
+        "in5": 1861,
+        "chroma50": 2634,
+        "octave": 70,
+        "correct": 3727,
+        "frames": 5168
+       }
+      ],
+      "multi": {
+       "sung": 13451,
+       "traced": 15666,
+       "found50": 11755,
+       "found10": 9231
+      }
+     }
+    }
+   },
+   {
+    "id": "CSD_LI 2",
+    "seconds": 30,
+    "runs": {
+     "default": {
+      "ms": 27387,
+      "voices": [
+       {
+        "part": "bass",
+        "refVoiced": 3742,
+        "refSilent": 1426,
+        "hit": 3444,
+        "falseAlarm": 94,
+        "in50": 2961,
+        "in10": 1702,
+        "in5": 1111,
+        "chroma50": 2961,
+        "octave": 0,
+        "correct": 4293,
+        "frames": 5168
+       },
+       {
+        "part": "tenor",
+        "refVoiced": 3212,
+        "refSilent": 1956,
+        "hit": 2597,
+        "falseAlarm": 196,
+        "in50": 2264,
+        "in10": 1831,
+        "in5": 1542,
+        "chroma50": 2265,
+        "octave": 1,
+        "correct": 4024,
+        "frames": 5168
+       },
+       {
+        "part": "alto",
+        "refVoiced": 3471,
+        "refSilent": 1697,
+        "hit": 3198,
+        "falseAlarm": 365,
+        "in50": 2889,
+        "in10": 2437,
+        "in5": 1920,
+        "chroma50": 2889,
+        "octave": 0,
+        "correct": 4221,
+        "frames": 5168
+       },
+       {
+        "part": "soprano",
+        "refVoiced": 3299,
+        "refSilent": 1869,
+        "hit": 2661,
+        "falseAlarm": 698,
+        "in50": 2369,
+        "in10": 1995,
+        "in5": 1828,
+        "chroma50": 2440,
+        "octave": 71,
+        "correct": 3540,
+        "frames": 5168
+       }
+      ],
+      "multi": {
+       "sung": 13724,
+       "traced": 13253,
+       "found50": 10760,
+       "found10": 8272
+      }
+     },
+     "sung": {
+      "ms": 69614,
+      "voices": [
+       {
+        "part": "bass",
+        "refVoiced": 3742,
+        "refSilent": 1426,
+        "hit": 3444,
+        "falseAlarm": 586,
+        "in50": 2974,
+        "in10": 1663,
+        "in5": 1073,
+        "chroma50": 3007,
+        "octave": 33,
+        "correct": 3814,
+        "frames": 5168
+       },
+       {
+        "part": "tenor",
+        "refVoiced": 3212,
+        "refSilent": 1956,
+        "hit": 3140,
+        "falseAlarm": 1051,
+        "in50": 2658,
+        "in10": 2056,
+        "in5": 1734,
+        "chroma50": 2658,
+        "octave": 0,
+        "correct": 3563,
+        "frames": 5168
+       },
+       {
+        "part": "alto",
+        "refVoiced": 3471,
+        "refSilent": 1697,
+        "hit": 3412,
+        "falseAlarm": 897,
+        "in50": 3072,
+        "in10": 2548,
+        "in5": 2006,
+        "chroma50": 3072,
+        "octave": 0,
+        "correct": 3872,
+        "frames": 5168
+       },
+       {
+        "part": "soprano",
+        "refVoiced": 3299,
+        "refSilent": 1869,
+        "hit": 3182,
+        "falseAlarm": 961,
+        "in50": 2477,
+        "in10": 2094,
+        "in5": 1910,
+        "chroma50": 2540,
+        "octave": 63,
+        "correct": 3385,
+        "frames": 5168
+       }
+      ],
+      "multi": {
+       "sung": 13724,
+       "traced": 16673,
+       "found50": 11405,
+       "found10": 8546
+      }
+     }
+    }
+   },
+   {
+    "id": "CSD_LI 3",
+    "seconds": 30,
+    "runs": {
+     "default": {
+      "ms": 23411,
+      "voices": [
+       {
+        "part": "bass",
+        "refVoiced": 3701,
+        "refSilent": 1467,
+        "hit": 3550,
+        "falseAlarm": 123,
+        "in50": 2622,
+        "in10": 1558,
+        "in5": 1118,
+        "chroma50": 2622,
+        "octave": 0,
+        "correct": 3966,
+        "frames": 5168
+       },
+       {
+        "part": "tenor",
+        "refVoiced": 3132,
+        "refSilent": 2036,
+        "hit": 2786,
+        "falseAlarm": 279,
+        "in50": 1862,
+        "in10": 1638,
+        "in5": 1458,
+        "chroma50": 1991,
+        "octave": 129,
+        "correct": 3619,
+        "frames": 5168
+       },
+       {
+        "part": "alto",
+        "refVoiced": 3427,
+        "refSilent": 1741,
+        "hit": 3350,
+        "falseAlarm": 346,
+        "in50": 2718,
+        "in10": 2250,
+        "in5": 1875,
+        "chroma50": 2718,
+        "octave": 0,
+        "correct": 4113,
+        "frames": 5168
+       },
+       {
+        "part": "soprano",
+        "refVoiced": 3279,
+        "refSilent": 1889,
+        "hit": 2918,
+        "falseAlarm": 188,
+        "in50": 2302,
+        "in10": 1767,
+        "in5": 1485,
+        "chroma50": 2336,
+        "octave": 34,
+        "correct": 4003,
+        "frames": 5168
+       }
+      ],
+      "multi": {
+       "sung": 13539,
+       "traced": 13540,
+       "found50": 10574,
+       "found10": 8233
+      }
+     },
+     "sung": {
+      "ms": 55348,
+      "voices": [
+       {
+        "part": "bass",
+        "refVoiced": 3701,
+        "refSilent": 1467,
+        "hit": 3553,
+        "falseAlarm": 142,
+        "in50": 2676,
+        "in10": 1634,
+        "in5": 1209,
+        "chroma50": 2676,
+        "octave": 0,
+        "correct": 4001,
+        "frames": 5168
+       },
+       {
+        "part": "tenor",
+        "refVoiced": 3132,
+        "refSilent": 2036,
+        "hit": 2940,
+        "falseAlarm": 529,
+        "in50": 2353,
+        "in10": 1950,
+        "in5": 1710,
+        "chroma50": 2366,
+        "octave": 13,
+        "correct": 3860,
+        "frames": 5168
+       },
+       {
+        "part": "alto",
+        "refVoiced": 3427,
+        "refSilent": 1741,
+        "hit": 3395,
+        "falseAlarm": 457,
+        "in50": 2645,
+        "in10": 2229,
+        "in5": 1837,
+        "chroma50": 2710,
+        "octave": 65,
+        "correct": 3929,
+        "frames": 5168
+       },
+       {
+        "part": "soprano",
+        "refVoiced": 3279,
+        "refSilent": 1889,
+        "hit": 3147,
+        "falseAlarm": 528,
+        "in50": 2224,
+        "in10": 1722,
+        "in5": 1447,
+        "chroma50": 2276,
+        "octave": 52,
+        "correct": 3585,
+        "frames": 5168
+       }
+      ],
+      "multi": {
+       "sung": 13539,
+       "traced": 14691,
+       "found50": 10931,
+       "found10": 8380
+      }
+     }
+    }
+   },
+   {
+    "id": "CSD_LI 4",
+    "seconds": 30,
+    "runs": {
+     "default": {
+      "ms": 24278,
+      "voices": [
+       {
+        "part": "bass",
+        "refVoiced": 3633,
+        "refSilent": 1535,
+        "hit": 3370,
+        "falseAlarm": 39,
+        "in50": 2800,
+        "in10": 1890,
+        "in5": 1600,
+        "chroma50": 2800,
+        "octave": 0,
+        "correct": 4296,
+        "frames": 5168
+       },
+       {
+        "part": "tenor",
+        "refVoiced": 3131,
+        "refSilent": 2037,
+        "hit": 2930,
+        "falseAlarm": 263,
+        "in50": 2319,
+        "in10": 1740,
+        "in5": 1509,
+        "chroma50": 2449,
+        "octave": 130,
+        "correct": 4093,
+        "frames": 5168
+       },
+       {
+        "part": "alto",
+        "refVoiced": 3443,
+        "refSilent": 1725,
+        "hit": 3240,
+        "falseAlarm": 425,
+        "in50": 2870,
+        "in10": 2382,
+        "in5": 2151,
+        "chroma50": 2870,
+        "octave": 0,
+        "correct": 4170,
+        "frames": 5168
+       },
+       {
+        "part": "soprano",
+        "refVoiced": 3461,
+        "refSilent": 1707,
+        "hit": 3146,
+        "falseAlarm": 458,
+        "in50": 2791,
+        "in10": 2373,
+        "in5": 2149,
+        "chroma50": 2816,
+        "octave": 25,
+        "correct": 4040,
+        "frames": 5168
+       }
+      ],
+      "multi": {
+       "sung": 13668,
+       "traced": 13871,
+       "found50": 11356,
+       "found10": 9067
+      }
+     },
+     "sung": {
+      "ms": 57752,
+      "voices": [
+       {
+        "part": "bass",
+        "refVoiced": 3633,
+        "refSilent": 1535,
+        "hit": 3571,
+        "falseAlarm": 387,
+        "in50": 3020,
+        "in10": 2271,
+        "in5": 1995,
+        "chroma50": 3020,
+        "octave": 0,
+        "correct": 4168,
+        "frames": 5168
+       },
+       {
+        "part": "tenor",
+        "refVoiced": 3131,
+        "refSilent": 2037,
+        "hit": 3109,
+        "falseAlarm": 736,
+        "in50": 2806,
+        "in10": 2103,
+        "in5": 1830,
+        "chroma50": 2806,
+        "octave": 0,
+        "correct": 4107,
+        "frames": 5168
+       },
+       {
+        "part": "alto",
+        "refVoiced": 3443,
+        "refSilent": 1725,
+        "hit": 3392,
+        "falseAlarm": 635,
+        "in50": 2987,
+        "in10": 2570,
+        "in5": 2365,
+        "chroma50": 2987,
+        "octave": 0,
+        "correct": 4077,
+        "frames": 5168
+       },
+       {
+        "part": "soprano",
+        "refVoiced": 3461,
+        "refSilent": 1707,
+        "hit": 3226,
+        "falseAlarm": 588,
+        "in50": 2528,
+        "in10": 2295,
+        "in5": 2099,
+        "chroma50": 2578,
+        "octave": 50,
+        "correct": 3647,
+        "frames": 5168
+       }
+      ],
+      "multi": {
+       "sung": 13668,
+       "traced": 15644,
+       "found50": 11629,
+       "found10": 9460
+      }
+     }
+    }
+   },
+   {
+    "id": "CSD_ND 1",
+    "seconds": 30,
+    "runs": {
+     "default": {
+      "ms": 25129,
+      "voices": [
+       {
+        "part": "bass",
+        "refVoiced": 3674,
+        "refSilent": 1494,
+        "hit": 3401,
+        "falseAlarm": 427,
+        "in50": 2208,
+        "in10": 1132,
+        "in5": 702,
+        "chroma50": 2255,
+        "octave": 47,
+        "correct": 3275,
+        "frames": 5168
+       },
+       {
+        "part": "tenor",
+        "refVoiced": 3885,
+        "refSilent": 1283,
+        "hit": 3390,
+        "falseAlarm": 301,
+        "in50": 2360,
+        "in10": 1597,
+        "in5": 1159,
+        "chroma50": 2421,
+        "octave": 61,
+        "correct": 3342,
+        "frames": 5168
+       },
+       {
+        "part": "alto",
+        "refVoiced": 3855,
+        "refSilent": 1313,
+        "hit": 3268,
+        "falseAlarm": 889,
+        "in50": 2069,
+        "in10": 1482,
+        "in5": 1138,
+        "chroma50": 2131,
+        "octave": 62,
+        "correct": 2493,
+        "frames": 5168
+       },
+       {
+        "part": "soprano",
+        "refVoiced": 3859,
+        "refSilent": 1309,
+        "hit": 3170,
+        "falseAlarm": 585,
+        "in50": 2076,
+        "in10": 1385,
+        "in5": 1026,
+        "chroma50": 2076,
+        "octave": 0,
+        "correct": 2800,
+        "frames": 5168
+       }
+      ],
+      "multi": {
+       "sung": 15273,
+       "traced": 15431,
+       "found50": 10888,
+       "found10": 7061
+      }
+     },
+     "sung": {
+      "ms": 57493,
+      "voices": [
+       {
+        "part": "bass",
+        "refVoiced": 3674,
+        "refSilent": 1494,
+        "hit": 3491,
+        "falseAlarm": 967,
+        "in50": 2153,
+        "in10": 1127,
+        "in5": 670,
+        "chroma50": 2244,
+        "octave": 91,
+        "correct": 2680,
+        "frames": 5168
+       },
+       {
+        "part": "tenor",
+        "refVoiced": 3885,
+        "refSilent": 1283,
+        "hit": 3754,
+        "falseAlarm": 951,
+        "in50": 2539,
+        "in10": 1712,
+        "in5": 1199,
+        "chroma50": 2626,
+        "octave": 87,
+        "correct": 2871,
+        "frames": 5168
+       },
+       {
+        "part": "alto",
+        "refVoiced": 3855,
+        "refSilent": 1313,
+        "hit": 3748,
+        "falseAlarm": 995,
+        "in50": 2254,
+        "in10": 1534,
+        "in5": 1155,
+        "chroma50": 2259,
+        "octave": 5,
+        "correct": 2572,
+        "frames": 5168
+       },
+       {
+        "part": "soprano",
+        "refVoiced": 3859,
+        "refSilent": 1309,
+        "hit": 3543,
+        "falseAlarm": 888,
+        "in50": 1839,
+        "in10": 1173,
+        "in5": 851,
+        "chroma50": 1958,
+        "octave": 119,
+        "correct": 2260,
+        "frames": 5168
+       }
+      ],
+      "multi": {
+       "sung": 15273,
+       "traced": 18337,
+       "found50": 11050,
+       "found10": 7008
+      }
+     }
+    }
+   },
+   {
+    "id": "CSD_ND 2",
+    "seconds": 30,
+    "runs": {
+     "default": {
+      "ms": 23435,
+      "voices": [
+       {
+        "part": "bass",
+        "refVoiced": 3785,
+        "refSilent": 1383,
+        "hit": 3341,
+        "falseAlarm": 266,
+        "in50": 2142,
+        "in10": 1072,
+        "in5": 643,
+        "chroma50": 2216,
+        "octave": 74,
+        "correct": 3259,
+        "frames": 5168
+       },
+       {
+        "part": "tenor",
+        "refVoiced": 3844,
+        "refSilent": 1324,
+        "hit": 3431,
+        "falseAlarm": 313,
+        "in50": 2294,
+        "in10": 1509,
+        "in5": 1170,
+        "chroma50": 2418,
+        "octave": 124,
+        "correct": 3305,
+        "frames": 5168
+       },
+       {
+        "part": "alto",
+        "refVoiced": 4049,
+        "refSilent": 1119,
+        "hit": 3719,
+        "falseAlarm": 310,
+        "in50": 2609,
+        "in10": 1941,
+        "in5": 1451,
+        "chroma50": 2609,
+        "octave": 0,
+        "correct": 3418,
+        "frames": 5168
+       },
+       {
+        "part": "soprano",
+        "refVoiced": 3878,
+        "refSilent": 1290,
+        "hit": 3239,
+        "falseAlarm": 289,
+        "in50": 2166,
+        "in10": 1425,
+        "in5": 1062,
+        "chroma50": 2166,
+        "octave": 0,
+        "correct": 3167,
+        "frames": 5168
+       }
+      ],
+      "multi": {
+       "sung": 15556,
+       "traced": 14908,
+       "found50": 10739,
+       "found10": 7049
+      }
+     },
+     "sung": {
+      "ms": 55364,
+      "voices": [
+       {
+        "part": "bass",
+        "refVoiced": 3785,
+        "refSilent": 1383,
+        "hit": 3532,
+        "falseAlarm": 450,
+        "in50": 2268,
+        "in10": 1121,
+        "in5": 677,
+        "chroma50": 2401,
+        "octave": 133,
+        "correct": 3201,
+        "frames": 5168
+       },
+       {
+        "part": "tenor",
+        "refVoiced": 3844,
+        "refSilent": 1324,
+        "hit": 3679,
+        "falseAlarm": 530,
+        "in50": 2415,
+        "in10": 1573,
+        "in5": 1195,
+        "chroma50": 2415,
+        "octave": 0,
+        "correct": 3209,
+        "frames": 5168
+       },
+       {
+        "part": "alto",
+        "refVoiced": 4049,
+        "refSilent": 1119,
+        "hit": 3953,
+        "falseAlarm": 428,
+        "in50": 2489,
+        "in10": 1790,
+        "in5": 1292,
+        "chroma50": 2562,
+        "octave": 73,
+        "correct": 3180,
+        "frames": 5168
+       },
+       {
+        "part": "soprano",
+        "refVoiced": 3878,
+        "refSilent": 1290,
+        "hit": 3647,
+        "falseAlarm": 551,
+        "in50": 1946,
+        "in10": 1284,
+        "in5": 938,
+        "chroma50": 2051,
+        "octave": 105,
+        "correct": 2685,
+        "frames": 5168
+       }
+      ],
+      "multi": {
+       "sung": 15556,
+       "traced": 16770,
+       "found50": 10925,
+       "found10": 7075
+      }
+     }
+    }
+   },
+   {
+    "id": "CSD_ND 3",
+    "seconds": 30,
+    "runs": {
+     "default": {
+      "ms": 21435,
+      "voices": [
+       {
+        "part": "bass",
+        "refVoiced": 3762,
+        "refSilent": 1406,
+        "hit": 3499,
+        "falseAlarm": 345,
+        "in50": 2277,
+        "in10": 1021,
+        "in5": 620,
+        "chroma50": 2294,
+        "octave": 17,
+        "correct": 3338,
+        "frames": 5168
+       },
+       {
+        "part": "tenor",
+        "refVoiced": 3844,
+        "refSilent": 1324,
+        "hit": 3419,
+        "falseAlarm": 408,
+        "in50": 1930,
+        "in10": 590,
+        "in5": 290,
+        "chroma50": 1992,
+        "octave": 62,
+        "correct": 2846,
+        "frames": 5168
+       },
+       {
+        "part": "alto",
+        "refVoiced": 3879,
+        "refSilent": 1289,
+        "hit": 3405,
+        "falseAlarm": 412,
+        "in50": 2433,
+        "in10": 1811,
+        "in5": 1420,
+        "chroma50": 2433,
+        "octave": 0,
+        "correct": 3310,
+        "frames": 5168
+       },
+       {
+        "part": "soprano",
+        "refVoiced": 3885,
+        "refSilent": 1283,
+        "hit": 2950,
+        "falseAlarm": 159,
+        "in50": 2271,
+        "in10": 1612,
+        "in5": 1261,
+        "chroma50": 2308,
+        "octave": 37,
+        "correct": 3395,
+        "frames": 5168
+       }
+      ],
+      "multi": {
+       "sung": 15370,
+       "traced": 14597,
+       "found50": 10524,
+       "found10": 5970
+      }
+     },
+     "sung": {
+      "ms": 49305,
+      "voices": [
+       {
+        "part": "bass",
+        "refVoiced": 3762,
+        "refSilent": 1406,
+        "hit": 3657,
+        "falseAlarm": 441,
+        "in50": 2398,
+        "in10": 1085,
+        "in5": 650,
+        "chroma50": 2442,
+        "octave": 44,
+        "correct": 3363,
+        "frames": 5168
+       },
+       {
+        "part": "tenor",
+        "refVoiced": 3844,
+        "refSilent": 1324,
+        "hit": 3553,
+        "falseAlarm": 534,
+        "in50": 2065,
+        "in10": 588,
+        "in5": 286,
+        "chroma50": 2123,
+        "octave": 58,
+        "correct": 2855,
+        "frames": 5168
+       },
+       {
+        "part": "alto",
+        "refVoiced": 3879,
+        "refSilent": 1289,
+        "hit": 3662,
+        "falseAlarm": 567,
+        "in50": 2604,
+        "in10": 1891,
+        "in5": 1483,
+        "chroma50": 2651,
+        "octave": 47,
+        "correct": 3326,
+        "frames": 5168
+       },
+       {
+        "part": "soprano",
+        "refVoiced": 3885,
+        "refSilent": 1283,
+        "hit": 3570,
+        "falseAlarm": 404,
+        "in50": 2425,
+        "in10": 1731,
+        "in5": 1357,
+        "chroma50": 2551,
+        "octave": 126,
+        "correct": 3304,
+        "frames": 5168
+       }
+      ],
+      "multi": {
+       "sung": 15370,
+       "traced": 16388,
+       "found50": 10789,
+       "found10": 5995
+      }
+     }
+    }
+   },
+   {
+    "id": "CSD_ND 4",
+    "seconds": 30,
+    "runs": {
+     "default": {
+      "ms": 22995,
+      "voices": [
+       {
+        "part": "bass",
+        "refVoiced": 3625,
+        "refSilent": 1543,
+        "hit": 3204,
+        "falseAlarm": 256,
+        "in50": 2295,
+        "in10": 1467,
+        "in5": 1052,
+        "chroma50": 2321,
+        "octave": 26,
+        "correct": 3582,
+        "frames": 5168
+       },
+       {
+        "part": "tenor",
+        "refVoiced": 3875,
+        "refSilent": 1293,
+        "hit": 3671,
+        "falseAlarm": 333,
+        "in50": 2992,
+        "in10": 2210,
+        "in5": 1741,
+        "chroma50": 3071,
+        "octave": 79,
+        "correct": 3952,
+        "frames": 5168
+       },
+       {
+        "part": "alto",
+        "refVoiced": 3899,
+        "refSilent": 1269,
+        "hit": 3560,
+        "falseAlarm": 385,
+        "in50": 2869,
+        "in10": 2351,
+        "in5": 1985,
+        "chroma50": 2870,
+        "octave": 1,
+        "correct": 3753,
+        "frames": 5168
+       },
+       {
+        "part": "soprano",
+        "refVoiced": 3961,
+        "refSilent": 1207,
+        "hit": 3594,
+        "falseAlarm": 447,
+        "in50": 3025,
+        "in10": 2355,
+        "in5": 1890,
+        "chroma50": 3025,
+        "octave": 0,
+        "correct": 3785,
+        "frames": 5168
+       }
+      ],
+      "multi": {
+       "sung": 15360,
+       "traced": 15450,
+       "found50": 12129,
+       "found10": 9149
+      }
+     },
+     "sung": {
+      "ms": 51843,
+      "voices": [
+       {
+        "part": "bass",
+        "refVoiced": 3625,
+        "refSilent": 1543,
+        "hit": 3383,
+        "falseAlarm": 812,
+        "in50": 2277,
+        "in10": 1486,
+        "in5": 1101,
+        "chroma50": 2409,
+        "octave": 132,
+        "correct": 3008,
+        "frames": 5168
+       },
+       {
+        "part": "tenor",
+        "refVoiced": 3875,
+        "refSilent": 1293,
+        "hit": 3616,
+        "falseAlarm": 703,
+        "in50": 2476,
+        "in10": 1778,
+        "in5": 1402,
+        "chroma50": 2557,
+        "octave": 81,
+        "correct": 3066,
+        "frames": 5168
+       },
+       {
+        "part": "alto",
+        "refVoiced": 3899,
+        "refSilent": 1269,
+        "hit": 3758,
+        "falseAlarm": 651,
+        "in50": 2503,
+        "in10": 2065,
+        "in5": 1767,
+        "chroma50": 2534,
+        "octave": 31,
+        "correct": 3121,
+        "frames": 5168
+       },
+       {
+        "part": "soprano",
+        "refVoiced": 3961,
+        "refSilent": 1207,
+        "hit": 3717,
+        "falseAlarm": 511,
+        "in50": 2726,
+        "in10": 2195,
+        "in5": 1807,
+        "chroma50": 2728,
+        "octave": 2,
+        "correct": 3422,
+        "frames": 5168
+       }
+      ],
+      "multi": {
+       "sung": 15360,
+       "traced": 17151,
+       "found50": 12345,
+       "found10": 9211
+      }
+     }
+    }
+   }
+  ]
+ },
+ "summaries": {
+  "vocadito": {
+   "trace": {
+    "recall": 0.987,
+    "falseAlarm": 0.22,
+    "rpa50": 0.978,
+    "rpa10": 0.843,
+    "rpa5": 0.679,
+    "rca50": 0.98,
+    "octave": 0.002,
+    "overall": 0.911,
+    "medianCents": 2.7,
+    "p95Cents": 20.5,
+    "voicedFrames": 92966,
+    "items": 40
+   },
+   "yin": {
+    "recall": 0.936,
+    "falseAlarm": 0.119,
+    "rpa50": 0.887,
+    "rpa10": 0.546,
+    "rpa5": 0.339,
+    "rca50": 0.9,
+    "octave": 0.013,
+    "overall": 0.885,
+    "medianCents": 7.8,
+    "p95Cents": 51.1,
+    "voicedFrames": 92966,
+    "items": 40
+   }
+  },
+  "csd-solo": {
+   "trace": {
+    "recall": 0.997,
+    "falseAlarm": 0.129,
+    "rpa50": 0.986,
+    "rpa10": 0.905,
+    "rpa5": 0.808,
+    "rca50": 0.986,
+    "octave": 0,
+    "overall": 0.96,
+    "medianCents": 1.6,
+    "p95Cents": 17.5,
+    "voicedFrames": 924338,
+    "items": 48
+   },
+   "yin": {
+    "recall": 0.965,
+    "falseAlarm": 0.04,
+    "rpa50": 0.941,
+    "rpa10": 0.748,
+    "rpa5": 0.532,
+    "rca50": 0.944,
+    "octave": 0.003,
+    "overall": 0.946,
+    "medianCents": 4.3,
+    "p95Cents": 30.4,
+    "voicedFrames": 924338,
+    "items": 48
+   }
+  },
+  "csd-quartet": {
+   "default": {
+    "all": {
+     "recall": 0.903,
+     "falseAlarm": 0.223,
+     "rpa50": 0.704,
+     "rpa10": 0.508,
+     "rpa5": 0.408,
+     "rca50": 0.71,
+     "octave": 0.006,
+     "overall": 0.724,
+     "medianCents": 6.6,
+     "p95Cents": 514.7,
+     "voicedFrames": 180905
+    },
+    "perPart": {
+     "bass": {
+      "recall": 0.933,
+      "falseAlarm": 0.174,
+      "rpa50": 0.743,
+      "rpa10": 0.438,
+      "rpa5": 0.314,
+      "rca50": 0.746,
+      "octave": 0.004,
+      "overall": 0.764,
+      "medianCents": 11.8,
+      "p95Cents": 124.1,
+      "voicedFrames": 45883
+     },
+     "tenor": {
+      "recall": 0.911,
+      "falseAlarm": 0.179,
+      "rpa50": 0.707,
+      "rpa10": 0.538,
+      "rpa5": 0.447,
+      "rca50": 0.723,
+      "octave": 0.016,
+      "overall": 0.74,
+      "medianCents": 5.3,
+      "p95Cents": 721.4,
+      "voicedFrames": 44042
+     },
+     "alto": {
+      "recall": 0.911,
+      "falseAlarm": 0.272,
+      "rpa50": 0.702,
+      "rpa10": 0.544,
+      "rpa5": 0.447,
+      "rca50": 0.703,
+      "octave": 0.001,
+      "overall": 0.709,
+      "medianCents": 5.3,
+      "p95Cents": 525.9,
+      "voicedFrames": 45917
+     },
+     "soprano": {
+      "recall": 0.857,
+      "falseAlarm": 0.268,
+      "rpa50": 0.665,
+      "rpa10": 0.513,
+      "rpa5": 0.424,
+      "rca50": 0.669,
+      "octave": 0.004,
+      "overall": 0.683,
+      "medianCents": 5.1,
+      "p95Cents": 504.5,
+      "voicedFrames": 45063
+     }
+    },
+    "multi": {
+     "recall50": 0.775196926563666,
+     "recall10": 0.5670711146734474,
+     "precision50": 0.7863859900970667
+    },
+    "items": 12
+   },
+   "sung": {
+    "all": {
+     "recall": 0.958,
+     "falseAlarm": 0.41,
+     "rpa50": 0.735,
+     "rpa10": 0.531,
+     "rpa5": 0.427,
+     "rca50": 0.745,
+     "octave": 0.01,
+     "overall": 0.696,
+     "medianCents": 6.9,
+     "p95Cents": 603.3,
+     "voicedFrames": 180905
+    },
+    "perPart": {
+     "bass": {
+      "recall": 0.956,
+      "falseAlarm": 0.362,
+      "rpa50": 0.759,
+      "rpa10": 0.456,
+      "rpa5": 0.331,
+      "rca50": 0.77,
+      "octave": 0.011,
+      "overall": 0.728,
+      "medianCents": 11.3,
+      "p95Cents": 174.8,
+      "voicedFrames": 45883
+     },
+     "tenor": {
+      "recall": 0.959,
+      "falseAlarm": 0.429,
+      "rpa50": 0.767,
+      "rpa10": 0.577,
+      "rpa5": 0.48,
+      "rca50": 0.773,
+      "octave": 0.005,
+      "overall": 0.711,
+      "medianCents": 5,
+      "p95Cents": 616.7,
+      "voicedFrames": 44042
+     },
+     "alto": {
+      "recall": 0.978,
+      "falseAlarm": 0.428,
+      "rpa50": 0.754,
+      "rpa10": 0.581,
+      "rpa5": 0.476,
+      "rca50": 0.76,
+      "octave": 0.005,
+      "overall": 0.707,
+      "medianCents": 5.4,
+      "p95Cents": 493.8,
+      "voicedFrames": 45917
+     },
+     "soprano": {
+      "recall": 0.94,
+      "falseAlarm": 0.417,
+      "rpa50": 0.658,
+      "rpa10": 0.51,
+      "rpa5": 0.421,
+      "rca50": 0.676,
+      "octave": 0.018,
+      "overall": 0.638,
+      "medianCents": 7.1,
+      "p95Cents": 907.8,
+      "voicedFrames": 45063
+     }
+    },
+    "multi": {
+     "recall50": 0.800486443160775,
+     "recall10": 0.5775020038141566,
+     "precision50": 0.7209275697096117
+    },
+    "items": 12
+   }
+  }
+ }
+}
