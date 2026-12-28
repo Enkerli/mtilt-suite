@@ -5,6 +5,15 @@ copyright (composers.py), and takes from each one a melody and a bass line,
 with the chord under every note and the piece's mode.
 
     python tools/scores/extract.py build/pdmx [out=build/scores/lines.jsonl] [limit=0] [workers=8]
+                                              [originals=1] [deaths=build/scores/deaths.json]
+                                              [subset=rated|all]
+
+subset= picks which of PDMX's unique arrangements to read: "rated" (the default, as before: only scores with a
+rating, about 13,000 unique ones) or "all" (every unique arrangement, about 102,000, rated or not).
+
+originals=1 also keeps the scores their uploaders say they composed and dedicated CC0 (PDMX's
+is_original and license columns), as source "pdmx-own", unless a composer who died after 1950 is
+named or the title is blocked. deaths= adds the composers deaths.py found on Wikidata, by full name.
 
 `build/pdmx` holds PDMX.csv and the unpacked mid/ folder (see README.md).
 Writes one line per part per score:
@@ -36,7 +45,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import midi  # noqa: E402
-from composers import keep  # noqa: E402
+from composers import keep, load_deaths  # noqa: E402
 from spec import TICKS  # noqa: E402
 
 csv.field_size_limit(1 << 30)
@@ -59,11 +68,22 @@ COLS = {
 }
 
 
+# Empty, and MuseScore's own placeholder text left in a score's title frame.
+MISSING = {"", "na", "n/a", "none", "null", "unknown", "?", "composer", "composer / arranger", "composer/arranger",
+           "arranger", "lyricist", "title", "subtitle", "words and music"}
+
+
 def col(row: dict, key: str) -> str:
     for c in COLS[key]:
-        if c in row and row[c] not in (None, ""):
+        if c in row and str(row[c] or "").strip().lower() not in MISSING:
             return row[c]
     return ""
+
+
+def is_cc0(row: dict) -> bool:
+    """CC0 on the score's page (PDMX's license is "cc-zero"; the URL ends in publicdomain/zero/1.0)."""
+    lic = f"{row.get('license', '')} {row.get('license_url', '')}".lower()
+    return "cc-zero" in lic or "cc0" in lic or "publicdomain/zero" in lic
 
 
 def truthy(x: str) -> bool:
@@ -159,8 +179,8 @@ def events(voice: list[tuple[int, int, int]], chord_at) -> list[list[int]]:
     return ev
 
 
-def process(job: tuple[str, str, str, str]) -> list[dict]:
-    path, src, composer, _title = job
+def process(job: tuple[str, str, str, str, str]) -> list[dict]:
+    path, src, composer, _title, source = job
     try:
         smf = midi.read(Path(path).read_bytes())
     except Exception:
@@ -201,22 +221,34 @@ def process(job: tuple[str, str, str, str]) -> list[dict]:
     out = []
     mel = line(parts[groups[-1][1]], top=True)
     if len(mel) >= MIN_NOTES:
-        out.append({"src": src, "composer": composer, "source": "pdmx", "part": "melody", "mode": mode, "num": num, "events": events(mel, chord_at)})
+        out.append({"src": src, "composer": composer, "source": source, "part": "melody", "mode": mode, "num": num, "events": events(mel, chord_at)})
     low_mean, low_key = groups[0]
     if low_mean < 55:
         bass = line(parts[low_key], top=False, need_two=(low_key == groups[-1][1]))
         if len(bass) >= MIN_NOTES and sum(p for _, _, p in bass) / len(bass) < 57:
-            out.append({"src": src, "composer": composer, "source": "pdmx", "part": "bass", "mode": mode, "num": num, "events": events(bass, chord_at)})
+            out.append({"src": src, "composer": composer, "source": source, "part": "bass", "mode": mode, "num": num, "events": events(bass, chord_at)})
     return out
 
 
 def main() -> None:
     args = [a for a in sys.argv[1:] if "=" not in a]
     kv = dict(a.split("=", 1) for a in sys.argv[1:] if "=" in a)
+    unknown = sorted(set(kv) - set(("out", "limit", "workers", "originals", "deaths", "subset")))
+    if unknown:
+        sys.exit(f"Unknown option(s): {', '.join(unknown)}. This copy of {Path(__file__).name} takes out, limit, workers, originals, deaths, subset. "
+                 "Is the right branch checked out?")
     root = Path(args[0] if args else "build/pdmx")
     out = Path(kv.get("out", "build/scores/lines.jsonl"))
     limit = int(kv.get("limit", 0))
     workers = int(kv.get("workers", os.cpu_count() or 4))
+    originals = kv.get("originals", "0") in ("1", "true", "yes")
+    if kv.get("subset", "rated") not in ("rated", "all"):
+        sys.exit("subset= is rated or all.")
+    if kv.get("subset") == "all":
+        COLS["dedup"] = ("subset:deduplicated", "is_best_unique_arrangement")
+    deaths = load_deaths(kv["deaths"]) if kv.get("deaths") else None
+    if kv.get("deaths"):
+        print(f"death dates from {kv['deaths']}: {len(deaths)} names")
     out.parent.mkdir(parents=True, exist_ok=True)
     table = root / "PDMX.csv"
     if not table.exists():
@@ -232,7 +264,7 @@ def main() -> None:
         print("PDMX.csv columns used:", {k: next((c for c in v if c in cols), None) for k, v in COLS.items()})
         for row in reader:
             mid = col(row, "mid")
-            if not mid or mid.upper() == "N/A":
+            if not mid:
                 why["no MIDI file"] += 1
                 continue
             # A licence conflict: the score's own file says another licence than its page.
@@ -244,7 +276,14 @@ def main() -> None:
                 why["a duplicate arrangement"] += 1
                 continue
             title, who = col(row, "title"), col(row, "who")
-            ok, reason = keep(title, who, row.get("artist_name", ""), row.get("subtitle", ""))
+            clean = lambda k: "" if str(row.get(k, "") or "").strip().lower() in MISSING else row.get(k, "")  # noqa: E731
+            ok, reason = keep(title, who, clean("artist_name"), clean("subtitle"), deaths=deaths)
+            source = "pdmx"
+            # The uploader's own piece, dedicated CC0 by its composer: kept only when asked, and never over a named
+            # composer who died after 1950 or a blocked title.
+            if (not ok and originals and reason == "no listed composer" and truthy(row.get("is_original", ""))
+                    and is_cc0(row)):
+                ok, reason, source = True, "uploader's own, CC0", "pdmx-own"
             w.writerow([mid, title, who, int(ok), reason])
             if not ok:
                 why[reason if reason in ("no listed composer", "on the blocklist") else "composer died after 1950"] += 1
@@ -255,8 +294,10 @@ def main() -> None:
                     print(f"  (first missing MIDI file: {p}; is mid.tar.gz unpacked in {root}?)")
                 why["MIDI file missing"] += 1
                 continue
-            why["kept"] += 1
-            jobs.append((str(p), mid, reason, title))
+            why["kept" if source == "pdmx" else "kept (uploader's own, CC0)"] += 1
+            if reason.endswith("(Wikidata)"):
+                why["of them, found on Wikidata"] += 1
+            jobs.append((str(p), mid, f"own: {who or 'unnamed'}" if source == "pdmx-own" else reason, title, source))
             if limit and len(jobs) >= limit:
                 break
     report.close()
