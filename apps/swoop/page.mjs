@@ -563,7 +563,7 @@ export function startPage(env = {}) {
         : "<p>Swoop sends MPE on its MIDI output: route the track's MIDI to another instrument (Vane, Menagerie, any MPE synth) to play it there. Its own sound keeps playing; turn its level down for silent control, or use Swoop MIDI, the MIDI-effect version.</p>")
       : `<p id="mstatus"></p><button type="button" id="connect">Use Web MIDI</button> <select id="ports" aria-label="MIDI output"></select>`}
       <p><label><input type="checkbox" id="padMidi" style="width:auto;min-height:0"> Send the pads too, and keep them in takes</label></p>
-      ${host ? `<p><label>Group <input id="group" type="text" maxlength="40" autocomplete="off" spellcheck="false" placeholder="none" style="width:12em"></label></p>
+      ${host ? `<p><label>Group <input id="group" class="es-control" type="text" maxlength="40" autocomplete="off" spellcheck="false" placeholder="No group"></label></p>
       <p class="hint">When Cushion, Vane or Frankensax keeps a take in this group, Swoop adds its part to it: its MPE as it went out${midiOnly ? "" : ", its sound"} and its session. Use the same name as theirs (Horns and horns meet). Empty: Swoop joins no group's takes.</p>` : ""}
       <p class="hint">MPE's lower zone: master channel 1, a note on each of channels 2 to 16, bends of ±48 semitones. Each finger sends its own bend, brightness (CC74) and pressure: sideways motion brightens, a pen's pressure presses, a finger presses harder the further it bends. Fifteen fingers at most, pads included when they go out.</p>
       <p class="hint">Record before playing, then Finish and save the take: real time at 120 bpm, a millisecond a tick, the chords as markers.</p>`);
