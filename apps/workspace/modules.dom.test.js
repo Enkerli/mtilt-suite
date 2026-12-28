@@ -2,7 +2,25 @@
 import { describe, it, expect, vi } from "vitest";
 import { SuiteBus } from "./bus.js";
 import { makeMessage } from "@enkerli/protocol";
+import { createPlayers } from "./parts.js";
 import { controlSurfaceModule, patternModule, monitorModule, summarize, pcsPadsModule, voiceSplitModule, monoMergeModule, transformsModule} from "./modules.js";
+
+/** A button by its words, or by its name when it shows a sign. */
+const btn = (body, words) => [...body.querySelectorAll("button")].find((b) => b.textContent.trim().startsWith(words) || b.getAttribute("aria-label") === words);
+const press = (body, words) => btn(body, words).dispatchEvent(new MouseEvent("click", { bubbles: true }));
+const slider = (body, label) => [...body.querySelectorAll(".es-slider")].find((x) => x.querySelector(".es-slider-label").textContent === label);
+const read = (body, label) => Number(slider(body, label).querySelector("[role=slider]").getAttribute("aria-valuenow"));
+/** Types a value into a slider's field, as a musicker would. */
+const type = (body, label, value) => {
+  const f = slider(body, label).querySelector(".es-slider-val");
+  f.dispatchEvent(new Event("focus")); f.value = String(value); f.dispatchEvent(new Event("change")); f.dispatchEvent(new Event("blur"));
+};
+const action = (body) => [...body.querySelectorAll("label")].find((l) => l.textContent.startsWith("Does")).querySelector("select");
+/** One choice of a strip, by its words. */
+const choose = (body, words) => { const i = [...body.querySelectorAll(".es-seg-item")].find((x) => x.textContent === words).querySelector("input"); i.checked = true; i.dispatchEvent(new Event("change", { bubbles: true })); };
+const pads = (body) => [...body.querySelectorAll(".es-chord")];
+const padName = (body, i) => pads(body)[i].querySelector(".es-chord-name").firstChild.data;
+const readout = (body) => body.querySelector(".ws-readout").textContent;
 
 const ctx = () => {
   const bus = new SuiteBus();
@@ -17,17 +35,15 @@ describe("control surface module (manifest-driven)", () => {
     const body = document.createElement("div");
     controlSurfaceModule(ctxObj, body, { app: "vane" });
 
-    const sliders = body.querySelectorAll(".ws-slider");
-    expect(sliders.length).toBe(36); // Vane's 36 continuous params
-    const cutoff = body.querySelector('[data-param="filter-cutoff"]');
-    cutoff.value = "1";
-    cutoff.dispatchEvent(new Event("input"));
+    expect(body.querySelectorAll(".es-slider").length).toBe(36); // Vane's 36 continuous params
+    const cutoff = body.querySelector('[data-param="filter-cutoff"] [role=slider]');
+    cutoff.dispatchEvent(new KeyboardEvent("keydown", { key: "End", bubbles: true }));
 
     expect(seen).toHaveLength(1);
     expect(seen[0].type).toBe("param");
     expect(seen[0].to).toBe("vane");
     expect(seen[0].body.id).toBe("filter-cutoff");
-    expect(seen[0].body.value).toBe(20000); // slider at 1.0 → log max
+    expect(seen[0].body.value).toBe(20000);
   });
 
   it("renders command buttons for Serpe and publishes a command on click", () => {
@@ -110,7 +126,7 @@ describe("bindings module", () => {
   it("renders the default bindings and runs them: a keystroke fires a message on the bus", () => {
     const { seen, body, cleanup } = mount();
     // default map binds "]" → serpe rotate
-    expect(body.querySelectorAll(".ws-param").length).toBe(3);
+    expect(body.querySelectorAll(".ws-binding").length).toBe(3);
     window.dispatchEvent(new KeyboardEvent("keydown", { key: "]" }));
     expect(seen).toHaveLength(1);
     expect(seen[0].type).toBe("command");
@@ -121,7 +137,7 @@ describe("bindings module", () => {
 
   it("does not fire while typing in an input (the editor's own fields)", () => {
     const { seen, body, cleanup } = mount();
-    const input = body.querySelector(".ws-text");
+    const input = body.querySelector("input");
     const ev = new KeyboardEvent("keydown", { key: "]", bubbles: true });
     Object.defineProperty(ev, "target", { value: input });
     window.dispatchEvent(ev);
@@ -132,8 +148,8 @@ describe("bindings module", () => {
   it("removing a binding drops it and stops firing it", () => {
     const state = {};
     const { seen, body, cleanup } = mount(state);
-    body.querySelectorAll(".ws-param .ws-x")[2].dispatchEvent(new MouseEvent("click")); // remove "m" → mutate
-    expect(body.querySelectorAll(".ws-param").length).toBe(2);
+    press(body, "Remove m"); // the one that mutates
+    expect(body.querySelectorAll(".ws-binding").length).toBe(2);
     window.dispatchEvent(new KeyboardEvent("keydown", { key: "m" }));
     expect(seen).toHaveLength(0); // "m" no longer bound
     cleanup();
@@ -184,10 +200,9 @@ describe("bindings module", () => {
     // keyboard — and no action here means "do this forty times".
     const { seen, body, cleanup } = mount();
     body.querySelector('[aria-label="Trigger key"]').dispatchEvent(new KeyboardEvent("keydown", { key: "i" }));
-    const appSel = body.querySelector('[aria-label="Target app"]');
-    appSel.value = "serpe"; appSel.dispatchEvent(new Event("change"));
-    body.querySelector('[aria-label="Action"]').value = "cmd:complement";
-    body.querySelectorAll(".ws-btn")[0].dispatchEvent(new MouseEvent("click"));
+    choose(body, "Serpe");
+    action(body).value = "cmd:complement";
+    press(body, "Add");
     const before = seen.length;
     window.dispatchEvent(new KeyboardEvent("keydown", { key: "i" }));
     for (let k = 0; k < 4; k++) window.dispatchEvent(new KeyboardEvent("keydown", { key: "i", repeat: true }));
@@ -202,10 +217,9 @@ describe("bindings module", () => {
     // rather than a hazard.
     const { body, cleanup } = mount();
     body.querySelector('[aria-label="Trigger key"]').dispatchEvent(new KeyboardEvent("keydown", { key: "i" }));
-    const appSel = body.querySelector('[aria-label="Target app"]');
-    appSel.value = "serpe"; appSel.dispatchEvent(new Event("change"));
-    body.querySelector('[aria-label="Action"]').value = "cmd:complement";
-    body.querySelectorAll(".ws-btn")[0].dispatchEvent(new MouseEvent("click"));
+    choose(body, "Serpe");
+    action(body).value = "cmd:complement";
+    press(body, "Add");
     const e = new KeyboardEvent("keydown", { key: "i", cancelable: true, bubbles: true });
     window.dispatchEvent(e);
     expect(e.defaultPrevented).toBe(false);
@@ -216,11 +230,10 @@ describe("bindings module", () => {
     const { seen, body, cleanup } = mount();
     body.querySelector('[aria-label="Trigger key"]').dispatchEvent(new KeyboardEvent("keydown", { key: "i" }));
     // default app is vane (first); switch to serpe and pick complement
-    const appSel = body.querySelector('[aria-label="Target app"]');
-    appSel.value = "serpe"; appSel.dispatchEvent(new Event("change"));
-    const actSel = body.querySelector('[aria-label="Action"]');
+    choose(body, "Serpe");
+    const actSel = action(body);
     actSel.value = "cmd:complement";
-    body.querySelectorAll(".ws-btn")[0].dispatchEvent(new MouseEvent("click")); // + add
+    press(body, "Add"); // + add
     window.dispatchEvent(new KeyboardEvent("keydown", { key: "i" }));
     const cmd = seen.find((m) => m.body.name === "complement");
     expect(cmd).toBeTruthy();
@@ -251,9 +264,9 @@ describe("bridge module (CLI pipe → bus)", () => {
     const state = {};
     const off = MODULES["bridge"].make(ctxObj, body, state);
     expect(body.querySelector("input").value).toBe("http://localhost:8765");
-    const btn = body.querySelector("button");
-    btn.dispatchEvent(new MouseEvent("click")); // happy-dom has no EventSource
-    expect(body.textContent).toMatch(/no EventSource|connecting|connected/);
+    const connect = body.querySelector("button");
+    connect.dispatchEvent(new MouseEvent("click")); // happy-dom has no EventSource
+    expect(body.textContent).toMatch(/no EventSource|Connecting|Connected/);
     off();
   });
 
@@ -350,11 +363,10 @@ describe("GloriArp module (the standalone accompaniment surface)", () => {
     const body = document.createElement("div");
     const state = {};
     const off = MODULES["gloriarp"].make(ctxObj, body, state);
-    expect(body.querySelector('input[aria-label="Progression (bar notation)"]').value).toBe("Dm7 | G7 | Cmaj7 | A7");
-    expect([...body.querySelectorAll("option")].map((o) => o.value)).toContain("funk-ghost");
-    const play = [...body.querySelectorAll("button")].find((b) => b.textContent.includes("play"));
-    play.dispatchEvent(new MouseEvent("click"));
-    expect(body.textContent).toMatch(/▶ pass 1 · seed 42 · \d+ notes · Dm7/);
+    expect(body.querySelector('input[aria-label^="Progression"]').value).toBe("Dm7 | G7 | Cmaj7 | A7");
+    expect([...body.querySelectorAll(".es-seg-item")].map((o) => o.textContent)).toContain("funk ghost");
+    press(body, "Play");
+    expect(body.textContent).toMatch(/Time round 1 of take 42: \d+ notes over Dm7/);
     expect(state.progression).toBe("Dm7 | G7 | Cmaj7 | A7"); // persisted
     off();
   });
@@ -385,20 +397,20 @@ describe("GloriArp module (the standalone accompaniment surface)", () => {
     };
 
     await importFile(phraseJson, "my-phrase.json");
-    expect(body.textContent).toMatch(/imported "my-phrase" — a source phrase/);
-    const opts = [...body.querySelectorAll("option")].map((o) => o.value);
-    expect(opts).toContain("my-phrase");
-    const style = body.querySelector('select[aria-label="Style"]');
-    expect(style.value).toBe("my-phrase"); // auto-selected
+    expect(body.textContent).toMatch(/Opened “my-phrase”, a phrase/);
+    const styles = () => [...body.querySelectorAll(".es-seg-item")].filter((x) => x.querySelector("input").checked).map((x) => x.textContent);
+    expect(styles()).toContain("my-phrase"); // chosen at once
 
     await importFile(modelJson, "my-model.json");
-    expect(body.textContent).toMatch(/imported "my-model" — a style MODEL \(2 takes/);
-    expect(style.value).toBe("my-model");
+    expect(body.textContent).toMatch(/Opened “my-model”, a style learned from 2 takes/);
+    // Six styles: too many for a strip, so a menu has them all.
+    const menu = [...body.querySelectorAll("select")].find((x) => [...x.options].some((o) => o.value === "my-model"));
+    expect(menu.value).toBe("my-model");
+    expect(menu.options).toHaveLength(6);
 
     // The imported MODEL actually drives play (samples per pass, not a crash).
-    const play = [...body.querySelectorAll("button")].find((b) => b.textContent.includes("play"));
-    play.dispatchEvent(new MouseEvent("click"));
-    expect(body.textContent).toMatch(/▶ pass 1 · seed \d+ · \d+ notes/);
+    press(body, "Play");
+    expect(body.textContent).toMatch(/Time round 1 of take \d+: \d+ notes/);
     off();
   });
 
@@ -421,8 +433,7 @@ describe("GloriArp module (the standalone accompaniment surface)", () => {
       const body = document.createElement("div");
       const off = MODULES["gloriarp"].make(ctxObj, body, {});
 
-      const importBtn = [...body.querySelectorAll("button")].find((b) => b.textContent.includes("import"));
-      importBtn.dispatchEvent(new MouseEvent("click"));
+      press(body, "Open a style…");
       expect(emitted).toContainEqual({ id: "enkerliOpenFile", payload: { patterns: "*.json" } });
       expect(fileOpenedCb).toBeTypeOf("function"); // the module subscribed
 
@@ -432,10 +443,10 @@ describe("GloriArp module (the standalone accompaniment surface)", () => {
         { id: "p", role: "bass", meter: { numerator: 4, denominator: 4 }, ticksPerBeat: 480, lengthTicks: 480, frame: DM7 });
       const b64 = btoa(serializePhrase(phrase));
       fileOpenedCb({ name: "plugin-import.json", b64 });
-      expect(body.textContent).toMatch(/imported "plugin-import" — a source phrase/);
+      expect(body.textContent).toMatch(/Opened “plugin-import”, a phrase/);
       // A .mid on the same channel is NOT ours — ignored, no crash, no false import.
       fileOpenedCb({ name: "clip.mid", b64: btoa("whatever") });
-      expect(body.textContent).not.toMatch(/import "clip"/);
+      expect(body.textContent).not.toMatch(/clip/);
       off();
     } finally {
       delete window.__JUCE__;
@@ -513,7 +524,7 @@ describe("GloriArp module (the standalone accompaniment surface)", () => {
     const body = document.createElement("div");
     const state = {};
     const off = MODULES["gloriarp"].make(ctxObj, body, state);
-    const field = body.querySelector('input[aria-label="Progression (bar notation)"]');
+    const field = body.querySelector('input[aria-label^="Progression"]');
     expect(field.value).toBe("Dm7 | G7 | Cmaj7 | A7");
     // Round-trip through the real parser so the message body is a genuine
     // Progression (ProgGenie's actual shape), not a hand-rolled guess.
@@ -521,7 +532,7 @@ describe("GloriArp module (the standalone accompaniment surface)", () => {
     ctxObj.bus.publish(makeMessage("proggenie", "progression", { prog }));
     expect(field.value).toContain("Gm7");
     expect(state.progression).toContain("Gm7");
-    expect(body.textContent).toMatch(/progression from proggenie/);
+    expect(body.textContent).toMatch(/A progression from ProgGenie/);
     off();
   });
 });
@@ -546,7 +557,7 @@ describe("plugin mode (docs/WORKSPACE_PLUGIN.md — fake __JUCE__ backend)", () 
     const { ctxObj } = ctx();
     const body = document.createElement("div");
     const off = MODULES["bridge"].make(ctxObj, body, {});
-    expect(body.textContent).toMatch(/browser-only/);
+    expect(body.textContent).toMatch(/Only in the browser/);
     expect(body.querySelector("input")).toBeNull(); // no URL field, no connect
     off();
     j.off();
@@ -559,14 +570,13 @@ describe("plugin mode (docs/WORKSPACE_PLUGIN.md — fake __JUCE__ backend)", () 
     const body = document.createElement("div");
     const state = {};
     const off = MODULES["gloriarp"].make(ctxObj, body, state);
-    const dl = [...body.querySelectorAll("button")].find((b) => b.textContent.includes(".mid"));
-    dl.dispatchEvent(new MouseEvent("click"));
+    press(body, "Save as MIDI");
     const save = j.emitted.find((e) => e.id === "enkerliSaveFile");
     expect(save).toBeDefined();
     expect(save.payload.name).toMatch(/^gloriarp-.*\.mid$/);
     expect(typeof save.payload.b64).toBe("string");
     expect(save.payload.b64.length).toBeGreaterThan(0);
-    expect(body.textContent).toMatch(/native save/);
+    expect(body.textContent).toMatch(/Saving gloriarp-/);
     off();
     j.off();
   });
@@ -603,16 +613,14 @@ describe("the bento six (progression · keys · player · analysis · namer · r
     const state = {};
     MODULES["progression"].make(ctxObj, body, state);
 
-    const gen = [...body.querySelectorAll("button")].find((b) => b.textContent.includes("generate"));
-    gen.dispatchEvent(new MouseEvent("click"));
-    const field = body.querySelector('input[aria-label="Progression (bar notation)"]');
+        press(body, "Write one");
+    const field = body.querySelector('input[aria-label^="Progression"]');
     const first = field.value;
     expect(first).toMatch(/\|/); // bar notation with real bars
-    gen.dispatchEvent(new MouseEvent("click"));
+    press(body, "Write one");
     expect(field.value).toBe(first); // same seed → same changes
 
-    const pub = [...body.querySelectorAll("button")].find((b) => b.textContent.includes("bus"));
-    pub.dispatchEvent(new MouseEvent("click"));
+        press(body, "Send");
     const msg = seen.find((m) => m.type === "progression");
     expect(msg).toBeDefined();
     expect(msg.body.prog.sections[0].bars.length).toBeGreaterThan(1);
@@ -620,27 +628,50 @@ describe("the bento six (progression · keys · player · analysis · namer · r
     // The loop closes in-workspace: GloriArp adopts it.
     const gBody = document.createElement("div");
     const gOff = MODULES["gloriarp"].make(ctxObj, gBody, {});
-    pub.dispatchEvent(new MouseEvent("click"));
+    press(body, "Send");
     // formatLeadsheet normalizes accidentals to Unicode (♭) on the way back —
     // same changes, suite display convention.
-    const adopted = gBody.querySelector('input[aria-label="Progression (bar notation)"]').value;
+    const adopted = gBody.querySelector('input[aria-label^="Progression"]').value;
     expect(adopted.replace(/♭/g, "b").replace(/♯/g, "#")).toBe(first.replace(/♭/g, "b").replace(/♯/g, "#"));
     gOff();
   });
 
-  it("keys: a tap publishes a note message with the module's velocity/duration", async () => {
+  const playPad = (body, type, code = "Enter") => body.querySelector(".ws-pitches [tabindex='0']").dispatchEvent(new KeyboardEvent(type, { key: code, bubbles: true, cancelable: true }));
+
+  it("keys: a press publishes a note message with the module's velocity and length", async () => {
     const { MODULES } = await import("./modules.js");
     const { ctxObj } = ctx();
     const seen = [];
     ctxObj.bus.subscribe((m) => seen.push(m));
     const body = document.createElement("div");
-    MODULES["keys"].make(ctxObj, body, { octave: 4, vel: 80, dur: 150 });
-    body.querySelector('button[aria-label="Play D"]').dispatchEvent(new MouseEvent("click"));
+    document.body.append(body);
+    const off = MODULES["keys"].make(ctxObj, body, { octave: 4, vel: 80, dur: 150 });
+    playPad(body, "keydown", "Home");
+    playPad(body, "keydown"); playPad(body, "keyup");
     expect(seen).toHaveLength(1);
     expect(seen[0].type).toBe("note");
-    expect(seen[0].body.notes).toEqual([62]); // D4
-    expect(seen[0].body.velocity).toBe(80);
-    expect(seen[0].body.durationMs).toBe(150);
+    expect(seen[0].body).toMatchObject({ notes: [60], velocity: 80, durationMs: 150 }); // the lowest pad
+    off(); body.remove();
+  });
+
+  it("keys: with the length at while held, the note starts and ends with the press, and removing the module ends it", async () => {
+    const { MODULES } = await import("./modules.js");
+    const { ctxObj } = ctx();
+    const seen = [];
+    ctxObj.bus.subscribe((m) => seen.push(m.body));
+    const body = document.createElement("div");
+    document.body.append(body);
+    const off = MODULES["keys"].make(ctxObj, body, { dur: 0, to: "drums" });
+    playPad(body, "keydown", "Home");
+    playPad(body, "keydown");
+    expect(seen).toEqual([{ notes: [60], velocity: 96, gate: "on" }]);
+    playPad(body, "keyup");
+    expect(seen.at(-1)).toEqual({ notes: [60], gate: "off" });
+    playPad(body, "keydown");
+    off();
+    expect(seen).toHaveLength(4);
+    expect(seen.at(-1)).toEqual({ notes: [60], gate: "off" });
+    body.remove();
   });
 
   it("player: latest bus pattern becomes an audible looping voice; analysis reads the same message", async () => {
@@ -656,20 +687,25 @@ describe("the bento six (progression · keys · player · analysis · namer · r
 
     // Tresillo over 8 (leftmost = LSB): mask 73.
     ctxObj.bus.publish(makeMessage("serpe", "pattern", { steps: 8, mask: 73, name: "tresillo" }));
-    expect(pBody.textContent).toMatch(/tresillo — press ▶/);
-    expect(aBody.textContent).toMatch(/tresillo · 3\/8 onsets/);
+    expect(pBody.textContent).toMatch(/tresillo\. Press Play/);
+    expect(aBody.textContent).toMatch(/tresillo: 3 onsets in 8 steps/);
     expect(aBody.textContent).toMatch(/0x94/);
 
     vi.useFakeTimers();
     try {
-      [...pBody.querySelectorAll("button")].find((b) => b.textContent.includes("play"))
-        .dispatchEvent(new MouseEvent("click"));
+      press(pBody, "Play");
       // 8 steps of 16ths at 120bpm = 125ms/step; one full cycle:
       vi.advanceTimersByTime(8 * 125 - 5); // one full cycle, not a step into the next
       expect(seen.length).toBe(3); // three onsets of the tresillo
       expect(seen.every((m) => m.body.notes[0] === 37)).toBe(true);
-      [...pBody.querySelectorAll("button")].find((b) => b.textContent.includes("stop"))
-        .dispatchEvent(new MouseEvent("click"));
+      // Pause holds the place: nothing sounds for as long as it lasts, then the loop goes on from there.
+      press(pBody, "Pause");
+      vi.advanceTimersByTime(5000);
+      expect(seen.length).toBe(3);
+      press(pBody, "Play");
+      vi.advanceTimersByTime(10); // the 5 ms that were left, and the first step of the next cycle
+      expect(seen.length).toBe(4);
+      press(pBody, "Pause");
     } finally { vi.useRealTimers(); }
     pOff(); aOff();
   });
@@ -692,23 +728,22 @@ describe("the bento six (progression · keys · player · analysis · namer · r
     const body = document.createElement("div");
     const state = {};
     const off = MODULES["recorder"].make(ctxObj, body, state);
-    const btn = (t) => [...body.querySelectorAll("button")].find((b) => b.textContent.includes(t));
 
     vi.useFakeTimers();
     try {
-      btn("rec").dispatchEvent(new MouseEvent("click"));
+      press(body, "Record");
       ctxObj.bus.publish(makeNote("external", { notes: [60] }));
       vi.advanceTimersByTime(100);
       ctxObj.bus.publish(makeNote("external", { notes: [64] }));
-      expect(body.textContent).toMatch(/● 2 messages/);
+      expect(body.textContent).toMatch(/Recording: 2 messages/);
 
       const replayed = [];
       ctxObj.bus.subscribe((m) => { if (m.type === "note") replayed.push(m); });
-      btn("play").dispatchEvent(new MouseEvent("click"));
+      press(body, "Play");
       vi.advanceTimersByTime(200);
       expect(replayed.length).toBe(2); // both came back — new ids beat the dedupe
       expect(replayed.map((m) => m.body.notes[0])).toEqual([60, 64]);
-      btn("stop").dispatchEvent(new MouseEvent("click"));
+      expect(readout(body)).toMatch(/Played once/); // it stops by itself without Loop
       expect(state.tape.length).toBe(2); // tape persisted to module state
     } finally { vi.useRealTimers(); }
     off();
@@ -753,10 +788,9 @@ describe("vane synth · transforms · library", () => {
     const { ctxObj } = ctx();
     const body = document.createElement("div");
     const off = MODULES["vane-synth"].make(ctxObj, body, {});
-    [...body.querySelectorAll("button")].find((b) => b.textContent.includes("power"))
-      .dispatchEvent(new MouseEvent("click"));
+    press(body, "Sound");
     await new Promise((r) => setTimeout(r, 0));
-    expect(body.textContent).toMatch(/✗ audio:/); // happy-dom has no AudioContext — say so
+    expect(body.textContent).toMatch(/Sound can’t start/); // happy-dom has no AudioContext — say so
     off();
   });
 
@@ -772,14 +806,13 @@ describe("vane synth · transforms · library", () => {
     const aOff = MODULES["rhythm-analysis"].make(ctxObj, aBody, {});
 
     ctxObj.bus.publish(makeMessage("serpe", "pattern", { steps: 8, mask: 73, name: "tresillo" }));
-    const btn = (t) => [...tBody.querySelectorAll("button")].find((b) => b.getAttribute("title")?.includes(t));
-    btn("Rotate one step later").dispatchEvent(new MouseEvent("click"));
+    press(tBody, "Turn later");
     const rot = seen[seen.length - 1];
     expect(rot.body.steps).toBe(8);
     expect(rot.body.mask).toBe(146); // tresillo rotated one step later: 01001001₂(LSB-left) = 146
     expect(aBody.textContent).toMatch(/rot\+1/);
 
-    btn("Complement").dispatchEvent(new MouseEvent("click"));
+    press(tBody, "Swap hits and rests");
     expect(seen[seen.length - 1].body.mask).toBe(255 - 146); // onsets ↔ rests
     tOff(); aOff();
   });
@@ -793,8 +826,7 @@ describe("vane synth · transforms · library", () => {
     const off = MODULES["library"].make(ctxObj, body, {});
 
     ctxObj.bus.publish(makeMessage("serpe", "pattern", { steps: 8, mask: 73, name: "tresillo" }));
-    [...body.querySelectorAll("button")].find((b) => b.textContent.includes("+ pattern"))
-      .dispatchEvent(new MouseEvent("click"));
+    press(body, "Keep the pattern");
     expect(body.textContent).toMatch(/tresillo/);
     off();
 
@@ -805,7 +837,7 @@ describe("vane synth · transforms · library", () => {
     ctx2.bus.subscribe((m) => seen.push(m));
     const off2 = MODULES["library"].make(ctx2, body2, {});
     expect(body2.textContent).toMatch(/tresillo/);
-    body2.querySelector('button[aria-label^="Load"]').dispatchEvent(new MouseEvent("click"));
+    press(body2, "Send tresillo");
     expect(seen).toHaveLength(1);
     expect(seen[0].type).toBe("pattern");
     expect(seen[0].body.mask).toBe(73); // the saved tresillo came back — new id, same music
@@ -823,11 +855,11 @@ describe("PCS Pads module (docs/PITCHFOLD_AUDIT.md follow-up)", () => {
     const state = {};
     pcsPadsModule(ctxObj, body, state);
 
-    expect(body.querySelectorAll(".ws-pad").length).toBe(8);
-    body.querySelectorAll(".ws-pad-main")[1].dispatchEvent(new MouseEvent("click")); // Dorian
+    expect(pads(body)).toHaveLength(8);
+    pads(body)[1].click(); // Dorian
     const scale = seen.find((m) => m.type === "scale");
     expect(scale.body).toMatchObject({ mask: 0x06AD, root: 0, name: "Dorian" });
-    expect(body.querySelectorAll(".ws-pad")[1].className).toMatch(/active/);
+    expect(pads(body)[1].getAttribute("aria-pressed")).toBe("true");
     expect(state.selected).toBe(1);
   });
 
@@ -838,15 +870,17 @@ describe("PCS Pads module (docs/PITCHFOLD_AUDIT.md follow-up)", () => {
     pcsPadsModule(ctxObj, body, state);
 
     // nothing heard yet — learn is a no-op, doesn't touch the pad
-    body.querySelectorAll(".ws-pad-learn")[0].dispatchEvent(new MouseEvent("click"));
+    press(body, "Learn");
+    expect(readout(body)).toMatch(/Nothing to learn yet/);
     expect(state.pads[0].label).toBe("Ionian");
 
     bus.publish({ protocol: "enkerli-suite", v: 1, id: "scale-msg-1", from: "pickpcs", to: "*",
       sentAt: "2026-07-20T00:00:00Z", type: "scale", body: { mask: 0x0555, root: 3, name: "Whole Tone" } });
-    body.querySelectorAll(".ws-pad-learn")[0].dispatchEvent(new MouseEvent("click"));
+    press(body, "Learn");
+    pads(body)[0].click();
     expect(state.pads[0]).toMatchObject({ mask: 0x0555, root: 3, label: "Whole Tone" });
     // pad 1's own broadcast now carries the learned scale, not the old default
-    body.querySelectorAll(".ws-pad-main")[0].dispatchEvent(new MouseEvent("click"));
+    pads(body)[0].click();
   });
 
   it("a fresh module instance restores pads from saved state (no re-seed)", () => {
@@ -854,7 +888,7 @@ describe("PCS Pads module (docs/PITCHFOLD_AUDIT.md follow-up)", () => {
     const body = document.createElement("div");
     const saved = { pads: [{ mask: 0x0001, root: 0, label: "Custom" }, ...Array.from({ length: 7 }, () => ({ mask: 0, root: 0, label: "x" }))] };
     pcsPadsModule(ctxObj, body, saved);
-    expect(body.querySelectorAll(".ws-pad-name")[0].textContent).toBe("Custom");
+    expect(padName(body, 0)).toBe("Custom");
   });
 
   describe("progression-to-pads", () => {
@@ -873,14 +907,14 @@ describe("PCS Pads module (docs/PITCHFOLD_AUDIT.md follow-up)", () => {
       pcsPadsModule(ctxObj, body, state);
 
       bus.publish(progMsg(prog));
-      const names = body.querySelectorAll(".ws-pad-name");
+      const names = pads(body).map((x) => x.querySelector(".es-chord-name").firstChild);
       expect(names[0].textContent).toBe("Dm7");
       expect(names[1].textContent).toBe("G7");
       expect(names[2].textContent).toBe("Cmaj7");
       expect(names[3].textContent).toBe("A7");
       // untouched beyond the 4 chords — still the Mixolydian default (pad 5)
       expect(names[4].textContent).toBe("Mixolydian");
-      expect(body.querySelector(".ws-readout").textContent).toMatch(/loaded 4 pads? from proggenie/);
+      expect(body.querySelector(".ws-readout").textContent).toMatch(/Loaded 4 pads from the progression ProgGenie sent/);
     });
 
     it("truncates and reports overflow when a progression has more chords than pads", async () => {
@@ -893,8 +927,8 @@ describe("PCS Pads module (docs/PITCHFOLD_AUDIT.md follow-up)", () => {
       pcsPadsModule(ctxObj, body, {});
 
       bus.publish(progMsg(prog));
-      expect(body.querySelectorAll(".ws-pad-name")[7].textContent).toBe("C"); // 8th pad = 8th chord
-      expect(body.querySelector(".ws-readout").textContent).toMatch(/1 more chord didn't fit/);
+      expect(padName(body, 7)).toBe("C"); // 8th pad = 8th chord
+      expect(body.querySelector(".ws-readout").textContent).toMatch(/1 more chord didn’t fit/);
     });
 
     it("a progression shorter than the pad bank leaves the remaining pads untouched", async () => {
@@ -906,8 +940,8 @@ describe("PCS Pads module (docs/PITCHFOLD_AUDIT.md follow-up)", () => {
       pcsPadsModule(ctxObj, body, {});
 
       bus.publish(progMsg(prog));
-      expect(body.querySelectorAll(".ws-pad-name")[0].textContent).toBe("C");
-      expect(body.querySelectorAll(".ws-pad-name")[1].textContent).toBe("Dorian"); // default, untouched
+      expect(padName(body, 0)).toBe("C");
+      expect(padName(body, 1)).toBe("Dorian"); // default, untouched
     });
 
     it("converts absolute pitch classes to a root-relative mask (the suite's own convention)", async () => {
@@ -940,7 +974,7 @@ describe("PCS Pads module (docs/PITCHFOLD_AUDIT.md follow-up)", () => {
       const body = document.createElement("div");
       pcsPadsModule(ctxObj, body, {});
       expect(() => bus.publish(progMsg({ nonsense: true }))).not.toThrow();
-      expect(body.querySelector(".ws-readout").textContent).toMatch(/couldn't read/);
+      expect(body.querySelector(".ws-readout").textContent).toMatch(/can’t be read/);
     });
   });
 });
@@ -1001,7 +1035,7 @@ describe("Voice Split module (docs/PITCHFOLD_AUDIT.md — @enkerli/voice-routing
 
     bus.publish(note("proggenie", [60])); // ch 1
     bus.publish(note("proggenie", [61])); // ch 2
-    [...body.querySelectorAll("button")].find((b) => b.textContent.includes("reset")).dispatchEvent(new MouseEvent("click"));
+    press(body, "Start again");
     bus.publish(note("proggenie", [62])); // back to ch 1
     const outs = seen.filter((m) => m.from === "external");
     expect(outs.map((m) => m.body.channel)).toEqual([1, 2, 1]);
@@ -1124,7 +1158,7 @@ describe("Mono Merge module (docs/DESIGN_AGENT_ANSWERS.md §4 — hold to force 
     bus.publish(note("proggenie", [60], { gate: "on" }));
     bus.publish(note("proggenie", [72], { gate: "on" })); // 72 sounding ("last")
     seen.length = 0;
-    [...body.querySelectorAll("button")].find((b) => b.textContent === "Lowest").dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    choose(body, "Lowest");
     const outs = seen.filter((m) => m.from === "external").map((m) => m.body);
     expect(outs).toEqual([{ notes: [72], gate: "off" }, { notes: [60], gate: "on" }]); // 60 is lower, steals
   });
@@ -1176,13 +1210,10 @@ describe("transforms module — poly", () => {
     return { bus, seen, body, cleanup };
   };
   const last = (seen) => seen.filter((m) => m.type === "pattern").pop();
-  const press = (body, glyph) =>
-    [...body.querySelectorAll("button")].find((b) => b.textContent.trim() === glyph)
-      .dispatchEvent(new MouseEvent("click"));
 
   it("keeps every lane through a transform", () => {
     const { seen, body, cleanup } = mount();
-    press(body, "↔");
+    press(body, "Backwards");
     expect(last(seen).body.lanes).toHaveLength(2);
     expect(last(seen).body.lanes.map((l) => l.name)).toEqual(["ride", "snare"]);
     cleanup();
@@ -1190,16 +1221,16 @@ describe("transforms module — poly", () => {
 
   it("keeps each lane's drum note, so the kit still hears a snare", () => {
     const { seen, body, cleanup } = mount();
-    press(body, "⟳");
+    press(body, "Turn later");
     expect(last(seen).body.lanes.map((l) => l.note)).toEqual([59, 38]);
     cleanup();
   });
 
   it("scoped to ONE lane, leaves the others exactly as they were", () => {
     const { seen, body, cleanup } = mount();
-    const scope = body.querySelector('[aria-label="Apply transform to"]');
+    const scope = body.querySelector("select");
     scope.value = "1"; scope.dispatchEvent(new Event("change"));
-    press(body, "¬");                                  // complement the snare only
+    press(body, "Swap hits");                                  // complement the snare only
     const lanes = last(seen).body.lanes;
     expect(lanes[0].mask).toBe(0b0101);                // ride untouched
     expect(lanes[1].mask).toBe(0b1100);                // snare complemented
@@ -1208,7 +1239,7 @@ describe("transforms module — poly", () => {
 
   it("offers a scope for every lane, by name", () => {
     const { body, cleanup } = mount();
-    const opts = [...body.querySelector('[aria-label="Apply transform to"]').options].map((o) => o.text);
+    const opts = [...body.querySelector("select").options].map((o) => o.text);
     expect(opts).toEqual(["all lanes", "ride", "snare"]);
     cleanup();
   });
@@ -1223,7 +1254,7 @@ describe("transforms module — poly", () => {
     // publish-happened assertion passes with the bug still in. The status is
     // where the failure actually surfaces.
     const { body, cleanup } = mount();
-    press(body, "⚄");
+    press(body, "Mutate");
     const status = body.textContent;
     expect(status).not.toMatch(/could not be applied/);
     expect(status).toMatch(/mut/);
@@ -1235,10 +1266,10 @@ describe("transforms module — poly", () => {
     // so it never matched and the module rebuilt its own scope selector
     // underneath the user on every transform.
     const { seen, body, cleanup } = mount();
-    press(body, "↔");
-    const scope = body.querySelector('[aria-label="Apply transform to"]');
+    press(body, "Backwards");
+    const scope = body.querySelector("select");
     scope.value = "1"; scope.dispatchEvent(new Event("change"));
-    press(body, "↔");
+    press(body, "Backwards");
     expect(last(seen).body.name).toMatch(/\(snare\)/);
     cleanup();
   });
@@ -1251,14 +1282,14 @@ describe("MIDI I/O module (the webapp's standalone MIDI, not the plugin's)", () 
     const body = document.createElement("div");
     const off = MODULES["midi-io"].make(ctxObj, body, {});
     const labels = [...body.querySelectorAll("button")].map((b) => b.textContent);
-    expect(labels.some((t) => /enable MIDI/.test(t))).toBe(true);
-    expect(labels.some((t) => /all off/.test(t))).toBe(true);
+    expect(labels.some((t) => /Turn MIDI on/.test(t))).toBe(true);
+    expect(labels.some((t) => /All notes off/.test(t))).toBe(true);
     // Both directions get a picker, each with a name a screen reader can use.
-    expect([...body.querySelectorAll("select")].map((s) => s.getAttribute("aria-label")))
-      .toEqual(["MIDI output", "MIDI input"]);
+    expect([...body.querySelectorAll("select")].map((x) => x.labels[0].textContent.replace("none", "")))
+      .toEqual(["Output", "Input"]);
     // happy-dom has no Web MIDI, which is the same situation as Safari — the
     // module must SAY so rather than looking broken or throwing on import.
-    expect(body.querySelector(".ws-readout").textContent).toMatch(/not available|enable to route/);
+    expect(body.querySelector(".ws-readout").textContent).toMatch(/no Web MIDI|MIDI is off/);
     off();
   });
 
@@ -1290,52 +1321,49 @@ describe("GloriArp pass / seed / morph buttons", () => {
     const { bus, ctxObj } = ctx();
     const body = document.createElement("div");
     const off = MODULES["gloriarp"].make(ctxObj, body, state);
-    const btn = (t) => [...body.querySelectorAll("button")].find((b) => b.textContent.includes(t));
-    const num = (label) => [...body.querySelectorAll("input")].find((i) => i.getAttribute("aria-label") === label);
-    return { bus, body, off, btn, num, state };
+    return { bus, body, off, state };
   };
 
   it("offers all three, next to play and stop", async () => {
-    const { body, off, btn } = await mk();
-    expect(btn("↻ pass")).toBeTruthy();
-    expect(btn("↻ seed")).toBeTruthy();
-    expect(btn("↻ morph")).toBeTruthy();
+    const { body, off } = await mk();
+    expect(btn(body, "Next time round")).toBeTruthy();
+    expect(btn(body, "Another take")).toBeTruthy();
+    expect(btn(body, "More change")).toBeTruthy();
     // Titles carry the meaning; each answers a different question.
-    expect(btn("↻ seed").getAttribute("title")).toMatch(/different take/i);
+    expect(btn(body, "Another take").getAttribute("title")).toMatch(/different take/i);
     off();
   });
 
   it("↻ pass moves the loop on and says which pass it is now", async () => {
-    const { body, off, btn } = await mk();
-    btn("▶ play").dispatchEvent(new MouseEvent("click"));
-    expect(body.textContent).toMatch(/▶ pass 1 ·/);
-    btn("↻ pass").dispatchEvent(new MouseEvent("click"));
-    expect(body.textContent).toMatch(/▶ pass 2 ·/);
-    btn("↻ pass").dispatchEvent(new MouseEvent("click"));
-    expect(body.textContent).toMatch(/▶ pass 3 ·/);
+    const { body, off } = await mk();
+    press(body, "Play");
+    expect(body.textContent).toMatch(/Time round 1 of/);
+    btn(body, "Next time round").dispatchEvent(new MouseEvent("click"));
+    expect(body.textContent).toMatch(/Time round 2 of/);
+    btn(body, "Next time round").dispatchEvent(new MouseEvent("click"));
+    expect(body.textContent).toMatch(/Time round 3 of/);
     off();
   });
 
   it("↻ seed takes a different take and goes back to pass 1", async () => {
-    const { body, off, btn, num } = await mk();
-    btn("↻ pass").dispatchEvent(new MouseEvent("click"));   // away from the start
-    const before = Number(num("Seed").value);
-    btn("↻ seed").dispatchEvent(new MouseEvent("click"));
-    expect(Number(num("Seed").value)).toBe(before + 1);
-    expect(body.textContent).toMatch(new RegExp(`▶ pass 1 · seed ${before + 1} ·`));
+    const { body, off } = await mk();
+    btn(body, "Next time round").dispatchEvent(new MouseEvent("click"));   // away from the start
+    const before = read(body, "Take");
+    btn(body, "Another take").dispatchEvent(new MouseEvent("click"));
+    expect(read(body, "Take")).toBe(before + 1);
+    expect(body.textContent).toMatch(new RegExp(`Time round 1 of take ${before + 1}:`));
     off();
   });
 
   it("↻ morph steps the dial and wraps, rather than running past 1", async () => {
-    const { off, btn, num, state } = await mk();
-    const morph = num("morph");
-    expect(Number(morph.value)).toBe(0);
+    const { body, off, state } = await mk();
+    expect(read(body, "Change each time")).toBe(0);
     for (const want of [0.25, 0.5, 0.75, 1]) {
-      btn("↻ morph").dispatchEvent(new MouseEvent("click"));
-      expect(Number(morph.value)).toBeCloseTo(want, 5);
+      btn(body, "More change").dispatchEvent(new MouseEvent("click"));
+      expect(read(body, "Change each time")).toBeCloseTo(want, 5);
     }
-    btn("↻ morph").dispatchEvent(new MouseEvent("click"));
-    expect(Number(morph.value)).toBe(0);                    // wraps, not 1.25
+    btn(body, "More change").dispatchEvent(new MouseEvent("click"));
+    expect(read(body, "Change each time")).toBe(0);                    // wraps, not 1.25
     expect(state.morph).toBe(0);                            // and is persisted
     off();
   });
@@ -1343,16 +1371,16 @@ describe("GloriArp pass / seed / morph buttons", () => {
   it("resumes at the stored pass instead of silently rewinding", async () => {
     // A panel closed mid-drift and reopened should not quietly restart the
     // groove — the pass IS the state you were listening to.
-    const { body, off, btn } = await mk({ passNo: 4 });
-    btn("▶ play").dispatchEvent(new MouseEvent("click"));
-    expect(body.textContent).toMatch(/▶ pass 5 ·/);
+    const { body, off } = await mk({ passNo: 4 });
+    press(body, "Play");
+    expect(body.textContent).toMatch(/Time round 5 of/);
     off();
   });
 
   it("exports the pass being heard, not pass 0", async () => {
-    const { off, btn, state } = await mk();
-    btn("↻ pass").dispatchEvent(new MouseEvent("click"));
-    btn("↻ pass").dispatchEvent(new MouseEvent("click"));
+    const { body, off, state } = await mk();
+    btn(body, "Next time round").dispatchEvent(new MouseEvent("click"));
+    btn(body, "Next time round").dispatchEvent(new MouseEvent("click"));
     expect(state.passNo).toBe(2);
     off();
   });
@@ -1372,26 +1400,24 @@ describe("GloriArp ↻ pass changes the MUSIC, not just the label", () => {
       bus.subscribe((m) => { if (m.type === "note") notes.push(m.body.notes.join(",")); });
       const body = document.createElement("div");
       const off = MODULES["gloriarp"].make(ctxObj, body, {});
-      const btn = (t) => [...body.querySelectorAll("button")].find((b) => b.textContent.includes(t));
-      const byLabel = (l) => [...body.querySelectorAll("input")].find((i) => i.getAttribute("aria-label") === l);
 
       // One pass at a time, and enough morph that consecutive passes must
       // differ — at morph 0 every pass is the same bar by design, so the test
       // would prove nothing.
-      byLabel("Loop").checked = false;
-      byLabel("morph").value = "1";
+      press(body, "Loop");
+      type(body, "Change each time", 1);
       // Morph re-rolls the EXPRESSION stage, and that stage only runs when
       // there is something to vary — with variety/pocket/rests all 0 (the
       // defaults) morph has nothing to act on and every pass is identical.
-      byLabel("variety").value = "0.6";
+      type(body, "Variety", 0.6);
 
-      btn("▶ play").dispatchEvent(new MouseEvent("click"));
+      press(body, "Play");
       vi.advanceTimersByTime(60_000);
       const first = notes.join("|");
       expect(first.length).toBeGreaterThan(0);
 
       notes.length = 0;
-      btn("↻ pass").dispatchEvent(new MouseEvent("click"));
+      btn(body, "Next time round").dispatchEvent(new MouseEvent("click"));
       vi.advanceTimersByTime(60_000);
       const second = notes.join("|");
       expect(second.length).toBeGreaterThan(0);
@@ -1411,15 +1437,13 @@ describe("GloriArp morph tells you when it cannot do anything", () => {
     const { ctxObj } = ctx();
     const body = document.createElement("div");
     const off = MODULES["gloriarp"].make(ctxObj, body, {});
-    const btn = (t) => [...body.querySelectorAll("button")].find((b) => b.textContent.includes(t));
-    const byLabel = (l) => [...body.querySelectorAll("input")].find((i) => i.getAttribute("aria-label") === l);
 
-    btn("↻ morph").dispatchEvent(new MouseEvent("click"));
-    expect(body.querySelector(".ws-readout").textContent).toMatch(/nothing to re-roll yet/);
+    btn(body, "More change").dispatchEvent(new MouseEvent("click"));
+    expect(body.querySelector(".ws-readout").textContent).toMatch(/Nothing to change yet/);
 
-    byLabel("variety").value = "0.5";
-    btn("↻ morph").dispatchEvent(new MouseEvent("click"));
-    expect(body.querySelector(".ws-readout").textContent).not.toMatch(/nothing to re-roll/);
+    type(body, "Variety", 0.5);
+    btn(body, "More change").dispatchEvent(new MouseEvent("click"));
+    expect(body.querySelector(".ws-readout").textContent).not.toMatch(/Nothing to change/);
     off();
   });
 });
@@ -1430,17 +1454,54 @@ describe("GloriArp timbre knob honesty", () => {
     const { ctxObj } = ctx();
     const body = document.createElement("div");
     const off = MODULES["gloriarp"].make(ctxObj, body, {});
-    const byLabel = (l) => [...body.querySelectorAll("input")].find((i) => i.getAttribute("aria-label") === l);
-    const btn = (t) => [...body.querySelectorAll("button")].find((b) => b.textContent.includes(t));
 
-    byLabel("timbre").value = "0.8";                 // inflect stays 0
-    btn("▶ play").dispatchEvent(new MouseEvent("click"));
-    expect(body.textContent).toMatch(/timbre needs inflect > 0/);
+    type(body, "Tone follows articulation", 0.8);                 // inflect stays 0
+    press(body, "Play");
+    expect(body.textContent).toMatch(/needs Articulation above 0/);
 
-    byLabel("inflect").value = "1";
-    btn("↻ pass").dispatchEvent(new MouseEvent("click"));
-    expect(body.textContent).not.toMatch(/timbre needs inflect/);
-    btn("■ stop").dispatchEvent(new MouseEvent("click"));
+    type(body, "Articulation", 1);
+    btn(body, "Next time round").dispatchEvent(new MouseEvent("click"));
+    expect(body.textContent).not.toMatch(/needs Articulation/);
+    press(body, "Pause");
     off();
+  });
+});
+
+describe("RND Companion module", () => {
+  it("puts a seed the device sends on the bus, once per change", async () => {
+    // The message was built with its arguments in the wrong order, so the bus refused every seed without a word.
+    const { MODULES } = await import("./modules.js");
+    const { encodeSeed } = await import("@enkerli/rnd");
+    const { bus, ctxObj } = ctx();
+    const seen = [];
+    bus.subscribe((m) => seen.push(m));
+    const input = { name: "RND", onmidimessage: null }, output = { name: "RND", send() {} };
+    navigator.requestMIDIAccess = async () => ({ inputs: new Map([["i", input]]), outputs: new Map([["o", output]]) });
+    try {
+      const body = document.createElement("div");
+      const off = MODULES["rnd-companion"].make(ctxObj, body, {});
+      press(body, "Connect");
+      await new Promise((r) => setTimeout(r, 0));
+      expect(readout(body)).toBe("Connected to RND.");
+      const data = Uint8Array.from(encodeSeed(0x1234));
+      input.onmidimessage({ data }); input.onmidimessage({ data });
+      expect(seen).toHaveLength(1);
+      expect(seen[0]).toMatchObject({ type: "param", from: "external", body: { id: "rnd.seed", value: 0x1234 } });
+      off();
+    } finally { delete navigator.requestMIDIAccess; }
+  });
+});
+
+describe("the page's Space bar", () => {
+  it("reaches the player used last, and the first there is before that", () => {
+    const players = createPlayers();
+    const a = { label: "a" }, b = { label: "b" };
+    expect(players.current).toBe(null);
+    players.here(a); players.here(b);
+    expect(players.current).toBe(a);
+    players.used(b);
+    expect(players.current).toBe(b);
+    players.gone(b);
+    expect(players.current).toBe(a);
   });
 });

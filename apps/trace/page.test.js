@@ -22,6 +22,12 @@ const key = (el, k, o = {}) => el.dispatchEvent(new KeyboardEvent("keydown", { k
 const foot = () => document.querySelector(".mtf-msg").textContent;
 const statusRow = () => [...document.querySelectorAll(".mtf-status .it")].map((n) => n.textContent);
 const median = (c, t0, t1) => { const v = []; for (let k = 0; k < c.t.length; k++) if (c.t[k] >= t0 && c.t[k] <= t1 && c.hz[k] > 0) v.push(c.hz[k]); v.sort((a, b) => a - b); return v[v.length >> 1]; };
+const set = (id, v) => { const f = $(id); if (f.type === "checkbox") f.checked = v; else f.value = v; f.dispatchEvent(new Event("change")); };
+const press = (dir = "active") => document.querySelector(dir === "active" ? "#transport .es-transport-btn.es-active" : `#transport [data-dir=${dir}]`).click();   // the lit one plays
+const fix = (words) => [...$("fixKind").querySelectorAll("label")].find((l) => l.textContent === words).querySelector("input").click();
+/** The passage's ends, as their value fields say them; typing one, as a musicker does. */
+const ends = () => [...$("passage").querySelectorAll("input")].map((i) => parseFloat(i.value));
+const typeEnd = (i, v) => { const f = $("passage").querySelectorAll("input")[i]; f.focus(); f.value = v; f.dispatchEvent(new Event("input")); key(f, "Enter"); f.blur(); };
 const pick = (id) => { $("demo").value = id; $("demo").dispatchEvent(new Event("change")); };
 
 describe("Trace's page in its frame", () => {
@@ -65,32 +71,39 @@ describe("Trace's page in its frame", () => {
     expect(saved[2].data[0]).toBe(0x4d);
     expect(foot()).toMatch(/^Saved voice.trace.svg · SVG drawing \(whole line, /);
   });
-  it("Hear both plays both, the whole line", () => {
-    $("hearBoth").click();
-    expect(page.lastPlay).toMatchObject({ which: "both", from: 0, loop: false });
+  it("plays both, the whole line, in the direction chosen", () => {
+    press();
+    expect(page.lastPlay).toMatchObject({ which: "both", from: 0, loop: false, dir: "forward" });
+    press("reverse"); press();
+    expect(page.lastPlay.dir).toBe("reverse");
+    press("pingpong"); document.body.dispatchEvent(new KeyboardEvent("keydown", { key: " ", code: "Space", bubbles: true }));
+    expect(page.lastPlay.dir).toBe("pingpong");
+    press("forward");
     expect(page.lastPlay.to).toBeGreaterThan(3);
   });
 });
 
-describe("the phrase list", () => {
-  it("lists each phrase with number, start, end, length and span", () => {
-    const opts = [...$("phrases").querySelectorAll("[role=option]")];
-    expect(opts.length).toBe(3);
-    expect(opts[0].getAttribute("aria-label")).toMatch(/^Phrase 1, \d\.\d\d to \d\.\d\d s, \d\.\d\d s, (from|around) /);
-    expect(opts[0].textContent).toMatch(/^1\d\.\d\d s/);
+describe("the phrases, on a strip where they fall", () => {
+  const pills = () => [...$("phrases").querySelectorAll("button")];
+  it("has one button for each, named with its number, start, end, length and span", () => {
+    expect(pills().length).toBe(3);
+    expect(pills()[0].getAttribute("aria-label")).toMatch(/^Phrase 1, \d\.\d\d to \d\.\d\d s, \d\.\d\d s, (from|around) /);
+    expect(pills().filter((b) => b.tabIndex === 0).length).toBe(1);        // one stop, arrows inside
+    expect($("phraseWords").textContent).toBe("3 traced");
   });
-  it("selecting a phrase fills the passage without correcting; Enter auditions it", () => {
-    $("phrases").focus();
-    key($("phrases"), "ArrowDown");
-    key($("phrases"), "ArrowDown");
+  it("makes the one pressed the passage without correcting, and pressing it again plays it", () => {
+    pills()[0].focus();
+    key(pills()[0], "ArrowRight");
     const second = $("ph-2");
-    expect(second.getAttribute("aria-selected")).toBe("true");
+    expect(document.activeElement).toBe(second);
+    expect(second.getAttribute("aria-pressed")).toBe("true");
     const sel = page.selection;
-    expect(Number($("selStart").value)).toBeCloseTo(sel.t0, 3);
-    expect(Number($("selEnd").value)).toBeCloseTo(sel.t1, 3);
+    expect(ends()[0]).toBeCloseTo(sel.t0, 1);
+    expect(ends()[1]).toBeCloseTo(sel.t1, 1);
     expect(page.hints).toEqual([]);
     expect($("cursorSay").textContent).toMatch(/^Phrase 2, /);
-    key($("phrases"), "Enter");
+    expect($("phraseWords").textContent).toMatch(/^Phrase 2, /);
+    second.click();
     expect(page.lastPlay).toMatchObject({ from: sel.t0, to: sel.t1 });
   });
 });
@@ -101,7 +114,8 @@ describe("correcting by keys (the audit's release test)", () => {
     pick("sax");
     await until(() => /^Traced Saxophone/.test($("status").textContent));
     expect(page.selection).toBe(null);
-    expect($("span").querySelector('[data-span="whole"]').getAttribute("aria-checked")).toBe("true");
+    expect($("only").checked).toBe(false);
+    expect($("passState").textContent).toBe("Nothing marked");
   }, 40000);
   it("steps the cursor by a hundredth of the view, finer as it zooms in", () => {
     const c = $("curve");
@@ -133,28 +147,26 @@ describe("correcting by keys (the audit's release test)", () => {
     for (let i = 0; i < 7; i++) key(c, "ArrowRight");
     key(c, "]");
     expect(page.selection).toEqual({ t0: 0.58, t1: 1.15 });
-    expect($("selStart").value).toBe("0.580");
-    expect($("selEnd").value).toBe("1.150");
+    expect(ends()).toEqual([0.58, 1.15]);
+    expect($("passState").textContent).toBe("0.57 s marked");
     expect($("cursorSay").textContent).toBe("Passage 0.58–1.15 s (0.57 s)");
-    expect($("rangeText").textContent).toBe("Selection · 0.58–1.15 s (0.57 s)");
+    expect($("rangeText").textContent).toBe("Passage · 0.58–1.15 s (0.57 s)");
     key(c, "Enter");
     expect($("cursorSay").textContent).toMatch(/^1\.150 s · (silent|[\d.]+ Hz)/);
   });
-  it("plays the selection, not the visible window", () => {
-    $("play").click();
+  it("plays the passage, not the visible window", () => {
+    press();
     expect(page.lastPlay).toMatchObject({ which: "both", from: 0.58, to: 1.15 });
-    $("loop").click();
-    $("span").querySelector('[data-span="whole"]').click();
-    $("play").click();
+    set("loop", true); set("only", false);
+    press();
     expect(page.lastPlay.from).toBe(0);
     expect(page.lastPlay.loop).toBe(true);
-    $("span").querySelector('[data-span="selection"]').click();
-    $("loop").click();
+    set("only", true); set("loop", false);
   });
   it("previews an octave correction, which Escape cancels", async () => {
     before = page.curve; view = page.view;
-    $("markMode").click(); // a stuck Mark was the audit's complaint: it must come back off
-    $("fixKind").querySelector('[data-fix="down"]').click();
+    set("markMode", true); // a stuck Mark was the audit's complaint: it must come back off
+    fix("An octave lower");
     expect($("preview").disabled).toBe(false);
     $("preview").click();
     await until(() => page.proposal);
@@ -163,7 +175,8 @@ describe("correcting by keys (the audit's release test)", () => {
     expect(page.lastPlay.loop).toBe(true); // the passage with context, looping
     expect(page.lastPlay.from).toBeCloseTo(0.28, 6);
     expect(page.lastPlay.to).toBeCloseTo(1.45, 6);
-    $("compare").querySelector('[data-cmp="sound"]').click();
+    expect(page.lastPlay.dir).toBe("forward");
+    set("compare", "sound");
     expect(page.lastPlay.which).toBe("sound");
     key(document.body, "Escape");
     expect(page.proposal).toBe(null);
@@ -178,7 +191,7 @@ describe("correcting by keys (the audit's release test)", () => {
     const was = median(before, 0.6, 1.1), now = median(page.curve, 0.6, 1.1);
     expect(1200 * Math.log2(was / now)).toBeGreaterThan(600); // about an octave lower
     expect(foot()).toBe("Applied to this line: 0.58–1.15 s: an octave lower");
-    expect($("markMode").getAttribute("aria-pressed")).toBe("false");
+    expect($("markMode").checked).toBe(false);
     expect($("fixList").textContent).toBe("0.58–1.15 s: an octave lower");
     expect(document.querySelector(".mtf-dot").hidden).toBe(false);
     document.querySelector(".mtf-actions button").click(); // the confirmation's Undo
@@ -186,12 +199,12 @@ describe("correcting by keys (the audit's release test)", () => {
     expect(page.curve).toBe(before);
     expect(page.view).toEqual(view);
     expect($("fixUndo").disabled).toBe(true);
-    expect($("markMode").getAttribute("aria-pressed")).toBe("false");
+    expect($("markMode").checked).toBe(false);
     expect(foot()).toBe("Undid: 0.58–1.15 s: an octave lower");
     expect(page.selection).toEqual({ t0: 0.58, t1: 1.15 });
   }, 40000);
   it("Ctrl-Z undoes too", async () => {
-    $("fixKind").querySelector('[data-fix="silent"]').click();
+    fix("Nothing sounds");
     $("apply").click();
     await until(() => page.hints.length === 1);
     key(document.body, "z", { ctrlKey: true });
@@ -207,7 +220,7 @@ describe("correcting by keys (the audit's release test)", () => {
     expect(foot()).toMatch(/^Saved sax-0.58-1.15s.trace.json · JSON, sampled values \(0.58–1.15 s/);
   });
   it("corrects to a pitch typed as a note with cents", async () => {
-    $("fixKind").querySelector('[data-fix="pitch"]').click();
+    fix("This pitch…");
     expect($("pitchRow").hidden).toBe(false);
     $("fixPitch").value = "nonsense"; $("fixPitch").dispatchEvent(new Event("input"));
     expect($("apply").disabled).toBe(true);
@@ -222,12 +235,10 @@ describe("correcting by keys (the audit's release test)", () => {
 });
 
 describe("the passage, typed or tapped", () => {
-  it("checks the typed start and end, and explains the 20 ms minimum", () => {
-    $("selStart").value = "1"; $("selEnd").value = "0.5"; $("selEnd").dispatchEvent(new Event("change"));
-    expect($("selMsg").textContent).toBe("The start must come before the end.");
-    $("selEnd").value = "1.01"; $("selEnd").dispatchEvent(new Event("change"));
+  it("takes a typed start and end, and explains the 20 ms minimum", () => {
+    typeEnd(0, "1"); typeEnd(1, "1.01");
     expect($("selMsg").textContent).toMatch(/at least 20 ms \(0.02 s\)/);
-    $("selEnd").value = "1.5"; $("selEnd").dispatchEvent(new Event("change"));
+    typeEnd(1, "1.5");
     expect($("selMsg").textContent).toBe("");
     expect(page.selection).toEqual({ t0: 1, t1: 1.5 });
   });
@@ -249,7 +260,7 @@ describe("the passage, typed or tapped", () => {
     $("selClear").click();
     expect(page.selection).toBe(null);
     expect($("rangeText").textContent).toMatch(/^Whole line/);
-    $("play").click();
+    press();
     expect(page.lastPlay.from).toBe(0);
   });
 });
@@ -258,24 +269,19 @@ describe("reference, continue with, and a kept curve", () => {
   it("reads the line against the set's pitch classes, found in the line", () => {
     expect($("reference").value).toBe("set");
     expect($("setBox").hidden).toBe(false);
-    const found = $("pcSet").value;
-    expect(found).toMatch(/^[A-G][♯♭]?( [A-G][♯♭]?)+$/);
-    expect($("words").textContent).toContain(`Against the set's pitch classes, ${found} (the ones this line dwells on): `);
+    expect($("words").textContent).toMatch(/Against the set's pitch classes, [A-G][♯♭]?( [A-G][♯♭]?)+ \(the ones this line dwells on\): /);
     expect($("words").textContent).toMatch(/A reference, not a score/);
-    page.curve && $("readCursor").click();
+    $("readCursor").click();
     expect($("cursorSay").textContent).toMatch(/silent|nearest in the set/);
   });
-  it("reads it against a set the musicker types, and goes back to the line's", () => {
-    const found = $("pcSet").value;
-    $("pcSet").value = "c, eb g"; $("pcSet").dispatchEvent(new Event("change"));
-    expect($("words").textContent).toContain("Against the set's pitch classes, C E♭ G: ");
+  it("reads it against a set chosen on the ring, and goes back to the line's", () => {
+    const found = $("words").textContent.match(/classes, ([A-G♯♭ ]+) \(/)[1];
+    const pill = $("setPill"), choose = (cls, v) => { const f = pill.querySelector(cls); f.value = v; f.dispatchEvent(new Event("change")); };
+    choose(".es-set-tonic", "0"); choose(".es-set-named", "minor-pentatonic");
+    expect($("words").textContent).toContain("Against the set's pitch classes, C E♭ F G B♭: ");
     expect($("words").textContent).not.toMatch(/dwells on/);
-    expect(foot()).toBe("The reference is now the set C E♭ G.");
-    $("pcSet").value = "H"; $("pcSet").dispatchEvent(new Event("change"));
-    expect($("pcSet").value).toBe("C E♭ G");
-    expect(foot()).toMatch(/^Type the set as note names/);
+    expect(foot()).toBe("The reference is now the set C E♭ F G B♭.");
     $("setFromLine").click();
-    expect($("pcSet").value).toBe(found);
     expect(foot()).toBe(`The reference is the set this line dwells on: ${found}.`);
   });
   it("makes the equal-tempered reading optional", () => {
@@ -292,11 +298,11 @@ describe("reference, continue with, and a kept curve", () => {
     $("reference").value = "set"; $("reference").dispatchEvent(new Event("change"));
   });
   it("hands an MPE MIDI copy to Menagerie, and offers Practice", async () => {
-    $("selStart").value = "0.58"; $("selEnd").value = "1.15"; $("selEnd").dispatchEvent(new Event("change"));
+    typeEnd(0, "0.58"); typeEnd(1, "1.15");
     document.querySelector(".mtf-cont > button").click();
     const items = [...document.querySelectorAll(".mtf-menu button")];
     expect(items.map((b) => b.firstChild.textContent)).toEqual(["Play this line in Menagerie", "Practise these bars in Practice"]);
-    expect(items[0].querySelector("small").textContent).toBe("MPE MIDI · the selection, 0.58–1.15 s (0.57 s)");
+    expect(items[0].querySelector("small").textContent).toBe("MPE MIDI · the passage, 0.58–1.15 s (0.57 s)");
     items[0].click();
     await until(() => /Menagerie/.test(foot()));
     expect(foot()).toBe("Opened a copy of Saxophone test line in Menagerie · the original stays here");

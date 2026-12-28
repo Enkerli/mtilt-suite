@@ -48,7 +48,8 @@ node scripts/sync-apps.mjs --external # the apps marked `external` (today: none)
 
 `kind` in the `MANIFEST` decides how each app is built: `workspace` (an npm
 workspace's own build), `vite`, `esbuild` (built in place, `dist/` copied),
-`static-dir`, or `static-file` (one self-contained HTML file copied as
+`bundle` (a plain page with its modules, First sounds and Menagerie among
+them), or `static-file` (one self-contained HTML file copied as
 `index.html`, which is Twirl). Each app builds with a **relative base** so it
 serves correctly from its `…/apps/<slug>/` subpath.
 

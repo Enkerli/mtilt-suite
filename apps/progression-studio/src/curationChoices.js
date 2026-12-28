@@ -11,7 +11,7 @@
  *   ▲ / 👍 on a transition   "this change sounds good"   → a like  (chord)
  *   ▼ / 👎 on a transition   "de-emphasize it"           → a cut   (chord)
  *   👍 More like this         the whole progression       → a like  (progression)
- *   👎 Bit meh                the whole progression       → a cut   (progression)
+ *   👎 Less like this         the whole progression       → a cut   (progression)
  *
  * Transitions are written in the functional labels the curation ledger
  * uses ("IIm7 → V7"), so a like in C and a like in E♭ are the same choice.
@@ -43,7 +43,7 @@ export function transitionChoice(from, to, liked, ctx = {}, at) {
   return fromProgGenieTransition(from, to, liked, curationContext(ctx), at);
 }
 
-/** A whole progression rated "More like this" (liked) or "Bit meh" (cut). Null when it has no chords. */
+/** A whole progression rated "More like this" (liked) or "Less like this" (cut). Null when it has no chords. */
 export function ratingChoice(labels, liked, ctx = {}, at) {
   const numerals = (labels ?? []).filter(Boolean);
   if (!numerals.length) return null;

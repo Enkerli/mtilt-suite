@@ -4,261 +4,234 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Trace · MTILT Suite</title>
+<link rel="stylesheet" href="../../packages/ui/fonts.css">
 <link rel="stylesheet" href="../../packages/ui/tokens/tokens.css">
 <link rel="icon" type="image/svg+xml" href="../../packages/ui/icons/trace.svg">
+<!-- from a checkout only: ?audit=1 shows the width readout, ?theme=light or dark sets the theme; the range slider's one
+     note helper comes from a stand-in, since nothing is built -->
+<script type="importmap">{ "imports": { "@enkerli/theory": "../style-gallery/theory-stand-in.js" } }</script>
+<script type="module" src="../../packages/ui/audit.js"></script>
+<!-- /from a checkout only -->
 <style>
-  /* SPDX-License-Identifier: CC0-1.0 — Trace's page inside the suite's plugin frame (docs/UX_MODEL.md). Tokens only. */
-  :root { color-scheme: light dark; }
-  body { margin: 0; line-height: 1.45; background: var(--es-bg); color: var(--es-fg); font-family: var(--es-font-sans, system-ui, sans-serif); }
-  h2 { font-size: 1rem; margin: 0 0 .4rem; }
-  .tr-box { border: 1px solid var(--es-border); border-radius: var(--es-radius-md, 8px); background: var(--es-bg-raised); padding: 10px 12px; margin: 0 0 12px; }
-  .row { display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; margin: 6px 0; }
-  .row > .grow { flex: 1 1 2rem; }
-  .note { font-size: var(--es-text-sm, .875rem); color: var(--es-fg-muted); margin: .25rem 0; }
-  label { display: inline-flex; gap: .35rem; align-items: center; flex-wrap: wrap; }
-  input[type=number] { width: 6.5rem; }
-  input.pitch { width: 9rem; }
-  .es-control, select, input[type=number], input[type=text] { font: inherit; min-height: 32px; }
-  .es-btn[aria-pressed="true"], .es-btn[aria-checked="true"] { background: var(--es-accent); color: var(--es-accent-fg); border-color: var(--es-accent); }
-  .es-btn[aria-pressed="true"]::before, .es-btn[aria-checked="true"]::before { content: "✓ "; }
-  .seg { display: inline-flex; flex-wrap: wrap; }
-  .seg > .es-btn { border-radius: 0; margin-left: -1px; }
-  .seg > .es-btn:first-child { border-radius: var(--es-radius-sm, 6px) 0 0 var(--es-radius-sm, 6px); margin-left: 0; }
-  .seg > .es-btn:last-child { border-radius: 0 var(--es-radius-sm, 6px) var(--es-radius-sm, 6px) 0; }
-  .seg-label { font-size: var(--es-text-xs, .75rem); text-transform: uppercase; letter-spacing: .08em; color: var(--es-fg-muted); font-weight: 700; }
-  .tr-source { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-  .tr-source label.es-btn { cursor: pointer; }
-  .tr-source label.es-btn:focus-within { outline: 3px solid var(--es-accent); outline-offset: 2px; }
-  #empty { text-align: center; border: 2px dashed var(--es-border-strong); }
-  #empty.over, #view.over { background: var(--es-bg-sunken); }
-  #summary { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; }
-  #summary .what { flex: 1 1 14rem; margin: 0; }
-  #status { font-weight: 600; }
-  #strip { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; }
-  #strip .grp { display: inline-flex; gap: 6px; align-items: center; flex-wrap: wrap; }
-  #rangeText { font-family: var(--es-font-mono, ui-monospace, monospace); font-variant-numeric: tabular-nums; font-size: var(--es-text-sm, .875rem); }
-  #view { position: relative; }
-  canvas#curve { width: 100%; height: min(380px, 52vh); min-height: 220px; display: block; border-radius: var(--es-radius-sm, 6px); background: var(--es-bg-sunken); touch-action: none; cursor: crosshair; }
-  #readout, #cursorSay { font-family: var(--es-font-mono, ui-monospace, monospace); font-variant-numeric: tabular-nums; font-size: var(--es-text-sm, .875rem); min-height: 1.5em; margin: .25rem 0; }
-  .tr-work { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); margin: 0 0 12px; }
-  @media (min-width: 880px) { .tr-work { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); } }
-  .tr-work > .tr-box { margin: 0; }
-  #phrases { margin: 0; padding: 2px; max-height: 18rem; overflow: auto; border: 1px solid var(--es-border-strong); border-radius: var(--es-radius-sm, 6px); background: var(--es-bg); }
-  #phrases [role=option], .ph-head { display: grid; grid-template-columns: 2.2rem 1fr 1fr 1fr; gap: 2px 8px; }
-  #phrases [role=option] { padding: 6px 8px; min-height: 24px; border-radius: 4px; cursor: pointer;
-    font-family: var(--es-font-mono, ui-monospace, monospace); font-size: var(--es-text-sm, .875rem); font-variant-numeric: tabular-nums; }
-  #phrases [role=option] .sp { grid-column: 2 / -1; font-family: var(--es-font-sans, system-ui, sans-serif); color: var(--es-fg-2); }
-  #phrases [role=option][aria-selected=true] { background: var(--es-accent); color: var(--es-accent-fg); }
-  #phrases [role=option][aria-selected=true] .sp { color: inherit; }
-  #phrases [role=option][aria-selected=true] .n::after { content: " ✓"; }
-  #phrases [role=option].cur { outline: 2px solid var(--es-fg); outline-offset: -2px; }
-  #phrases:focus-visible { outline: 3px solid var(--es-accent); outline-offset: 2px; }
-  .ph-head { padding: 0 10px; font-size: var(--es-text-xs, .75rem); color: var(--es-fg-muted); text-transform: uppercase; letter-spacing: .06em; }
-  fieldset { border: 1px solid var(--es-border); border-radius: var(--es-radius-sm, 6px); margin: 0 0 8px; padding: 6px 10px 8px; }
-  legend { font-weight: 600; padding: 0 4px; }
-  #selMsg { margin: .25rem 0; }
+  /* SPDX-License-Identifier: CC0-1.0 */
+  /* Where Trace's parts stand inside the suite's frame (docs/UX_MODEL.md): hearing first, then the line with its
+     readout and view buttons in a bar above it, the phrases under it, and the inspector beside it on a wide screen.
+     The cards, strips, sliders and buttons are the suite's (packages/ui/tokens/components.css). */
+  body { margin: 0; background: var(--es-bg); color: var(--es-fg); font-family: var(--es-font-sans); }
+  .tr { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); font-size: 0.875rem; line-height: 1.45;
+    grid-template-areas: "bar" "stage" "strip" "insp" "heard" "out"; }
+  @media (min-width: 1000px) { .tr { grid-template-columns: minmax(0, 1fr) minmax(19rem, 24rem); align-items: start; grid-template-rows: repeat(4, auto) 1fr;
+    grid-template-areas: "bar bar" "stage insp" "strip insp" "heard insp" "out insp"; } }
+  .tr *, .tr-source * { box-sizing: border-box; }
+  .tr p { margin: 0; }
+  .tr-bar { grid-area: bar; display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; }
+  .tr-bar .what { flex: 1 1 100%; }
+  .tr-stage { grid-area: stage; display: grid; gap: 8px; }
+  .tr-view { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; justify-content: space-between; }
+  #readout, #rangeText, #cursorSay { font: 500 0.8125rem/1.4 var(--es-font-mono); font-variant-numeric: tabular-nums; }
+  #readout { flex: 1 1 14rem; min-height: 1.4em; overflow-wrap: anywhere; }
+  #cursorSay { min-height: 1.4em; color: var(--es-fg-2); }
+  .tr-well { overflow: hidden; }
+  .tr-well.over, #empty.over { background: var(--es-bg-sunken); outline: 2px dashed var(--es-fg-2); outline-offset: -4px; }
+  canvas#curve { width: 100%; height: clamp(220px, 42vh, 440px); display: block; background: var(--es-bg-raised); touch-action: none; cursor: crosshair; }
+  canvas#curve:focus-visible { outline: var(--es-focus-ring); outline-offset: -3px; }
+  .tr-refs { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; }
+  .tr-strip { grid-area: strip; display: grid; gap: 8px; }
+  .tr-strip > header { margin: 0; }
+  /* the whole line, each phrase where it falls, at least 28 px wide (44 on touch); a frame shows what is in view */
+  #phrases { position: relative; height: 56px; overflow: hidden; }
+  #phrases button { position: absolute; top: 4px; bottom: 4px; padding: 0 4px; overflow: hidden; white-space: nowrap; border-radius: 999px; cursor: pointer;
+    font: 600 0.75rem/1 var(--es-font-mono); border: 1px solid var(--es-border-strong); background: var(--es-bg-raised); color: var(--es-fg); }
+  #phrases button[aria-pressed="true"] { background: var(--es-fg); color: var(--es-bg-raised); border-color: var(--es-fg); }
+  #phrases button:focus-visible { outline: var(--es-focus-ring); outline-offset: -2px; z-index: 2; }
+  #phrases .win { position: absolute; inset-block: 0; border: 2px solid var(--es-fg-2); border-radius: var(--es-radius-md); pointer-events: none; }
+  #phrases .es-note { padding: 14px; }
+  .tr-insp { grid-area: insp; display: grid; gap: 12px; align-content: start; }
+  /* it stays beside the line, stops above the frame's foot, and scrolls inside when it is taller */
+  @media (min-width: 1000px) { .tr-insp { position: sticky; top: calc(var(--mtf-head-h, 104px) + 8px); max-height: calc(100vh - var(--mtf-head-h, 104px) - var(--mtf-foot-h, 56px) - 24px); overflow: auto; } }
+  #editSection { display: grid; gap: 12px; }
+  #editSection > header { margin: 0; }
+  .tr-part { display: grid; gap: 8px; }
+  .tr-part > h3 { font-size: 0.6875rem; letter-spacing: .1em; text-transform: uppercase; font-weight: 600; color: var(--es-fg-muted); }
+  .tr-apply { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .tr-apply .es-primary { flex: 1 1 12rem; }
   #selMsg:not(:empty) { color: var(--es-danger); font-weight: 600; }
-  #fixList { margin: .3rem 0; padding-left: 1.2rem; }
-  #fixList:empty { display: none; }
-  details#settings > summary { cursor: pointer; font-weight: 600; min-height: 24px; padding: 2px 0; }
-  details#settings > summary .sum { font-weight: 400; color: var(--es-fg-2); }
-  .words p { margin: .3rem 0; }
+  :is(#selMsg, #previewNote, #fixList, #fixLessons):empty { display: none; }
+  #fixList, #fixLessons { margin: 0; padding-left: 1.2rem; }
+  #heardSection { grid-area: heard; display: grid; gap: 10px; }
+  #heardSection > header { margin: 0; }
+  .words { display: grid; gap: 6px; }
+  #outSection { grid-area: out; display: grid; gap: 10px; }
+  #outSection > header { margin: 0; }
+  #settings > summary { cursor: pointer; font-weight: 700; min-height: 24px; }
+  #settings > summary .sum { font-weight: 400; color: var(--es-fg-muted); }
+  #settings[open] { display: grid; gap: 12px; }
+  @media (pointer: coarse) { #phrases { --tr-pill: 44px; } #settings > summary { min-height: 44px; display: flex; flex-wrap: wrap; gap: 0 6px; align-items: center; } }
+  .tr-set { display: grid; gap: 12px; margin-top: 12px; }
+  #empty { display: grid; gap: 8px; max-width: 46rem; margin: 0 auto; padding: 24px; line-height: 1.5; }
+  #empty p { margin: 0; }
+  .tr-source { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
   .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-  [hidden] { display: none !important; }
-  @media (max-width: 560px) { input[type=number] { width: 5.5rem; } }
+  .tr [hidden], .tr-source [hidden], .tr[hidden] { display: none !important; }
 </style>
 </head>
 <body>
 <!-- The source chooser: the frame moves it into its head (frame.slot). -->
 <div class="tr-source" id="source" role="group" aria-label="Recording">
-  <label class="es-btn" id="filesLabel">Open a recording… <input id="files" type="file" accept="audio/*" class="sr-only"></label>
+  <label class="es-btn es-file" id="filesLabel">Open a recording…<input id="files" type="file" accept="audio/*"></label>
   <button id="chooseSound" class="es-btn" type="button" hidden>Open a recording…</button>
-  <label>Test line <select id="demo" class="es-control"><option value="">choose…</option></select></label>
+  <label class="es-field">Test line <select id="demo" class="es-control"><option value="">choose…</option></select></label>
   <span id="captureBox" hidden><button id="capture" class="es-btn" type="button" aria-pressed="false">Record the track</button></span>
 </div>
 
-<section id="empty" class="tr-box" aria-labelledby="h-empty">
+<section id="empty" class="es-card" aria-labelledby="h-empty">
   <h2 id="h-empty">Bring one melodic line</h2>
   <p>A voice, a bass, a sax, a synth lead. Trace draws its pitch as it really moves, every scoop, glide, vibrato and drift, to a fraction of a cent, and plays it back beside the recording. Nothing is snapped to a scale.</p>
   <p>Drop an audio file here (WAV, AIFF, MP3, M4A, FLAC…), open one with <b>Open a recording…</b> at the top, or pick a <b>Test line</b>, whose true pitch is known.</p>
-  <p id="captureNote" class="note" hidden><b>Record the track</b> keeps what reaches this plug-in until you press it again, then traces it.</p>
+  <p id="captureNote" class="es-note" hidden><b>Record the track</b> keeps what reaches this plug-in until you press it again, then traces it.</p>
   <p id="emptyStatus" role="status" aria-live="polite"></p>
 </section>
 
-<div id="result" hidden>
-  <section id="summary" class="tr-box" aria-label="What Trace found">
-    <p class="what"><span id="status" role="status" aria-live="polite"></span> <span id="found"></span></p>
-    <button id="hearBoth" class="es-btn es-primary mtf-big" type="button">Hear both</button>
-    <button id="reviewPhrases" class="es-btn" type="button">Review phrases</button>
+<div id="result" class="tr" hidden>
+  <section class="tr-bar es-card" id="strip" role="group" aria-label="Hear the line">
+    <div id="transport"></div>
+    <label>Hear <select id="what"><option value="sound">Recording</option><option value="trace">Trace</option><option value="both" selected>Both</option></select></label>
+    <label>Only the passage <input type="checkbox" id="only"></label>
+    <label>Loop <input type="checkbox" id="loop"></label>
+    <label class="es-field">Trace sounds as <select id="voice" class="es-control"><option value="tone">a plain tone</option><option>Clearwater</option><option>Velvet Current</option><option>Ice Lantern</option><option>Pocket Wire</option><option>Air Choir</option><option>Orbit Glass</option></select></label>
+    <span id="rangeText"></span>
+    <p class="what es-note"><span id="status" role="status" aria-live="polite"></span> <span id="found"></span></p>
   </section>
 
-  <div id="strip" class="tr-box mtf-transport" role="group" aria-label="Playback">
-    <span class="grp"><span class="seg-label" id="l-what">Hear</span>
-      <span class="seg" role="radiogroup" aria-labelledby="l-what" id="what">
-        <button class="es-btn" type="button" role="radio" aria-checked="false" data-what="sound">Recording</button>
-        <button class="es-btn" type="button" role="radio" aria-checked="false" data-what="trace">Trace</button>
-        <button class="es-btn" type="button" role="radio" aria-checked="true" data-what="both">Both</button>
-      </span></span>
-    <span class="grp"><span class="seg-label" id="l-span">Play</span>
-      <span class="seg" role="radiogroup" aria-labelledby="l-span" id="span">
-        <button class="es-btn" type="button" role="radio" aria-checked="true" data-span="whole">Whole line</button>
-        <button class="es-btn" type="button" role="radio" aria-checked="false" data-span="selection">Selection</button>
-      </span></span>
-    <span class="grp">
-      <button id="loop" class="es-btn" type="button" aria-pressed="false">Loop</button>
-      <button id="play" class="es-btn es-primary" type="button">▶ Play</button>
-      <button id="stop" class="es-btn" type="button">■ Stop</button>
-    </span>
-    <span id="rangeText"></span>
-    <label class="note">Trace sounds as <select id="voice" class="es-control"><option value="tone">a plain tone</option><option>Clearwater</option><option>Velvet Current</option><option>Ice Lantern</option><option>Pocket Wire</option><option>Air Choir</option><option>Orbit Glass</option></select></label>
-  </div>
-
-  <section id="lineSection" class="tr-box" aria-labelledby="h-line">
+  <section id="lineSection" class="tr-stage es-card" aria-labelledby="h-line">
     <h2 id="h-line" class="sr-only">The line</h2>
-    <div id="view">
+    <div class="tr-view">
+      <p id="readout" aria-hidden="true"></p>
+      <div class="es-row" role="group" aria-label="View">
+        <button id="panLeft" class="es-btn es-small" type="button" aria-label="Scroll left">◀</button>
+        <button id="panRight" class="es-btn es-small" type="button" aria-label="Scroll right">▶</button>
+        <button id="zoomOut" class="es-btn es-small" type="button" aria-label="Zoom out">−</button>
+        <button id="zoomIn" class="es-btn es-small" type="button" aria-label="Zoom in">+</button>
+        <button id="zoomSel" class="es-btn es-small" type="button">Zoom to passage</button>
+        <button id="zoomAll" class="es-btn es-small" type="button">Whole line</button>
+      </div>
+    </div>
+    <div class="es-well tr-well" id="view">
       <canvas id="curve" tabindex="0" role="slider" aria-roledescription="pitch curve cursor" aria-describedby="curveHelp"
         aria-label="Cursor on the traced pitch curve" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0" aria-valuetext="0.00 s"></canvas>
     </div>
-    <p id="curveHelp" class="note">With the curve focused: Left and Right move the cursor by a hundredth of the view, now <span id="stepNow">10 ms (Shift: 100 ms)</span>, finer as you zoom in (+ and −); Enter reads it out, [ and ] set the start and end, Escape cancels. Tap twice to mark a passage; drag to scroll; Shift-drag or <b>Drag to mark</b> marks by dragging.</p>
-    <div class="row" role="group" aria-label="View">
-      <button id="panLeft" class="es-btn" type="button" aria-label="Scroll left">◀ Pan</button>
-      <button id="panRight" class="es-btn" type="button" aria-label="Scroll right">Pan ▶</button>
-      <button id="zoomOut" class="es-btn" type="button" aria-label="Zoom out">− Zoom</button>
-      <button id="zoomIn" class="es-btn" type="button" aria-label="Zoom in">Zoom +</button>
-      <button id="zoomSel" class="es-btn" type="button">Zoom to passage</button>
-      <button id="zoomAll" class="es-btn" type="button">Whole take</button>
-      <span class="grow"></span>
-      <button id="readCursor" class="es-btn" type="button">Read cursor</button>
+    <div class="es-row">
+      <button id="readCursor" class="es-btn es-small" type="button">Read the cursor</button>
+      <p id="cursorSay" role="status" aria-live="polite"></p>
     </div>
-    <p id="readout" aria-hidden="true"></p>
-    <p id="cursorSay" role="status" aria-live="polite"></p>
-    <p class="note" id="legend"></p>
+    <div class="tr-refs">
+      <label>Lines behind it <select id="reference"><option value="set" selected>The set</option><option value="grid">Every semitone</option><option value="drone">Above a drone</option><option value="none">None</option></select></label>
+      <span id="setBox" class="es-row"><span id="setPill"></span>
+        <button id="setFromLine" class="es-btn es-small" type="button">From the line</button></span>
+      <label id="droneBox" class="es-field" hidden>Drone <input id="drone" type="text" value="D3" size="6" autocomplete="off" spellcheck="false"></label>
+    </div>
+    <p class="es-note" id="legend"></p>
+    <p id="curveHelp" class="es-note">With the curve focused: Left and Right move the cursor by a hundredth of the view, now <span id="stepNow">10 ms (Shift: 100 ms)</span>, finer as you zoom in (+ and −); Enter reads it out, [ and ] set the start and end, Escape cancels. Tap twice to mark a passage; drag to scroll; Shift-drag or <b>Drag to mark</b> marks by dragging.</p>
   </section>
 
-  <div class="tr-work">
-    <section id="phraseSection" class="tr-box" aria-labelledby="h-phrases">
-      <h2 id="h-phrases">Phrases</h2>
-      <div class="ph-head" aria-hidden="true"><span>#</span><span>Start</span><span>End</span><span>Length</span></div>
-      <div id="phrases" role="listbox" tabindex="0" aria-labelledby="h-phrases" aria-describedby="phrasesHelp"></div>
-      <p id="phrasesHelp" class="note">Up and Down choose a phrase and select it as the passage (nothing is corrected); Enter plays it.</p>
-    </section>
+  <section id="phraseSection" class="tr-strip es-card" aria-labelledby="h-phrases">
+    <header><h2 id="h-phrases">Phrases</h2><span class="es-note" id="phraseWords"></span></header>
+    <div id="phrases" class="es-well" role="group" aria-labelledby="h-phrases" aria-describedby="phrasesHelp"></div>
+    <p id="phrasesHelp" class="es-note">Press a phrase to make it the passage (nothing is corrected); press it twice, or Enter on the chosen one, to hear it. Left and Right go from one to the next.</p>
+  </section>
 
-    <section id="editSection" class="tr-box" aria-labelledby="h-edit">
-      <h2 id="h-edit">Correct a passage</h2>
-      <fieldset>
-        <legend>Passage</legend>
-        <div class="row">
-          <label>Start <input id="selStart" type="number" class="es-control" min="0" step="0.01" inputmode="decimal"> s</label>
-          <button id="startFromCursor" class="es-btn es-small" type="button">Start from cursor</button>
+  <aside class="tr-insp" aria-label="Correct and settle">
+    <section id="editSection" class="es-card" aria-labelledby="h-edit">
+      <header><h2 id="h-edit">Correct a passage</h2><span class="es-chip" id="passState">Nothing marked</span></header>
+      <div class="tr-part">
+        <div id="passage"></div>
+        <div class="es-row">
+          <button id="startFromCursor" class="es-btn es-small" type="button">Start at the cursor</button>
+          <button id="endFromCursor" class="es-btn es-small" type="button">End at the cursor</button>
+          <button id="selClear" class="es-btn es-small es-quiet" type="button">Clear</button>
         </div>
-        <div class="row">
-          <label>End <input id="selEnd" type="number" class="es-control" min="0" step="0.01" inputmode="decimal"> s</label>
-          <button id="endFromCursor" class="es-btn es-small" type="button">End from cursor</button>
-        </div>
-        <div class="row">
-          <button id="markMode" class="es-btn es-small" type="button" aria-pressed="false">Drag to mark</button>
-          <label class="note"><input type="checkbox" id="pinMark"> Stay in Drag to mark after Apply</label>
-          <button id="selClear" class="es-btn es-small" type="button">Clear passage</button>
+        <div class="es-row">
+          <label>Drag to mark <input type="checkbox" id="markMode"></label>
+          <label>Keep it on after Apply <input type="checkbox" id="pinMark"></label>
         </div>
         <p id="selMsg" role="alert"></p>
-        <p id="fixHint" class="note"></p>
-      </fieldset>
-      <fieldset id="fixSet">
-        <legend>What is it there?</legend>
-        <div class="row" role="radiogroup" aria-label="What is it there?" id="fixKind">
-          <button class="es-btn es-small" type="button" role="radio" aria-checked="false" data-fix="down">An octave lower</button>
-          <button class="es-btn es-small" type="button" role="radio" aria-checked="false" data-fix="up">An octave higher</button>
-          <button class="es-btn es-small" type="button" role="radio" aria-checked="false" data-fix="silent">Nothing sounds</button>
-          <button class="es-btn es-small" type="button" role="radio" aria-checked="false" data-fix="sound">Something sounds</button>
-          <button class="es-btn es-small" type="button" role="radio" aria-checked="false" data-fix="pitch">This pitch</button>
-        </div>
-        <div class="row" id="pitchRow" hidden>
-          <label>Pitch <input id="fixPitch" type="text" class="es-control pitch" placeholder="440 or A4 −15" autocomplete="off" spellcheck="false" aria-describedby="pitchHelp"></label>
-          <button id="pitchFromCursor" class="es-btn es-small" type="button">From cursor</button>
-          <span id="pitchHelp" class="note">Hertz, or a note with cents (A4 −15, B♭3 +20).</span>
-        </div>
-        <div class="row">
-          <button id="preview" class="es-btn" type="button" disabled>Preview</button>
-          <button id="apply" class="es-btn es-primary" type="button" disabled>Apply to this line</button>
-          <button id="cancel" class="es-btn" type="button" disabled>Cancel</button>
-          <button id="fixUndo" class="es-btn" type="button" disabled>Undo</button>
-        </div>
-        <div class="row" id="compareRow" hidden>
-          <span class="seg-label" id="l-cmp">Compare</span>
-          <span class="seg" role="radiogroup" aria-labelledby="l-cmp" id="compare">
-            <button class="es-btn es-small" type="button" role="radio" aria-checked="false" data-cmp="sound">Recording</button>
-            <button class="es-btn es-small" type="button" role="radio" aria-checked="false" data-cmp="before">Before</button>
-            <button class="es-btn es-small" type="button" role="radio" aria-checked="true" data-cmp="after">After</button>
-          </span>
-          <span class="note">The passage loops with a little before and after; switching keeps the place.</span>
-        </div>
-        <p class="note" id="previewNote"></p>
-      </fieldset>
-      <ol id="fixList" class="note" aria-label="Corrections applied to this line"></ol>
-      <div class="row">
-        <button id="fixLearn" class="es-btn" type="button" disabled>Learn settings for future lines</button>
-        <span class="note">Active settings: <b id="profileName">the defaults</b></span>
+        <p id="fixHint" class="es-note"></p>
       </div>
-      <ul class="note" id="fixLessons"></ul>
+      <div class="tr-part" id="fixSet">
+        <div id="fixKind"></div>
+        <div class="es-row" id="pitchRow" hidden>
+          <label class="es-field">Pitch <input id="fixPitch" type="text" size="12" placeholder="440 or A4 −15" autocomplete="off" spellcheck="false" aria-describedby="pitchHelp"></label>
+          <button id="pitchFromCursor" class="es-btn es-small" type="button">From the cursor</button>
+          <span id="pitchHelp" class="es-note">Hertz, or a note with cents (A4 −15, B♭3 +20).</span>
+        </div>
+        <div class="tr-apply">
+          <button id="apply" class="es-btn es-primary es-big" type="button" disabled>Apply to this line</button>
+          <button id="preview" class="es-btn" type="button" disabled>Hear the change</button>
+          <button id="cancel" class="es-btn es-quiet" type="button" disabled>Cancel</button>
+          <button id="fixUndo" class="es-btn es-quiet" type="button" disabled>Undo</button>
+        </div>
+        <div id="compareRow" class="tr-part" hidden>
+          <label>Compare <select id="compare"><option value="sound">Recording</option><option value="before">Before</option><option value="after" selected>After</option></select></label>
+          <p class="es-note">The passage loops with a little before and after; switching keeps the place.</p>
+        </div>
+        <p class="es-note" id="previewNote"></p>
+        <ol id="fixList" class="es-note" aria-label="Corrections applied to this line"></ol>
+      </div>
+      <div class="tr-part">
+        <div class="es-row">
+          <button id="fixLearn" class="es-btn" type="button" disabled>Learn settings for future lines</button>
+          <span class="es-note">Active settings: <b id="profileName">the defaults</b></span>
+        </div>
+        <ul class="es-note" id="fixLessons"></ul>
+      </div>
     </section>
-  </div>
 
-  <section id="heardSection" class="tr-box" aria-labelledby="h-heard">
-    <h2 id="h-heard">What it heard</h2>
+    <details id="settings" class="es-card">
+      <summary>Tracking settings: <span class="sum" id="settingsSum"></span></summary>
+      <div class="tr-set">
+        <label class="es-field">What is it?
+          <select id="preset" class="es-control">
+            <option value="any">Anything (28 to 2100 Hz)</option>
+            <option value="voice">A voice (60 to 1400 Hz)</option>
+            <option value="bass">A bass (28 to 600 Hz)</option>
+            <option value="sax">A saxophone or wind (50 to 1300 Hz)</option>
+            <option value="lead">A synth lead (40 to 2600 Hz)</option>
+          </select>
+        </label>
+        <label>Lowest pitch <input id="fmin" type="number" min="20" max="4000" step="1"></label>
+        <label>Highest pitch <input id="fmax" type="number" min="40" max="5000" step="1"></label>
+        <div class="es-row"><button id="retrace" class="es-btn" type="button" disabled>Trace again</button></div>
+        <div class="es-row">
+          <label>Use the learned settings <input type="checkbox" id="useProfile"></label>
+          <span class="es-note" id="profileName2">none yet</span>
+        </div>
+        <div class="es-row">
+          <button id="profileSave" class="es-btn es-small" type="button">Export the settings…</button>
+          <button id="profileForget" class="es-btn es-small es-quiet" type="button">Forget them</button>
+        </div>
+        <p class="es-note">Corrections change this line only. <b>Learn settings for future lines</b> turns them into settings (a range, and how readily it hears a pitch) that later lines are traced with.</p>
+      </div>
+    </details>
+  </aside>
+
+  <section id="heardSection" class="es-card" aria-labelledby="h-heard">
+    <header><h2 id="h-heard">What it heard</h2></header>
     <div class="words" id="words"></div>
-    <div class="row">
-      <label>Reference <select id="reference" class="es-control">
-        <option value="set" selected>The set's pitch classes</option>
-        <option value="grid">All twelve semitones (equal temperament)</option>
-        <option value="drone">Cents above a drone</option>
-        <option value="none">None (hertz only)</option>
-      </select></label>
-      <span id="setBox" class="row">
-        <label>Set <input id="pcSet" type="text" class="es-control pitch" autocomplete="off" spellcheck="false" aria-describedby="setHelp"></label>
-        <button id="setFromLine" class="es-btn es-small" type="button">From the line</button>
-        <span id="setHelp" class="note">The pitch classes the line dwells on; type note names to read it against another set (D E F♯ A B).</span>
-      </span>
-      <label id="droneBox" hidden>Drone <input id="drone" type="text" class="es-control pitch" value="D3" autocomplete="off" spellcheck="false"></label>
-    </div>
   </section>
 
-  <details id="settings" class="tr-box">
-    <summary>Settings: <span class="sum" id="settingsSum"></span></summary>
-    <div class="row">
-      <label>What is it?
-        <select id="preset" class="es-control">
-          <option value="any">Anything (28 to 2100 Hz)</option>
-          <option value="voice">A voice (60 to 1400 Hz)</option>
-          <option value="bass">A bass (28 to 600 Hz)</option>
-          <option value="sax">A saxophone or wind (50 to 1300 Hz)</option>
-          <option value="lead">A synth lead (40 to 2600 Hz)</option>
-        </select>
-      </label>
-      <label>From <input id="fmin" type="number" class="es-control" min="20" max="4000" step="1"> Hz</label>
-      <label>to <input id="fmax" type="number" class="es-control" min="40" max="5000" step="1"> Hz</label>
-      <button id="retrace" class="es-btn" type="button" disabled>Trace again</button>
-    </div>
-    <div class="row">
-      <label><input type="checkbox" id="useProfile"> Trace with the learned settings (<span id="profileName2">none yet</span>)</label>
-      <button id="profileSave" class="es-btn es-small" type="button">Export the settings…</button>
-      <button id="profileForget" class="es-btn es-small" type="button">Forget them</button>
-    </div>
-    <p class="note">Corrections change this line only. <b>Learn settings for future lines</b> turns them into settings (a range, and how readily it hears a pitch) that later lines are traced with.</p>
-  </details>
-
-  <section id="outSection" class="tr-box" aria-labelledby="h-out">
-    <h2 id="h-out">Export <span class="note" id="outScope"></span></h2>
-    <div class="row">
+  <section id="outSection" class="es-card" aria-labelledby="h-out">
+    <header><h2 id="h-out">Keep and export</h2><span class="es-note" id="outScope"></span></header>
+    <div class="es-row">
+      <button id="keepTake" class="es-btn es-primary" type="button" hidden>Keep as a take</button>
       <button id="saveMidi" class="es-btn" type="button">Export MIDI</button>
-      <label>as <select id="bend" class="es-control"><option value="mpe" selected>MPE (Vane, Clair, Menagerie, any MPE synth)</option><option value="2">one channel, bend ±2</option><option value="12">one channel, bend ±12</option><option value="24">one channel, bend ±24</option><option value="48">one channel, bend ±48</option></select></label>
+      <label class="es-field">as <select id="bend" class="es-control"><option value="mpe" selected>MPE (Vane, Clair, Menagerie, any MPE synth)</option><option value="2">one channel, bend ±2</option><option value="12">one channel, bend ±12</option><option value="24">one channel, bend ±24</option><option value="48">one channel, bend ±48</option></select></label>
     </div>
-    <div class="row">
+    <div class="es-row">
       <button id="saveCsv" class="es-btn" type="button">Export CSV</button>
       <button id="saveJson" class="es-btn" type="button">Export JSON</button>
       <button id="saveSvg" class="es-btn" type="button">Export the drawing (SVG)</button>
-      <button id="keepTake" class="es-btn" type="button" hidden>Keep as a take</button>
     </div>
-    <p class="note">MIDI carries the line as notes with pitch bends: a new note where the line steps or re-attacks, and glides, scoops and vibrato as bends, to the cent. MPE gives each note its own channel (bend ±48); the one-channel forms are for synths without MPE (set the synth's bend range to match). CSV and JSON keep the sampled values as they are: time, hertz and fractional MIDI note, every 4 ms.</p>
+    <p class="es-note">MIDI carries the line as notes with pitch bends: a new note where the line steps or re-attacks, and glides, scoops and vibrato as bends, to the cent. MPE gives each note its own channel (bend ±48); the one-channel forms are for synths without MPE (set the synth's bend range to match). CSV and JSON keep the sampled values as they are: time, hertz and fractional MIDI note, every 4 ms.</p>
   </section>
 </div>
 <script type="module" src="app.js"></script>

@@ -55,15 +55,13 @@ window.addEventListener("error", function (e) {
 <\/script>`;
 
 let html = readFileSync(join(pageDir, "index.html"), "utf8");
-// The suite's design tokens and components (light paper, warm dark), inlined
-// where the page marks them: the page's own styles come after and use them.
-const uiDir = join(monorepo, "packages/ui/tokens");
-const suiteCss = ["tokens.css", "components.css"].map((f) => readFileSync(join(uiDir, f), "utf8")).join("\n");
-if (!html.includes("<!-- suite tokens -->")) throw new Error("page/index.html has no <!-- suite tokens --> marker");
-html = html.replace("<!-- suite tokens -->", () => `<style>\n${suiteCss.replaceAll("</style", "<\\/style")}\n</style>`);
+// The tokens, the components and the two fonts go in the page, in place of its links to them, and what the page only
+// needs in a checkout is taken out (packages/ui/tools/inline-styles.mjs).
+const { inlineStyles } = await import(join(monorepo, "packages/ui/tools/inline-styles.mjs"));
+html = inlineStyles(html);
 const stamp = new Date().toISOString().slice(0, 16).replace("T", " ") + " UTC";
 html = html.replace("<head>", () => "<head>" + prelude);
-html = html.replace("</body>", () => `<div id="build" style="position:fixed;right:6px;bottom:3px;font:10px ui-monospace,monospace;opacity:.45;pointer-events:none">UI ${stamp}</div>\n<script>${js}</script>\n</body>`);
+html = html.replace("</body>", () => `<p id="build" class="muted" title="When this page was built">Page built ${stamp}</p>\n<script>${js}</script>\n</body>`);
 if (/<script[^>]*type="module"/.test(html)) throw new Error("module script in the page");
 
 const outFile = join(here, "index.html");
@@ -89,7 +87,7 @@ if (!playwright) {
   await page.addInitScript(() => { window.__posted = []; window.__ENKERLI__ = { framework: "test", post: (s) => window.__posted.push(s) }; });
   await page.goto("file://" + outFile);
   await page.waitForTimeout(500);
-  const ok = await page.evaluate(() => document.querySelectorAll("#modes button").length === 4
+  const ok = await page.evaluate(() => document.querySelectorAll("#modes input[type=radio]").length === 4
     && window.__posted.some((s) => s.includes('"uiReady"')));
   await browser.close();
   if (!ok || errors.length) throw new Error("smoke render failed: " + (ok ? errors.join("; ") : "no mode buttons or no uiReady"));

@@ -207,12 +207,15 @@ export function createLibraryBrowser(host, options = {}) {
   toolbar.append(titleEl, countEl, searchWrap, sortSel);
   // Front doors are optional — an app that already has its own New/Import
   // affordances (ProgGenie's outer four) hides the browser's to avoid duplicates.
-  if (opts.frontDoors !== false) toolbar.append(doors);
+  // Only the doors that lead somewhere: a piece with its own Import button passes neither handler.
+  newBtn.hidden = !opts.onNew; importBtn.hidden = !opts.onImport;
+  if (opts.frontDoors !== false && (opts.onNew || opts.onImport)) toolbar.append(doors);
 
   const hasAnyFacet = multiFacets.length > 0 || !!favFacet || !!ratingFacet;
 
   // ── render volatile regions ──
-  function renderFacets() {
+  const renderFacets = () => keepingFocus(facetInner, drawFacets);
+  function drawFacets() {
     const showFacets = hasAnyFacet && items.length >= facetMin;
     host.classList.toggle("no-facets", !showFacets);
     facetWrap.hidden = !showFacets;
@@ -272,7 +275,8 @@ export function createLibraryBrowser(host, options = {}) {
       : "";
   }
 
-  function renderList() {
+  const renderList = () => keepingFocus(list, drawList);
+  function drawList() {
     const rows = filtered();
     countEl.textContent = rows.length + (rows.length !== items.length ? " / " + items.length : "");
     const showFacets = items.length >= facetMin;
@@ -299,6 +303,15 @@ export function createLibraryBrowser(host, options = {}) {
     list.innerHTML = rows.map((it) => rowHtml(it)).join("");
   }
 
+  /** Runs `draw`, which rewrites `within`, and gives the focus back to the control that had it. */
+  function keepingFocus(within, draw) {
+    const at = within.contains(document.activeElement) ? document.activeElement : null;
+    const attr = at && ["data-row", "data-fav", "data-menu", "data-facet"].find((a) => at.hasAttribute(a));
+    const value = attr && at.getAttribute(attr);
+    draw();
+    if (attr) within.querySelector(`[${attr}="${cssq(value)}"]`)?.focus({ preventScroll: true });
+  }
+
   function rowHtml(it) {
     const badgeF = multiFacets.find((f) => f.badge);
     const pipF = multiFacets.find((f) => f.pip || f.dot);
@@ -309,11 +322,12 @@ export function createLibraryBrowser(host, options = {}) {
     const tags = tagF ? facetVals(tagF, it) : [];
     const renaming = state.renaming === it.id;
     return `<div class="lib-row${state.selectedId === it.id ? " sel" : ""}" data-id="${esc(it.id)}">` +
-      (showFav ? `<button class="fav-btn" type="button" aria-pressed="${favOf(it)}" title="${favOf(it) ? "Unfavorite" : "Favorite"}" data-fav="${esc(it.id)}">${favOf(it) ? "★" : "☆"}</button>` : "") +
+      (showFav ? `<button class="fav-btn" type="button" aria-pressed="${favOf(it)}" title="Favorite" aria-label="Favorite: ${esc(nameOf(it) || it.id)}" data-fav="${esc(it.id)}">${favOf(it) ? "★" : "☆"}</button>` : "") +
       `<div class="row-main"><div class="row-name">` +
         (renaming
           ? `<input class="rename-input" value="${esc(nameOf(it))}" data-rename="${esc(it.id)}">`
-          : highlight(nameOf(it), state.q)) +
+          // A real button, so Tab and Enter open a row as a click does.
+          : `<button class="row-open" type="button" data-row="${esc(it.id)}"${state.selectedId === it.id ? ' aria-current="true"' : ""}>${highlight(nameOf(it), state.q)}</button>`) +
       `</div><div class="row-meta">` +
         (badge ? `<span class="cat-badge">${esc(badge)}</span>` : "") +
         (pips.length ? `<span class="dims">${pips.map((d) => `<span class="dim-pip"><span class="es-dot ${esc(d)}"></span>${esc(labelFor(pipF, d))}</span>`).join("")}</span>` : "") +
@@ -506,7 +520,11 @@ export function createLibraryBrowser(host, options = {}) {
     if (opts.openOnRowClick && opts.onOpen) opts.onOpen(it);
     renderList();
     const el2 = list.querySelector(`.lib-row[data-id="${cssq(it.id)}"]`);
-    if (el2 && el2.scrollIntoView) el2.scrollIntoView({ block: "nearest" });
+    if (!el2) return;
+    // Within the list only: scrollIntoView would move the whole page away from the control that was pressed.
+    const box = list.getBoundingClientRect(), r = el2.getBoundingClientRect();
+    if (r.top < box.top) list.scrollTop -= box.top - r.top;
+    else if (r.bottom > box.bottom) list.scrollTop += r.bottom - box.bottom;
   }
 
   return {

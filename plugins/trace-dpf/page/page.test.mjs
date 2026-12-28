@@ -82,10 +82,10 @@ describe("Trace's page in the plugin", () => {
   it("keeps what Play sounds with the host's project, and opens on what the project kept", () => {
     const kept = () => JSON.parse(wire().filter((m) => m.id === "traceRemember").at(-1).payload.state);
     expect(kept().hear).toBe("both");
-    $("what").querySelector('[data-what="trace"]').click();
+    $("what").value = "trace"; $("what").dispatchEvent(new Event("change"));
     expect(kept().hear).toBe("trace");
     expect(kept().curve).toBeTruthy();
     window.__ENKERLI__.receive("traceSession", { curve: JSON.stringify({ hear: "sound" }), takeSeconds: 0 });
-    expect($("what").querySelector('[aria-checked="true"]').dataset.what).toBe("sound");
+    expect($("what").value).toBe("sound");
   });
 });

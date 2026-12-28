@@ -19,6 +19,7 @@ interface ShortcutHandlers {
 export function deleteAllowedFrom(target: EventTarget | null): boolean {
   const el = target as HTMLElement | null;
   if (!el || el === document.body || el === document.documentElement) return true;
+  if (el.closest?.('.row-open[aria-current="true"]')) return true;   // the selected clip's row in the library
   const card = el.closest?.('.mc-clip-card');
   if (card) return card.getAttribute('aria-pressed') === 'true';
   return !usesOwnKeys(el);
@@ -31,7 +32,7 @@ export function deleteAllowedFrom(target: EventTarget | null): boolean {
  * on/off switch (WCAG 2.1.4) and never fire while typing or with Ctrl, Alt
  * or Cmd held. Space plays or pauses only when focus isn't on a control that
  * Space presses. Delete removes the clip only from the page or from that
- * clip's own card; Backspace no longer deletes anything, since it's the key
+ * clip's own row; Backspace no longer deletes anything, since it's the key
  * people press to fix a typo and a focused button catches it.
  */
 export function useKeyboardShortcuts(handlers: ShortcutHandlers) {

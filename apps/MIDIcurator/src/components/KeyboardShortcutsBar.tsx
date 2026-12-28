@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { setSingleKeyShortcuts, singleKeyShortcutsEnabled } from '@enkerli/ui/keyboard';
+import { Toggle } from './suite';
 
 /**
  * The shortcut legend, with the switch for letter shortcuts (WCAG 2.1.4).
@@ -17,28 +18,18 @@ export function KeyboardShortcutsBar() {
       window.removeEventListener('storage', sync);
     };
   }, []);
-  const off = letters ? undefined : { opacity: 0.5, textDecoration: 'line-through' as const };
+  const key = (keys: string, what: string, letter = false) => (
+    <li className={letter && !letters ? 'is-off' : undefined}><kbd>{keys}</kbd> {what}</li>
+  );
   return (
-    <div className="mc-shortcuts-bar">
-      <span><kbd className="mc-kbd">&uarr;&darr;</kbd> Clips</span>
-      <span><kbd className="mc-kbd">&larr;&rarr;</kbd> Segments</span>
-      <span><kbd className="mc-kbd">Space</kbd> Play/Pause</span>
-      <span><kbd className="mc-kbd">Enter</kbd> Set chord</span>
-      <span><kbd className="mc-kbd">Delete</kbd> Delete clip</span>
-      <span style={off}><kbd className="mc-kbd">S</kbd> Scissors</span>
-      <span style={off}><kbd className="mc-kbd">D</kbd> Download</span>
-      <span style={off}><kbd className="mc-kbd">G</kbd> Generate 5</span>
-      <span style={off}><kbd className="mc-kbd">V</kbd> Generate 1</span>
-      <span style={off}><kbd className="mc-kbd">X</kbd> Flag</span>
-      <label style={{ display: 'inline-flex', alignItems: 'center', gap: 4, cursor: 'pointer' }}>
-        <input
-          type="checkbox"
-          checked={letters}
-          onChange={(e) => { setSingleKeyShortcuts(e.target.checked); setLetters(e.target.checked); }}
-        />
-        Letter shortcuts
-      </label>
-      <span className="mc-storage-note">All data stored locally in your browser</span>
-    </div>
+    <details className="es-card mc-keys">
+      <summary>Keys</summary>
+      <ul>
+        {key('↑ ↓', 'Clips')}{key('← →', 'Segments')}{key('Space', 'Play or pause')}{key('Enter', 'Keep the chord')}{key('Delete', 'Delete the clip')}
+        {key('S', 'Scissors', true)}{key('D', 'Export MIDI', true)}{key('G', 'Make a family', true)}{key('V', 'Make one variant', true)}{key('X', 'Flag', true)}
+      </ul>
+      <Toggle label="Letter keys" pressed={letters} onChange={(on) => { setSingleKeyShortcuts(on); setLetters(on); }} />
+      <p className="es-note">Your clips stay on this device.</p>
+    </details>
   );
 }
