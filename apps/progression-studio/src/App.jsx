@@ -9,15 +9,17 @@ import { progressionFromSMF } from "@enkerli/midi";
 import { createBridge } from "./juceBridge.js";
 import * as midiOut from "./webmidi-out.js";
 import { analyzeKeyAreas, applySubstitutions, assertDegree, chordScaleFor, octaveOf, parseLeadsheet, planModulation, realizeChord, resolveDegree, spellRoot, transitionMotion } from "@enkerli/theory";
-import { createGlobalCluster } from "@enkerli/ui/global-cluster";
-import appIcon from "@enkerli/ui/icons/proggenie.svg";
 import { createPianoRoll } from "@enkerli/ui/piano-roll";
 import { createPitchGrid } from "@enkerli/ui/pitch-grid";
 import { createLibraryBrowser } from "@enkerli/ui/library-browser";
 import { toast } from "@enkerli/ui/toast";
 import { createLeadsheetEditor } from "@enkerli/ui/leadsheet-editor";
 import { createChordInput } from "./chordInput.js";
+import { bindPlayKey } from "@enkerli/ui/transport";
 import TapToPlay from "./TapToPlay.jsx";
+import { Menu, Slider, Strip, Toggle, Transport } from "./suite.jsx";
+import { frameCluster, frameCurrent, frameSay } from "./frame.js";
+import { rollChords } from "./rollChords.js";
 import { transitionChoice, ratingChoice, loadPendingChoices, savePendingChoices, curationLogItem } from "./curationChoices.js";
 
 /**
@@ -73,7 +75,6 @@ const REHARM_LEVELS = { subtle: { tritone: 0.25, backdoor: 0.15 }, bold: { trito
 const SMART_LEVELS = { on: 0.6, deep: 1 };
 const SHARP = ["C", "C♯", "D", "D♯", "E", "F", "F♯", "G", "G♯", "A", "A♯", "B"];
 const midiName = (m) => SHARP[((m % 12) + 12) % 12] + octaveOf(m);
-const LBL = { display: "grid", gap: 4, fontSize: "var(--es-text-sm)" }; // generator control label
 
 /** The transition-table label (numeral + suffix) for a progression chord, in
  *  a key — degree chords read it off directly; absolute chords derive the
@@ -250,14 +251,17 @@ function usePlayer() {
   const stopRef = useRef(() => {});
   const [playing, setPlaying] = useState(false);
   const [playhead, setPlayhead] = useState(-1);
+  const [cue, setCue] = useState(0); // the chord the next Play starts from: where Pause was pressed
 
+  /** Pause: the next Play takes up at the chord it stopped on. */
   function stop() {
     stopRef.current();
     setPlaying(false);
+    setCue(Math.max(0, playhead));
     setPlayhead(-1);
   }
 
-  function play(voicings, bpm) {
+  function play(whole, bpm, from = 0) {
     stopRef.current();
     const ctx = (ctxRef.current ??= new (window.AudioContext || window.webkitAudioContext)());
     // When a MIDI output is chosen, notes go there (external synth / another
@@ -270,6 +274,8 @@ function usePlayer() {
     const timers = [];
     const msFromNow = (t) => Math.max(0, (t - ctx.currentTime) * 1000);
 
+    const first = from < whole.length ? from : 0;
+    const voicings = whole.slice(first);
     let accBeats = 0;
     voicings.forEach((v, i) => {
       const start = t0 + accBeats * beat;
@@ -296,10 +302,10 @@ function usePlayer() {
           nodes.push(osc);
         }
       }
-      timers.push(setTimeout(() => setPlayhead(i), msFromNow(start)));
+      timers.push(setTimeout(() => setPlayhead(first + i), msFromNow(start)));
       accBeats += v.dur ?? 2;
     });
-    timers.push(setTimeout(() => { setPlaying(false); setPlayhead(-1); }, (t0 - ctx.currentTime + accBeats * beat) * 1000));
+    timers.push(setTimeout(() => { setPlaying(false); setPlayhead(-1); setCue(0); }, (t0 - ctx.currentTime + accBeats * beat) * 1000));
 
     stopRef.current = () => {
       for (const n of nodes) { try { n.stop(); } catch { /* already stopped */ } }
@@ -310,7 +316,7 @@ function usePlayer() {
   }
 
   useEffect(() => () => stopRef.current(), []);
-  return { play, stop, playing, playhead };
+  return { play, stop, playing, playhead, cue, setCue };
 }
 
 /** Standalone MIDI output: enable Web MIDI, track ports, remember the choice
@@ -357,28 +363,6 @@ function useMidiOut(enabled) {
   return { outputs, selectedId, error, select };
 }
 
-/** The shared frame's global cluster (theme · MIDI · density · Library) as a
- *  React island. MIDI is now the shared chip + popover panel — this retired
- *  the app's own MidiOutSelect (the chrome lives in @enkerli/ui, DIN-5 icon
- *  included). `midi` must be memoized upstream: update() re-renders the
- *  cluster, and playback re-renders App at 10 Hz. */
-function GlobalClusterMount({ midi, densityTargetRef, libCount, onLibToggle }) {
-  const hostRef = useRef(null);
-  const clusterRef = useRef(null);
-  const onLibRef = useRef(onLibToggle); onLibRef.current = onLibToggle;
-  useEffect(() => {
-    clusterRef.current = createGlobalCluster(hostRef.current, {
-      midi, densityTarget: densityTargetRef.current,
-      library: { count: libCount, onToggle: () => onLibRef.current() },
-    });
-    return () => clusterRef.current.destroy();
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps -- mounts once
-  useEffect(() => {
-    clusterRef.current?.update({ midi, library: { count: libCount, onToggle: () => onLibRef.current() } });
-  }, [midi, libCount]);
-  return <div ref={hostRef} />;
-}
-
 /** The Library — the musician's saved things, as the shared @enkerli/ui
  *  LibraryBrowser (Design pass · Q2) — a React island over the
  *  framework-agnostic component. Entries are @enkerli/library envelopes;
@@ -422,22 +406,23 @@ function LibraryPanel({ library, onOpen, onRename, onDuplicate, onDelete }) {
     return () => browserRef.current?.destroy();
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { browserRef.current?.setItems(library); }, [library]);
-  return <div ref={hostRef} style={{ height: "min(52vh, 460px)", border: "1px solid var(--es-border)", borderRadius: "var(--es-radius-md)", overflow: "hidden", background: "var(--es-bg)" }} />;
+  return <div ref={hostRef} className="pg-library" />;
 }
 
-/** Progression shape — the suite's shared piano roll, read-only. */
-function ProgressionShape({ voicings, channelMode, beat }) {
+/** Progression shape: the suite's piano roll, with what each note does in its chord. */
+function ProgressionShape({ voicings, channelMode, beat, chords, spans }) {
   const hostRef = useRef(null);
   const rollRef = useRef(null);
   const { notes, lengthBeats } = useMemo(
     () => voicingsToClip(voicings, channelMode),
     [voicings, channelMode],
   );
+  const under = useMemo(() => rollChords(chords, spans.starts, spans.total), [chords, spans]);
   useEffect(() => {
-    rollRef.current = createPianoRoll(hostRef.current, { height: 120 });
+    rollRef.current = createPianoRoll(hostRef.current, { height: 160 });
     return () => rollRef.current.destroy();
   }, []);
-  useEffect(() => { rollRef.current.update({ notes, lengthBeats }); }, [notes, lengthBeats]);
+  useEffect(() => { rollRef.current.update({ notes, lengthBeats, chords: under }); }, [notes, lengthBeats, under]);
   useEffect(() => { rollRef.current.setPlayhead(beat); }, [beat]);
   return <div ref={hostRef} />;
 }
@@ -473,29 +458,25 @@ function gridSig(grid) {
  *  big, its lit scale grid, and what's next up. */
 function NowPlaying({ current, next, grid, layout, onLayout }) {
   return (
-    <div className="es-panel" style={{ marginTop: "var(--es-space-3)", display: "flex", gap: "var(--es-space-4)", alignItems: "center", flexWrap: "wrap" }}>
-      <div style={{ minWidth: 110 }}>
-        <div className="es-eyebrow">now playing</div>
-        <div style={{ fontSize: "var(--es-text-xl)", fontWeight: 700, lineHeight: 1.1 }}>{current.primary}</div>
-        <div style={{ color: "var(--es-fg-muted)", fontFamily: "var(--es-font-mono)" }}>{current.secondary}</div>
+    <section className="es-card pg-now" aria-label="Now playing">
+      <div className="pg-now-chord">
+        <span className="pg-small">Now playing</span>
+        <strong>{current.primary}</strong>
+        <span className="es-num">{current.secondary}</span>
       </div>
       {grid && <PadGrid rootPc={grid.rootPc} roles={grid.roles} now={grid.now} layout={layout} sig={gridSig(grid)} />}
-      <div style={{ display: "flex", flexDirection: "column", gap: 6, maxWidth: 200 }}>
-        {current.scale && <span style={{ fontSize: "var(--es-text-sm)", color: "var(--es-fg-2)" }}>{current.scale}</span>}
-        <div style={{ display: "flex", gap: 4 }}>
-          {[["square", "▦ square"], ["hex", "⬡ hex"]].map(([l, g]) => (
-            <button key={l} className={`es-btn es-small ${layout === l ? "es-primary" : ""}`} onClick={() => onLayout(l)}>{g}</button>
-          ))}
-        </div>
+      <div className="pg-now-scale">
+        {current.scale && <span className="pg-small">{current.scale}</span>}
+        <Strip label="Pads" value={layout} onChange={onLayout} options={[["square", "Squares"], ["hex", "Hexagons"]]} />
       </div>
       {next && (
-        <div style={{ marginLeft: "auto", textAlign: "right" }}>
-          <div className="es-eyebrow">next up</div>
-          <div style={{ fontSize: "var(--es-text-lg)", fontWeight: 600, color: "var(--es-fg-2)" }}>{next.primary}</div>
-          <div style={{ color: "var(--es-fg-muted)", fontFamily: "var(--es-font-mono)", fontSize: "var(--es-text-sm)" }}>{next.secondary}</div>
+        <div className="pg-now-chord pg-next">
+          <span className="pg-small">Next</span>
+          <strong>{next.primary}</strong>
+          <span className="es-num">{next.secondary}</span>
         </div>
       )}
-    </div>
+    </section>
   );
 }
 
@@ -503,7 +484,7 @@ function MultiplierBadge({ value }) {
   if (Math.abs(value - 1) < 1e-9) return null;
   const up = value > 1;
   return (
-    <span className={up ? "es-badge es-up" : "es-badge"}>
+    <span className="es-badge" title={up ? "Favoured" : "Eased off"}>
       ×{value >= 1 ? value.toFixed(2).replace(/\.?0+$/, "") : value.toPrecision(2)}
     </span>
   );
@@ -521,61 +502,49 @@ function CorpusStats({ table, mode, statsLabel, setStatsLabel, curation, setCura
   const maxCount = entries.length ? entries[0][1] : 1;
 
   return (
-    <div className="es-panel" style={{ marginTop: "var(--es-space-3)" }}>
-      <div style={{ display: "flex", alignItems: "baseline", gap: "var(--es-space-3)", flexWrap: "wrap" }}>
-        <h2 style={{ fontSize: "var(--es-text-md)", margin: 0 }}>Corpus statistics</h2>
-        <label style={{ display: "flex", gap: "var(--es-space-2)", alignItems: "center", fontSize: "var(--es-text-sm)" }}>
-          after
-          <select className="es-control" style={{ minHeight: 36 }} value={selected} onChange={(e) => setStatsLabel(e.target.value)}>
-            {labelsByMass.slice(0, 80).map((l) => <option key={l} value={l}>{l}</option>)}
-          </select>
-        </label>
-        <span style={{ color: "var(--es-fg-muted)", fontSize: "var(--es-text-sm)" }}>
-          {rowTotal.toLocaleString()} transitions out of {selected} in the corpus
-        </span>
-      </div>
-      <div style={{ display: "grid", gap: 6, marginTop: "var(--es-space-3)" }}>
+    <section className="es-card" aria-labelledby="pg-stats">
+      <header>
+        <h2 id="pg-stats">What follows a chord, in the corpus</h2>
+        <Menu label="After" value={selected} onChange={setStatsLabel} options={labelsByMass.slice(0, 80)} />
+      </header>
+      <p className="pg-small">{rowTotal.toLocaleString()} transitions out of {selected}. The bars carry your own weights.</p>
+      <ul className="pg-stats">
         {entries.map(([to, count]) => {
           const mult = multiplierFor(curation, selected, to);
           return (
-            <div key={to} style={{ display: "grid", gridTemplateColumns: "90px 1fr 64px 48px auto", gap: "var(--es-space-2)", alignItems: "center", fontSize: "var(--es-text-sm)" }}>
+            <li key={to}>
               <span className="es-num">{to}</span>
-              <div aria-hidden className="es-bar">
-                <div style={{ width: `${(count * (mult ?? 1)) / maxCount * 100}%` }} />
-              </div>
-              <span style={{ color: "var(--es-fg-muted)", textAlign: "right", fontFamily: "var(--es-font-mono)" }}>
-                {((count / rowTotal) * 100).toFixed(1)}%
-              </span>
+              <div aria-hidden className="es-bar"><div style={{ width: `${Math.min(100, (count * (mult ?? 1)) / maxCount * 100)}%` }} /></div>
+              <span className="es-num pg-small">{((count / rowTotal) * 100).toFixed(1)}%</span>
               <MultiplierBadge value={mult} />
-              <span style={{ display: "flex", gap: 4 }}>
-                <button className="es-btn es-small" aria-label={`Emphasize ${selected} to ${to}`}
-                  onClick={() => { setCuration((c) => adjustTransition(c, selected, to, TRANSITION_STEP)); onChoice?.(selected, to, true); }}>▲</button>
-                <button className="es-btn es-small" aria-label={`De-emphasize ${selected} to ${to}`}
-                  onClick={() => { setCuration((c) => adjustTransition(c, selected, to, 1 / TRANSITION_STEP)); onChoice?.(selected, to, false); }}>▼</button>
-              </span>
-            </div>
+              <Rate from={selected} to={to}
+                onMore={() => { setCuration((c) => adjustTransition(c, selected, to, TRANSITION_STEP)); onChoice?.(selected, to, true); }}
+                onLess={() => { setCuration((c) => adjustTransition(c, selected, to, 1 / TRANSITION_STEP)); onChoice?.(selected, to, false); }} />
+            </li>
           );
         })}
-      </div>
-    </div>
+      </ul>
+    </section>
   );
 }
 
-/** A labelled group of generator controls (Step 02 — generator, grouped).
- *  Optionally collapsible (the "Sound · advanced" group defaults closed). */
-function GenGroup({ label, hint, children, advanced, open, onToggle }) {
+/** More or less of one move, from a chord to the next. */
+function Rate({ from, to, onMore, onLess }) {
   return (
-    <div style={{ border: "1px solid var(--es-border)", borderRadius: "var(--es-radius-sm)", padding: "8px 10px 10px", background: "var(--es-bg-raised)" }}>
-      <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: (advanced && !open) ? 0 : 6 }}>
-        <span className="es-eyebrow">{label}</span>
-        {hint && <span style={{ fontSize: "var(--es-text-xs)", color: "var(--es-fg-muted)" }}>{hint}</span>}
-        {advanced && <button className="es-btn es-small" style={{ marginLeft: "auto", padding: "0 7px" }}
-          aria-expanded={open} aria-label={`${open ? "Hide" : "Show"} ${label}`} onClick={onToggle}>{open ? "▾" : "▸"}</button>}
-      </div>
-      {(!advanced || open) && (
-        <div style={{ display: "flex", flexWrap: "wrap", gap: "var(--es-space-2)", alignItems: "end" }}>{children}</div>
-      )}
-    </div>
+    <span className="pg-rate">
+      <button type="button" className="es-btn es-small" aria-label={`More: favour ${from} to ${to}`} onClick={onMore}>More</button>
+      <button type="button" className="es-btn es-small" aria-label={`Less: ease off ${from} to ${to}`} onClick={onLess}>Less</button>
+    </span>
+  );
+}
+
+/** A labelled group of generator settings. */
+function GenGroup({ label, children }) {
+  return (
+    <fieldset className="pg-group">
+      <legend>{label}</legend>
+      <div className="es-row">{children}</div>
+    </fieldset>
   );
 }
 
@@ -596,7 +565,6 @@ export default function App() {
   const [tapping, setTapping] = useState(false);
   const [host, setHost] = useState({ playing: false, bpm: 0 });
   const [runtime, setRuntime] = useState(null);
-  const appRef = useRef(null); // the shared frame's density target (.es-dense)
   const [temperature, setTemperature] = useState(1);
   const [reharm, setReharm] = useState("off"); // substitution reharm: off | subtle | bold
   const [modulate, setModulate] = useState("off"); // key changes every N bars: off | 4 | 8
@@ -616,7 +584,6 @@ export default function App() {
   const [resetArmed, setResetArmed] = useState(false); // two-tap confirm (WKWebView has no window.confirm)
   const [pendingProfile, setPendingProfile] = useState(null); // a loaded profile awaiting Replace/Merge
   const [profileError, setProfileError] = useState(null);
-  const [depthOpen, setDepthOpen] = useState(false); // "Depth · advanced" generator group (Context/Reharm/Modulation)
   const fileKindRef = useRef("profile"); // routes a native "fileOpened" to the right loader (profile | midi)
   const [library, setLibrary] = useState(loadLibrary); // the musician's saved things (documents · patches · profiles)
   const [docMeta, setDocMeta] = useState({ title: "", composer: "", source: "generated" }); // current document
@@ -632,7 +599,7 @@ export default function App() {
   const [voicingShape, setVoicingShape] = useState("close"); // close|open|drop2|drop3|spread|rootless|shell
   const [midiChord, setMidiChord] = useState({ notes: [], chord: null, symbol: null }); // live MIDI chord input
   const [latched, setLatched] = useState(null); // { symbol, notes } — last chord played, kept after release
-  const { play, stop, playing, playhead } = usePlayer();
+  const { play, stop, playing, playhead, cue, setCue } = usePlayer();
 
   useEffect(() => { saveCuration(curation); }, [curation]);
   useEffect(() => { savePendingChoices(pendingChoices); }, [pendingChoices]);
@@ -962,7 +929,7 @@ export default function App() {
   function noteTransition(from, to, liked, where, key = { tonic, mode }) {
     noteChoice(transitionChoice(from, to, liked, { tonicPc: TONIC_PC[key.tonic], mode: key.mode, where, idea: docMeta.title }));
   }
-  /** The whole progression rated: "More like this" or "Bit meh". */
+  /** The whole progression rated: "More like this" or "Less like this". */
   function noteRating(liked) {
     noteChoice(ratingChoice(labels, liked, { tonicPc: TONIC_PC[tonic], mode, where: "progression", idea: docMeta.title }));
   }
@@ -1313,76 +1280,68 @@ export default function App() {
     };
   }, [showLocalPlay, midiOutUi.outputs, midiOutUi.selectedId, midiOutUi.error, midiOutUi.select, isStandalone]);
 
-  return (
-    <div className="es-app" ref={appRef}>
-      {/* The shared frame: brand · (transport is host-owned) · the global
-          cluster — theme · MIDI · density · Library, same slots as every
-          suite app. */}
-      <div className="es-shellbar">
-        <div className="brand">
-          <img src={appIcon} alt="" />
-          <span className="nm">Progression Studio</span>
-          <span className="k">ProgGenie</span>
-        </div>
-        <div className="mid"></div>
-        <GlobalClusterMount midi={clusterMidi} densityTargetRef={appRef}
-          libCount={library.length} onLibToggle={() => setLibraryOpen((o) => !o)} />
-      </div>
-      <div style={{ maxWidth: 1100, margin: "0 auto", padding: "var(--es-space-4)" }}>
-        <header style={{ marginBottom: "var(--es-space-4)" }}>
-          <p style={{ color: "var(--es-fg-muted)", fontSize: "var(--es-text-sm)", margin: 0 }}>
-            Markov walk over {Object.keys(table[mode]).length} degree labels from 2,611 jazz lead sheets
-            {IN_PLUGIN && <> · host {host.playing ? "playing" : "stopped"}{host.bpm ? ` · ${Math.round(host.bpm)} bpm` : ""}</>}
-            {IN_PLUGIN && runtime && <> · {runtime.host} · {runtime.wrapper} · {runtime.memMB} MB</>}
-            {curatedEntries.length > 0 && <> · {curatedEntries.length} curated weight{curatedEntries.length > 1 ? "s" : ""}</>}
-          </p>
-        </header>
+  // The frame's own buttons and pill: the MIDI output, the library, and the progression that is open.
+  useEffect(() => {
+    frameCluster({ midi: clusterMidi, library: { count: library.length, onToggle: () => { setImportOpen(false); setLibraryOpen((o) => !o); } } });
+  }, [clusterMidi, library.length]);
+  const libraryRef = useRef(null);
+  useEffect(() => { if (libraryOpen) libraryRef.current?.scrollIntoView?.({ block: "nearest" }); }, [libraryOpen]);
+  useEffect(() => { frameCurrent({ label: docMeta.title.trim() || "Untitled progression", detail: `${tonic} ${mode}` }); }, [docMeta.title, tonic, mode]);
+  // What went wrong is written where it happened, and said in the frame's foot.
+  useEffect(() => { if (docError) frameSay(docError); }, [docError]);
+  useEffect(() => { if (profileError) frameSay(profileError); }, [profileError]);
 
-        {/* Document strip — the progression as a document: who it is, where it
-            came from, and the four front doors (New · Generate · Open · Import). */}
-        <div className="es-panel" style={{ marginBottom: "var(--es-space-3)" }}>
-          <div style={{ display: "flex", flexWrap: "wrap", gap: "var(--es-space-2)", alignItems: "flex-end" }}>
-            <label style={LBL}>Title
-              <input className="es-control" style={{ minWidth: 180 }} placeholder="Untitled progression"
+  // Play, for the piece on its own; in a host, the host's Play is the one that counts.
+  const togglePlay = () => (playing ? stop() : play(voicings, bpm, cue));
+  const toggleRef = useRef(togglePlay); toggleRef.current = togglePlay;
+  const fromTheTop = () => { setCue(0); if (playing) play(voicings, bpm); };
+  const topRef = useRef(fromTheTop); topRef.current = fromTheTop;
+  useEffect(() => (showLocalPlay ? bindPlayKey(() => toggleRef.current(), { onRestart: () => topRef.current() }) : undefined), [showLocalPlay]);
+  const beatNow = IN_PLUGIN && !playing ? hostBeat : playhead >= 0 ? (chordSpans.starts[playhead] ?? 0) : -1;
+  const newTake = () => { setSeed((n) => n + 1); setExtensions([]); };
+
+  return (
+    <div className="pg-app">
+        {/* The progression as a document: what it's called, where it came from, and the ways in
+            (New, Type or import, the Library in the frame's head). */}
+        <section className="es-card" aria-label="This progression">
+          <div className="es-row">
+            <label className="es-field pg-title">Title
+              <input className="es-control" placeholder="Untitled progression"
                 value={docMeta.title} onChange={(e) => setDocMeta((m) => ({ ...m, title: e.target.value }))} />
             </label>
-            <label style={LBL}>Composer
-              <input className="es-control" style={{ minWidth: 140 }} placeholder="—"
+            <label className="es-field">Composer
+              <input className="es-control" placeholder="Nobody named"
                 value={docMeta.composer} onChange={(e) => setDocMeta((m) => ({ ...m, composer: e.target.value }))} />
             </label>
-            <span className="es-badge" title="Where this progression came from"
-              style={{ alignSelf: "center" }}>{docMeta.source} · {tonic} {mode} · {docBarCount} bar{docBarCount === 1 ? "" : "s"}</span>
-            <span style={{ flex: 1 }} />
-            {/* Open moved to the shared-frame Library (cluster, top right,
-                Design pass · Q2's LibraryBrowser) — the doc strip keeps the
-                input paths plus the save affordance the browser doesn't own. */}
-            <button className="es-btn es-small" title="Blank the sheet — start a new progression from scratch"
-              onClick={() => { handleClear(); setDocMeta({ title: "", composer: "", source: "new" }); }}>New</button>
-            <button className="es-btn es-small" title="Type or paste a leadsheet in bar notation, or open a .mid file" aria-pressed={importOpen}
-              onClick={() => { setImportOpen((o) => !o); setLibraryOpen(false); }}>Type / Import…</button>
-            <button className="es-btn es-small es-primary" title="Save this progression to your library" onClick={saveToLibrary}>Save to library</button>
+            <span className="pg-small" title="Where this progression came from, its key and its length">{docMeta.source}, {tonic} {mode}, {docBarCount} bar{docBarCount === 1 ? "" : "s"}</span>
+            <span className="pg-end">
+              <button type="button" className="es-btn es-small" title="Blank the sheet: start a new progression from scratch"
+                onClick={() => { handleClear(); setDocMeta({ title: "", composer: "", source: "new" }); }}>New</button>
+              <button type="button" className="es-btn es-small" title="Type or paste a leadsheet in bar notation, or open a .mid file" aria-expanded={importOpen}
+                onClick={() => { setImportOpen((o) => !o); setLibraryOpen(false); }}>Type or import</button>
+              <button type="button" className="es-btn es-small" title="Save this progression to your library" onClick={saveToLibrary}>Save to library</button>
+            </span>
           </div>
-          {docError && <p style={{ color: "var(--es-danger, #b3261e)", fontSize: "var(--es-text-sm)", margin: "var(--es-space-2) 0 0" }}>{docError}</p>}
+          {docError && <p className="pg-error">{docError}</p>}
 
           {importOpen && (
-            <div style={{ marginTop: "var(--es-space-3)", paddingTop: "var(--es-space-3)", borderTop: "1px solid var(--es-border)" }}>
-              <label style={{ ...LBL, width: "100%" }}>Type or paste a leadsheet — bar notation (bars split on <code>|</code>, repeat a bar with <code>%</code>; several lines are fine)
-                <textarea className="es-control" rows={4} style={{ width: "100%", fontFamily: "var(--es-font-mono, monospace)" }}
+            <div className="pg-drawer">
+              <label className="pg-paste">Type or paste a leadsheet: a bar line is <code>|</code> or a new line, and <code>%</code> repeats a bar
+                <textarea className="es-control" rows={4}
                   placeholder={"Dm7 G7 | Cmaj7 | A7 | Dm7\nCmaj7 | Am7 | Dm7 G7 | Cmaj7 | %"}
                   value={pasteText} onChange={(e) => setPasteText(e.target.value)} />
               </label>
-              <div style={{ display: "flex", gap: "var(--es-space-2)", marginTop: "var(--es-space-2)" }}>
-                <button className="es-btn es-small es-primary" onClick={importPaste}>Use pasted chords</button>
-                <button className="es-btn es-small" title="Open a Standard MIDI File" onClick={importMidi}>Open .mid…</button>
-                <span style={{ fontSize: "var(--es-text-xs)", color: "var(--es-fg-muted)", alignSelf: "center" }}>
-                  realized in {tonic} {mode}
-                </span>
+              <div className="es-row">
+                <button type="button" className="es-btn es-small es-primary" onClick={importPaste}>Use these chords</button>
+                <button type="button" className="es-btn es-small" title="Open a Standard MIDI File" onClick={importMidi}>Open a .mid file</button>
+                <span className="pg-small">read in {tonic} {mode}</span>
               </div>
             </div>
           )}
 
           {libraryOpen && (
-            <div style={{ marginTop: "var(--es-space-3)", paddingTop: "var(--es-space-3)", borderTop: "1px solid var(--es-border)" }}>
+            <div className="pg-drawer" ref={libraryRef}>
               <LibraryPanel library={library}
                 onOpen={recallFromLibrary}
                 onRename={renameInLibrary}
@@ -1390,188 +1349,106 @@ export default function App() {
                 onDelete={deleteFromLibrary} />
             </div>
           )}
-        </div>
+        </section>
 
-        <div style={{ display: "flex", flexWrap: "wrap", gap: "var(--es-space-3)", alignItems: "stretch", marginBottom: "var(--es-space-3)" }}>
-          {/* Q3 — Key/Mode stay grouped for now; they fold into the section
-              header once sections own their key (Q2). */}
-          <GenGroup label="Key">
-            <label style={LBL}>Key
-              <select className="es-control" value={tonic} onChange={(e) => setTonic(e.target.value)}>
-                {ROOTS.map((r) => <option key={r} value={r}>{r}</option>)}
-              </select>
-            </label>
-            <label style={LBL}>Mode
-              <select className="es-control" value={mode} onChange={(e) => setMode(e.target.value)}>
-                <option value="major">major</option>
-                <option value="minor">minor</option>
-              </select>
-            </label>
-          </GenGroup>
-
-          <GenGroup label="Length & pacing">
-            <label style={LBL}>Bars
-              <select className="es-control" value={bars} onChange={(e) => setBars(Number(e.target.value))}>
-                {[2, 4, 8, 12, 16, 24, 32].map((n) => <option key={n} value={n}>{n}</option>)}
-              </select>
-            </label>
-            <label style={LBL}>Harmonic rhythm
-              <select className="es-control" value={harmonicRhythm} onChange={(e) => setHarmonicRhythm(e.target.value)}
-                title="Default chord length; 'varied' mixes lengths for a breathing harmonic rhythm">
-                <option value="quarter">1 beat</option>
-                <option value="half">½ bar (2 beats)</option>
-                <option value="whole">1 bar</option>
-                <option value="double">2 bars</option>
-                <option value="quad">4 bars</option>
-                <option value="varied">varied</option>
-              </select>
-            </label>
+        <section className="es-card" aria-labelledby="pg-make">
+          <header>
+            <h2 id="pg-make">Make a progression</h2>
+            <span className="pg-small">It follows each setting as you change it.</span>
+          </header>
+          <div className="pg-groups">
+          <GenGroup label="Key and length">
+            <Menu label="Key" value={tonic} onChange={setTonic} options={ROOTS} />
+            <Strip label="Mode" value={mode} onChange={setMode} options={[["major", "Major"], ["minor", "Minor"]]} />
+            <Menu label="Bars" value={bars} onChange={(v) => setBars(Number(v))} options={[2, 4, 8, 12, 16, 24, 32]} />
+            <Menu label="Each chord lasts" value={harmonicRhythm} onChange={setHarmonicRhythm}
+              about="How long a chord lasts; Varied mixes lengths"
+              options={[["quarter", "1 beat"], ["half", "2 beats"], ["whole", "1 bar"], ["double", "2 bars"], ["quad", "4 bars"], ["varied", "Varied"]]} />
           </GenGroup>
 
           <GenGroup label="Adventurousness">
-            <label style={LBL}>
-              Surprise <span className="es-num">{temperature.toFixed(2)}</span>
-              <input type="range" min="0" max="100" style={{ width: 110, minHeight: "var(--es-ctl-h)" }}
-                title="How unusual each move is — how far down a transition's probability list the walk reaches"
-                aria-label="Surprise: higher surfaces more unusual transitions"
-                value={Math.round(50 + 50 * Math.log(temperature) / Math.log(4))}
-                onChange={(e) => setTemperature(Number((4 ** ((Number(e.target.value) - 50) / 50)).toFixed(2)))}
-              />
-            </label>
-            <label style={LBL}>Freshness
-              <select className="es-control" value={variety} onChange={(e) => setVariety(e.target.value)}
-                title="How hard to avoid clichés: repeats (X→X), quick returns (X→Y→X), and V→I cadences">
-                <option value="faithful">faithful</option>
-                <option value="fresh">fresh</option>
-                <option value="bold">bold</option>
-              </select>
-            </label>
+            <div className="pg-slider" title="How unusual each move is: how far down the list of likely chords the walk reaches">
+              <Slider label="Surprise" value={temperature} min={0.25} max={4} default={1} curve="exp" ends={["usual moves", "unusual moves"]}
+                format={(v) => v.toFixed(2)} onChange={(v) => setTemperature(Number(v.toFixed(2)))}
+                onUnreadable={(t) => frameSay(`“${t}” is not a value for Surprise.`)} />
+            </div>
+            <Strip label="Freshness" value={variety} onChange={setVariety}
+              about="How hard to avoid clichés: repeats, quick returns, and V to I cadences"
+              options={[["faithful", "Faithful"], ["fresh", "Fresh"], ["bold", "Bold"]]} />
           </GenGroup>
 
           <GenGroup label="Source">
-            <label style={LBL}>Engine
-              <select className="es-control" value={method} onChange={(e) => setMethod(e.target.value)}>
-                <option value="markov">corpus walk</option>
-                <option value="markov-cadence">corpus walk + cadence</option>
-                <option value="circle">circle of fifths</option>
-              </select>
-            </label>
-            <label style={LBL}>Start from
-              <select className="es-control" value={startFrom ?? ""} title="Seed the walk from an arbitrary chord"
-                onChange={(e) => setStartFrom(e.target.value || null)}>
-                <option value="">tonic (auto)</option>
-                {startOptions.map((l) => <option key={l} value={l}>{l}</option>)}
-              </select>
-            </label>
+            <Strip label="Engine" value={method} onChange={setMethod}
+              options={[["markov", "Corpus walk"], ["markov-cadence", "Walk, then cadence"], ["circle", "Circle of fifths"]]} />
+            <Menu label="Start from" value={startFrom ?? ""} onChange={(v) => setStartFrom(v || null)}
+              about="The chord the walk starts on" options={[["", "tonic (auto)"], ...startOptions]} />
           </GenGroup>
 
-          {/* Q3 — "Sound" → "Voice" (it's about voices, not timbre). Channels
-              stays here too: it divides the output BY VOICE (Alex). */}
           <GenGroup label="Voice">
-            <label style={LBL}>Voicing
-              <select className="es-control" value={voicingShape} onChange={(e) => setVoicingShape(e.target.value)}
-                title="Initial chord voicing shape (the seed for voice leading)">
-                <option value="close">close</option>
-                <option value="open">open</option>
-                <option value="drop2">drop-2</option>
-                <option value="drop3">drop-3</option>
-                <option value="spread">spread</option>
-                <option value="rootless">rootless</option>
-                <option value="shell">shell (3rd+7th)</option>
-              </select>
-            </label>
-            <label style={LBL}>Voice leading
-              <select className="es-control" value={voiceLeadMode} onChange={(e) => setVoiceLeadMode(e.target.value)}
-                title="none: home shapes · loose: nudged to the nearest register · strict: minimal taxicab motion">
-                <option value="none">none</option>
-                <option value="loose">loose</option>
-                <option value="strict">strict</option>
-              </select>
-            </label>
-            <label style={LBL}>Channels
-              <select className="es-control" value={channelMode} onChange={(e) => setChannelMode(e.target.value)}
-                title="Route the voices to MIDI channels. The whole chord on 1 or on 16 are the two global channels of MPE; set Learner's chord channel to match (docs/SUITE_MAP.md §4)">
-                <option value="single">whole chord on 1</option>
-                <option value="chordChannel">whole chord on 16</option>
-                <option value="split">bass 1 · chords 2</option>
-                <option value="perVoice">per voice (1…)</option>
-              </select>
-            </label>
+            <Menu label="Voicing" value={voicingShape} onChange={setVoicingShape} about="The shape each chord starts from"
+              options={[["close", "Close"], ["open", "Open"], ["drop2", "Drop 2"], ["drop3", "Drop 3"], ["spread", "Spread"], ["rootless", "Rootless"], ["shell", "Shell (3rd and 7th)"]]} />
+            <Strip label="Voice leading" value={voiceLeadMode} onChange={setVoiceLeadMode}
+              about="None: every chord in its home shape. Loose: moved to the nearest register. Strict: as little motion as possible"
+              options={[["none", "None"], ["loose", "Loose"], ["strict", "Strict"]]} />
+            <Strip label="Channels" value={channelMode} onChange={setChannelMode}
+              about="Which MIDI channels the voices go to. The whole chord on 1 or on 16 are the two global channels of MPE; set Learner's chord channel to match (docs/SUITE_MAP.md §4)"
+              options={[["single", "All on 1"], ["chordChannel", "All on 16"], ["split", "Bass 1, chords 2"], ["perVoice", "One a voice"]]} />
           </GenGroup>
+          </div>
 
-          {/* Q3 — the three occasionally-set depth knobs live behind advanced. */}
-          <GenGroup label="Depth" advanced open={depthOpen} onToggle={() => setDepthOpen((o) => !o)}>
-            <label style={LBL}>Context
-              <select className="es-control" value={smart} onChange={(e) => setSmart(e.target.value)}
-                title="Variable-order: where the corpus knows what tends to follow a two-chord context, lean on it (longer-range phrasing)">
-                <option value="off">1 chord</option>
-                <option value="on">2 chords</option>
-                <option value="deep">2 chords (deep)</option>
-              </select>
-            </label>
-            <label style={LBL}>Reharm
-              <select className="es-control" value={reharm} onChange={(e) => setReharm(e.target.value)}
-                title="Probabilistic substitutions: tritone (♭II7 for V7) and backdoor (♭VII7) dominants">
-                <option value="off">off</option>
-                <option value="subtle">subtle</option>
-                <option value="bold">bold</option>
-              </select>
-            </label>
-            <label style={LBL}>Modulation
-              <select className="es-control" value={modulate} onChange={(e) => setModulate(e.target.value)}
-                title="Mechanical key changes to a related key every N bars (real sections). For reading the harmony's own key areas, use 'implied keys' by the leadsheet.">
-                <option value="off">none</option>
-                <option value="4">every 4 bars</option>
-                <option value="8">every 8 bars</option>
-              </select>
-            </label>
-          </GenGroup>
-        </div>
+          <details className="es-section">
+            <summary>Depth: context, substitutions and key changes</summary>
+            <div className="es-section-body es-row">
+              <Strip label="Context" value={smart} onChange={setSmart}
+                about="Where the corpus knows what tends to follow a pair of chords, lean on it, for longer phrases"
+                options={[["off", "1 chord"], ["on", "2 chords"], ["deep", "2 chords, deep"]]} />
+              <Strip label="Reharm" value={reharm} onChange={setReharm}
+                about="Now and then, a tritone (♭II7 for V7) or backdoor (♭VII7) dominant in place of the plain one"
+                options={[["off", "Off"], ["subtle", "Subtle"], ["bold", "Bold"]]} />
+              <Strip label="Change key" value={modulate} onChange={setModulate}
+                about="Moves to a related key every few bars. To read the harmony's own key areas, use Implied keys over the leadsheet"
+                options={[["off", "Never"], ["4", "Every 4 bars"], ["8", "Every 8 bars"]]} />
+            </div>
+          </details>
 
-        <div style={{ display: "flex", flexWrap: "wrap", gap: "var(--es-space-2)", alignItems: "center", marginBottom: "var(--es-space-4)" }}>
-          <button className="es-btn es-primary" title="Re-roll the walk — settings already apply live as you adjust them"
-            onClick={() => { setSeed((s) => s + 1); setExtensions([]); }}>New take</button>
-          <span style={{ fontSize: "var(--es-text-xs)", color: "var(--es-fg-muted)" }}>updates as you adjust</span>
-          <button className="es-btn" title="Append a continuation from the last chord (works from a typed chord, too)" onClick={handleExtend}>+ Extend</button>
-          <button className="es-btn" title="Clear the leadsheet — start from scratch" onClick={handleClear}>Blank</button>
-          <span style={{ alignSelf: "stretch", width: 1, background: "var(--es-border)", margin: "0 4px" }} />
-          {/* Patch save/recall moved to the Library (drawer, kind: patch);
-              MIDI out moved to the cluster's chip. */}
-          <button className="es-btn es-small" title="Save these generator settings in the Library (recall them from the drawer)"
-            onClick={savePatchToLibrary}>Save patch</button>
-          {profileError && <span style={{ color: "var(--es-danger, #b3261e)", fontSize: "var(--es-text-sm)" }}>{profileError}</span>}
-          <span style={{ flex: 1 }} />
-          {showLocalPlay && <label style={{ display: "flex", gap: 6, alignItems: "center", fontSize: "var(--es-text-sm)" }}>Tempo
-            <input className="es-control" style={{ width: 64 }} type="number" min="40" max="300" value={bpm} onChange={(e) => setBpm(Number(e.target.value))} />
-          </label>}
-          {showLocalPlay && <button className="es-btn es-primary" onClick={() => (playing ? stop() : play(voicings, bpm))}>{playing ? "Stop" : "Play"}</button>}
-          <button className="es-btn" onClick={() => navigator.clipboard?.writeText(chords.map((c) => c.symbol).join(" | "))}>Copy chords</button>
-          <button className="es-btn" title="Publish this progression on the suite bus — a looping GloriArp groove in the Workspace tab adopts it at its next pass"
-            onClick={() => {
-              const prog = progressionFromVoicings(voicings, { tonic, mode });
-              if (publishProgression(prog)) toast({ text: "Progression on the suite bus — GloriArp in the Workspace picks it up" });
-              else toast({ text: "Nothing to publish yet (or no BroadcastChannel here)" });
-            }}>
-            → Workspace
-          </button>
-          {/* Where the document travels — name the destination, not the file
-              format (Step 06). Both routes write the same SMF (it embeds the
-              canonical Progression), through the one native save/share path. */}
-          <span style={{ display: "inline-flex", flexDirection: "column", gap: 2 }}>
-            <span style={{ display: "flex", gap: "var(--es-space-2)", alignItems: "center" }}>
-              <button className="es-btn es-primary" title="Save a leadsheet-bearing MIDI file to hand to MIDIcurator (open it there — the suite reads the progression back)"
-                onClick={() => exportProgression(bridge, voicings, { bpm, tonic, mode, seed, channelMode, title: docMeta.title, destination: "midicurator" })}>
-                Send to MIDIcurator
-              </button>
-              <button className="es-btn es-small" title="Save as a plain Standard MIDI File (chord symbols as markers)"
-                onClick={() => exportProgression(bridge, voicings, { bpm, tonic, mode, seed, channelMode, title: docMeta.title })}>
-                Export MIDI file
-              </button>
-            </span>
-            <span style={{ fontSize: "var(--es-text-xs)", color: "var(--es-fg-muted)" }}>carries the shared leadsheet — the suite can read it back</span>
+          <div className="es-row pg-actions">
+            <button type="button" className="es-btn es-primary" title="Another walk with the same settings" onClick={newTake}>New take</button>
+            <button type="button" className="es-btn" title="Go on from the last chord, typed or made" onClick={handleExtend}>Extend</button>
+            <button type="button" className="es-btn" title="Clear the leadsheet" onClick={handleClear}>Blank</button>
+            <button type="button" className="es-btn" title="Keep these settings in the library, to open again" onClick={savePatchToLibrary}>Save patch</button>
+          </div>
+        </section>
+
+        <section className="es-card es-row pg-play" aria-label="Play and send">
+          <Transport label="Play the progression" directions={showLocalPlay ? ["forward"] : []}
+            clock={showLocalPlay ? null : { source: "host", bpm: host.bpm }}
+            state={{ external: false, clockRunning: showLocalPlay ? playing : host.playing, userPaused: showLocalPlay && !playing && cue > 0, started: 0 }}
+            position={beatNow >= 0 ? beatNow : cue > 0 ? chordSpans.starts[cue] ?? null : null} beatsPerBar={BEATS_PER_BAR}
+            unavailable={voicings.length ? null : "No chords to play yet"} onToggle={togglePlay} />
+          {showLocalPlay && cue > 0 && !playing && <button type="button" className="es-btn es-small es-quiet" onClick={() => setCue(0)}>Back to the start</button>}
+          {showLocalPlay && <div className="pg-slider"><Slider label="Tempo" value={bpm} min={40} max={300} step={1} default={120} curve="int" compact
+            format={(v) => `${Math.round(v)} BPM`} onChange={(v) => setBpm(Math.round(v))} /></div>}
+          <span className="pg-end">
+            <button type="button" className="es-btn es-small" onClick={() => navigator.clipboard?.writeText(chords.map((c) => c.symbol).join(" | ")).then(() => frameSay("Chords copied."))}>Copy chords</button>
+            <button type="button" className="es-btn es-small" title="A looping GloriArp groove open in the Workspace takes these chords at its next pass"
+              onClick={() => {
+                const prog = progressionFromVoicings(voicings, { tonic, mode });
+                if (publishProgression(prog)) toast({ text: "Progression on the suite bus: GloriArp in the Workspace picks it up" });
+                else toast({ text: "Nothing to send yet, or this browser can't send between pages" });
+              }}>
+              Send to Workspace
+            </button>
+            {/* Both write the same MIDI file, which carries the leadsheet, through the one native save or share path. */}
+            <button type="button" className="es-btn es-small" title="A MIDI file that carries the leadsheet: open it in MIDIcurator, which reads the progression back"
+              onClick={() => exportProgression(bridge, voicings, { bpm, tonic, mode, seed, channelMode, title: docMeta.title, destination: "midicurator" })}>
+              Send to MIDIcurator
+            </button>
+            <button type="button" className="es-btn es-small" title="A Standard MIDI File, with the chord symbols as markers"
+              onClick={() => exportProgression(bridge, voicings, { bpm, tonic, mode, seed, channelMode, title: docMeta.title })}>
+              Export MIDI file
+            </button>
           </span>
-          {/* Theme moved to the cluster (slot 1, top right) — the frame owns it. */}
-        </div>
+        </section>
 
         {/* Now-playing chord card — follows the playhead during playback (Q5
             live): the sounding chord, its lit scale grid, and what's next. */}
@@ -1585,62 +1462,35 @@ export default function App() {
           />
         )}
 
-        <div className="es-panel">
-          <div style={{ display: "flex", gap: "var(--es-space-2)", alignItems: "center", marginBottom: "var(--es-space-3)" }}>
-            <div role="toolbar" aria-label="Leadsheet tool" style={{ display: "flex", gap: 4 }}>
-              {[
-                { id: "edit", label: "✏️ Edit", hint: "Tap a chord to open it · tap a caret to insert · grip to move" },
-                { id: "rate-up", label: "👍", hint: "Tap chords to reinforce the move into them" },
-                { id: "rate-down", label: "👎", hint: "Tap chords to weaken the move into them" },
-              ].map((t) => (
-                <button key={t.id} className={`es-btn es-small ${tool === t.id ? "es-primary" : ""}`}
-                  aria-pressed={tool === t.id} title={t.hint}
-                  onClick={() => setTool(t.id)}>{t.label}</button>
-              ))}
-            </div>
-            {/* Global functional/absolute toggle (the critique's cross-cutting
-                call): show the leadsheet as degrees (Imaj7) or chord names
-                (Cmaj7). Composing thinks in degrees; reading/entering a known
-                tune thinks in names. */}
-            <button className="es-btn es-small" aria-pressed={display === "absolute"}
-              title="Show chords as Roman degrees or as chord names"
-              onClick={() => setDisplay((d) => (d === "absolute" ? "functional" : "absolute"))}>
-              {display === "absolute" ? "Cmaj7 ⇄ I" : "I ⇄ Cmaj7"}
-            </button>
-            {/* Read the harmony's own key areas (secondary dominants / ii–V–Is)
-                and re-spell them in their local key — works on any progression,
-                generated or pasted/imported. A display toggle, not generation. */}
-            <button className="es-btn es-small" aria-pressed={showImplied}
-              title="Recognize implied key areas (secondary dominants / tonicizations) and re-spell them"
-              onClick={() => setShowImplied((s) => !s)}>
-              {showImplied ? "◆ implied keys" : "◇ implied keys"}
-            </button>
-            {/* Q4 — opt-in motion overlay: ↝ for a fifth (cadence), underline for
-                a step. "notable" hides ordinary diatonic steps. */}
-            <label style={{ display: "flex", gap: 4, alignItems: "center", fontSize: "var(--es-text-sm)" }} title="Mark root-motion character: ↝ a fifth (cadence), underline a step">Motion
-              <select className="es-control" style={{ width: "auto" }} value={showMotion} onChange={(e) => setShowMotion(e.target.value)}>
-                <option value="off">off</option>
-                <option value="notable">notable</option>
-                <option value="all">all</option>
-              </select>
-            </label>
-            {edited && edited.genId === genId && <span style={{ color: "var(--es-accent)", fontSize: "var(--es-text-sm)" }}>· edited</span>}
-            {edited && edited.genId === genId && <button className="es-btn es-small" onClick={() => { setEdited(null); setOpCount((n) => n + 1); }}>Reset to generated</button>}
-            <span style={{ marginLeft: "auto", color: "var(--es-fg-muted)", fontSize: "var(--es-text-sm)" }}>
-              {tool === "edit" ? "tap a chord to open it · carets insert · grip moves"
-                : "tap chords to rate the move into each"}
+        <section className="es-card" aria-labelledby="pg-sheet">
+          <header>
+            <h2 id="pg-sheet">Leadsheet</h2>
+            {edited && edited.genId === genId && <span className="es-row"><span className="pg-small">Edited</span>
+              <button type="button" className="es-btn es-small" onClick={() => { setEdited(null); setOpCount((n) => n + 1); }}>Back to the one made</button></span>}
+          </header>
+          <div className="es-row pg-tools">
+            <Strip label="A tap" value={tool} onChange={setTool}
+              options={[["edit", "Edits"], ["rate-up", "Asks for more"], ["rate-down", "Asks for less"]]} />
+            {/* Composing thinks in degrees; reading or typing in a known tune thinks in names. */}
+            <Strip label="Chords as" value={display} onChange={setDisplay} options={[["functional", "Degrees"], ["absolute", "Names"]]} />
+            {/* Root motion over the chart: ↝ for a fifth, an underline for a step. Notable leaves out plain diatonic steps. */}
+            <Strip label="Root motion" value={showMotion} onChange={setShowMotion} about="Marks a move by a fifth with ↝ and a step with an underline"
+              options={[["off", "Off"], ["notable", "Notable"], ["all", "All"]]} />
+            {/* Reads the harmony's own key areas; a way of seeing it, which changes no chord. */}
+            <span title="Finds secondary dominants and passing keys, and spells them in their own key">
+              <Toggle label="Implied keys" pressed={showImplied} onChange={setShowImplied} />
             </span>
           </div>
-          {/* Empty-state prompt — makes the text-entry path discoverable: a
-              blank sheet invites typing/pasting a leadsheet (not only the
-              Import disclosure) or generating. */}
+          <p className="pg-small">
+            {tool === "edit" ? "Tap a chord to open it, the space between two to add one, and the grip to move it."
+              : `Tap a chord to ${tool === "rate-up" ? "favour" : "ease off"} the move into it.`}
+          </p>
           {chords.length === 0 && (
-            <div style={{ display: "flex", gap: "var(--es-space-2)", alignItems: "center", flexWrap: "wrap", padding: "var(--es-space-3)", marginBottom: "var(--es-space-2)", border: "1px dashed var(--es-border)", borderRadius: "var(--es-radius-sm)", color: "var(--es-fg-muted)", fontSize: "var(--es-text-sm)" }}>
-              <span>Empty sheet —</span>
-              <button className="es-btn es-small es-primary" onClick={() => { setSeed((s) => s + 1); setExtensions([]); }}>New take</button>
-              <span>or</span>
-              <button className="es-btn es-small" onClick={() => { setImportOpen(true); setLibraryOpen(false); }}>Type / paste a leadsheet…</button>
-              <span style={{ fontSize: "var(--es-text-xs)" }}>(bar notation: <code>Dm7 G7 | Cmaj7</code>), or play MIDI.</span>
+            <div className="es-empty es-row">
+              <span>The sheet is empty. Make a</span>
+              <button type="button" className="es-btn es-small es-primary" onClick={newTake}>New take</button>
+              <button type="button" className="es-btn es-small" onClick={() => { setImportOpen(true); setLibraryOpen(false); }}>Type a leadsheet</button>
+              <span>like <code>Dm7 G7 | Cmaj7</code>, or play MIDI.</span>
             </div>
           )}
           <LeadsheetEdit key={genId} progression={effectiveProg} activeIndex={playIdx}
@@ -1651,46 +1501,32 @@ export default function App() {
             gridLayout={gridLayout} onGridLayout={setGridLayout} />
 
 
-          <div style={{ display: "flex", gap: "var(--es-space-2)", marginTop: "var(--es-space-4)", flexWrap: "wrap" }}>
-            <button
-              className="es-btn"
-              title={`Multiply every transition in this progression by ${PROGRESSION_STEP}`}
-              onClick={() => { setCuration((c) => rateProgression(c, labels, PROGRESSION_STEP)); noteRating(true); }}
-            >
-              👍 More like this
+          <div className="es-row pg-actions">
+            <button type="button" className="es-btn" title={`Multiply every move in this progression by ${PROGRESSION_STEP}`}
+              onClick={() => { setCuration((c) => rateProgression(c, labels, PROGRESSION_STEP)); noteRating(true); }}>
+              More like this
             </button>
-            <button
-              className="es-btn"
-              title={`Divide every transition in this progression by ${PROGRESSION_STEP}`}
-              onClick={() => { setCuration((c) => rateProgression(c, labels, 1 / PROGRESSION_STEP)); noteRating(false); }}
-            >
-              👎 Bit meh
+            <button type="button" className="es-btn" title={`Divide every move in this progression by ${PROGRESSION_STEP}`}
+              onClick={() => { setCuration((c) => rateProgression(c, labels, 1 / PROGRESSION_STEP)); noteRating(false); }}>
+              Less like this
             </button>
-            <button
-              className="es-btn es-small"
-              disabled={!pendingChoices.length}
-              title="Save your likes and cuts in the library, on this device only, for the model to learn from"
-              onClick={keepChoices}
-            >
+            <button type="button" className="es-btn es-small" disabled={!pendingChoices.length}
+              title="Save your likes and cuts in the library, on this device only, for the model to learn from" onClick={keepChoices}>
               {pendingChoices.length ? `Save these choices (${pendingChoices.length})` : "Save these choices"}
             </button>
-            <button
-              className="es-btn es-small" style={{ marginLeft: "auto" }}
-              onClick={() => setShowCuration((s) => !s)}
-              aria-expanded={showCuration}
-            >
-              {showCuration ? "Hide curation ▾" : "Curation ▸"}
+            <button type="button" className="es-btn es-small pg-end" onClick={() => setShowCuration((v) => !v)} aria-expanded={showCuration}>
+              {showCuration ? "Hide your profile" : "Your profile"}
             </button>
           </div>
-        </div>
+        </section>
 
-        <details className="es-section" open style={{ marginTop: "var(--es-space-3)" }}>
-          <summary>Progression shape</summary>
+        <details className="es-section" open>
+          <summary>Notes, and what each does in its chord</summary>
           <div className="es-section-body">
             <ProgressionShape
               voicings={voicings}
               channelMode={channelMode}
-              beat={IN_PLUGIN && !playing ? hostBeat : playhead >= 0 ? (chordSpans.starts[playhead] ?? 0) : -1}
+              beat={beatNow} chords={chords} spans={chordSpans}
             />
           </div>
         </details>
@@ -1718,152 +1554,120 @@ export default function App() {
             chip in the document (Step 04). This reports routing and what's
             latched/listening, not a second place to add chords. */}
         {IN_PLUGIN && (
-          <div className="es-statusline" style={{ marginTop: "var(--es-space-3)" }}>
-            <span className="es-eyebrow">MIDI in</span>
-            <span className="es-badge" title="MIDI channel routing for export/playback">{channelMode}</span>
+          <p className="es-statusline">
+            <span>MIDI in:</span>
             {latched
-              ? <span style={{ color: "var(--es-fg-muted)", fontSize: "var(--es-text-sm)" }}>
-                  held <strong style={{ color: "var(--es-fg)" }}>{latched.symbol}</strong> — write it at the cursor above
-                </span>
+              ? <span>held <strong>{latched.symbol}</strong>. Write it at the cursor in the leadsheet.</span>
               : midiChord.notes.length > 0
-                ? <span style={{ color: "var(--es-accent)", fontSize: "var(--es-text-sm)" }}>listening · {midiChord.symbol ?? "…"}</span>
-                : <span style={{ color: "var(--es-fg-muted)", fontSize: "var(--es-text-sm)" }}>play a chord on a routed MIDI keyboard — it's identified, held, and ready to write into the sheet</span>}
-          </div>
+                ? <span>listening, {midiChord.symbol ?? "…"}</span>
+                : <span>play a chord on a keyboard routed here: it's named, held, and ready to write into the leadsheet.</span>}
+          </p>
         )}
 
-
         {showCuration && (
-          <div className="es-panel" style={{ marginTop: "var(--es-space-3)" }}>
+          <section className="es-card pg-profile" aria-labelledby="pg-profile">
             {/* Profile-as-shape (Step 05): your taste shown as its strongest few
                 boosts and suppressions, not a weight ledger. The full table is
                 one disclosure away. */}
-            <div style={{ display: "flex", alignItems: "baseline", gap: "var(--es-space-2)", flexWrap: "wrap" }}>
-              <h2 style={{ fontSize: "var(--es-text-md)", margin: "0 0 var(--es-space-2)" }}>Your profile</h2>
-              <span style={{ color: "var(--es-fg-muted)", fontSize: "var(--es-text-sm)" }}>
-                {profileShape.count === 0 ? "no taste tweaks yet" : `${profileShape.count} tuned transition${profileShape.count === 1 ? "" : "s"}`}
+            <header>
+              <h2 id="pg-profile">Your profile</h2>
+              <span className="pg-small">
+                {profileShape.count === 0 ? "no moves tuned yet" : `${profileShape.count} tuned move${profileShape.count === 1 ? "" : "s"}`}
               </span>
-            </div>
+            </header>
             {profileShape.count === 0 ? (
-              <p style={{ color: "var(--es-fg-muted)", fontSize: "var(--es-text-sm)", margin: "0 0 var(--es-space-3)" }}>
-                Rate chords (👍/👎 in the editor) or whole takes to shape what the generator and the MIDI picker favor. Your strongest leanings show up here.
+              <p className="pg-small">
+                Ask for more or less of a move in the leadsheet, or of a whole take, to shape what comes next. Your strongest leanings show here.
               </p>
             ) : (
-              <div style={{ display: "flex", flexWrap: "wrap", gap: "var(--es-space-3)", marginBottom: "var(--es-space-3)" }}>
-                {profileShape.boosts.length > 0 && (
-                  <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
-                    <span className="es-eyebrow">favors</span>
-                    {profileShape.boosts.map(([key, v]) => (
-                      <span key={key} className="es-badge es-up" title={`boosted ×${v.toFixed(2)}`}>{key} ×{v.toFixed(1)}</span>
-                    ))}
-                  </div>
-                )}
-                {profileShape.suppressions.length > 0 && (
-                  <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
-                    <span className="es-eyebrow">eases off</span>
-                    {profileShape.suppressions.map(([key, v]) => (
-                      <span key={key} className="es-badge" title={`softened ÷${(1 / v).toFixed(2)}`}>{key} ÷{(1 / v).toFixed(1)}</span>
-                    ))}
-                  </div>
-                )}
+              <div className="es-row">
+                {[["Favours", profileShape.boosts, (v) => `×${v.toFixed(1)}`], ["Eases off", profileShape.suppressions, (v) => `÷${(1 / v).toFixed(1)}`]].map(([words, list, show]) => list.length > 0 && (
+                  <span key={words} className="es-row"><span className="pg-small">{words}</span>
+                    {list.map(([key, v]) => <span key={key} className="es-badge es-num">{key} {show(v)}</span>)}
+                  </span>
+                ))}
               </div>
             )}
 
-            <h2 style={{ fontSize: "var(--es-text-md)", margin: "0 0 var(--es-space-2)" }}>Transitions in this progression</h2>
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(260px, 1fr))", gap: "var(--es-space-2)" }}>
-              {transitions.map(({ from, to, key }) => {
-                const mult = multiplierFor(curation, from, to);
-                return (
-                  <div key={key} style={{ display: "flex", alignItems: "center", gap: "var(--es-space-2)", fontSize: "var(--es-text-sm)" }}>
-                    <span className="es-num" style={{ flex: 1 }}>{key}</span>
-                    <MultiplierBadge value={mult} />
-                    <button className="es-btn es-small" aria-label={`Emphasize ${key}`} title="Sounds good — emphasize"
-                      onClick={() => { setCuration((c) => adjustTransition(c, from, to, TRANSITION_STEP)); noteTransition(from, to, true, "transitions"); }}>▲</button>
-                    <button className="es-btn es-small" aria-label={`De-emphasize ${key}`} title="De-emphasize"
-                      onClick={() => { setCuration((c) => adjustTransition(c, from, to, 1 / TRANSITION_STEP)); noteTransition(from, to, false, "transitions"); }}>▼</button>
-                  </div>
-                );
-              })}
-            </div>
+            <h3>Moves in this progression</h3>
+            <ul className="pg-moves">
+              {transitions.map(({ from, to, key }) => (
+                <li key={key}>
+                  <span className="es-num">{key}</span>
+                  <MultiplierBadge value={multiplierFor(curation, from, to)} />
+                  <Rate from={from} to={to}
+                    onMore={() => { setCuration((c) => adjustTransition(c, from, to, TRANSITION_STEP)); noteTransition(from, to, true, "transitions"); }}
+                    onLess={() => { setCuration((c) => adjustTransition(c, from, to, 1 / TRANSITION_STEP)); noteTransition(from, to, false, "transitions"); }} />
+                </li>
+              ))}
+            </ul>
 
             {curatedEntries.length > 0 && (
               <>
-                <button className="es-btn es-small" style={{ marginTop: "var(--es-space-4)" }}
-                  aria-expanded={showAllWeights} onClick={() => setShowAllWeights((s) => !s)}>
-                  {showAllWeights ? "Hide all weights ▾" : `All weights (${curatedEntries.length}) ▸`}
+                <button type="button" className="es-btn es-small" aria-expanded={showAllWeights} onClick={() => setShowAllWeights((v) => !v)}>
+                  {showAllWeights ? "Hide all weights" : `All weights (${curatedEntries.length})`}
                 </button>
                 {showAllWeights && (() => {
                   const { origins, dests } = transitionDegrees(curatedEntries);
                   const filtered = filterWeights(curatedEntries, curFrom, curTo);
                   return (
-                    <div style={{ marginTop: "var(--es-space-2)" }}>
-                      {/* Q6 — filter the one functional ledger by degree; because
-                          weights are key-independent, it holds in every section. */}
-                      <div style={{ display: "flex", alignItems: "center", gap: "var(--es-space-2)", flexWrap: "wrap", marginBottom: "var(--es-space-2)" }}>
-                        <label style={{ display: "flex", gap: 4, alignItems: "center", fontSize: "var(--es-text-sm)" }}>from
-                          <select className="es-control" style={{ width: "auto" }} value={curFrom} onChange={(e) => setCurFrom(e.target.value)}>
-                            <option value="any">any</option>
-                            {origins.map((d) => <option key={d} value={d}>{d}</option>)}
-                          </select>
-                        </label>
-                        <span className="es-num" style={{ color: "var(--es-fg-muted)" }}>→</span>
-                        <label style={{ display: "flex", gap: 4, alignItems: "center", fontSize: "var(--es-text-sm)" }}>into
-                          <select className="es-control" style={{ width: "auto" }} value={curTo} onChange={(e) => setCurTo(e.target.value)}>
-                            <option value="any">any</option>
-                            {dests.map((d) => <option key={d} value={d}>{d}</option>)}
-                          </select>
-                        </label>
-                        <span style={{ fontSize: "var(--es-text-xs)", color: "var(--es-fg-muted)" }}>
-                          {filtered.length} of {curatedEntries.length} weight{curatedEntries.length === 1 ? "" : "s"} · applies in every section's key
+                    <div>
+                      {/* Weights are kept by degree, so the one list holds in every section's key. */}
+                      <div className="es-row">
+                        <Menu label="From" value={curFrom} onChange={setCurFrom} options={["any", ...origins]} />
+                        <Menu label="To" value={curTo} onChange={setCurTo} options={["any", ...dests]} />
+                        <span className="pg-small">
+                          {filtered.length} of {curatedEntries.length} weight{curatedEntries.length === 1 ? "" : "s"}, the same in every key
                         </span>
                         {(curFrom !== "any" || curTo !== "any") &&
-                          <button className="es-btn es-small" onClick={() => { setCurFrom("any"); setCurTo("any"); }}>clear</button>}
+                          <button type="button" className="es-btn es-small" onClick={() => { setCurFrom("any"); setCurTo("any"); }}>Show them all</button>}
                       </div>
-                      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(260px, 1fr))", gap: "var(--es-space-2)" }}>
+                      <ul className="pg-moves">
                         {filtered.map(([key, value]) => (
-                          <div key={key} style={{ display: "flex", alignItems: "center", gap: "var(--es-space-2)", fontSize: "var(--es-text-sm)" }}>
-                            <span className="es-num" style={{ flex: 1 }}>{key}</span>
+                          <li key={key}>
+                            <span className="es-num">{key}</span>
                             <MultiplierBadge value={value} />
-                            <button className="es-btn es-small" aria-label={`Reset ${key}`} title="Reset to corpus weight"
-                              onClick={() => setCuration((c) => resetTransition(c, key))}>↺</button>
-                          </div>
+                            <button type="button" className="es-btn es-small" aria-label={`Reset ${key}`} title="Back to the corpus's own weight"
+                              onClick={() => setCuration((c) => resetTransition(c, key))}>Reset</button>
+                          </li>
                         ))}
-                      </div>
+                      </ul>
                     </div>
                   );
                 })()}
               </>
             )}
 
-            <div style={{ display: "flex", gap: "var(--es-space-2)", marginTop: "var(--es-space-4)", flexWrap: "wrap", alignItems: "center" }}>
-              <button className="es-btn es-small" title="Copy the profile JSON to the clipboard"
-                onClick={() => navigator.clipboard?.writeText(exportCuration(curation, { savedAt: new Date().toISOString() }))}>
+            <div className="es-row pg-actions">
+              <button type="button" className="es-btn es-small" title="Copy the profile, as JSON"
+                onClick={() => navigator.clipboard?.writeText(exportCuration(curation, { savedAt: new Date().toISOString() })).then(() => frameSay("Profile copied."))}>
                 Copy profile
               </button>
-              <button className="es-btn es-small" title="Save a snapshot of this profile in the Library"
-                onClick={saveProfileToLibrary}>Save to Library</button>
-              <button className="es-btn es-small" title="Save the profile to a file (share it across devices)" onClick={saveProfile}>Save file…</button>
-              <button className="es-btn es-small" title="Load a profile file" onClick={loadProfile}>Load file…</button>
-              <button className={`es-btn es-small ${resetArmed ? "es-primary" : ""}`}
-                title="Clear every curated weight"
+              <button type="button" className="es-btn es-small" title="Keep this profile as it is now, in the library"
+                onClick={saveProfileToLibrary}>Save profile to library</button>
+              <button type="button" className="es-btn es-small" title="Save the profile to a file, to take to another device" onClick={saveProfile}>Save to a file</button>
+              <button type="button" className="es-btn es-small" title="Open a profile file" onClick={loadProfile}>Open a file</button>
+              <button type="button" className={`es-btn es-small ${resetArmed ? "es-primary" : ""}`}
+                title="Clear every weight you gave"
                 onClick={() => {
                   if (resetArmed) { setCuration({ multipliers: {} }); setResetArmed(false); }
                   else { setResetArmed(true); setTimeout(() => setResetArmed(false), 3000); }
                 }}>
-                {resetArmed ? "Tap again to reset" : "Reset all"}
+                {resetArmed ? "Press again to reset" : "Reset all"}
               </button>
-              {profileError && <span style={{ color: "var(--es-danger, #b3261e)", fontSize: "var(--es-text-sm)" }}>{profileError}</span>}
             </div>
+            {profileError && <p className="pg-error">{profileError}</p>}
             {pendingProfile && (
-              <div style={{ display: "flex", gap: "var(--es-space-2)", marginTop: "var(--es-space-2)", alignItems: "center", flexWrap: "wrap" }}>
-                <span style={{ fontSize: "var(--es-text-sm)" }}>Loaded {pendingProfile.count} weight{pendingProfile.count === 1 ? "" : "s"} —</span>
-                <button className="es-btn es-small" title="Replace the current curation with the loaded profile"
-                  onClick={() => { setCuration({ multipliers: pendingProfile.multipliers }); setPendingProfile(null); }}>Replace</button>
-                <button className="es-btn es-small es-primary" title="Compound the loaded weights into the current curation"
-                  onClick={() => { setCuration((c) => mergeCuration(c, pendingProfile)); setPendingProfile(null); }}>Merge</button>
-                <button className="es-btn es-small" onClick={() => setPendingProfile(null)}>Cancel</button>
+              <div className="es-row pg-actions">
+                <span>Opened {pendingProfile.count} weight{pendingProfile.count === 1 ? "" : "s"}.</span>
+                <button type="button" className="es-btn es-small es-primary" title="Multiply the opened weights into yours"
+                  onClick={() => { setCuration((c) => mergeCuration(c, pendingProfile)); setPendingProfile(null); }}>Merge with mine</button>
+                <button type="button" className="es-btn es-small" title="Put the opened profile in place of yours"
+                  onClick={() => { setCuration({ multipliers: pendingProfile.multipliers }); setPendingProfile(null); }}>Replace mine</button>
+                <button type="button" className="es-btn es-small" onClick={() => setPendingProfile(null)}>Cancel</button>
               </div>
             )}
-          </div>
+          </section>
         )}
 
         <CorpusStats
@@ -1876,13 +1680,12 @@ export default function App() {
           onChoice={(from, to, liked) => noteTransition(from, to, liked, "corpus")}
         />
 
-        <footer style={{ marginTop: "var(--es-space-4)", color: "var(--es-fg-muted)", fontSize: "var(--es-text-sm)" }}>
-          Transition statistics derived from the Impro-Visor imaginary-book corpus
-          (github.com/Impro-Visor/Impro-Visor, GPL) — counts of chord changes only.
-          Curation multiplies those counts locally (saved in this browser; export to share).
-          Degree labels per the suite conventions; voicings via minimal (taxicab) voice leading.
+        <footer className="pg-small">
+          A walk over {Object.keys(table[mode]).length} degree labels, from 2,611 jazz leadsheets. The statistics are counts of chord
+          changes from the Impro-Visor imaginary-book corpus (github.com/Impro-Visor/Impro-Visor, GPL). Your profile multiplies those
+          counts and stays in this {IN_PLUGIN ? "plugin" : "browser"}; save it to a file to share it.
+          {IN_PLUGIN && runtime && <> {runtime.host}, {runtime.wrapper}, {runtime.memMB} MB.</>}
         </footer>
-      </div>
     </div>
   );
 }
