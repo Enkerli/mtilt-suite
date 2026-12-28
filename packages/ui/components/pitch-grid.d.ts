@@ -24,6 +24,8 @@ export interface PitchGridOptions extends GridGeometry {
   baseMidi?: number;
   /** Steps count degrees of this scale instead of semitones. */
   scale?: Iterable<number> | null;
+  /** A quarter turn to the right, as a controller on its side: the bottom row stands at the left edge. Not with pads or fit. */
+  turned?: boolean;
   /** Room around the grid, in cells. */
   margin?: number;
   cellSize?: number;
