@@ -1687,6 +1687,7 @@ button.es-ribbon-head:focus-visible { outline: var(--es-focus-ring); outline-off
 /* one slider a ribbon, under the board: lined up with the ribbons where they are wide enough, wrapped where not */
 .es-ribbons-stability { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); gap: 8px clamp(4px, 1.2vw, 8px); margin-top: 12px; }
 .es-ribbons-stability > * { padding-inline: 8px; }
+.es-ribbons-stability .es-slider-top { flex-wrap: wrap; row-gap: 2px; } /* a narrow one puts its value under its name, instead of breaking "stability" */
 
 /* \u2500\u2500 .es-sr-only \u2014 visually hidden, still in the accessibility tree \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500
    For the page's structural heading when the visible design has no room for
@@ -5775,14 +5776,14 @@ for (const type of ['click', 'change', 'input', 'dblclick']) {
      AudioWorklet, driven by Web MIDI). In the plugin (__JUCE__ present) this is
      skipped — the C++ engine makes the sound and synth.js is never requested. -->
 <script>
-  // Build id injected by the app build (sed-replaces 2026-12-28.0549Z); stays literal
+  // Build id injected by the app build (sed-replaces 2026-12-28.0556Z); stays literal
   // in the plugin (which never loads synth.js). Used to cache-bust synth.js
   // ITSELF (the browser caches it aggressively, and the wasm/worklet cache-bust
   // lives inside it — chicken-and-egg) and shown in the standalone GUI.
-  window.__VANE_BUILD__ = '2026-12-28.0549Z';
+  window.__VANE_BUILD__ = '2026-12-28.0556Z';
   if (typeof window.__JUCE__ === 'undefined') {
     var s = document.createElement('script');
-    s.type = 'module'; s.src = 'synth.js?v=2026-12-28.0549Z';
+    s.type = 'module'; s.src = 'synth.js?v=2026-12-28.0556Z';
     document.head.appendChild(s);
   }
 </script>
