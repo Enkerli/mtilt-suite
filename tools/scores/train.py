@@ -425,8 +425,8 @@ def main() -> None:
             if not source or not l.get("src"):
                 sys.exit(f"line {i + 1} of the material doesn't say where it comes from (source, src): nothing trains without that")
             clear = cleared(source, l["src"])
-            if clear and source == clearances.TAUGHT and l.get("teacherModel") != clear["model"]:
-                clear = None  # taught by another model than the one cleared under that run's name
+            if clear and source == clearances.TAUGHT and (l.get("teacherModel") != clear["model"] or l.get("route") != clear["route"]):
+                clear = None  # taught by another model, or another way, than the one cleared under that run's name
             if open_only and not clear:
                 continue
             stats.append({"i": i, "src": l["src"], "part": l["part"], "n": len(l["events"]), "composer": l.get("composer", ""),

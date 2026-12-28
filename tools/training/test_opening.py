@@ -55,18 +55,27 @@ class Clearances(unittest.TestCase):
 
 
 class Teachers(unittest.TestCase):
-    T = {**GOOD, "route": "example", "model": "ab" * 32}
+    T = {**GOOD, "route": "rank", "model": "ab" * 32}
 
-    def read(self, teachers):
+    def read(self, teachers, routes=("rank",)):
         f = Path(tempfile.mkdtemp()) / "c.json"
-        f.write_text(json.dumps({"sources": {}, "pieces": [], "notCleared": {}, "teachers": teachers}))
+        f.write_text(json.dumps({"sources": {}, "pieces": [], "notCleared": {}, "teachers": teachers, "routes": list(routes)}))
         return clearances.reader(f)
 
     def test_taught_lines_are_private_unless_their_teacher_is_named(self):
-        self.assertIsNone(clearances.reader()("taught", "2027-01-05-private-lines/3/x"))
+        self.assertIsNone(clearances.reader()("taught", "2027-01-05-private-lines/rank/3/x"))
         cleared = self.read({"2027-01-05-private-lines": self.T})
-        self.assertEqual(cleared("taught", "2027-01-05-private-lines/3/x")["route"], "example")
-        self.assertIsNone(cleared("taught", "another-run/3/x"))
+        self.assertEqual(cleared("taught", "2027-01-05-private-lines/rank/3/x")["route"], "rank")
+        self.assertIsNone(cleared("taught", "another-run/rank/3/x"))
+
+    def test_only_the_routes_allowed_teach(self):
+        self.assertEqual(clearances.load()["routes"], ["rank"])  # Alex, 2026-12-28: "Rank only"
+        by_example = {"run": {**self.T, "route": "example"}}
+        self.assertIsNone(self.read(by_example)("taught", "run/0/x"))
+        self.assertTrue(self.read(by_example, routes=("rank", "example"))("taught", "run/0/x"))
+        self.assertIsNone(self.read({"run": self.T}, routes=())("taught", "run/rank/0/x"))
+        with self.assertRaises(SystemExit):
+            self.read({}, routes=("copy",))
 
     def test_a_teacher_needs_its_route_model_and_evidence(self):
         for bad in ({"route": "copy"}, {"model": "abc"}, {"evidence": ""}):

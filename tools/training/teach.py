@@ -86,6 +86,9 @@ def main() -> None:
     model_sha = kit.sha(d / "model.json")
     settings = json.loads((d / "run.json").read_text(encoding="utf-8"))["settings"]
     cleared = clearances.reader()
+    if "example" not in clearances.load()["routes"]:
+        print("note: clearances.json allows teaching by ranking only (Alex, 2026-12-28), so these lines can't teach the open model;"
+              " `kit.py rank` is the way that can")
 
     # What only the private side knows: the teacher's lines that aren't cleared.
     rows = [json.loads(x) for x in (d / "model.sources.jsonl").read_text(encoding="utf-8").splitlines()]
@@ -127,7 +130,7 @@ def main() -> None:
                     "src": f"{run}/{k}/{l['src']}", "source": clearances.TAUGHT, "corpus": corpus if corpus in CORPORA else "scores",
                     "composer": "", "title": f"played over {l.get('title') or l['src']}",
                     "licence": f"played by the private run {run}, over cleared chords ({l['source']})",
-                    "teacher": run, "teacherModel": model_sha,
+                    "teacher": run, "teacherModel": model_sha, "route": "example",
                     "part": l["part"], "mode": l["mode"], "num": l["num"], "events": events}, ensure_ascii=False) + "\n")
                 kept += 1
     print(f"kept {kept} lines, dropped {dropped} (too short, or repeating a private piece) → {out}")

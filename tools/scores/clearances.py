@@ -17,8 +17,11 @@ FILE = Path(__file__).resolve().parent / "clearances.json"
 KNOWN_LICENCES = ("CC0-1.0", "PDM-1.0", "public-domain", "CC-BY-4.0")
 OPEN_LICENCES = ("CC0-1.0", "PDM-1.0", "public-domain")  # needed with no credit
 NEEDS_CREDIT = ("CC-BY-4.0",)
-# Lines a private model played (source "taught", src "<run>/…") are private
-# until "teachers" names that run, how it teaches and the sha256 of its model.
+# Lines a private model taught (source "taught", src "<run>/…") are private
+# until "teachers" names that run, how it teaches and the sha256 of its model,
+# and the file's "routes" list allows that way of teaching:
+#   rank     the open model writes the lines, the private one only scores them
+#   example  the private model plays the lines itself
 TAUGHT = "taught"
 ROUTES = ("example", "rank")
 
@@ -47,6 +50,9 @@ def load(file: Path = FILE) -> dict:
         if not c.get("source") or not c.get("src"):
             sys.exit(f"{file.name}: piece {i + 1} needs \"source\" and \"src\", as `kit.py sources` shows them")
         entries.append((f"piece {c['src']}", c))
+    routes = d.setdefault("routes", [])
+    if not isinstance(routes, list) or [x for x in routes if x not in ROUTES]:
+        sys.exit(f"{file.name}: \"routes\" takes ways of teaching from {', '.join(ROUTES)}")
     for run, c in d.setdefault("teachers", {}).items():
         if c.get("route") not in ROUTES:
             sys.exit(f"{file.name}, teacher {run}: \"route\" has to be one of {', '.join(ROUTES)}")
@@ -68,7 +74,7 @@ def reader(file: Path = FILE):
     ok = set(d["accepts"])
     pieces = {(c["source"], c["src"]): c for c in d["pieces"] if c["licence"] in ok}
     sources = {k: c for k, c in d["sources"].items() if c["licence"] in ok}
-    teachers = {k: c for k, c in d["teachers"].items() if c["licence"] in ok}
+    teachers = {k: c for k, c in d["teachers"].items() if c["licence"] in ok and c["route"] in d["routes"]}
 
     def cleared(source, src):
         if source == TAUGHT:

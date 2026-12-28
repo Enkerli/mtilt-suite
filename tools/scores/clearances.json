@@ -36,8 +36,12 @@
     }
   },
   "pieces": [],
+  "routes": [
+    "rank"
+  ],
+  "routesWhy": "Alex, 2026-12-28: \"Rank only\". The open model writes its own lines and a private model only scores them; the open model then learns from its best-scored lines. No note comes from the private model. \"example\" (the private model playing lines itself) stays off.",
   "teachers": {},
-  "teachersAbout": "Private runs whose played lines may teach the open model. Empty: no teaching until Alex decides. An entry: \"<run>\": {\"route\": \"example\" or \"rank\", \"model\": the sha256 kit.py teach prints, \"licence\": what the taught lines are dedicated under (CC0-1.0), \"evidence\": why that teacher's sources may pass on what they taught, \"by\", \"on\"}. The open model then lists the teacher among its sources.",
+  "teachersAbout": "Private runs whose played lines may teach the open model. Empty: no teaching until Alex decides. An entry: \"<run>\": {\"route\": \"rank\" (the only one \"routes\" allows), \"model\": the sha256 kit.py teach prints, \"licence\": what the taught lines are dedicated under (CC0-1.0), \"evidence\": why that teacher's sources may pass on what they taught, \"by\", \"on\"}. The open model then lists the teacher among its sources.",
   "notCleared": {
     "pdmx": {
       "why": "Only when \"accepts\" leaves out CC-BY-4.0: the music is public domain, but the dataset is CC BY 4.0.",
