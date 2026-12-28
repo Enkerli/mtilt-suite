@@ -9,6 +9,8 @@
 
 #include <chrono>
 #include <filesystem>
+#include <fstream>
+#include <iterator>
 #include <cmath>
 #include <cstdio>
 #include <string>
@@ -55,6 +57,246 @@ static Block render(swoopplug::SwoopCore& c, uint32_t frames, const std::vector<
     });
     for (uint32_t i = 0; i < frames; ++i) b.peak = std::max(b.peak, std::max(std::fabs(b.L[i]), std::fabs(b.R[i])));
     return b;
+}
+
+
+// ── Group takes (core/SwoopTakes.hpp) ───────────────────────────────────────────────────────────────────────────
+
+namespace fs = std::filesystem;
+
+static std::string readFile(const fs::path& f)
+{
+    std::ifstream in(f, std::ios::binary);
+    return std::string(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+}
+static void writeFile(const fs::path& f, const std::string& text) { std::ofstream(f, std::ios::binary) << text; }
+
+/** A group take folder, as Cushion or Frankensax writes one: its manifest named after the folder. */
+static fs::path groupTake(const fs::path& root, const std::string& name)
+{
+    const fs::path dir = root / name;
+    fs::create_directories(dir);
+    writeFile(dir / (name + ".json"), "{\"format\":\"mtilt-take\",\"formatVersion\":1,\"piece\":\"cushion\",\"lanes\":[]}");
+    return dir;
+}
+/** A keep call, as KeepCall.h writes it. */
+static void keepCall(const fs::path& lib, const std::string& id, const fs::path& take, int64_t start, int64_t end,
+                     const std::string& group, const std::string& invite = "members", int64_t answerBy = -1)
+{
+    fs::create_directories(lib / "calls");
+    std::string j = "{\"format\":\"mtilt-keep-call\",\"formatVersion\":1,\"id\":\"" + id + "\",\"piece\":\"cushion\","
+                    "\"when\":\"2026-12-28T15:00:00Z\",\"take\":\"" + take.string() + "\",\"clock\":\"steady\","
+                    "\"start\":" + std::to_string(start) + ",\"end\":" + std::to_string(end);
+    if (! group.empty()) j += ",\"group\":{\"id\":\"" + enkerli::takes::groupSlug(group) + "\",\"name\":\"" + group + "\"}";
+    if (! invite.empty()) j += ",\"invite\":\"" + invite + "\"";
+    j += ",\"answerBy\":" + std::to_string(answerBy >= 0 ? answerBy : end + 20'000'000'000LL) + ",\"from\":\"cushion-1\"}";
+    writeFile(lib / "calls" / ("keep-2026-12-28-15-00-00-" + id + ".json"), j);
+}
+/** Real time, so the clock marks and the samples agree, as in a host. */
+static void play(swoopplug::SwoopCore& c, int blocks, float* peak = nullptr)
+{
+    std::vector<float> L(480), R(480);
+    for (int i = 0; i < blocks; ++i)
+    {
+        c.render(L.data(), R.data(), 480, nullptr, 0, [](uint32_t, const uint8_t*, uint8_t) { return true; });
+        if (peak) for (float v : L) *peak = std::max(*peak, std::fabs(v));
+        std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    }
+}
+static void out(swoopplug::SwoopCore& c, TestShell& sh, std::initializer_list<int> b) { send(c, sh, "{\"id\":\"swoopOut\",\"payload\":{\"bytes\":" + bytes(b) + "}}"); }
+
+/** A type-1 MIDI file's track 1 as (tick, bytes) events; empty when it isn't one. */
+static std::vector<std::pair<uint64_t, std::vector<uint8_t>>> track1(const std::string& f)
+{
+    std::vector<std::pair<uint64_t, std::vector<uint8_t>>> ev;
+    if (f.size() < 14 || f.compare(0, 4, "MThd") != 0) return ev;
+    size_t i = 14;
+    for (int t = 0; t < 2 && i + 8 <= f.size(); ++t)
+    {
+        const size_t len = (uint8_t(f[i + 4]) << 24) | (uint8_t(f[i + 5]) << 16) | (uint8_t(f[i + 6]) << 8) | uint8_t(f[i + 7]);
+        const size_t from = i + 8, to = from + len;
+        if (t == 1)
+        {
+            uint64_t tick = 0;
+            for (size_t k = from; k < to;)
+            {
+                uint32_t d = 0; uint8_t b;
+                do { b = uint8_t(f[k++]); d = (d << 7) | (b & 127); } while (b & 128);
+                tick += d;
+                const uint8_t st = uint8_t(f[k]);
+                if (st == 0xff) { const uint8_t n = uint8_t(f[k + 2]); k += 3 + n; continue; }
+                const int n = ((st & 0xf0) == 0xc0 || (st & 0xf0) == 0xd0) ? 2 : 3;
+                ev.push_back({ tick, std::vector<uint8_t>(f.begin() + long(k), f.begin() + long(k + n)) });
+                k += size_t(n);
+            }
+        }
+        i = to;
+    }
+    return ev;
+}
+
+static void groupTakes(const fs::path& lib, const std::string& lead)
+{
+    const fs::path groups = lib.parent_path() / "swoop-core-test-takes";
+    fs::remove_all(groups);
+    fs::remove_all(lib / "calls");
+
+    std::puts("group takes: Swoop answers its group's Keep with its MPE, its sound and its session, window or not");
+    TestShell sh;
+    swoopplug::SwoopCore c(48000);
+    enkerli::takes::CallWatcher watcher;   // the plugin's thread starts with one; calls left before it aren't for it
+    send(c, sh, "{\"id\":\"swoopKeep\",\"payload\":{\"session\":{\"group\":\" horns\",\"sound\":\"builtin:subtractive/Hollow lead\",\"chart\":\"Dm7 | G7\"}}}");
+    CHECK(c.groupName() == " horns", "the Group comes from the session (%s)", c.groupName().c_str());
+    send(c, sh, "{\"id\":\"swoopSound\",\"payload\":{\"id\":\"menageriePreset\",\"payload\":{\"preset\":" + lead + "}}}");
+    // the zone and bend range, as the page sends them before any note
+    out(c, sh, {0xb0, 101, 0}); out(c, sh, {0xb0, 100, 6}); out(c, sh, {0xb0, 6, 15});
+    out(c, sh, {0xb1, 101, 0}); out(c, sh, {0xb1, 100, 0}); out(c, sh, {0xb1, 6, 48});
+    play(c, 10);
+    out(c, sh, {0x92, 60, 90});              // a note that starts before the take and lasts into it
+    out(c, sh, {0xe2, 0, 70});
+    play(c, 10);
+    const int64_t t0 = enkerli::takes::steadyNanos();
+    play(c, 5);   // (a block or so either side of a moment is as close as the clock marks place it, as in a host)
+    out(c, sh, {0xe2, 0, 80});
+    out(c, sh, {0x93, 64, 100}); out(c, sh, {0xb3, 74, 90}); out(c, sh, {0xd3, 70});
+    send(c, sh, "{\"id\":\"swoopSound\",\"payload\":{\"id\":\"menagerieMidi\",\"payload\":{\"bytes\":" + bytes({0x93, 64, 100}) + "}}}");
+    float peak = 0;
+    play(c, 30, &peak);
+    out(c, sh, {0x83, 64, 0});
+    send(c, sh, "{\"id\":\"swoopSound\",\"payload\":{\"id\":\"menagerieMidi\",\"payload\":{\"bytes\":" + bytes({0x83, 64, 0}) + "}}}");
+    play(c, 10);
+    const int64_t t1 = enkerli::takes::steadyNanos();
+    CHECK(peak > 0.001f, "Swoop's sound played (peak %g)", peak);
+
+    const fs::path take = groupTake(groups, "2026-12-28 10-00-00 Horns");
+    keepCall(lib, "call-horns", take, t0, t1, "Horns");
+    CHECK(c.answerCalls(watcher, "Swoop", "swoop-a") == 1, "answered its group's call");
+    CHECK(c.answerCalls(watcher, "Swoop", "swoop-a") == 0, "once");
+
+    const std::string addOnText = readFile(take / "lanes" / "swoop.json");
+    bool ok = false;
+    const enkerli::Json a = enkerli::Json::parse(addOnText, &ok);
+    CHECK(ok && a.text("format") == "mtilt-take-lanes" && a.number("formatVersion", 0) == 1, "an add-on: %s", addOnText.c_str());
+    CHECK(a.text("piece") == "swoop" && a.text("call") == "call-horns", "Swoop's, for that call");
+    CHECK(a.get("member").text("label") == "Swoop" && a.get("member").text("group") == "horns", "its member block: %s", a.get("member").dump().c_str());
+    std::string kinds;
+    for (const auto& l : a.get("lanes").items()) kinds += l.text("kind") + (l.text("role").empty() ? "" : ":" + l.text("role")) + ",";
+    CHECK(kinds == "notes,pressure,slide,audio:stem,", "its lanes: %s", kinds.c_str());
+    const std::string mid = a.get("files").text("midi");
+    CHECK(mid == "2026-12-28 10-00-00 Horns swoop.mid", "its MIDI file named after the take (%s)", mid.c_str());
+    CHECK(fs::exists(take / "2026-12-28 10-00-00 Horns swoop.wav"), "its sound");
+    CHECK(a.get("state").text("preset") == "Hollow lead" && a.get("state").text("file") == "state/swoop/session.json", "its state: %s", a.get("state").dump().c_str());
+    CHECK(readFile(take / "state/swoop/session.json").find("\"chart\":\"Dm7 | G7\"") != std::string::npos, "the session as it stood");
+    CHECK(a.number("notes", 0) == 2, "two notes (%g)", a.number("notes", 0));
+    for (const auto& l : a.get("lanes").items())
+        if (l.text("kind") == "audio")
+        {
+            const double secs = l.number("seconds", 0), want = double(t1 - t0) / 1e9;
+            CHECK(std::fabs(secs - want) < 0.05, "the stretch: %.3f s of %.3f", secs, want);
+        }
+
+    const auto ev = track1(readFile(take / mid));
+    if (std::getenv("SWOOP_TEST_VERBOSE")) for (const auto& e : ev) { std::printf("    %llu:", (unsigned long long) e.first); for (auto b : e.second) std::printf(" %02x", b); std::puts(""); }
+    CHECK(ev.size() >= 6 && ev[0].second == std::vector<uint8_t>({0xb0, 101, 0}), "the zone and bend range first (%zu events)", ev.size());
+    auto find = [&](std::vector<uint8_t> b) { for (size_t i = 0; i < ev.size(); ++i) if (ev[i].second == b) return long(i); return -1L; };
+    const long held = find({0x92, 60, 90}), bend = find({0xe2, 0, 70}), second = find({0x93, 64, 100}), off = find({0x82, 60, 0});
+    CHECK(held >= 0 && ev[size_t(held)].first == 0, "the note already sounding begins at the take's start");
+    CHECK(bend >= 0 && bend < held && ev[size_t(bend)].first == 0, "with its bend as it stood");
+    CHECK(second > held && ev[size_t(second)].first > 0, "then what was played in the take");
+    CHECK(off == long(ev.size()) - 1, "the note still sounding stops at the end");
+    CHECK(find({0xe2, 0, 80}) > held, "the glide in the take");
+
+    std::puts("group takes: another group, no invitation, the take closed, no Group, nothing played: no answer");
+    out(c, sh, {0x82, 60, 0});   // the held note lets go
+    play(c, 3);
+    {
+        const fs::path other = groupTake(groups, "2026-12-28 10-01-00 Strings");
+        keepCall(lib, "call-strings", other, t0, t1, "Strings");
+        const fs::path fx = groupTake(groups, "2026-12-28 10-02-00 Horns effects");
+        keepCall(lib, "call-effects", fx, t0, t1, "Horns", "effects");
+        const fs::path late = groupTake(groups, "2026-12-28 10-03-00 Horns late");
+        keepCall(lib, "call-late", late, t0, t1, "Horns", "members", enkerli::takes::steadyNanos() - 1);
+        const fs::path none = groupTake(groups, "2026-12-28 10-04-00 No group");
+        keepCall(lib, "call-none", none, t0, t1, "");
+        CHECK(c.answerCalls(watcher, "Swoop", "swoop-a") == 0, "none of them");
+        CHECK(! fs::exists(other / "lanes") && ! fs::exists(fx / "lanes") && ! fs::exists(late / "lanes") && ! fs::exists(none / "lanes"), "nothing written");
+
+        send(c, sh, "{\"id\":\"swoopLevel\",\"payload\":{\"level\":0}}");   // (Hollow lead's tail rings on a while)
+        play(c, 3);
+        const int64_t q0 = enkerli::takes::steadyNanos();
+        play(c, 20);
+        const fs::path quiet = groupTake(groups, "2026-12-28 10-05-00 Horns quiet");
+        keepCall(lib, "call-quiet", quiet, q0, enkerli::takes::steadyNanos(), "Horns");
+        CHECK(c.answerCalls(watcher, "Swoop", "swoop-a") == 0 && ! fs::exists(quiet / "lanes"), "nothing played then: nothing added");
+
+        const fs::path before = groupTake(groups, "2026-12-28 10-06-00 Horns before");
+        keepCall(lib, "call-before", before, t0 - 60'000'000'000LL, t0 - 50'000'000'000LL, "Horns");
+        CHECK(c.answerCalls(watcher, "Swoop", "swoop-a") == 0 && ! fs::exists(before / "lanes"), "before its memory: nothing added");
+
+        TestShell s2;
+        swoopplug::SwoopCore loner(48000);
+        enkerli::takes::CallWatcher w2;
+        send(loner, s2, "{\"id\":\"swoopKeep\",\"payload\":{\"session\":{\"group\":\"\"}}}");
+        out(loner, s2, {0x92, 60, 90}); play(loner, 15);
+        const fs::path t = groupTake(groups, "2026-12-28 10-07-00 Horns loner");
+        keepCall(lib, "call-loner", t, enkerli::takes::steadyNanos() - 100'000'000, enkerli::takes::steadyNanos(), "Horns");
+        CHECK(loner.answerCalls(w2, "Swoop", "swoop-b") == 0 && ! fs::exists(t / "lanes"), "a Swoop with no Group joins no group's take");
+        CHECK(c.answerCalls(watcher, "Swoop", "swoop-a") == 0, "(and the first Swoop, silent then, adds nothing to it)");
+        send(c, sh, "{\"id\":\"swoopLevel\",\"payload\":{\"level\":0.7}}");    }
+
+    std::puts("group takes: a second Swoop answers as swoop-2; Swoop MIDI adds MIDI and no sound; idle tells the page");
+    {
+        TestShell s2;
+        swoopplug::SwoopCore m(48000, true);
+        enkerli::takes::CallWatcher w2;
+        send(m, s2, "{\"id\":\"swoopKeep\",\"payload\":{\"session\":{\"group\":\"Horns\"}}}");
+        const int64_t u0 = enkerli::takes::steadyNanos();
+        out(m, s2, {0x94, 67, 80}); play(m, 15); out(m, s2, {0x84, 67, 0}); play(m, 3);
+        // the first Swoop plays in the same take (a host runs both at once; here, one after the other)
+        out(c, sh, {0x95, 72, 80}); play(c, 15); out(c, sh, {0x85, 72, 0}); play(c, 3);
+        const int64_t u1 = enkerli::takes::steadyNanos();
+        const fs::path t = groupTake(groups, "2026-12-28 10-08-00 Horns both");
+        keepCall(lib, "call-both", t, u0, u1, "Horns");
+        CHECK(c.answerCalls(watcher, "Swoop", "swoop-a") == 1, "the first answers");
+        CHECK(m.answerCalls(w2, "Swoop MIDI", "swoop-m") == 1, "Swoop MIDI answers");
+        const enkerli::Json b = enkerli::Json::parse(readFile(t / "lanes" / "swoop-2.json"));
+        CHECK(b.get("member").text("label") == "Swoop MIDI 2", "numbered (%s)", b.get("member").text("label").c_str());
+        bool audio = false;
+        for (const auto& l : b.get("lanes").items()) audio = audio || l.text("kind") == "audio";
+        CHECK(! audio && ! fs::exists(t / "2026-12-28 10-08-00 Horns both swoop-2.wav") && b.get("state").text("preset").empty(), "no sound of its own");
+        CHECK(fs::exists(t / "2026-12-28 10-08-00 Horns both swoop-2.mid"), "its MIDI");
+        c.idle(sh);
+        CHECK(sh.last("swoopTakeAnswered").find("\"group\":\"Horns\"") != std::string::npos, "the page hears of it: %s", sh.last("swoopTakeAnswered").c_str());
+    }
+
+    std::puts("group takes: answering while the audio thread plays");
+    {
+        TestShell s3;
+        swoopplug::SwoopCore c3(48000);
+        enkerli::takes::CallWatcher w3;
+        send(c3, s3, "{\"id\":\"swoopKeep\",\"payload\":{\"session\":{\"group\":\"Horns\"}}}");
+        std::atomic<bool> stop { false };
+        std::thread audio([&] {
+            std::vector<float> L(480), R(480);
+            while (! stop.load())
+            {
+                c3.render(L.data(), R.data(), 480, nullptr, 0, [](uint32_t, const uint8_t*, uint8_t) { return true; });
+                std::this_thread::sleep_for(std::chrono::milliseconds(2));
+            }
+        });
+        const int64_t v0 = enkerli::takes::steadyNanos();
+        for (int i = 0; i < 200; ++i) { out(c3, s3, {0x91, 60 + (i % 12), 80}); out(c3, s3, {0xe1, i & 127, 64}); std::this_thread::sleep_for(std::chrono::milliseconds(1)); }
+        const fs::path t = groupTake(groups, "2026-12-28 10-09-00 Horns busy");
+        keepCall(lib, "call-busy", t, v0, enkerli::takes::steadyNanos(), "Horns");
+        int n = 0;
+        for (int i = 0; i < 5 && n == 0; ++i) { n = c3.answerCalls(w3, "Swoop", "swoop-c"); std::this_thread::sleep_for(std::chrono::milliseconds(20)); }
+        stop.store(true);
+        audio.join();
+        CHECK(n == 1 && fs::exists(t / "lanes" / "swoop.json"), "answered, no race");
+    }
+    if (std::getenv("SWOOP_KEEP_TAKES")) { std::printf("    kept in %s\n", groups.string().c_str()); return; }
+    fs::remove_all(groups);
+    fs::remove_all(lib / "calls");
 }
 
 int main()
@@ -254,6 +496,8 @@ int main()
         audio.join();
         CHECK(true, "no race");
     }
+
+    groupTakes(lib, lead);
 
     std::printf("%d checks, %d failures\n", gChecks, gFailures);
     return gFailures ? 1 : 0;
