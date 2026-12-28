@@ -57,8 +57,10 @@ export const SWOOP_SOUNDS = [
 export const DEFAULTS = Object.freeze({
   v: 2, chart: S.STARTERS.Turnaround, edits: [], stable: [100, 55, 18, 80], full: false, latch: true, glide: 32, bend: 1,
   level: 0.7, sound: SWOOP_SOUNDS[0].id, includePads: true, follow: true, layout: S.DEFAULT_LAYOUT,
-  line: true, harmony: S.DEFAULT_HARMONY,
+  line: true, harmony: S.DEFAULT_HARMONY, group: "",
 });
+// group: Swoop's Group in the plugin (LIBRARY_SPEC §8.5): when Cushion, Vane or Frankensax keeps a take in the same
+// group, Swoop adds its part to it (plugins/swoop-dpf/core/SwoopTakes.hpp). Empty: Swoop joins no group's takes.
 // line: the line's ribbons make one line, one voice (Alex, 2026-12-27: Swoop is mainly monophonic); off, every finger
 // is its own note, as 0.3.0 played. harmony: up to two ribbons alongside the line (packages/swoop's harmony), whose
 // fingers sound with it on occasion, free or following it by steps in their set.
@@ -561,11 +563,21 @@ export function startPage(env = {}) {
         : "<p>Swoop sends MPE on its MIDI output: route the track's MIDI to another instrument (Vane, Menagerie, any MPE synth) to play it there. Its own sound keeps playing; turn its level down for silent control, or use Swoop MIDI, the MIDI-effect version.</p>")
       : `<p id="mstatus"></p><button type="button" id="connect">Use Web MIDI</button> <select id="ports" aria-label="MIDI output"></select>`}
       <p><label><input type="checkbox" id="padMidi" style="width:auto;min-height:0"> Send the pads too, and keep them in takes</label></p>
+      ${host ? `<p><label>Group <input id="group" type="text" maxlength="40" autocomplete="off" spellcheck="false" placeholder="none" style="width:12em"></label></p>
+      <p class="hint">When Cushion, Vane or Frankensax keeps a take in this group, Swoop adds its part to it: its MPE as it went out${midiOnly ? "" : ", its sound"} and its session. Use the same name as theirs (Horns and horns meet). Empty: Swoop joins no group's takes.</p>` : ""}
       <p class="hint">MPE's lower zone: master channel 1, a note on each of channels 2 to 16, bends of ±48 semitones. Each finger sends its own bend, brightness (CC74) and pressure: sideways motion brightens, a pen's pressure presses, a finger presses harder the further it bends. Fifteen fingers at most, pads included when they go out.</p>
       <p class="hint">Record before playing, then Finish and save the take: real time at 120 bpm, a millisecond a tick, the chords as markers.</p>`);
     id("padMidi").checked = s.includePads;
     id("padMidi").onchange = (e) => { releasePad(); s.includePads = e.target.checked; save(); status(); };
-    if (host) return;
+    if (host) {
+      const g = id("group");
+      g.value = s.group;
+      g.onchange = () => {
+        s.group = groupName(g.value); g.value = s.group; save();
+        frame.confirm(s.group ? `Swoop now adds its part to takes kept in the group ${s.group}` : "Swoop joins no group's takes now");
+      };
+      return;
+    }
     const ports = id("ports"), connect = id("connect"), mstatus = id("mstatus");
     const refresh = () => {
       ports.replaceChildren(new Option("No live output", ""));
@@ -695,7 +707,13 @@ export function startPage(env = {}) {
   arrive();
   /** In a plugin or an app, once its session is in: offer what another piece left for Swoop in the suite library. */
   const checkArrivals = () => (env.handoffs ? arrivals("swoop", { library: env.handoffs, frame, take: (g) => arrive(g) }) : Promise.resolve([]));
-  return { frame, restore, heard, suite, suiteFrame, checkArrivals, midiOnly: setMidiOnly, state: () => ({ ...snapshot(), index, live: live?.symbol ?? null, next: live ? follower.next()?.chord.symbol ?? null : null, nextFrom: live ? follower.next()?.source ?? null : null, held: held.size, sounding: sounding(), setupSent, midiOnly }), start, select: (i) => { live = null; select(i); soundPad(); }, panic };
+  /** The plugin added Swoop's part to a group take (swoopTakeAnswered). */
+  function answered({ take: folder, group, lanes } = {}) {
+    const what = Array.isArray(lanes) && lanes.includes("audio") ? "notes and sound" : "notes";
+    frame.confirm(`Added Swoop's ${what} to ${group ? "the " + group + " group's take" : "a group take"}${folder ? ", " + folder : ""}`);
+  }
+
+  return { frame, restore, heard, suite, suiteFrame, checkArrivals, answered, midiOnly: setMidiOnly, state: () => ({ ...snapshot(), index, live: live?.symbol ?? null, next: live ? follower.next()?.chord.symbol ?? null : null, nextFrom: live ? follower.next()?.source ?? null : null, held: held.size, sounding: sounding(), setupSent, midiOnly }), start, select: (i) => { live = null; select(i); soundPad(); }, panic };
 }
 
 /**
@@ -706,9 +724,14 @@ export function fromSession(session) {
   const o = session && typeof session === "object" ? session : {};
   const level = typeof o.level === "number" ? o.level : typeof o.level?.lead === "number" ? o.level.lead : DEFAULTS.level;
   const out = { ...DEFAULTS, ...o, v: DEFAULTS.v, level: Math.max(0, Math.min(1, level)), sound: typeof o.sound === "string" ? o.sound : DEFAULTS.sound, layout: S.layout(o.layout),
-    line: typeof o.line === "boolean" ? o.line : DEFAULTS.line, harmony: S.harmony(o.harmony) };
+    line: typeof o.line === "boolean" ? o.line : DEFAULTS.line, harmony: S.harmony(o.harmony), group: groupName(o.group) };
   delete out.sounds;
   return out;
+}
+
+/** A Group as typed: trimmed, spaces gathered, 40 characters at most ("" for none). */
+export function groupName(g) {
+  return typeof g === "string" ? g.replace(/\s+/g, " ").trim().slice(0, 40) : "";
 }
 
 function readStore(store) {
