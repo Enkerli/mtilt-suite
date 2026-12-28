@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // Build Fieldwork's page for the plugin and the app into one self-contained WebUI/index.html, which the plugin's
 // bundles carry (and apple/CMakeLists.txt builds into the binary). The page is the browser's own
-// (apps/fieldwork/index.html and page.mjs), with page/main.mjs as its shell. The Take Player's build rules:
+// (apps/fieldwork/index.html and page.mjs), with page/main.mjs as its shell.
+// The Take Player's build rules:
 //  * classic scripts only, no ES modules (WKWebView under a custom scheme), so esbuild bundles it all into one;
 //  * the script at the END of <body>;
 //  * an error overlay, so a blank page is never silent.
@@ -17,14 +18,16 @@ const monorepo = [process.env.MTILT_SUITE, resolve(here, "../../..")].filter(Boo
 if (!monorepo) { console.error("build.mjs: cannot find the MTILT Suite checkout (apps/fieldwork/page.mjs). Set MTILT_SUITE."); process.exit(1); }
 
 const { build } = await import(pathToFileURL(join(monorepo, "node_modules/esbuild/lib/main.js")).href);
-const out = await build({
-  entryPoints: [join(here, "../page/main.mjs")],
+const bundle = async (entry) => (await build({
+  entryPoints: [entry],
   bundle: true, format: "iife", platform: "browser", target: "safari16",
   minify: !process.env.FIELDWORK_DEBUG, write: false, logLevel: "warning",
   alias: { "@enkerli/clair": join(monorepo, "packages/clair/suite.mjs") },
   loader: { ".json": "json" },
-});
-const app = out.outputFiles[0].text.replaceAll("</script", "<\\/script");
+  // the browser's own worklet (app.js) is never used here
+  logOverride: { "empty-import-meta": "silent" },
+})).outputFiles[0].text;
+const app = (await bundle(join(here, "../page/main.mjs"))).replaceAll("</script", "<\\/script");
 const tokens = readFileSync(join(monorepo, "packages/ui/tokens/tokens.css"), "utf8").replaceAll("</style", "<\\/style");
 
 const prelude = `<script>

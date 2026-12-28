@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createPresetBrowser, DEFAULT_PRESET_FACETS } from "./preset-browser.js";
-import { facetCounts, filtered, fold, stepFrom, suggestions } from "./preset-browser-model.js";
+import { facetCounts, filtered, fold, groupsOf, stepFrom, suggestions } from "./preset-browser-model.js";
 
 const P = (id, title, facets = {}, extra = {}) => ({ id, presetId: id, title, piece: facets.piece ?? "vane", tags: [], rating: 0, favourite: false, facets: { piece: "vane", ...facets }, savedAt: "2026-12-2" + (id.length % 9) + "T10:00:00Z", ...extra });
 const presets = () => [
@@ -194,5 +194,25 @@ describe("the preset browser", () => {
     createPresetBrowser(host, { presets: [P("x", "<img src=x onerror=alert(1)>", {}, { tags: ["<b>"] })], current: "x" });
     expect(host.querySelector("img")).toBe(null);
     expect(host.querySelector(".pb-name").textContent).toContain("<img");
+  });
+
+  it("shows the list under headings when asked, and moves across the groups in their order", () => {
+    const onChoose = vi.fn();
+    const pb = createPresetBrowser(host, { presets: presets(), current: "a", onChoose, groupBy: { key: "playedBy", order: ["keys", "breath"], labels: { keys: "Keys" } } });
+    const heads = [...host.querySelectorAll(".pb-list .pb-ghead")].map((h) => h.textContent.replace(/\s*\d+$/, ""));
+    expect(heads).toEqual(["Keys", "breath", "touch"]);
+    expect(host.querySelector(".pb-list [role=group]").getAttribute("aria-labelledby")).toBe(host.querySelector(".pb-ghead").id);
+    expect([...host.querySelectorAll(".pb-list [role=option]")].map((o) => o.dataset.id)).toEqual(["c", "a", "d", "b"]);
+    expect(pb.step(1).id).toBe("d");
+    expect(pb.step(1).id).toBe("b");
+    expect(pb.step(1).id).toBe("c");
+  });
+});
+
+describe("groups", () => {
+  it("puts each preset under its first value, in the order given, then the rest by name", () => {
+    const g = groupsOf(presets(), { key: "engine", order: ["fm", "clair"] });
+    expect(g.map((x) => x.value)).toEqual(["fm", "clair", "frankensax", "windcore"]);
+    expect(groupsOf([P("z", "Z")], { key: "nothing", other: "Yours" })[0]).toMatchObject({ value: "Yours", label: "Yours" });
   });
 });

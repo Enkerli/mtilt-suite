@@ -14,7 +14,8 @@
  * pitch moves to a new note (a legato change) or the level jumps (a new
  * attack on the same note).
  */
-import { db, hzToMidi, median, spectrum, yin } from "./dsp.js";
+import { db, hzToMidi, median, spectrum } from "./dsp.js";
+import { yin } from "../../pitch/src/frame.js";   // the suite's one pitch package (Trace's tracker)
 
 export const HARMONICS = 40;
 /** Centres of the eight noise bands, in Hz (each an octave wide). */

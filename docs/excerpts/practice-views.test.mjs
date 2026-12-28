@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// Practise's optional views beside the roll: the player's grid (player.js's isomorphic layouts) and a Grand
+// Practice's optional views beside the roll: the player's grid (player.js's isomorphic layouts) and a Grand
 // Staff, and listening through MIDI first (the computer keyboard only when asked for).
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";

@@ -199,6 +199,64 @@ int main(int argc, char** argv) {
         CHECK(std::fabs(session.get("drift").number("width", 0) - 0.3) < 1e-9, "the session keeps the drift: %s", core->sessionText().c_str());
     }
 
+    std::puts("the host's parameters: Morph, Macro 1-4, Drift, Level, in that order");
+    {
+        using namespace menagerieplug;
+        CHECK(kParamMorph == 0 && kParamMacro1 == 1 && kParamMacro4 == 4 && kParamDrift == 5 && kParamLevel == 6 && kParamCount == 7,
+              "the order never changes");
+        auto core = std::make_unique<Core>(48000);
+        TestShell shell;
+        send(*core, shell, "menageriePreset", "{\"preset\":" + presetOf("subtractive") + "}");
+        const int cutoff = macroParam(menagerie::engineIndex("subtractive"), 0);
+        CHECK(cutoff >= 0 && ! std::strcmp(menagerie::kEngines[menagerie::engineIndex("subtractive")].params[cutoff].id, "cutoff"), "Macro 1 is Subtractive's cutoff");
+        CHECK(macroParam(menagerie::engineIndex("clair"), 3) >= 0 && macroParam(menagerie::engineIndex("study"), 0) >= 0, "Clair and studies have macros too");
+        for (int e = 0; e < menagerie::kEngineCount; ++e) CHECK(macroParam(e, 0) >= 0, "%s: Macro 1 moves something", menagerie::kEngines[e].id);
+        const double before = core->hostValue(kParamMacro1);
+        CHECK(before > 0 && before < 1, "the host reads where Macro 1 stands on the sound (%g)", before);
+        peakOf(*core, 2, { { 0x90, 60, 100 } });
+        core->setMacroFromHost(0, 0.5);   // the host's first word
+        CHECK(std::fabs(core->hostValue(kParamMacro1) - before) < 1e-9, "the host's first word doesn't move it");
+        core->setMacroFromHost(0, 0.1);
+        CHECK(std::fabs(core->hostValue(kParamMacro1) - 0.1) < 1e-9, "a move does");
+        CHECK(peakOf(*core, 8) > 0.001f, "the note goes on");
+        core->idle(shell);
+        CHECK(shell.last("menagerieMacroMoved").find("\"index\":0") != std::string::npos, "the page hears it: %s", shell.last("menagerieMacroMoved").c_str());
+        {
+            bool ok = false;
+            const Json kept = Json::parse(core->presetText(), &ok);
+            const auto& q = menagerie::kEngines[menagerie::engineIndex("subtractive")].params[cutoff];
+            CHECK(std::fabs(kept.get("params").number("cutoff", -1) - menagerie::fromUnit(q, 0.1)) < 1e-6, "and the session keeps it: %s", core->presetText().c_str());
+        }
+        send(*core, shell, "menagerieParams", "{\"params\":{\"cutoff\":20000}}");
+        CHECK(core->hostValue(kParamMacro1) > 0.9, "the page's knob moves what the host reads (%g)", core->hostValue(kParamMacro1));
+
+        CHECK(core->hostValue(kParamDrift) == 0, "still at first");
+        core->setDriftFromHost(0);   // the default, first
+        core->setDriftFromHost(0.5);
+        peakOf(*core, 4, { { 0x90, 64, 100 } });
+        core->idle(shell);
+        {
+            bool ok = false;
+            const Json moved = Json::parse(shell.last("menagerieDriftMoved"), &ok), session = Json::parse(core->sessionText(), &ok);
+            CHECK(std::fabs(moved.get("drift").number("width", 0) - 0.15) < 1e-9, "Drift sets how far it wanders: %s", shell.last("menagerieDriftMoved").c_str());
+            CHECK(std::fabs(session.get("drift").number("width", 0) - 0.15) < 1e-9, "the session keeps it: %s", core->sessionText().c_str());
+        }
+        send(*core, shell, "menagerieDrift", "{\"drift\":null}");
+        CHECK(core->hostValue(kParamDrift) == 0, "the page stopping it is what the host reads");
+
+        const float loud = peakOf(*core, 20, { { 0x90, 60, 100 } });
+        core->setLevelFromHost(0);   // the default, first
+        core->setLevelFromHost(-60);
+        CHECK(peakOf(*core, 20, { { 0x90, 62, 100 } }) == 0.f && loud > 0.01f, "Level at -60 dB is silence");
+        core->idle(shell);
+        CHECK(shell.last("menagerieLevelMoved").find("-60") != std::string::npos, "the page hears the level");
+        send(*core, shell, "menagerieLevel", "{\"db\":-6}");
+        CHECK(std::fabs(core->hostValue(kParamLevel) + 6) < 1e-9 && core->sessionText().find("\"level\":-6") != std::string::npos, "the page's level is the host's and the session's");
+        auto again = std::make_unique<Core>(48000);
+        again->restoreSession(core->sessionText());
+        CHECK(std::fabs(again->level() + 6) < 1e-9, "and comes back with it");
+    }
+
     std::puts("the session comes back");
     {
         auto core = std::make_unique<Core>(44100);

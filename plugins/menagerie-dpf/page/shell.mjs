@@ -78,6 +78,7 @@ export function workletMessages(m) {
   if (m.play && !m.preset) out.push(["menageriePlay", { play: m.play }]);
   if (m.rig) out.push(["menagerieRig", { rig: m.rig }]);
   if (m.tuning !== undefined) out.push(["menagerieTuning", { name: m.tuning?.name ?? "", pitches: m.tuning?.pitches ?? null, followMts: m.tuning?.followMts !== false }]);
+  if (m.level !== undefined) out.push(["menagerieLevel", { db: m.level }]);
   if (m.report) out.push(["menagerieReport", null]);
   if (m.stop) out.push(["menagerieStop", null]);
   return out;

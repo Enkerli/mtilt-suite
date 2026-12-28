@@ -16,6 +16,9 @@
  *   rnd-companion              Source/SuiteLibrary.hpp (its takes' library items)
  *   DrawnQurve                 Source/SuiteLibrary.hpp (its qurves' library items)
  *
+ * When a copy differs on your computer, the plugin repo there is usually just
+ * behind GitHub; the failure message says so and gives the pull to run.
+ *
  * To update a copy, from the plugin repo's folder:
  *   cp ../mtilt-suite/packages/library/native/SuiteLibrary{.hpp,Cloud.h,Cloud.mm} Source/
  * and, for the two with pages, SuiteLibraryJuce.h, SuiteLibraryChanges.hpp and
@@ -48,16 +51,38 @@ const COPIES = {
 /** Copies whose source is not in packages/library/native. */
 const SOURCE_OF = { "Json.hpp": resolve(HERE, "../plugins/consort-dpf/core/Json.hpp") };
 
+/** The branch a sibling repo has checked out, read from .git/HEAD ("" if it can't be read). */
+function checkedOut(repo) {
+  try {
+    const head = readFileSync(join(SIBLINGS, repo, ".git", "HEAD"), "utf8").trim();
+    return head.startsWith("ref: refs/heads/") ? head.slice("ref: refs/heads/".length) : `a detached ${head.slice(0, 7)}`;
+  } catch {
+    return "";
+  }
+}
+
+/**
+ * What to do when a copy differs. Most often the plugin repo on this computer
+ * is simply behind GitHub (its copy was updated there), so pulling it is the fix.
+ */
+function pullHint(repo) {
+  const branch = checkedOut(repo);
+  const on = branch ? ` It has ${branch} checked out.` : "";
+  return `${repo} is probably behind GitHub or on another branch.${on} Pull it, then run the test again:\n` +
+    `    cd "${join(SIBLINGS, repo)}" && git switch main && git pull --ff-only\n` +
+    `If it's up to date and still differs, its copy needs updating from mtilt-suite (see the top of tools/library-copies.test.mjs).`;
+}
+
 describe("the suite library's C++ copies in the plugin repos", () => {
   for (const [repo, files] of Object.entries(COPIES)) {
     const source = join(SIBLINGS, repo, "Source");
     it.skipIf(!existsSync(source))(`${repo} carries the same files as packages/library/native`, () => {
       for (const file of files) {
         const copy = join(source, file);
-        expect(existsSync(copy), `${repo}/Source/${file} is there`).toBe(true);
+        expect(existsSync(copy), `${repo}/Source/${file} is missing.\n${pullHint(repo)}`).toBe(true);
         const original = SOURCE_OF[file] ?? join(NATIVE, file);
         expect(readFileSync(copy, "utf8") === readFileSync(original, "utf8"),
-          `${repo}/Source/${file} matches ${original.slice(resolve(HERE, "..").length + 1)}`).toBe(true);
+          `${repo}/Source/${file} differs from ${original.slice(resolve(HERE, "..").length + 1)}.\n${pullHint(repo)}`).toBe(true);
       }
     });
   }

@@ -3,7 +3,7 @@
 
 **Status:** exploratory architecture brief  
 **Target repository:** `Enkerli/mtilt-suite`  
-**Working name:** **GloriArp**  
+**Name:** **GloriArp**  
 **Product framing:** a chord-aware, corpus-informed accompaniment capability within the MTILT Suite—not necessarily a separate application.
 
 ---

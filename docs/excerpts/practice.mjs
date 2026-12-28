@@ -145,11 +145,12 @@ export const loopBeats = (line) => line.bars * line.beatsPerBar;
  * tempo: the first `bars` bars from the first note's bar, the part asked for, with the chord spans given
  * ({ t, end, name } in seconds, as EnkerliChords.chordLane gives them).
  */
-export function lineFromTake(notes, { bpm, beatsPerBar = 4, bars = 4, part = null, chordSpans = [], drums = false, title = "" } = {}) {
+export function lineFromTake(notes, { bpm, beatsPerBar = 4, bars = 4, part = null, chordSpans = [], drums = false, title = "", fromBar = 0 } = {}) {
   const spb = 60 / (bpm > 0 ? bpm : 100);
   const mine = notes.filter((n) => part == null || n.part === part);
   if (!mine.length) return null;
-  const firstBeat = Math.floor(mine[0].t / spb / beatsPerBar) * beatsPerBar;
+  // `fromBar`: the window's first bar, counted from the bar of the first note (0: the first bars, as before).
+  const firstBeat = (Math.floor(mine[0].t / spb / beatsPerBar) + Math.max(0, Math.floor(fromBar))) * beatsPerBar;
   const length = bars * beatsPerBar;
   const out = [];
   for (const n of mine) {
@@ -165,6 +166,16 @@ export function lineFromTake(notes, { bpm, beatsPerBar = 4, bars = 4, part = nul
   return { notes: out, bars, beatsPerBar, chords, kind: drums ? "groove" : "line", title };
 }
 const round = (v) => Math.round(v * 1000) / 1000;
+
+/** How many bars a take spans, from the bar of its first note to the end of its last (what lineFromTake can window). */
+export function takeBarCount(notes, { bpm, beatsPerBar = 4, part = null } = {}) {
+  const spb = 60 / (bpm > 0 ? bpm : 100);
+  const mine = notes.filter((n) => part == null || n.part === part);
+  if (!mine.length) return 0;
+  const first = Math.floor(mine[0].t / spb / beatsPerBar) * beatsPerBar;
+  const last = Math.max(...mine.map((n) => n.t / spb));
+  return Math.max(1, Math.floor((last - first) / beatsPerBar + 1e-6) + 1);
+}
 
 const N = (start, len, pitch, vel = 92) => ({ start, len, pitch, vel });
 const chordsOf = (names, beatsPerChord) => names.map((name, i) => ({ start: i * beatsPerChord, len: beatsPerChord, name }));

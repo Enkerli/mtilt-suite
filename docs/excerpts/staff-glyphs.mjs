@@ -1,4 +1,4 @@
-// Music symbols for Practise's Grand Staff, as SVG path data: glyph outlines taken from the Bravura font
+// Music symbols for Practice's Grand Staff, as SVG path data: glyph outlines taken from the Bravura font
 // (Copyright © 2015, Steinberg Media Technologies GmbH), under the SIL Open Font License 1.1 (staff-glyphs.OFL.txt).
 // Drawn as paths, not used as a font, so the staff looks the same on every system. Units: 1000 to the em,
 // a staff space is 250, y up; each glyph's origin is where SMuFL puts it (a clef on its line, a notehead

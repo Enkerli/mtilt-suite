@@ -7,12 +7,12 @@
 name: fieldwork-dpf
 on:
   push:
-    paths: [ "plugins/fieldwork-dpf/**", "packages/fieldwork/**", "apps/fieldwork/**", "plugins/consort-dpf/dpf", "plugins/enkerli-dpf", "plugins/consort-dpf/core/**", "packages/library/native/**",
+    paths: [ "plugins/fieldwork-dpf/**", "packages/fieldwork/**", "packages/pitch/**", "apps/fieldwork/**", "plugins/consort-dpf/dpf", "plugins/enkerli-dpf", "plugins/consort-dpf/core/**", "packages/library/native/**",
              "plugins/consort-dpf/plugins/Consort/ConsortPage*.hpp", "plugins/consort-dpf/Makefile",
              "plugins/consort-dpf/apple/clap-wrapper-no-feedback.cmake", "plugins/gloriarp-dpf/apple/clap-wrapper-note-effect.cmake",
              ".github/workflows/fieldwork-dpf.yml" ]
   pull_request:
-    paths: [ "plugins/fieldwork-dpf/**", "packages/fieldwork/**", "apps/fieldwork/**", "plugins/consort-dpf/dpf", "plugins/enkerli-dpf", "plugins/consort-dpf/core/**", "packages/library/native/**",
+    paths: [ "plugins/fieldwork-dpf/**", "packages/fieldwork/**", "packages/pitch/**", "apps/fieldwork/**", "plugins/consort-dpf/dpf", "plugins/enkerli-dpf", "plugins/consort-dpf/core/**", "packages/library/native/**",
              "plugins/consort-dpf/plugins/Consort/ConsortPage*.hpp", "plugins/consort-dpf/Makefile",
              ".github/workflows/fieldwork-dpf.yml" ]
   workflow_dispatch:

@@ -120,9 +120,31 @@ node packages/fieldwork/src/cli.js export private
 
 The page: `python3 tools/serve.py`, then `http://localhost:8000/apps/fieldwork/` in Brave (WebMIDI and the audio worklet need Chromium).
 
+## The page, in the suite's frame
+
+Since December 27 (integration week, branch `ux/fieldwork-lab`) the page sits in the suite's frame (`packages/ui/components/plugin-frame.js`, `docs/UX_MODEL.md`), on the site and in the plugin alike:
+
+- **It opens on a solo violin** (Alex's answer E16, Dec 27): the sample study is *VSCO Solo Violin* (`packages/fieldwork/examples/vsco-solo-violin.study.json`, learned from 30 of VSCO 2 Community Edition's CC0 *Arco Vib* recordings, 113 notes from G3 to C7; it replaced *Clair, Air Choir*), with **Slur** on (`SAMPLE_SETTINGS`), so **Hear a phrase** slurs its scale into a long note where the learned vibrato (5.4 Hz, 12 cents) shows. The source row gives its route (open), what it was learned from and whom it credits (the study's `credits`: Versilian Studios, Sam Gossner and Simon Dalzell, Elan Hickler). The plugin carries the same study, built into its page.
+- **The head** names the open study ("VSCO Solo Violin · 113 notes · G3–C7", with a dot while it has changes not kept or exported), a chooser of the studies opened or learned in this visit, and **Open…** for a study file. A file of another kind says what it is and changes nothing (a Menagerie sound: the Lab breeds from sounds).
+- **The status row** says only what the page can tell: on the site, *Input · Sample study* (or Study file, Audio files, Microphone · device while a probe records) and *Output · This browser*; in the plugin and the app, *Input · Host MIDI* and *Output · Host audio*.
+- **The first screen** is the study you can play: **Hear a phrase** (always enabled when a study is open), Hear its articulations, Hear it as Clair, Stop, and the keys (C3 to C5, or the computer's keyboard). **Hear the source** and **Compare** appear only when the recordings it was learned from are here; otherwise the page says "This study has no source recording" and offers the articulations. The route (open or private) stands beside the source.
+- **Tabs**, one step away: *Play* (the six controls, legato, MIDI in), *What it heard* (the drawing, the shape model's explorer, the words, the two star scales, each a named group; closeness is asked only when a source is here), *Bring a sound* (where it comes from first, with the route it will take, then files, the sample study, Start over, and the probe folded away with a one-note input check and a level meter before the full sweep), *Sound lab*, and *Keep* (the route again, what travels, exports and the library).
+- **Start over asks twice** (Alex's answer E17): the first press arms it, the button reads *Press again to start over* and the foot says so once; it disarms by itself after four seconds (`START_OVER_ARMED_MS`) or when focus leaves it. The second press clears the study and what it was learned from, and the foot offers the sample study again.
+- **Keep** is the word for anything kept (Alex, Dec 27): *Keep the study in the suite library* (in the plugin and the app); *Export the study* writes a file.
+- **Continue with…**: *Play this study in Menagerie* (on the site a copy opens there in a new tab; in the plugin a copy is kept in the suite library, and Menagerie offers it when it next opens) and *Export the study*.
+- **What arrives** (`packages/ui/handoff.js`): a study opens, with "From Menagerie: …" at the top; a Menagerie sound opens the Sound lab with it as the parent ("From Menagerie: Nylon pluck · Breed from it"); a recording from Trace offers to learn a study from it.
+
+## Making sounds: the Lab
+
+Fieldwork had a Sound lab tab (making sounds from a recording, matching a study on Menagerie's engines, breeding)
+from 2026-12-27 morning to that afternoon, when Alex chose to make it a piece of its own: the **Lab**
+([LAB.md](LAB.md), `apps/lab`, `plugins/lab-dpf`). *Make sounds from this study in the Lab* carries a copy of the
+open study there, where it is matched on the engines or bred from as a *study* engine sound. Fieldwork listens with
+the suite's one pitch package (`packages/pitch`, Trace's tracker), and neither Fieldwork nor Trace feeds the other.
+
 ## As a plugin and an app
 
-`plugins/fieldwork-dpf` is Fieldwork as an instrument (AU `aumu` `Fldw`, CLAP `com.enkerli.fieldwork`) and a standalone app, on the Take Player's DPF route: LV2, CLAP, VST3 and a JACK app on Linux, CLAP, VST3 and an app on Windows, AU, CLAP, VST3 and Fieldwork.app on the Mac (Apple Silicon), an AUv3 in an app on the iPad. The page is this one, built into one file, with the shell's dialogs for files and a button that keeps a study in the suite library. The study plays in C++ (`packages/fieldwork/cpp/FieldworkVoice.hpp`), which `cpp/native.test.js` checks against voice.js sample for sample (within 1e-4 of the peak). The study and its settings are the plugin's state, so a project opens with its sound. Probing a synth stays in the browser page, which has WebMIDI. Its README says what's built where and what isn't tried yet; enkerli-juce's installers take its CI builds once they are on main.
+`plugins/fieldwork-dpf` is Fieldwork as an instrument (AU `aumu` `Fldw`, CLAP `com.enkerli.fieldwork`) and a standalone app, on the Take Player's DPF route: LV2, CLAP, VST3 and a JACK app on Linux, CLAP, VST3 and an app on Windows, AU, CLAP, VST3 and Fieldwork.app on the Mac (Apple Silicon), an AUv3 in an app on the iPad. The page is this one, built into one file, with the shell's dialogs for files and buttons that keep a study, or a Sound lab sound, in the suite library. The study plays in C++ (`packages/fieldwork/cpp/FieldworkVoice.hpp`), which `cpp/native.test.js` checks against voice.js sample for sample (within 1e-4 of the peak). The study and its settings are the plugin's state, so a project opens with its sound. Probing a synth stays in the browser page, which has WebMIDI. Its README says what's built where and what isn't tried yet; enkerli-juce's installers take its CI builds once they are on main.
 
 The icon is `packages/ui/icons/fieldwork.svg`: one sound gathered into two routes, a teal path to an open ring (the open model) and an ink path to a closed box (your own). Alex picked it from three drafts on Dec 23.
 
@@ -130,7 +152,7 @@ The icon is `packages/ui/icons/fieldwork.svg`: one sound gathered into two route
 
 | File | What |
 |---|---|
-| `analyze.js` | Listening: level, YIN pitch, 40 harmonics and eight noise bands every 5 ms; finding notes, legato moves and new attacks |
+| `analyze.js` | Listening: level, YIN pitch (the suite's pitch package, `packages/pitch`, shared with Trace), 40 harmonics and eight noise bands every 5 ms; finding notes, legato moves and new attacks |
 | `study.js` | A study from listened recordings: zones, envelope, brightness against loudness, vibrato, scoop, glide, inharmonicity |
 | `voice.js` | The voice that plays a study (harmonics plus noise, every articulation), offline or in an AudioWorklet; the articulation demo |
 | `words.js` | A study in words (sound design lessons) and as a Clair patch |

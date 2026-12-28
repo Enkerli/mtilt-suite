@@ -1,10 +1,14 @@
+// SPDX-License-Identifier: CC0-1.0
 // Fieldwork inside the plugin and the app (plugins/fieldwork-dpf). The page is the browser's (apps/fieldwork/page.mjs);
 // this file gives it the shell: the study goes to the C++ voice, which plays it through the host or the app's
-// audio device; files come through the shell's dialogs; a study can be kept in the suite library. The session
-// (the study and its settings) comes back when the page opens.
+// audio device; files come through the shell's dialogs; a study can be saved in the suite library. The session
+// (the study and its settings) comes back when the page opens; with none, the sample study opens. (Making sounds
+// from a study is the Lab's: plugins/lab-dpf.)
+window.__ENKERLI_SHELL__ = true;
 import { startPage } from "../../../apps/fieldwork/page.mjs";
 import { createShell, b64ToBytes, bytesToB64, voiceMessages, libraryFileFor } from "./shell.mjs";
-import sample from "../../../packages/fieldwork/examples/clair-air-choir.study.json";
+import { shellLibrary } from "../../../packages/ui/handoff.js";
+import sample from "../../../packages/fieldwork/examples/vsco-solo-violin.study.json";
 
 const bridge = (window.__ENKERLI__ ??= {});
 const shell = createShell(bridge);
@@ -14,34 +18,42 @@ let onFile = null;
 shell.on("fileOpened", (p) => {
   if (!onFile || !p.b64) return;
   const bytes = b64ToBytes(p.b64);
-  onFile({ name: p.name || "sound", size: bytes.length, type: "", arrayBuffer: async () => bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) });
+  onFile({ name: p.name || "file", size: bytes.length, type: "", text: async () => new TextDecoder().decode(bytes), arrayBuffer: async () => bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) });
 });
+
+async function librarySave(file, item) {
+  const got = await shell.ask("enkerliLibrarySave", { file, text: JSON.stringify(item, null, 1) }, "enkerliLibrarySaved", (p) => p.file === file);
+  if (!got.ok) throw new Error(got.error || "the library didn't take it");
+  return file;
+}
 
 const page = startPage({
   async makeVoice() { return { post: (m) => { for (const [id, payload] of voiceMessages(m)) shell.send(id, payload); } }; },
-  async sampleStudy() { return sample; },
+  voiceNeedsContext: false,
+  autoSample: false,
+  async sampleStudy() { return structuredClone(sample); },
   save(name, data) {
     const bytes = typeof data === "string" ? new TextEncoder().encode(data) : data;
     shell.send("enkerliSaveFile", { name, b64: bytesToB64(bytes) });
   },
   canProbe: false,
   openFiles(fn) { onFile = fn; shell.send("enkerliOpenFile", { patterns: SOUNDS }); },
-  async keepInLibrary(item) {
-    const file = libraryFileFor(item);
-    const got = await shell.ask("enkerliLibrarySave", { file, text: JSON.stringify(item, null, 1) }, "enkerliLibrarySaved", (p) => p.file === file);
-    if (!got.ok) throw new Error(got.error || "the library didn't take it");
-    return file;
-  },
+  keepInLibrary: (item) => librarySave(libraryFileFor(item), item),
+  // Continue with… keeps a copy in the suite library for the other piece (packages/ui/handoff.js)
+  handoffs: shellLibrary(shell.ask),
 });
+window.__FIELDWORK_PAGE__ = page;
 
-// Downloads are save dialogs here.
-for (const [id, text] of [["saveStudy", "Save the study…"], ["saveEntries", "Save catalogue entries…"], ["saveProbe", "Save the probe recording…"]]) {
-  const b = document.getElementById(id); if (b) b.textContent = text;
-}
-
-// The session: the study the host kept with its project, and how it was set.
-shell.on("fieldworkSession", (p) => {
+// The session: the study the host kept with its project, and how it was set; with none, the sample study.
+let sessionCame = false;
+shell.on("fieldworkSession", async (p) => {
+  sessionCame = true;
+  let opened = false;
+  if (typeof p.study === "string" && p.study) { try { opened = await page.openStudy(JSON.parse(p.study)); } catch { opened = false; } }
+  if (!opened && !page.study()) await page.openSample();
   if (p.settings) page.setSettings(p.settings);
-  if (typeof p.study === "string" && p.study) { try { page.openStudy(JSON.parse(p.study)); } catch { /* not a study: leave the page empty */ } }
+  page.checkArrivals();   // what another piece left for Fieldwork in the suite library
 });
 shell.send("fieldworkHello");
+// a shell that never answers (an older build): the sample study, so the first screen still plays
+setTimeout(() => { if (!sessionCame && !page.study()) page.openSample(); }, 2500);

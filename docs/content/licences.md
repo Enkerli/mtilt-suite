@@ -29,7 +29,7 @@ record kept to be accurate, not legal advice.*
 | Piece | Repository | Its own code | Built with |
 |---|---|---|---|
 | Web pages, shared packages, the site, the command line tools | [mtilt-suite](https://github.com/Enkerli/mtilt-suite) | CC0 1.0 (the Exquisite Fingerings page and `packages/rnd`: the Unlicense) | (web) |
-| Consort, GloriArp, Take Player, Practise, Fieldwork, Menagerie, Trace | [mtilt-suite](https://github.com/Enkerli/mtilt-suite) `plugins/` | CC0 1.0 | DPF |
+| Consort, GloriArp, Take Player, Practice, Fieldwork, Lab, Menagerie, Trace | [mtilt-suite](https://github.com/Enkerli/mtilt-suite) `plugins/` | CC0 1.0 | DPF |
 | Flue | [mtilt-suite](https://github.com/Enkerli/mtilt-suite) `plugins/flue-dpf` | **GPL-3.0** | DPF |
 | Clair (the FM electric piano) | [mtilt-suite](https://github.com/Enkerli/mtilt-suite) `packages/clair` | CC0 1.0 | (inside other pieces) |
 | Twirl (plugin and app) | [twirl-dpf](https://github.com/Enkerli/twirl-dpf) | CC0 1.0 | DPF |
@@ -97,7 +97,7 @@ What the AGPLv3 means for these ten builds:
 - the pieces' own code stays public domain wherever it is used apart from JUCE.
 
 **The pieces built with DPF are unencumbered.** Consort, GloriArp, Take Player,
-Practise, Fieldwork, Menagerie, Trace, Twirl and Flue contain no JUCE. DPF is
+Practice, Fieldwork, Lab, Menagerie, Trace, Twirl and Flue contain no JUCE. DPF is
 ISC, and the rest of their third-party code is MIT or Apache-2.0: none of it is
 copyleft, and all it asks is that its notices travel with the build. Their own
 code is public domain, except Flue's (GPL-3.0, above).
@@ -163,7 +163,9 @@ route**, and each item records where its licence was read and when
 - [PDMX](https://arxiv.org/abs/2409.10831): MuseScore scores their uploaders
   marked public domain or CC0, published as a dataset under CC BY 4.0. An
   uploader's mark isn't proof, so a score is kept only when its composer died
-  in 1950 or earlier, or it is traditional.
+  in 1950 or earlier, or it is traditional. Two opt-in routes widen it (tools/scores/README.md): scores
+  their uploaders composed and dedicated CC0 (source `pdmx-own`), and composers
+  whose death by 1950 Wikidata (CC0) confirms under that exact name.
 - [The Mutopia Project](https://www.mutopiaproject.org)'s pieces whose own file
   says CC0 (915 pieces). Its pieces under CC BY or CC BY-SA are left out.
 - [OpenScore String Quartets](https://github.com/OpenScore/StringQuartets) and
