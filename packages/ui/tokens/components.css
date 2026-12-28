@@ -252,6 +252,7 @@ button.es-list-row:hover { background: var(--es-bg-sunken); }
   color: var(--es-fg-2);
   user-select: none;
 }
+@media (pointer: coarse) { .es-section > summary { min-height: 44px; box-sizing: border-box; } }
 .es-section > summary::-webkit-details-marker { display: none; }
 .es-section > summary::before {
   content: "▸";
