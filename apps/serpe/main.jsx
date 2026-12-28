@@ -28,7 +28,7 @@ import { parseUPI, euclid, polygon, rotate, complement, invert,
          longShort, durations, dynamicDurations, identify,
          microtiming, timingScales,
          parseNamedPatterns, parseProgressive, progressiveAt } from '@enkerli/upi';
-import { createCircleView, createStepView, createPolyCircleView } from '@enkerli/ui/rhythm-views';
+import { createCircleView, createStepView } from '@enkerli/ui/rhythm-views';
 import { upiFamily, patternFacets } from './library-facets.js';
 import { grooveToPolyUpi } from './groove.js';
 import { soundingPattern } from './engine/sounding.js';
@@ -39,10 +39,13 @@ import { initJuceBridge, sendParamActual, sendUPI, sendPlaying, sendBPM, sendTog
          askKeptHits, sendKeptFiles, revealKeptTake } from './juce-bridge.js';
 import { startWebMidi, selectMidiInput, selectMidiOutput, sendMidiNoteOn, sendMidiNoteOff, allMidiNotesOff, midiSupported } from './webmidi-bridge.js';
 import { initTheme } from '@enkerli/ui/theme';
-import { createGlobalCluster } from '@enkerli/ui/global-cluster';
-import { createLibraryBrowser } from '@enkerli/ui/library-browser';
+import { bindPlayKey } from '@enkerli/ui/transport';
 import { toast } from '@enkerli/ui/toast';
-import { midiName } from '@enkerli/ui/range-slider'; // C4 = 60, the suite rule
+import { frameCluster, frameCurrent, frameSay, mountFrame } from './frame.js';
+import { Menu, Reading, Section, Slider, Strip, Toggle, Transport } from './suite.jsx';
+import { DurationsPanel, EngineView, GrooveOpen, MicrotimingPanel, NamedImport, PatternLibrary, PolyLanesPanel } from './panels.jsx';
+import { noteWords, readNote } from './notes.js';
+import { saved } from './saved.js';
 import { TapPanel, TapLaneView } from './tap-panel.js';
 import { tapFeelScales, appendLane } from './engine/tap-feel.js';
 import { isOwnPort, takeEcho, onListenChannel, hitGate } from './engine/midi-guard.js';
@@ -62,32 +65,9 @@ try {
   }
 } catch { /* storage unavailable */ }
 initTheme();
-
-// Inline SVG mark — a data-URL <img> with unescaped '#' hex colours renders in
-// Chrome but breaks in macOS WKWebView, so inject the markup directly.
-// Decorative: the word "Serpe" is rendered next to it, so announcing the mark
-// as well would just repeat. Was aria-label="Serpe" with no role, which is the
-// worst of both — unreliable across engines AND duplicated when it did work.
-const ICON_SVG = `<svg viewBox="0 0 1024 1024" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
-<rect x="16" y="16" width="992" height="992" rx="208" fill="#f5f2eb"/>
-<rect x="16" y="16" width="992" height="992" rx="208" fill="none" stroke="#ddd6ca" stroke-width="12"/>
-<circle cx="512" cy="512" r="300" fill="none" stroke="#ddd6ca" stroke-width="14"/>
-<polygon points="512,212 724,512 618,724 406,724 300,512" fill="#2d9d8a" fill-opacity="0.14" stroke="#2d9d8a" stroke-width="26" stroke-linejoin="round"/>
-<circle cx="512" cy="212" r="42" fill="#2d9d8a" stroke="#2d2b27" stroke-width="14"/>
-<circle cx="724" cy="300" r="24" fill="#fcfbf7" stroke="#2d2b27" stroke-width="12"/>
-<circle cx="724" cy="512" r="42" fill="#2d9d8a" stroke="#2d2b27" stroke-width="14"/>
-<circle cx="618" cy="724" r="42" fill="#2d9d8a" stroke="#2d2b27" stroke-width="14"/>
-<circle cx="406" cy="724" r="42" fill="#2d9d8a" stroke="#2d2b27" stroke-width="14"/>
-<circle cx="300" cy="512" r="42" fill="#2d9d8a" stroke="#2d2b27" stroke-width="14"/>
-<circle cx="300" cy="300" r="24" fill="#fcfbf7" stroke="#2d2b27" stroke-width="12"/>
-<circle cx="512" cy="512" r="20" fill="#2d2b27"/></svg>`;
+mountFrame();
 
 const { useState, useRef, useEffect, useMemo, createElement: h } = React;
-
-const LS = {
-  get: (k, d) => { try { const v = localStorage.getItem('serpe.' + k); return v == null ? d : v; } catch { return d; } },
-  set: (k, v) => { try { localStorage.setItem('serpe.' + k, v); } catch {} },
-};
 
 // Runtime config — feature gating + density. Real deployment detects the
 // runtime (JUCE present ⇒ plugin; C++ may refine to ipad-p/ipad-l).
@@ -111,6 +91,14 @@ const PLEN_UNIT = ['Steps', 'Beats', 'Bars', 'Auto'];
 const PLEN_VAL = ['0.125', '0.25', '0.5', '0.75', '1', '2', '3', '4', '5', '6', '7', '8',
   '9', '10', '11', '12', '13', '14', '15', '16', '17', '18', '19', '20', '21', '22', '23',
   '24', '25', '26', '27', '28', '29', '30', '31', '32'];
+
+const LENGTH_WORDS = ['Every step has the same note value.', 'The whole pattern fills that many beats.', 'The whole pattern fills that many bars.', "The pattern fills the host's bar."];
+const DILUTE_WORDS = {
+  barlow: 'The least important steps go first, and the most important come first.',
+  wolrab: 'Barlow turned over: the most important steps go first.',
+  euclid: 'The onsets are spaced again, as evenly as they go.',
+  dilcue: 'The onsets are spaced again, as unevenly as they go.',
+};
 
 // Onset index of step `idx` within its cycle — how many onsets precede it.
 function onsetIndexAt(steps, idx) {
@@ -148,213 +136,6 @@ function applyAccents(steps, pattern, off = 0) {
   return acc;
 }
 
-// An imperative SVG view (render.js) wrapped as a React component.
-/** Generator family of a UPI string (for the browser's badge + facet). */
-
-/** The pattern library as the shared @enkerli/ui LibraryBrowser (Design pass ·
- *  Q2), in compact mode for Serpe's 340px rail. Consolidates the old three tabs
- *  (Presets / Saved / History) into one browser with a Source facet. */
-function PatternLibrary({ items, onOpen, onDelete }) {
-  const host = useRef(null), br = useRef(null), cb = useRef({});
-  cb.current = { onOpen, onDelete };
-  useEffect(() => {
-    br.current = createLibraryBrowser(host.current, {
-      items, compact: true, favorites: false, frontDoors: false, title: 'Patterns',
-      openOnRowClick: true, // a pattern picker — single tap loads (Serpe's original feel)
-      keys: { name: 'name', source: 'source' },
-      sorts: [{ value: 'recent', label: 'Added' }, { value: 'name', label: 'UPI A–Z' }],
-      facets: [
-        { key: 'source', label: 'Source', kind: 'multi', values: ['Named', 'Saved', 'Preset', 'Recent'], accessor: (it) => it.source },
-        { key: 'family', label: 'Generator', kind: 'multi', badge: true, accessor: (it) => it.family },
-        { key: 'tags', label: 'Tags', kind: 'multi', tag: true, defaultOpen: false, limit: 20, accessor: (it) => it.tags },
-      ],
-      rowActionsFor: (it) => (it.source === 'Saved' ? ['open', 'delete'] : ['open']),
-      emptyHint: 'Save patterns with “Save current”.',
-      onOpen: (it) => cb.current.onOpen(it),
-      onDelete: (it) => cb.current.onDelete(it),
-    });
-    return () => br.current && br.current.destroy();
-  }, []);
-  useEffect(() => { if (br.current) br.current.setItems(items); }, [items]);
-  return h('div', { ref: host });
-}
-
-/* Named-pattern import — one line or a pasted block. Collapsed by default so
-   the rail stays a picker; the syntax is shown in the placeholder because it
-   is the whole interface (docs/SERPE_RECOVERY.md). */
-function NamedImport({ onImport }) {
-  const [open, setOpen] = useState(false);
-  const [text, setText] = useState('');
-  const [errs, setErrs] = useState([]);
-  if (!open) {
-    return h('button', { className: 'es-btn es-small ghost', style: { width: '100%', marginBottom: 8 },
-      onClick: () => setOpen(true) }, 'import named…');
-  }
-  return h('div', { className: 'named-import' },
-    h('textarea', { className: 'es-control', rows: 3, value: text, spellCheck: false,
-      'aria-label': 'Named patterns to import',
-      placeholder: 'Fume-Fume: [0,2,4,7,9]/12\nBembé: 0x5BA:12\nGahu: E(7,12)',
-      onChange: e => setText(e.target.value) }),
-    h('div', { style: { display: 'flex', gap: 6, margin: '6px 0' } },
-      h('button', { className: 'es-btn es-small', disabled: !text.trim(),
-        onClick: () => { const e = onImport(text); setErrs(e); if (!e.length) { setText(''); setOpen(false); } } }, 'import'),
-      h('button', { className: 'es-btn es-small ghost', onClick: () => { setOpen(false); setErrs([]); } }, 'cancel')),
-    errs.length > 0 && h('ul', { className: 'named-errs' },
-      errs.map((e, i) => h('li', { key: i }, `line ${e.line}: ${e.error}`))));
-}
-
-/* A groove kept in the suite library (GloriArp's full beats: docs/ECOSYSTEM.md) opens as a poly
-   pattern, a labelled lane per kit piece. A file button, so it works wherever Serpe runs. */
-function GrooveOpen({ onOpen }) {
-  const input = useRef(null);
-  return h('div', null,
-    h('button', { className: 'es-btn es-small ghost', style: { width: '100%', marginBottom: 8 },
-      title: 'A groove GloriArp kept in the suite library (items/*.json): a lane per piece of the kit',
-      onClick: () => input.current && input.current.click() }, 'open a groove…'),
-    h('input', { ref: input, type: 'file', accept: '.json,application/json', hidden: true,
-      onChange: async (e) => { const f = e.target.files && e.target.files[0]; e.target.value = ''; if (f) onOpen(f.name, await f.text()); } }));
-}
-
-function EngineView({ create, opts, data }) {
-  const host = useRef(null), view = useRef(null);
-  useEffect(() => { view.current = create(host.current, opts || {}); }, []);
-  useEffect(() => { if (view.current) view.current.update(data); });
-  return h('div', { ref: host });
-}
-
-// ── Poly lanes view (docs/SERPE_POLY.md §4, semantics revised after field
-// testing 2026-07-18) ────────────────────────────────────────────────────────
-// Each row shows ONE cycle of its lane, stretched to the full width — so a
-// 15-step lane's cells are visibly wider than a 16-step lane's: in the
-// default cycle lock (POLYRHYTHM) that IS the timing. Per-lane playheads
-// sweep at their own rates. The lock toggle switches to step lock
-// (POLYMETER: equal steps, lanes drift); the kit menu sets note defaults
-// (a lane's own note input always wins). Routing stays UI state.
-//
-// Rows/Circle (KT item 9): a second, purely visual reading of the SAME
-// lanes as nested rings (@enkerli/ui rhythm-views createPolyCircleView). Works
-// under EITHER lock — the ring geometry comes from the parsed pattern
-// (lane.steps/accents), not from how it's scheduled, so it's just as valid
-// under step lock as cycle lock (v2: the earlier cycle-lock-only gate is
-// gone — see the doc comment on createPolyCircleView for why it was never
-// actually needed). Per-lane controls (mute/note/chan/offset) stay in the
-// rows either way; Circle only swaps out the flat cell-strip for one
-// shared ring graphic above them.
-/**
- * What this lane's progressive operator has done by trigger N. Trigger 1 always
- * reads "base" and says nothing further: it IS the untransformed pattern
- * (INTENT D6), and claiming "rotated 0" would suggest otherwise.
- */
-function triggerConsequence(lane) {
-  const n = lane.triggerIndex || 0;
-  const g = lane.progressive;
-  if (n <= 1 || !g) return 'base';
-  if (g.kind === 'offset')   return `rotated ${g.step * (n - 1)}`;
-  if (g.kind === 'lengthen') return `+${g.step * (n - 1)} steps`;
-  if (g.kind === 'transform') return `step ${n}`;
-  return `trigger ${n}`;
-}
-
-function PolyLanesPanel({ poly, lanePh, lanePolys, setLanePoly, polyLock, setPolyLock, polyView, setPolyView, drumKit, setDrumKit, kitNames,
-                          laneNote, laneChan, laneMuted, setLaneUi, isHost, polyLagMs, setPolyLagMs }) {
-  const fmtOff = (o) => o == null ? '' : o.kind === 'ms'
-    ? `@${o.ms >= 0 ? '+' : ''}${o.ms}ms` : `@${o.num >= 0 ? '+' : ''}${o.num}/${o.den}`;
-  // 'both' shows the rings AND the per-lane step cells, matching what mono has
-  // offered all along (Alex, 2026-08-02). The two views answer different
-  // questions — the rings show how lanes interlock, the cells show which step
-  // is which — and having to choose was the odd part.
-  const showCircle = polyView === 'circle' || polyView === 'both';
-  const showRows = polyView === 'rows' || polyView === 'both';
-  return h('div', { className: 'viz poly-lanes' },
-    h('div', { className: 'viz-head' },
-      h('span', { className: 'es-eyebrow' }, 'Lanes'),
-      // Named by WHAT IT DOES, not by the mechanism. This read 'Timing lock'
-      // with options 'Cycle' and 'Step' — neither word said polyrhythm or
-      // polymeter, and Alex concluded from a DAW session that polymeter was
-      // not implemented at all when it was simply the non-default choice of a
-      // control naming neither mode (DESIGN_BRIEF §3.3). Values are unchanged:
-      // 'cycle'/'step' still go to state, localStorage and the host parameter,
-      // so this is a label change and nothing else.
-      h('div', { className: 'seg seg-2line', role: 'group', 'aria-label': 'Lane alignment' },
-        [['cycle', 'Polyrhythm', 'one shared cycle'],
-         ['step', 'Polymeter', 'shared step · drifts']].map(([v, t, sub]) =>
-          h('button', { key: v, 'aria-pressed': polyLock === v,
-            'aria-label': `${t} — ${sub}`, title: sub,
-            onClick: () => setPolyLock(v) },
-            h('span', { className: 'seg-name' }, t),
-            h('span', { className: 'seg-sub' }, sub)))),
-      // The interlock demo lives HERE more than in mono — a triangle against a
-      // square across two rings is the thing polygons are good for — so the
-      // toggle has to be reachable without switching back to a single lane.
-      h('button', { className: 'poly-mute', style: { width: 'auto', padding: '0 8px' },
-        'aria-pressed': poly.lanes.every((l, i) => lanePolys[i]),
-        title: 'Polygon overlay on every lane at once — each lane also has its own toggle below',
-        onClick: () => { const all = poly.lanes.every((l, i) => lanePolys[i]);
-                         poly.lanes.forEach((l, i) => setLanePoly(i, !all)); } }, '△ all'),
-      h('div', { className: 'seg', role: 'group', 'aria-label': 'Lane view',
-        title: 'Rows: stacked step lanes. Circle: the same lanes as nested rings — under Step lock the rings still draw correctly, they just won’t stay lined up between realignments.' },
-        [['both', 'Both'], ['circle', 'Circle'], ['rows', 'Rows']].map(([v, t]) =>
-          h('button', { key: v, 'aria-pressed': polyView === v,
-            onClick: () => setPolyView(v) }, t))),
-      h('label', { className: 'poly-ctl', title: 'Drumkit note defaults by lane label; a lane’s own note input wins' }, 'kit ',
-        h('select', { className: 'es-control', value: drumKit, 'aria-label': 'Drumkit',
-          onChange: e => setDrumKit(e.target.value) },
-          kitNames.map(k => h('option', { key: k, value: k }, k)))),
-      // The plugin's base scheduling lag (docs/SERPE_POLY.md §3b/§8.1): an
-      // automatable host parameter, so it's only meaningful — and only
-      // shown — running in the plugin. The webapp preview uses a fixed
-      // constant (POLY_LAG_MS) since it has no host automation to expose.
-      isHost && h('label', { className: 'poly-ctl', title: 'Base scheduling lag: every onset is delayed this many ms so a negative (push-early) micro-timing offset has room to land before it' }, 'lag ',
-        h('input', { className: 'es-control poly-num', type: 'number', min: 0, max: 200,
-          value: polyLagMs, 'aria-label': 'Poly lane lag (ms)',
-          onChange: e => setPolyLagMs(Math.max(0, Math.min(200, +e.target.value))) }), 'ms'),
-      h('span', { className: 'poly-meta' },
-        polyLock === 'cycle' ? `polyrhythm · cycle = ${poly.lanes[0].steps.length} steps of lane 1`
-                             : `polymeter · realigns every ${poly.lcm} steps`)),
-    showCircle && h('div', { className: 'poly-rings' },
-      h(EngineView, { create: createPolyCircleView, opts: {},
-        data: { lanes: poly.lanes, lanePh, muted: poly.lanes.map((l, i) => laneMuted(l, i)),
-                showPolygon: poly.lanes.map((l, i) => !!lanePolys[i]) } })),
-    poly.lanes.map((lane, i) => {
-      const muted = laneMuted(lane, i);
-      return h('div', { key: lane.label, className: 'poly-lane' + (muted ? ' muted' : '') },
-        h('div', { className: 'poly-lane-head' },
-          h('button', { className: 'poly-mute', 'aria-pressed': muted,
-            title: muted ? 'Unmute lane' : 'Mute lane', 'aria-label': `Mute ${lane.label}`,
-            onClick: () => setLaneUi(lane.label, i, { mute: !muted }) }, muted ? '◌' : '●'),
-          h('span', { className: 'poly-label' }, lane.label),
-          h('span', { className: 'poly-src es-num' }, lane.parsedLabel),
-          lane.offset && h('span', { className: 'poly-off es-num', title: 'Micro-timing (Keil) offset' }, fmtOff(lane.offset)),
-          h('label', { className: 'poly-ctl', style: { gap: 4 },
-            title: `Join ${lane.label}\u2019s onsets into a figure — a teaching overlay, the arcs stay the pattern` },
-            h('input', { type: 'checkbox', checked: !!lanePolys[i],
-              'aria-label': `${lane.label} polygon overlay`,
-              onChange: e => setLanePoly(i, e.target.checked) }), '\u25b3'),
-          h('label', { className: 'poly-ctl' }, 'note ',
-            h('input', { className: 'es-control poly-num', type: 'number', min: 0, max: 127,
-              value: laneNote(lane, i), 'aria-label': `${lane.label} MIDI note`,
-              onChange: e => setLaneUi(lane.label, i, { note: +e.target.value }) })),
-          h('label', { className: 'poly-ctl' }, 'ch ',
-            h('input', { className: 'es-control poly-num', type: 'number', min: 1, max: 16,
-              value: laneChan(lane, i), 'aria-label': `${lane.label} MIDI channel`,
-              onChange: e => setLaneUi(lane.label, i, { chan: +e.target.value }) }))),
-        // Trigger readout — the ordinal the engine is on, plus what this
-        // lane's operator does with it. Absent (not zero) when the engine has
-        // not reported one, so it never invents a number.
-        lane.triggerIndex > 0 && h('span', { className: 'trig-chip', title: 'Trigger the engine is on for this lane' },
-          h('span', { className: 'trig-n' }, `\u27F3 ${lane.triggerIndex}`),
-          h('span', { className: 'trig-what' }, triggerConsequence(lane))),
-        showRows && h('div', { className: 'poly-cells', role: 'img',
-          'aria-label': `${lane.label}: ${lane.steps.join('')} over ${lane.steps.length} steps` },
-          lane.steps.map((s, c) =>
-            h('span', {
-              key: c,
-              className: 'poly-cell' + (s ? ' on' : '') + (lane.accents[c] ? ' acc' : '')
-                + (c === lanePh[i] ? ' ph' : ''),
-            }))));
-    }));
-}
-
 function SerpeApp() {
   // Per-lane accent precession, the poly counterpart of mono's accentOffset.
   // The ref is what the scheduler reads (synchronously, like lanePhRef); the
@@ -379,13 +160,13 @@ function SerpeApp() {
   // accents (matching what's heard). When set, these override the JS derivation.
   const [engineAccents, setEngineAccents] = useState(null);
   const [label, setLabel]     = useState('E(5,8)');
-  const [upiText, setUpiText] = useState(LS.get('upi', 'E(5,8)'));
+  const [upiText, setUpiText] = useState(saved.get('upi', 'E(5,8)'));
   const [accText, setAccText] = useState('');
   const [parseErr, setParseErr] = useState(null);
 
   const [playing, setPlaying] = useState(false);
   const [playhead, setPlayhead] = useState(-1);
-  const [tempo, setTempo]     = useState(+LS.get('tempo', 120));
+  const [tempo, setTempo]     = useState(saved.number('tempo', 120));
   const [group, setGroup]     = useState(4);
   const [swing, setSwing]     = useState(0);
   const [subdiv, setSubdiv]   = useState(5);   // subdivision param index (5 = 16th)
@@ -398,15 +179,13 @@ function SerpeApp() {
   // Mono keeps one boolean; poly keeps one per lane, because with three lanes
   // up you usually want the figure on one or two — three overlaid dashed
   // polygons are the noise the idiom was dropped for (Alex, 2026-08-02).
-  const [showPolygonRaw, setShowPolygonRaw] = useState(() => LS.get('polygon', '0') === '1');
+  const [showPolygonRaw, setShowPolygonRaw] = useState(() => saved.flag('polygon'));
   const showPolygon = showPolygonRaw;
-  const setShowPolygon = (v) => { setShowPolygonRaw(v); LS.set('polygon', v ? '1' : '0'); };
-  const [lanePolys, setLanePolys] = useState(() => {
-    try { return JSON.parse(LS.get('lanePolys', '[]')) || []; } catch { return []; }
-  });
+  const setShowPolygon = (v) => { setShowPolygonRaw(v); saved.set('polygon', v); };
+  const [lanePolys, setLanePolys] = useState(() => saved.json('lanePolys', []));
   const setLanePoly = (i, v) => setLanePolys((prev) => {
     const next = prev.slice(); next[i] = v;
-    LS.set('lanePolys', JSON.stringify(next));
+    saved.set('lanePolys', next);
     return next;
   });
   const [showLabels, setShowLabels] = useState(false);
@@ -425,18 +204,18 @@ function SerpeApp() {
   const [mutAmount, setMutAmount] = useState(50);         // mutation amount %
 
   // Long/short durations + the pattern library (docs/SERPE_RECOVERY.md).
-  const [lsMin, setLsMin] = useState(+LS.get('lsMin', 1.5));
-  const [lsMax, setLsMax] = useState(+LS.get('lsMax', 1.5));
-  const [lsDepth, setLsDepth] = useState(+LS.get('lsDepth', 0));
+  const [lsMin, setLsMin] = useState(saved.number('lsMin', 1.5));
+  const [lsMax, setLsMax] = useState(saved.number('lsMax', 1.5));
+  const [lsDepth, setLsDepth] = useState(saved.number('lsDepth', 0));
   // Microtiming (Keil participatory discrepancies): push/pull around the beat.
-  const [pdDepth, setPdDepth] = useState(+LS.get('pdDepth', 0));
+  const [pdDepth, setPdDepth] = useState(saved.number('pdDepth', 0));
   const [pdSeed, setPdSeed] = useState(1);
   // Tap it in (tap-panel.js): the feel captured from the musicker's own taps,
   // tied to the exact pattern it was tapped on. null until something is tapped.
   const [tapFeel, setTapFeel] = useState(null);
   const [pdCycle, setPdCycle] = useState(0);   // bumped each cycle so passes differ
-  useEffect(() => { LS.set('lsMin', lsMin); LS.set('lsMax', lsMax); LS.set('lsDepth', lsDepth);
-                    LS.set('pdDepth', pdDepth); },
+  useEffect(() => { saved.set('lsMin', lsMin); saved.set('lsMax', lsMax); saved.set('lsDepth', lsDepth);
+                    saved.set('pdDepth', pdDepth); },
             [lsMin, lsMax, lsDepth, pdDepth]);
 
   const [accVel, setAccVel] = useState(112);
@@ -446,8 +225,8 @@ function SerpeApp() {
   const [midiChan, setMidiChan] = useState(1);
   // ── Standalone MIDI I/O (webapp runtime only; the plugin uses C++ MIDI) ──
   const [midiPorts, setMidiPorts] = useState({ inputs: [], outputs: [] });
-  const [midiInId, setMidiInId]   = useState(() => LS.get('midiIn', ''));
-  const [midiOutId, setMidiOutId] = useState(() => LS.get('midiOut', ''));
+  const [midiInId, setMidiInId]   = useState(() => saved.get('midiIn', ''));
+  const [midiOutId, setMidiOutId] = useState(() => saved.get('midiOut', ''));
   const [midiErr, setMidiErr]     = useState('');
 
   const [progOff, setProgOff] = useState(1);
@@ -466,9 +245,8 @@ function SerpeApp() {
   const [scenes, setScenes] = useState(() => new Array(8).fill(null));
   const [activeScene, setActiveScene] = useState(-1);
 
-  const parseJSON = (k, d) => { try { return JSON.parse(LS.get(k, d)); } catch { return JSON.parse(d); } };
-  const [lib, setLib]   = useState(() => parseJSON('library', '[]'));
-  const [hist, setHist] = useState(() => parseJSON('history', '[]'));
+  const [lib, setLib]   = useState(() => saved.json('library', []));
+  const [hist, setHist] = useState(() => saved.json('history', []));
   const [waOn, setWaOn] = useState(true), [waVol, setWaVol] = useState(0.7);
   const [hostSync, setHostSync] = useState(false);
   const [hostInfo, setHostInfo] = useState(null);  // { bpm, playing } from C++
@@ -491,16 +269,16 @@ function SerpeApp() {
   // before). Routing lives in UI state per the design note: the notation
   // says WHEN, this rack says WHAT.
   const [poly, setPoly] = useState(null);
-  const [polyUi, setPolyUi] = useState(() => LS.get('polyUi', {}));
+  const [polyUi, setPolyUi] = useState(() => saved.json('polyUi', {}));
   // Playback lock (user call, 2026-07-18): 'cycle' = POLYRHYTHM, the default —
   // every lane spans the SAME cycle, so 15 against 16 is a true cross-rhythm
   // (steps of different sizes). 'step' = POLYMETER — equal step sizes, lanes
   // drift and realign at the lcm. The first lane defines the cycle length.
-  const [polyLock, setPolyLock] = useState(() => LS.get('polyLock', 'cycle'));
+  const [polyLock, setPolyLock] = useState(() => saved.get('polyLock', 'cycle'));
   // Lane VISUALIZATION mode (KT item 9): 'rows' (default, stacked strips) or
   // 'circle' (nested rings — see PolyLanesPanel). Works under either timing
   // lock; no fallback needed (v2 dropped the earlier cycle-lock-only gate).
-  const [polyView, setPolyView] = useState(() => LS.get('polyView', 'rows'));
+  const [polyView, setPolyView] = useState(() => saved.get('polyView', 'rows'));
   // Per-lane playheads (each lane cycles its own length at its own rate). In
   // the plugin these come from the C++ engine (the 'polyState' bridge event,
   // real playback); in the webapp the JS scheduler (polyPlayStart) drives them.
@@ -578,7 +356,7 @@ function SerpeApp() {
     if (cfg.host && juceAvailable()) {
       setHostLaneParams(prev => {
         const next = prev.slice();
-        next[i] = { ...next[i], ...patch };
+        next[i] = { ...next[i], ...patch, ...('chan' in patch && { channel: patch.chan }) };
         return next;
       });
       if ('note' in patch) sendParamActual(`laneNote${i}`, patch.note);
@@ -588,7 +366,7 @@ function SerpeApp() {
     }
     setPolyUi(u => {
       const next = { ...u, [label]: { ...u[label], ...patch } };
-      LS.set('polyUi', next);
+      saved.set('polyUi', next);
       return next;
     });
   };
@@ -601,7 +379,7 @@ function SerpeApp() {
                      openhat: 46, clap: 39, clave: 75, agogo: 67, crash: 49 },
     'Chromatic C2': null,
   };
-  const [drumKit, setDrumKit] = useState(() => LS.get('drumKit', 'GM'));
+  const [drumKit, setDrumKit] = useState(() => saved.get('drumKit', 'GM'));
   // In the plugin, a lane's routing is the automatable APVTS param
   // (hostLaneParams, synced via the bridge); the kit/polyUi chain below is
   // only the pre-first-snapshot default while that arrives.
@@ -613,14 +391,14 @@ function SerpeApp() {
   const laneMuted = (lane, i) => cfg.host ? !!hostLaneParams[i]?.mute : !!polyUi[lane.label]?.mute;
   // Advance-on-note-in is a SPECIAL CASE, not the default (user call: an IAC
   // echo or any incoming note shouldn't silently rotate the pattern).
-  const [midiAdvance, setMidiAdvance] = useState(() => LS.get('midiAdvance', false));
+  const [midiAdvance, setMidiAdvance] = useState(() => saved.flag('midiAdvance'));
   // Tap it in can take its taps from the MIDI input (web version). While on,
   // a note-on is a tap and nothing else: no pitch change, no advance.
-  const [midiTaps, setMidiTaps] = useState(() => LS.get('midiTaps', false));
+  const [midiTaps, setMidiTaps] = useState(() => saved.flag('midiTaps'));
   const midiTapRef = useRef(null);
   // The suite's MIDI loop guard (engine/midi-guard.js): input from the port
   // Serpe plays to is dropped unless the musicker turns this on.
-  const [hearOwnPort, setHearOwnPort] = useState(() => LS.get('hearOwnPort', false));
+  const [hearOwnPort, setHearOwnPort] = useState(() => saved.flag('hearOwnPort'));
   const ownPort = runtime === 'webapp' && isOwnPort(midiInId, midiOutId, midiPorts);
   // Where the playing loop is: set at each start of a cycle by the scheduler
   // ({ start, cycleMs, n }, performance.now() timeline), null when stopped.
@@ -631,7 +409,7 @@ function SerpeApp() {
   // Keep turns any stretch of that into a take. In the plugin the C++ engine
   // remembers the notes it plays, and Keep asks it for them (keepNow below).
   const keepMem = useRef(keepMemory());
-  const [keepReach, setKeepReach] = useState(() => (KEEP_REACHES.includes(LS.get('keepReach', '')) ? LS.get('keepReach', '') : 'since-change'));
+  const [keepReach, setKeepReach] = useState(() => (KEEP_REACHES.includes(saved.get('keepReach', '')) ? saved.get('keepReach', '') : 'since-change'));
   // Taps placed on that loop ({ n, cycleMs, phases }), shown as a lane on top
   // of the pattern while they are recorded; starts over when the loop's
   // length changes. loopX: the loop's own grid, or twice as fine.
@@ -639,7 +417,7 @@ function SerpeApp() {
   const [tapLoopX, setTapLoopX] = useState(1);
   // One listening channel (1 by default, 0 = all), and one hit per moment:
   // a note copied onto every channel, or a chord, counts once.
-  const [midiInChan, setMidiInChan] = useState(() => LS.get('midiInChan', 1));
+  const [midiInChan, setMidiInChan] = useState(() => saved.number('midiInChan', 1));
   const hitGateRef = useRef({});
   const [multiChan, setMultiChan] = useState(false);   // the input sends each note on several channels
 
@@ -718,9 +496,6 @@ function SerpeApp() {
     setUpiText(accLayerPrefix(L) + patternUPI(next));
   };
 
-  // ── apply runtime to the document (theme is owned by @enkerli/ui/theme) ──
-  useEffect(() => { document.documentElement.setAttribute('data-runtime', runtime); }, [runtime]);
-
   // ── core: set a pattern from parsed UPI or generator ──
   // Clear all progressive state. Called by every action that REPLACES the
   // pattern (type, load, generate, one-shot transform/mutate/dilute, scene) so
@@ -777,7 +552,7 @@ function SerpeApp() {
     // POLY panel as a single lane. That is correct but not obviously right —
     // see docs/archive/DESIGN_BRIEF.md §3.1.
     if (splitLanes(text).length > 1 || text.includes('|')) {
-      LS.set('upi', text);
+      saved.set('upi', text);
       const pp = parsePolyUPI(text, { n: steps.length || 16 });
       // Mid-edit errors KEEP the last good poly (same contract as mono, which
       // keeps its last good steps) — typing never blanks a playing pattern.
@@ -795,7 +570,7 @@ function SerpeApp() {
       return;
     }
     const full = fullUPI(text, acc);
-    LS.set('upi', text);
+    saved.set('upi', text);
     if (cfg.host && juceAvailable()) {
       // Plugin: the C++ engine is authoritative — send raw (don't gate on the JS
       // subset parser) so Morse / > / progressive / combinations all reach it;
@@ -864,7 +639,7 @@ function SerpeApp() {
     if (parseErr || !u) return;
     clearTimeout(histTimer.current);
     histTimer.current = setTimeout(() => {
-      setHist(prev => { const next = [u, ...prev.filter(x => x !== u)].slice(0, 16); LS.set('history', JSON.stringify(next)); return next; });
+      setHist(prev => { const next = [u, ...prev.filter(x => x !== u)].slice(0, 16); saved.set('history', next); return next; });
     }, 700);
     return () => clearTimeout(histTimer.current);
   }, [upiText, parseErr]);
@@ -1025,20 +800,18 @@ function SerpeApp() {
   }
 
   // ── scenes ──
+  // A scene keeps the pattern as text, and brings the text back: lanes, accents and progressions come with it. Text
+  // that would read differently next time (a random pattern, or one whose length came from what was on stage) is kept
+  // as its steps.
+  function sceneText() {
+    if (poly) return upiText.trim();
+    const text = fullUPI().trim();
+    return /^(\{[^}]*\})?[EBWD]\(\d+,\d+(,-?\d+)?\)$/i.test(text) || parseProgressive(text) ? text : `${accents.some(Boolean) ? `{${(accentPattern || []).join('')}}` : ''}${patternUPI(steps)}`;
+  }
   function sceneClick(i) {
-    setScenes(prev => {
-      const next = prev.slice();
-      if (next[i]) {
-        const sc = next[i];
-        resetProgressive();
-        setSteps(sc.steps.slice()); setAccentPattern(sc.accentPattern); setAccentOffset(0); setLabel(sc.label); setUpiText(sc.label);
-        setActiveScene(i);
-      } else {
-        next[i] = { steps: steps.slice(), accentPattern, label: label || analyse(steps).binary };
-        setActiveScene(i);
-      }
-      return next;
-    });
+    if (scenes[i]) loadPattern(scenes[i].upi);
+    else { const upi = sceneText(); setScenes((prev) => prev.map((sc, k) => (k === i ? { upi } : sc))); }
+    setActiveScene(i);
   }
   function sceneClear(i) { setScenes(prev => { const n = prev.slice(); n[i] = null; return n; }); if (activeScene === i) setActiveScene(-1); }
   // A long-press clears a slot. The hold lives in a ref, not in the render's closure: playback re-renders many
@@ -1317,12 +1090,12 @@ function SerpeApp() {
   function makeTake(mem, now) {
     const barMs = 4 * 60000 / (live.current.tempo || 120);
     const w = keepWindow(keepReach, mem, now, barMs);
-    const count = (+LS.get('keepCount', 0) || 0) + 1;
+    const count = saved.number('keepCount', 0) + 1;
     const newId = () => (crypto.randomUUID ? crypto.randomUUID() : `serpe-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`);
     const k = w && keepTake({ mem, w, when: new Date(), reach: keepReach, count, id: newId,
       describe: (u) => ({ family: upiFamily(u), ...patternFacets(u) }) });
-    if (!k) { toast({ text: 'Nothing to keep yet: play a little first' }); return null; }
-    LS.set('keepCount', count);
+    if (!k) { frameSay('Nothing to keep yet: play a little first'); return null; }
+    saved.set('keepCount', count);
     return k;
   }
   const keptSaid = (k, where) => {
@@ -1332,7 +1105,7 @@ function SerpeApp() {
   const keepAsked = useRef(null);
   function keepNow() {
     if (cfg.host) {
-      if (!juceAvailable()) { toast({ text: 'Keep needs the plugin' }); return; }
+      if (!juceAvailable()) { frameSay('Keep needs the plugin'); return; }
       keepAsked.current = { at: performance.now() };
       askKeptHits(KEEP_SECS + 10);
       return;
@@ -1343,7 +1116,7 @@ function SerpeApp() {
     a.href = URL.createObjectURL(zip); a.download = `Serpe ${k.folderName}.zip`;
     document.body.append(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 60000);
-    toast({ text: keptSaid(k, '') });
+    frameSay(keptSaid(k, ''));
   }
   // The engine's answer to keepNow: build the take, send its files to be written.
   const keepHostRef = useRef({});
@@ -1362,7 +1135,7 @@ function SerpeApp() {
   keepHostRef.current.written = (ev) => {
     const k = keepAsked.current?.k;
     keepAsked.current = null;
-    if (!ev.ok) { toast({ text: `Couldn't keep the take: ${ev.error || 'unknown error'}` }); return; }
+    if (!ev.ok) { frameSay(`Couldn't keep the take: ${ev.error || 'unknown error'}`); return; }
     toast({ text: k ? keptSaid(k, ' in Music/MTILT/Takes/Serpe') : `Kept ${ev.title}`,
       ...(ev.folder && { undo: () => revealKeptTake(ev.folder), undoLabel: 'Show' }) });
   };
@@ -1494,7 +1267,11 @@ function SerpeApp() {
   useEffect(() => { selectMidiOutput(midiOutId); }, [midiOutId, midiPorts]);
 
   // ── derived UI bits ──
-  const weights = useMemo(() => indispensabilityWeights(steps.length || 1), [steps.length]);
+  // The table counts from 0 up; shown against the most important step, so the bars fit their box.
+  const weights = useMemo(() => {
+    const w = indispensabilityWeights(steps.length || 1), top = Math.max(...w, 1e-9);
+    return w.map((x) => x / top);
+  }, [steps.length]);
   const intervalsStr = a.intervals.join(' ');
 
   const chips = [
@@ -1535,8 +1312,10 @@ function SerpeApp() {
   };
   const loadPattern = (u) => { resetProgressive(); setAccText(''); setUpiText(u); };
   function saveToLibrary() {
-    const u = upiText.trim(); if (!u || !patInfo(u)) return;
-    setLib(prev => { const next = [{ upi: u }, ...prev.filter(x => x.upi !== u)].slice(0, 64); LS.set('library', JSON.stringify(next)); return next; });
+    const u = (poly ? upiText : fullUPI()).trim();
+    if (!u || !patInfo(u)) { frameSay(u ? `${u} can't be read yet, so it wasn't saved.` : 'Nothing to save yet.'); return; }
+    frameSay(`Saved ${u}`);
+    setLib(prev => { const next = [{ upi: u }, ...prev.filter(x => x.upi !== u)].slice(0, 64); saved.set('library', next); return next; });
   }
   /** Import a named-pattern block (docs/SERPE_RECOVERY.md) into the library.
    *  Each line becomes a saved entry carrying its NAME, so the browser lists
@@ -1553,10 +1332,10 @@ function SerpeApp() {
           if (at >= 0) next[at] = entry; else next.unshift(entry);
         }
         const capped = next.slice(0, 128);
-        LS.set('library', JSON.stringify(capped));
+        saved.set('library', capped);
         return capped;
       });
-      toast({ text: `Imported ${patterns.length} pattern${patterns.length === 1 ? '' : 's'}` });
+      frameSay(`Imported ${patterns.length} pattern${patterns.length === 1 ? '' : 's'}`);
     }
     return errors;
   }
@@ -1566,22 +1345,22 @@ function SerpeApp() {
     let o = null;
     try { o = JSON.parse(text); } catch { /* said below */ }
     const g = o && grooveToPolyUpi(o);
-    if (!g) { toast({ text: `${name} isn't a groove from the suite library` }); return; }
+    if (!g) { frameSay(`${name} isn't a groove from the suite library`); return; }
     loadPattern(g.upi);
-    setLib(prev => { const next = [{ upi: g.upi, name: g.title }, ...prev.filter(x => x.upi !== g.upi)].slice(0, 128); LS.set('library', JSON.stringify(next)); return next; });
+    setLib(prev => { const next = [{ upi: g.upi, name: g.title }, ...prev.filter(x => x.upi !== g.upi)].slice(0, 128); saved.set('library', next); return next; });
     const held = g.lanes.filter((l) => l.held).map((l) => l.label);
-    toast({ text: `${g.title}: ${g.lanes.length} lane${g.lanes.length === 1 ? '' : 's'}${held.length ? `, ${held.join(' and ')} held` : ''}` });
+    frameSay(`${g.title}: ${g.lanes.length} lane${g.lanes.length === 1 ? '' : 's'}${held.length ? `, ${held.join(' and ')} held` : ''}`);
   }
 
-  const delFromLibrary = (u) => setLib(prev => { const next = prev.filter(x => x.upi !== u); LS.set('library', JSON.stringify(next)); return next; });
+  const delFromLibrary = (u) => setLib(prev => { const next = prev.filter(x => x.upi !== u); saved.set('library', next); return next; });
   /** Delete a saved pattern with the suite's undo-toast idiom (Q4). */
   function delSavedWithUndo(u) {
-    const idx = lib.findIndex(x => x.upi === u);
+    const idx = lib.findIndex(x => x.upi === u), was = lib[idx] ?? { upi: u };
     delFromLibrary(u);
-    toast({ text: `Removed ${u}`, undo: () => setLib(prev => {
+    toast({ text: `Removed ${was.name || u}`, undo: () => setLib(prev => {
       if (prev.some(x => x.upi === u)) return prev;
-      const next = prev.slice(); next.splice(Math.min(idx < 0 ? 0 : idx, next.length), 0, { upi: u });
-      LS.set('library', JSON.stringify(next)); return next;
+      const next = prev.slice(); next.splice(Math.min(idx < 0 ? 0 : idx, next.length), 0, was);
+      saved.set('library', next); return next;
     }) });
   }
   // One merged stream for the LibraryBrowser: saved · presets · recents. The
@@ -1614,465 +1393,269 @@ function SerpeApp() {
     return {
       inputs: midiPorts.inputs, outputs: midiPorts.outputs,
       selectedInId: midiInId || null, selectedOutId: midiOutId || null,
-      onSelectIn: (v) => { setMidiInId(v || ''); LS.set('midiIn', v || ''); },
-      onSelectOut: (v) => { setMidiOutId(v || ''); LS.set('midiOut', v || ''); },
+      onSelectIn: (v) => { setMidiInId(v || ''); saved.set('midiIn', v || ''); },
+      onSelectOut: (v) => { setMidiOutId(v || ''); saved.set('midiOut', v || ''); },
       badge: 'Standalone',
     };
   }, [runtime, midiErr, midiPorts, midiInId, midiOutId]);
 
+  // ── the frame: what is open, the ports, the library ──
+  const [libraryOpen, setLibraryOpen] = useState(false);
+  const [importing, setImporting] = useState(false);
+  const drawer = useRef(null);
+  useEffect(() => { if (libraryOpen) drawer.current?.scrollIntoView?.({ block: 'nearest' }); }, [libraryOpen]);
+  useEffect(() => {
+    frameCluster({ midi: clusterMidi, library: { count: lib.length, onToggle: () => setLibraryOpen((o) => !o) } });
+  }, [clusterMidi, lib.length]);
+  const named = lib.find((x) => x.name && x.upi === upiText.trim())?.name;
+  const openLabel = named || (poly ? upiText.trim() : label || a.binary);
+  const openDetail = poly ? `${poly.lanes.length} lane${poly.lanes.length === 1 ? '' : 's'}` : `${a.k} onsets in ${a.n} steps`;
+  useEffect(() => { frameCurrent({ label: openLabel, detail: openDetail }); }, [openLabel, openDetail]);
+
+  // ── play and pause, from the button or from Space ──
+  const rewound = playhead < 0 && !(lanePh[0] >= 0);
+  const fromTheTop = () => { const was = playing; stop(); if (was && !cfg.host) startRef.current = true; };
+  const startRef = useRef(false);
+  const playRef = useRef(play); playRef.current = play;
+  const topRef = useRef(fromTheTop); topRef.current = fromTheTop;
+  useEffect(() => { if (startRef.current && !playing) { startRef.current = false; playRef.current(); } }, [playing]);
+  useEffect(() => (synced ? undefined : bindPlayKey(() => playRef.current(), { onRestart: () => topRef.current() })), [synced]);
+
+  // A control the plugin's engine has a parameter for: set here, and sent there.
+  const both = (set, id) => (v) => { const n = Math.round(v); set(n); if (juceAvailable()) sendParamActual(id, n); };
+  const whole = (set) => (v) => set(Math.round(v));
+  const remember = (set, key) => (v) => { set(v); saved.set(key, v); };
+  const chooseTempo = (v) => { const t = Math.round(v); setTempo(t); saved.set('tempo', t); if (juceAvailable()) sendBPM(t); };
+  const plus = (v) => (v >= 0 ? `+${Math.round(v)}` : `−${Math.abs(Math.round(v))}`);
+  const asPercent = (v) => `${Math.round(v)}%`;
+
   // ── render ──
-  return h('div', { className: 'serpe', id: 'serpe' },
-    // top bar
-    h('div', { className: 'serpe-top' },
-      h('div', { className: 'title' }, h('span', { className: 'title-mark', dangerouslySetInnerHTML: { __html: ICON_SVG } }), 'Serpe'),
-      h('div', { className: 'transport' },
-        // The glyphs are DECORATIVE: each button already carries its own
-        // aria-label, so an exposed icon would be announced twice. aria-hidden
-        // plus focusable=false — SVG is focusable by default in some engines
-        // and would otherwise add empty tab stops between the transport
-        // buttons. (a11y pass, mgifford/accessibility-skills `svg`.)
-        h('button', { className: 'tbtn play' + (playing ? ' on' : ''), onClick: play,
-          title: playing ? 'Pause' : 'Play', 'aria-label': playing ? 'Pause' : 'Play', 'aria-pressed': playing ? 'true' : 'false' },
-          playing
-            ? h('svg', { viewBox: '0 0 24 24', fill: 'currentColor', 'aria-hidden': 'true', focusable: 'false' }, h('rect', { x: 6, y: 5, width: 4, height: 14 }), h('rect', { x: 14, y: 5, width: 4, height: 14 }))
-            : h('svg', { viewBox: '0 0 24 24', fill: 'currentColor', 'aria-hidden': 'true', focusable: 'false' }, h('path', { d: 'M8 5v14l11-7z' }))),
-        h('button', { className: 'tbtn', onClick: stop, title: 'Stop', 'aria-label': 'Stop' },
-          h('svg', { viewBox: '0 0 24 24', fill: 'currentColor', 'aria-hidden': 'true', focusable: 'false' }, h('rect', { x: 6, y: 6, width: 12, height: 12, rx: 2 }))),
-        // Keep: no record button, Serpe remembers (on the web and in the plugin).
-        h('button', { className: 'tbtn keep', onClick: keepNow, id: 'serpe-keep',
-          title: `Keep ${KEEP_REACH_NAMES[keepReach]} as a take`, 'aria-label': `Keep ${KEEP_REACH_NAMES[keepReach]} as a take` }, 'Keep'),
-        h('select', { className: 'es-control keep-reach', value: keepReach, 'aria-label': 'How far back Keep reaches',
-          onChange: (e) => { setKeepReach(e.target.value); LS.set('keepReach', e.target.value); } },
-          KEEP_REACHES.map((r) => h('option', { key: r, value: r }, KEEP_REACH_NAMES[r])))),
-      h('div', { className: 'tempo', style: { opacity: synced ? 0.45 : 1 } },
-        h('input', { className: 'es-control', type: 'number', min: 40, max: 240, value: tempo, disabled: synced,
-          onChange: e => { const t = Math.max(40, Math.min(240, +e.target.value || 120)); setTempo(t); LS.set('tempo', t); if (juceAvailable()) sendBPM(t); }, 'aria-label': 'Tempo' }),
-        h('span', { className: 'unit' }, 'BPM')),
-      cfg.host && h('div', { className: 'hostchip' + (synced ? ' synced' : '') },
-        h('span', { className: 'led' }), h('span', null, synced ? `Host: ${hostInfo?.bpm ?? 124} BPM` : 'Host sync off')),
-      h('div', { className: 'spacer' }),
-      // The shared frame's global cluster — theme · MIDI · density, same
-      // order and ids as every suite app. Replaces the bespoke Density/Theme
-      // iconbtns. No Library slot: the rail's Patterns section (below) is
-      // the LibraryBrowser, always visible — a cluster toggle would just
-      // duplicate it (same call as MIDIcurator's sidebar).
-      h(ClusterMount, { midi: clusterMidi })),
+  return (
+    <div className="sp-page">
+      <div className="sp-stage">
+        {libraryOpen && (
+          <section className="es-card sp-drawer" aria-label="Pattern library" ref={drawer}>
+            <header>
+              <h2>Patterns</h2>
+              <span className="es-row">
+                <button type="button" className="es-btn es-small es-primary" onClick={saveToLibrary}>Save this pattern</button>
+                <button type="button" className="es-btn es-small" aria-expanded={importing} onClick={() => setImporting((o) => !o)}>Add named patterns</button>
+                <GrooveOpen onOpen={openGroove} />
+                <button type="button" className="es-btn es-small es-quiet" onClick={() => setLibraryOpen(false)}>Close</button>
+              </span>
+            </header>
+            {importing && <NamedImport onImport={importNamed} onDone={() => setImporting(false)} />}
+            <PatternLibrary items={libItems} onOpen={(it) => loadPattern(it.upi)} onDelete={(it) => delSavedWithUndo(it.upi)} />
+          </section>
+        )}
 
-    // body
-    h('div', { className: 'serpe-body' },
-      // stage column
-      h('div', { className: 'serpe-stage-col' },
-        h('div', { className: 'upi' },
-          h('div', { className: 'upi-row' },
-            h('span', { className: 'prompt' }, '›'),
-            h('input', { className: 'upi-field' + (parseErr ? ' bad' : ''), type: 'text', spellCheck: false, autoComplete: 'off',
-              value: upiText, onChange: e => { resetProgressive(); setUpiText(e.target.value); },
-              // Enter re-sends the same string. In the plugin that is the
-              // engine's advance trigger (scenes / >N / %N step forward, same
-              // path as Tick and MIDI-in); in the webapp it's a no-op re-parse.
-              onKeyDown: e => { if (e.key === 'Enter') { e.preventDefault(); parseField(); } },
-              'aria-label': 'Universal Pattern Input' })),
-          h('div', { className: 'upi-status' }, parseErr
-            ? [h('span', { key: 'e', className: 'err' }, '✗ ' + parseErr), h('span', { key: 'd', className: 'dot' }), h('span', { key: 't' }, 'try E(5,8), 0x94, [0,3,6]:8, P(3,0), or kick=E(4,16) / snare=E(2,4)@+12ms')]
+        <section className="es-card sp-notation" aria-label="The rhythm, written">
+          <label className="sp-upi">
+            <span>Rhythm</span>
+            {/* Enter sends the same text again. In the plugin that is how the engine moves on (scenes, >N, %N), as a note in does. */}
+            <input className="es-control es-num" type="text" spellCheck={false} autoComplete="off" value={upiText}
+              aria-invalid={!!parseErr} aria-describedby="sp-read"
+              onChange={(e) => { resetProgressive(); setUpiText(e.target.value); }}
+              onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); parseField(); } }} />
+          </label>
+          <p id="sp-read" className="es-note">{parseErr
+            ? <><span className="sp-error">Can't read this yet: {parseErr}.</span> Try E(5,8), 0x94, [0,3,6]:8, P(3,0), or kick=E(4,16) / snare=E(2,4)@+12ms.</>
             : poly
-            ? [h('span', { key: 'o', className: 'ok' }, '✓ poly'), h('span', { key: 'd1', className: 'dot' }),
-               h('span', { key: 'k' }, `${poly.lanes.length} lanes · lcm ${poly.lcm}`), h('span', { key: 'd2', className: 'dot' }),
-               h('span', { key: 'l', className: 'es-num' }, poly.lanes.map(l => l.label).join(' / '))]
-            : [h('span', { key: 'o', className: 'ok' }, '✓ parsed'), h('span', { key: 'd1', className: 'dot' }),
-               h('span', { key: 'k' }, `${a.k} onsets in ${a.n} steps`), h('span', { key: 'd2', className: 'dot' }),
-               h('span', { key: 'b', className: 'es-num' }, a.binary), h('span', { key: 'd3', className: 'dot' }),
-               h('span', { key: 'h', className: 'es-num' }, a.hex), ' · ', h('span', { key: 'dec', className: 'es-num' }, 'd' + a.decimal)]),
-          h('div', { className: 'upi-chips' }, chips.map(([v, t]) =>
-            h('button', { key: v, className: 'upi-chip', onClick: () => applyChip(v) }, h('b', null, v), ' ' + t)))),
+              ? <>{poly.lanes.length} lanes, meeting every {poly.lcm} steps: <span className="es-num">{poly.lanes.map((l) => l.label).join(' / ')}</span></>
+              : <>{a.k} onsets in {a.n} steps, <span className="es-num">{a.binary}</span>, <span className="es-num">{a.hex}</span>, <span className="es-num">d{a.decimal}</span></>}</p>
+          <div className="es-row sp-chips" role="group" aria-label="Examples">
+            {chips.map(([v, t]) => <button type="button" key={v} className="es-btn es-small" onClick={() => applyChip(v)}><span className="es-num">{v}</span> {t}</button>)}
+          </div>
+        </section>
 
-        // The tap lane being recorded sits on top of the pattern's own lanes.
-        h(TapLaneView, { loop: tapLoop, loopX: tapLoopX, setLoopX: setTapLoopX, setLoop: setTapLoop,
-          onKeep: addTapLane, playhead: playing ? (poly ? lanePh[0] : playhead) : -1 }),
+        <section className="es-card es-row sp-play" aria-label="Play and keep">
+          <Transport label="Play the rhythm" directions={synced ? [] : ['forward']}
+            clock={synced ? { source: 'host', bpm: hostInfo?.bpm ?? tempo } : null}
+            state={{ external: false, clockRunning: playing, userPaused: !synced && !playing && !rewound, started: 0 }} onToggle={play} />
+          {!synced && !playing && !rewound && <button type="button" className="es-btn es-small es-quiet" onClick={stop}>Back to the start</button>}
+          <div className="sp-slider"><Slider label="Tempo" value={tempo} min={40} max={240} step={1} default={120} curve="int" compact disabled={synced}
+            format={(v) => `${Math.round(v)} BPM`} parse={(t) => { const n = parseFloat(t); return Number.isFinite(n) ? n : null; }} onChange={chooseTempo} /></div>
+          {cfg.host && <Toggle label="Follow the host" pressed={hostSync} onChange={(on) => { setHostSync(on); if (juceAvailable()) sendParamActual('hostTransport', on ? 1 : 0); }} />}
+          {/* Keep: no record button. Serpe remembers, on the web and in the plugin. */}
+          <span className="sp-end sp-keep">
+            <Menu label="Keep" value={keepReach} options={KEEP_REACHES.map((k) => [k, KEEP_REACH_NAMES[k]])} onChange={remember(setKeepReach, 'keepReach')} />
+            <button type="button" className="es-btn" id="serpe-keep" title={`Keep ${KEEP_REACH_NAMES[keepReach]} as a take`} onClick={keepNow}>Keep as a take</button>
+          </span>
+        </section>
 
-        poly
-        ? h(PolyLanesPanel, { poly: withPrecessedAccents(sounding.poly, laneAccOff), lanePh, lanePolys, setLanePoly,
-            polyLock, setPolyLock: v => {
-              setPolyLock(v); LS.set('polyLock', v);
-              if (cfg.host && juceAvailable()) sendParamActual('polyLock', v === 'step' ? 1 : 0);
-            },
-            polyView, setPolyView: v => { setPolyView(v); LS.set('polyView', v); },
-            drumKit, setDrumKit: v => { setDrumKit(v); LS.set('drumKit', v); }, kitNames: Object.keys(KITS),
-            laneNote, laneChan, laneMuted, setLaneUi,
-            isHost: cfg.host, polyLagMs,
-            setPolyLagMs: v => { setPolyLagMs(v); if (juceAvailable()) sendParamActual('polyLagMs', v); } })
-        : h('div', { className: 'viz' + (view === 'circle' ? ' solo-circle' : '') },
-          h('div', { className: 'viz-head' },
-            h('span', { className: 'es-eyebrow' }, 'Pattern'),
-            h('button', { className: 'iconbtn', title: 'Accent edit: tap onsets to toggle their accent',
-              'aria-pressed': editAccent, onClick: () => setEditAccent(v => !v),
-              style: { height: 30, fontSize: 12, ...(editAccent ? { borderColor: 'var(--es-dim-pressure)', color: 'var(--es-dim-pressure)', background: 'var(--es-dim-pressure-tint)' } : {}) } },
-              h('span', { 'aria-hidden': true }, '✦'), h('span', null, ' accent')),
-            h('label', { className: 'iconbtn', style: { height: 30, fontSize: 12, gap: 6 } },
-              h('input', { type: 'checkbox', checked: showLabels, onChange: e => setShowLabels(e.target.checked) }), ' step numbers'),
-            h('label', { className: 'iconbtn', style: { height: 30, fontSize: 12, gap: 6 },
-              title: 'Join the onsets into a figure — a triangle against a square is why two cycles interlock. A teaching overlay; the arcs stay the pattern.' },
-              h('input', { type: 'checkbox', checked: showPolygon,
-                onChange: e => setShowPolygon(e.target.checked) }), ' polygon'),
-            h('div', { className: 'seg', role: 'group', 'aria-label': 'View' },
-              ['both', 'circle', 'step'].map(v =>
-                h('button', { key: v, 'aria-pressed': view === v, onClick: () => setView(v) }, v[0].toUpperCase() + v.slice(1))))),
-          h('div', { className: 'viz-body' },
-            view !== 'step' && h('div', { className: 'viz-circle' },
-              h(EngineView, { create: createCircleView, opts: { showCog: true, onToggle: toggleStepAt }, data: { steps, accents, playhead, showLabels, showPolygon } })),
-            h('div', { className: 'viz-side' },
-              view !== 'circle' && h(EngineView, { create: createStepView, opts: { group, onToggle: toggleStepAt }, data: { steps, accents, playhead, group } }),
-              h('div', { className: 'readstrip' },
-                h('span', null, h('span', { className: 'k' }, 'pattern '), h('b', { className: 'es-num' }, label || a.binary)),
-                h('span', null, h('span', { className: 'k' }, 'onsets '), h('b', null, a.k), '/', h('b', null, a.n)),
-                h('span', null, h('span', { className: 'k' }, 'intervals '), h('b', { className: 'es-num' }, intervalsStr || '—'))))))),
+        {/* The taps being recorded sit on top of the pattern's own lanes. */}
+        <TapLaneView loop={tapLoop} loopX={tapLoopX} setLoopX={setTapLoopX} setLoop={setTapLoop} onKeep={addTapLane}
+          playhead={playing ? (poly ? lanePh[0] : playhead) : -1} />
 
-      // control rail — MIDI routing moved to the cluster's chip (slot 2)
-      h('div', { className: 'serpe-rail' },
-        // Tap it in — play a rhythm in instead of typing it (tap-panel.js).
-        // First in the rail: it is a way IN to a pattern, like the generators,
-        // and the front door for musickers who would rather not type notation.
-        h(Section, { title: 'Tap it in', open: true },
-          h(TapPanel, { group, tapFeel, setTapFeel, inPlugin: !cfg.web,
-            onUse: ({ upi, bpm }) => {
-              loadPattern(upi);
-              if (bpm != null && !synced) { setTempo(bpm); LS.set('tempo', bpm); if (juceAvailable()) sendBPM(bpm); }
-            },
-            onAddLane: addTapLane,
-            midiTapRef, midiTaps,
-            setMidiTaps: (v) => { setMidiTaps(v); LS.set('midiTaps', v); },
-            midiAvailable: runtime === 'webapp' && !midiErr && midiSupported(),
-            midiInName: (midiPorts.inputs.find((p) => p.id === midiInId) || {}).name || '',
-            midiBlocked: ownPort && !hearOwnPort, midiInChan, multiChan,
-            playing: playing && !cfg.host, loopClock, setLoop: setTapLoop,
-            // Keep: taps on the pad count as what you played (MIDI taps are remembered where they arrive).
-            onTap: (t) => {
-              // An event's timeStamp is on the performance.now() timeline in browsers; anything else is stamped now.
+        {poly ? (
+          <PolyLanesPanel poly={withPrecessedAccents(sounding.poly, laneAccOff)} lanePh={lanePh} lanePolys={lanePolys} setLanePoly={setLanePoly}
+            polyLock={polyLock} setPolyLock={(v) => { setPolyLock(v); saved.set('polyLock', v); if (cfg.host && juceAvailable()) sendParamActual('polyLock', v === 'step' ? 1 : 0); }}
+            polyView={polyView} setPolyView={remember(setPolyView, 'polyView')} drumKit={drumKit} setDrumKit={remember(setDrumKit, 'drumKit')} kitNames={Object.keys(KITS)}
+            laneNote={laneNote} laneChan={laneChan} laneMuted={laneMuted} setLaneUi={setLaneUi}
+            isHost={cfg.host} polyLagMs={polyLagMs} setPolyLagMs={both(setPolyLagMs, 'polyLagMs')} />
+        ) : (
+          <section className="es-card" aria-label="Pattern">
+            <header>
+              <h2>Pattern</h2>
+              <p className="es-note">{editAccent ? 'Press an onset to accent it, or to take its accent away.' : 'Press a step to add an onset or take it away.'}</p>
+            </header>
+            <div className="es-row sp-tools">
+              <Strip label="Show" value={view} onChange={setView} options={[['both', 'Both'], ['circle', 'Circle'], ['step', 'Steps']]} />
+              <Toggle label="Edit accents" pressed={editAccent} onChange={setEditAccent} />
+              <Toggle label="Step numbers" pressed={showLabels} onChange={setShowLabels} />
+              <Toggle label="Polygon" pressed={showPolygon} onChange={setShowPolygon}
+                hostProps={{ title: 'Join the onsets into a figure: a triangle against a square shows why two cycles interlock' }} />
+            </div>
+            {view !== 'step' && <div className="sp-rings"><EngineView create={createCircleView} opts={{ showCog: true, onToggle: toggleStepAt }} data={{ steps, accents, playhead, showLabels, showPolygon }} /></div>}
+            {view !== 'circle' && <EngineView create={createStepView} opts={{ group, onToggle: toggleStepAt }} data={{ steps, accents, playhead, group }} />}
+            <p className="sp-muted sp-read">Steps between onsets: <span className="es-num">{intervalsStr || 'none'}</span></p>
+          </section>
+        )}
+      </div>
+
+      <div className="sp-settings">
+        {/* First, because it is a way in to a pattern, and the one for musickers who would rather not type. */}
+        <Section title="Tap it in" open>
+          <TapPanel group={group} tapFeel={tapFeel} setTapFeel={setTapFeel} inPlugin={!cfg.web}
+            onUse={({ upi, bpm }) => { loadPattern(upi); if (bpm != null && !synced) chooseTempo(bpm); }}
+            onAddLane={addTapLane} midiTapRef={midiTapRef} midiTaps={midiTaps} setMidiTaps={remember(setMidiTaps, 'midiTaps')}
+            midiAvailable={runtime === 'webapp' && !midiErr && midiSupported()}
+            midiInName={(midiPorts.inputs.find((p) => p.id === midiInId) || {}).name || ''}
+            midiBlocked={ownPort && !hearOwnPort} midiInChan={midiInChan} multiChan={multiChan}
+            playing={playing && !cfg.host} loopClock={loopClock} setLoop={setTapLoop}
+            onTap={(t) => {
+              // Taps on the pad count as what you played (MIDI taps are remembered where they arrive). An event's
+              // timeStamp is on the performance.now() timeline in browsers; anything else is stamped now.
               const now = performance.now();
               rememberTap(keepMem.current, { t: Number.isFinite(t) && Math.abs(t - now) < 5000 ? t : now });
-            } })),
+            }} />
+        </Section>
 
-        // Generators
-        h(Section, { title: 'Generators', open: true },
-          h(Field, { label: 'Type' },
-            h('select', { className: 'es-control', value: genType, onChange: e => setGenType(e.target.value) },
-              [['E', 'Euclidean — E(k,n)'], ['P', 'Polygon — P(k,off)'], ['R', 'Random — R(k,n)'],
-               ['B', 'Barlow — B(k,n)'], ['W', 'Wolrab — W(k,n)'], ['D', 'Dilcue — D(k,n)'],
-               ['F', 'Funk — funky Euclidean']].map(([v, t]) =>
-                h('option', { key: v, value: v }, t)))),
-          h(Slider, { label: genType === 'F' ? 'Hits' : 'Onsets', value: genK, min: 1, max: 16, set: setGenK }),
-          h(Slider, { label: 'Steps', value: genN, min: 2, max: 32, set: setGenN }),
-          genType !== 'R' && h(Slider, { label: genType === 'P' ? 'Offset' : 'Rotation', value: genRot, min: 0, max: Math.max(1, genN - 1), set: setGenRot }),
-          genType === 'F' && h(Slider, { label: 'Funkiness', value: funkiness, min: 0, max: 100, set: setFunkiness, fmt: v => v + '%' }),
-          h('button', { className: 'es-btn es-primary', style: { width: '100%' }, onClick: generate }, 'Generate')),
+        <Section title="Make one" open>
+          <Menu label="With" value={genType} onChange={setGenType} options={[['E', 'Euclidean, E(k,n)'], ['P', 'Polygon, P(k,off)'], ['R', 'Random, R(k,n)'],
+            ['B', 'Barlow, B(k,n)'], ['W', 'Wolrab, W(k,n)'], ['D', 'Dilcue, D(k,n)'], ['F', 'Funky Euclidean']]} />
+          <Slider label="Onsets" value={genK} min={1} max={16} step={1} default={5} curve="int" onChange={whole(setGenK)} />
+          <Slider label="Steps" value={genN} min={2} max={32} step={1} default={8} curve="int" onChange={whole(setGenN)} />
+          {genType !== 'R' && <Slider label={genType === 'P' ? 'Offset' : 'Rotation'} value={genRot} min={0} max={Math.max(1, genN - 1)} step={1} default={0} curve="int" onChange={whole(setGenRot)} />}
+          {genType === 'F' && <Slider label="Funkiness" value={funkiness} min={0} max={100} step={1} default={50} ends={['even', 'far from even']} format={asPercent} onChange={whole(setFunkiness)} />}
+          <button type="button" className="es-btn es-primary" onClick={generate}>Generate</button>
+        </Section>
 
-        // Transform
-        h(Section, { title: 'Transform', open: true },
-          h(Field, { label: 'Dilute / concentrate mode' },
-            h('select', { className: 'es-control', value: dilMode, onChange: e => setDilMode(e.target.value) },
-              [['barlow', 'Barlow — metric indispensability'], ['wolrab', 'Wolrab — anti-Barlow'],
-               ['euclid', 'Euclidean — even spacing'], ['dilcue', 'Dilcue — anti-Euclidean']].map(([v, t]) =>
-                h('option', { key: v, value: v }, t)))),
-          h('div', { className: 'btn-grid', style: { marginBottom: 6 } },
-            h('button', { className: 'es-btn es-small', onClick: () => applyDilCon(-1) }, 'Dilute −'),
-            h('button', { className: 'es-btn es-small', onClick: () => applyDilCon(1) }, 'Concentrate +'),
-            h('button', { className: 'es-btn es-small', onClick: () => applyTransform(TX.rotl) }, 'Rotate ←'),
-            h('button', { className: 'es-btn es-small', onClick: () => applyTransform(TX.rotr) }, 'Rotate →'),
-            h('button', { className: 'es-btn es-small', onClick: () => applyTransform(TX.retro) }, 'Retrograde'),
-            h('button', { className: 'es-btn es-small', onClick: () => applyTransform(TX.comp) }, 'Complement')),
-          h('p', { className: 'note', style: { fontSize: 11, color: 'var(--es-fg-muted)', margin: '2px 0 8px' } },
-            'Dilute/concentrate adds or removes one onset by the selected weighting. Retrograde reverses the step order; Complement swaps onsets and rests.'),
-          // Mutator — nudge each onset by a style + amount (keeps the onset count).
-          h(Field, { label: 'Mutate style' },
-            h('select', { className: 'es-control', value: mutStyle, onChange: e => setMutStyle(e.target.value) },
-              [['balanced', 'Balanced — random nudge'], ['groove', 'Groove — toward groove grid'],
-               ['syncopate', 'Syncopate — toward off-beats'], ['straighten', 'Straighten — toward strong beats'],
-               ['swing', 'Swing'], ['shuffle', 'Shuffle']].map(([v, t]) => h('option', { key: v, value: v }, t)))),
-          h(Slider, { label: 'Mutate amount', value: mutAmount, min: 0, max: 100, set: setMutAmount, fmt: v => v + '%' }),
-          h('button', { className: 'es-btn es-small', style: { width: '100%' }, onClick: applyMutate }, 'Mutate')),
+        {/* These change one pattern; with several lanes up there is no one pattern to change (SERPE_POLY.md §4). */}
+        <Section title="Change it" open>
+          {poly ? <p className="es-note">These change a pattern of one lane. Change the lanes in the text above.</p> : <>
+            <Strip label="Add or drop onsets by" value={dilMode} onChange={setDilMode} options={[['barlow', 'Barlow'], ['wolrab', 'Wolrab'], ['euclid', 'Even'], ['dilcue', 'Uneven']]} />
+            <p className="es-note">{DILUTE_WORDS[dilMode]}</p>
+            <div className="es-row">
+              <button type="button" className="es-btn es-small" onClick={() => applyDilCon(-1)}>One onset fewer</button>
+              <button type="button" className="es-btn es-small" onClick={() => applyDilCon(1)}>One onset more</button>
+            </div>
+            <div className="es-row">
+              <button type="button" className="es-btn es-small" onClick={() => applyTransform(TX.rotl)}>Rotate left</button>
+              <button type="button" className="es-btn es-small" onClick={() => applyTransform(TX.rotr)}>Rotate right</button>
+              <button type="button" className="es-btn es-small" title="The steps in reverse order" onClick={() => applyTransform(TX.retro)}>Retrograde</button>
+              <button type="button" className="es-btn es-small" title="Onsets become rests, and rests become onsets" onClick={() => applyTransform(TX.comp)}>Complement</button>
+            </div>
+            <Menu label="Nudge the onsets" value={mutStyle} onChange={setMutStyle} options={[['balanced', 'anywhere'], ['groove', 'toward a groove grid'],
+              ['syncopate', 'toward off-beats'], ['straighten', 'toward strong beats'], ['swing', 'toward swing'], ['shuffle', 'toward a shuffle']]} />
+            <Slider label="How much" value={mutAmount} min={0} max={100} step={1} default={50} format={asPercent} onChange={whole(setMutAmount)} />
+            <button type="button" className="es-btn es-small" title="The number of onsets stays the same" onClick={() => applyMutate()}>Mutate</button>
+          </>}
+        </Section>
 
-        // Progressive
-        h(Section, { title: 'Progressive' },
-          h(Slider, { label: progLeng ? 'Steps added / cycle' : 'Offset / cycle',
-            value: progOff, min: progLeng ? 1 : -4, max: 4, set: setProgOff,
-            fmt: v => progLeng ? '+' + Math.max(1, Math.abs(v)) : (v >= 0 ? '+' : '') + v }),
-          h('label', { className: 'iconbtn', style: { height: 34, width: '100%', justifyContent: 'flex-start', marginBottom: 8 } },
-            h('input', { type: 'checkbox', checked: progLeng, onChange: e => setProgLeng(e.target.checked) }), ' Progressive lengthening'),
-          h('div', { className: 'field-row' },
-            h('button', { className: 'es-btn es-small', style: { flex: 1 }, onClick: progAdvance }, 'Advance cycle'),
-            h('button', { className: 'es-btn es-small', onClick: progReset }, 'Reset')),
-          h('p', { className: 'note', style: { fontSize: 11, color: 'var(--es-fg-muted)', margin: '8px 0 0' } },
-            'Cycle ', h('b', { className: 'es-num' }, cycle), ' — ',
-            progLeng ? 'each cycle appends random (bell-curve) steps; the base is kept.'
-                     : 'rotate the base by the offset each cycle.')),
+        <Section title="Change it each time round">
+          {poly ? <p className="es-note">Each lane goes on as its own text says: %2 turns it by two steps, *3 adds three, and &gt;8 moves it toward 8 onsets.</p> : <>
+          <Strip label="Each time" value={progLeng ? 'longer' : 'turn'} onChange={(v) => setProgLeng(v === 'longer')} options={[['turn', 'Rotate'], ['longer', 'Lengthen']]} />
+          <Slider label="By how many steps" value={progLeng ? Math.max(1, Math.abs(progOff)) : progOff} min={progLeng ? 1 : -4} max={4} step={1} default={1} curve="int" bipolar={!progLeng}
+            format={plus} onChange={whole(setProgOff)} />
+          </>}
+          <div className="es-row">
+            <button type="button" className="es-btn es-small" onClick={progAdvance}>Next time round</button>
+            {!poly && <button type="button" className="es-btn es-small es-quiet" onClick={progReset}>Back to the first</button>}
+          </div>
+          {!poly && <p className="es-note">Time {cycle + 1}. {progLeng ? 'Each time adds random steps at the end, and keeps what came before.' : 'Each time turns the first pattern a little further.'}</p>}
+        </Section>
 
-        // Accents
-        h(Section, { title: 'Accents' },
-          h(Field, { label: 'Accent pattern { }' },
-            h('input', { className: 'es-control', type: 'text', spellCheck: false, placeholder: '10010', value: accText, onChange: e => setAccText(e.target.value) })),
-          h(Slider, { label: 'Accent velocity', value: accVel, min: 1, max: 127, set: v => { setAccVel(v); if (juceAvailable()) sendParamActual('accentVel', v); } }),
-          h(Slider, { label: 'Unaccented velocity', value: unaccVel, min: 1, max: 127, set: v => { setUnaccVel(v); if (juceAvailable()) sendParamActual('unaccentVel', v); } }),
-          h(Slider, { label: 'Accent pitch offset', value: accPitch, min: -12, max: 12, set: v => { setAccPitch(v); if (juceAvailable()) sendParamActual('accentPitch', v); }, fmt: v => (v >= 0 ? '+' : '') + v })),
+        <Section title="Accents">
+          <label className="es-field">Pattern of accents
+            <input className="es-control es-num" type="text" spellCheck={false} placeholder="10010" value={accText} onChange={(e) => setAccText(e.target.value)} />
+          </label>
+          <p className="es-note">One digit for each onset, over and over: 1 is accented, 0 isn't.</p>
+          <Slider label="Accented velocity" value={accVel} min={1} max={127} step={1} default={112} curve="int" onChange={both(setAccVel, 'accentVel')} />
+          <Slider label="Other velocity" value={unaccVel} min={1} max={127} step={1} default={72} curve="int" onChange={both(setUnaccVel, 'unaccentVel')} />
+          <Slider label="Accented pitch" value={accPitch} min={-12} max={12} step={1} default={0} curve="int" bipolar format={(v) => `${plus(v)} st`} onChange={both(setAccPitch, 'accentPitch')} />
+        </Section>
 
-        // Analysis
-        // Analysis describes the MONO pattern; in poly mode it would show a
-        // stale pattern (and the indispensability bars overflow) — hide it
-        // until per-lane analysis lands with the parity milestone.
-        !poly && h(Section, { title: 'Analysis', open: true },
-          h('div', { style: { marginBottom: 12 } },
-            h('span', { className: 'balance-flag' + (a.balanced && a.k >= 2 ? ' yes' : '') },
-              h('span', { className: 'led' }), h('span', null, a.k < 2 ? 'needs ≥2 onsets' : a.balanced ? 'Perfectly balanced' : 'Not balanced'))),
-          h(Meter, { label: 'Evenness', frac: a.evenness, text: Math.round(a.evenness * 100) + '%' }),
-          h(Meter, { label: 'Density', frac: a.density, text: Math.round(a.density * 100) + '%' }),
-          h(Meter, { label: 'CoG radius', frac: a.cog.magnitude, text: a.cog.magnitude.toFixed(2) }),
-          h(Meter, { label: 'Syncopation', frac: sync.overallSyncopation,
-            text: Math.round(sync.overallSyncopation * 100) + '% · ' + sync.level }),
-          h('p', { className: 'note', style: { fontSize: 11, color: 'var(--es-fg-muted)', margin: '-4px 0 4px' },
-            title: `note-to-beat ${Math.round(sync.weightedNoteToBeats*100)}% · off-beat ${Math.round(sync.offBeatRatio*100)}% · expectancy ${Math.round(sync.expectancyViolation*100)}% · displacement ${Math.round(sync.rhythmicDisplacement*100)}% · cross-rhythmic ${Math.round(sync.crossRhythmic*100)}% · Barlow ${Math.round(sync.barlowIndispensability*100)}%` },
-            sync.description),
-          h('p', { className: 'es-eyebrow', style: { margin: '14px 0 6px' } }, 'Barlow indispensability'),
-          h('div', { className: 'indisp' }, steps.map((on, i) =>
-            h('div', { key: i, className: 'b' + (on ? ' on' : ''), style: { height: (10 + weights[i] * 46) + 'px' }, title: `step ${i} · weight ${weights[i].toFixed(2)}` }))),
-          steps.length <= 16 && h('div', { className: 'indisp-x' }, steps.map((_, i) => h('span', { key: i }, i)))),
+        {/* Of the one pattern on stage: with several lanes up it would describe one that isn't sounding. */}
+        {!poly && <Section title="Analysis" open>
+          <p>{a.k < 2 ? 'Balance needs at least two onsets.' : a.balanced ? 'Perfectly balanced.' : 'Not balanced.'}</p>
+          <Reading label="Evenness" frac={a.evenness} text={asPercent(a.evenness * 100)} />
+          <Reading label="Density" frac={a.density} text={asPercent(a.density * 100)} />
+          <Reading label="Off centre" frac={a.cog.magnitude} text={a.cog.magnitude.toFixed(2)} />
+          <Reading label="Syncopation" frac={sync.overallSyncopation} text={asPercent(sync.overallSyncopation * 100)} />
+          <p className="es-note" title={`Note to beat ${Math.round(sync.weightedNoteToBeats * 100)}%, off the beat ${Math.round(sync.offBeatRatio * 100)}%, against expectation ${Math.round(sync.expectancyViolation * 100)}%, displacement ${Math.round(sync.rhythmicDisplacement * 100)}%, cross-rhythm ${Math.round(sync.crossRhythmic * 100)}%, Barlow ${Math.round(sync.barlowIndispensability * 100)}%`}>
+            Syncopation is {sync.level}. {sync.description}</p>
+          <h3>How much each step matters (Barlow)</h3>
+          <div className="indisp" role="img" aria-label={`From step 0: ${weights.map((w) => asPercent(w * 100)).join(', ')}`}>
+            {steps.map((on, i) => <div key={i} className={`b${on ? ' on' : ''}`} style={{ height: `${10 + weights[i] * 46}px` }} title={`Step ${i}, ${asPercent(weights[i] * 100)}`} />)}
+          </div>
+          {steps.length <= 16 && <div className="indisp-x" aria-hidden="true">{steps.map((_, i) => <span key={i}>{i}</span>)}</div>}
+        </Section>}
 
-        // Durations — makes the long/short reading playable (dynamicDurations).
-        !poly && h(Section, { title: 'Feel (push/pull & durations)' },
-          h(MicrotimingPanel, { steps, pdDepth, setPdDepth, pdSeed, tempo, group }),
-          h('hr', { style: { border: 0, borderTop: '1px solid var(--es-border)', margin: '14px 0 12px' } }),
-          h(DurationsPanel, { steps, lsMin, setLsMin, lsMax, setLsMax, lsDepth, setLsDepth,
-                              lsPass: playing ? playhead : 0 })),
+        {!poly && <Section title="Feel">
+          <MicrotimingPanel steps={steps} pdDepth={pdDepth} setPdDepth={setPdDepth} pdSeed={pdSeed} tempo={tempo} group={group} />
+          <DurationsPanel steps={steps} lsMin={lsMin} setLsMin={setLsMin} lsMax={lsMax} setLsMax={setLsMax} lsDepth={lsDepth} setLsDepth={setLsDepth} lsPass={playing ? playhead : 0} />
+        </Section>}
 
-        // Scenes
-        h(Section, { title: 'Scenes' },
-          h('div', { className: 'scenes' }, scenes.map((sc, i) => {
-            return h('button', { key: i, className: 'scene' + (sc ? ' filled' : '') + (i === activeScene ? ' active' : ''),
-              'aria-label': `Scene ${i + 1}, ${sc ? 'saved' : 'empty'}`, 'aria-pressed': i === activeScene,
-              onPointerDown: () => sceneHoldStart(i),
-              onPointerUp: sceneHoldEnd,
-              // Leaving the button means no click follows, so forget the long-press there too.
-              onPointerLeave: () => { sceneHoldEnd(); sceneHold.current.fired = -1; },
-              onPointerCancel: () => { sceneHoldEnd(); sceneHold.current.fired = -1; },
-              // Keyboard: Delete or Backspace clears, as the long-press does.
-              onKeyDown: e => { if ((e.key === 'Delete' || e.key === 'Backspace') && sc) { e.preventDefault(); sceneClear(i); } },
-              onClick: () => sceneTap(i) }, i + 1);
-          })),
-          h('p', { className: 'note', style: { fontSize: 11, color: 'var(--es-fg-muted)', margin: '9px 0 0' } },
-            'Tap to recall · long-press a filled slot (or press Delete on it) clears it. Step between scenes while playing.')),
+        <Section title="Scenes">
+          <div className="sp-scenes" role="group" aria-label="Scenes">
+            {scenes.map((sc, i) => (
+              <button type="button" key={i} className={`es-btn es-num sp-scene${sc ? ' filled' : ''}`} aria-label={`Scene ${i + 1}, ${sc ? 'saved' : 'empty'}`} aria-pressed={i === activeScene}
+                onPointerDown={() => sceneHoldStart(i)} onPointerUp={sceneHoldEnd}
+                // Leaving the button means no click follows, so forget the long press there too.
+                onPointerLeave={() => { sceneHoldEnd(); sceneHold.current.fired = -1; }}
+                onPointerCancel={() => { sceneHoldEnd(); sceneHold.current.fired = -1; }}
+                // Delete or Backspace clears, as the long press does.
+                onKeyDown={(e) => { if ((e.key === 'Delete' || e.key === 'Backspace') && sc) { e.preventDefault(); sceneClear(i); } }}
+                onClick={() => sceneTap(i)}>{i + 1}</button>
+            ))}
+          </div>
+          <p className="es-note">An empty one keeps the pattern on stage. A saved one brings its pattern back. Hold it, or press Delete on it, to empty it.</p>
+        </Section>
 
-        // Timing & output
-        h(Section, { title: 'Timing & output' },
-          h('label', { className: 'iconbtn', style: { height: 30, fontSize: 12, gap: 6, marginBottom: 8 },
-            title: 'When on, an incoming MIDI note advances the pattern (next scene, else progressive) — the special-case behavior. Off by default so routed-back notes (IAC loops) never rotate the pattern.' },
-            h('input', { type: 'checkbox', checked: midiAdvance,
-              onChange: e => { setMidiAdvance(e.target.checked); LS.set('midiAdvance', e.target.checked); } }),
-            ' advance on note-in'),
-          runtime === 'webapp' && h('label', { className: 'iconbtn', style: { height: 30, fontSize: 12, gap: 6, marginBottom: 8 },
-            title: 'Off: notes coming in from the port Serpe plays to are ignored, so a virtual port routed back cannot loop. On: they count, except the echo of each note Serpe just played.' },
-            h('input', { type: 'checkbox', checked: hearOwnPort,
-              onChange: e => { setHearOwnPort(e.target.checked); LS.set('hearOwnPort', e.target.checked); } }),
-            ' hear the port Serpe plays to'),
-          h(Field, { label: 'Pattern length' },
-            h('select', { className: 'es-control', value: lenUnit,
-              onChange: e => { const u = +e.target.value; setLenUnit(u);
-                if (juceAvailable()) sendParamActual('patternLengthUnit', u); } },
-              PLEN_UNIT.map((t, i) => h('option', { key: i, value: i }, t)))),
-          // Steps → each step is a fixed subdivision; Beats/Bars → whole pattern
-          // spans N beats/bars; Auto → no extra control (fits the host bar).
-          lenUnit === 0
-            ? h(Field, { label: 'Step length' },
-                h('select', { className: 'es-control', value: subdiv,
-                  onChange: e => { setSubdiv(+e.target.value);
-                    if (juceAvailable()) sendParamActual('subdivision', +e.target.value); } },
-                  SUBDIV.map((t, i) => h('option', { key: i, value: i }, 'each step = ' + t))))
-            : (lenUnit === 1 || lenUnit === 2)
-              ? h(Field, { label: 'Length' },
-                  h('select', { className: 'es-control', value: lenVal,
-                    onChange: e => { setLenVal(+e.target.value);
-                      if (juceAvailable()) sendParamActual('patternLengthValue', +e.target.value); } },
-                    PLEN_VAL.map((t, i) => h('option', { key: i, value: i },
-                      'pattern = ' + t + ' ' + (lenUnit === 2 ? 'bar' : 'beat') + (t === '1' ? '' : 's')))))
-              : null,
-          h('p', { className: 'note', style: { fontSize: 11, color: 'var(--es-fg-muted)', margin: '-4px 0 10px' } },
-            'Steps: each step is a fixed note value. Beats / Bars: the whole pattern spans that many beats or bars (Bars = 1 → one bar). Auto: the pattern fits the host’s bar.'),
-          h(Field, { label: 'Beat grouping (visual)' },
-            h('select', { className: 'es-control', value: group, onChange: e => setGroup(+e.target.value) },
-              [['2', '2'], ['3', '3'], ['4', '4'], ['0', 'none']].map(([v, t]) => h('option', { key: v, value: +v }, t)))),
-          h(Slider, { label: 'Swing', value: swing, min: 0, max: 60, set: setSwing, fmt: v => v + '%' }),
-          h(Field, { label: 'MIDI note' },
-            h('select', { className: 'es-control', value: midiNote, onChange: e => { setMidiNote(+e.target.value); if (juceAvailable()) sendParamActual('midiNote', +e.target.value); } },
-              [[36, 'kick'], [38, 'snare'], [42, 'hat'], [60, 'middle C']].map(([v, t]) => h('option', { key: v, value: v }, `${midiName(v)} (${v}), ${t}`)))),
-          h(Field, { label: 'MIDI channel' },
-            h('select', { className: 'es-control', value: midiChan, onChange: e => setMidiChan(+e.target.value) },
-              [1, 2, 3, 10].map(v => h('option', { key: v, value: v }, v)))),
-          runtime === 'webapp' && h(Field, { label: 'Listen on channel' },
-            h('select', { className: 'es-control', value: midiInChan,
-              title: 'Notes from the MIDI input count only on this channel. A note arriving on several channels at once counts once either way.',
-              onChange: e => { const v = +e.target.value; setMidiInChan(v); LS.set('midiInChan', v); setMultiChan(false); } },
-              [...Array.from({ length: 16 }, (_, i) => [i + 1, String(i + 1)]), [0, 'all']].map(([v, t]) => h('option', { key: v, value: v }, t))))),
+        <Section title="Timing and output">
+          <Strip label="Pattern length in" value={lenUnit} onChange={(u) => { setLenUnit(u); if (juceAvailable()) sendParamActual('patternLengthUnit', u); }} options={PLEN_UNIT.map((t, i) => [i, t])} />
+          {lenUnit === 0 && <Menu label="Each step is" value={subdiv} onChange={(v) => both(setSubdiv, 'subdivision')(+v)} options={SUBDIV.map((t, i) => [i, t.toLowerCase()])} />}
+          {(lenUnit === 1 || lenUnit === 2) && <Menu label="The pattern lasts" value={lenVal} onChange={(v) => both(setLenVal, 'patternLengthValue')(+v)}
+            options={PLEN_VAL.map((t, i) => [i, `${t} ${lenUnit === 2 ? 'bar' : 'beat'}${t === '1' ? '' : 's'}`])} />}
+          <p className="es-note">{LENGTH_WORDS[lenUnit]}</p>
+          <Strip label="Steps in a beat" value={group} onChange={setGroup} options={[[2, '2'], [3, '3'], [4, '4'], [0, 'No beats']]} />
+          <Slider label="Swing" value={swing} min={0} max={60} step={1} default={0} format={asPercent} onChange={whole(setSwing)} />
+          <Slider label="MIDI note" value={midiNote} min={0} max={127} step={1} default={38} curve="int" format={noteWords} parse={readNote} onChange={both(setMidiNote, 'midiNote')} />
+          <Slider label="MIDI channel" value={midiChan} min={1} max={16} step={1} default={1} curve="int" onChange={whole(setMidiChan)} />
+          {runtime === 'webapp' && <Menu label="Listen on channel" value={midiInChan} about="A note that arrives on several channels at once counts once either way."
+            options={[...Array.from({ length: 16 }, (_, i) => [i + 1, String(i + 1)]), [0, 'all']]} onChange={(v) => { remember(setMidiInChan, 'midiInChan')(+v); setMultiChan(false); }} />}
+          <Toggle label="A note in moves the pattern on" pressed={midiAdvance} onChange={remember(setMidiAdvance, 'midiAdvance')} />
+          <p className="es-note">To the next scene, or the next time round. Off, so that Serpe's own notes coming back can't move it.</p>
+          {runtime === 'webapp' && <>
+            <Toggle label="Hear the port Serpe plays to" pressed={hearOwnPort} onChange={remember(setHearOwnPort, 'hearOwnPort')} />
+            <p className="es-note">Off, notes from that port are ignored, so a virtual port routed back can't loop. On, they count, except the echo of what Serpe just played.</p>
+          </>}
+        </Section>
 
-        // Patterns: presets / library / history — available everywhere (web,
-        // plugin, standalone). Was mistakenly gated on cfg.web, which also
-        // hides it in the JUCE Standalone build (same 'plugin' runtime as the
-        // AU/VST3/CLAP formats, since all three host the same WebView bridge).
-        // Pattern library — the shared LibraryBrowser (Q2), compact for the
-        // rail; the old presets/saved/history tabs are now one Source facet.
-        h(Section, { title: 'Patterns', badge: cfg.web ? 'web' : 'plugin' },
-          h('button', { className: 'es-btn es-small', style: { width: '100%', marginBottom: 8 }, onClick: saveToLibrary }, '+ Save current'),
-          h(NamedImport, { onImport: importNamed }),
-          h(GrooveOpen, { onOpen: openGroove }),
-          h(PatternLibrary, {
-            items: libItems,
-            onOpen: (it) => loadPattern(it.upi),
-            onDelete: (it) => delSavedWithUndo(it.upi),
-          })),
+        {cfg.web && <Section title="Click">
+          <Toggle label="Click" pressed={waOn} onChange={setWaOn} />
+          <Slider label="Volume" value={Math.round(waVol * 100)} min={0} max={100} step={1} default={70} format={asPercent} onChange={(v) => setWaVol(v / 100)} />
+        </Section>}
 
-        // Web Audio (web)
-        cfg.web && h(Section, { title: 'Web Audio', badge: 'web' },
-          h('label', { className: 'iconbtn', style: { height: 34, width: '100%', justifyContent: 'flex-start', marginBottom: 9 } },
-            h('input', { type: 'checkbox', checked: waOn, onChange: e => setWaOn(e.target.checked) }), ' Audible click'),
-          h(Slider, { label: 'Volume', value: Math.round(waVol * 100), min: 0, max: 100, set: v => setWaVol(v / 100), fmt: v => v + '%' })),
-
-        // Host & automation (plugin)
-        cfg.host && h(Section, { title: 'Host & automation', badge: 'host' },
-          h('label', { className: 'iconbtn', style: { height: 38, width: '100%', justifyContent: 'flex-start', marginBottom: 10 } },
-            h('input', { type: 'checkbox', checked: hostSync, onChange: e => { setHostSync(e.target.checked); if (juceAvailable()) sendParamActual('hostTransport', e.target.checked ? 1 : 0); } }), ' Follow host transport'),
-          h('p', { className: 'es-eyebrow', style: { margin: '4px 0 8px' } }, 'Automatable parameters'),
-          h('div', null, [['Pattern length', a.n], ['Subdivision', group || '—'], ['Accent velocity', accVel],
-            ['MIDI note', midiNote], ['BPM', tempo], ['Host transport', hostSync ? 'on' : 'off']].map(([k, v]) =>
-            h('div', { key: k, className: 'meter-row', style: { gridTemplateColumns: '1fr auto' } },
-              h('span', { className: 'lab' }, k), h('span', { className: 'val', style: { textAlign: 'right' } }, String(v)))))))));
-}
-
-// ── shared-frame mount (the framework-agnostic cluster as an island) ──
-function ClusterMount({ midi }) {
-  const host = useRef(null), cluster = useRef(null);
-  useEffect(() => {
-    cluster.current = createGlobalCluster(host.current, { midi, densityTarget: document.body });
-    return () => cluster.current.destroy();
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps -- mounts once
-  useEffect(() => { cluster.current?.update({ midi }); }, [midi]); // eslint-disable-line react-hooks/exhaustive-deps
-  return h('div', { ref: host });
-}
-
-// ── small presentational helpers ──
-const BADGE_LABEL = { web: 'web', host: 'plugin', standalone: 'standalone' };
-/* ── Microtiming (push/pull) ───────────────────────────────────────────────
-   Keil's participatory discrepancies: WHERE each attack lands relative to the
-   beat. Unlike swing (fixed, every bar the same) this is a correlated walk
-   that differs each cycle, pinned at the downbeat and loosest off the beat —
-   and the cycle still lasts exactly as long, so nothing drifts out of time.
-   This one IS wired to playback: the web-audio scheduler applies it. */
-function MicrotimingPanel({ steps, pdDepth, setPdDepth, pdSeed, tempo, group }) {
-  const stepMs = (60 / (tempo || 120)) / (group || 4) * 1000;
-  const shift = microtiming(steps.map(Boolean), { depth: pdDepth, seed: pdSeed, pass: 0 });
-  const onsets = steps.map((v, i) => v ? i : -1).filter(i => i >= 0);
-  const ms = onsets.map(i => shift[i] * stepMs);
-  const peak = Math.max(1, ...ms.map(Math.abs));
-  return h('div', null,
-    h(Field, { label: 'Push / pull' },
-      h('input', { className: 'es-range', type: 'range', min: 0, max: 100,
-        value: Math.round(pdDepth * 100), 'aria-label': 'Microtiming push and pull depth',
-        onChange: e => setPdDepth(+e.target.value / 100) }),
-      h('span', { className: 'ls-depth-val' }, Math.round(pdDepth * 100) + '%')),
-    h('p', { className: 'note', style: { fontSize: 11, color: 'var(--es-fg-muted)', margin: '0 0 8px' } },
-      pdDepth > 0
-        ? `Attacks lean up to ${peak.toFixed(0)} ms early or late. The downbeat stays put and the cycle keeps its length — it leans, it doesn't drift.`
-        : 'Dead straight. Raise it to let attacks sit ahead of or behind the beat.'),
-    pdDepth > 0 && h('div', { className: 'pd-lane' }, onsets.map((i, k) =>
-      h('div', { key: i, className: 'pd-mark' + (ms[k] < -0.5 ? ' early' : ms[k] > 0.5 ? ' late' : ''),
-        title: `onset at step ${i}: ${ms[k] >= 0 ? '+' : ''}${ms[k].toFixed(1)} ms`,
-        style: { left: (i / steps.length * 100) + '%',
-                 transform: `translateX(${Math.max(-14, Math.min(14, ms[k] / peak * 14))}px)` } }))),
-    pdDepth > 0 && h('code', { className: 'ls-durs' },
-      onsets.map((i, k) => (ms[k] >= 0 ? '+' : '') + ms[k].toFixed(0)).join('  ') + ' ms'));
-}
-
-/* ── Durations (long/short) ────────────────────────────────────────────────
-   The pattern says WHICH steps sound; this says HOW LONG each one lasts.
-   `longShort` reads the inter-onset intervals into short/long (the reading the
-   original Rhythm Pattern Explorer had — docs/SERPE_RECOVERY.md); the two
-   controls below turn that reading into durations you can perform.
-
-   Ratio is the long:short contrast. A RANGE (min < max) makes it breathe: the
-   walk moves within the range and never outside it, correlated and anchored at
-   strong positions — GloriArp's pocket model applied to duration rather than
-   placement (Keil's participatory discrepancies). Depth 0 = perfectly static. */
-function DurationsPanel({ steps, lsMin, setLsMin, lsMax, setLsMax, lsDepth, setLsDepth, lsPass }) {
-  const ls = longShort(steps);
-  if (!ls.intervals.length) {
-    return h('p', { className: 'note', style: { fontSize: 12, color: 'var(--es-fg-muted)' } },
-      ls.description + ' — durations need at least two onsets.');
-  }
-  const breathing = lsMax > lsMin && lsDepth > 0;
-  const durs = breathing
-    ? dynamicDurations(steps, { ratio: [lsMin, lsMax], depth: lsDepth, seed: 1, pass: lsPass })
-    : durations(steps, { ratio: lsMin });
-  const maxD = Math.max(...durs, 1);
-  return h('div', null,
-    h('div', { className: 'ls-read' },
-      h('code', { className: 'ls-morse', title: 'short = dot, long = dash' }, ls.morse),
-      h('span', { className: 'ls-foot' }, ls.pattern, ' · ', ls.foot)),
-    h('p', { className: 'note', style: { fontSize: 11, color: 'var(--es-fg-muted)', margin: '2px 0 10px' } },
-      ls.isochronous
-        ? `Even — ${ls.intervals.length} intervals of ${ls.short}. Nothing to contrast; the ratio has no effect.`
-        : `Intervals [${ls.intervals.join(' ')}] — measured ${ls.ratio.toFixed(2)}:1`),
-    h(Field, { label: breathing ? 'Ratio (range)' : 'Ratio' },
-      h('input', { className: 'es-control', type: 'number', min: 1, max: 6, step: 0.05, value: lsMin,
-        style: { width: 74 }, 'aria-label': 'Minimum long-to-short ratio',
-        onChange: e => { const v = Math.max(1, +e.target.value || 1); setLsMin(v); if (lsMax < v) setLsMax(v); } }),
-      h('span', { style: { color: 'var(--es-fg-muted)', fontSize: 12 } }, '–'),
-      h('input', { className: 'es-control', type: 'number', min: 1, max: 6, step: 0.05, value: lsMax,
-        style: { width: 74 }, 'aria-label': 'Maximum long-to-short ratio',
-        onChange: e => { const v = Math.max(lsMin, +e.target.value || 1); setLsMax(v); } })),
-    h(Field, { label: 'Push / pull' },
-      h('input', { className: 'es-range', type: 'range', min: 0, max: 100, value: Math.round(lsDepth * 100),
-        'aria-label': 'Push and pull depth',
-        onChange: e => setLsDepth(+e.target.value / 100) }),
-      h('span', { className: 'ls-depth-val' }, Math.round(lsDepth * 100) + '%')),
-    h('p', { className: 'note', style: { fontSize: 11, color: 'var(--es-fg-muted)', margin: '0 0 10px' } },
-      breathing
-        ? `Breathing between ${lsMin.toFixed(2)} and ${lsMax.toFixed(2)} — the walk stays inside the range.`
-        : lsMax > lsMin
-          ? 'Raise push/pull above 0 to make the ratio breathe.'
-          : 'Set the second ratio higher than the first to give the walk room.'),
-    h('p', { className: 'es-eyebrow', style: { margin: '4px 0 6px' } }, 'Durations'),
-    h('div', { className: 'ls-bars' }, durs.map((d, i) =>
-      h('div', { key: i, className: 'ls-bar' + (ls.types[i] === 'long' ? ' long' : ''),
-        style: { height: (10 + (d / maxD) * 42) + 'px' },
-        title: `interval ${i + 1} · ${ls.types[i]} · ${d.toFixed(2)}` }))),
-    h('code', { className: 'ls-durs' }, '[' + durs.map(d => d.toFixed(2)).join(' ') + ']'));
-}
-
-function Section({ title, badge, open, children }) {
-  return h('details', { className: 'es-section', open: !!open },
-    h('summary', null, title, badge && h('span', { className: 'feat-badge ' + badge }, BADGE_LABEL[badge] || badge)),
-    h('div', { className: 'es-section-body' }, children));
-}
-
-// (The rail's DeviceSelect retired — the shared cluster's MIDI chip owns
-// device routing now, DIN-5 icon included.)
-// Label association (a11y): the label renders as a SIBLING row (the flex
-// layout depends on it), so the control gets a generated id + htmlFor —
-// wrapping would break `.field > label`'s row styling.
-function Field({ label, children }) {
-  const id = useRef(null);
-  if (!id.current) id.current = 'fld-' + Math.random().toString(36).slice(2, 8);
-  const kid = label && React.isValidElement(children) && !children.props.id
-    ? React.cloneElement(children, { id: id.current }) : children;
-  return h('div', { className: 'field' }, label && h('label', { htmlFor: id.current }, label), kid);
-}
-function Slider({ label, value, min, max, set, fmt }) {
-  const shown = fmt ? fmt(value) : value;
-  const id = useRef(null);
-  if (!id.current) id.current = 'sld-' + Math.random().toString(36).slice(2, 8);
-  return h('div', { className: 'field' },
-    h('label', { htmlFor: id.current }, label, ' ', h('span', { className: 'v' }, shown)),
-    h('input', { id: id.current, type: 'range', min, max, value, onChange: e => set(+e.target.value) }));
-}
-function Meter({ label, frac, text }) {
-  return h('div', { className: 'meter-row' },
-    h('span', { className: 'lab' }, label),
-    h('div', { className: 'es-bar' }, h('div', { style: { width: Math.round(Math.max(0, Math.min(1, frac)) * 100) + '%' } })),
-    h('span', { className: 'val' }, text));
+        {cfg.host && <Section title="What the host can automate">
+          <dl className="sp-list">{[['Pattern length', PLEN_UNIT[lenUnit]], ['Subdivision', SUBDIV[subdiv]], ['Accented velocity', accVel],
+            ['MIDI note', noteWords(midiNote)], ['Tempo', `${tempo} BPM`], ['Follow the host', hostSync ? 'on' : 'off']].map(([k, v]) => (
+            <div key={k}><dt>{k}</dt><dd className="es-num">{String(v)}</dd></div>))}</dl>
+        </Section>}
+      </div>
+    </div>
+  );
 }
 
 ReactDOM.createRoot(document.getElementById('root')).render(h(SerpeApp));
