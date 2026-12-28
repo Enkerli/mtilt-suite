@@ -7,8 +7,8 @@
 // through every change and every sound you chose. A recorded take plays through any sound and keeps its place when
 // you switch.
 //
-// Breeding and modelling a sound from a recording are Fieldwork's sound lab now (docs/UX_MODEL.md, "Two sides"):
-// "Make new sounds in Fieldwork's sound lab" hands it a copy of this sound (packages/ui/handoff.js). What arrives
+// Breeding, morph pairs and making a sound from a recording are the Lab's, a piece of its own since 2026-12-27
+// (apps/lab, docs/LAB.md): "Make new sounds in the Lab" hands it a copy of this sound (packages/ui/handoff.js). What arrives
 // from other pieces (a MIDI take, a sound, a Fieldwork study), and any file opened here, is recognised first and
 // never changes the sound silently (apps/menagerie/recognize.mjs).
 //
@@ -628,7 +628,7 @@ async function keepCurrent() {
     const item = await keepPreset(current);
     current = { ...current, id: item.id, soundId: `kept:${item.id}` }; chosen = current;
     fillChooser(); drawStage();
-    tell(`Saved ${item.title} · a sound · ${libraryWhere()}`, [{ label: "Make new sounds from it in Fieldwork", run: toLab }]);
+    tell(`Saved ${item.title} · a sound · ${libraryWhere()}`, [{ label: "Make new sounds from it in the Lab", run: toLab }]);
   } catch (e) { tell(`Not saved: ${e.message}. The sound still plays as it is.`); }
 }
 $("keep").onclick = keepCurrent;
@@ -661,11 +661,11 @@ $("open").onchange = () => { const f = $("open").files[0]; if (f) openSoundFile(
 // where the shell has its own dialogs, the file inputs ask it instead
 $("open").onclick = (e) => { if (env.pickFile) { e.preventDefault(); env.pickFile("*.json", openSoundFile); } };
 
-// ── Continue with…: a copy of this sound to Fieldwork's sound lab ───────────
+// ── Continue with…: a copy of this sound to the Lab ─────────────────────────
 const saveFile = (name, _mime, data) => env.saveText(name, typeof data === "string" ? data : new TextDecoder().decode(data));
 function offerToLab() {
   const p = JSON.parse(presetText());
-  return offer("fieldwork", { from: "menagerie", kind: "menagerie-preset", name: p.name, detail: `${engineName(p.engine)} · ${p.route === "open" ? "open" : "private"}`,
+  return offer("lab", { from: "menagerie", kind: "menagerie-preset", name: p.name, detail: `${engineName(p.engine)} · ${p.route === "open" ? "open" : "private"}`,
     filename: fileName(p.name), mime: "application/json", text: JSON.stringify(p, null, 2) }, { saveFile, shell: inShellNow(), library: env.handoffs ?? null });
 }
 async function toLab() { const r = await offerToLab(); tell(r.text); return r; }
@@ -674,8 +674,8 @@ async function studyToFieldwork(text, name) {
   const r = await offer("fieldwork", { from: "menagerie", kind: "fieldwork-study", name: name.replace(/\.json$/i, ""), filename: name, mime: "application/json", text }, { saveFile, shell: inShellNow(), library: env.handoffs ?? null });
   tell(r.text);
 }
-function openFieldwork() {
-  const url = new URL(`../${PIECES.fieldwork.slug}/`, globalThis.location?.href ?? "http://localhost/").href;
+function openLab() {
+  const url = new URL(`../${PIECES.lab.slug}/`, globalThis.location?.href ?? "http://localhost/").href;
   globalThis.open?.(url, "_blank");
 }
 
@@ -807,7 +807,7 @@ function useWorker(onMessage) {
 }
 
 // ── Files dropped on the page ───────────────────────────────────────────────
-// a sound file or a study opens as a sound, a MIDI file plays as a take; a recording becomes sounds in Fieldwork
+// a sound file or a study opens as a sound, a MIDI file plays as a take; a recording becomes sounds in the Lab
 addEventListener("dragover", (e) => { if ([...(e.dataTransfer?.items ?? [])].some((i) => i.kind === "file")) { e.preventDefault(); document.body.classList.add("dragging"); } });
 addEventListener("dragleave", (e) => { if (!e.relatedTarget) document.body.classList.remove("dragging"); });
 addEventListener("drop", (e) => {
@@ -816,7 +816,7 @@ addEventListener("drop", (e) => {
   e.preventDefault();
   if (/\.json$/i.test(f.name)) openSoundFile(f);
   else if (/\.midi?$/i.test(f.name)) openTake(f);
-  else tell(`${f.name} looks like a recording. Recordings become sounds in Fieldwork's sound lab; open it there. The sound here is still ${current.name}.`, inShellNow() ? [] : [{ label: "Open Fieldwork", run: openFieldwork }]);
+  else tell(`${f.name} looks like a recording. Recordings become sounds in the Lab; open it there. The sound here is still ${current.name}.`, inShellNow() ? [] : [{ label: "Open the Lab", run: openLab }]);
 });
 
 // ── What arrives from another piece ─────────────────────────────────────────
@@ -858,9 +858,9 @@ export function startPage(what = {}) {
     document.head.append(link);
   }
   frame.setContinue([
-    { label: "Make new sounds in Fieldwork's sound lab", note: "Opens a copy of this sound there to breed from; it stays here too",
-      shellLabel: env.handoffs ? "Keep for Fieldwork's sound lab" : "Export for Fieldwork's sound lab…",
-      shellNote: env.handoffs ? "Kept in the suite library; Fieldwork offers it when it next opens" : "Saves this sound as a file to open in Fieldwork", run: offerToLab },
+    { label: "Make new sounds in the Lab", note: "Opens a copy of this sound there to breed from or morph; it stays here too",
+      shellLabel: env.handoffs ? "Keep for the Lab" : "Export for the Lab…",
+      shellNote: env.handoffs ? "Kept in the suite library; the Lab offers it when it next opens" : "Saves this sound as a file to open in the Lab", run: offerToLab },
     { label: "Export sound file", note: "A .preset.json file for elsewhere", shellLabel: "Export sound file…", run: exportFile },
     { label: "Play this sound in Vane", unavailable: "Not yet: Vane plays Menagerie's engines and their own presets, not kept sounds" },
   ]);

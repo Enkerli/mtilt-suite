@@ -229,6 +229,31 @@ describe("ribbons: fingers", () => {
     pointer(s, "pointerdown", 50, 275); r.update({ bend: 0 }); expect(log()).toEqual(["on 50"]);
     r.release(); pointer(s, "pointermove", 50, 25); expect(log()).toEqual(["off 50"]);
   });
+  it("offers places that aren't pitches: the piece names and sounds them, again when what it reads changes", () => {
+    let line = 60;
+    const feel = ({ place }, lane) => { const step = lane.vt[Math.round(place)]; return { base: step, pitch: step === 2 ? null : line + step, timbre: 0.5, press: 0.5 }; };
+    const { r, s, notes, log } = make({ feel, ribbons: one({ set: undefined, targets: [-2, -1, 1, 2], names: (n) => [`${n > 0 ? "+" : "−"}${Math.abs(n)}`, n > 0 ? "above" : "below"], stability: null, words: "steps from the line", aside: true }) });
+    expect(pills().sort()).toEqual(["+1above", "+2above", "−1below", "−2below"].sort());
+    expect(host.querySelector(".es-ribbons-stability > div").hidden).toBe(true);
+    expect(host.querySelector(".es-ribbon").classList.contains("es-aside")).toBe(true);
+    pointer(s, "pointerdown", 50, 180); expect(log()).toEqual(["on 59"]);
+    expect(host.querySelector(".es-ribbon-pill.es-held").textContent).toBe("−1below");
+    line = 65; r.refresh(0); expect(log()).toEqual(["move 64"]);
+    r.refresh(0); expect(log()).toEqual([]);                       // nothing changed, nothing said
+    r.update({ ribbons: r.state.ribbons }); expect(log()).toEqual([]); // and the finger keeps its place
+    pointer(s, "pointermove", 50, 10); expect(notes.splice(0).map((e) => e.pitch)).toEqual([null]);
+    expect(host.querySelector(".es-ribbon-read").textContent).toBe("no note");
+    pointer(s, "pointerup", 50, 10); s.focus(); key(s, " "); key(s, "ArrowDown");
+    expect(notes.at(-1)).toMatchObject({ type: "move", pitch: 66 });
+  });
+  it("fades the fingers a piece holds back, and draws an aside narrower", () => {
+    const { r, surfaces, notes } = make({ ribbons: [...one(), ...one({ name: "More", aside: true })] });
+    expect(host.querySelector(".es-ribbons-board").style.gridTemplateColumns).toContain(".72fr");
+    pointer(surfaces[0], "pointerdown", 50, 275); pointer(surfaces[1], "pointerdown", 50, 275, { pointerId: 2 });
+    r.quiet([notes[0].id]);
+    expect([...host.querySelectorAll(".es-ribbon-finger")].map((d) => d.classList.contains("es-quiet"))).toEqual([true, false]);
+    r.quiet([]); expect(host.querySelector(".es-quiet")).toBe(null);
+  });
   it("ghost lights the nearest target for a moment; destroy ends what sounds", () => {
     vi.useFakeTimers({ toFake: ["setTimeout"] });
     const { r, s, log } = make();

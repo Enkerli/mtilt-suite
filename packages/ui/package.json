@@ -24,7 +24,10 @@
       "default": "./keyboard.js"
     },
     "./knob": "./components/knob.js",
-    "./leadsheet-editor": "./components/leadsheet-editor.js",
+    "./leadsheet-editor": {
+      "types": "./components/leadsheet-editor.d.ts",
+      "default": "./components/leadsheet-editor.js"
+    },
     "./library-browser": {
       "types": "./components/library-browser.d.ts",
       "default": "./components/library-browser.js"
@@ -52,7 +55,10 @@
       "default": "./played-notes.js"
     },
     "./playhead": "./components/playhead.js",
-    "./plugin-frame": "./components/plugin-frame.js",
+    "./plugin-frame": {
+      "types": "./components/plugin-frame.d.ts",
+      "default": "./components/plugin-frame.js"
+    },
     "./prefs": {
       "types": "./prefs.d.ts",
       "default": "./prefs.js"
@@ -65,6 +71,10 @@
     "./range-slider": {
       "types": "./components/range-slider.d.ts",
       "default": "./components/range-slider.js"
+    },
+    "./react-parts": {
+      "types": "./react-parts.d.ts",
+      "default": "./react-parts.js"
     },
     "./rhythm-views": "./components/rhythm-views.js",
     "./section": "./components/section.js",
@@ -104,12 +114,19 @@
       "types": "./components/toast.d.ts",
       "default": "./components/toast.js"
     },
+    "./form-fields": {
+      "types": "./components/form-fields.d.ts",
+      "default": "./components/form-fields.js"
+    },
     "./toggle": {
       "types": "./components/toggle.d.ts",
       "default": "./components/toggle.js"
     },
     "./tokens.css": "./tokens/tokens.css",
-    "./transport": "./components/transport.js"
+    "./transport": {
+      "types": "./components/transport.d.ts",
+      "default": "./components/transport.js"
+    }
   },
   "files": [
     "tokens",
