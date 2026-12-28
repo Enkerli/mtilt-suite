@@ -17,7 +17,7 @@
     "build-site": "node docs/build-site.mjs",
     "sync-cardenza": "node tools/sync-cardenza.mjs",
     "msuite": "node packages/cli/dist/cli.js",
-    "audit-ui": "node packages/ui/tools/contrast-audit.mjs packages/ui/tokens/tokens.css && node packages/ui/tools/inline-token-sync.mjs"
+    "audit-ui": "node packages/ui/tools/contrast-audit.mjs packages/ui/tokens/tokens.css && node packages/ui/tools/inline-token-sync.mjs && node apps/vane/inline-shared.mjs --check"
   },
   "devDependencies": {
     "ajv": "^8.20.0",
