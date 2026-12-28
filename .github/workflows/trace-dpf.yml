@@ -3,16 +3,16 @@
 # tests (plain, ASan/UBSan, TSan), the built CLAP through a minimal host, and the Mac glue against a stub.
 # Windows: a MinGW cross-build (CLAP, VST3, the app). macOS: DPF's CLAP wrapped by clap-wrapper (CLAP, VST3,
 # AUv2 aufx, an effect) and Trace.app, and the same host test on that CLAP. iPadOS: the app with its AUv3,
-# compiled for the simulator. The tracker is packages/trace's JavaScript, run by the page (the suite's tests).
+# compiled for the simulator. The tracker is packages/pitch's JavaScript (with packages/trace's voices and exports), run by the page (the suite's tests).
 name: trace-dpf
 on:
   push:
-    paths: [ "plugins/trace-dpf/**", "packages/trace/**", "apps/trace/**", "packages/clair/**", "plugins/consort-dpf/dpf", "plugins/enkerli-dpf", "plugins/consort-dpf/core/**", "packages/library/native/**",
+    paths: [ "plugins/trace-dpf/**", "packages/trace/**", "packages/pitch/**", "apps/trace/**", "packages/clair/**", "plugins/consort-dpf/dpf", "plugins/enkerli-dpf", "plugins/consort-dpf/core/**", "packages/library/native/**",
              "plugins/consort-dpf/plugins/Consort/ConsortPage*.hpp", "plugins/consort-dpf/Makefile",
              "plugins/consort-dpf/apple/clap-wrapper-no-feedback.cmake", "plugins/gloriarp-dpf/apple/clap-wrapper-note-effect.cmake",
              ".github/workflows/trace-dpf.yml" ]
   pull_request:
-    paths: [ "plugins/trace-dpf/**", "packages/trace/**", "apps/trace/**", "packages/clair/**", "plugins/consort-dpf/dpf", "plugins/enkerli-dpf", "plugins/consort-dpf/core/**", "packages/library/native/**",
+    paths: [ "plugins/trace-dpf/**", "packages/trace/**", "packages/pitch/**", "apps/trace/**", "packages/clair/**", "plugins/consort-dpf/dpf", "plugins/enkerli-dpf", "plugins/consort-dpf/core/**", "packages/library/native/**",
              "plugins/consort-dpf/plugins/Consort/ConsortPage*.hpp", "plugins/consort-dpf/Makefile",
              ".github/workflows/trace-dpf.yml" ]
   workflow_dispatch:
