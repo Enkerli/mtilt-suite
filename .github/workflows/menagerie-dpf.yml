@@ -22,8 +22,16 @@ on:
 # running build of the same branch, so obsolete builds don't hold the scarce Mac
 # runners (Dec 28: 109 runs queued, 82 of them for merged branches or older
 # commits). On main a newer build only replaces one still waiting, never one running.
+# Push and pull request runs are grouped apart (Dec 29): a pull request from a
+# branch of this repository builds no Mac job (its branch's push builds the same
+# commit and its checks show on the pull request), so it must not cancel that push.
+#
+# Mac jobs: the repository variable MAC_RUNNER, when set, sends the Mac jobs of
+# pushes and hand-started runs to the self-hosted runner with that label (Alex's
+# Mac, mbam1); unset, or for pull requests, they run on GitHub's macos-latest.
+# The iPadOS simulator build runs on main and hand-started runs only.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.head_ref || github.ref_name }}
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.head_ref || github.ref_name }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 permissions:
@@ -112,7 +120,8 @@ jobs:
           path: plugins/menagerie-dpf/bin/
 
   macos:
-    runs-on: macos-latest
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
+    runs-on: ${{ vars.MAC_RUNNER != '' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && fromJSON(format('["self-hosted","macOS","ARM64","{0}"]', vars.MAC_RUNNER)) || 'macos-latest' }}
     defaults:
       run:
         working-directory: plugins/menagerie-dpf
@@ -172,7 +181,8 @@ jobs:
           path: plugins/menagerie-dpf/mac-bundles/*.zip
 
   ipados:
-    runs-on: macos-latest
+    if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
+    runs-on: ${{ vars.MAC_RUNNER != '' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && fromJSON(format('["self-hosted","macOS","ARM64","{0}"]', vars.MAC_RUNNER)) || 'macos-latest' }}
     defaults:
       run:
         working-directory: plugins/menagerie-dpf
