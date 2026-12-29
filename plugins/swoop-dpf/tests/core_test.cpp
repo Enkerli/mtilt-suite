@@ -92,15 +92,18 @@ static void keepCall(const fs::path& lib, const std::string& id, const fs::path&
     j += ",\"answerBy\":" + std::to_string(answerBy >= 0 ? answerBy : end + 20'000'000'000LL) + ",\"from\":\"cushion-1\"}";
     writeFile(lib / "calls" / ("keep-2026-12-28-15-00-00-" + id + ".json"), j);
 }
-/** Real time, so the clock marks and the samples agree, as in a host. */
+/** Real time, so the clock marks and the samples agree, as in a host: each block is due 10 ms after the last, not 10 ms
+    after the last one finished. GitHub's Macs can take 30 ms or more over a 10 ms sleep, and then the blocks behind catch up. */
 static void play(swoopplug::SwoopCore& c, int blocks, float* peak = nullptr)
 {
     std::vector<float> L(480), R(480);
+    auto due = std::chrono::steady_clock::now();
     for (int i = 0; i < blocks; ++i)
     {
         c.render(L.data(), R.data(), 480, nullptr, 0, [](uint32_t, const uint8_t*, uint8_t) { return true; });
         if (peak) for (float v : L) *peak = std::max(*peak, std::fabs(v));
-        std::this_thread::sleep_for(std::chrono::milliseconds(10));
+        due += std::chrono::milliseconds(10);
+        std::this_thread::sleep_until(due);
     }
 }
 static void out(swoopplug::SwoopCore& c, TestShell& sh, std::initializer_list<int> b) { send(c, sh, "{\"id\":\"swoopOut\",\"payload\":{\"bytes\":" + bytes(b) + "}}"); }
@@ -135,6 +138,35 @@ static std::vector<std::pair<uint64_t, std::vector<uint8_t>>> track1(const std::
     return ev;
 }
 
+/** Which sample was heard when, on a made-up clock, so it doesn't depend on how busy this machine is. */
+static void clockMarks()
+{
+    std::puts("clock marks: a time finds its sample while the audio keeps up, late or early by a little, and across a stop");
+    constexpr int64_t ms = 1'000'000, block = 480;   // 10 ms at 48 kHz
+    const int64_t from = 5'000 * ms;
+    enkerli::takes::ClockMarks k;
+    k.reset(48000);
+    int64_t pos = 0, ns = from, got = -1;
+    CHECK(! k.position(from, got), "nothing before the first block");
+    auto run = [&](int blocks, bool uneven) { for (int i = 0; i < blocks; ++i) { k.mark(pos, ns + (uneven ? (i % 3) * 4 * ms : 0)); pos += block; ns += 10 * ms; } };
+    run(100, true);          // a second, its blocks up to 8 ms late
+    ns += 700 * ms;          // the host stops running it
+    const int64_t back = ns;
+    run(100, false);         // and another second
+    auto near = [&](int64_t at, int64_t want, const char* what) {
+        const bool ok = k.position(at, got);
+        CHECK(ok && std::llabs(got - want) <= block, "%s: sample %lld, not %lld", what, (long long) got, (long long) want);
+    };
+    CHECK(! k.position(from - ms, got), "a time before the first block has no sample");
+    near(from + 500 * ms, 24000, "half a second in");
+    near(from + 990 * ms, 47520, "just before the stop");
+    near(back - 300 * ms, 48000, "in the stop, the first sample after it");
+    near(back + 500 * ms, 72000, "half a second after the stop");
+    int64_t a = 0, b = 0;
+    CHECK(k.position(from + 500 * ms, a) && k.position(back + 500 * ms, b) && std::llabs((b - a) - 48000) <= block,
+          "a stretch over the stop holds the second of sound made in it, not the 1.7 s that passed (%lld samples)", (long long) (b - a));
+}
+
 static void groupTakes(const fs::path& lib, const std::string& lead)
 {
     const fs::path groups = lib.parent_path() / "swoop-core-test-takes";
@@ -157,6 +189,7 @@ static void groupTakes(const fs::path& lib, const std::string& lead)
     out(c, sh, {0xe2, 0, 70});
     play(c, 10);
     const int64_t t0 = enkerli::takes::steadyNanos();
+    const int64_t s0 = c.takes().total();
     play(c, 5);   // (a block or so either side of a moment is as close as the clock marks place it, as in a host)
     out(c, sh, {0xe2, 0, 80});
     out(c, sh, {0x93, 64, 100}); out(c, sh, {0xb3, 74, 90}); out(c, sh, {0xd3, 70});
@@ -167,6 +200,7 @@ static void groupTakes(const fs::path& lib, const std::string& lead)
     send(c, sh, "{\"id\":\"swoopSound\",\"payload\":{\"id\":\"menagerieMidi\",\"payload\":{\"bytes\":" + bytes({0x83, 64, 0}) + "}}}");
     play(c, 10);
     const int64_t t1 = enkerli::takes::steadyNanos();
+    const int64_t s1 = c.takes().total();
     CHECK(peak > 0.001f, "Swoop's sound played (peak %g)", peak);
 
     const fs::path take = groupTake(groups, "2026-12-28 10-00-00 Horns");
@@ -192,8 +226,11 @@ static void groupTakes(const fs::path& lib, const std::string& lead)
     for (const auto& l : a.get("lanes").items())
         if (l.text("kind") == "audio")
         {
-            const double secs = l.number("seconds", 0), want = double(t1 - t0) / 1e9;
-            CHECK(std::fabs(secs - want) < 0.05, "the stretch: %.3f s of %.3f", secs, want);
+            // all the sound made between the two moments. Not the time between them: a machine that stops running the
+            // audio for a while makes less sound than time passes, and a take can only hold what was made (clockMarks
+            // checks how times and samples match, on a clock of its own).
+            const double secs = l.number("seconds", 0), want = double(s1 - s0) / 48000.0;
+            CHECK(std::fabs(secs - want) < 0.05, "the stretch: %.3f s of the %.3f made", secs, want);
         }
 
     const auto ev = track1(readFile(take / mid));
@@ -508,6 +545,7 @@ int main()
         CHECK(true, "no race");
     }
 
+    clockMarks();
     groupTakes(lib, lead);
 
     std::printf("%d checks, %d failures\n", gChecks, gFailures);
