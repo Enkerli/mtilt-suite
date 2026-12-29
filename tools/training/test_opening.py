@@ -22,13 +22,23 @@ class Clearances(unittest.TestCase):
         self.assertTrue(cleared("lieder", "any") and cleared("mutopia", "any"))
         for private in ("oneills", "nottingham", "takes", "taught", "something new"):
             self.assertIsNone(cleared(private, "any"))
-        # PDMX is open only while "accepts" takes CC BY, and then with a credit.
-        accepts = clearances.load()["accepts"]
-        for pdmx in ("pdmx", "pdmx-own"):
+        # Alex, 2026-12-29: public-domain content only. PDMX's music is public
+        # domain or CC0; its dataset's CC BY asks for a TASL credit at the root.
+        self.assertNotIn("CC-BY-4.0", clearances.load()["accepts"])
+        for pdmx, lic in (("pdmx", "public-domain"), ("pdmx-own", "CC0-1.0")):
             c = cleared(pdmx, "any")
-            self.assertEqual(bool(c), "CC-BY-4.0" in accepts)
-            if c:
-                self.assertIn("PDMX", c["credit"])
+            self.assertEqual(c["licence"], lic)
+            self.assertEqual(c["collection"]["licence"], "CC-BY-4.0")
+            for part in ("PDMX", "Long", "zenodo.org/records/15571083", "CC BY 4.0"):
+                self.assertIn(part, clearances.credit(c))
+
+    def test_a_collection_licence_needs_its_credit(self):
+        col = {**GOOD, "licence": "public-domain", "collection": {"licence": "CC-BY-4.0", "credit": "T, by A, at S, CC BY 4.0"}}
+        c = self.read({"x": col}, [])("x", "any")
+        self.assertEqual(clearances.credit(c), "T, by A, at S, CC BY 4.0")
+        for bad in ({"licence": "CC-BY-4.0"}, {"licence": "CC-BY-SA-4.0", "credit": "x"}, "CC BY"):
+            with self.assertRaises(SystemExit):
+                self.read({"x": {**col, "collection": bad}}, [])
 
     def test_accepts_moves_cc_by_to_the_private_side(self):
         by = {**GOOD, "licence": "CC-BY-4.0", "credit": "Someone, CC BY 4.0"}
