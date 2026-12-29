@@ -445,6 +445,55 @@ inline constexpr PresetInfo kPresets[] = {
 };
 } // namespace study
 
+namespace windcore {
+enum P { mouth, mouthDepth, bite, response, weight, air, reed, chamber, baffle, cone, holes, bell, body, bodySize, fingers, tongue, chiff, chiffColor, bloom, scoop, keyNoise, wobble, shimmer, drift, vibrato, vibRate, slur, keysAttack, keysSustain, breathTo, breathAmount, kCount };
+inline constexpr ParamInfo kParams[] = {
+    { "mouth", "Mouth shape", 0.0, 1.0, 0.5, Curve::Lin, "player", "oo", "ee", true, nullptr },
+    { "mouthDepth", "Mouth strength", 0.0, 1.0, 0.30000001192092896, Curve::Lin, "player", "open throat", "strong vowel", true, nullptr },
+    { "bite", "Embouchure", 0.0, 1.0, 0.4000000059604645, Curve::Lin, "player", "tight", "loose", true, nullptr },
+    { "response", "Response", 0.0, 1.0, 0.5714285969734192, Curve::Lin, "player", "even", "growing", true, nullptr },
+    { "weight", "Air weight", 0.0, 1.0, 0.25, Curve::Lin, "player", "quick", "heavy", true, nullptr },
+    { "air", "Air", 0.0, 1.0, 0.20000000298023224, Curve::Lin, "player", "clean", "breathy", true, nullptr },
+    { "reed", "Reed", 0.0, 1.0, 0.47319746017456055, Curve::Lin, "mouthpiece", "soft", "hard", true, nullptr },
+    { "chamber", "Chamber", 0.0, 1.0, 0.625, Curve::Lin, "mouthpiece", "large", "small", true, nullptr },
+    { "baffle", "Baffle", 0.0, 1.0, 0.5859277248382568, Curve::Lin, "mouthpiece", "low", "high", true, nullptr },
+    { "cone", "Cone", 0.0, 1.0, 0.5, Curve::Lin, "horn", "slender", "stubby", true, nullptr },
+    { "holes", "Tone holes", 0.0, 1.0, 0.4314554035663605, Curve::Lin, "horn", "covered", "open", true, nullptr },
+    { "bell", "Bell", 0.0, 1.0, 0.5714285969734192, Curve::Lin, "horn", "dark", "bright", true, nullptr },
+    { "body", "Body", 0.0, 1.0, 0.5, Curve::Lin, "horn", "plain", "full", true, nullptr },
+    { "bodySize", "Body size", 0.0, 1.0, 0.46799135208129883, Curve::Lin, "horn", "large", "small", true, nullptr },
+    { "fingers", "Fingers", 0.0, 1.0, 0.5228787660598755, Curve::Lin, "hands", "snappy", "lazy", true, nullptr },
+    { "tongue", "Tongue", 0.0, 1.0, 0.3979400098323822, Curve::Lin, "hands", "hard", "soft", true, nullptr },
+    { "chiff", "Chiff", 0.0, 1.0, 0.10000000149011612, Curve::Lin, "hands", "clean", "breathy", true, nullptr },
+    { "chiffColor", "Chiff colour", 0.0, 1.0, 0.0, Curve::Lin, "hands", "reed", "air", true, nullptr },
+    { "bloom", "Bloom", 0.0, 1.0, 0.44999998807907104, Curve::Lin, "hands", "instant", "slow", true, nullptr },
+    { "scoop", "Scoop", 0.0, 1.0, 0.3888888955116272, Curve::Lin, "hands", "from below", "from above", true, nullptr },
+    { "keyNoise", "Key noise", 0.0, 1.0, 0.20000000298023224, Curve::Lin, "hands", "silent", "noisy", true, nullptr },
+    { "wobble", "Wobble", 0.0, 1.0, 0.1666666716337204, Curve::Lin, "life", "steady", "restless", true, nullptr },
+    { "shimmer", "Shimmer", 0.0, 1.0, 0.1599999964237213, Curve::Lin, "life", "fixed", "shifting", true, nullptr },
+    { "drift", "Pitch drift", 0.0, 1.0, 0.20000000298023224, Curve::Lin, "life", "locked", "loose", true, nullptr },
+    { "vibrato", "Vibrato", 0.0, 1.0, 0.0, Curve::Lin, "life", "none", "wide", true, nullptr },
+    { "vibRate", "Vibrato rate", 0.0, 1.0, 0.42500001192092896, Curve::Lin, "life", "slow", "fast", true, nullptr },
+    { "slur", "Slur", 0.0, 1.0, 0.3571428656578064, Curve::Lin, "life", "seamless", "articulated", true, nullptr },
+    { "keysAttack", "Breath attack from the keys", 1.0, 500.0, 35.0, Curve::Exp, "breath", "quick", "slow", true, nullptr },
+    { "keysSustain", "Breath held from the keys", 0.2, 1.0, 0.8, Curve::Lin, "breath", "fades back", "holds", true, nullptr },
+    { "breathTo", "Breath also moves", 0.0, 5.0, 0.0, Curve::Int, "breath", nullptr, nullptr, false, "nothing|the mouth shape|the mouth strength|the bell|the air|the embouchure" },
+    { "breathAmount", "How far breath moves it", 0.0, 1.0, 0.6, Curve::Lin, "breath", "a little", "all the way", true, nullptr },
+};
+inline constexpr double kPreset0[] = { 0.5, 0.30000001192092896, 0.4000000059604645, 0.5714285969734192, 0.25, 0.20000000298023224, 0.47319746017456055, 0.625, 0.5859277248382568, 0.5, 0.4314554035663605, 0.5714285969734192, 0.5, 0.46799135208129883, 0.5228787660598755, 0.3979400098323822, 0.10000000149011612, 0.0, 0.44999998807907104, 0.3888888955116272, 0.20000000298023224, 0.1666666716337204, 0.1599999964237213, 0.20000000298023224, 0.0, 0.42500001192092896, 0.3571428656578064, 35.0, 0.8, 0.0, 0.6 };
+inline constexpr double kPreset1[] = { 0.5748, 0.8595, 0.2869, 0.5714285969734192, 0.25, 0.2576, 0.7714, 0.4481, 0.2888, 0.5667, 0.7062, 0.7366, 0.7906, 0.7054, 0.8354, 0.8436, 0.10000000149011612, 0.0, 0.44999998807907104, 0.3888888955116272, 0.20000000298023224, 0.1103, 0.244, 0.4203, 0.1679, 0.0, 0.0438, 35.0, 0.8, 0.0, 0.6 };
+inline constexpr double kPreset2[] = { 0.1809, 0.9629, 0.8821, 0.5714285969734192, 0.25, 0.1273, 0.39, 0.1857, 0.2997, 0.8524, 0.0904, 0.5305, 0.4123, 0.7054, 0.8354, 0.8436, 0.1057, 0.0, 0.44999998807907104, 0.3888888955116272, 0.2105, 0.235, 0.1806, 0.1553, 0.1285, 0.0, 0.0438, 35.0, 0.8, 0.0, 0.6 };
+inline constexpr double kPreset3[] = { 0.05, 0.9, 0.4000000059604645, 0.5714285969734192, 0.25, 0.1, 0.47319746017456055, 0.625, 0.5859277248382568, 0.5, 0.4314554035663605, 0.5714285969734192, 0.5, 0.46799135208129883, 0.5228787660598755, 0.3979400098323822, 0.10000000149011612, 0.0, 0.44999998807907104, 0.3888888955116272, 0.20000000298023224, 0.1666666716337204, 0.1599999964237213, 0.20000000298023224, 0.0, 0.42500001192092896, 0.3571428656578064, 35.0, 0.8, 1.0, 0.9 };
+inline constexpr double kPreset4[] = { 0.5, 0.30000001192092896, 0.4000000059604645, 1.0, 0.25, 0.1, 0.47319746017456055, 0.625, 0.5859277248382568, 0.5, 0.4314554035663605, 0.5714285969734192, 0.5, 0.46799135208129883, 0.5228787660598755, 0.3979400098323822, 0.10000000149011612, 0.0, 0.9, 0.3888888955116272, 0.20000000298023224, 0.1666666716337204, 0.1599999964237213, 0.20000000298023224, 0.0, 0.42500001192092896, 0.3571428656578064, 35.0, 0.8, 3.0, 0.6 };
+inline constexpr PresetInfo kPresets[] = {
+    { "Reed", kPreset0, 4.69, { 4, 2, 0.0, false, 1.0, 1.0, 1.0, 0.0, 1.0 } },
+    { "Attack", kPreset1, 3.94, { 4, 2, 0.0, false, 1.0, 1.0, 1.0, 0.0, 1.0 } },
+    { "Chiffy", kPreset2, 3.08, { 4, 2, 0.0, false, 1.0, 1.0, 1.0, 0.0, 1.0 } },
+    { "Talking Horn", kPreset3, 2.86, { 4, 2, 0.0, false, 1.0, 1.0, 1.0, 0.0, 1.0 } },
+    { "Sine to Brass", kPreset4, 6.18, { 4, 2, 0.0, false, 1.0, 1.0, 1.0, 0.0, 1.0 } },
+};
+} // namespace windcore
+
 /** In the page's order. */
 inline constexpr EngineInfo kEngines[] = {
     { "subtractive", "Subtractive", "subtractive", "Bright oscillators carved by a resonant filter with its own sweep.", "Start bright and take away: the filter decides what the ear calls the sound's colour, and its sweep decides how the note moves.", subtractive::kParams, subtractive::kCount, subtractive::kPresets, 3, false, false, { 12, 0, 0.0, false, 1.0, 1.0, 1.0, 0.8, 0.7 } },
@@ -463,7 +512,8 @@ inline constexpr EngineInfo kEngines[] = {
     { "granular", "Granular", "granular", "Tiny overlapping grains from anywhere in a recording: freeze a moment, smear it, or scatter it into a cloud.", "Grains separate a sound's time from its pitch. Hold the place still and a moment of a recording becomes a held note; scatter it and it becomes a texture.", granular::kParams, granular::kCount, granular::kPresets, 2, true, false, { 6, 0, 0.0, false, 1.0, 1.0, 1.0, 0.8, 0.7 } },
     { "clair", "Clair", "frequency modulation", "The suite's electric piano: a body pair, a tine pair and a struck partial, with a small room.", "An electric piano is two things at once: a warm body and a bright tine that fades faster. Balance them and you choose between a Rhodes-like bark and a glassy bell.", clair::kParams, clair::kCount, clair::kPresets, 6, false, false, { 10, 0, 0.0, false, 1.0, 1.0, 1.0, 0.8, 0.7 } },
     { "study", "Fieldwork study", "additive (learned)", "A sound Fieldwork learned from a recording: its harmonics, noise, envelope and articulations, with six controls.", "A study is a recording turned into a description you can play and change. It is the bridge between what was heard and every other engine here.", study::kParams, study::kCount, study::kPresets, 1, false, true, { 8, 0, 0.0, false, 1.0, 1.0, 1.0, 0.8, 0.7 } },
+    { "windcore", "WindCore", "physical model", "Vane's wind instrument: a reed on a conical bore, with a mouthpiece, tone holes, a mouth that shapes vowels and a body, played with breath.", "A blown instrument has no envelope of its own: the player's breath is its loudness and its colour, and a slur is a key moving while the air keeps flowing. A breath controller plays it best; from the keys, velocity sets the breath.", windcore::kParams, windcore::kCount, windcore::kPresets, 5, false, false, { 4, 2, 0.0, false, 1.0, 1.0, 1.0, 0.0, 1.0 } },
 };
-inline constexpr int kEngineCount = 16;
+inline constexpr int kEngineCount = 17;
 
 } // namespace menagerie

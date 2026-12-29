@@ -57,6 +57,8 @@ export const PLAY_BY_ENGINE = Object.freeze({
   granular: { voices: 6 },
   clair: { voices: 10 },
   study: { voices: 8 },
+  // blown: breath is the reed's own loudness and colour (kBreath), so the player leaves loudness alone; one horn slurs
+  windcore: { voices: 4, mode: "legato", breathLevel: 0, breathTone: 1 },
 });
 
 /** Per preset, where it plays differently from its engine's defaults. Keyed "engine/Preset name". */

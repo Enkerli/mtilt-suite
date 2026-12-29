@@ -13,9 +13,10 @@ import karplus from "./karplus.js";
 import modal from "./modal.js";
 import waveguide from "./waveguide.js";
 import { pcm, granular } from "./samples.js";
-import { clair, study } from "./borrowed.js";
+import { clair, study, windcore } from "./borrowed.js";
 
-export const ENGINES = [subtractive, fm, additive, wavetable, wavesequence, vector, phasedist, wavefold, formant, karplus, modal, waveguide, pcm, granular, clair, study];
+// WindCore comes last: Vane and the Cardenza keep engines by their place in this list, so a new one is added at the end.
+export const ENGINES = [subtractive, fm, additive, wavetable, wavesequence, vector, phasedist, wavefold, formant, karplus, modal, waveguide, pcm, granular, clair, study, windcore];
 export const engineById = Object.fromEntries(ENGINES.map((e) => [e.id, e]));
 export function getEngine(id) {
   const e = engineById[id];

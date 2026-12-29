@@ -31,6 +31,8 @@ export const KIND_BY_PRESET = {
   "waveguide/Clarinet": "Wind", "waveguide/Flute": "Wind",
   "clair/Clearwater": "Keys", "clair/Velvet Current": "Keys", "clair/Ice Lantern": "Keys", "clair/Pocket Wire": "Keys",
   "clair/Air Choir": "Keys", "clair/Orbit Glass": "Keys",
+  "windcore/Reed": "Wind", "windcore/Attack": "Wind", "windcore/Chiffy": "Wind", "windcore/Talking Horn": "Voice",
+  "windcore/Sine to Brass": "Brass",
 };
 
 /** The settings that change each engine's sound most: the stage shows these, Settings shows all. */
@@ -51,6 +53,7 @@ export const MAIN_CONTROLS = {
   granular: ["position", "size", "density", "pitchJitter"],
   clair: ["bell", "strike", "decay", "shimmer"],
   study: ["brightness", "breath", "attack", "release"],
+  windcore: ["bite", "air", "bell", "vibrato"],
 };
 
 /** An engine's main controls as its settings (id, label, two ends, range), skipping any the engine lacks. */
@@ -61,8 +64,9 @@ export function mainControls(engineId) {
 
 export const soundId = (engine, preset) => `builtin:${engine}/${preset}`;
 
-/** A sound plays with breath when breath shapes its loudness strongly (play.js's breathLevel). */
-export const playsWithBreath = (play) => (play?.breathLevel ?? 0) >= 0.75;
+/** A sound plays with breath when breath shapes its loudness strongly (play.js's breathLevel), or when its engine is
+ *  blown (WindCore: breath is the reed's own loudness, so the player's breathLevel stays at 0). */
+export const playsWithBreath = (play, engine = null) => Boolean(engine?.blown) || (play?.breathLevel ?? 0) >= 0.75;
 
 /**
  * Every built-in preset that sounds from settings alone, as the Sounds browser lists it:
@@ -76,7 +80,7 @@ export function builtinSounds() {
       const name = `${e.name}: ${preset}`;
       const play = playFor({ engine: e.id, name });
       const kind = KIND_BY_PRESET[`${e.id}/${preset}`] ?? "Texture";
-      out.push({ id: soundId(e.id, preset), name, engine: e.id, engineName: e.name, preset, kind, function: functionOf({ kind }), play, breath: playsWithBreath(play), made: "built in", route: "open" });
+      out.push({ id: soundId(e.id, preset), name, engine: e.id, engineName: e.name, preset, kind, function: functionOf({ kind }), play, breath: playsWithBreath(play, e), made: "built in", route: "open" });
     }
   }
   return out;

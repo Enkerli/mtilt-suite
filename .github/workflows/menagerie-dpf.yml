@@ -7,12 +7,12 @@
 name: menagerie-dpf
 on:
   push:
-    paths: [ "plugins/menagerie-dpf/**", "packages/menagerie/**", "apps/menagerie/**", "packages/clair/**", "packages/fieldwork/**", "packages/pitch/**", "packages/ui/icons/menagerie.svg", "plugins/consort-dpf/dpf", "plugins/enkerli-dpf", "plugins/consort-dpf/core/**", "packages/library/native/**",
+    paths: [ "plugins/menagerie-dpf/**", "packages/menagerie/**", "apps/menagerie/**", "packages/clair/**", "packages/windcore/**", "packages/fieldwork/**", "packages/pitch/**", "packages/ui/icons/menagerie.svg", "plugins/consort-dpf/dpf", "plugins/enkerli-dpf", "plugins/consort-dpf/core/**", "packages/library/native/**",
              "plugins/consort-dpf/plugins/Consort/ConsortPage*.hpp", "plugins/consort-dpf/Makefile",
              "plugins/consort-dpf/apple/clap-wrapper-no-feedback.cmake", "plugins/gloriarp-dpf/apple/clap-wrapper-note-effect.cmake",
              ".github/workflows/menagerie-dpf.yml" ]
   pull_request:
-    paths: [ "plugins/menagerie-dpf/**", "packages/menagerie/**", "apps/menagerie/**", "packages/clair/**", "packages/fieldwork/**", "packages/pitch/**", "packages/ui/icons/menagerie.svg", "plugins/consort-dpf/dpf", "plugins/enkerli-dpf", "plugins/consort-dpf/core/**", "packages/library/native/**",
+    paths: [ "plugins/menagerie-dpf/**", "packages/menagerie/**", "apps/menagerie/**", "packages/clair/**", "packages/windcore/**", "packages/fieldwork/**", "packages/pitch/**", "packages/ui/icons/menagerie.svg", "plugins/consort-dpf/dpf", "plugins/enkerli-dpf", "plugins/consort-dpf/core/**", "packages/library/native/**",
              "plugins/consort-dpf/plugins/Consort/ConsortPage*.hpp", "plugins/consort-dpf/Makefile",
              ".github/workflows/menagerie-dpf.yml" ]
   workflow_dispatch:

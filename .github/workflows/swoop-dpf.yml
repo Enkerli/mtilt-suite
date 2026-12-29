@@ -8,12 +8,12 @@
 name: swoop-dpf
 on:
   push:
-    paths: [ "plugins/swoop-dpf/**", "packages/swoop/**", "apps/swoop/**", "packages/theory/**", "plugins/menagerie-dpf/core/**", "plugins/menagerie-dpf/page/shell.mjs", "packages/menagerie/**", "apps/menagerie/worklet.js", "packages/clair/**", "packages/fieldwork/**", "packages/ui/**", "plugins/consort-dpf/dpf", "plugins/enkerli-dpf", "plugins/consort-dpf/core/**", "packages/library/native/**",
+    paths: [ "plugins/swoop-dpf/**", "packages/swoop/**", "apps/swoop/**", "packages/theory/**", "plugins/menagerie-dpf/core/**", "plugins/menagerie-dpf/page/shell.mjs", "packages/menagerie/**", "apps/menagerie/worklet.js", "packages/clair/**", "packages/windcore/**", "packages/fieldwork/**", "packages/ui/**", "plugins/consort-dpf/dpf", "plugins/enkerli-dpf", "plugins/consort-dpf/core/**", "packages/library/native/**",
              "plugins/consort-dpf/plugins/Consort/ConsortPage*.hpp", "plugins/consort-dpf/Makefile",
              "plugins/consort-dpf/apple/clap-wrapper-no-feedback.cmake", "plugins/gloriarp-dpf/apple/clap-wrapper-note-effect.cmake",
              ".github/workflows/swoop-dpf.yml" ]
   pull_request:
-    paths: [ "plugins/swoop-dpf/**", "packages/swoop/**", "apps/swoop/**", "packages/theory/**", "plugins/menagerie-dpf/core/**", "plugins/menagerie-dpf/page/shell.mjs", "packages/menagerie/**", "apps/menagerie/worklet.js", "packages/clair/**", "packages/fieldwork/**", "packages/ui/**", "plugins/consort-dpf/dpf", "plugins/enkerli-dpf", "plugins/consort-dpf/core/**", "packages/library/native/**",
+    paths: [ "plugins/swoop-dpf/**", "packages/swoop/**", "apps/swoop/**", "packages/theory/**", "plugins/menagerie-dpf/core/**", "plugins/menagerie-dpf/page/shell.mjs", "packages/menagerie/**", "apps/menagerie/worklet.js", "packages/clair/**", "packages/windcore/**", "packages/fieldwork/**", "packages/ui/**", "plugins/consort-dpf/dpf", "plugins/enkerli-dpf", "plugins/consort-dpf/core/**", "packages/library/native/**",
              "plugins/consort-dpf/plugins/Consort/ConsortPage*.hpp", "plugins/consort-dpf/Makefile",
              ".github/workflows/swoop-dpf.yml" ]
   workflow_dispatch:

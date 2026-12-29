@@ -11,6 +11,7 @@ import { Player, renderPlayed, CONTROL } from "./player.js";
 import { normalizePlay, normalizeRig, playFor, playForTable, MODES, BREATH_FROM } from "./play.js";
 import { MorphPlayer } from "./morph.js";
 import { TUNINGS, builtinTuning, parseScala, scalaTuning, scaleTable } from "./tunings.js";
+import { measure } from "../../windcore/tools/render.mjs";
 
 const RATE = 44100;
 const rms = (x, a = 0, b = x.length) => { let s = 0; for (let i = a; i < b; i++) s += x[i] * x[i]; return Math.sqrt(s / Math.max(1, b - a)); };
@@ -193,7 +194,8 @@ describe.skipIf(!cxx)("MenageriePlayer.hpp", () => {
     return diff / peak;
   };
   const tuning = Array.from({ length: 128 }, (_, k) => k + 0.3 * Math.sin(k)); tuning[50] = NaN;
-  for (const e of ENGINES.filter((x) => !x.needsStudy && x.id !== "clair")) {
+  // Clair and WindCore come from their own headers (WindCore in single precision, its JS in double): checked below
+  for (const e of ENGINES.filter((x) => !x.needsStudy && x.id !== "clair" && x.id !== "windcore")) {
     const params = fill(e, Object.values(e.presets ?? {})[0] ?? {});
     it(`${e.name}: an MPE take with breath plays as the page plays it`, () => {
       const o = { seconds: 1.6, play: { voices: 6, glide: 0.05, glideAlways: true }, rig: {}, tuning };
@@ -205,3 +207,53 @@ describe.skipIf(!cxx)("MenageriePlayer.hpp", () => {
     });
   }
 });
+
+/** A wind player's line: breath swells from nothing, a slur up a fourth inside one breath, a crescendo, and a stop. */
+const WIND_TAKE = [
+  ...Array.from({ length: 16 }, (_, i) => ({ t: i * 0.02, midi: [0xb0, 2, Math.round((i / 15) * 90)] })),
+  { t: 0.01, midi: [0x90, 57, 90] }, { t: 0.6, midi: [0x90, 62, 90] }, { t: 0.7, midi: [0x80, 57, 0] },
+  { t: 1.0, midi: [0xb0, 2, 120] }, { t: 1.4, midi: [0x80, 62, 0] },
+];
+
+describe.skipIf(!cxx)("MenageriePlayer.hpp with WindCore", () => {
+  const bin = join(mkdtempSync(join(tmpdir(), "menagerie-wind-")), "play");
+  execFileSync(cxx, ["-std=c++17", "-O2", "-ffp-contract=off", join(here, "../cpp/test/play.cpp"), "-o", bin]);
+  const e = getEngine("windcore");
+  const both = (params, events, play, seconds) => {
+    const pl = normalizePlay({ ...playForTable("windcore", ""), ...play }), rg = normalizeRig({ mpe: false });
+    const args = [e.id, e.params.map((p) => params[p.id]).join(","), events.map((x) => [x.t, ...x.midi].join(":")).join(";"), String(RATE), String(seconds), "0.5",
+      [pl.voices, MODE[pl.mode], pl.glide, pl.glideAlways ? 1 : 0, pl.pressTone, pl.timbreTone, pl.modWheel, pl.breathLevel, pl.breathTone].join(","),
+      [rg.mpe ? 1 : 0, rg.bend, rg.memberBend, BREATH[rg.breath]].join(","), ""];
+    const raw = execFileSync(bin, args, { maxBuffer: 1 << 27 });
+    return [renderPlayed(e, params, events, { sampleRate: RATE, seconds, play: pl, rig: rg }), new Float32Array(raw.buffer, raw.byteOffset, raw.byteLength / 4)];
+  };
+  const alike = (js, c, stretches) => {
+    expect(c.length).toBe(js.length);
+    for (const [from, to, note] of stretches) {
+      const a = measure(js, RATE, from, to, note), b = measure(c, RATE, from, to, note);
+      expect(b.level).toBeGreaterThan(-45);                      // it plays the note
+      expect(Math.abs(a.level - b.level)).toBeLessThan(0.3);     // dB
+      expect(Math.abs(a.pitch - b.pitch)).toBeLessThan(0.03);    // 3 cents
+      expect(Math.abs(b.pitch - note)).toBeLessThan(0.5);        // and it is the note played (drift and vibrato aside)
+    }
+  };
+  for (const name of Object.keys(e.presets)) {
+    it(`${name}: a breath controller's line plays as the page plays it`, () => {
+      const [js, c] = both(fill(e, e.presets[name]), WIND_TAKE, {}, 1.6);
+      alike(js, c, [[0.35, 0.58, 57], [0.75, 0.98, 62], [1.1, 1.38, 62]]);
+    });
+  }
+  it("plays from the keys alone, a synthetic breath from velocity", () => {
+    const [js, c] = both(fill(e, {}), LEGATO_TAKE, {}, 1.4);
+    alike(js, c, [[0.3, 0.48, 60], [0.53, 0.64, 64]]);
+  });
+  it("stops when the breath does, though the key is held", () => {
+    const take = [{ t: 0, midi: [0xb0, 2, 100] }, { t: 0.01, midi: [0x90, 60, 90] }, { t: 0.5, midi: [0xb0, 2, 0] }, { t: 1.4, midi: [0x80, 60, 0] }];
+    const [js, c] = both(fill(e, {}), take, {}, 1.5);
+    for (const x of [js, c]) {
+      expect(measure(x, RATE, 0.2, 0.45, 60).level).toBeGreaterThan(-40);
+      expect(measure(x, RATE, 1.0, 1.35, 60).level).toBeLessThan(-70);
+    }
+  });
+});
+

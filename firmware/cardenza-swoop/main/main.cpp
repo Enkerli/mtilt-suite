@@ -58,6 +58,7 @@
 #include "usb/usb.h"
 
 #define MENAGERIE_NO_STUDY 1
+#define MENAGERIE_NO_WINDCORE 1   // Vane's WindCore at this precision costs about eight times a block here (cardenza-vane has the board's own copy)
 #include "MenagerieBorrowed.hpp"
 #include "Swoop.hpp"
 #include "font5x7.h"

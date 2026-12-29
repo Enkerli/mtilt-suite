@@ -241,6 +241,7 @@ inline const char* const kMacroTable[][kMacros + 1] = {
     { "granular", "position", "size", "density", "pitchJitter" },
     { "clair", "bell", "strike", "decay", "shimmer" },
     { "study", "brightness", "breath", "attack", "release" },
+    { "windcore", "bite", "air", "bell", "vibrato" },
 };
 
 /** The setting Macro k (0–3) moves on an engine: its index in the engine's settings, or -1. As sounds.js mainControls

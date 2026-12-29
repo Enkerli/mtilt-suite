@@ -44,7 +44,7 @@ describe.skipIf(!cxx)("Menagerie.hpp", () => {
     expect(peak).toBeGreaterThan(1e-3);
     return diff / peak;
   };
-  for (const e of ENGINES.filter((x) => !x.needsStudy && x.id !== "clair")) {
+  for (const e of ENGINES.filter((x) => !x.needsStudy && x.id !== "clair" && x.id !== "windcore")) {   // borrowed: below and player.test.js
     for (const [name, values] of [["defaults", {}], ...Object.entries(e.presets)]) {
       it(`${e.name}: ${name} plays as the page plays it`, () => {
         const params = fill(e, values);
@@ -61,11 +61,11 @@ describe.skipIf(!cxx)("Menagerie.hpp", () => {
 });
 
 describe.skipIf(!cxx)("MenagerieBorrowed.hpp", () => {
-  it("plays Clair and a Fieldwork study from their own headers", () => {
+  it("plays Clair, a Fieldwork study and WindCore from their own headers", () => {
     const dir = mkdtempSync(join(tmpdir(), "menagerie-borrowed-")), bin = join(dir, "borrowed");
     execFileSync(cxx, ["-std=c++17", "-O2", "-I", join(here, "../../../plugins/consort-dpf/core"), join(here, "test/borrowed.cpp"), "-o", bin]);
     const out = execFileSync(bin, [join(here, "../../fieldwork/examples/clair-air-choir.study.json")], { encoding: "utf8" });
-    for (const id of ["clair", "study"]) expect(Number(out.match(new RegExp(`${id} rms ([0-9.]+)`))?.[1])).toBeGreaterThan(0.005);
+    for (const id of ["clair", "study", "windcore"]) expect(Number(out.match(new RegExp(`${id} rms ([0-9.]+)`))?.[1])).toBeGreaterThan(0.005);
   }, 120_000);   // a C++ compile at -O2: past vitest's 5 s on a busy runner
 });
 

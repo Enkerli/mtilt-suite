@@ -8,12 +8,12 @@
 name: lab-dpf
 on:
   push:
-    paths: [ "plugins/lab-dpf/**", "apps/lab/**", "plugins/menagerie-dpf/core/**", "plugins/menagerie-dpf/page/shell.mjs", "plugins/menagerie-dpf/apple/clap-wrapper-mpe.cmake", "packages/menagerie/**", "apps/menagerie/worklet.js", "packages/clair/**", "packages/fieldwork/**", "packages/ui/**", "plugins/consort-dpf/dpf", "plugins/enkerli-dpf", "plugins/consort-dpf/core/**", "packages/library/native/**",
+    paths: [ "plugins/lab-dpf/**", "apps/lab/**", "plugins/menagerie-dpf/core/**", "plugins/menagerie-dpf/page/shell.mjs", "plugins/menagerie-dpf/apple/clap-wrapper-mpe.cmake", "packages/menagerie/**", "apps/menagerie/worklet.js", "packages/clair/**", "packages/windcore/**", "packages/fieldwork/**", "packages/ui/**", "plugins/consort-dpf/dpf", "plugins/enkerli-dpf", "plugins/consort-dpf/core/**", "packages/library/native/**",
              "plugins/consort-dpf/plugins/Consort/ConsortPage*.hpp", "plugins/consort-dpf/Makefile",
              "plugins/consort-dpf/apple/clap-wrapper-no-feedback.cmake", "plugins/gloriarp-dpf/apple/clap-wrapper-note-effect.cmake",
              ".github/workflows/lab-dpf.yml" ]
   pull_request:
-    paths: [ "plugins/lab-dpf/**", "apps/lab/**", "plugins/menagerie-dpf/core/**", "plugins/menagerie-dpf/page/shell.mjs", "plugins/menagerie-dpf/apple/clap-wrapper-mpe.cmake", "packages/menagerie/**", "apps/menagerie/worklet.js", "packages/clair/**", "packages/fieldwork/**", "packages/ui/**", "plugins/consort-dpf/dpf", "plugins/enkerli-dpf", "plugins/consort-dpf/core/**", "packages/library/native/**",
+    paths: [ "plugins/lab-dpf/**", "apps/lab/**", "plugins/menagerie-dpf/core/**", "plugins/menagerie-dpf/page/shell.mjs", "plugins/menagerie-dpf/apple/clap-wrapper-mpe.cmake", "packages/menagerie/**", "apps/menagerie/worklet.js", "packages/clair/**", "packages/windcore/**", "packages/fieldwork/**", "packages/ui/**", "plugins/consort-dpf/dpf", "plugins/enkerli-dpf", "plugins/consort-dpf/core/**", "packages/library/native/**",
              "plugins/consort-dpf/plugins/Consort/ConsortPage*.hpp", "plugins/consort-dpf/Makefile",
              ".github/workflows/lab-dpf.yml" ]
   workflow_dispatch:

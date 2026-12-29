@@ -53,6 +53,7 @@
 #include "usb/usb.h"
 
 #define MENAGERIE_NO_STUDY 1
+#define MENAGERIE_NO_WINDCORE 1   // Vane's WindCore at this precision costs about eight times a block here (cardenza-vane has the board's own copy)
 #include "MenagerieBorrowed.hpp"
 #include "font5x7.h"
 #include "UsbAudio.hpp"
@@ -724,7 +725,7 @@ extern "C" void app_main()
     // The engines, and what they build once (the wavetables, the made-here sample), here, before any sound.
     mg::useBorrowed();
     for (int e = 0; e < mg::kEngineCount; ++e)
-        if (!mg::kEngines[e].needsStudy) g_engines[g_engineCount++] = e;
+        if (!mg::kEngines[e].needsStudy && std::strcmp(mg::kEngines[e].id, "windcore") != 0) g_engines[g_engineCount++] = e;   // left out above
     const int64_t prepStart = esp_timer_get_time();
     mg::prepare();
     ESP_LOGI(kTag, "tables built in %d ms", static_cast<int>((esp_timer_get_time() - prepStart) / 1000));

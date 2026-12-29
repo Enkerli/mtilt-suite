@@ -2,6 +2,8 @@
 // Plays a performance through MenageriePlayer.hpp exactly as player.js renderPlayed does, raw float32 to stdout.
 //   play <engine> <v1,v2,…|-> <t:b0:b1:b2;…> <rate> <seconds> <gain> <play: voices,mode,glide,always,press,timbre,wheel,bLevel,bTone>
 //        <rig: mpe,bend,memberBend,breath> [tuning: 128 pitches, comma-separated, "nan" for a hole]
+#define MENAGERIE_NO_STUDY 1        // a study needs its study: player.test.js leaves it out
+#include "../MenagerieBorrowed.hpp"   // Clair and WindCore as well as Menagerie's own engines
 #include "../MenageriePlayer.hpp"
 #include <algorithm>
 #include <cstdio>
@@ -35,7 +37,7 @@ int main(int argc, char** argv) {
     Play play; play.voices = int(pl[0]); play.mode = int(pl[1]); play.glide = pl[2]; play.glideAlways = pl[3] != 0;
     play.pressTone = pl[4]; play.timbreTone = pl[5]; play.modWheel = pl[6]; play.breathLevel = pl[7]; play.breathTone = pl[8];
     Rig rig; rig.mpe = rg[0] != 0; rig.bend = rg[1]; rig.memberBend = rg[2]; rig.breath = int(rg[3]);
-    prepare();
+    prepare(); useBorrowed();
     auto p = std::make_unique<Player>();
     p->setRig(rig); p->setPlay(play);
     p->setEngine(engine, rate);
