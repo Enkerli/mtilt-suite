@@ -5,14 +5,15 @@ language model.
 
 | Model | Learns from | Goes where |
 |---|---|---|
-| **Open lines** | What `tools/scores/clearances.json` clears: public-domain and CC0 music only. Today that is PDMX's kept scores, OpenScore Lieder and the Mutopia Project's CC0 pieces | May be shared as CC0, crediting PDMX where it is shared |
+| **Open lines** | What `tools/scores/clearances.json` clears: public-domain and CC0 music only. Today that is PDMX's kept scores, OpenScore Lieder and the Mutopia Project's CC0 pieces | May be shared as CC0, crediting its sources where it is shared |
 | **Private lines** | Anything gathered: those, O'Neill's and Nottingham | Stays on your computers |
 
 The open model takes public-domain and CC0 music only: the `accepts` list at the top of `clearances.json`. Licensed
 music, CC BY included, trains only the private model. A collection of public-domain music can carry a licence of its
 own: PDMX's music is public domain or CC0, and the dataset is CC BY 4.0. That licence is the source's `collection`
 entry, with a TASL credit (title, author, source, licence). A shared open model is CC0 and gives that credit where it
-is shared (its page, README or card), not in its weights or in what it plays.
+is shared (its page, README or card), not in its weights or in what it plays. Every open source carries a credit there, Lieder and
+Mutopia included, even where its licence asks for none.
 
 Every run lists each piece it learned from, with its licence. Material that doesn't say where it comes from stops the
 training.
