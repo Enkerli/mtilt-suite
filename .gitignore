@@ -34,9 +34,13 @@ __pycache__/
 /build/pdmx/
 /build/gmd/
 /build/drums/
+/build/training/
 /build/scores-lieder/
 /build/corpus/
 /build/mutopia/
 /build/windcore-play
 /build/harmonized/
 /build/harmonized-cc0/
+
+# Written by tools/training/rank.py; names a private run, so it stays local
+tools/training/recipes/open-lines-ranked.json

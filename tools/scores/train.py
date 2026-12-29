@@ -13,13 +13,21 @@ held out (every line of theirs). evaluate.py runs all N and adds them up.
 Without it, whole scores are held out at random, so a held-out piece may be
 by a composer the model trained on.
 
-open=1 trains only on material that may go into a model shared under an open
-licence: PDMX's scores (the dataset is CC BY 4.0, so a shared model credits
-it; the music kept is public domain), its traditional tunes included, and
-OpenScore Lieder's songs (CC0, from lieder.py), and the Mutopia Project's
-CC0 pieces (from mutopia.py). The
-folk collections (O'Neill's transcriptions are GPL, the Nottingham collection
-states no licence) are left out. The model says which it is ("shareable").
+open=1 trains only on what tools/scores/clearances.json clears for the open
+model, with its evidence: today OpenScore Lieder (CC0, lieder.py), the Mutopia
+Project's CC0 pieces (mutopia.py) and PDMX's kept scores (the music is public
+domain or CC0; the dataset is CC BY 4.0, so a shared model credits it). Which
+licences the open model accepts is that file's "accepts" list: take
+"CC-BY-4.0" out and PDMX goes private, with no code change. The folk
+collections stay private (O'Neill's transcriptions are GPL, the Nottingham
+collection states no licence), and so do lines a private model taught, until
+clearances.json names their teacher. The model says which it is
+("shareable"). Without open=1 it may learn from anything, and stays private.
+
+Either way every line has to say where it comes from ("source" and "src"), or
+training stops. The list of every piece that taught the model, or was held out
+to test it, is written beside it (<model>.sources.jsonl), and the model carries
+that list's fingerprint.
 
 The model (spec.py has the events): a GRU reads the notes so far; one head
 says when the next note comes, a second which interval it moves by, given the
@@ -47,13 +55,13 @@ weights learned from them, and stays on this computer (localOnly).
 from __future__ import annotations
 
 import base64
+import hashlib
 import json
 import math
 import os
 import random
 import sys
 import time
-import uuid
 from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
@@ -63,11 +71,12 @@ import torch
 from torch import nn
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import clearances  # noqa: E402
+from install import install as install_model  # noqa: E402
 from spec import (CENTER, CORPORA, GATES, INTERVALS, IOI, MODES, N_GATE, N_IN, N_IOI, N_IV, N_IV_CTX, PARTS, TICKS,  # noqa: E402
                   cond_vec, event_vec, gate_class, ioi_class, iv_class, iv_ctx, onset_allowed, spec_json)
 
 WINDOW = 64
-OPEN_SOURCES = {"pdmx", "pdmx-own", "lieder", "mutopia"}
 LICENCES = {"pdmx": "PDMX, CC BY 4.0 (Long et al., 2024); music by composers who died by 1950, and traditional",
             "pdmx-own": "PDMX, CC BY 4.0 (Long et al., 2024); pieces their uploaders composed and dedicated CC0",
             "lieder": "OpenScore Lieder, CC0 (Gotham and Jonas, 2021)",
@@ -380,14 +389,6 @@ def b64(t: torch.Tensor) -> dict:
     return {"shape": list(a.shape), "data": base64.b64encode(a.tobytes()).decode()}
 
 
-def library_dir() -> Path:
-    if os.environ.get("ENKERLI_LIBRARY_DIR"):
-        return Path(os.environ["ENKERLI_LIBRARY_DIR"])
-    if sys.platform == "darwin":
-        return Path.home() / "Library/Application Support/MTILT/Library"
-    return Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local/share")) / "mtilt/library"
-
-
 def main() -> None:
     kv = dict(a.split("=", 1) for a in sys.argv[1:] if "=" in a)
     # One file or several, comma-separated (the scores and the folk tunes).
@@ -402,13 +403,14 @@ def main() -> None:
     random.seed(seed)
     torch.manual_seed(seed)
     open_only = kv.get("open", "0") == "1"
+    cleared = clearances.reader()
     # Two passes over the file, so a large corpus never sits in memory whole:
     # first each line's size and measures, then the chosen lines, compacted.
     import zlib
     def rows():
         i = 0
         for pth in paths:
-            with open(pth) as f:
+            with open(pth, encoding="utf-8") as f:
                 for row in f:
                     yield i, row
                     i += 1
@@ -419,13 +421,31 @@ def main() -> None:
             l = json.loads(row)
             if len(l["events"]) < 9:
                 continue
-            source = l.get("source", "pdmx" if l.get("corpus", "scores") == "scores" else "folk")
-            if open_only and source not in OPEN_SOURCES:
+            source = l.get("source")
+            if not source or not l.get("src"):
+                sys.exit(f"line {i + 1} of the material doesn't say where it comes from (source, src): nothing trains without that")
+            clear = cleared(source, l["src"])
+            if clear and source == clearances.TAUGHT and (l.get("teacherModel") != clear["model"] or l.get("route") != clear["route"]):
+                clear = None  # taught by another model, or another way, than the one cleared under that run's name
+            if open_only and not clear:
                 continue
             stats.append({"i": i, "src": l["src"], "part": l["part"], "n": len(l["events"]), "composer": l.get("composer", ""),
                           "corpus": l.get("corpus", "scores"), "source": source,
+                          "title": l.get("title", ""), "licence": LICENCES.get(source) or l.get("licence", "not recorded"),
+                          "cleared": clear["licence"] if clear else None,
+                          "credit": (clear or {}).get("credit", ""),
                           "density": density(l), "span": span(l)})
+    if not stats:
+        sys.exit("nothing here is cleared for the open model (clearances.json)" if open_only else "no line here is long enough to train on")
     holdout = kv.get("holdout", "")
+    # Lines a private model taught (route rank or example) only ever train: the
+    # test is on real music. One whose chords came from a held-out piece is
+    # left out altogether, so nothing of a held-out piece trains the model.
+    taught = lambda x: x["source"] == clearances.TAUGHT  # noqa: E731
+    def base(x):
+        parts = x["src"].split("/")
+        return "/".join(parts[3:] if len(parts) > 3 and parts[1] == "rank" else parts[2:])
+    real = [x for x in stats if not taught(x)]
     if holdout.startswith("composers:"):
         # Whole composers held out: none of their lines trains the model.
         k_, n_ = (int(v) for v in holdout.split(":", 1)[1].split("/"))
@@ -433,22 +453,27 @@ def main() -> None:
         # "SchubertF" fall in one group (and both Schumanns with them: the safer side).
         from composers import person_key
         who = lambda x: person_key(x["composer"])  # noqa: E731
-        names = sorted({who(x) for x in stats})
+        names = sorted({who(x) for x in real})
         group = {c: j % n_ for j, c in enumerate(names)}
-        held_all = [x for x in stats if group[who(x)] == k_]
+        held_all = [x for x in real if group[who(x)] == k_]
         held_who = sorted({who(x) for x in held_all})
         print(f"holding out composer group {k_} of {n_}: {len(held_who)} composers, {len(held_all)} lines"
               f" (most lines: {', '.join(c for c, _ in Counter(who(x) for x in held_all).most_common(6))})")
-        cand = [x for x in stats if group[who(x)] != k_]
+        held_src = {x["src"] for x in held_all}
+        cand = [x for x in real if group[who(x)] != k_]
         held_i = {x["i"] for x in random.Random(seed).sample(held_all, min(3000, len(held_all)))}
     else:
         # Lines from one score stay together, on one side of the split.
-        held_i = {x["i"] for x in stats if zlib.crc32(x["src"].encode()) % 20 == 0}
+        held_i = {x["i"] for x in real if zlib.crc32(x["src"].encode()) % 20 == 0}
         if len(held_i) < 2:
-            held_i = {x["i"] for x in stats[: max(2, len(stats) // 10)]}
+            held_i = {x["i"] for x in real[: max(2, len(real) // 10)]}
         held_i = set(sorted(held_i)[:3000])
-        held_src = {x["src"] for x in stats if x["i"] in held_i}
-        cand = [x for x in stats if x["src"] not in held_src]
+        held_src = {x["src"] for x in real if x["i"] in held_i}
+        cand = [x for x in real if x["src"] not in held_src]
+    taught_in = [x for x in stats if taught(x) and base(x) not in held_src]
+    if len(taught_in) < len(stats) - len(real):
+        print(f"left out {len(stats) - len(real) - len(taught_in)} taught lines over held-out pieces' chords")
+    cand += taught_in
     max_notes = int(kv.get("max_notes", 6_000_000))
     random.shuffle(cand)
     train_s, n = [], 0
@@ -461,7 +486,8 @@ def main() -> None:
         print(f"using {len(train_s)} of {len(cand)} lines (max_notes={max_notes})")
     bk = buckets_of(train_s)
     train_i = {x["i"] for x in train_s}
-    tw, vw, held = [], [], []
+    taught_i = {x["i"] for x in train_s if taught(x)}
+    tw, tw_real, vw, held = [], [], [], []
     if True:
         for i, row in rows():
             if i in train_i:
@@ -469,7 +495,10 @@ def main() -> None:
                 if len(tw) < 64:
                     selftest([l], bk)
                 A = compact(l, bk)
-                tw.extend(A[s0:s0 + WINDOW] for s0 in range(0, len(A), WINDOW) if len(A) - s0 >= 8)
+                ws = [A[s0:s0 + WINDOW] for s0 in range(0, len(A), WINDOW) if len(A) - s0 >= 8]
+                tw.extend(ws)
+                if i not in taught_i:
+                    tw_real.extend(ws)
             elif i in held_i:
                 l = json.loads(row)
                 A = compact(l, bk)
@@ -478,8 +507,10 @@ def main() -> None:
                     held.append(l)
     by_corpus = Counter(x["corpus"] for x in train_s)
     by_source = Counter(x["source"] for x in train_s)
-    shareable = set(by_source) <= OPEN_SOURCES
-    print(f"{len(train_s)} lines to train on ({', '.join(f'{k} {v}' for k, v in by_corpus.items())}), {len(held_i)} held out ({n} notes)")
+    shareable = all(x["cleared"] for x in train_s)
+    credits = sorted({x["credit"] for x in train_s if x["cleared"] and x["credit"]})
+    print(f"{len(train_s)} lines to train on ({', '.join(f'{k} {v}' for k, v in by_corpus.items())}"
+          + (f", {len(taught_i)} of them taught" if taught_i else "") + f"), {len(held_i)} held out ({n} notes)")
     device = kv.get("device") or ("mps" if torch.backends.mps.is_available() else "cuda" if torch.cuda.is_available() else "cpu")
     net = Net(hidden).to(device)
     opt = torch.optim.Adam(net.parameters(), lr=2e-3, weight_decay=1e-5)
@@ -535,7 +566,8 @@ def main() -> None:
     print("held out, guessing the next step: " + ", ".join(
         f"{n} {a:.0%} (most common alone {b:.0%})" for n, a, b in zip(("when", "interval", "length"), accs, base)))
 
-    bits = {"model": model_bits(net, vw), **interval_baselines(tw, vw), "intervals": int(sum((w[:, -2] >= 0).sum() for w in vw))}
+    # The baselines count real lines only, so runs with and without taught lines compare.
+    bits = {"model": model_bits(net, vw), **interval_baselines(tw_real, vw), "intervals": int(sum((w[:, -2] >= 0).sum() for w in vw))}
     print(f"bits per interval on held-out lines: model {bits['model']:.3f}, pattern counting (Markov) {bits['markov']:.3f},"
           f" frequencies alone {bits['frequencies']:.3f}, over {bits['intervals']} intervals")
 
@@ -572,12 +604,21 @@ def main() -> None:
     for x in train_s:
         composers[x["composer"]] = composers.get(x["composer"], 0) + 1
     now = datetime.now(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
-    name = kv.get("name") or f"Scores, {datetime.now().strftime('%b %-d %H.%M')}"
+    name = kv.get("name") or f"Scores, {datetime.now().strftime('%b %d %H.%M')}"
+    # Every line that taught the model or tested it, and where it came from.
+    trace = "".join(json.dumps({"use": use, **{k: x[k] for k in ("source", "src", "title", "composer", "licence", "cleared", "part")}, "notes": x["n"]},
+                               ensure_ascii=False) + "\n"
+                    for use, xs in (("trained", train_s), ("held out", [x for x in stats if x["i"] in held_i]))
+                    for x in sorted(xs, key=lambda x: x["i"])).encode("utf-8")
+    traced = out.with_suffix(".sources.jsonl")
     model = {
         "format": "score-line-model", "version": 1, "name": name, "trainedAt": now,
         "spec": spec_json(), "hidden": hidden, "buckets": bk,
         "shareable": shareable,
-        "sources": {k: {"lines": v, "licence": LICENCES.get(k, "unknown")} for k, v in by_source.items()},
+        "licence": ("CC-BY-4.0" if credits else "CC0-1.0") if shareable else "NOASSERTION",
+        "credit": credits if shareable else [],
+        "sources": {k: {"lines": v, "licence": next(x["licence"] for x in train_s if x["source"] == k)} for k, v in by_source.items()},
+        "provenance": {"file": traced.name, "sha256": hashlib.sha256(trace).hexdigest(), "lines": len(train_s) + len(held_i)},
         "trainedOn": {"lines": len(train_s), "notes": n, "corpora": dict(by_corpus), "composers": dict(sorted(composers.items(), key=lambda x: -x[1])[:40])},
         "heldOut": {"by": holdout or "scores", "bitsPerInterval": {k: (round(v, 4) if isinstance(v, float) else v) for k, v in bits.items()},
                     "accuracy": dict(zip(("when", "interval", "length"), [round(x, 4) for x in accs])),
@@ -587,31 +628,16 @@ def main() -> None:
         "check": check,
     }
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(json.dumps(model, separators=(",", ":")))
+    out.write_text(json.dumps(model, separators=(",", ":")), encoding="utf-8")
+    traced.write_bytes(trace)
     print(f"saved the model to {out} ({out.stat().st_size // 1024} KB);"
-          + ((" it learned only from openly licensed material (credit PDMX, CC BY 4.0, when sharing it)" if ("pdmx" in by_source or "pdmx-own" in by_source)
-                else " it learned only from openly licensed material") if shareable
-             else " it learned from " + ", ".join(k for k in by_source if k not in OPEN_SOURCES) + ", so keep it on this computer"))
+          + ((" it learned only from material cleared for an open model"
+              + (f" (credit {'; '.join(credits)} when sharing it)" if credits else "")) if shareable
+             else " it learned from " + ", ".join(k for k in by_source if not any(x["source"] == k and x["cleared"] for x in train_s))
+             + ", so keep it on your own computers"))
+    print(f"every piece it learned from is listed in {traced}")
     if install:
-        iid = str(uuid.uuid4())
-        item = {
-            "envelope": "enkerli-library-item", "envelopeVersion": 1, "id": iid,
-            "kind": "style-model", "format": "score-line-model", "formatVersion": 1,
-            "title": name, "app": "gloriarp", "savedAt": now,
-            "provenance": {"license": ("CC-BY-4.0" if ("pdmx" in by_source or "pdmx-own" in by_source) else "CC0-1.0") if shareable else "NOASSERTION",
-                           "generator": {"app": "gloriarp", "version": "tools/scores/train.py"},
-                           "notes": "Weights learned from: " + "; ".join(LICENCES.get(k, k) for k in by_source) + "."},
-            "facets": {"lines": len(train_s), "localOnly": not shareable, "shareable": shareable},
-            "tags": ["score-line-model", "gloriarp"] + ([] if shareable else ["local-only"]),
-            "payload": model,
-        }
-        d = library_dir() / "items"
-        d.mkdir(parents=True, exist_ok=True)
-        import re
-        slug = re.sub(r"-+", "-", "".join(ch if ch.isalnum() else "-" for ch in name.lower())).strip("-")[:60] or "scores"
-        f = d / f"{slug}-{iid.replace('-', '')[:8]}.json"
-        f.write_text(json.dumps(item, separators=(",", ":")))
-        print(f"put it in the suite library: {f}")
+        print(f"put it in the suite library: {install_model(model)}")
 
 
 if __name__ == "__main__":

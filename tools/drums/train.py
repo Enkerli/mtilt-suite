@@ -273,7 +273,7 @@ def main() -> None:
             lh, pv, po, _ = net(torch.from_numpy(X[None]))
         check = {"x": X.tolist(), "hit": lh[0].tolist(), "vel": pv[0].tolist(), "off": po[0].tolist()}
     now = datetime.now(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
-    name = kv.get("name") or f"Grooves, {datetime.now().strftime('%b %-d %H.%M')}"
+    name = kv.get("name") or f"Grooves, {datetime.now().strftime('%b %d %H.%M')}"
     styles = {}
     for g in train:
         styles[g["style"]] = int(styles.get(g["style"], 0) + len(g["steps"]) // STEPS)

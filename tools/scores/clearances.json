@@ -1,0 +1,88 @@
+{
+  "about": "What may teach the open model. A source or a single piece counts as cleared only when it is listed here with its licence (CC0-1.0, PDM-1.0, public-domain or CC-BY-4.0, which also needs a credit), the evidence for it, who decided and when. This file is public: name a private piece here only once it may be known.",
+  "accepts": [
+    "CC0-1.0",
+    "PDM-1.0",
+    "public-domain",
+    "CC-BY-4.0"
+  ],
+  "acceptsWhy": "Alex, 2026-12-28: \"Keep PDMX, credited\". The open model takes CC BY 4.0 material when it carries a credit, so PDMX's kept scores teach it, and a shared model credits PDMX. This replaces the 2026-12-24 rule of public domain and CC0 only (docs/LOCAL_FIRST.md, section 9). Taking CC-BY-4.0 out of this list would send PDMX back to the private side.",
+  "sources": {
+    "lieder": {
+      "licence": "CC0-1.0",
+      "evidence": "LICENSE.txt of github.com/OpenScore/Lieder; lieder.py keeps composers who died by 1950",
+      "by": "Alex",
+      "on": "2026-12-24"
+    },
+    "mutopia": {
+      "licence": "CC0-1.0",
+      "evidence": "The licence line in each piece's own LilyPond header, kept piece by piece in mutopia.csv; mutopia.py leaves out every other licence",
+      "by": "Alex",
+      "on": "2026-12-24"
+    },
+    "pdmx": {
+      "licence": "CC-BY-4.0",
+      "credit": "PDMX (Long et al., 2024), CC BY 4.0",
+      "evidence": "Zenodo record 15571083: the dataset is CC BY 4.0; each kept score is marked Public Domain or CC0 on MuseScore, and extract.py keeps it only when its composer died by 1950 (composers.py, Wikidata death dates with deaths=) or it is traditional, and its file and page licences agree",
+      "by": "Alex",
+      "on": "2026-12-28"
+    },
+    "pdmx-own": {
+      "licence": "CC-BY-4.0",
+      "credit": "PDMX (Long et al., 2024), CC BY 4.0",
+      "evidence": "Zenodo record 15571083: the dataset is CC BY 4.0; extract.py originals=1 keeps only scores marked is_original and CC0, and drops any whose composer name Wikidata lists as dying after 1950 (a cover, most likely)",
+      "by": "Alex",
+      "on": "2026-12-28"
+    }
+  },
+  "pieces": [],
+  "routes": [
+    "rank"
+  ],
+  "routesWhy": "Alex, 2026-12-28: \"Rank only\". The open model writes its own lines and a private model only scores them; the open model then learns from its best-scored lines. No note comes from the private model. \"example\" (the private model playing lines itself) stays off.",
+  "teachers": {
+    "2026-12-28-154711-private-lines-quick": {
+      "route": "rank",
+      "model": "3e2c82abf4839080630752ad490979bc360dc147787874f48b4bbd5cbcd9a150",
+      "licence": "CC0-1.0",
+      "evidence": "Teaching by ranking: the open run 2026-12-28-154424-open-lines-quick wrote every note (1,200 lines over the chords of 300 cleared pieces); this private run, which also learned from O'Neill's (GPL transcriptions) and Nottingham (no licence stated), only chose the 300 it found least surprising (3.304 bits per note, against 3.921 for all). No note comes from the private side; its taste does. Alex named it a teacher after reading the plan's grey-zone note.",
+      "by": "Alex",
+      "on": "2026-12-28"
+    },
+    "2026-12-28-165521-private-lines": {
+      "route": "rank",
+      "model": "dcc9adca8398b177f4a36bc133d54513076a3bc7766ace943a69ca4805e16441",
+      "licence": "CC0-1.0",
+      "evidence": "Teaching by ranking: the open run 2026-12-28-162332-open-lines wrote every note (11,996 lines over the chords of 3,000 cleared pieces); this private run, which also learned from O'Neill's (GPL transcriptions) and Nottingham (no licence stated), only chose the 3,000 it found least surprising, listening as to folk tunes (3.085 bits per note, against 3.789 for all). No note comes from the private side; its taste does. Alex named it a teacher on seeing these numbers.",
+      "by": "Alex",
+      "on": "2026-12-28"
+    }
+  },
+  "teachersAbout": "Private runs whose played lines may teach the open model. Empty: no teaching until Alex decides. An entry: \"<run>\": {\"route\": \"rank\" (the only one \"routes\" allows), \"model\": the sha256 kit.py teach prints, \"licence\": what the taught lines are dedicated under (CC0-1.0), \"evidence\": why that teacher's sources may pass on what they taught, \"by\", \"on\"}. The open model then lists the teacher among its sources.",
+  "notCleared": {
+    "pdmx": {
+      "why": "Only when \"accepts\" leaves out CC-BY-4.0: the music is public domain, but the dataset is CC BY 4.0.",
+      "ways": "Put CC-BY-4.0 back in \"accepts\" (the model then credits PDMX); or find the same works in a public-domain or CC0 edition (Mutopia, OpenScore); or clear single pieces whose own page shows CC0 or the Public Domain Mark."
+    },
+    "oneills": {
+      "why": "The tunes are old, but these transcriptions are GPL.",
+      "ways": "Ask the O'Neill's Project's transcribers for a CC0 dedication; or transcribe the tunes again from the printed 1903 book."
+    },
+    "nottingham": {
+      "why": "No licence is stated, and some of the tunes are recent.",
+      "ways": "Ask the collection's keepers; or find the older tunes in a public-domain book."
+    },
+    "takes": {
+      "why": "Playing is private until everyone heard in it says otherwise.",
+      "ways": "Everyone who plays in the take agrees to CC0, and the tune is their own or in the public domain. Then clear it as a single piece."
+    },
+    "pdmx-own": {
+      "why": "Only when \"accepts\" leaves out CC-BY-4.0: the music is public domain, but the dataset is CC BY 4.0.",
+      "ways": "Put CC-BY-4.0 back in \"accepts\" (the model then credits PDMX); or find the same works in a public-domain or CC0 edition (Mutopia, OpenScore); or clear single pieces whose own page shows CC0 or the Public Domain Mark."
+    },
+    "taught": {
+      "why": "Lines a private model played carry what it learned from its private sources.",
+      "ways": "Clear the sources themselves and train again (safest); or, if you decide that teacher's sources may pass on style, name the run in \"teachers\", with the evidence."
+    }
+  }
+}
