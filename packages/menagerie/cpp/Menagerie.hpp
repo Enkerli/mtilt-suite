@@ -297,7 +297,10 @@ inline void prepare() { builtinTables(); fallbackSample(); }
 
 // ── The voice contract (engine.js) ───────────────────────────────────────────
 
-enum Expr { kPress, kMod, kBend };
+/** What a voice hears besides its note. kPress, kMod: 0–1; kBend: semitones. kBreath: a breath controller's breath,
+ *  0–1, or -1 while none has spoken (MenageriePlayer.hpp sends it; Host never does). An engine that is blown (WindCore)
+ *  plays from it; the others ignore it and hear breath, as before, through kPress and the player's loudness. */
+enum Expr { kPress, kMod, kBend, kBreath };
 
 struct Voice {
     virtual ~Voice() = default;
@@ -321,7 +324,7 @@ struct BaseVoice : Voice {
     virtual void strike() {}
     void noteOn(real n, real v, bool legato) override { note = n; vel = v; on = true; if (!legato) { gain = velGain(v); env.gate(true, true); strike(); } }
     void noteOff() override { on = false; env.gate(false); }
-    void setExpr(int which, real v) override { if (which == kPress) press = v; else if (which == kMod) mod = v; else bend = v; }
+    void setExpr(int which, real v) override { if (which == kPress) press = v; else if (which == kMod) mod = v; else if (which == kBend) bend = v; }
     real pitch() const { return note + bend; }
     bool active() const override { return !env.idle(); }
     bool isOn() const override { return on; }

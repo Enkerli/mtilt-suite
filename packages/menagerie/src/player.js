@@ -9,7 +9,8 @@
  *   tuning     a table of pitches (fractional MIDI notes) by key: a Scala file, a built-in temperament, or, in
  *              the plugin, an MTS-ESP master (MenageriePlayer.hpp). Held notes follow a change of tuning.
  *   breath     CC2 (14 bits with CC34, as Flue sends it), CC11 or channel pressure: once a breath controller
- *              has spoken, it sets each note's loudness (breathLevel) and opens its sound (breathTone).
+ *              has spoken, it sets each note's loudness (breathLevel) and opens its sound (breathTone); an engine
+ *              that is blown (WindCore) hears the breath itself ("breath": 0–1, or -1 before a breath controller speaks).
  *   legato     mono or legato modes with a note stack; legato notes slur inside one breath, with glide.
  *   sustain    the pedal (CC64), per channel or for a whole zone.
  *
@@ -41,7 +42,7 @@ export class Player {
     this.engine = engine; this.sr = sr;
     this.slots = Array.from({ length: MAX_VOICES }, () => ({
       v: new engine.Voice(sr), key: -1, ch: 0, down: false, held: false, age: 0, vel: 0.8,
-      base: 60, target: 60, cur: 60, semis: 0, press: 0, mod: 0, gain: 1, g0: 1, poly: 0,
+      base: 60, target: 60, cur: 60, semis: 0, press: 0, mod: 0, gain: 1, g0: 1, poly: 0, breath: -1,
     }));
     this.params = fill(engine);
     for (const s of this.slots) s.v.setParams(this.params);
@@ -98,10 +99,11 @@ export class Player {
       press: clamp(Math.max(press * pl.pressTone, seen ? breath * pl.breathTone : 0), 0, 1),
       mod: clamp(wheel * pl.modWheel + timbre * pl.timbreTone, 0, 1),
       gain: expr * (seen ? 1 - pl.breathLevel + pl.breathLevel * breath ** 1.5 : 1),
+      breath: seen ? clamp(breath, 0, 1) : -1,
     };
   }
-  jump(s) { const a = this.aim(s); s.semis = a.semis; s.press = a.press; s.mod = a.mod; s.gain = a.gain; s.g0 = a.gain; }
-  express(s) { s.v.setExpr("bend", s.cur + s.semis - s.base); s.v.setExpr("press", s.press); s.v.setExpr("mod", s.mod); }
+  jump(s) { const a = this.aim(s); s.semis = a.semis; s.press = a.press; s.mod = a.mod; s.gain = a.gain; s.g0 = a.gain; s.breath = a.breath; }
+  express(s) { s.v.setExpr("bend", s.cur + s.semis - s.base); s.v.setExpr("press", s.press); s.v.setExpr("mod", s.mod); s.v.setExpr("breath", s.breath); }
 
   noteOn(key, vel = 0.8, ch = 0) {
     const pitch = this.pitchOf(key);
@@ -220,6 +222,7 @@ export class Player {
         const a = this.aim(s);
         s.semis += (a.semis - s.semis) * k; s.press += (a.press - s.press) * k; s.mod += (a.mod - s.mod) * k;
         s.gain += (a.gain - s.gain) * k;
+        s.breath = a.breath < 0 || s.breath < 0 ? a.breath : s.breath + (a.breath - s.breath) * k;
       }
       s.cur += (s.target - s.cur) * gk;
       this.express(s);

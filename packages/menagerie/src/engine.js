@@ -10,7 +10,8 @@
  *     Voice }                                  // one sounding note
  *
  * A voice knows `setParams(p)`, `noteOn(note, velocity, legato)`, `noteOff()`,
- * `setExpr(name, value)` (press and mod from 0 to 1, bend in semitones) and
+ * `setExpr(name, value)` (press and mod from 0 to 1, bend in semitones; "breath", 0 to 1 or -1 while no breath
+ * controller has spoken, from the expressive player only: an engine that is blown plays from it) and
  * `render(out, from, to)`, which adds its sound into `out`. That is the whole
  * contract, so the matcher, the morph, the evolver and the page treat FM and a
  * plucked string the same way, and a new engine is one file.

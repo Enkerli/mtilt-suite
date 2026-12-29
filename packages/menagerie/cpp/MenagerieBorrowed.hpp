@@ -40,7 +40,7 @@ struct ClairVoice : Voice {
     void setExpr(int which, real v) override {
         if (which == kPress) send(0xd0, int(jsRound(v * 127)), 0);
         else if (which == kMod) send(0xb0, 74, int(jsRound(64 + v * 63)));
-        else { const int b = std::max(0, std::min(16383, int(jsRound(8192 + (v / 48) * 8192)))); send(0xe0, b & 127, (b >> 7) & 127); }
+        else if (which == kBend) { const int b = std::max(0, std::min(16383, int(jsRound(8192 + (v / 48) * 8192)))); send(0xe0, b & 127, (b >> 7) & 127); }
     }
     bool active() const override { return on || s.anyLive(); }
     bool isOn() const override { return on; }
@@ -75,7 +75,7 @@ struct StudyVoice : Voice {
     void noteOff() override { if (n >= 0 && has) s->noteOff(n); on = false; }
     /** Pressure swells a study from 0.7 of its loudness to all of it (borrowed.js does the same), so a player that
      *  always says how hard the key is pressed, at rest none, still hears it. */
-    void setExpr(int which, real v) override { if (which == kPress) s->expression = 0.7 + 0.3 * v; else if (which == kMod) s->mod = v; else s->bend = v; }
+    void setExpr(int which, real v) override { if (which == kPress) s->expression = 0.7 + 0.3 * v; else if (which == kMod) s->mod = v; else if (which == kBend) s->bend = v; }
     bool active() const override { return on; }   // a study's tail is short; the host keeps rendering while the note is held
     bool isOn() const override { return on; }
     void render(float* out, int from, int to) override { if (has) s->render(out, from, to); }

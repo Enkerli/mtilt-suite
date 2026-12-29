@@ -7,7 +7,8 @@
  *              zones from an MPE Configuration Message (RPN 6), bend ranges from RPN 0
  *   tuning     a Tuner: a table (a Scala file, a temperament) or, in the plugin, an MTS-ESP master; held notes
  *              follow a change of tuning
- *   breath     CC2 (+CC34), CC11 (+CC43) or channel pressure, to loudness and to the engine's pressure
+ *   breath     CC2 (+CC34), CC11 (+CC43) or channel pressure, to loudness and to the engine's pressure, and itself
+ *              (kBreath) to an engine that is blown
  *   legato     poly, mono and legato modes, a note stack, glide
  *   sustain    CC64, per channel or for a zone
  *
@@ -182,14 +183,14 @@ private:
     struct Slot {
         std::unique_ptr<Voice> v;
         int key = -1, ch = 0; bool down = false, held = false; long age = 0; real vel = 0.8;
-        real base = 60, target = 60, cur = 60, semis = 0, press = 0, mod = 0, gain = 1, g0 = 1, poly = 0;
+        real base = 60, target = 60, cur = 60, semis = 0, press = 0, mod = 0, gain = 1, g0 = 1, poly = 0, breath = -1;
     };
     struct Channel {
         real bend = 0, range = 2, press = 0, timbre = 0, mod = 0, breath = 0, expr = 1;
         int breathMsb = 0, rpnMsb = 127, rpnLsb = 127, dataMsb = 0; bool sustain = false;
     };
     struct Held { int key, ch; real vel; };
-    struct Aim { real semis, press, mod, gain; };
+    struct Aim { real semis, press, mod, gain, breath; };
 
     static constexpr real kSmooth = 0.004;
 
@@ -228,10 +229,11 @@ private:
         a.press = clampd(std::max(press * fPlay.pressTone, seen ? breath * fPlay.breathTone : real(0)), 0, 1);
         a.mod = clampd(wheel * fPlay.modWheel + timbre * fPlay.timbreTone, 0, 1);
         a.gain = expr * (seen ? 1 - fPlay.breathLevel + fPlay.breathLevel * std::pow(breath, real(1.5)) : real(1));
+        a.breath = seen ? clampd(breath, 0, 1) : real(-1);
         return a;
     }
-    void jump(Slot& s) const { const Aim a = aim(s); s.semis = a.semis; s.press = a.press; s.mod = a.mod; s.gain = a.gain; s.g0 = a.gain; }
-    static void express(Slot& s) { s.v->setExpr(kBend, s.cur + s.semis - s.base); s.v->setExpr(kPress, s.press); s.v->setExpr(kMod, s.mod); }
+    void jump(Slot& s) const { const Aim a = aim(s); s.semis = a.semis; s.press = a.press; s.mod = a.mod; s.gain = a.gain; s.g0 = a.gain; s.breath = a.breath; }
+    static void express(Slot& s) { s.v->setExpr(kBend, s.cur + s.semis - s.base); s.v->setExpr(kPress, s.press); s.v->setExpr(kMod, s.mod); s.v->setExpr(kBreath, s.breath); }
 
     void monoOn(int key, real vel, int ch, real pitch) {
         Slot& s = fSlots[0];
@@ -324,6 +326,7 @@ private:
                 const Aim a = aim(s);
                 s.semis += (a.semis - s.semis) * k; s.press += (a.press - s.press) * k; s.mod += (a.mod - s.mod) * k;
                 s.gain += (a.gain - s.gain) * k;
+                s.breath = a.breath < 0 || s.breath < 0 ? a.breath : s.breath + (a.breath - s.breath) * k;
             }
             s.cur += (s.target - s.cur) * gk;
             express(s);
