@@ -34,7 +34,7 @@ learning engine.*
 
 | Piece | Its job | Takes in | Gives out | Where it runs |
 |---|---|---|---|---|
-| **ProgGenie** | Writes progressions from corpus statistics; voices them | key, mode, bars, style settings; played chords (MIDI in) | a progression (leadsheet), a voiced clip | webapp; plugin `aumi Prst` (JUCE, `progression-studio-plugin`, product name *Progression Studio*) |
+| **ProgGenie** | Writes progressions from corpus statistics; voices them | key, mode, bars, style settings; played chords (MIDI in) | a progression (leadsheet), a voiced clip | webapp; plugin `aumi Prst` (on DPF since 2026-12-24, `plugins/proggenie-dpf`; named *Progression Studio* until 2026-12-28) |
 | **Learner** (now the GloriArp plugin) | Learns how a part moves (comping, bass, melody, drums) from what is played, and plays new takes of it over any chords | MIDI in (the part, and chords on 16); typed chords; styles from the library | takes (live MIDI and clips); models; styles | plugin `aumi GlAr` (DPF, `plugins/gloriarp-dpf`) |
 | **GloriArp** | Plays a part over chords from one curated phrase or a style, with variety, pocket and articulation | a source phrase or a style; a progression | a phrase, as notes | the `accompaniment` package, played by MIDIcurator, Workspace, `msuite accompany`, and Learner's replay and style sources |
 | **PitchFold** | Folds incoming pitches into a chosen pitch-class set | MIDI in | MIDI out | plugin `aumi Pqf1` |

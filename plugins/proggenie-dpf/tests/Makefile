@@ -1,4 +1,4 @@
-# Progression Studio's tests. `make` runs the plugin without DPF (core_test.cpp: plain, ASan/UBSan, TSan);
+# ProgGenie's tests. `make` runs the plugin without DPF (core_test.cpp: plain, ASan/UBSan, TSan);
 # `make clap` the built CLAP in a minimal host; `make glue` the Mac code path built on Linux.
 CC ?= cc
 CXX ?= g++
@@ -17,7 +17,7 @@ core-tsan: core_test.cpp $(CORE) | $(OUT)
 	$(CXX) $(FLAGS) -O1 -g -fsanitize=thread $< -o $(OUT)/$@ -lpthread && $(OUT)/$@
 
 # The built CLAP, through a minimal host: make clap (Linux: bin/ProgressionStudio.clap/ProgressionStudio.clap) or
-# make clap CLAP="../build-mac/Progression Studio.clap/Contents/MacOS/Progression Studio"
+# make clap CLAP="../build-mac/ProgGenie.clap/Contents/MacOS/ProgGenie"
 CLAP ?= ../bin/ProgressionStudio.clap/ProgressionStudio.clap
 clap: clap_host_test.cpp | $(OUT)
 	$(CXX) $(FLAGS) -O1 -g $< -o $(OUT)/clap_host_test -ldl -lpthread && $(OUT)/clap_host_test "$(CLAP)"

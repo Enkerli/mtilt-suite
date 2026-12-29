@@ -86,7 +86,7 @@ Classes: `es-app`, `es-panel`, `es-btn` (+`es-primary`, `es-small`),
 
 | App | Status |
 |---|---|
-| Progression Studio | ✅ tokens + components + theme toggle (reference adopter) |
+| ProgGenie | ✅ tokens + components + theme toggle (reference adopter) |
 | chord-dictionary | ✅ tokens + components + theme toggle |
 | MIDIcurator | tokens partially (own theming predates); migration pending |
 | PickPCS / exquisite-fingerings | pending |

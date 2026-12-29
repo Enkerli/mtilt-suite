@@ -183,7 +183,7 @@ The seed set that became the full doc:
 |---|---|---|
 | U1 | Wind-controller performer | Recall a Vane preset hands-free and switch density to Performance mode from a foot controller — exercises the shipped `command` bindings |
 | U2 | Grid-instrument learner | Build a fingering in exquisite-fingerings, push its PCS to PickPCS/PitchFold — exercises `scale` messaging (the shipped pair) |
-| U3 | Theory explorer/educator | Follow one chord across Chord Dictionary → PickPCS → Progression Studio with synchronized representations |
+| U3 | Theory explorer/educator | Follow one chord across Chord Dictionary → PickPCS → ProgGenie with synchronized representations |
 | U4 | Producer curating material | Batch-tag clips in MIDIcurator, export a Serpe pattern into the DAW, never lose work — exercises library + export idioms |
 | U5 | Accessibility-first performer | Drive a full session with keyboard + switch only, via a saved control-map — the binding layer is the enabling feature, not an add-on |
 | U6 | Curious newcomer | Hear a generated progression, then discover *why* it works — sound-first, plain-language on-ramp (`generate` → play → optional theory) |

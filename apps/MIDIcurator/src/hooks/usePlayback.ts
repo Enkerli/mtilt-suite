@@ -33,7 +33,7 @@ const MIDI_OUT_KEY = 'midicurator.midi-out-name';
 /**
  * Plugin variant: "play" loads the clip into the C++ MidiClipScheduler,
  * looped and host-synced — the host's play button is the play button
- * (suite doctrine; same as Progression Studio). "playing" therefore means
+ * (suite doctrine; same as ProgGenie). "playing" therefore means
  * "armed in the host", and there is no in-page WebAudio preview.
  */
 function useHostPlayback(): UsePlaybackReturn {

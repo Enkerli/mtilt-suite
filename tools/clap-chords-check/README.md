@@ -1,7 +1,7 @@
 # clap-chords-check
 
 Does a CLAP plug-in send the suite's chords, and does another take them in? A small CLAP host, no DAW
-(`clap_chords_check.cpp`, one file): it loads a sender (GloriArp, Progression Studio) with a saved state, plays the
+(`clap_chords_check.cpp`, one file): it loads a sender (GloriArp, ProgGenie) with a saved state, plays the
 host transport, and lists the notes, the suite's SysEx frames and the chords they carry. Given a receiver (Cushion),
 it feeds those events to it and says whether its note port takes MIDI and whether it processed them.
 
@@ -13,7 +13,7 @@ It also checks the two ways around such a host:
 - **Channel 16:** the chord held as notes on channel 16 (GloriArp's "Chords as notes on 16", off by default because
   Vane, Frankensax and Menagerie play channel 16 as one of their MPE channels). `--chord-notes on` turns it on in the
   saved state for the run.
-- **The suite folder:** the chord now, which GloriArp and Progression Studio leave in `<library>/chords/`
+- **The suite folder:** the chord now, which GloriArp and ProgGenie leave in `<library>/chords/`
   (`packages/library/native/SuiteChords.hpp`) for Cushion and Swoop. The run gives the sender a library folder of its
   own and reads it as it plays.
 

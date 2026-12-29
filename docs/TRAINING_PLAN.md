@@ -92,7 +92,7 @@ need it.
 ### A6 — Where it goes next
 Two directions, either order:
 - **Into an instrument** — the plugins (Serpe, Vane, DrawnQurve, PitchFold,
-  MIDIcurator, Progression Studio, Workspace) run inside a DAW.
+  MIDIcurator, ProgGenie, Workspace) run inside a DAW.
 - **Into a pipeline** — the `msuite` CLI: `chord`, `pattern`, `upi`, `generate`,
   `smf`, `style`, `accompany`, `render`, `send`, `voice-split`, `bridge`,
   `play`, `recv`, `bind`, `describe`. Verified against the CLI's own dispatch,

@@ -1,4 +1,4 @@
-# Progression Studio — the story
+# ProgGenie — the story
 
 *A plain-language tour, for anyone — no music theory or coding required.*
 
@@ -6,7 +6,7 @@
 
 Songs are built on **chords** — small bunches of notes played together — and on
 the order you move between them. That order is a **chord progression**: the
-harmonic backbone a song sits on. Progression Studio (nickname: *ProgGenie*) is
+harmonic backbone a song sits on. ProgGenie is
 a tool for making, shaping, and understanding those progressions. Think of it as
 a sketchpad with a knowledgeable studio partner built in.
 

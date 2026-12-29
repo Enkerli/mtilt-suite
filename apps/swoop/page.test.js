@@ -228,6 +228,15 @@ describe("Swoop's page", () => {
     expect(s.follow).toBe(true);
   });
 
+  it("keeps a Group for group takes: trimmed, 40 characters at most, none by default", async () => {
+    const { fromSession, groupName, DEFAULTS } = await import("./page.mjs");
+    expect(DEFAULTS.group).toBe("");
+    expect(fromSession({}).group).toBe("");
+    expect(fromSession({ group: "  Horns   section " }).group).toBe("Horns section");
+    expect(fromSession({ group: 7 }).group).toBe("");
+    expect(groupName("x".repeat(60)).length).toBe(40);
+  });
+
   it("as Swoop MIDI, shows no sound of its own", () => {
     const r = rig({ hostChords: true });
     const page = startPage(r.env);

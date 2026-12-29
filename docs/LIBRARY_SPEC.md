@@ -350,7 +350,7 @@ included, now uses the `enkerliLibrary*` names.
 | GloriArp | models and styles (`style-model`), takes (`clip`, `learner-take`), choice logs: taps, and Variation, Wander, Pocket and Slides set by hand, when you press Save these choices | the folder | 2026-12 (sliders 2026-12-13) |
 | Consort | a choice log per pick: chords (`progression`), melody and counterlines (`line`), arrangement (`voicing`) | the folder (plugin); this device (browser) | 2026-12-13 |
 | Vane | takes | the folder (through the shared header since 2026-12-13) | 2026-12 |
-| ProgGenie (Progression Studio) | Tap to play's choice logs, progressions, patches, curation profiles; in the plugin, *Save to library* also writes the progression (`progression`) | its web library (`proggenie.library.v1`); the folder too from the plugin (progression-studio-plugin branch `claude/suite-library-write`) | 2026-12-13 (folder) |
+| ProgGenie | Tap to play's choice logs, progressions, patches, curation profiles; in the plugin, *Save to library* also writes the progression (`progression`) | its web library (`proggenie.library.v1`); the folder too from the plugin (progression-studio-plugin branch `claude/suite-library-write`) | 2026-12-13 (folder) |
 | MIDIcurator | clips, with harmonic facets; a style learned there (`style-model`, `gloriarp-style-model`) from the Suite library panel's *Keep in the library* | its own library; the style goes to the folder from the plugin (midicurator-plugin branch `claude/suite-library-write`), a browser downloads the file | 2026-12-13 (styles) |
 
 Who reads what across pieces (docs/ECOSYSTEM.md, 2026-12-21, branch `ecosystem/lines`):
@@ -794,7 +794,7 @@ older readers ignore:
   "clock": "steady", "start": 123456789000, "end": 131456789000,
   "group": { "id": "horns", "name": "Horns" },  // absent: no group, as before
   "invite": "members",       // "effects" (the default: pieces with a memory of sound) or "members" (instruments too)
-  "answerBy": 151456789000,  // shared clock: after this the take is closed
+  "answerBy": 151456789000,  // shared clock: after this the take is closed (20 s after the later of the end and the call's writing)
   "title": "Bridge",         // the name given at Keep, when one was
   "host": { "bpm": 96, "meter": "4/4", "beat": 33.0 },  // the host's clock at `start`, when followed
   "from": "…"                // the instance that wrote it, so it never answers itself
@@ -870,6 +870,7 @@ a manifest and no item (the host quit first) is still a take.
 |---|---|---|---|
 | Vane, Frankensax | under Keep more, saved with the session (not in presets or takes) | writes the group take and calls its members (`invite: "members"`, closes 20 s after the end) | as a member: MIDI, sound, Sounds |
 | Cushion | beside its hints | (later: GROUP_TAKES.md slice 3) | as an effect, its group's calls and takes it heard; `member.follows` |
+| Swoop, Swoop MIDI (2026-12-28, branch `swoop/group-takes`) | in *MPE out*, kept with the session | no Keep of its own | as a member: its MPE out (zone and bend range first, notes sounding at the start begun there), its sound (Swoop), its session; from a thread of its own, window open or not (`plugins/swoop-dpf/core/SwoopTakes.hpp`, DPF's shared parts in `plugins/consort-dpf/core/KeepAnswer.hpp`) |
 | Others | not yet | not yet | Cushion-style effects only |
 
 Schemas: `docs/schemas/mtilt-take.schema.json` (`group`, `state`),
@@ -1168,7 +1169,7 @@ folder.
 **Not done yet.** The takes listing
 (`enkerliTakesList`, §8.4) walks take folders and does not hide a take whose
 item is in the trash. The JUCE plugins with pages (MIDIcurator,
-Progression Studio) list items as they are now since 2026-12-19, through
+ProgGenie) list items as they are now since 2026-12-19, through
 their copies of `SuiteLibraryJuce.h`, `SuiteLibraryChanges.hpp` and
 `Json.hpp`; their editors don't wire `enkerliLibraryChange` or
 `enkerliLibraryEmptyTrash`, because their pages send neither. Vane and RND

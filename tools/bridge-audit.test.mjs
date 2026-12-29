@@ -48,7 +48,7 @@ const haveSiblings = existsSync(join(SIBLINGS, "rhythm_pattern_explorer"));
  *                        pushed a RuntimeInfo snapshot every ~2s that nothing
  *                        received and neither UI had anywhere to show. The C++
  *                        half had been copied from the same template as
- *                        Progression Studio, which does subscribe. Alex chose
+ *                        ProgGenie, which does subscribe. Alex chose
  *                        to stop emitting rather than build two diagnostics
  *                        panels; RuntimeInfo is untouched if one is ever
  *                        wanted (midicurator-plugin, workspace-plugin).

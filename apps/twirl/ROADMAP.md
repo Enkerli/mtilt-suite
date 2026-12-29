@@ -314,7 +314,7 @@ bars; *fits* gives voice leading. To work through: a chord as quality or as
 role (the loop plays the bass, the chord tones, a pedal); voicings (close,
 drop-2, shell, spread) and who chooses; a **sheet-level progression** loops
 adapt to (chord tones on strong beats, Barlow again), with Walk and Arc as
-presets of it; progressions from Progression Studio, MIDIcurator or GloriArp
+presets of it; progressions from ProgGenie, MIDIcurator or GloriArp
 over the bus; a loop that *is* the harmony (a bass line that steers);
 **DrawnQurve-style quantize** (time and pitch apart, a strength, wider or
 narrower intervals). Guard-rails: at Everything, off by default, named in

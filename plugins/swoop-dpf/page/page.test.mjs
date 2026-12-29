@@ -66,6 +66,21 @@ describe("Swoop's page in the plugin", () => {
     expect(w.document.querySelector("#hostChord").textContent).toBe("E7 from GloriArp");
     expect(w.document.querySelectorAll(".es-ribbon-head")[3].textContent).toContain("Next: Am7");
   });
+  it("sets its Group for group takes in MPE out, kept with the session, and says when it joined a take", async () => {
+    const w = dom.window, d = w.document;
+    d.querySelector("#midi").click();
+    const g = d.querySelector("#group");
+    expect(g).not.toBeNull();
+    g.value = "  Horns ";
+    g.dispatchEvent(new w.Event("change"));
+    await tick(250);
+    expect(posted.filter((m) => m.id === "swoopKeep").at(-1).payload.session.group).toBe("Horns");
+    expect(d.querySelector(".mtf-status").textContent).toContain("joins Horns's group takes");
+    w.__ENKERLI__.receive("swoopTakeAnswered", { take: "2026-12-28 10-00-00 Horns", group: "Horns", lanes: ["notes", "audio"] });
+    expect(d.querySelector(".mtf-foot").textContent).toContain("Added Swoop's notes and sound to the Horns group's take");
+    w.__ENKERLI__.receive("swoopTakeNote", { text: "Horns's take: Swoop added nothing: nothing played then" });
+    expect(d.querySelector(".mtf-foot").textContent).toContain("Swoop added nothing");
+  });
   it("as Swoop MIDI, shows no sound of its own", async () => {
     const w = dom.window;
     w.__ENKERLI__.receive("swoopSession", { midiOnly: true, session: null });

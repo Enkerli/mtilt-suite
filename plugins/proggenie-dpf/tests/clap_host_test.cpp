@@ -1,4 +1,4 @@
-// A minimal CLAP host for Progression Studio (bin/ProgressionStudio.clap), with the page closed, as when a project
+// A minimal CLAP host for ProgGenie (bin/ProgressionStudio.clap), with the page closed, as when a project
 // opens: its identity (the JUCE build's), its ports, the host's MIDI passed through, and a session kept with the
 // project that plays the progression on the host's transport and comes back when the project is saved; on the Mac
 // code path also a session saved with the JUCE build. The harness is Flue's (Trace's, Consort's).
@@ -208,7 +208,7 @@ int main(int argc, char** argv)
     const clap_plugin_descriptor_t* d = factory->get_plugin_descriptor(factory, 0);
     std::printf("plugin: %s (%s) %s\n", d->name, d->id, d->version);
     CHECK(! std::strcmp(d->id, "com.enkerli.progressionstudio"), "CLAP id: the JUCE build's bundle id");
-    CHECK(! std::strcmp(d->name, "Progression Studio"), "its name, %s", d->name);
+    CHECK(! std::strcmp(d->name, "ProgGenie"), "its name, %s", d->name);
     bool noteEffect = false, instrument = false;
     for (const char* const* f = d->features; f && *f; ++f)
     {

@@ -1,5 +1,5 @@
 /*
- * Progression Studio (ProgGenie) on DPF: the suite's corpus-driven progression generator as a MIDI effect. The page
+ * ProgGenie (until 2026-12-28 named Progression Studio) on DPF: the suite's corpus-driven progression generator as a MIDI effect. The page
  * (apps/progression-studio, built into WebUI/index.html) generates and curates; the plugin plays the voiced
  * progression with the host's transport and keeps the session (core/ProgGenieCore.hpp).
  *
@@ -13,7 +13,7 @@
 #define DISTRHO_PLUGIN_INFO_H_INCLUDED
 
 #define DISTRHO_PLUGIN_BRAND   "Enkerli"
-#define DISTRHO_PLUGIN_NAME    "Progression Studio"
+#define DISTRHO_PLUGIN_NAME    "ProgGenie"   // shown to musickers; was "Progression Studio" (ids below unchanged)
 // The JUCE build's LV2 URI (enkerli-juce's default for its target, ProgressionStudio).
 #define DISTRHO_PLUGIN_URI     "https://enkerli.com/plugins/ProgressionStudio"
 // The JUCE build's CLAP id (enkerli-juce reuses the bundle id, the product name without its space).

@@ -74,7 +74,7 @@ share stays under the GPL with its source available.
 
 ## Plugins built with JUCE, for now
 
-Vane, Vane FX, Cushion, Progression Studio, Serpe, PitchFold, MIDIcurator,
+Vane, Vane FX, Cushion, ProgGenie, Serpe, PitchFold, MIDIcurator,
 Suite Workspace, DrawnQurve and RND Companion are still built with
 [JUCE](https://juce.com) 9.0.7. Their own code is public domain, but the
 plugins and apps built from it contain JUCE, and JUCE 9 is offered under two
@@ -181,7 +181,7 @@ route**, and each item records where its licence was read and when
 
 **Data the suite draws on, with conditions**
 
-- ProgGenie and Progression Studio use counts of chord changes derived from
+- ProgGenie uses counts of chord changes derived from
   Impro-Visor's imaginary-book corpus, which is GPL. No lead sheet is
   published, and the source is credited. Counts drawn from a corpus are not a
   copy of it, which is how the suite treats them; that is a judgement, not a

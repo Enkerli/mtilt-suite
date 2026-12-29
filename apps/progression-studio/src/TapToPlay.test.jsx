@@ -75,12 +75,15 @@ describe("ProgGenie's tap to play panel", () => {
     await act(async () => root.unmount());
   });
 
-  it("in the plugin, a tap becomes a looping one-bar clip and a rest clears it", async () => {
+  it("in the plugin, a tap becomes a looping one-bar clip with its chord message, and a rest clears it", async () => {
     const bridge = fakeBridge();
     const { root } = await mount({ inPlugin: true, bridge, midiOut: fakeMidi() });
     await press(pads()[2]); // V7
     expect(bridge.log[0].len).toBe(4);
-    expect(bridge.log[0].opts).toEqual({ loop: true });
+    expect(bridge.log[0].opts.loop).toBe(true);
+    // the chord's message rides with the clip (the suite folder has it: GloriArp follows it on any track)
+    expect(bridge.log[0].opts.suite.cues.length).toBeGreaterThan(0);
+    expect(bridge.log[0].opts.suite.cues.every((c) => c.q === 0)).toBe(true);
     expect(bridge.log[0].notes.every((n) => n.channel === 16 && n.startBeat === 0 && n.lengthBeats === 4)).toBe(true);
     await press(rest());
     expect(bridge.log[1]).toBe("clear");

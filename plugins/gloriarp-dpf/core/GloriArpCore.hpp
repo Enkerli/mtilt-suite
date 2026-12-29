@@ -32,6 +32,11 @@
  *     A chord the map doesn't have goes to the page, which memorizes it,
  *     renders its loop and sends the map again; the core then switches to
  *     it. Letting go of the chord keeps the groove on it, as a held chord.
+ *   - CHORDS IN FROM THE SUITE: the chord another piece plays now (ProgGenie's, through the suite library folder,
+ *     ChordShare.hpp) counts as held on the chord channel, so both ways of following (Follow the chord channel
+ *     instead, and Follow at once) take it from any track or host, even one that drops SysEx and where no notes
+ *     come in. The worker looks ten times a second; the audio thread holds the chord as notes it hears first in
+ *     a block (followShared, injectShared). Its own chords, and other GloriArps', are left out (no loops).
  *   - CHORDS OUT: what the take plays over goes out with it, as the suite's SysEx (consort-dpf's
  *     SuiteCues.hpp): at each chord change a `chord` message naming the next chord, at each of the band's
  *     bars its `bar-plan`, and the progression when playback starts. The page encodes them with the clip
@@ -481,6 +486,7 @@ public:
         fScheduler.reclaim();
         fCues.reclaim();
         fChordShare.service(fCues);   // the chord now, in the suite library folder
+        followShared();               // and the chord another piece left there, for the chord channel
         if (finished.empty() && taps.empty())
             return;
         const std::lock_guard<std::mutex> lock(fMutex);
@@ -513,6 +519,15 @@ public:
         const bool hostPlaying = t.valid && t.playing;
         fHostPlaying.store(hostPlaying, std::memory_order_relaxed);
         fLastPpq.store(t.ppq, std::memory_order_relaxed);
+        // The chord another piece plays now (the suite folder), as notes held on the chord channel, heard first.
+        const uint32_t injected = injectShared(fMerged.data());
+        if (injected > 0)
+        {
+            const uint32_t n = std::min<uint32_t>(inCount, (uint32_t) fMerged.size() - injected);
+            std::copy(in, in + n, fMerged.data() + injected);
+            in = fMerged.data();
+            inCount = injected + n;
+        }
         readTaps(t, sampleRate, in, inCount);
         steer(in, inCount);
         capture(t, hb, sampleRate, in, inCount, hostPlaying);
@@ -673,6 +688,72 @@ private:
             push(e);
         }
     }
+
+    /**
+     * The chord another piece plays now, from the suite library folder (SuiteChords.hpp's recent()): the newest
+     * change from a sender that isn't this GloriArp or another one decides; a sender stopped, gone (ten seconds) or
+     * none at all lets go. Its held notes (the suite's voicing, root from C3) go to the audio thread packed in one
+     * word, a byte a note (0x80 | pitch). Worker thread; at most ten looks a second.
+     */
+    void followShared()
+    {
+        const int64_t now = enkerli::suitechords::steadyNanos();
+        if (now - fSharedLooked < 100'000'000)
+            return;
+        fSharedLooked = now;
+        uint64_t packed = 0;
+        if (chordChannel() != 0)
+            for (const auto& c : enkerli::suitechords::recent(10.0))
+            {
+                if (c.instance == fChordShare.instance() || c.from == "gloriarp")
+                    continue;
+                int root = c.root, pcs = c.pcs;
+                if (pcs <= 0 && ! c.symbol.empty())
+                    pcs = enkerli::suitechords::pcsOf(c.symbol, root);
+                if (c.playing && pcs > 0)
+                {
+                    int i = 0;
+                    for (int p : enkerli::suitechords::voicing(pcs & 0xFFF, root))
+                        if (i < 8 && p >= 0 && p < 128)
+                            packed |= (uint64_t) (0x80 | p) << (8 * i++);
+                }
+                break;
+            }
+        fSharedVoicing.store(packed, std::memory_order_release);
+    }
+
+    /**
+     * When the shared chord changed since the last block: the old one's notes off and the new one's on, at frame 0,
+     * on the chord channel (offs on the channel they were held on), into `buf` (16 events at most). Audio thread.
+     */
+    uint32_t injectShared(InEvent* buf) noexcept
+    {
+        const int ch = chordChannel();
+        const uint64_t want = ch != 0 ? fSharedVoicing.load(std::memory_order_acquire) : 0;
+        if (want == fInjected && (want == 0 || ch == fInjectedChannel))
+            return 0;
+        uint32_t n = 0;
+        for (int i = 0; i < 8; ++i)
+        {
+            const uint8_t b = (uint8_t) (fInjected >> (8 * i));
+            if (b & 0x80)
+                buf[n++] = InEvent { 0, { (uint8_t) (0x80 | ((fInjectedChannel - 1) & 0x0F)), (uint8_t) (b & 0x7F), 0 }, 3 };
+        }
+        for (int i = 0; i < 8; ++i)
+        {
+            const uint8_t b = (uint8_t) (want >> (8 * i));
+            if (b & 0x80)
+                buf[n++] = InEvent { 0, { (uint8_t) (0x90 | ((ch - 1) & 0x0F)), (uint8_t) (b & 0x7F), 80 }, 3 };
+        }
+        fInjected = want;
+        fInjectedChannel = want != 0 ? ch : fInjectedChannel;
+        return n;
+    }
+
+public:
+    /** For tests and the page: the shared chord the chord channel holds now, as packed notes (0: none). */
+    uint64_t sharedChordNotes() const noexcept { return fSharedVoicing.load(std::memory_order_relaxed); }
+private:
 
     /**
      * The chord channel steering (Follow at once): keeps which of its notes
@@ -1199,6 +1280,13 @@ private:
     std::atomic<int> fPatternChannel { 0 }, fChordChannel { 16 }, fTapChannel { 15 }, fTapBase { 36 };
     std::atomic<int> fSlot { kRestSlot };     // nothing until the first tap
     std::atomic<double> fLastPpq { 0.0 };
+
+    // The chord another piece plays now (followShared → injectShared).
+    std::atomic<uint64_t> fSharedVoicing { 0 };   // packed notes, from the worker
+    int64_t fSharedLooked = 0;                    // worker only
+    uint64_t fInjected = 0;                       // audio thread only: what it holds now
+    int fInjectedChannel = 16;                    // audio thread only: on which channel
+    std::array<InEvent, 1024 + 16> fMerged {};    // audio thread only: injected notes, then the host's
 
     // Audio thread only.
     std::array<uint8_t, 128> fHeldCount {};   // chord-channel notes held, by pitch

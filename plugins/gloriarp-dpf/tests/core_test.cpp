@@ -663,6 +663,105 @@ int main()
         (void) c;
     }
 
+    // 8b. The chord another piece plays now, from the suite library folder (ProgGenie's, around hosts that drop SysEx
+    //     and on another track): it counts as held on the chord channel, so Follow at once steers by it, and the
+    //     chord channel's bars capture it. GloriArp's own chords, and other GloriArps', are left out.
+    {
+        const std::filesystem::path lib = std::filesystem::temp_directory_path() / "gloriarp-follow-test";
+        std::filesystem::remove_all(lib);
+        enkerli::suitelib::setLibraryDir(lib);
+        namespace sc = enkerli::suitechords;
+        const auto leave = [](const std::string& from, const std::string& instance, const std::string& symbol, bool playing) {
+            sc::Chord c;
+            c.from = from; c.instance = instance; c.symbol = symbol; c.playing = playing;
+            c.pcs = sc::pcsOf(symbol, c.root);
+            c.at = sc::steadyNanos();
+            std::string why;
+            CHECK(sc::write(c, why));
+        };
+        const auto look = [](GloriArpCore& core) {   // past the worker's ten looks a second
+            std::this_thread::sleep_for(std::chrono::milliseconds(120));
+            core.service();
+        };
+        GloriArpCore core;
+        NullShell shell;
+        core.handle("uiReady", Json(), shell);
+        bool ok = false;
+        const Json clip = Json::parse(R"({"lengthQ":4,"grouped":true,"notes":[{"start":0,"len":3.5,"pitch":60,"vel":90,"ch":1,"group":0},{"start":0,"len":3.5,"pitch":62,"vel":90,"ch":1,"group":1},{"start":0,"len":3.5,"pitch":64,"vel":90,"ch":1,"group":2}]})", &ok);
+        CHECK(ok);
+        core.handle("gloriarpSetClip", clip, shell);
+        Json s = Json::object();
+        s.set("playing", Json::boolean(true));
+        s.set("tapping", Json::boolean(true));
+        s.set("steer", Json::boolean(true));
+        core.handle("gloriarpSettings", s, shell);
+        const int cmaj7 = (1 << 0) | (1 << 4) | (1 << 7) | (1 << 11);
+        const int dm7 = (1 << 2) | (1 << 5) | (1 << 9) | (1 << 0);
+        const int g7 = (1 << 7) | (1 << 11) | (1 << 2) | (1 << 5);
+        Json entries = Json::array();
+        for (auto [m, sl] : std::vector<std::pair<int, int>> { { cmaj7, 0 }, { dm7, 1 }, { g7, 2 } })
+        { Json e = Json::object(); e.set("mask", Json::number(m)); e.set("slot", Json::number(sl)); entries.push(std::move(e)); }
+        Json map = Json::object(); map.set("entries", std::move(entries));
+        core.handle("gloriarpChordMap", map, shell);
+        Host host;
+        host.run(core, 0.5);
+        CHECK(core.slot() == GloriArpCore::kRestSlot);   // nothing in the folder yet
+
+        // ProgGenie plays Dm7: GloriArp switches to it, and holds it on the chord channel.
+        leave("proggenie", "pg1", "Dm7", true);
+        look(core);
+        host.run(core, 1.0);
+        CHECK(core.slot() == 1);
+        CHECK(core.heldChord() == dm7);
+
+        // Then G7.
+        leave("proggenie", "pg1", "G7", true);
+        look(core);
+        host.run(core, 1.5);
+        CHECK(core.slot() == 2 && core.heldChord() == g7);
+
+        // A GloriArp's chord (another one's, newer) is left out: still G7.
+        leave("gloriarp", "ga2", "Cmaj7", true);
+        look(core);
+        host.run(core, 2.0);
+        CHECK(core.slot() == 2 && core.heldChord() == g7);
+
+        // ProgGenie stops: the chord is let go, and the groove stays on G7.
+        leave("proggenie", "pg1", "G7", false);
+        look(core);
+        host.run(core, 2.5);
+        CHECK(core.heldChord() == 0 && core.slot() == 2);
+        CHECK(core.sharedChordNotes() == 0);
+
+        // The chord channel off: the folder steers nothing.
+        Json noChannel = Json::object(); noChannel.set("chordChannel", Json::number(0));
+        core.handle("gloriarpSettings", noChannel, shell);
+        leave("proggenie", "pg1", "Dm7", true);
+        look(core);
+        host.run(core, 3.0);
+        CHECK(core.slot() == 2 && core.sharedChordNotes() == 0);
+
+        // Follow the chord channel instead: listening, the shared chord lands in the bar's chord notes.
+        std::filesystem::remove_all(lib / "chords");
+        GloriArpCore listener;
+        Json ls = Json::object(); ls.set("listening", Json::boolean(true));
+        listener.handle("gloriarpSettings", ls, shell);
+        leave("proggenie", "pg9", "Dm7", true);
+        look(listener);
+        Host h2;
+        h2.run(listener, 4.5, { on(0.0, 1, 60), off(1.0, 1, 60), on(2.0, 1, 64), off(3.0, 1, 64) });
+        listener.service();
+        const auto bars = listener.pendingBars();
+        CHECK(! bars.empty() && bars[0].chordNotes.size() == 4);
+        if (! bars.empty())
+        {
+            int mask = 0;
+            for (const auto& n : bars[0].chordNotes) mask |= 1 << (n.pitch % 12);
+            CHECK(mask == dm7);
+        }
+        std::filesystem::remove_all(lib);
+    }
+
     // 9. No host transport (the apps): nothing is learned or played until its own clock runs;
     //     then bars are learned in 4/4 from bar 1 and the take plays; a stop ends its notes.
     {

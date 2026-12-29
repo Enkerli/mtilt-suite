@@ -1,4 +1,4 @@
-# Progression Studio — Architecture
+# ProgGenie — Architecture
 
 How the code is organized and why. ProgGenie is one React app
 (`apps/progression-studio`) that leans on shared, framework-agnostic suite
@@ -200,7 +200,7 @@ The plugin runs a **validation ladder** on every change (from the plugin repo):
 1. `node WebUI/build.mjs` — rebuild + embed the bundle; WKWebView smoke.
 2. `cmake --build build` — macOS AU/VST3/Standalone.
 3. `auval -v aumi Prst Enke` — expect "AU VALIDATION SUCCEEDED".
-4. `pluginval --strictness-level 8 --validate "…/Progression Studio.component"`.
+4. `pluginval --strictness-level 8 --validate "…/ProgGenie.component"`.
 5. signed iOS (`xcodebuild … -allowProvisioningUpdates`).
 
 > The iOS rung periodically fails at **provisioning** ("No Accounts…") when the

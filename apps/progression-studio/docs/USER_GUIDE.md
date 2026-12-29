@@ -1,4 +1,4 @@
-# Progression Studio — User Guide
+# ProgGenie — User Guide
 
 ProgGenie is built around one idea: **the leadsheet is the document; everything
 else assists it.** You generate into it, type or paste into it, play MIDI into

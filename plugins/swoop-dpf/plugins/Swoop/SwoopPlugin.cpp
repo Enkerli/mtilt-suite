@@ -7,6 +7,9 @@
  * output, the state) and to the page (Consort's ConsortPage class: DPF's web view on Linux and Windows,
  * WKWebView on the Mac and the iPad through SwoopPageApple.mm; the suite's "enkerli {id, payload}"
  * wire). The Take Player's TakePlayerPlugin.cpp is the model.
+ *
+ * A thread of its own looks for keep calls ten times a second and adds Swoop's part to its group's takes
+ * (core/SwoopTakes.hpp), whether the window is open or not.
  */
 
 #include "DistrhoPlugin.hpp"
@@ -22,7 +25,11 @@
 #endif
 
 #include <atomic>
+#include <chrono>
+#include <condition_variable>
 #include <cstring>
+#include <random>
+#include <thread>
 #include <memory>
 #include <mutex>
 #include <string>
@@ -39,15 +46,37 @@ public:
         : Plugin(0, 0, 1), // no parameters, no programs, one state: the session
           fCoreOwned(new swoopplug::SwoopCore(getSampleRate(), SWOOP_MIDI_ONLY != 0)),
           fCore(*fCoreOwned),
-          fAlive(std::make_shared<SwoopPlugin*>(this))
+          fAlive(std::make_shared<SwoopPlugin*>(this)),
+          fInstance(newInstanceId())
     {
 #ifdef SWOOP_APPLE
         swoopLastCreated() = this;
 #endif
+        // Group takes: the calls other pieces leave when they keep a take, answered off the audio thread and the page's.
+        fAnswering = std::thread([this] {
+            enkerli::takes::CallWatcher watcher;   // calls left before this Swoop started aren't for it
+            swoopplug::SwoopCore::log(fInstance + " (" + (SWOOP_MIDI_ONLY ? "Swoop MIDI" : "Swoop") + ") watches "
+                                      + enkerli::takes::callsDir().string() + " for keep calls");
+            std::unique_lock<std::mutex> lock(fAnsweringMutex);
+            while (! fStopping)
+            {
+                fAnsweringWake.wait_for(lock, std::chrono::milliseconds(100));
+                if (fStopping) break;
+                lock.unlock();
+                fCore.answerCalls(watcher, SWOOP_MIDI_ONLY ? "Swoop MIDI" : "Swoop", fInstance);
+                lock.lock();
+            }
+        });
     }
 
     ~SwoopPlugin() override
     {
+        {
+            const std::lock_guard<std::mutex> lock(fAnsweringMutex);
+            fStopping = true;
+        }
+        fAnsweringWake.notify_all();
+        if (fAnswering.joinable()) fAnswering.join();
         *fAlive = nullptr;
         closePage();
     }
@@ -194,6 +223,23 @@ private:
     std::unique_ptr<ConsortPage> fPage;
     std::atomic<ConsortPage*> fLive { nullptr };
     const std::shared_ptr<SwoopPlugin*> fAlive;
+
+    // the thread that answers keep calls (core/SwoopTakes.hpp)
+    const std::string fInstance;
+    std::mutex fAnsweringMutex;
+    std::condition_variable fAnsweringWake;
+    bool fStopping = false;
+    std::thread fAnswering;
+
+    static std::string newInstanceId()
+    {
+        std::random_device rd;
+        std::mt19937_64 g((uint64_t(rd()) << 32) ^ rd() ^ (uint64_t) std::chrono::steady_clock::now().time_since_epoch().count());
+        static const char* hex = "0123456789abcdef";
+        std::string id = "swoop-";
+        for (int i = 0; i < 16; ++i) id += hex[g() & 15];
+        return id;
+    }
 
     void closePage()
     {
