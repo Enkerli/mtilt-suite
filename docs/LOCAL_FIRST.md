@@ -222,6 +222,10 @@ A role file, a recipe or a lesson's text is good work to do by hand.
    ships with the suite keeps its credit and stays apart from the open model.
    *Changed 2026-12-28, Alex: "Keep PDMX, credited". The open line model takes CC BY 4.0 material with a credit, so
    PDMX teaches it and a shared model credits PDMX. It is the `accepts` list of `tools/scores/clearances.json`.*
+   *Changed again 2026-12-29, Alex: "The content should be Public Domain, which is the case with PDMX." Licensed
+   content stays out; a CC licence on a collection of public-domain works is followed with a TASL credit at the root,
+   "not in the model itself or in its outputs". So the open model takes public-domain and CC0 music only, PDMX's kept
+   scores among it, and is itself CC0, crediting PDMX where it is shared. Nothing it learned from had to go.*
 2. **The private model can learn from anything, and must trace its sources.** The way from private to open is to clear
    material, piece by piece if needed, and train again. A private model is never relabelled
    ([how](../tools/training/README.md#from-private-to-open)).
