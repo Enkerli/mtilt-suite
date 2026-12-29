@@ -32,11 +32,17 @@ class Clearances(unittest.TestCase):
             for part in ("PDMX", "Long", "zenodo.org/records/15571083", "CC BY 4.0"):
                 self.assertIn(part, clearances.credit(c))
 
+    def test_every_open_source_is_credited(self):
+        # Alex, 2026-12-29: "As much as possible, sources should at least be credited."
+        for k in clearances.load()["sources"]:
+            self.assertTrue(clearances.credit(clearances.reader()(k, "any")), k)
+
     def test_a_collection_licence_needs_its_credit(self):
         col = {**GOOD, "licence": "public-domain", "collection": {"licence": "CC-BY-4.0", "credit": "T, by A, at S, CC BY 4.0"}}
         c = self.read({"x": col}, [])("x", "any")
         self.assertEqual(clearances.credit(c), "T, by A, at S, CC BY 4.0")
-        for bad in ({"licence": "CC-BY-4.0"}, {"licence": "CC-BY-SA-4.0", "credit": "x"}, "CC BY"):
+        self.assertEqual(clearances.credit(self.read({"x": {**col, "collection": {"credit": "Only a credit"}}}, [])("x", "any")), "Only a credit")
+        for bad in ({"licence": "CC-BY-4.0"}, {"licence": "CC-BY-SA-4.0", "credit": "x"}, {}, "CC BY"):
             with self.assertRaises(SystemExit):
                 self.read({"x": {**col, "collection": bad}}, [])
 

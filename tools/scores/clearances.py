@@ -22,6 +22,8 @@ NEEDS_CREDIT = ("CC-BY-4.0",)
 # CC BY 4.0). Its "collection" entry holds that licence and a TASL credit
 # (title, author, source, licence), given at the root where a model is shared,
 # never in the model's weights or in what it plays.
+# Alex, 2026-12-29: "As much as possible, sources should at least be credited",
+# so a source with no licence of its own to follow still gets a credit here.
 COLLECTION_LICENCES = ("CC0-1.0", "CC-BY-4.0")
 # Lines a private model taught (source "taught", src "<run>/…") are private
 # until "teachers" names that run, how it teaches and the sha256 of its model,
@@ -39,9 +41,11 @@ def problem(c: dict) -> str:
         return f"\"credit\" is missing: {c['licence']} asks for one whenever the model is shared"
     if "collection" in c:
         col = c["collection"]
-        if not isinstance(col, dict) or col.get("licence") not in COLLECTION_LICENCES:
-            return f"\"collection\" needs a \"licence\" from {', '.join(COLLECTION_LICENCES)}"
-        if col["licence"] in NEEDS_CREDIT and not (isinstance(col.get("credit"), str) and col["credit"].strip()):
+        if not isinstance(col, dict) or not (col.get("licence") or col.get("credit")):
+            return "\"collection\" needs a \"credit\", a \"licence\" or both"
+        if col.get("licence") and col["licence"] not in COLLECTION_LICENCES:
+            return f"\"collection\" takes a \"licence\" from {', '.join(COLLECTION_LICENCES)}"
+        if col.get("licence") in NEEDS_CREDIT and not (isinstance(col.get("credit"), str) and col["credit"].strip()):
             return f"\"collection\" needs a \"credit\" (title, author, source, licence): {col['licence']} asks for one"
     for k in ("evidence", "by"):
         if not isinstance(c.get(k), str) or not c[k].strip():

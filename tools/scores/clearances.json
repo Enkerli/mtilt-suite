@@ -11,13 +11,20 @@
       "licence": "CC0-1.0",
       "evidence": "LICENSE.txt of github.com/OpenScore/Lieder; lieder.py keeps composers who died by 1950",
       "by": "Alex",
-      "on": "2026-12-24"
+      "on": "2026-12-24",
+      "collection": {
+        "licence": "CC0-1.0",
+        "credit": "\"OpenScore Lieder Corpus\" by Mark Gotham, Peter Jonas and the OpenScore volunteers, https://github.com/OpenScore/Lieder (data: doi:10.5281/zenodo.15450143), CC0 1.0"
+      }
     },
     "mutopia": {
       "licence": "CC0-1.0",
       "evidence": "The licence line in each piece's own LilyPond header, kept piece by piece in mutopia.csv; mutopia.py leaves out every other licence",
       "by": "Alex",
-      "on": "2026-12-24"
+      "on": "2026-12-24",
+      "collection": {
+        "credit": "\"The Mutopia Project\" by its volunteer typesetters, https://www.mutopiaproject.org; the pieces used here are each marked CC0 1.0 in their own header"
+      }
     },
     "pdmx": {
       "licence": "public-domain",
@@ -89,5 +96,6 @@
       "why": "Lines a private model played carry what it learned from its private sources.",
       "ways": "Clear the sources themselves and train again (safest); or, if you decide that teacher's sources may pass on style, name the run in \"teachers\", with the evidence."
     }
-  }
+  },
+  "creditWhy": "Alex, 2026-12-29: \"As much as possible, sources should at least be credited.\" Every open source has a credit in its \"collection\" entry, given where a model is shared, whether or not its licence asks for one."
 }
