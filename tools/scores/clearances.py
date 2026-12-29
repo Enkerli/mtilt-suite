@@ -11,12 +11,18 @@ import sys
 from pathlib import Path
 
 FILE = Path(__file__).resolve().parent / "clearances.json"
-# Licences a clearance may name. Which of them the open model takes is the
-# file's own "accepts" list, so moving CC BY (PDMX) between the open and the
-# private side is a one-word change there.
+# Licences a clearance may name for the music itself. The open model takes what
+# the file's "accepts" list names: public domain and CC0 (Alex, 2026-12-29:
+# "The content should be Public Domain ... licensed content doesn't belong
+# there"). CC BY music is known only so that it can be recorded as private.
 KNOWN_LICENCES = ("CC0-1.0", "PDM-1.0", "public-domain", "CC-BY-4.0")
-OPEN_LICENCES = ("CC0-1.0", "PDM-1.0", "public-domain")  # needed with no credit
+OPEN_LICENCES = ("CC0-1.0", "PDM-1.0", "public-domain")
 NEEDS_CREDIT = ("CC-BY-4.0",)
+# A collection of public-domain music may carry a licence of its own (PDMX:
+# CC BY 4.0). Its "collection" entry holds that licence and a TASL credit
+# (title, author, source, licence), given at the root where a model is shared,
+# never in the model's weights or in what it plays.
+COLLECTION_LICENCES = ("CC0-1.0", "CC-BY-4.0")
 # Lines a private model taught (source "taught", src "<run>/…") are private
 # until "teachers" names that run, how it teaches and the sha256 of its model,
 # and the file's "routes" list allows that way of teaching:
@@ -31,6 +37,12 @@ def problem(c: dict) -> str:
         return f"\"licence\" has to be one of {', '.join(KNOWN_LICENCES)}"
     if c["licence"] in NEEDS_CREDIT and not (isinstance(c.get("credit"), str) and c["credit"].strip()):
         return f"\"credit\" is missing: {c['licence']} asks for one whenever the model is shared"
+    if "collection" in c:
+        col = c["collection"]
+        if not isinstance(col, dict) or col.get("licence") not in COLLECTION_LICENCES:
+            return f"\"collection\" needs a \"licence\" from {', '.join(COLLECTION_LICENCES)}"
+        if col["licence"] in NEEDS_CREDIT and not (isinstance(col.get("credit"), str) and col["credit"].strip()):
+            return f"\"collection\" needs a \"credit\" (title, author, source, licence): {col['licence']} asks for one"
     for k in ("evidence", "by"):
         if not isinstance(c.get(k), str) or not c[k].strip():
             return f"\"{k}\" is missing"
@@ -81,3 +93,10 @@ def reader(file: Path = FILE):
             return teachers.get(str(src).split("/", 1)[0])
         return pieces.get((source, src)) or sources.get(source)
     return cleared
+
+
+def credit(c: dict | None) -> str:
+    """The credit a clearance asks for when a model is shared: its collection's, if any."""
+    if not c:
+        return ""
+    return (c.get("collection") or {}).get("credit") or c.get("credit") or ""

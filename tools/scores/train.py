@@ -16,9 +16,9 @@ by a composer the model trained on.
 open=1 trains only on what tools/scores/clearances.json clears for the open
 model, with its evidence: today OpenScore Lieder (CC0, lieder.py), the Mutopia
 Project's CC0 pieces (mutopia.py) and PDMX's kept scores (the music is public
-domain or CC0; the dataset is CC BY 4.0, so a shared model credits it). Which
-licences the open model accepts is that file's "accepts" list: take
-"CC-BY-4.0" out and PDMX goes private, with no code change. The folk
+domain or CC0; the dataset itself is CC BY 4.0, so a shared model credits it at
+the root, never in what it plays). The open model takes public-domain and CC0
+music only, that file's "accepts" list; the model itself is CC0. The folk
 collections stay private (O'Neill's transcriptions are GPL, the Nottingham
 collection states no licence), and so do lines a private model taught, until
 clearances.json names their teacher. The model says which it is
@@ -77,8 +77,8 @@ from spec import (CENTER, CORPORA, GATES, INTERVALS, IOI, MODES, N_GATE, N_IN, N
                   cond_vec, event_vec, gate_class, ioi_class, iv_class, iv_ctx, onset_allowed, spec_json)
 
 WINDOW = 64
-LICENCES = {"pdmx": "PDMX, CC BY 4.0 (Long et al., 2024); music by composers who died by 1950, and traditional",
-            "pdmx-own": "PDMX, CC BY 4.0 (Long et al., 2024); pieces their uploaders composed and dedicated CC0",
+LICENCES = {"pdmx": "Public domain or CC0 music from PDMX (dataset CC BY 4.0, Long et al., 2024); composers who died by 1950, and traditional",
+            "pdmx-own": "CC0 music from PDMX (dataset CC BY 4.0, Long et al., 2024); pieces their uploaders composed and dedicated CC0",
             "lieder": "OpenScore Lieder, CC0 (Gotham and Jonas, 2021)",
             "mutopia": "The Mutopia Project, pieces whose own header says CC0-1.0, composers who died by 1950 (mutopia.py)",
             "oneills": "O'Neill's Music of Ireland, ABC transcriptions by the O'Neill's Project, GPL-2.0-or-later",
@@ -433,7 +433,7 @@ def main() -> None:
                           "corpus": l.get("corpus", "scores"), "source": source,
                           "title": l.get("title", ""), "licence": LICENCES.get(source) or l.get("licence", "not recorded"),
                           "cleared": clear["licence"] if clear else None,
-                          "credit": (clear or {}).get("credit", ""),
+                          "credit": clearances.credit(clear),
                           "density": density(l), "span": span(l)})
     if not stats:
         sys.exit("nothing here is cleared for the open model (clearances.json)" if open_only else "no line here is long enough to train on")
@@ -615,8 +615,12 @@ def main() -> None:
         "format": "score-line-model", "version": 1, "name": name, "trainedAt": now,
         "spec": spec_json(), "hidden": hidden, "buckets": bk,
         "shareable": shareable,
-        "licence": ("CC-BY-4.0" if credits else "CC0-1.0") if shareable else "NOASSERTION",
+        # Public-domain and CC0 music only, so the model is CC0. A collection's
+        # licence (PDMX's CC BY) asks for a credit where the model is shared,
+        # not in the model's weights or in what it plays.
+        "licence": "CC0-1.0" if shareable else "NOASSERTION",
         "credit": credits if shareable else [],
+        "creditWhere": "Where the model is shared (its page, README or card); not in its outputs" if shareable and credits else "",
         "sources": {k: {"lines": v, "licence": next(x["licence"] for x in train_s if x["source"] == k)} for k, v in by_source.items()},
         "provenance": {"file": traced.name, "sha256": hashlib.sha256(trace).hexdigest(), "lines": len(train_s) + len(held_i)},
         "trainedOn": {"lines": len(train_s), "notes": n, "corpora": dict(by_corpus), "composers": dict(sorted(composers.items(), key=lambda x: -x[1])[:40])},
@@ -632,7 +636,7 @@ def main() -> None:
     traced.write_bytes(trace)
     print(f"saved the model to {out} ({out.stat().st_size // 1024} KB);"
           + ((" it learned only from material cleared for an open model"
-              + (f" (credit {'; '.join(credits)} when sharing it)" if credits else "")) if shareable
+              + (f" (CC0; where you share it, credit {'; '.join(credits)})" if credits else " (CC0)")) if shareable
              else " it learned from " + ", ".join(k for k in by_source if not any(x["source"] == k and x["cleared"] for x in train_s))
              + ", so keep it on your own computers"))
     print(f"every piece it learned from is listed in {traced}")

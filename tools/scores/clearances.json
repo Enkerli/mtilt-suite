@@ -1,12 +1,11 @@
 {
-  "about": "What may teach the open model. A source or a single piece counts as cleared only when it is listed here with its licence (CC0-1.0, PDM-1.0, public-domain or CC-BY-4.0, which also needs a credit), the evidence for it, who decided and when. This file is public: name a private piece here only once it may be known.",
+  "about": "What may teach the open model. A source or a single piece counts as cleared only when it is listed here with the licence of the music itself (CC0-1.0, PDM-1.0 or public-domain), the evidence for it, who decided and when. A collection of such music that carries a licence of its own (PDMX: CC BY 4.0) has a \"collection\" entry with that licence and a TASL credit, given at the root of a shared model, not in the model or its outputs. This file is public: name a private piece here only once it may be known.",
   "accepts": [
     "CC0-1.0",
     "PDM-1.0",
-    "public-domain",
-    "CC-BY-4.0"
+    "public-domain"
   ],
-  "acceptsWhy": "Alex, 2026-12-28: \"Keep PDMX, credited\". The open model takes CC BY 4.0 material when it carries a credit, so PDMX's kept scores teach it, and a shared model credits PDMX. This replaces the 2026-12-24 rule of public domain and CC0 only (docs/LOCAL_FIRST.md, section 9). Taking CC-BY-4.0 out of this list would send PDMX back to the private side.",
+  "acceptsWhy": "Alex, 2026-12-29: \"The content should be Public Domain, which is the case with PDMX.\" and \"licensed content doesn't belong there\", while a CC licence on a collection of public-domain works is followed \"providing credit, with TASL attribution\", \"at the root though not in the model itself or in its outputs\". This replaces 2026-12-28's \"Keep PDMX, credited\" reading, which listed PDMX as CC BY material: the music PDMX keeps here is public domain or CC0; only the dataset is CC BY.",
   "sources": {
     "lieder": {
       "licence": "CC0-1.0",
@@ -21,18 +20,24 @@
       "on": "2026-12-24"
     },
     "pdmx": {
-      "licence": "CC-BY-4.0",
-      "credit": "PDMX (Long et al., 2024), CC BY 4.0",
-      "evidence": "Zenodo record 15571083: the dataset is CC BY 4.0; each kept score is marked Public Domain or CC0 on MuseScore, and extract.py keeps it only when its composer died by 1950 (composers.py, Wikidata death dates with deaths=) or it is traditional, and its file and page licences agree",
+      "licence": "public-domain",
+      "collection": {
+        "licence": "CC-BY-4.0",
+        "credit": "\"PDMX: A Large-Scale Public Domain MusicXML Dataset for Symbolic Music Processing\" by Phillip Long, Zachary Novack, Taylor Berg-Kirkpatrick and Julian McAuley, Zenodo record 15571083 (https://zenodo.org/records/15571083), CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)"
+      },
+      "evidence": "Each kept score is marked Public Domain or CC0 on MuseScore (PDMX's license column), its file and page licences agree, and extract.py keeps it only when its composer died by 1950 (composers.py, Wikidata death dates with deaths=) or it is traditional. The dataset, Zenodo record 15571083, is CC BY 4.0: see \"collection\".",
       "by": "Alex",
-      "on": "2026-12-28"
+      "on": "2026-12-29"
     },
     "pdmx-own": {
-      "licence": "CC-BY-4.0",
-      "credit": "PDMX (Long et al., 2024), CC BY 4.0",
-      "evidence": "Zenodo record 15571083: the dataset is CC BY 4.0; extract.py originals=1 keeps only scores marked is_original and CC0, and drops any whose composer name Wikidata lists as dying after 1950 (a cover, most likely)",
+      "licence": "CC0-1.0",
+      "collection": {
+        "licence": "CC-BY-4.0",
+        "credit": "\"PDMX: A Large-Scale Public Domain MusicXML Dataset for Symbolic Music Processing\" by Phillip Long, Zachary Novack, Taylor Berg-Kirkpatrick and Julian McAuley, Zenodo record 15571083 (https://zenodo.org/records/15571083), CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)"
+      },
+      "evidence": "extract.py originals=1 keeps only scores marked is_original and CC0 (cc-zero, publicdomain/zero/1.0) on MuseScore, and drops any whose composer name Wikidata lists as dying after 1950 (a cover, most likely). The dataset is CC BY 4.0: see \"collection\".",
       "by": "Alex",
-      "on": "2026-12-28"
+      "on": "2026-12-29"
     }
   },
   "pieces": [],
