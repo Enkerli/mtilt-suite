@@ -2,7 +2,7 @@
 <html lang="en">
 <head><script>
 window.addEventListener("error", function (e) {
-  // a ResizeObserver that couldn't deliver every change in one frame: the browser's notice, not a fault (WebKitGTK on Linux sends it)
+  // a ResizeObserver that couldn't deliver every change in one frame: the browser's notice, not a fault (Qt WebEngine and WebKitGTK on Linux send it)
   if (/ResizeObserver loop/.test(e.message || "")) return;
   var d = document.createElement("pre");
   d.title = "Click to close"; d.onclick = function () { d.remove(); };

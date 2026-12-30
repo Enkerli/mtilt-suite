@@ -5,6 +5,8 @@ function __flueLog(msg) {
   try { window.__ENKERLI__ && window.__ENKERLI__.post && window.__ENKERLI__.post("enkerli " + JSON.stringify({ id: "log", payload: { level: "error", msg: msg } })); } catch (_) {}
 }
 window.addEventListener("error", function (e) {
+  // a ResizeObserver that couldn't deliver every change in one frame: the browser's notice, not a fault (Qt WebEngine and WebKitGTK on Linux send it)
+  if (/ResizeObserver loop/.test(e.message || "")) return;
   var d = document.createElement("pre");
   d.style.cssText = "position:fixed;left:8px;right:8px;bottom:8px;max-height:40vh;z-index:99999;background:#300;color:#fcc;padding:12px;overflow:auto;font:12px monospace;white-space:pre-wrap;cursor:pointer";
   d.textContent = "UI error (click to close; the plugin keeps running): " + e.message + "\n" + (e.filename || "") + ":" + (e.lineno || "") +

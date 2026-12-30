@@ -25,7 +25,7 @@ part only, the network. It downloads the training tools alone, not the whole sui
 
 ```sh
 sudo apt install git python3-venv
-git clone --depth 1 --filter=blob:none --sparse -b models/open-private-split https://github.com/Enkerli/mtilt-suite ~/mtilt-suite
+git clone --depth 1 --filter=blob:none --sparse https://github.com/Enkerli/mtilt-suite ~/mtilt-suite
 cd ~/mtilt-suite
 git sparse-checkout set tools/scores tools/training
 python3 -m venv ~/mtilt-venv
@@ -33,7 +33,7 @@ source ~/mtilt-venv/bin/activate
 pip install numpy torch --index-url https://download.pytorch.org/whl/cpu --extra-index-url https://pypi.org/simple
 ```
 
-Once `models/open-private-split` is merged, leave out `-b models/open-private-split`. This PyTorch uses the processor, which is enough: held to
+This takes main, where the kit has lived since `models/open-private-split` was merged (2026-12-29). This PyTorch uses the processor, which is enough: held to
 two processor threads, the M1 did as well in 90 seconds (2.324) as with its GPU (2.323).
 
 **The material** travels as one file of about 9 MB, `mtilt-training-material.zip`. On the Mac it is in
@@ -166,8 +166,8 @@ from under a run. The material and the runs can stay in the suite folder:
 ```sh
 cd /Users/alex/Documents/Coding/mtilt-suite
 git fetch origin
-git worktree add ../mtilt-suite-models models/open-private-split 2>/dev/null || true
-cd ../mtilt-suite-models && git pull --ff-only
+git worktree add --detach ../mtilt-suite-models origin/main 2>/dev/null || true
+cd ../mtilt-suite-models && git checkout -q --detach origin/main
 export MTILT_MATERIAL=/Users/alex/Documents/Coding/mtilt-suite/build/scores
 export MTILT_RUNS=/Users/alex/Documents/Coding/mtilt-suite/build/training
 py=/Users/alex/Documents/Coding/mtilt-suite/build/lines-venv/bin/python
@@ -180,8 +180,9 @@ Copy the run's `model.json` to the Mac, then:
 
 ```sh
 cd /Users/alex/Documents/Coding/mtilt-suite
-git worktree add ../mtilt-suite-models models/open-private-split 2>/dev/null || true
-cd ../mtilt-suite-models
+git fetch origin
+git worktree add --detach ../mtilt-suite-models origin/main 2>/dev/null || true
+cd ../mtilt-suite-models && git checkout -q --detach origin/main
 python3 tools/scores/install.py path/to/model.json name="Open lines, January"
 ```
 
