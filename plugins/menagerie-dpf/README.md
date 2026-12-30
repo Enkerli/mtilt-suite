@@ -1,6 +1,6 @@
 # Menagerie (plugin and app)
 
-Menagerie is the suite's many-engine synth: sixteen engines behind one voice, sounds chosen by what they're for,
+Menagerie is the suite's many-engine synth: seventeen engines behind one voice, sounds chosen by what they're for,
 morphs across engines and drift (breeding and making sounds from a recording are Fieldwork's sound lab). As a plugin
 it is an instrument: choose a sound in its page, and it plays from the host's MIDI into the host's mixer, and
 comes back with the host's project. As an app it does the same through the computer's own audio device. The
@@ -11,7 +11,7 @@ guide to the piece is [docs/MENAGERIE.md](../../docs/MENAGERIE.md).
 - **Plays every engine in C++** ([`packages/menagerie/cpp`](../../packages/menagerie/cpp), sample for sample the
   page's engines, checked by `packages/menagerie/cpp/native.test.js`): subtractive, FM, additive, wavetable,
   wavesequence, vector, phase distortion, wavefolding, formant, Karplus-Strong, modal, waveguide, PCM, granular,
-  and the two it borrows, Clair and Fieldwork studies, from their own headers. From the host's MIDI, the page's
+  and the three it borrows, Clair, Fieldwork studies and WindCore (Vane's wind model), from their own headers. From the host's MIDI, the page's
   keys and computer keyboard, all on the audio clock.
 - **Plays them expressively** (`packages/menagerie/cpp/MenageriePlayer.hpp`): MPE (a note per channel, the zones
   and bend ranges from MPE's own messages), breath from CC2/CC34, CC11 or channel pressure to loudness and tone,

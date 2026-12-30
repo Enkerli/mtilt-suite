@@ -6,7 +6,7 @@ December 23, 2026 · branch `menagerie/first-slice` · package `packages/menager
 
 Alex asked (Dec 23): build up the suite's synthesis engines, let a multi-engine synth model sound into its own presets from open and private sources, let those presets morph and evolve, and do the same for patterns: basslines, drum grooves, ensemble arrangements and lead melodies. This is the first slice that ties it together from parts the suite already had (Fieldwork's listening and catalogues, Clair, the learner, the band).
 
-- **Sixteen engines, one voice contract.** Fourteen new ones (subtractive, FM, additive, wavetable, wavesequence, vector, phase distortion, wavefolding, formant, Karplus-Strong, modal, waveguide wind, PCM, granular) plus Clair and a Fieldwork study. Each is data (its settings, their ranges and the words for their two ends, presets, a lesson) plus a voice.
+- **Seventeen engines, one voice contract.** Fourteen new ones (subtractive, FM, additive, wavetable, wavesequence, vector, phase distortion, wavefolding, formant, Karplus-Strong, modal, waveguide wind, PCM, granular) plus Clair, a Fieldwork study and WindCore, Vane's wind model. Each is data (its settings, their ranges and the words for their two ends, presets, a lesson) plus a voice.
 - **Model a sound into presets.** Give it a recording, a set of recordings (one per note, as a sample library has them), notes from Fieldwork's catalogues, a Fieldwork study or another preset. Every engine gets a look; the closest four get longer to settle. Each result is a preset that says how close it came and where it still differs.
 - **Open stays open, private stays private.** A preset carries its sources. It is open (CC0) only when every source is CC0 or public domain with evidence; anything else is private and local. A child of an open and a private preset is private. The same rule holds for patterns.
 - **Morph.** Within an engine, every setting glides (as the ear hears it). Across engines, the second engine first learns to sound like the first preset (a bridge); the morph crossfades into that look-alike, then glides to the second preset. A plucked string becomes a bowed glass without a jump.
@@ -33,6 +33,7 @@ Alex asked (Dec 23): build up the suite's synthesis engines, let a multi-engine 
 | Granular | grains from anywhere in a recording | where, travel, scatter, size, density |
 | Clair | the suite's electric piano, its seventeen controls | (as in Vane) |
 | Fieldwork study | a sound learned from a recording | Fieldwork's six controls |
+| WindCore | Vane's reed on a conical bore, with mouthpiece, tone holes, a mouth that shapes vowels and a body; blown | its 27 character controls (as in Vane), the breath from the keys, what breath also moves |
 
 Every engine plays from `@enkerli/menagerie` in Node and in an AudioWorklet. The C++ side (Vane, a plugin) is the next step; see below.
 
@@ -191,3 +192,26 @@ Presets go to `~/Music/MTILT/Menagerie/presets/open` or `…/private`. The page:
 - **Patterns from the open corpus.** The pattern side reads MIDI files with licence flags; reading Fieldwork's `symbolic.jsonl` and PDMX lines directly, and morphing with the score-lines model's own sense of a line, come next.
 - **Cross-engine breeding on the page** mutates instead of bridging, to keep the page quick; the command line bridges.
 - **The icon.** Four tiles, four kinds of sound (sine, saw, square, a struck decay), one in violet: Alex picked it on 2026-12-23 of three drafts; the other two stay in `packages/ui/tools/icon-drafts/`.
+
+## Vane's models in Menagerie
+
+Alex's decision (27 and 29 December 2026): Menagerie takes Vane in, everything comes over, private models included,
+and Vane retires once nothing is lost. The plan, its stages and what the Cardenza can run are in the plan Doc
+("Les modèles de Vane dans Menagerie"). First stage, on branch `menagerie/windcore` (December 30):
+
+- **The suite's copy of WindCore** (`packages/windcore`): Vane's four headers unchanged, a JS port line for line, and
+  a test that renders one performance through both (level, pitch and harmonics agree). `SOURCE.md` says how to take
+  a newer WindCore from Vane.
+- **Blown engines hear the breath** (`kBreath` in C++, `"breath"` in JS): the expressive player sends each note the
+  breath controller's breath, or -1 while none has spoken. Other engines ignore it.
+- **WindCore as an engine** (`borrowed.js`, `MenagerieBorrowed.hpp`), last in the list so Vane's and the Cardenza's
+  engine numbers stay: its 27 controls; from the keys, a synthetic breath from velocity (Vane's `BreathEnvelope`);
+  pressure adds; the mod wheel and the timbre slide open the mouth toward ee; breath can also move one control
+  (Talking Horn moves the mouth, Sine to Brass the bell). It plays legato with one horn by default; a slur is a key
+  moving, a note after silence is tongued. Five sounds from Vane's own presets. In C++ one voice costs about 3% of a
+  2.8 GHz Xeon core.
+- **Not yet:** played in a host; the Cardenza (its firmwares define `MENAGERIE_NO_WINDCORE`: Vane's header costs
+  about eight blocks per block there; the board's own copy is `firmware/cardenza-vane`); Vane's other sources
+  (MiniSax, the wavetable voice, the transient layer), the voice input of Vane FX, and the private models through a
+  build hook like Vane's `VANE_EXTRA_MODELS_DIR`.
+

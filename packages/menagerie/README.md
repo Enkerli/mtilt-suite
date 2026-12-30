@@ -6,7 +6,7 @@ A multi-engine synth whose presets are modelled from open and private recordings
 |---|---|
 | `src/dsp.js` | envelopes, the TPT filter, band-limited oscillators, delay lines, wavetables built by inverse FFT |
 | `src/engine.js` | the voice contract, parameters and their 0–1 places, the host (poly or mono legato), offline rendering |
-| `src/engines/` | sixteen engines: subtractive, FM, additive, wavetable, wavesequence, vector, phase distortion, wavefolding, formant, Karplus-Strong, modal, waveguide wind, PCM, granular, Clair, a Fieldwork study |
+| `src/engines/` | seventeen engines: subtractive, FM, additive, wavetable, wavesequence, vector, phase distortion, wavefolding, formant, Karplus-Strong, modal, waveguide wind, PCM, granular, Clair, a Fieldwork study, WindCore (Vane's wind model, `packages/windcore`) |
 | `src/features.js` | listening with the note known; colour per part of the note, its movement, level, noise, stretch |
 | `src/match.js` | targets from recordings, studies or presets; the search per engine; the concordance check |
 | `src/preset.js` | presets with sources, route (open or private), lineage, fit, loudness trim; library items (`kind: preset`; older `patch` items still read) |
