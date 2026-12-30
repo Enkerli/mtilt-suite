@@ -34,7 +34,10 @@ const tokens = readFileSync(join(monorepo, "packages/ui/tokens/tokens.css"), "ut
 
 const prelude = `<script>
 window.addEventListener("error", function (e) {
+  // a ResizeObserver that couldn't deliver every change in one frame: the browser's notice, not a fault (Qt WebEngine and WebKitGTK on Linux send it)
+  if (/ResizeObserver loop/.test(e.message || "")) return;
   var d = document.createElement("pre");
+  d.title = "Click to close"; d.onclick = function () { d.remove(); };
   d.style.cssText = "position:fixed;inset:8px;z-index:99999;background:#300;color:#fcc;padding:12px;overflow:auto;font:12px monospace;white-space:pre-wrap";
   d.textContent = "UI error: " + e.message + "\\n" + (e.filename || "") + ":" + (e.lineno || "") +
     (e.error && e.error.stack ? "\\n" + e.error.stack.slice(0, 600) : "");
